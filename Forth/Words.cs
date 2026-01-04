@@ -12,7 +12,7 @@ public static class Words { public static Dictionary<string, Func<Stack<double>,
 },
 
 ["+"] = static s => {
-    if (!s.TryPop(out var first) || !s.TryPop(out var second)) {
+    if (!s.TryPop(out var second) || !s.TryPop(out var first)) {
         return "+ requires 2 values on the stack.";
     }
 
@@ -21,7 +21,7 @@ public static class Words { public static Dictionary<string, Func<Stack<double>,
 },
 
 ["-"] = static s => {
-    if (!s.TryPop(out var first) || !s.TryPop(out var second)) {
+    if (!s.TryPop(out var second) || !s.TryPop(out var first)) {
         return "- requires 2 values on the stack.";
     }
 
@@ -30,7 +30,7 @@ public static class Words { public static Dictionary<string, Func<Stack<double>,
 },
 
 ["*"] = static s => {
-    if (!s.TryPop(out var first) || !s.TryPop(out var second)) {
+    if (!s.TryPop(out var second) || !s.TryPop(out var first)) {
         return "* requires 2 values on the stack.";
     }
 
@@ -39,7 +39,7 @@ public static class Words { public static Dictionary<string, Func<Stack<double>,
 },
 
 ["/"] = static s => {
-    if (!s.TryPop(out var first) || !s.TryPop(out var second)) {
+    if (!s.TryPop(out var second) || !s.TryPop(out var first)) {
         return "/ requires 2 values on the stack.";
     }
 
