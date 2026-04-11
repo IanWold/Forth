@@ -30,7 +30,7 @@ while (true) {
             if (result is not null) {
                 var previousColor = Console.ForegroundColor;
                 Console.ForegroundColor = ConsoleColor.Red;
-                Console.WriteLine(result);
+                Console.WriteLine($"{word}: {result}");
                 Console.ForegroundColor = previousColor;
             }
         }
