@@ -11,17 +11,17 @@ public record Word(Instruction Action, bool Immediate = false) {
     };
 }
 
-public abstract record Data(int Address, Instruction Action) : Word(Action);
+public abstract record Data(long Address, Instruction Action) : Word(Action);
 
-public record Created(int Address) : Data(Address, state => {
+public record Created(long Address) : Data(Address, state => {
     state.Stack.Push(Address);
     return Result.Ok;
 });
 
-public record Value(int Address) : Data(Address, state => {
+public record Value(long Address) : Data(Address, state => {
     state.Stack.Push(state.Memory[Address]);
     return Result.Ok;
 });
 
-public record Deferred(int Address) : Data(Address, state =>
+public record Deferred(long Address) : Data(Address, state =>
     state.TryGetWord(state.Memory[Address], out var word) ? word.Call(state) : new Error("Requires an action set with IS."));

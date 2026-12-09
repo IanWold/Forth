@@ -60,14 +60,15 @@ public class Interpreter(Output output, Input input, bool multiLineComments) {
             return Result.Ok;
         }
 
-        if (Number.TryParse(token, state.Radix, out var value)) {
-            return Literal(value);
-        }
-
-        return new Error("Unable to recognize word.");
+        return Number.TryParse(token, state.Radix, out var number, out var real) switch {
+            NumberKind.Cell => Literal((long)number),
+            NumberKind.DoubleCell => Literal(Push((long)number, (long)(number >> 64))),
+            NumberKind.Float => Literal(Push(real)),
+            _ => new Error("Unable to recognize word."),
+        };
     }
 
-    private Result Literal(double value) {
+    private Result Literal(long value) {
         if (state.IsCompiling) {
             state.Compile(Push(value));
         }
@@ -78,31 +79,50 @@ public class Interpreter(Output output, Input input, bool multiLineComments) {
         return Result.Ok;
     }
 
-    private static Instruction Push(double value) => state => {
+    private Result Literal(Instruction push) {
+        if (!state.IsCompiling) {
+            return push(state);
+        }
+
+        state.Compile(push);
+        return Result.Ok;
+    }
+
+    private static Instruction Push(long value) => state => {
         state.Stack.Push(value);
         return Result.Ok;
     };
 
-    private static bool TryParseInteger(ReadOnlySpan<char> word, out double value) {
+    private static Instruction Push(long low, long high) => state => {
+        state.Stack.Push(low);
+        state.Stack.Push(high);
+        return Result.Ok;
+    };
+
+    private static Instruction Push(double value) => state => {
+        state.Floats.Push(value);
+        return Result.Ok;
+    };
+
+    private static bool TryParseInteger(ReadOnlySpan<char> word, out long value) {
         var negative = word.StartsWith('-');
         var digits = negative ? word[1..] : word;
         value = 0;
 
-        if (digits.IsEmpty || digits.Length > 15) {
+        if (digits.IsEmpty || digits.Length > 19) {
             return false;
         }
 
-        long result = 0;
+        var magnitude = 0UL;
         foreach (var c in digits) {
             if (!char.IsAsciiDigit(c)) {
                 return false;
             }
 
-            result = result * 10 + (c - '0');
+            magnitude = magnitude * 10 + (uint)(c - '0');
         }
 
-        value = negative ? -(double)result : result;
-        
+        value = negative ? -(long)magnitude : (long)magnitude;
         return true;
     }
 }
