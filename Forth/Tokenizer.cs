@@ -29,6 +29,33 @@ public class Tokenizer {
         return span[start..end];
     }
 
+    public ReadOnlySpan<char> Next(char delimiter) {
+        while (position < text.Length && text[position] == delimiter) {
+            position++;
+        }
+
+        return ReadUntil(delimiter, out _);
+    }
+
+    public ReadOnlySpan<char> ReadUntil(char delimiter, char escape, out bool found) {
+        var rest = text.AsSpan(position);
+
+        for (var i = 0; i < rest.Length; i++) {
+            if (rest[i] == escape) {
+                i++;
+            }
+            else if (rest[i] == delimiter) {
+                found = true;
+                position += i + 1;
+                return rest[..i];
+            }
+        }
+
+        found = false;
+        position = text.Length;
+        return rest;
+    }
+
     public ReadOnlySpan<char> ReadUntil(char delimiter, out bool found) {
         var rest = text.AsSpan(position);
         var end = rest.IndexOf(delimiter);

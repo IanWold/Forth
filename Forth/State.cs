@@ -4,7 +4,11 @@ using System.Runtime.CompilerServices;
 
 namespace Forth;
 
-public class State(Output output) {
+public class State(Output output, Input input) {
+    public const int BufferSize = 256;
+    public const int Pad = 0;
+    public const int ParseBuffer = Pad + BufferSize;
+
     private readonly FrozenDictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> builtins = Words.Dictionary.GetAlternateLookup<ReadOnlySpan<char>>();
     private readonly Dictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> definitions = new Dictionary<string, Word>(StringComparer.OrdinalIgnoreCase).GetAlternateLookup<ReadOnlySpan<char>>();
     private readonly List<Word> tokenWords = [];
@@ -12,12 +16,13 @@ public class State(Output output) {
 
     public Stack<double> Stack { get; } = new();
     public Stack<double> ReturnStack { get; } = new();
-    public List<double> Memory { get; } = [];
+    public List<double> Memory { get; } = [.. new double[ParseBuffer + BufferSize]];
     public Dictionary<string, Word> Definitions => definitions.Dictionary;
     public Tokenizer Tokens { get; } = new();
     public Stack<Block> Blocks { get; } = new();
     public List<double> Loops { get; } = [];
     public Output Output { get; } = output;
+    public Input Input { get; } = input;
     public bool InComment { get; set; }
     public Word? Latest { get; private set; }
 

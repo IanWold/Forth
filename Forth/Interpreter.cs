@@ -1,13 +1,7 @@
 namespace Forth;
 
-public class Interpreter {
-    private readonly State state;
-    private readonly bool multiLineComments;
-
-    public Interpreter(Output output, bool multiLineComments) {
-        state = new State(output);
-        this.multiLineComments = multiLineComments;
-    }
+public class Interpreter(Output output, Input input, bool multiLineComments) {
+    private readonly State state = new(output, input);
 
     public bool IsDefining => state.IsDefining;
 

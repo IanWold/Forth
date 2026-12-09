@@ -1,7 +1,8 @@
 ﻿using Forth;
 
 var output = new Output(Console.Out);
-var interpreter = new Interpreter(output, multiLineComments: args.Length > 0);
+var input = new Input(Console.In);
+var interpreter = new Interpreter(output, input, multiLineComments: args.Length > 0);
 
 if (args.Length > 0) {
     foreach (var path in args) {
@@ -19,21 +20,21 @@ if (args.Length > 0) {
     return 0;
 }
 
-RunRepl(interpreter, output);
+RunRepl(interpreter, input, output);
 return 0;
 
-static void RunRepl(Interpreter interpreter, Output output) {
+static void RunRepl(Interpreter interpreter, Input input, Output output) {
     while (true) {
         output.WriteLine(">");
-        if (Console.ReadLine() is not string input) {
+        if (input.ReadLine() is not string line) {
             break;
         }
 
-        if (!interpreter.IsDefining && input.Trim().Equals("exit", StringComparison.OrdinalIgnoreCase)) {
+        if (!interpreter.IsDefining && line.Trim().Equals("exit", StringComparison.OrdinalIgnoreCase)) {
             break;
         }
 
-        switch (interpreter.Interpret(input)) {
+        switch (interpreter.Interpret(line)) {
             case Error(var message):
                 ReportError(output, message);
                 break;

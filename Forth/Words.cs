@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -94,7 +95,7 @@ public static class Words {
         }),
 
         ["EMIT"] = Write((state, c) => {
-            if (!IsInteger(c) || c < 0 || c > 0x10FFFF || !Rune.IsValid((int)c)) {
+            if (!IsCharacter(c)) {
                 return new Error("Requires a valid character code.");
             }
 
@@ -125,6 +126,133 @@ public static class Words {
             }
 
             state.Compile(Literal(character));
+            return Result.Ok;
+        }),
+
+        // Strings
+        ["S\""] = Immediate(state => StringLiteral(state, state.Tokens.ReadUntil('"', out _))),
+
+        ["S\\\""] = Immediate(state =>
+            Unescape(state.Tokens.ReadUntil('"', '\\', out _), out var text) is Error error ? error : StringLiteral(state, text)),
+
+        ["C\""] = Immediate(state => {
+            var address = state.Memory.Count;
+            state.Memory.Add(0);
+            state.Memory[address] = Append(state, state.Tokens.ReadUntil('"', out _));
+            return Perform(state, Literal(address));
+        }),
+
+        ["TYPE"] = Region((state, address, length) => {
+            var text = new StringBuilder(length);
+            Span<char> buffer = stackalloc char[2];
+
+            foreach (var code in CollectionsMarshal.AsSpan(state.Memory).Slice(address, length)) {
+                if (!IsCharacter(code)) {
+                    return new Error("Requires valid character codes.");
+                }
+
+                text.Append(buffer[..new Rune((int)code).EncodeToUtf16(buffer)]);
+            }
+
+            state.Output.Write(text.ToString());
+            return Result.Ok;
+        }),
+
+        ["COUNT"] = Address((state, address) => state.Stack.Push(address + 1, state.Memory[address])),
+
+        ["COMPARE"] = Regions((state, first, firstLength, second, secondLength) => {
+            var memory = CollectionsMarshal.AsSpan(state.Memory);
+            state.Stack.Push(Math.Sign(memory.Slice(first, firstLength).SequenceCompareTo(memory.Slice(second, secondLength))));
+            return Result.Ok;
+        }),
+
+        ["SEARCH"] = Regions((state, text, textLength, pattern, patternLength) => {
+            var memory = CollectionsMarshal.AsSpan(state.Memory);
+            var index = memory.Slice(text, textLength).IndexOf(memory.Slice(pattern, patternLength));
+
+            if (index < 0) {
+                state.Stack.Push(text, textLength, Flag(false));
+            }
+            else {
+                state.Stack.Push(text + index, textLength - index, Flag(true));
+            }
+
+            return Result.Ok;
+        }),
+
+        ["-TRAILING"] = Region((state, address, length) => {
+            while (length > 0 && state.Memory[address + length - 1] == ' ') {
+                length--;
+            }
+
+            state.Stack.Push(address, length);
+            return Result.Ok;
+        }),
+
+        ["/STRING"] = Require((s, n, length, address) => s.Push(address + n, length - n)),
+
+        // Parsing
+        ["PARSE"] = Delimited((state, delimiter) => {
+            if (!TryPlace(state, State.ParseBuffer, State.BufferSize, state.Tokens.ReadUntil(delimiter, out _), out var length)) {
+                return new Error("Parsed text is too long.");
+            }
+
+            state.Stack.Push(State.ParseBuffer, length);
+            return Result.Ok;
+        }),
+
+        ["WORD"] = Delimited((state, delimiter) => {
+            var text = delimiter == ' ' ? state.Tokens.Next() : state.Tokens.Next(delimiter);
+            if (!TryPlace(state, State.ParseBuffer + 1, State.BufferSize - 1, text, out var length)) {
+                return new Error("Parsed text is too long.");
+            }
+
+            state.Memory[State.ParseBuffer] = length;
+            state.Stack.Push(State.ParseBuffer);
+            return Result.Ok;
+        }),
+
+        [">NUMBER"] = new(state => {
+            var s = state.Stack;
+            if (s.Count < 4) {
+                return new Error("Requires 4 values on the stack.");
+            }
+
+            var valid = TryPopRegion(state, out var address, out var length);
+            var high = s.Pop();
+            var low = s.Pop();
+
+            if (!valid) {
+                return new Error("Invalid address range.");
+            }
+
+            var value = low + high * DoubleCell;
+            var converted = 0;
+
+            for (; converted < length; converted++) {
+                var digit = state.Memory[address + converted] - '0';
+                if (!double.IsInteger(digit) || digit is < 0 or > 9) {
+                    break;
+                }
+
+                value = value * 10 + digit;
+            }
+
+            var carried = Math.Floor(value / DoubleCell);
+            s.Push(value - carried * DoubleCell, carried, address + converted, length - converted);
+            return Result.Ok;
+        }),
+
+        // Input
+        ["KEY"] = new(state => state.Input.ReadKey() is int key ? Literal(key)(state) : new Error("End of input.")),
+
+        ["ACCEPT"] = Region((state, address, capacity) => {
+            if (state.Input.ReadLine() is not string line) {
+                return new Error("End of input.");
+            }
+
+            TryPlace(state, address, capacity, line, out var count);
+            state.Stack.Push(count);
             return Result.Ok;
         }),
 
@@ -239,6 +367,16 @@ public static class Words {
         ["!"] = Address((state, address, value) => state.Memory[address] = value),
         ["+!"] = Address((state, address, value) => state.Memory[address] += value),
         ["?"] = Address((state, address) => state.Output.Write($"{state.Memory[address]} ")),
+        ["C@"] = Address((state, address) => state.Stack.Push(state.Memory[address])),
+
+        ["C!"] = Address((state, address, value) => {
+            if (!IsCharacter(value)) {
+                return new Error("Requires a valid character code.");
+            }
+
+            state.Memory[address] = value;
+            return Result.Ok;
+        }),
 
         ["HERE"] = new(state => Literal(state.Memory.Count)(state)),
 
@@ -256,8 +394,47 @@ public static class Words {
         }),
 
         [","] = Take((state, value) => state.Memory.Add(value)),
+
+        ["C,"] = Take((state, value) => {
+            if (!IsCharacter(value)) {
+                return new Error("Requires a valid character code.");
+            }
+
+            state.Memory.Add(value);
+            return Result.Ok;
+        }),
+
         ["CELLS"] = Operator(a => a),
         ["CELL+"] = Operator(a => a + 1),
+        ["CHARS"] = Operator(a => a),
+        ["CHAR+"] = Operator(a => a + 1),
+
+        ["MOVE"] = Copying((memory, source, target, length) => memory.Slice(source, length).CopyTo(memory.Slice(target, length))),
+
+        ["CMOVE"] = Copying((memory, source, target, length) => {
+            for (var i = 0; i < length; i++) {
+                memory[target + i] = memory[source + i];
+            }
+        }),
+
+        ["CMOVE>"] = Copying((memory, source, target, length) => {
+            for (var i = length - 1; i >= 0; i--) {
+                memory[target + i] = memory[source + i];
+            }
+        }),
+
+        ["FILL"] = Region((state, address, length, character) => {
+            if (!IsCharacter(character)) {
+                return new Error("Requires a valid character code.");
+            }
+
+            CollectionsMarshal.AsSpan(state.Memory).Slice(address, length).Fill(character);
+            return Result.Ok;
+        }),
+
+        ["ERASE"] = Region((state, address, length) => CollectionsMarshal.AsSpan(state.Memory).Slice(address, length).Fill(0)),
+        ["BLANK"] = Region((state, address, length) => CollectionsMarshal.AsSpan(state.Memory).Slice(address, length).Fill(' ')),
+        ["PAD"] = Constant(State.Pad),
 
         // Definitions
         [":"] = Starting(state => {
@@ -524,6 +701,7 @@ public static class Words {
     });
 
     private const int MemoryLimit = 1 << 24;
+    private const double DoubleCell = 18446744073709551616.0;
 
     private static Word Constant(double value) =>
         new(Literal(value));
@@ -632,7 +810,10 @@ public static class Words {
         return Result.Ok;
     });
 
-    private static Word Address(Action<State, int, double> action) => new(state => {
+    private static Word Address(Action<State, int, double> action) =>
+        Address((state, address, value) => { action(state, address, value); return Result.Ok; });
+
+    private static Word Address(Func<State, int, double, Result> action) => new(state => {
         var s = state.Stack;
         if (s.Count < 2) {
             return new Error("Requires 2 values on the stack.");
@@ -645,9 +826,59 @@ public static class Words {
             return new Error("Invalid address.");
         }
 
-        action(state, address, value);
+        return action(state, address, value);
+    });
+
+    private static Word Region(Func<State, int, int, Result> action) => new(state => {
+        if (state.Stack.Count < 2) {
+            return new Error("Requires 2 values on the stack.");
+        }
+
+        return TryPopRegion(state, out var address, out var length) ? action(state, address, length) : new Error("Invalid address range.");
+    });
+
+    private static Word Region(Action<State, int, int> action) =>
+        Region((state, address, length) => { action(state, address, length); return Result.Ok; });
+
+    private static Word Region(Func<State, int, int, double, Result> action) => new(state => {
+        if (state.Stack.Count < 3) {
+            return new Error("Requires 3 values on the stack.");
+        }
+
+        var value = state.Stack.Pop();
+        return TryPopRegion(state, out var address, out var length) ? action(state, address, length, value) : new Error("Invalid address range.");
+    });
+
+    private static Word Regions(Func<State, int, int, int, int, Result> action) => new(state => {
+        if (state.Stack.Count < 4) {
+            return new Error("Requires 4 values on the stack.");
+        }
+
+        var secondValid = TryPopRegion(state, out var second, out var secondLength);
+        var firstValid = TryPopRegion(state, out var first, out var firstLength);
+        return firstValid && secondValid ? action(state, first, firstLength, second, secondLength) : new Error("Invalid address range.");
+    });
+
+    private static Word Copying(Action<Span<double>, int, int, int> copy) => new(state => {
+        var s = state.Stack;
+        if (s.Count < 3) {
+            return new Error("Requires 3 values on the stack.");
+        }
+
+        var length = s.Pop();
+        var target = s.Pop();
+        var source = s.Pop();
+
+        if (!IsRegion(state, source, length) || !IsRegion(state, target, length)) {
+            return new Error("Invalid address range.");
+        }
+
+        copy(CollectionsMarshal.AsSpan(state.Memory), (int)source, (int)target, (int)length);
         return Result.Ok;
     });
+
+    private static Word Delimited(Func<State, char, Result> action) => Take((state, delimiter) =>
+        IsCharacter(delimiter) && delimiter <= char.MaxValue ? action(state, (char)delimiter) : new Error("Requires a valid delimiter."));
 
     private static Word Immediate(Func<State, Result> action) => new(action, Immediate: true);
 
@@ -701,23 +932,11 @@ public static class Words {
         return Result.Ok;
     });
 
-    private static Word Starting(Func<State, Result> start) => Immediate(state =>
+    private static Word Starting(Instruction start) => Immediate(state =>
         state.IsDefining ? new Error("Cannot be used inside a definition.") : start(state));
 
     private static Word Accessing<T>(string kind, Func<int, Instruction> access) where T : Data => Immediate(state =>
-        Find(state, word => {
-            if (word is not T data) {
-                return new Error($"{word.Name} is not a {kind}.");
-            }
-
-            var instruction = access(data.Address);
-            if (!state.IsCompiling) {
-                return instruction(state);
-            }
-
-            state.Compile(instruction);
-            return Result.Ok;
-        }));
+        Find(state, word => word is T data ? Perform(state, access(data.Address)) : new Error($"{word.Name} is not a {kind}.")));
 
     private static Word Resolving(Func<State, Word, Result> action) => Take((state, token) =>
         state.TryGetWord(token, out var word) ? action(state, word) : new Error("Invalid execution token."));
@@ -747,6 +966,11 @@ public static class Words {
 
     private static Instruction Literal(double value) => state => {
         state.Stack.Push(value);
+        return Result.Ok;
+    };
+
+    private static Instruction Literal(double first, double second) => state => {
+        state.Stack.Push(first, second);
         return Result.Ok;
     };
 
@@ -910,6 +1134,95 @@ public static class Words {
         return state.TryFind(name, out var word) ? use(word) : new Error($"Unable to recognize {name}.");
     }
 
+    private static Result Perform(State state, Instruction instruction) {
+        if (!state.IsCompiling) {
+            return instruction(state);
+        }
+
+        state.Compile(instruction);
+        return Result.Ok;
+    }
+
+    private static Result StringLiteral(State state, ReadOnlySpan<char> text) {
+        var address = state.Memory.Count;
+        var length = Append(state, text);
+        return Perform(state, Literal(address, length));
+    }
+
+    private static int Append(State state, ReadOnlySpan<char> text) {
+        var start = state.Memory.Count;
+        foreach (var rune in text.EnumerateRunes()) {
+            state.Memory.Add(rune.Value);
+        }
+
+        return state.Memory.Count - start;
+    }
+
+    private static bool TryPlace(State state, int address, int capacity, ReadOnlySpan<char> text, out int length) {
+        length = 0;
+
+        foreach (var rune in text.EnumerateRunes()) {
+            if (length == capacity) {
+                return false;
+            }
+
+            state.Memory[address + length++] = rune.Value;
+        }
+
+        return true;
+    }
+
+    private static Result Unescape(ReadOnlySpan<char> raw, out string text) {
+        var builder = new StringBuilder(raw.Length);
+        text = "";
+
+        for (var i = 0; i < raw.Length; i++) {
+            if (raw[i] != '\\') {
+                builder.Append(raw[i]);
+                continue;
+            }
+
+            if (++i == raw.Length) {
+                return new Error("Incomplete escape.");
+            }
+
+            if (raw[i] == 'x') {
+                if (i + 2 >= raw.Length || !byte.TryParse(raw.Slice(i + 1, 2), NumberStyles.AllowHexSpecifier, null, out var code)) {
+                    return new Error("\\x requires two hex digits.");
+                }
+
+                builder.Append((char)code);
+                i += 2;
+                continue;
+            }
+
+            var escaped = raw[i] switch {
+                'a' => "\a",
+                'b' => "\b",
+                'e' => "\u001b",
+                'f' => "\f",
+                'l' or 'n' => "\n",
+                'm' => "\r\n",
+                'q' or '"' => "\"",
+                'r' => "\r",
+                't' => "\t",
+                'v' => "\v",
+                'z' => "\0",
+                '\\' => "\\",
+                _ => null,
+            };
+
+            if (escaped is null) {
+                return new Error($"Unknown escape \\{raw[i]}.");
+            }
+
+            builder.Append(escaped);
+        }
+
+        text = builder.ToString();
+        return Result.Ok;
+    }
+
     private static Result CompileCall(State state, Word word) {
         if (!state.IsCompiling) {
             return new Error("Only valid inside a definition.");
@@ -932,11 +1245,24 @@ public static class Words {
         return Result.Ok;
     }
 
+    private static bool IsCharacter(double value) =>
+        double.IsInteger(value) && value >= 0 && value <= 0x10FFFF && Rune.IsValid((int)value);
+
     private static double Flag(bool value) =>
         value ? -1 : 0;
 
     private static bool IsInteger(double value) =>
         double.IsInteger(value) && value >= long.MinValue && value < -(double)long.MinValue;
+
+    private static bool IsRegion(State state, double start, double length) =>
+        double.IsInteger(start) && double.IsInteger(length) && start >= 0 && length >= 0 && start + length <= state.Memory.Count;
+
+    private static bool TryPopRegion(State state, out int address, out int length) {
+        var size = state.Stack.Pop();
+        var start = state.Stack.Pop();
+        (address, length) = ((int)start, (int)size);
+        return IsRegion(state, start, size);
+    }
 
     private static bool TryGetAddress(State state, double value, out int address) {
         address = (int)value;
