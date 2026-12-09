@@ -68,6 +68,11 @@ public static class Words {
 
         ["CLEAR"] = Do(s => s.Clear()),
 
+        // Return stack
+        [">R"] = Take((state, value) => state.ReturnStack.Push(value)),
+        ["R>"] = FromReturnStack(returns => returns.Pop()),
+        ["R@"] = FromReturnStack(returns => returns.Peek()),
+
         // Output
         ["."] = Write((state, i) => state.Output.Write($"{i} ")),
 
@@ -107,6 +112,20 @@ public static class Words {
             else {
                 state.Output.Write(text);
             }
+        }),
+
+        [".("] = Immediate(state => state.Output.Write(state.Tokens.ReadUntil(')', out _))),
+
+        // Characters
+        ["BL"] = Constant(' '),
+        ["CHAR"] = new(state => ReadCharacter(state, out var character) is Error error ? error : Literal(character)(state)),
+        ["[CHAR]"] = Compiling(state => {
+            if (ReadCharacter(state, out var character) is Error error) {
+                return error;
+            }
+
+            state.Compile(Literal(character));
+            return Result.Ok;
         }),
 
         // Constants
@@ -176,6 +195,9 @@ public static class Words {
         ["AND"] = Bitwise((a, b) => a & b),
         ["OR"] = Bitwise((a, b) => a | b),
         ["XOR"] = Bitwise((a, b) => a ^ b),
+        ["INVERT"] = Operator(a => ~(long)a, a => !IsInteger(a), "Requires an integer."),
+        ["LSHIFT"] = Shift((a, n) => a << n),
+        ["RSHIFT"] = Shift((a, n) => (long)((ulong)a >> n)),
 
         // Math
         ["SQRT"] = Operator(Math.Sqrt, a => a < 0, "Requires a non-negative value."),
@@ -218,10 +240,42 @@ public static class Words {
         ["+!"] = Address((state, address, value) => state.Memory[address] += value),
         ["?"] = Address((state, address) => state.Output.Write($"{state.Memory[address]} ")),
 
+        ["HERE"] = new(state => Literal(state.Memory.Count)(state)),
+
+        ["ALLOT"] = Take((state, n) => {
+            if (!double.IsInteger(n) || n < 0) {
+                return new Error("Requires a non-negative integer.");
+            }
+
+            if (state.Memory.Count + n > MemoryLimit) {
+                return new Error("Not enough memory.");
+            }
+
+            state.Memory.AddRange(new double[(int)n]);
+            return Result.Ok;
+        }),
+
+        [","] = Take((state, value) => state.Memory.Add(value)),
+        ["CELLS"] = Operator(a => a),
+        ["CELL+"] = Operator(a => a + 1),
+
         // Definitions
-        [":"] = Defining((state, name) => state.Blocks.Push(new Definition(name))),
+        [":"] = Immediate(state => {
+            if (state.IsCompiling) {
+                return new Error("Cannot be used inside a definition.");
+            }
+
+            if (ReadName(state, out var name) is Error error) {
+                return error;
+            }
+
+            state.Blocks.Push(new Definition(name));
+            return Result.Ok;
+        }),
 
         [";"] = Compiling(state => {
+            state.TryClose("DOES>", out _);
+
             if (state.Blocks.Peek() is not Definition definition) {
                 return new Error($"Unclosed {state.Blocks.Peek().Opener}.");
             }
@@ -232,7 +286,7 @@ public static class Words {
         }),
 
         ["VARIABLE"] = Defining((state, name) => {
-            state.Define(name, Constant(state.Memory.Count));
+            state.Define(name, new Created(state.Memory.Count));
             state.Memory.Add(0);
         }),
 
@@ -245,9 +299,51 @@ public static class Words {
             return Result.Ok;
         }),
 
+        ["VALUE"] = Defining((state, name) => {
+            if (state.Stack.Count < 1) {
+                return new Error("Requires 1 value on the stack.");
+            }
+
+            state.Define(name, new Value(state.Memory.Count));
+            state.Memory.Add(state.Stack.Pop());
+            return Result.Ok;
+        }),
+
+        ["TO"] = Immediate(state => {
+            var name = state.Tokens.Next();
+            if (name.IsEmpty) {
+                return new Error("Requires a name.");
+            }
+
+            if (!state.Definitions.TryGetValue(name.ToString(), out var word) || word is not Value value) {
+                return new Error($"{name} is not a VALUE.");
+            }
+
+            var store = Store(value.Address);
+            if (!state.IsCompiling) {
+                return store(state);
+            }
+
+            state.Compile(store);
+            return Result.Ok;
+        }),
+
+        ["CREATE"] = Defining((state, name) => state.Define(name, new Created(state.Memory.Count))),
+
+        ["DOES>"] = Compiling(state => {
+            if (state.Blocks.Peek() is not Definition) {
+                return new Error($"Unclosed {state.Blocks.Peek().Opener}.");
+            }
+
+            var behavior = new Block("DOES>");
+            state.Compile(Does(behavior.Code));
+            state.Blocks.Push(behavior);
+            return Result.Ok;
+        }),
+
         // Control flow
         ["IF"] = Opening("IF"),
-        ["ELSE"] = Opening("ELSE", after: "IF"),
+        ["ELSE"] = Opening("ELSE", "IF"),
 
         ["THEN"] = Compiling(state => {
             if (state.TryClose("ELSE", out var otherwise)) {
@@ -278,7 +374,15 @@ public static class Words {
 
             return Result.Ok;
         }),
-        ["WHILE"] = Opening("WHILE", after: "BEGIN"),
+        ["AGAIN"] = Closing("AGAIN", "BEGIN", (_, body) => state => {
+            while (true) {
+                var result = Run(body, state);
+                if (result is not Ok) {
+                    return result;
+                }
+            }
+        }),
+        ["WHILE"] = Opening("WHILE", "BEGIN"),
         ["REPEAT"] = Closing("REPEAT", "WHILE", (initialState, body) => {
             var condition = initialState.Blocks.Pop().Code;
 
@@ -310,8 +414,28 @@ public static class Words {
         ["LOOP"] = Looping("LOOP", stepped: false),
         ["+LOOP"] = Looping("+LOOP", stepped: true),
         ["LEAVE"] = InLoop(1, _ => Result.Leave),
+        ["UNLOOP"] = InLoop(1, _ => Result.Ok),
         ["I"] = LoopIndex(1),
         ["J"] = LoopIndex(2),
+
+        ["CASE"] = Opening("CASE"),
+        ["OF"] = Opening("OF", "CASE", "ENDOF"),
+        ["ENDOF"] = Opening("ENDOF", "OF"),
+        ["ENDCASE"] = Compiling(state => {
+            if (!state.TryClose("ENDOF", out var otherwise) && !state.TryClose("CASE", out otherwise)) {
+                return new Error("ENDCASE without CASE.");
+            }
+
+            var clauses = new Stack<(List<Instruction> Key, List<Instruction> Body)>();
+            for (var block = otherwise; block.Opener != "CASE";) {
+                var body = state.Blocks.Pop().Code;
+                block = state.Blocks.Pop();
+                clauses.Push((block.Code, body));
+            }
+
+            state.Compile(Case([.. clauses], otherwise.Code));
+            return Result.Ok;
+        }),
 
         ["RECURSE"] = Compiling(state => {
             var definition = state.Blocks.OfType<Definition>().Single();
@@ -327,6 +451,20 @@ public static class Words {
         // System
         ["PAGE"] = Write(state => state.Output.Clear()),
         ["BYE"] = new(_ => Result.Bye),
+        ["ABORT"] = new(state => Abort(state, "Aborted.")),
+
+        ["ABORT\""] = Compiling(state => {
+            var message = state.Tokens.ReadUntil('"', out _).ToString();
+
+            state.Compile(s => {
+                if (s.Stack.Count < 1) {
+                    return new Error("ABORT\": Requires 1 value on the stack.");
+                }
+
+                return s.Stack.Pop() == 0 ? Result.Ok : Abort(s, message);
+            });
+        }),
+
         ["WORDS"] = new(state => {
             if (Dictionary is not null) {
                 var names = state.Definitions.Keys
@@ -346,8 +484,10 @@ public static class Words {
         return Result.Ok;
     });
 
+    private const int MemoryLimit = 1 << 24;
+
     private static Word Constant(double value) =>
-        Do(s => s.Push(value));
+        new(Literal(value));
 
     private static Word Require(Func<Stack<double>, double, Result> action) => new(state => {
         var s = state.Stack;
@@ -386,11 +526,26 @@ public static class Words {
         return Result.Ok;
     });
 
-    private static Word Write(Func<State, double, Result> write) => new(state =>
-        state.Stack.Count < 1 ? new Error("Requires 1 value on the stack.") : write(state, state.Stack.Pop()));
+    private static Word Write(Func<State, double, Result> write) =>
+        Take(write);
 
     private static Word Write(Action<State, double> write) =>
-        Write((state, value) => { write(state, value); return Result.Ok; });
+        Take(write);
+
+    private static Word Take(Func<State, double, Result> action) => new(state =>
+        state.Stack.Count < 1 ? new Error("Requires 1 value on the stack.") : action(state, state.Stack.Pop()));
+
+    private static Word Take(Action<State, double> action) =>
+        Take((state, value) => { action(state, value); return Result.Ok; });
+
+    private static Word FromReturnStack(Func<Stack<double>, double> take) => new(state => {
+        if (state.ReturnStack.Count < 1) {
+            return new Error("Requires 1 value on the return stack.");
+        }
+
+        state.Stack.Push(take(state.ReturnStack));
+        return Result.Ok;
+    });
 
     private static Word Operator(Func<double, double> op, Func<double, bool>? validate = null, string error = "Error!") =>
         Require((s, a) => {
@@ -414,6 +569,9 @@ public static class Words {
 
     private static Word Bitwise(Func<long, long, long> op) =>
         Operator((a, b) => op((long)a, (long)b), (a, b) => !IsInteger(a) || !IsInteger(b), "Requires integer values.");
+
+    private static Word Shift(Func<long, int, long> shift) =>
+        Operator((a, n) => shift((long)a, (int)n), (a, n) => !IsInteger(a) || !double.IsInteger(n) || n < 0 || n > 63, "Requires an integer and a shift from 0 to 63.");
 
     private static Word Predicate(Func<double, bool> predicate) =>
         Require((s, a) => s.Push(Flag(predicate(a))));
@@ -463,9 +621,9 @@ public static class Words {
     private static Word Compiling(Action<State> action) =>
         Compiling(state => { action(state); return Result.Ok; });
 
-    private static Word Opening(string opener, string? after = null) => Compiling(state => {
-        if (after is not null && state.Blocks.Peek().Opener != after) {
-            return new Error($"{opener} without {after}.");
+    private static Word Opening(string opener, params string[] after) => Compiling(state => {
+        if (after.Length > 0 && !after.Contains(state.Blocks.Peek().Opener)) {
+            return new Error($"{opener} without {after[0]}.");
         }
 
         state.Blocks.Push(new(opener));
@@ -504,17 +662,8 @@ public static class Words {
         return Result.Ok;
     });
 
-    private static Word Defining(Func<State, string, Result> define) => Immediate(state => {
-        if (state.IsCompiling) {
-            return new Error("Cannot be used inside a definition.");
-        }
-
-        if (ReadName(state, out var name) is Error error) {
-            return error;
-        }
-
-        return define(state, name);
-    });
+    private static Word Defining(Func<State, string, Result> define) => new(state =>
+        ReadName(state, out var name) is Error error ? error : define(state, name));
 
     private static Word Defining(Action<State, string> define) =>
         Defining((state, name) => { define(state, name); return Result.Ok; });
@@ -536,10 +685,82 @@ public static class Words {
             var result => result,
         };
 
+    private static Instruction Literal(double value) => state => {
+        state.Stack.Push(value);
+        return Result.Ok;
+    };
+
     private static Instruction Print(string text) => state => {
         state.Output.Write(text);
         return Result.Ok;
     };
+
+    private static Instruction Store(int address) => state => {
+        if (state.Stack.Count < 1) {
+            return new Error("Requires 1 value on the stack.");
+        }
+
+        state.Memory[address] = state.Stack.Pop();
+        return Result.Ok;
+    };
+
+    private static Instruction Does(List<Instruction> behavior) {
+        var run = Subroutine(behavior);
+
+        return state => {
+            if (state.Latest is not Created created) {
+                return new Error("Requires a word made with CREATE.");
+            }
+
+            var address = created.Address;
+            state.Define(created.Name, created with {
+                Action = s => {
+                    s.Stack.Push(address);
+                    return run(s);
+                },
+            });
+
+            return Result.Exit;
+        };
+    }
+
+    private static Instruction Case((List<Instruction> Key, List<Instruction> Body)[] clauses, List<Instruction> otherwise) => state => {
+        var stack = state.Stack;
+
+        foreach (var (key, body) in clauses) {
+            var result = Run(key, state);
+            if (result is not Ok) {
+                return result;
+            }
+
+            if (stack.Count < 2) {
+                return new Error("OF: Requires 2 values on the stack.");
+            }
+
+            var candidate = stack.Pop();
+            if (stack.Peek() == candidate) {
+                stack.Pop();
+                return Run(body, state);
+            }
+        }
+
+        var fallback = Run(otherwise, state);
+        if (fallback is not Ok) {
+            return fallback;
+        }
+
+        if (stack.Count < 1) {
+            return new Error("ENDCASE: Requires 1 value on the stack.");
+        }
+
+        stack.Pop();
+        return Result.Ok;
+    };
+
+    private static Result Abort(State state, string message) {
+        state.Stack.Clear();
+        return new Error(message);
+    }
 
     private static Instruction If(List<Instruction> then, List<Instruction> otherwise) => state =>
         state.Stack.Count < 1 ? new Error("IF: Requires 1 value on the stack.") : Run(state.Stack.Pop() != 0 ? then : otherwise, state);
@@ -612,6 +833,19 @@ public static class Words {
             return new Error($"Cannot redefine {word.Name}.");
         }
 
+        return Result.Ok;
+    }
+
+    private static Result ReadCharacter(State state, out double character) {
+        character = 0;
+
+        var token = state.Tokens.Next();
+        if (token.IsEmpty) {
+            return new Error("Requires a character.");
+        }
+
+        Rune.DecodeFromUtf16(token, out var rune, out _);
+        character = rune.Value;
         return Result.Ok;
     }
 

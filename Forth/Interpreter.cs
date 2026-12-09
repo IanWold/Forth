@@ -29,6 +29,7 @@ public class Interpreter {
             switch (Execute(token)) {
                 case Error(var message):
                     state.Blocks.Clear();
+                    state.ReturnStack.Clear();
                     return new Error($"{token}: {message}");
                 case Bye:
                     return Result.Bye;
