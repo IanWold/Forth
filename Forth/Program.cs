@@ -26,7 +26,7 @@ static void RunRepl(Stack<double> stack) {
             break;
         }
 
-        foreach (var word in Tokenize(input)) {
+        foreach (var word in new Tokenizer(input)) {
             if (Execute(word, stack) is string error) {
                 ReportError($"{word}: {error}");
             }
@@ -45,7 +45,7 @@ static bool RunFile(string path, Stack<double> stack) {
     foreach (var line in File.ReadLines(path)) {
         lineNumber++;
         
-        foreach (var word in Tokenize(line)) {
+        foreach (var word in new Tokenizer(line)) {
             if (Execute(word, stack) is string error) {
                 ReportError($"{path}:{lineNumber}: {word}: {error}");
                 return false;
@@ -56,11 +56,13 @@ static bool RunFile(string path, Stack<double> stack) {
     return true;
 }
 
-static string[] Tokenize(string line) =>
-    line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+static string? Execute(ReadOnlySpan<char> word, Stack<double> stack) {
+    if (TryParseInteger(word, out var integer)) {
+        stack.Push(integer);
+        return null;
+    }
 
-static string? Execute(string word, Stack<double> stack) {
-    if (Words.Dictionary.TryGetValue(word, out var action)) {
+    if (Words.TryGet(word, out var action)) {
         return action(stack);
     }
 
@@ -70,6 +72,28 @@ static string? Execute(string word, Stack<double> stack) {
     }
 
     return "Unable to recognize word.";
+}
+
+static bool TryParseInteger(ReadOnlySpan<char> word, out double value) {
+    var negative = word.StartsWith('-');
+    var digits = negative ? word[1..] : word;
+    value = 0;
+
+    if (digits.IsEmpty || digits.Length > 15) {
+        return false;
+    }
+
+    long result = 0;
+    foreach (var c in digits) {
+        if (!char.IsAsciiDigit(c)) {
+            return false;
+        }
+
+        result = result * 10 + (c - '0');
+    }
+
+    value = negative ? -(double)result : result;
+    return true;
 }
 
 static void ReportError(string message) {
