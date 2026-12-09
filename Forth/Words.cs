@@ -75,9 +75,16 @@ public static class Words {
         ["R@"] = FromReturnStack(returns => returns.Peek()),
 
         // Output
-        ["."] = Write((state, i) => state.Output.Write($"{i} ")),
+        ["."] = Write((state, value) => PrintNumber(state, value, unsigned: false)),
 
-        [".S"] = Write(state => state.Output.WriteLine($"<{state.Stack.Count}> {string.Join(" ", state.Stack.Reverse())}")),
+        [".S"] = new(state => {
+            if (!TryGetRadix(state, out var radix)) {
+                return new Error("Invalid BASE.");
+            }
+
+            state.Output.WriteLine($"<{state.Stack.Count}> {string.Join(" ", state.Stack.Reverse().Select(value => Number.Format(value, radix)))}");
+            return Result.Ok;
+        }),
 
         ["CR"] = Write(state => state.Output.WriteLine()),
         ["SPACE"] = Write(state => state.Output.Write(" ")),
@@ -226,22 +233,67 @@ public static class Words {
                 return new Error("Invalid address range.");
             }
 
-            var value = low + high * DoubleCell;
-            var converted = 0;
-
-            for (; converted < length; converted++) {
-                var digit = state.Memory[address + converted] - '0';
-                if (!double.IsInteger(digit) || digit is < 0 or > 9) {
-                    break;
-                }
-
-                value = value * 10 + digit;
+            if (!TryGetRadix(state, out var radix)) {
+                return new Error("Invalid BASE.");
             }
 
-            var carried = Math.Floor(value / DoubleCell);
-            s.Push(value - carried * DoubleCell, carried, address + converted, length - converted);
+            if (!TryGetDoubleCell(low, high, out var value)) {
+                return new Error("Requires a double-cell integer.");
+            }
+
+            var converted = 0;
+            while (converted < length && Number.TryGetDigit(state.Memory[address + converted], radix, out var digit)) {
+                value = value * (uint)radix + (uint)digit;
+                converted++;
+            }
+
+            PushDoubleCell(s, value);
+            s.Push(address + converted, length - converted);
             return Result.Ok;
         }),
+
+        // Number formatting
+        ["BASE"] = Constant(State.Base),
+        ["DECIMAL"] = new(state => SetBase(state, 10)),
+        ["HEX"] = new(state => SetBase(state, 16)),
+
+        ["U."] = Write((state, value) => PrintNumber(state, value, unsigned: true)),
+        [".R"] = Aligned(unsigned: false),
+        ["U.R"] = Aligned(unsigned: true),
+
+        ["<#"] = new(state => {
+            state.Hold = State.HoldEnd;
+            return Result.Ok;
+        }),
+
+        ["#"] = Converting(all: false),
+        ["#S"] = Converting(all: true),
+        ["HOLD"] = Take(Hold),
+
+        ["HOLDS"] = Region((state, address, length) => {
+            for (var i = length - 1; i >= 0; i--) {
+                if (Hold(state, state.Memory[address + i]) is Error error) {
+                    return error;
+                }
+            }
+
+            return Result.Ok;
+        }),
+
+        ["SIGN"] = Take((state, n) => n < 0 ? Hold(state, '-') : Result.Ok),
+
+        ["#>"] = new(state => {
+            if (state.Stack.Count < 2) {
+                return new Error("Requires 2 values on the stack.");
+            }
+
+            state.Stack.Pop();
+            state.Stack.Pop();
+            state.Stack.Push(state.Hold, State.HoldEnd - state.Hold);
+            return Result.Ok;
+        }),
+
+        ["S>D"] = Require((s, n) => s.Push(n, n < 0 ? -1 : 0)),
 
         // Input
         ["KEY"] = new(state => state.Input.ReadKey() is int key ? Literal(key)(state) : new Error("End of input.")),
@@ -345,7 +397,7 @@ public static class Words {
         ["CEIL"] = Operator(Math.Ceiling),
         ["ROUND"] = Operator(Math.Round),
         ["TRUNC"] = Operator(Math.Truncate),
-        ["SIGN"] = Operator(a => double.IsNaN(a) ? double.NaN : Math.Sign(a)),
+        ["SIGNUM"] = Operator(a => double.IsNaN(a) ? double.NaN : Math.Sign(a)),
         ["EXP"] = Operator(Math.Exp),
         ["LN"] = Operator(Math.Log, a => a <= 0, "Requires a positive value."),
         ["LOG"] = Operator(Math.Log10, a => a <= 0, "Requires a positive value."),
@@ -366,7 +418,7 @@ public static class Words {
         ["@"] = Address((state, address) => state.Stack.Push(state.Memory[address])),
         ["!"] = Address((state, address, value) => state.Memory[address] = value),
         ["+!"] = Address((state, address, value) => state.Memory[address] += value),
-        ["?"] = Address((state, address) => state.Output.Write($"{state.Memory[address]} ")),
+        ["?"] = Address((state, address) => PrintNumber(state, state.Memory[address], unsigned: false)),
         ["C@"] = Address((state, address) => state.Stack.Push(state.Memory[address])),
 
         ["C!"] = Address((state, address, value) => {
@@ -701,7 +753,6 @@ public static class Words {
     });
 
     private const int MemoryLimit = 1 << 24;
-    private const double DoubleCell = 18446744073709551616.0;
 
     private static Word Constant(double value) =>
         new(Literal(value));
@@ -796,7 +847,10 @@ public static class Words {
     private static Word Predicate(Func<double, double, bool> predicate) =>
         Require((s, b, a) => s.Push(Flag(predicate(a, b))));
 
-    private static Word Address(Action<State, int> action) => new(state => {
+    private static Word Address(Action<State, int> action) =>
+        Address((state, address) => { action(state, address); return Result.Ok; });
+
+    private static Word Address(Func<State, int, Result> action) => new(state => {
         var s = state.Stack;
         if (s.Count < 1) {
             return new Error("Requires 1 value on the stack.");
@@ -806,8 +860,7 @@ public static class Words {
             return new Error("Invalid address.");
         }
 
-        action(state, address);
-        return Result.Ok;
+        return action(state, address);
     });
 
     private static Word Address(Action<State, int, double> action) =>
@@ -874,6 +927,51 @@ public static class Words {
         }
 
         copy(CollectionsMarshal.AsSpan(state.Memory), (int)source, (int)target, (int)length);
+        return Result.Ok;
+    });
+
+    private static Word Aligned(bool unsigned) => new(state => {
+        var s = state.Stack;
+        if (s.Count < 2) {
+            return new Error("Requires 2 values on the stack.");
+        }
+
+        var width = s.Pop();
+        var value = s.Pop();
+
+        if (!IsInteger(width)) {
+            return new Error("Requires an integer width.");
+        }
+
+        return PrintNumber(state, value, unsigned, width);
+    });
+
+    private static Word Converting(bool all) => new(state => {
+        var s = state.Stack;
+        if (s.Count < 2) {
+            return new Error("Requires 2 values on the stack.");
+        }
+
+        var high = s.Pop();
+        var low = s.Pop();
+
+        if (!TryGetRadix(state, out var radix)) {
+            return new Error("Invalid BASE.");
+        }
+
+        if (!TryGetDoubleCell(low, high, out var value)) {
+            return new Error("Requires a double-cell integer.");
+        }
+
+        do {
+            if (Hold(state, Number.Digit((int)(value % (uint)radix))) is Error error) {
+                return error;
+            }
+
+            value /= (uint)radix;
+        } while (all && value != 0);
+
+        PushDoubleCell(s, value);
         return Result.Ok;
     });
 
@@ -1143,6 +1241,53 @@ public static class Words {
         return Result.Ok;
     }
 
+    private static Result PrintNumber(State state, double value, bool unsigned, double? width = null) {
+        if (!TryGetRadix(state, out var radix)) {
+            return new Error("Invalid BASE.");
+        }
+
+        string text;
+        if (!unsigned) {
+            text = Number.Format(value, radix);
+        }
+        else if (TryGetCell(value, out var cell)) {
+            text = Number.Format(cell, radix);
+        }
+        else {
+            return new Error("Requires an integer.");
+        }
+
+        if (width is null) {
+            state.Output.Write($"{text} ");
+            return Result.Ok;
+        }
+
+        for (var i = (double)text.Length; i < width; i++) {
+            state.Output.Write(" ");
+        }
+
+        state.Output.Write(text);
+        return Result.Ok;
+    }
+
+    private static Result SetBase(State state, int radix) {
+        state.Memory[State.Base] = radix;
+        return Result.Ok;
+    }
+
+    private static Result Hold(State state, double character) {
+        if (!IsCharacter(character)) {
+            return new Error("Requires a valid character code.");
+        }
+
+        if (state.Hold == State.HoldBuffer) {
+            return new Error("Pictured output is too long.");
+        }
+
+        state.Memory[--state.Hold] = character;
+        return Result.Ok;
+    }
+
     private static Result StringLiteral(State state, ReadOnlySpan<char> text) {
         var address = state.Memory.Count;
         var length = Append(state, text);
@@ -1253,6 +1398,24 @@ public static class Words {
 
     private static bool IsInteger(double value) =>
         double.IsInteger(value) && value >= long.MinValue && value < -(double)long.MinValue;
+
+    private static bool TryGetRadix(State state, out int radix) =>
+        (radix = state.Radix) > 0;
+
+    private static bool TryGetCell(double value, out ulong cell) {
+        var valid = double.IsInteger(value) && value >= long.MinValue && value < 18446744073709551616.0;
+        cell = !valid ? 0 : value < 0 ? (ulong)(long)value : (ulong)value;
+        return valid;
+    }
+
+    private static bool TryGetDoubleCell(double low, double high, out UInt128 value) {
+        var valid = TryGetCell(low, out var lowCell) & TryGetCell(high, out var highCell);
+        value = ((UInt128)highCell << 64) | lowCell;
+        return valid;
+    }
+
+    private static void PushDoubleCell(Stack<double> s, UInt128 value) =>
+        s.Push((ulong)value, (ulong)(value >> 64));
 
     private static bool IsRegion(State state, double start, double length) =>
         double.IsInteger(start) && double.IsInteger(length) && start >= 0 && length >= 0 && start + length <= state.Memory.Count;

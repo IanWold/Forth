@@ -47,7 +47,7 @@ public class Interpreter(Output output, Input input, bool multiLineComments) {
     }
 
     private Result Execute(ReadOnlySpan<char> token) {
-        if (TryParseInteger(token, out var integer)) {
+        if (TryParseInteger(token, out var integer) && state.IsDecimal) {
             return Literal(integer);
         }
 
@@ -60,7 +60,7 @@ public class Interpreter(Output output, Input input, bool multiLineComments) {
             return Result.Ok;
         }
 
-        if (double.TryParse(token, out var value)) {
+        if (Number.TryParse(token, state.Radix, out var value)) {
             return Literal(value);
         }
 

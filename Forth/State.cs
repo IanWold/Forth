@@ -8,6 +8,9 @@ public class State(Output output, Input input) {
     public const int BufferSize = 256;
     public const int Pad = 0;
     public const int ParseBuffer = Pad + BufferSize;
+    public const int HoldBuffer = ParseBuffer + BufferSize;
+    public const int HoldEnd = HoldBuffer + BufferSize;
+    public const int Base = HoldEnd;
 
     private readonly FrozenDictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> builtins = Words.Dictionary.GetAlternateLookup<ReadOnlySpan<char>>();
     private readonly Dictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> definitions = new Dictionary<string, Word>(StringComparer.OrdinalIgnoreCase).GetAlternateLookup<ReadOnlySpan<char>>();
@@ -16,7 +19,7 @@ public class State(Output output, Input input) {
 
     public Stack<double> Stack { get; } = new();
     public Stack<double> ReturnStack { get; } = new();
-    public List<double> Memory { get; } = [.. new double[ParseBuffer + BufferSize]];
+    public List<double> Memory { get; } = [.. new double[Base], 10];
     public Dictionary<string, Word> Definitions => definitions.Dictionary;
     public Tokenizer Tokens { get; } = new();
     public Stack<Block> Blocks { get; } = new();
@@ -25,6 +28,19 @@ public class State(Output output, Input input) {
     public Input Input { get; } = input;
     public bool InComment { get; set; }
     public Word? Latest { get; private set; }
+    public int Hold { get; set; } = HoldEnd;
+
+    public bool IsDecimal {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Memory[Base] == 10;
+    }
+
+    public int Radix {
+        get {
+            var value = Memory[Base];
+            return double.IsInteger(value) && value is >= 2 and <= 36 ? (int)value : 0;
+        }
+    }
 
     public bool IsDefining => Blocks.Count > 0;
     public bool IsCompiling {
