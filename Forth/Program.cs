@@ -1,106 +1,74 @@
 ﻿using Forth;
 
-var stack = new Stack<double>();
+var output = new Output(Console.Out);
+var interpreter = new Interpreter(output, multiLineComments: args.Length > 0);
 
 if (args.Length > 0) {
     foreach (var path in args) {
-        if (!RunFile(path, stack)) {
-            return 1;
+        switch (RunFile(path, interpreter)) {
+            case Error(var message):
+                ReportError(output, message);
+                return 1;
+            case Bye:
+                output.EndLine();
+                return 0;
         }
     }
 
-    Output.EndLine();
+    output.EndLine();
     return 0;
 }
 
-RunRepl(stack);
+RunRepl(interpreter, output);
 return 0;
 
-static void RunRepl(Stack<double> stack) {
+static void RunRepl(Interpreter interpreter, Output output) {
     while (true) {
-        Console.WriteLine(">");
+        output.WriteLine(">");
         if (Console.ReadLine() is not string input) {
             break;
         }
 
-        if (input.Trim().Equals("exit", StringComparison.OrdinalIgnoreCase)) {
+        if (!interpreter.IsCompiling && input.Trim().Equals("exit", StringComparison.OrdinalIgnoreCase)) {
             break;
         }
 
-        foreach (var word in new Tokenizer(input)) {
-            if (Execute(word, stack) is string error) {
-                ReportError($"{word}: {error}");
-            }
+        switch (interpreter.Interpret(input)) {
+            case Error(var message):
+                ReportError(output, message);
+                break;
+            case Bye:
+                output.EndLine();
+                return;
         }
 
-        Output.EndLine();
+        output.EndLine();
     }
 }
 
-static bool RunFile(string path, Stack<double> stack) {
+static Result RunFile(string path, Interpreter interpreter) {
     if (!File.Exists(path)) {
-        ReportError($"File not found: {path}");
-        return false;
+        return new Error($"File not found: {path}");
     }
 
     var lineNumber = 0;
 
     foreach (var line in File.ReadLines(path)) {
         lineNumber++;
-        
-        foreach (var word in new Tokenizer(line)) {
-            if (Execute(word, stack) is string error) {
-                ReportError($"{path}:{lineNumber}: {word}: {error}");
-                return false;
-            }
+
+        switch (interpreter.Interpret(line)) {
+            case Error(var message):
+                return new Error($"{path}:{lineNumber}: {message}");
+            case Bye:
+                return Result.Bye;
         }
     }
 
-    return true;
+    return interpreter.EndOfFile() is Error(var unclosed) ? new Error($"{path}: {unclosed}") : Result.Ok;
 }
 
-static string? Execute(ReadOnlySpan<char> word, Stack<double> stack) {
-    if (TryParseInteger(word, out var integer)) {
-        stack.Push(integer);
-        return null;
-    }
-
-    if (Words.TryGet(word, out var action)) {
-        return action(stack);
-    }
-
-    if (double.TryParse(word, out var value)) {
-        stack.Push(value);
-        return null;
-    }
-
-    return "Unable to recognize word.";
-}
-
-static bool TryParseInteger(ReadOnlySpan<char> word, out double value) {
-    var negative = word.StartsWith('-');
-    var digits = negative ? word[1..] : word;
-    value = 0;
-
-    if (digits.IsEmpty || digits.Length > 15) {
-        return false;
-    }
-
-    long result = 0;
-    foreach (var c in digits) {
-        if (!char.IsAsciiDigit(c)) {
-            return false;
-        }
-
-        result = result * 10 + (c - '0');
-    }
-
-    value = negative ? -(double)result : result;
-    return true;
-}
-
-static void ReportError(string message) {
-    Output.EndLine();
+static void ReportError(Output output, string message) {
+    output.EndLine();
     var previousColor = Console.ForegroundColor;
     Console.ForegroundColor = ConsoleColor.Red;
     Console.Error.WriteLine(message);

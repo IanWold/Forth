@@ -1,30 +1,30 @@
 namespace Forth;
 
-public static class Output {
-    private static bool atLineStart = true;
+public class Output(TextWriter writer) {
+    private bool atLineStart = true;
 
-    public static void Write(ReadOnlySpan<char> text) {
+    public void Write(ReadOnlySpan<char> text) {
         if (text.IsEmpty) {
             return;
         }
 
-        Console.Out.Write(text);
+        writer.Write(text);
         atLineStart = text[^1] == '\n';
     }
 
-    public static void WriteLine(string text = "") {
-        Console.Out.WriteLine(text);
+    public void WriteLine(string text = "") {
+        writer.WriteLine(text);
         atLineStart = true;
     }
 
-    public static void EndLine() {
+    public void EndLine() {
         if (!atLineStart) {
             WriteLine();
         }
     }
 
-    public static void Clear() {
-        if (!Console.IsOutputRedirected) {
+    public void Clear() {
+        if (writer == Console.Out && !Console.IsOutputRedirected) {
             Console.Clear();
         }
 
