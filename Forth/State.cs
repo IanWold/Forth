@@ -1,12 +1,19 @@
+using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 
 namespace Forth;
 
 public class State(Output output) {
+    private readonly FrozenDictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> builtins = Words.Dictionary.GetAlternateLookup<ReadOnlySpan<char>>();
+    private readonly Dictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> definitions = new Dictionary<string, Word>(StringComparer.OrdinalIgnoreCase).GetAlternateLookup<ReadOnlySpan<char>>();
+    private readonly List<Word> tokenWords = [];
+    private readonly Dictionary<Word, int> wordTokens = [with(ReferenceEqualityComparer.Instance)];
+
     public Stack<double> Stack { get; } = new();
     public Stack<double> ReturnStack { get; } = new();
     public List<double> Memory { get; } = [];
-    public Dictionary<string, Word> Definitions { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+    public Dictionary<string, Word> Definitions => definitions.Dictionary;
     public Tokenizer Tokens { get; } = new();
     public Stack<Block> Blocks { get; } = new();
     public List<double> Loops { get; } = [];
@@ -14,10 +21,32 @@ public class State(Output output) {
     public bool InComment { get; set; }
     public Word? Latest { get; private set; }
 
-    public bool IsCompiling => Blocks.Count > 0;
+    public bool IsDefining => Blocks.Count > 0;
+    public bool IsCompiling {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => IsDefining && Blocks.Peek().Opener != "[";
+    }
+
+    public bool TryFind(ReadOnlySpan<char> name, [MaybeNullWhen(false)] out Word word) =>
+        (definitions.Dictionary.Count > 0 && definitions.TryGetValue(name, out word)) || builtins.TryGetValue(name, out word);
 
     public void Define(string name, Word word) =>
         Definitions[name] = Latest = word with { Name = name };
+
+    public double ExecutionToken(Word word) {
+        if (!wordTokens.TryGetValue(word, out var token)) {
+            tokenWords.Add(word);
+            wordTokens[word] = token = tokenWords.Count;
+        }
+
+        return token;
+    }
+
+    public bool TryGetWord(double token, [MaybeNullWhen(false)] out Word word) {
+        var valid = double.IsInteger(token) && token >= 1 && token <= tokenWords.Count;
+        word = valid ? tokenWords[(int)token - 1] : null;
+        return valid;
+    }
 
     public void Compile(Instruction instruction) =>
         Blocks.Peek().Code.Add(instruction);

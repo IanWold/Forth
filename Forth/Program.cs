@@ -29,7 +29,7 @@ static void RunRepl(Interpreter interpreter, Output output) {
             break;
         }
 
-        if (!interpreter.IsCompiling && input.Trim().Equals("exit", StringComparison.OrdinalIgnoreCase)) {
+        if (!interpreter.IsDefining && input.Trim().Equals("exit", StringComparison.OrdinalIgnoreCase)) {
             break;
         }
 

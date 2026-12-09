@@ -1,21 +1,15 @@
-using System.Collections.Frozen;
-using System.Diagnostics.CodeAnalysis;
-
 namespace Forth;
 
 public class Interpreter {
     private readonly State state;
-    private readonly FrozenDictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> builtins = Words.Dictionary.GetAlternateLookup<ReadOnlySpan<char>>();
-    private readonly Dictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> definitions;
     private readonly bool multiLineComments;
 
     public Interpreter(Output output, bool multiLineComments) {
         state = new State(output);
         this.multiLineComments = multiLineComments;
-        definitions = state.Definitions.GetAlternateLookup<ReadOnlySpan<char>>();
     }
 
-    public bool IsCompiling => state.IsCompiling;
+    public bool IsDefining => state.IsDefining;
 
     public Result Interpret(string line) {
         var tokens = state.Tokens;
@@ -49,7 +43,7 @@ public class Interpreter {
             return new Error("Unclosed comment.");
         }
 
-        if (state.IsCompiling) {
+        if (state.IsDefining) {
             var name = state.Blocks.OfType<Definition>().Single().Name;
             state.Blocks.Clear();
             return new Error($"Unclosed definition of {name}.");
@@ -63,12 +57,12 @@ public class Interpreter {
             return Literal(integer);
         }
 
-        if (TryFind(token, out var word)) {
+        if (state.TryFind(token, out var word)) {
             if (word.Immediate || !state.IsCompiling) {
                 return word.Action(state);
             }
 
-            state.Compile(Call(word));
+            state.Compile(word.Call);
             return Result.Ok;
         }
 
@@ -78,9 +72,6 @@ public class Interpreter {
 
         return new Error("Unable to recognize word.");
     }
-
-    private bool TryFind(ReadOnlySpan<char> name, [MaybeNullWhen(false)] out Word word) =>
-        (state.Definitions.Count > 0 && definitions.TryGetValue(name, out word)) || builtins.TryGetValue(name, out word);
 
     private Result Literal(double value) {
         if (state.IsCompiling) {
@@ -92,12 +83,6 @@ public class Interpreter {
 
         return Result.Ok;
     }
-
-    private static Instruction Call(Word word) => state =>
-        word.Action(state) switch {
-            Error(var message) => new Error($"{word.Name}: {message}"),
-            var result => result,
-        };
 
     private static Instruction Push(double value) => state => {
         state.Stack.Push(value);

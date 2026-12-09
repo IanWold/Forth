@@ -260,16 +260,17 @@ public static class Words {
         ["CELL+"] = Operator(a => a + 1),
 
         // Definitions
-        [":"] = Immediate(state => {
-            if (state.IsCompiling) {
-                return new Error("Cannot be used inside a definition.");
-            }
-
+        [":"] = Starting(state => {
             if (ReadName(state, out var name) is Error error) {
                 return error;
             }
 
             state.Blocks.Push(new Definition(name));
+            return Result.Ok;
+        }),
+
+        [":NONAME"] = Starting(state => {
+            state.Blocks.Push(new Nameless());
             return Result.Ok;
         }),
 
@@ -281,7 +282,15 @@ public static class Words {
             }
 
             state.Blocks.Pop();
-            state.Define(definition.Name, new(Subroutine(definition.Code)));
+            var word = new Word(Subroutine(definition.Code)) { Name = definition.Name };
+
+            if (definition is Nameless) {
+                state.Stack.Push(state.ExecutionToken(word));
+            }
+            else {
+                state.Define(definition.Name, word);
+            }
+
             return Result.Ok;
         }),
 
@@ -309,24 +318,15 @@ public static class Words {
             return Result.Ok;
         }),
 
-        ["TO"] = Immediate(state => {
-            var name = state.Tokens.Next();
-            if (name.IsEmpty) {
-                return new Error("Requires a name.");
-            }
+        ["TO"] = Accessing<Value>("VALUE", Store),
 
-            if (!state.Definitions.TryGetValue(name.ToString(), out var word) || word is not Value value) {
-                return new Error($"{name} is not a VALUE.");
-            }
-
-            var store = Store(value.Address);
-            if (!state.IsCompiling) {
-                return store(state);
-            }
-
-            state.Compile(store);
-            return Result.Ok;
+        ["DEFER"] = Defining((state, name) => {
+            state.Define(name, new Deferred(state.Memory.Count));
+            state.Memory.Add(0);
         }),
+
+        ["IS"] = Accessing<Deferred>("DEFER", Store),
+        ["ACTION-OF"] = Accessing<Deferred>("DEFER", Fetch),
 
         ["CREATE"] = Defining((state, name) => state.Define(name, new Created(state.Memory.Count))),
 
@@ -340,6 +340,45 @@ public static class Words {
             state.Blocks.Push(behavior);
             return Result.Ok;
         }),
+
+        // Execution tokens
+        ["'"] = new(state => Find(state, word => Literal(state.ExecutionToken(word))(state))),
+
+        ["[']"] = Compiling(state => Find(state, word => {
+            state.Compile(Literal(state.ExecutionToken(word)));
+            return Result.Ok;
+        })),
+
+        ["EXECUTE"] = Resolving((state, word) => word.Call(state)),
+        ["COMPILE,"] = Resolving(CompileCall),
+        [">BODY"] = Resolving((state, word) => word is Data data ? Literal(data.Address)(state) : new Error("Requires a word made with CREATE.")),
+
+        // Compilation
+        ["IMMEDIATE"] = new(state => {
+            if (state.Latest is not { } latest) {
+                return new Error("Requires a definition.");
+            }
+
+            state.Define(latest.Name, latest with { Immediate = true });
+            return Result.Ok;
+        }),
+
+        ["["] = Opening("["),
+        ["]"] = Immediate(state => state.IsDefining && state.TryClose("[", out _) ? Result.Ok : new Error("] without [.")),
+
+        ["LITERAL"] = Compiling(state => {
+            if (state.Stack.Count < 1) {
+                return new Error("Requires 1 value on the stack.");
+            }
+
+            state.Compile(Literal(state.Stack.Pop()));
+            return Result.Ok;
+        }),
+
+        ["POSTPONE"] = Compiling(state => Find(state, word => {
+            state.Compile(word.Immediate ? word.Call : s => CompileCall(s, word));
+            return Result.Ok;
+        })),
 
         // Control flow
         ["IF"] = Opening("IF"),
@@ -662,6 +701,27 @@ public static class Words {
         return Result.Ok;
     });
 
+    private static Word Starting(Func<State, Result> start) => Immediate(state =>
+        state.IsDefining ? new Error("Cannot be used inside a definition.") : start(state));
+
+    private static Word Accessing<T>(string kind, Func<int, Instruction> access) where T : Data => Immediate(state =>
+        Find(state, word => {
+            if (word is not T data) {
+                return new Error($"{word.Name} is not a {kind}.");
+            }
+
+            var instruction = access(data.Address);
+            if (!state.IsCompiling) {
+                return instruction(state);
+            }
+
+            state.Compile(instruction);
+            return Result.Ok;
+        }));
+
+    private static Word Resolving(Func<State, Word, Result> action) => Take((state, token) =>
+        state.TryGetWord(token, out var word) ? action(state, word) : new Error("Invalid execution token."));
+
     private static Word Defining(Func<State, string, Result> define) => new(state =>
         ReadName(state, out var name) is Error error ? error : define(state, name));
 
@@ -692,6 +752,11 @@ public static class Words {
 
     private static Instruction Print(string text) => state => {
         state.Output.Write(text);
+        return Result.Ok;
+    };
+
+    private static Instruction Fetch(int address) => state => {
+        state.Stack.Push(state.Memory[address]);
         return Result.Ok;
     };
 
@@ -833,6 +898,24 @@ public static class Words {
             return new Error($"Cannot redefine {word.Name}.");
         }
 
+        return Result.Ok;
+    }
+
+    private static Result Find(State state, Func<Word, Result> use) {
+        var name = state.Tokens.Next();
+        if (name.IsEmpty) {
+            return new Error("Requires a name.");
+        }
+
+        return state.TryFind(name, out var word) ? use(word) : new Error($"Unable to recognize {name}.");
+    }
+
+    private static Result CompileCall(State state, Word word) {
+        if (!state.IsCompiling) {
+            return new Error("Only valid inside a definition.");
+        }
+
+        state.Compile(word.Call);
         return Result.Ok;
     }
 
