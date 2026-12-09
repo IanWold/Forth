@@ -9,6 +9,7 @@ if (args.Length > 0) {
         }
     }
 
+    Output.EndLine();
     return 0;
 }
 
@@ -31,6 +32,8 @@ static void RunRepl(Stack<double> stack) {
                 ReportError($"{word}: {error}");
             }
         }
+
+        Output.EndLine();
     }
 }
 
@@ -97,6 +100,7 @@ static bool TryParseInteger(ReadOnlySpan<char> word, out double value) {
 }
 
 static void ReportError(string message) {
+    Output.EndLine();
     var previousColor = Console.ForegroundColor;
     Console.ForegroundColor = ConsoleColor.Red;
     Console.Error.WriteLine(message);
