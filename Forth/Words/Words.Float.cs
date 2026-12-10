@@ -52,8 +52,8 @@ public static partial class Words {
             return Result.Ok;
         }),
 
-        [">FLOAT"] = Text((state, text) => {
-            if (Number.TryConvertFloat(text, out var r)) {
+        [">FLOAT"] = Region((state, address, length) => {
+            if (Number.TryConvertFloat(ReadText(state, address, length), out var r)) {
                 state.Floats.Push(r);
                 state.Stack.Push(Flag(true));
             }

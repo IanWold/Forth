@@ -1,4 +1,3 @@
-using System.Collections.Frozen;
 using System.Runtime.CompilerServices;
 using System.Text;
 
@@ -28,7 +27,7 @@ public static partial class Words {
         ("XKEY?", "KEY?"),
     ];
 
-    public static readonly FrozenDictionary<string, Word> Dictionary =
+    public static readonly Dictionary<string, Word> Dictionary =
         Combine(
             CoreWords(),
             CompilerWords(),
@@ -40,32 +39,33 @@ public static partial class Words {
             FacilityWords(),
             BlockWords(),
             StringWords()
-        )
-        .ToFrozenDictionary(entry => entry.Key, entry => entry.Value with { Name = entry.Key }, StringComparer.OrdinalIgnoreCase);
+        );
 
     private static Dictionary<string, Word> Combine(params Dictionary<string, Word>[] sets) {
-        var words = new Dictionary<string, Word>(StringComparer.OrdinalIgnoreCase);
+        var words = new Dictionary<string, Word>(512, StringComparer.OrdinalIgnoreCase);
         foreach (var set in sets) {
             foreach (var (name, word) in set) {
+                word.Name = name;
                 words.Add(name, word);
             }
         }
 
         foreach (var (alias, name) in _aliases) {
-            words[alias] = words[name];
+            words.Add(alias, words[name] with { Name = alias });
         }
 
         return words;
     }
 
-    public static Result Run(Instruction[] code, int ip, State state) {
+    public static Result Run(Word[] code, int ip, State state) {
         if (++state.Depth > State.ShallowDepth && !RuntimeHelpers.TryEnsureSufficientExecutionStack()) {
             state.Depth--;
             return Errors.Overflow();
         }
 
         while ((uint)ip < (uint)code.Length) {
-            var result = code[ip](state);
+            var word = code[ip];
+            var result = word.Action(state);
             ip++;
 
             if (ReferenceEquals(result.Value, Ok.Instance)) {
@@ -74,7 +74,7 @@ public static partial class Words {
 
             if (result is not Branch branch) {
                 state.Depth--;
-                return result;
+                return result is Error error ? error.Within(word.Name) : result;
             }
 
             ip = branch.Target;
@@ -350,7 +350,7 @@ public static partial class Words {
     });
 
     private static Word Text(Func<State, string, Result> action) =>
-        Region((state, address, length) => action(state, ReadText(state, address, length)));
+        Region((state, address, length) => action(state, ReadText(state, address, length).ToString()));
 
     private static Word Delimited(Func<State, char, Result> action) => Take((state, delimiter) =>
         IsCharacter(delimiter) && delimiter <= char.MaxValue ? action(state, (char)delimiter) : Errors.Argument("Requires a valid delimiter."));
@@ -411,16 +411,16 @@ public static partial class Words {
         return Result.Ok;
     }
 
-    private static string ReadText(State state, long address, int length) {
-        var text = new StringBuilder(length);
-        Span<char> buffer = stackalloc char[2];
+    private static ReadOnlySpan<char> ReadText(State state, long address, int length) {
+        var text = state.Scratch(length * 2);
+        var count = 0;
 
         foreach (var code in state.Memory.Span(address, length)) {
             var rune = IsCharacter(code) ? new Rune((int)code) : Rune.ReplacementChar;
-            text.Append(buffer[..rune.EncodeToUtf16(buffer)]);
+            count += rune.EncodeToUtf16(text[count..]);
         }
 
-        return text.ToString();
+        return text[..count];
     }
 
     private static int Append(State state, ReadOnlySpan<char> text) {
@@ -481,19 +481,9 @@ public static partial class Words {
         return state.Memory.Contains(address, size);
     }
 
-    public static void Push<T>(this Stack<T> s, params ReadOnlySpan<T> values) {
+    public static void Push<T>(this Stack<T> s, params ReadOnlySpan<T> values) where T : struct {
         foreach (var value in values) {
             s.Push(value);
         }
-    }
-
-    private static long PeekAt(this Stack<long> s, int depth) {
-        foreach (var value in s) {
-            if (depth-- == 0) {
-                return value;
-            }
-        }
-
-        throw new ArgumentOutOfRangeException(nameof(depth));
     }
 }

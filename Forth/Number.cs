@@ -12,6 +12,8 @@ public enum NumberKind {
 }
 
 public static class Number {
+    public const int MaxLength = 129;
+
     private const string Digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
     public static NumberKind TryParse(ReadOnlySpan<char> token, int radix, out Int128 integer, out double real) {
@@ -56,18 +58,31 @@ public static class Number {
     }
 
     public static string Format(long value, int radix) =>
-        value < 0 ? "-" + Format((ulong)-value, radix) : Format((ulong)value, radix);
+        Format(value, radix, stackalloc char[MaxLength]).ToString();
 
-    public static string Format(UInt128 value, int radix) {
-        Span<char> digits = stackalloc char[128];
-        var start = digits.Length;
+    public static ReadOnlySpan<char> Format(long value, int radix, Span<char> buffer) =>
+        Format(value < 0 ? (ulong)-value : (ulong)value, value < 0, radix, buffer);
+
+    public static ReadOnlySpan<char> Format(UInt128 value, bool negative, int radix, Span<char> buffer) {
+        var start = buffer.Length;
+
+        while (value > ulong.MaxValue) {
+            buffer[--start] = Digits[(int)(value % (uint)radix)];
+            value /= (uint)radix;
+        }
+
+        var rest = (ulong)value;
 
         do {
-            digits[--start] = Digits[(int)(value % (uint)radix)];
-            value /= (uint)radix;
-        } while (value != 0);
+            buffer[--start] = Digits[(int)(rest % (uint)radix)];
+            rest /= (uint)radix;
+        } while (rest != 0);
 
-        return digits[start..].ToString();
+        if (negative) {
+            buffer[--start] = '-';
+        }
+
+        return buffer[start..];
     }
 
     public static string FormatFixed(double value, int precision) {
@@ -179,8 +194,10 @@ public static class Number {
             return false;
         }
 
-        var normalized = $"{(negative ? "-" : "")}{(whole.IsEmpty ? "0" : whole)}.{(fraction.IsEmpty ? "0" : fraction)}E{exponentSign}{(power.IsEmpty ? "0" : power)}";
-        return double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+        Span<char> buffer = text.Length <= 64 ? stackalloc char[72] : new char[text.Length + 8];
+        buffer.TryWrite($"{(negative ? "-" : "")}{(whole.IsEmpty ? "0" : whole)}.{(fraction.IsEmpty ? "0" : fraction)}E{exponentSign}{(power.IsEmpty ? "0" : power)}", out var length);
+        
+        return double.TryParse(buffer[..length], NumberStyles.Float, CultureInfo.InvariantCulture, out value);
     }
 
     public static char Digit(int value) =>
@@ -254,7 +271,6 @@ public static class Number {
             return false;
         }
 
-        var text = $"{significand}E{exponent}{(power.IsEmpty ? "0" : "")}";
-        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+        return double.TryParse(power.IsEmpty ? significand : token, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
     }
 }

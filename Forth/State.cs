@@ -1,6 +1,6 @@
-using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using System.Text;
 
 namespace Forth;
 
@@ -18,12 +18,14 @@ public class State {
     public const int Reserved = Scr + 1;
     public const int ShallowDepth = 1000;
 
-    private readonly FrozenDictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> builtins = Words.Dictionary.GetAlternateLookup<ReadOnlySpan<char>>();
     private readonly List<Word> tokenWords = [];
     private readonly Dictionary<Word, int> wordTokens = [with(ReferenceEqualityComparer.Instance)];
     private readonly Dictionary<Word, long> names = [with(ReferenceEqualityComparer.Instance)];
     private readonly Dictionary<long, FileStream> files = [];
     private readonly long[] transient = new long[8];
+    private readonly List<Word> code = [];
+    private readonly StringBuilder text = new();
+    private char[] scratch = new char[256];
     private readonly List<WordList> order = [];
     private long nextFile = 1;
     private int nextTransient;
@@ -36,7 +38,7 @@ public class State {
         Memory[Base] = 10;
         Tokens = new Tokenizer(Memory);
         Blocks = new Blocks(Memory, "blocks.blk");
-        Forth = new WordList(1, "FORTH");
+        Forth = new WordList(1, "FORTH", Words.Dictionary);
         WordLists.Add(Forth);
         Current = Forth;
         SetOrder([Forth]);
@@ -97,7 +99,7 @@ public class State {
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryFind(ReadOnlySpan<char> name, [MaybeNullWhen(false)] out Word word) {
         if (simpleOrder) {
-            return Forth.TryGet(name, out word) || builtins.TryGetValue(name, out word);
+            return Forth.TryGet(name, out word);
         }
 
         return TryFindOrdered(name, out word);
@@ -116,7 +118,7 @@ public class State {
     }
 
     public bool TryFind(WordList list, ReadOnlySpan<char> name, [MaybeNullWhen(false)] out Word word) =>
-        list.TryGet(name, out word) || (list == Forth && builtins.TryGetValue(name, out word));
+        list.TryGet(name, out word);
 
     public IEnumerable<Word> Contents(WordList list, bool hidden = false) {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -148,7 +150,7 @@ public class State {
     }
 
     public WordList CreateWordList() {
-        var list = new WordList(WordLists[^1].Id + 1, null);
+        var list = new WordList(WordLists[^1].Id + 1, null, []);
         WordLists.Add(list);
         return list;
     }
@@ -187,8 +189,18 @@ public class State {
         return address;
     }
 
+    public Definition Begin(Word word, bool named) {
+        code.Clear();
+        text.Clear().Append(": ");
+
+        return Definition = new Definition(word, named, code, text);
+    }
+
     public void Compile(Instruction instruction) =>
-        Definition!.Code.Add(instruction);
+        Compile(new Word(instruction));
+
+    public void Compile(Word word) =>
+        Definition!.Code.Add(word);
 
     public void Push(Source source) {
         if (Sources.Count > 0) {
@@ -264,6 +276,14 @@ public class State {
         return address;
     }
 
+    public Span<char> Scratch(int length) {
+        if (scratch.Length < length) {
+            scratch = new char[Math.Max(length, scratch.Length * 2)];
+        }
+
+        return scratch.AsSpan(0, length);
+    }
+
     public void ReserveLocals(int count) {
         if (count > Locals.Length) {
             var locals = Locals;
@@ -333,9 +353,9 @@ public class State {
     }
 }
 
-public class WordList(long id, string? name) {
+public class WordList(long id, string? name, Dictionary<string, Word> builtins) {
     private readonly Dictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> words =
-        new Dictionary<string, Word>(StringComparer.OrdinalIgnoreCase).GetAlternateLookup<ReadOnlySpan<char>>();
+        new Dictionary<string, Word>(builtins, StringComparer.OrdinalIgnoreCase).GetAlternateLookup<ReadOnlySpan<char>>();
     private readonly List<Word> history = [];
 
     public long Id => id;
@@ -354,20 +374,15 @@ public class WordList(long id, string? name) {
 
         history.RemoveRange(count, history.Count - count);
         words.Dictionary.Clear();
-        foreach (var word in history) {
+
+        foreach (var word in builtins.Values.Concat(history)) {
             words.Dictionary[word.Name] = word;
         }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public bool TryGet(ReadOnlySpan<char> name, [MaybeNullWhen(false)] out Word word) {
-        if (words.Dictionary.Count == 0) {
-            word = null;
-            return false;
-        }
-
-        return words.TryGetValue(name, out word);
-    }
+    public bool TryGet(ReadOnlySpan<char> name, [MaybeNullWhen(false)] out Word word) =>
+        words.TryGetValue(name, out word);
 }
 
 public record Snapshot(int Here, Word? Latest, int WordListCount, int[] Counts, WordList[] Order, WordList Current);

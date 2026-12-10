@@ -51,7 +51,7 @@ public static partial class Words {
             state.Output.WriteLine($"Screen {number}");
 
             for (var line = 0; line < Blocks.Size / Blocks.LineLength; line++) {
-                var text = ReadText(state, address + line * Blocks.LineLength, Blocks.LineLength);
+                var text = ReadText(state, address + line * Blocks.LineLength, Blocks.LineLength).ToString();
                 var shown = string.Create(text.Length, text, (span, text) => {
                     for (var i = 0; i < text.Length; i++) {
                         span[i] = char.IsControl(text[i]) ? ' ' : text[i];
@@ -86,7 +86,7 @@ public static partial class Words {
     private static Result ReadBlock(State state, long number, out string text) {
         var result = state.Blocks.Get(number, read: true, out var address);
 
-        text = result is Ok ? ReadText(state, address, Blocks.Size) : "";
+        text = result is Ok ? ReadText(state, address, Blocks.Size).ToString() : "";
 
         return result;
     }

@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Input(TextReader reader) {
+public class Input(TextReader reader, Action? waiting = null) {
     public const long SpecialKey = 1L << 32;
     public const long ShiftMask = 1L << 33;
     public const long ControlMask = 1L << 34;
@@ -8,10 +8,17 @@ public class Input(TextReader reader) {
 
     private bool Interactive => reader == Console.In && !Console.IsInputRedirected;
 
-    public bool KeyAvailable => Interactive ? Console.KeyAvailable : reader.Peek() >= 0;
+    public bool KeyAvailable {
+        get {
+            waiting?.Invoke();
+            return Interactive ? Console.KeyAvailable : reader.Peek() >= 0;
+        }
+    }
 
-    public string? ReadLine() =>
-        reader.ReadLine();
+    public string? ReadLine() {
+        waiting?.Invoke();
+        return reader.ReadLine();
+    }
 
     public int? ReadKey() {
         if (Read() is not char first) {
@@ -27,6 +34,8 @@ public class Input(TextReader reader) {
         if (!Interactive) {
             return ReadKey();
         }
+
+        waiting?.Invoke();
 
         var key = Console.ReadKey(intercept: true);
         if (key.KeyChar != '\0' && !IsSpecial(key.Key)) {
@@ -48,6 +57,8 @@ public class Input(TextReader reader) {
             or ConsoleKey.Insert or ConsoleKey.Delete or (>= ConsoleKey.F1 and <= ConsoleKey.F12);
 
     private char? Read() {
+        waiting?.Invoke();
+
         if (Interactive) {
             return Console.ReadKey(intercept: true).KeyChar;
         }

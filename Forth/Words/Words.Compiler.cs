@@ -26,7 +26,7 @@ public static partial class Words {
             var word = definition.Word;
 
             word.Action = definition.UsesLocals || definition.UsesLoops ? Entry(definition, 0) : s => Run(code, 0, s);
-            word.Source = definition.Named ? $": {definition.Finish(state.Source, state.Tokens.End)}" : null;
+            word.Source = definition.Named ? definition.Finish(state.Source, state.Tokens.End) : null;
             state.Definition = null;
             state.IsCompiling = false;
 
@@ -262,16 +262,16 @@ public static partial class Words {
         }),
 
         ["POSTPONE"] = Compiling(state => Find(state, word => {
-            state.Compile(word.Immediate ? word.Call : s => CompileCall(s, word));
+            state.Compile(word.Immediate ? word : new Word(s => CompileCall(s, word)));
             return Result.Ok;
         })),
 
         ["[COMPILE]"] = Compiling(state => Find(state, word => {
-            state.Compile(word.Call);
+            state.Compile(word);
             return Result.Ok;
         })),
 
-        ["RECURSE"] = Compiling(state => state.Compile(state.Definition!.Word.Call)),
+        ["RECURSE"] = Compiling(state => state.Compile(state.Definition!.Word)),
 
         // Control flow
         ["IF"] = Compiling(state => Forward(state, "IF", branch => JumpUnless(branch, "IF"))),
@@ -641,7 +641,7 @@ public static partial class Words {
             var pending = state.Definition!.Pending;
 
             if (length > 0) {
-                pending.Add(ReadText(state, address, length));
+                pending.Add(ReadText(state, address, length).ToString());
                 return Result.Ok;
             }
 
@@ -670,9 +670,9 @@ public static partial class Words {
                 return result;
             }
 
-            Resize(state.Stack, depth);
-            Resize(state.Floats, floats);
-            Resize(state.ReturnStack, returns);
+            state.Stack.Resize(depth);
+            state.Floats.Resize(floats);
+            state.ReturnStack.Resize(returns);
 
             state.Loops.Count = loops;
             state.LocalBase = frame;
@@ -709,11 +709,9 @@ public static partial class Words {
 
     private static Result Begin(State state, string name) {
         var word = new Word(_ => new Error(Errors.Unsupported, "Definition is not finished.")) { Name = name };
-        var definition = new Definition(word, named: name.Length > 0);
+        var definition = state.Begin(word, named: name.Length > 0);
 
         definition.Record(state.Source, state.Tokens.Line, state.Tokens.Start);
-
-        state.Definition = definition;
 
         state.Control.Clear();
         state.Control.Add(new ColonSys(definition));
@@ -734,7 +732,7 @@ public static partial class Words {
             return new Error(Errors.CompileOnly, "Only valid inside a definition.");
         }
 
-        state.Compile(word.Call);
+        state.Compile(word);
         return Result.Ok;
     }
 
@@ -846,14 +844,4 @@ public static partial class Words {
         state.Memory[address] = state.Stack.Pop();
         return Result.Ok;
     };
-
-    private static void Resize<T>(Stack<T> stack, int depth) {
-        while (stack.Count > depth) {
-            stack.Pop();
-        }
-
-        while (stack.Count < depth) {
-            stack.Push(default!);
-        }
-    }
 }

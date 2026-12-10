@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 
 namespace Forth;
@@ -36,8 +37,8 @@ public static partial class Words {
         }),
 
         ["RENAME-FILE"] = Regions((state, from, fromLength, to, toLength) => {
-            var source = ReadText(state, from, fromLength);
-            var target = ReadText(state, to, toLength);
+            var source = ReadText(state, from, fromLength).ToString();
+            var target = ReadText(state, to, toLength).ToString();
 
             state.Stack.Push(Attempt(() => File.Move(source, target), -72));
 
@@ -72,12 +73,13 @@ public static partial class Words {
         ["READ-LINE"] = Transferring(
             -71,
             (state, stream, address, length) => {
-                var atEnd = stream.Position >= stream.Length;
+                var atEnd = length == 0 && stream.Position >= stream.Length;
                 var count = 0;
 
                 while (count < length) {
                     var code = ReadCode(stream);
                     if (code is < 0 or '\n') {
+                        atEnd = code < 0 && count == 0;
                         break;
                     }
 
@@ -98,11 +100,16 @@ public static partial class Words {
             2
         ),
 
-        ["WRITE-FILE"] = Transferring(-75, (state, stream, address, length) =>
-            stream.Write(Encoding.UTF8.GetBytes(ReadText(state, address, length))), 0),
+        ["WRITE-FILE"] = Transferring(-75, (state, stream, address, length) => WriteText(stream, ReadText(state, address, length)), 0),
 
-        ["WRITE-LINE"] = Transferring(-76, (state, stream, address, length) =>
-            stream.Write(Encoding.UTF8.GetBytes(ReadText(state, address, length) + "\n")), 0),
+        ["WRITE-LINE"] = Transferring(
+            -76,
+            (state, stream, address, length) => {
+                WriteText(stream, ReadText(state, address, length));
+                stream.WriteByte((byte)'\n');
+            },
+            0
+        ),
 
         ["INCLUDE-FILE"] = Take((state, id) =>
             state.TryGetFile(id, out var stream) ? Interpreter.IncludeFile(state, id, stream.Name) : new Error(Errors.FileError, "Invalid file.")),
@@ -141,7 +148,7 @@ public static partial class Words {
             return Errors.Range();
         }
 
-        var name = ReadText(state, address, length);
+        var name = ReadText(state, address, length).ToString();
         try {
             stateStack.Push(state.OpenFile(new FileStream(name, mode, access, FileShare.ReadWrite | FileShare.Delete)), 0);
         }
@@ -236,6 +243,13 @@ public static partial class Words {
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
             return failure;
         }
+    }
+
+    private static void WriteText(FileStream stream, ReadOnlySpan<char> text) {
+        var bytes = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetMaxByteCount(text.Length));
+        
+        stream.Write(bytes, 0, Encoding.UTF8.GetBytes(text, bytes));
+        ArrayPool<byte>.Shared.Return(bytes);
     }
 
     private static long ReadCode(FileStream stream) {

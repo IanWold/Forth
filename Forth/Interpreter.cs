@@ -165,7 +165,7 @@ public class Interpreter {
                 return word.Action(state);
             }
 
-            state.Compile(word.Call);
+            state.Compile(word);
             return Result.Ok;
         }
 

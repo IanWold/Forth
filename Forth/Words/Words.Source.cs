@@ -15,7 +15,7 @@ public static partial class Words {
             return Result.Ok;
         }),
 
-        ["EVALUATE"] = Region((state, address, length) => Interpreter.Evaluate(state, ReadText(state, address, length), address)),
+        ["EVALUATE"] = Region((state, address, length) => Interpreter.Evaluate(state, ReadText(state, address, length).ToString(), address)),
 
         ["REFILL"] = new(state => {
             state.Stack.Push(Flag(state.Refill()));

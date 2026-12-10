@@ -35,7 +35,13 @@ public static partial class Words {
                 return DivisionByZero();
             }
 
-            var quotient = (BigInteger)Signed(low, high) * multiplier / divisor;
+            var value = Signed(low, high);
+            if (value >= long.MinValue && value <= long.MaxValue) {
+                PushDoubleCell(s, value * multiplier / divisor);
+                return Result.Ok;
+            }
+
+            var quotient = (BigInteger)value * multiplier / divisor;
             if (quotient < (BigInteger)Int128.MinValue || quotient > (BigInteger)Int128.MaxValue) {
                 return new Error(Errors.OutOfRange, "Result out of range.");
             }
@@ -172,8 +178,8 @@ public static partial class Words {
             return Errors.Radix();
         }
 
-        var magnitude = Number.Format(value < 0 ? (UInt128)(-value) : (UInt128)value, radix);
+        Span<char> buffer = stackalloc char[Number.MaxLength];
 
-        return PrintText(state, value < 0 ? "-" + magnitude : magnitude, width);
+        return PrintText(state, Number.Format((UInt128)(value < 0 ? -value : value), value < 0, radix, buffer), width);
     }
 }

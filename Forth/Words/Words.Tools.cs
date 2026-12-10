@@ -44,13 +44,13 @@ public static partial class Words {
                 return Errors.Underflow((int)Math.Min(n + 1, int.MaxValue));
             }
 
-            var items = new long[n];
+            Span<long> items = n <= 64 ? stackalloc long[(int)n] : new long[n];
 
             for (var i = 0; i < n; i++) {
                 items[i] = state.Stack.Pop();
             }
 
-            for (var i = n - 1; i >= 0; i--) {
+            for (var i = (int)n - 1; i >= 0; i--) {
                 state.ReturnStack.Push(items[i]);
             }
 
@@ -67,13 +67,13 @@ public static partial class Words {
             }
 
             var n = returns.Pop();
-            var items = new long[n];
+            Span<long> items = n <= 64 ? stackalloc long[(int)n] : new long[n];
 
             for (var i = 0; i < n; i++) {
                 items[i] = returns.Pop();
             }
 
-            for (var i = n - 1; i >= 0; i--) {
+            for (var i = (int)n - 1; i >= 0; i--) {
                 state.Stack.Push(items[i]);
             }
 
