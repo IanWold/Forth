@@ -1,0 +1,104 @@
+INCLUDE ../tester.fth
+
+NONSENSE                            \ Error: NONSENSE: Unable to recognize word.
+1 2 +X                              \ Error: +X: Unable to recognize word.
+
+DROP                                \ Error: DROP: Requires 1 value on the stack.
+1 +                                 \ Error: +: Requires 2 values on the stack.
+1 2 3 2SWAP                         \ Error: 2SWAP: Requires 4 values on the stack.
+1 2 5 PICK                          \ Error: PICK: Requires 6 values on the stack.
+FDROP                               \ Error: FDROP: Requires 1 value on the float stack.
+1E F+                               \ Error: F+: Requires 2 values on the float stack.
+R>                                  \ Error: R>: Requires 1 value on the return stack.
+
+1 0 /                               \ Error: /: Division by zero.
+0 1 1 UM/MOD                        \ Error: UM/MOD: Result out of range.
+1E30 F>S                            \ Error: F>S: Requires a value in the range of a cell.
+1E60 F>D                            \ Error: F>D: Requires a value in the range of a double cell.
+
+-1 PICK                             \ Error: PICK: Requires a non-negative integer.
+1 64 LSHIFT                         \ Error: LSHIFT: Requires a shift from 0 to 63.
+5 10 1 CLAMP                        \ Error: CLAMP: Requires min <= max.
+-1 EMIT                             \ Error: EMIT: Requires a valid character code.
+-1 PARSE                            \ Error: PARSE: Requires a valid delimiter.
+-1 0 AT-XY                          \ Error: AT-XY: Requires a position on the screen.
+0 SET-PRECISION                     \ Error: SET-PRECISION: Requires a precision from 1 to 17.
+9999 SET-CURRENT                    \ Error: SET-CURRENT: Invalid word list.
+5 99 BASE ! .                       \ Error: .: Invalid BASE.
+DECIMAL
+
+-1 @                                \ Error: @: Invalid address.
+-1 5 TYPE                           \ Error: TYPE: Invalid address range.
+100000000 ALLOT                     \ Error: ALLOT: Not enough memory.
+-100000000 ALLOT                    \ Error: ALLOT: Cannot release more memory than was allotted.
+0 EXECUTE                           \ Error: EXECUTE: Invalid execution token.
+0 BLOCK                             \ Error: BLOCK: Invalid block number.
+UPDATE                              \ Error: UPDATE: Requires a current block buffer.
+
+' NONSENSE                          \ Error: ': Unable to recognize NONSENSE.
+5 TO DUP                            \ Error: TO: DUP is not a VALUE.
+' DUP IS DUP                        \ Error: IS: DUP is not a DEFER.
+' DUP >BODY                         \ Error: >BODY: Requires a word made with CREATE.
+DEFER LATER LATER                   \ Error: LATER: Requires an action set with IS.
+: IF ;                              \ Error: :: Cannot redefine IF.
+S\" \j"                             \ Error: S\": Unknown escape \j.
+S" :" EVALUATE                      \ Error: EVALUATE: :: Requires a name.
+S" CHAR" EVALUATE                   \ Error: EVALUATE: CHAR: Requires a character.
+
+IF                                  \ Error: IF: Only valid inside a definition.
+]                                   \ Error: ]: ] without [.
+: BAD [ : WORSE                     \ Error: :: Cannot be used inside a definition.
+: BAD NONSENSE ;                    \ Error: NONSENSE: Unable to recognize word.
+: BAD IF ;                          \ Error: ;: Unclosed IF.
+: BAD IF ELSE ;                     \ Error: ;: Unclosed ELSE.
+: BAD BEGIN ;                       \ Error: ;: Unclosed BEGIN.
+: BAD DO ;                          \ Error: ;: Unclosed DO.
+: BAD CASE ;                        \ Error: ;: Unclosed CASE.
+: BAD LITERAL ;                     \ Error: LITERAL: Requires 1 value on the stack.
+: BAD 2LITERAL ;                    \ Error: 2LITERAL: Requires 2 values on the stack.
+: BAD FLITERAL ;                    \ Error: FLITERAL: Requires 1 value on the float stack.
+: BAD SLITERAL ;                    \ Error: SLITERAL: Requires 2 values on the stack.
+: BAD [ 0 CS-PICK ] ;               \ Error: CS-PICK: Requires an IF, AHEAD, WHILE or BEGIN.
+: BAD [ 0 CS-ROLL ] ;               \ Error: CS-ROLL: Requires IFs, AHEADs, WHILEs or BEGINs.
+: BAD LOCALS| A                     \ Error: LOCALS|: LOCALS| without |.
+S" : BAD {: A" EVALUATE             \ Error: EVALUATE: {:: {: without :}.
+S" : BAD [CHAR]" EVALUATE           \ Error: EVALUATE: [CHAR]: Requires a character.
+: BAD ELSE ;                        \ Error: ELSE: ELSE without IF.
+: BAD THEN ;                        \ Error: THEN: THEN without IF.
+: BAD UNTIL ;                       \ Error: UNTIL: UNTIL without BEGIN.
+: BAD AGAIN ;                       \ Error: AGAIN: AGAIN without BEGIN.
+: BAD WHILE ;                       \ Error: WHILE: WHILE without BEGIN.
+: BAD BEGIN REPEAT ;                \ Error: REPEAT: REPEAT without WHILE.
+: BAD LOOP ;                        \ Error: LOOP: LOOP without DO.
+: BAD +LOOP ;                       \ Error: +LOOP: +LOOP without DO.
+: BAD OF ;                          \ Error: OF: OF without CASE.
+: BAD ENDOF ;                       \ Error: ENDOF: ENDOF without OF.
+: BAD ENDCASE ;                     \ Error: ENDCASE: ENDCASE without CASE.
+: BAD I ;                           \ Error: I: Only valid inside DO ... LOOP.
+: BAD 1 0 DO J LOOP ;               \ Error: J: Only valid inside nested DO ... LOOPs.
+: BAD LEAVE ;                       \ Error: LEAVE: Only valid inside DO ... LOOP.
+BAD                                 \ Error: BAD: Unable to recognize word.
+
+: INNER 1 0 / ;
+: OUTER INNER ;
+: RETHROWS ['] INNER CATCH THROW ;
+: STOPS ABORT" That's enough." ;
+: EMPTY-IF IF THEN ;
+: ENDLESS RECURSE ;
+
+OUTER                               \ Error: OUTER: INNER: /: Division by zero.
+RETHROWS                            \ Error: RETHROWS: THROW: INNER: /: Division by zero.
+TRUE STOPS                          \ Error: STOPS: That's enough.
+EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on the stack.
+-10 THROW                           \ Error: THROW: Division by zero.
+1234 THROW                          \ Error: THROW: Uncaught exception 1234.
+ENDLESS                             \ Error: ... ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: Return stack overflow.
+
+S" 1 0 /" EVALUATE                  \ Error: EVALUATE: /: Division by zero.
+INCLUDE missing.fth                 \ Error: INCLUDE: File not found: missing.fth
+INCLUDE ../broken.fth               \ Error: ../broken.fth:2: /: Division by zero.
+
+S" 1 0 /" 10 BLOCK SWAP MOVE
+10 LOAD                             \ Error: Block 10: /: Division by zero.
+
+CR .( End of error message tests) CR

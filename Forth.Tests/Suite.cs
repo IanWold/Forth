@@ -1,20 +1,33 @@
 using System.Text.RegularExpressions;
+using Xunit.Sdk;
+using Xunit.v3;
+
+[assembly: Parallelization(Mode = ParallelMode.None)]
 
 namespace Forth.Tests;
 
-public class CoreSuite() : Suite("runtests.fth");
+public class StandardCoreSuite() : Suite(Runner) {
+    public const string Runner = "forth-standard-test-suite/src/runtests.fth";
+}
 
-public class FloatSuite() : Suite("fp/runfptests.fth");
+public class StandardFloatSuite() : Suite(Runner) {
+    public const string Runner = "forth-standard-test-suite/src/fp/runfptests.fth";
+}
+
+public class ExtendedSuite() : Suite(Runner) {
+    public const string Runner = "Forth.Tests/Programs/runtests.fth";
+}
 
 public abstract partial class Suite {
-    private static readonly string Root = Path.Combine(AppContext.BaseDirectory, "suite");
+    public static readonly string Root = Path.GetFullPath("../../../..", AppContext.BaseDirectory);
+
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
     private readonly Dictionary<string, string> failures = [];
 
     protected Suite(string runner) {
         var previous = Environment.CurrentDirectory;
-        Environment.CurrentDirectory = CreateWorkspace(runner);
+        Environment.CurrentDirectory = CreateWorkspace(GetType().Name);
 
         try {
             Run(runner);
@@ -33,9 +46,22 @@ public abstract partial class Suite {
         }
     }
 
-    private static string CreateWorkspace(string runner) {
-        var workspace = Path.Combine(AppContext.BaseDirectory, "workspace", Path.GetFileNameWithoutExtension(runner));
-        
+    public static List<string> FindFailures(string path, Result result, string output) {
+        var failed = Failed().Matches(output).Select(match => match.Value.Trim()).ToList();
+
+        if (result is Error error) {
+            failed.Add(error.Message);
+        }
+        else if (Ending().Match(File.ReadAllText(path)) is { Success: true } ending && !output.Contains(ending.Groups["message"].Value.Trim())) {
+            failed.Add("Stopped before the end of the file.");
+        }
+
+        return failed;
+    }
+
+    private static string CreateWorkspace(string name) {
+        var workspace = Path.Combine(AppContext.BaseDirectory, "workspace", name);
+
         if (Directory.Exists(workspace)) {
             Directory.Delete(workspace, recursive: true);
         }
@@ -45,7 +71,10 @@ public abstract partial class Suite {
 
     private void Run(string runner) {
         var folder = Path.GetDirectoryName(Path.Combine(Root, runner))!;
-        var writer = new StringWriter();
+        
+        using var writer = new StreamWriter("output.txt") { AutoFlush = true };
+        using var reader = new StreamReader(File.Open("output.txt", FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        
         var interpreter = new Interpreter(new Output(writer), new Input(new StringReader("Text for ACCEPT to read\n")));
         string? stuck = null;
 
@@ -65,27 +94,12 @@ public abstract partial class Suite {
                 continue;
             }
 
-            var failed = FindFailures(path, included.Result, writer.ToString());
+            var failed = FindFailures(path, included.Result, reader.ReadToEnd());
 
             if (failed.Count > 0) {
                 failures[file] = string.Join(Environment.NewLine, failed);
             }
-
-            writer.GetStringBuilder().Clear();
         }
-    }
-
-    private static List<string> FindFailures(string path, Result result, string output) {
-        var failed = Failed().Matches(output).Select(match => match.Value.Trim()).ToList();
-
-        if (result is Error error) {
-            failed.Add(error.Message);
-        }
-        else if (Ending().Match(File.ReadAllText(path)) is { Success: true } ending && !output.Contains(ending.Groups["message"].Value.Trim())) {
-            failed.Add("Stopped before the end of the file.");
-        }
-
-        return failed;
     }
 
     [GeneratedRegex("""^S" (?<file>[^"]+)"\s+INCLUDED""", RegexOptions.Multiline | RegexOptions.IgnoreCase)]

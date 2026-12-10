@@ -66,7 +66,6 @@ public static partial class Words {
 
         // Constants
         ["PI"] = FloatConstant(Math.PI),
-        ["E"] = FloatConstant(Math.E),
 
         // Floating point
         ["F+"] = FloatOperator((a, b) => a + b),

@@ -1,0 +1,68 @@
+TESTING CHAR [CHAR] AND CHARACTER LITERALS
+
+: GRIN [CHAR] 😀 ;
+
+T{ CHAR é -> 233 }T
+T{ CHAR 😀 -> 128512 }T
+T{ GRIN -> 128512 }T
+T{ 'é' -> 233 }T
+T{ '😀' -> 128512 }T
+
+TESTING STRINGS OF EXTENDED CHARACTERS
+
+T{ S" aé😀b" NIP -> 4 }T
+T{ S" 😀b" DROP DUP C@ SWAP CHAR+ C@ -> 128512 98 }T
+T{ S" 😀" S" 😀" S= -> TRUE }T
+T{ S" 😀" S" 😁" COMPARE -> -1 }T
+T{ S" a😀b" S" b" SEARCH ROT DROP -> 1 TRUE }T
+
+TESTING PARSING PAST EXTENDED CHARACTERS
+
+: 😀 42 ;
+
+T{ 😀 -> 42 }T
+T{ PARSE-NAME a😀b NIP -> 3 }T
+T{ CHAR | PARSE 😀 b| NIP -> 3 }T
+T{ '😀' DROP 1 >IN +! xTRUE -> TRUE }T
+T{ '😀' DROP SOURCE >IN @ /STRING DROP C@ -> CHAR / }T
+
+TESTING XC-SIZE X-SIZE XC-WIDTH X-WIDTH
+
+T{ CHAR A XC-SIZE -> 1 CHARS }T
+T{ 128512 XC-SIZE -> 1 CHARS }T
+T{ S" abc" X-SIZE -> 1 CHARS }T
+T{ S" 😀bc" X-SIZE -> 1 CHARS }T
+T{ S" " X-SIZE -> 0 }T
+T{ CHAR A XC-WIDTH -> 1 }T
+T{ S" abc" X-WIDTH -> 3 }T
+T{ S" " X-WIDTH -> 0 }T
+
+TESTING XCHAR+ XCHAR- +X/STRING X\STRING- -TRAILING-GARBAGE
+
+T{ PAD XCHAR+ -> PAD CHAR+ }T
+T{ PAD CHAR+ XCHAR- -> PAD }T
+T{ S" 😀b" +X/STRING S" b" S= -> TRUE }T
+T{ S" a😀" X\STRING- S" a" S= -> TRUE }T
+T{ S" a😀" -TRAILING-GARBAGE S" a😀" S= -> TRUE }T
+
+TESTING XC@+ XC!+ XC!+? XC,
+
+T{ S" 😀b" DROP XC@+ SWAP C@ -> 128512 98 }T
+T{ 128512 PAD XC!+ -> PAD CHAR+ }T
+T{ PAD C@ -> 128512 }T
+T{ 233 PAD 2 XC!+? -> PAD CHAR+ 1 TRUE }T
+T{ PAD C@ -> 233 }T
+T{ 98 PAD 0 XC!+? -> PAD 0 FALSE }T
+T{ PAD C@ -> 233 }T
+T{ HERE 128512 XC, C@ -> 128512 }T
+
+TESTING XHOLD
+
+T{ 5 0 <# # 128512 XHOLD #> S" 😀5" S= -> TRUE }T
+
+TESTING EKEY>XCHAR
+
+T{ CHAR é EKEY>XCHAR -> CHAR é TRUE }T
+T{ K-UP EKEY>XCHAR -> K-UP FALSE }T
+
+CR .( End of extended character tests) CR

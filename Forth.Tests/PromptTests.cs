@@ -1,0 +1,46 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+
+namespace Forth.Tests;
+
+public partial class PromptTests {
+    private static readonly string Folder = Path.Combine(Suite.Root, "Forth.Tests/Programs/prompt");
+
+    public static TheoryData<string> Files =>
+        [.. Directory.GetFiles(Folder).Select(path => Path.GetFileName(path)).Order()];
+
+    [Theory(Timeout = 30_000)]
+    [MemberData(nameof(Files))]
+    public async Task Prompt(string file) {
+        var cancellation = TestContext.Current.CancellationToken;
+        var path = Path.Combine(Folder, file);
+        var typed = await File.ReadAllTextAsync(path, cancellation);
+
+        using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Forth")) {
+            WorkingDirectory = Folder,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        })!;
+
+        try {
+            var output = forth.StandardOutput.ReadToEndAsync(cancellation);
+            var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+            await forth.StandardInput.WriteAsync(typed.AsMemory(), cancellation);
+            forth.StandardInput.Close();
+
+            await forth.WaitForExitAsync(cancellation);
+
+            Assert.Empty(Suite.FindFailures(path, Result.Ok, await output));
+            Assert.Equal(Expected().Matches(typed).Select(match => match.Groups["message"].Value), (await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries));
+            Assert.Equal(0, forth.ExitCode);
+        }
+        finally {
+            forth.Kill();
+        }
+    }
+
+    [GeneratedRegex(@"\\ Error: (?<message>.*)$", RegexOptions.Multiline)]
+    private static partial Regex Expected();
+}
