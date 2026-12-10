@@ -36,8 +36,10 @@ public class Tokenizer(Memory memory) {
     public static bool IsPlain(ReadOnlySpan<char> text) =>
         !text.ContainsAnyInRange('\uD800', '\uDFFF');
 
-    public void Reset(Source source, long position = 0) =>
+    public void Reset(Source source, long position = 0) {
+        memory.Cells[State.Blk] = source.Block;
         Reset(source.Text, source.Plain, position);
+    }
 
     public void Reset(string line, bool plain, long position = 0) {
         text = line;
@@ -71,6 +73,7 @@ public class Tokenizer(Memory memory) {
         start = offset + first;
         end = offset + last;
         Offset = offset + Math.Min(last + 1, span.Length);
+
         return span[first..last];
     }
 
@@ -104,6 +107,7 @@ public class Tokenizer(Memory memory) {
         found = false;
         end = text.Length;
         Offset = text.Length;
+
         return rest;
     }
 
@@ -122,6 +126,7 @@ public class Tokenizer(Memory memory) {
 
         end = text.Length;
         Offset = text.Length;
+
         return rest;
     }
 
@@ -140,7 +145,9 @@ public class Tokenizer(Memory memory) {
         }
 
         runes[line.Length] = runeStarts.Count;
+
         runeStarts.Add(line.Length);
+
         starts = [.. runeStarts];
     }
 
@@ -154,6 +161,7 @@ public class Tokenizer(Memory memory) {
 
         offset = starts is null ? (int)position : starts[position];
         stored = memory.Cells[Index];
+        
         return offset;
     }
 }

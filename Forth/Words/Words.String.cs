@@ -105,12 +105,12 @@ public static partial class Words {
         }),
 
         ["UNESCAPE"] = new(state => {
-            var s = state.Stack;
-            if (s.Count < 3) {
+            var stateStack = state.Stack;
+            if (stateStack.Count < 3) {
                 return Errors.Underflow(3);
             }
 
-            var target = s.Pop();
+            var target = stateStack.Pop();
             if (!TryPopRegion(state, out var source, out var length)) {
                 return Errors.Range();
             }
@@ -128,7 +128,7 @@ public static partial class Words {
             }
 
             escaped.CopyTo(state.Memory.Span(target, escaped.Count));
-            s.Push(target, escaped.Count);
+            stateStack.Push(target, escaped.Count);
             return Result.Ok;
         }),
 
@@ -149,16 +149,16 @@ public static partial class Words {
         }),
 
         ["XC!+?"] = new(state => {
-            var s = state.Stack;
-            if (s.Count < 3) {
+            var stateStack = state.Stack;
+            if (stateStack.Count < 3) {
                 return Errors.Underflow(3);
             }
 
-            var length = s.Pop();
-            var address = s.Pop();
-            var code = s.Pop();
+            var length = stateStack.Pop();
+            var address = stateStack.Pop();
+            var code = stateStack.Pop();
             if (length < 1) {
-                s.Push(address, length, Flag(false));
+                stateStack.Push(address, length, Flag(false));
                 return Result.Ok;
             }
 
@@ -167,18 +167,12 @@ public static partial class Words {
             }
 
             state.Memory[address] = code;
-            s.Push(address + 1, length - 1, Flag(true));
+            stateStack.Push(address + 1, length - 1, Flag(true));
             return Result.Ok;
         }),
 
         ["XC,"] = Take((state, code) => state.Memory.Add(code)),
-        ["XEMIT"] = Alias("EMIT"),
-        ["XKEY"] = Alias("KEY"),
-        ["XKEY?"] = Alias("KEY?"),
         ["XHOLD"] = Take(Hold),
         ["EKEY>XCHAR"] = Require((s, key) => s.Push(key, Flag((key & Input.SpecialKey) == 0))),
     };
-
-    private static Word Alias(string name) =>
-        new(state => Dictionary[name].Action(state));
 }

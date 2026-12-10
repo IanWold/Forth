@@ -8,6 +8,7 @@ public abstract class Source {
     public long Position { get; set; }
     public long Buffer { get; set; } = -1;
     public bool Materialized { get; set; }
+    public long Block { get; protected set; }
     public abstract long Id { get; }
     public virtual int Line => 0;
 
@@ -22,7 +23,7 @@ public abstract class Source {
     }
 }
 
-public sealed class UserSource(Func<string?> read) : Source {
+public class UserSource(Func<string?> read) : Source {
     private int line;
 
     public override long Id => 0;
@@ -43,7 +44,7 @@ public sealed class UserSource(Func<string?> read) : Source {
     }
 }
 
-public sealed class StringSource : Source {
+public class StringSource : Source {
     public StringSource(string text, long address) {
         Address = address;
         Load(text);
@@ -53,7 +54,38 @@ public sealed class StringSource : Source {
     public override long Id => -1;
 }
 
-public sealed class FileSource(long id, string path, Stream stream) : Source {
+public class BlockSource : Source {
+    private readonly Func<long, string?> read;
+
+    public BlockSource(long block, string text, Func<long, string?> read) {
+        this.read = read;
+        Block = block;
+        Load(text);
+    }
+
+    public override long Id => 0;
+    public override int Line => (int)Block;
+
+    public override bool Refill() =>
+        TrySeek(Block + 1);
+
+    public override bool TrySeek(long target) {
+        if (target == Block) {
+            return true;
+        }
+
+        if (read(target) is not string text) {
+            return false;
+        }
+
+        Block = target;
+        Load(text);
+        
+        return true;
+    }
+}
+
+public class FileSource(long id, string path, Stream stream) : Source {
     private readonly long start = stream.CanSeek ? stream.Position : 0;
     private StreamReader reader = Open(stream);
     private int line;

@@ -62,6 +62,24 @@ public class Interpreter {
         }
     }
 
+    public static Result Load(State state, BlockSource source) {
+        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack()) {
+            return Errors.Overflow();
+        }
+
+        state.Push(source);
+
+        try {
+            var result = Interpret(state);
+            return result is Error { Located: false } error
+                ? error with { Message = $"Block {source.Block}: {error.Message}", Located = true }
+                : result;
+        }
+        finally {
+            state.Pop();
+        }
+    }
+
     public static Result Include(State state, string path) {
         if (Resolve(state, path) is not string resolved) {
             return new Error(Errors.MissingFile, $"File not found: {path}");

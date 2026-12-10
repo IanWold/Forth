@@ -21,13 +21,16 @@ public static partial class Words {
         ["CLOSE-FILE"] = Take((state, id) => state.Stack.Push(state.CloseFile(id) ? 0 : -62)),
 
         ["DELETE-FILE"] = Text((state, name) => {
-            state.Stack.Push(Attempt(() => {
-                if (!File.Exists(name)) {
-                    throw new FileNotFoundException();
-                }
+            state.Stack.Push(Attempt(
+                () => {
+                    if (!File.Exists(name)) {
+                        throw new FileNotFoundException();
+                    }
 
-                File.Delete(name);
-            }, -64));
+                    File.Delete(name);
+                },
+                -64
+            ));
 
             return Result.Ok;
         }),
@@ -35,7 +38,9 @@ public static partial class Words {
         ["RENAME-FILE"] = Regions((state, from, fromLength, to, toLength) => {
             var source = ReadText(state, from, fromLength);
             var target = ReadText(state, to, toLength);
+
             state.Stack.Push(Attempt(() => File.Move(source, target), -72));
+
             return Result.Ok;
         }),
 
@@ -51,50 +56,68 @@ public static partial class Words {
         ["REPOSITION-FILE"] = Positioning(-73, (stream, position) => stream.Position = position),
         ["RESIZE-FILE"] = Positioning(-74, (stream, size) => stream.SetLength(size)),
 
-        ["READ-FILE"] = Transferring(-70, (state, stream, address, length) => {
-            var count = 0;
-            while (count < length && ReadCode(stream) is var code && code >= 0) {
-                state.Memory[address + count++] = code;
-            }
-
-            state.Stack.Push(count);
-        }, 1),
-
-        ["READ-LINE"] = Transferring(-71, (state, stream, address, length) => {
-            var atEnd = stream.Position >= stream.Length;
-            var count = 0;
-
-            while (count < length) {
-                var code = ReadCode(stream);
-                if (code is < 0 or '\n') {
-                    break;
+        ["READ-FILE"] = Transferring(
+            -70,
+            (state, stream, address, length) => {
+                var count = 0;
+                while (count < length && ReadCode(stream) is var code && code >= 0) {
+                    state.Memory[address + count++] = code;
                 }
 
-                if (code == '\r') {
-                    var mark = stream.Position;
-                    if (ReadCode(stream) != '\n') {
-                        stream.Position = mark;
+                state.Stack.Push(count);
+            },
+            1
+        ),
+
+        ["READ-LINE"] = Transferring(
+            -71,
+            (state, stream, address, length) => {
+                var atEnd = stream.Position >= stream.Length;
+                var count = 0;
+
+                while (count < length) {
+                    var code = ReadCode(stream);
+                    if (code is < 0 or '\n') {
+                        break;
                     }
 
-                    break;
+                    if (code == '\r') {
+                        var mark = stream.Position;
+                        if (ReadCode(stream) != '\n') {
+                            stream.Position = mark;
+                        }
+
+                        break;
+                    }
+
+                    state.Memory[address + count++] = code;
                 }
 
-                state.Memory[address + count++] = code;
-            }
+                state.Stack.Push(count, Flag(!atEnd));
+            },
+            2
+        ),
 
-            state.Stack.Push(count, Flag(!atEnd));
-        }, 2),
+        ["WRITE-FILE"] = Transferring(-75, (state, stream, address, length) =>
+            stream.Write(Encoding.UTF8.GetBytes(ReadText(state, address, length))), 0),
 
-        ["WRITE-FILE"] = Transferring(-75, (state, stream, address, length) => Write(state, stream, address, length, ""), 0),
-        ["WRITE-LINE"] = Transferring(-76, (state, stream, address, length) => Write(state, stream, address, length, "\n"), 0),
+        ["WRITE-LINE"] = Transferring(-76, (state, stream, address, length) =>
+            stream.Write(Encoding.UTF8.GetBytes(ReadText(state, address, length) + "\n")), 0),
 
         ["INCLUDE-FILE"] = Take((state, id) =>
             state.TryGetFile(id, out var stream) ? Interpreter.IncludeFile(state, id, stream.Name) : new Error(Errors.FileError, "Invalid file.")),
 
         ["INCLUDED"] = Text(Interpreter.Include),
-        ["INCLUDE"] = new(state => ReadPath(state, out var path) is Error error ? error : Interpreter.Include(state, path)),
+        ["INCLUDE"] = new(state => {
+            var path = state.Tokens.Next().ToString();
+            return path.Length == 0 ? Errors.Name() : Interpreter.Include(state, path);
+        }),
+
         ["REQUIRED"] = Text(Require),
-        ["REQUIRE"] = new(state => ReadPath(state, out var path) is Error error ? error : Require(state, path)),
+        ["REQUIRE"] = new(state => {
+            var path = state.Tokens.Next().ToString();
+            return path.Length == 0 ? Errors.Name() : Require(state, path);
+        }),
     };
 
     private static Result Require(State state, string path) {
@@ -102,18 +125,13 @@ public static partial class Words {
         return resolved is not null && state.Included.Contains(Path.GetFullPath(resolved)) ? Result.Ok : Interpreter.Include(state, path);
     }
 
-    private static Result ReadPath(State state, out string path) {
-        path = state.Tokens.Next().ToString();
-        return path.Length == 0 ? Errors.Name() : Result.Ok;
-    }
-
     private static Word Opening(FileMode mode, long failure) => new(state => {
-        var s = state.Stack;
-        if (s.Count < 3) {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 3) {
             return Errors.Underflow(3);
         }
 
-        var access = (s.Pop() & ~Binary) switch {
+        var access = (stateStack.Pop() & ~Binary) switch {
             WriteOnly => FileAccess.Write,
             ReadWrite => FileAccess.ReadWrite,
             _ => mode == FileMode.Create ? FileAccess.ReadWrite : FileAccess.Read,
@@ -125,10 +143,10 @@ public static partial class Words {
 
         var name = ReadText(state, address, length);
         try {
-            s.Push(state.OpenFile(new FileStream(name, mode, access, FileShare.ReadWrite | FileShare.Delete)), 0);
+            stateStack.Push(state.OpenFile(new FileStream(name, mode, access, FileShare.ReadWrite | FileShare.Delete)), 0);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
-            s.Push(0, failure);
+            stateStack.Push(0, failure);
         }
 
         return Result.Ok;
@@ -154,55 +172,59 @@ public static partial class Words {
     });
 
     private static Word Positioning(long failure, Action<FileStream, long> action) => new(state => {
-        var s = state.Stack;
-        if (s.Count < 3) {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 3) {
             return Errors.Underflow(3);
         }
 
-        var id = s.Pop();
-        var high = s.Pop();
-        var position = DoubleCell(s.Pop(), high);
-        s.Push(Attempt(() => {
-            if (!state.TryGetFile(id, out var stream) || position > long.MaxValue) {
-                throw new IOException();
-            }
+        var id = stateStack.Pop();
+        var high = stateStack.Pop();
+        var position = DoubleCell(stateStack.Pop(), high);
 
-            action(stream, (long)position);
-        }, failure));
+        stateStack.Push(Attempt(
+            () => {
+                if (!state.TryGetFile(id, out var stream) || position > long.MaxValue) {
+                    throw new IOException();
+                }
+
+                action(stream, (long)position);
+            },
+            failure
+        ));
 
         return Result.Ok;
     });
 
     private static Word Transferring(long failure, Action<State, FileStream, long, int> transfer, int results) => new(state => {
-        var s = state.Stack;
-        if (s.Count < 3) {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 3) {
             return Errors.Underflow(3);
         }
 
-        var id = s.Pop();
+        var id = stateStack.Pop();
         if (!TryPopRegion(state, out var address, out var length)) {
             return Errors.Range();
         }
 
         if (state.TryGetFile(id, out var stream)) {
-            var depth = s.Count;
+            var depth = stateStack.Count;
             try {
                 transfer(state, stream, address, length);
-                s.Push(0);
+                stateStack.Push(0);
                 return Result.Ok;
             }
             catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException) {
-                while (s.Count > depth) {
-                    s.Pop();
+                while (stateStack.Count > depth) {
+                    stateStack.Pop();
                 }
             }
         }
 
         for (var i = 0; i < results; i++) {
-            s.Push(0);
+            stateStack.Push(0);
         }
 
-        s.Push(failure);
+        stateStack.Push(failure);
         return Result.Ok;
     });
 
@@ -214,18 +236,6 @@ public static partial class Words {
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
             return failure;
         }
-    }
-
-    private static void Write(State state, FileStream stream, long address, int length, string ending) {
-        var text = new StringBuilder(length + ending.Length);
-        Span<char> buffer = stackalloc char[2];
-
-        foreach (var code in state.Memory.Span(address, length)) {
-            var rune = IsCharacter(code) ? new Rune((int)code) : Rune.ReplacementChar;
-            text.Append(buffer[..rune.EncodeToUtf16(buffer)]);
-        }
-
-        stream.Write(Encoding.UTF8.GetBytes(text.Append(ending).ToString()));
     }
 
     private static long ReadCode(FileStream stream) {

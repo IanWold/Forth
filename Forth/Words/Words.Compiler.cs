@@ -21,8 +21,10 @@ public static partial class Words {
             }
 
             state.Control.RemoveAt(state.Control.Count - 1);
+
             var code = definition.Seal();
             var word = definition.Word;
+
             word.Action = definition.UsesLocals || definition.UsesLoops ? Entry(definition, 0) : s => Run(code, 0, s);
             word.Source = definition.Named ? $": {definition.Finish(state.Source, state.Tokens.End)}" : null;
             state.Definition = null;
@@ -60,6 +62,7 @@ public static partial class Words {
 
             state.Define(name, new Value(state.Memory.Here) { Source = $"VALUE {name}" });
             state.Memory.Add(state.Stack.Pop());
+
             return Result.Ok;
         }),
 
@@ -70,7 +73,15 @@ public static partial class Words {
             }
 
             if (state.IsCompiling && state.Definition!.TryGetLocal(name, out var index)) {
-                state.Compile(StoreLocal(index));
+                state.Compile(state => {
+                    if (state.Stack.Count < 1) {
+                        return Errors.Underflow(1);
+                    }
+
+                    state.Locals[state.LocalBase + index] = state.Stack.Pop();
+                    return Result.Ok;
+                });
+
                 return Result.Ok;
             }
 
@@ -80,8 +91,25 @@ public static partial class Words {
 
             Instruction? store = word switch {
                 Value value => Store(value.Address),
-                FloatValue value => StoreFloat(value.Address),
-                DoubleValue value => StoreDouble(value.Address),
+                FloatValue value => state => {
+                    if (state.Floats.Count < 1) {
+                        return Errors.FloatsUnderflow(1);
+                    }
+
+                    state.Memory[value.Address] = BitConverter.DoubleToInt64Bits(state.Floats.Pop());
+
+                    return Result.Ok;
+                },
+                DoubleValue value => state => {
+                    if (state.Stack.Count < 2) {
+                        return Errors.Underflow(2);
+                    }
+
+                    state.Memory[value.Address] = state.Stack.Pop();
+                    state.Memory[value.Address + 1] = state.Stack.Pop();
+
+                    return Result.Ok;
+                },
                 _ => null,
             };
 
@@ -115,11 +143,13 @@ public static partial class Words {
             }
 
             var address = state.Memory.Here;
+
             if (!state.Memory.TryAllot(state.Stack.Pop())) {
                 return new Error(Errors.DictionaryOverflow, "Not enough memory.");
             }
 
             state.Define(name, new Created(address) { Source = $"BUFFER: {name}" });
+
             return Result.Ok;
         }),
 
@@ -129,17 +159,40 @@ public static partial class Words {
                 return Unclosed(state);
             }
 
-            state.Compile(Does(definition, definition.Here + 1));
+            var entry = definition.Here + 1;
+
+            state.Compile(state => {
+                if (state.Latest is not Created created) {
+                    return new Error(Errors.NotCreated, "Requires a word made with CREATE.");
+                }
+
+                var run = Entry(definition, entry);
+                var address = created.Address;
+
+                created.Action = state => {
+                    state.Stack.Push(address);
+                    return run(state);
+                };
+
+                return definition.Exit;
+            });
+
             definition.ResetLocals();
             return Result.Ok;
         }),
 
         ["MARKER"] = Defining((state, name) => {
             var snapshot = state.Snapshot();
-            state.Define(name, new Word(s => {
-                s.Restore(snapshot);
-                return Result.Ok;
-            }) { Source = $"MARKER {name}" });
+
+            state.Define(
+                name,
+                new Word(s => {
+                    s.Restore(snapshot);
+                    return Result.Ok;
+                }) {
+                    Source = $"MARKER {name}"
+                }
+            );
         }),
 
         // Execution tokens
@@ -157,11 +210,13 @@ public static partial class Words {
 
         ["FIND"] = Address((state, address) => {
             var length = state.Memory[address];
+
             if (!state.Memory.Contains(address + 1, length)) {
                 return Errors.Range();
             }
 
             var name = ReadText(state, address + 1, (int)length);
+
             if (name.Length > 0 && state.TryFind(name, out var word)) {
                 state.Stack.Push(state.ExecutionToken(word), word.Immediate ? 1 : -1);
             }
@@ -192,6 +247,7 @@ public static partial class Words {
             }
 
             state.IsCompiling = true;
+
             return Result.Ok;
         }),
 
@@ -201,6 +257,7 @@ public static partial class Words {
             }
 
             state.Compile(Literal(state.Stack.Pop()));
+
             return Result.Ok;
         }),
 
@@ -218,7 +275,7 @@ public static partial class Words {
 
         // Control flow
         ["IF"] = Compiling(state => Forward(state, "IF", branch => JumpUnless(branch, "IF"))),
-        ["AHEAD"] = Compiling(state => Forward(state, "AHEAD", Jump)),
+        ["AHEAD"] = Compiling(state => Forward(state, "AHEAD", branch => _ => branch)),
 
         ["ELSE"] = Compiling(state => {
             if (state.Control is not [.., Orig orig]) {
@@ -226,8 +283,10 @@ public static partial class Words {
             }
 
             state.Control.RemoveAt(state.Control.Count - 1);
-            Forward(state, "ELSE", Jump);
+            Forward(state, "ELSE", branch => _ => branch);
+
             orig.Branch.Target = state.Definition!.Here;
+
             return Result.Ok;
         }),
 
@@ -237,13 +296,15 @@ public static partial class Words {
             }
 
             state.Control.RemoveAt(state.Control.Count - 1);
+
             orig.Branch.Target = state.Definition!.Here;
+
             return Result.Ok;
         }),
 
         ["BEGIN"] = Compiling(state => state.Control.Add(new Dest("BEGIN", state.Definition!.Here))),
         ["UNTIL"] = Backward("UNTIL", branch => JumpUnless(branch, "UNTIL")),
-        ["AGAIN"] = Backward("AGAIN", Jump),
+        ["AGAIN"] = Backward("AGAIN", branch => _ => branch),
 
         ["WHILE"] = Compiling(state => {
             if (state.Control is not [.., Dest dest]) {
@@ -251,8 +312,10 @@ public static partial class Words {
             }
 
             var branch = new Branch();
+
             state.Compile(JumpUnless(branch, "WHILE"));
             state.Control.Insert(state.Control.Count - 1, new Orig("WHILE", branch));
+
             return Result.Ok;
         }),
 
@@ -262,37 +325,115 @@ public static partial class Words {
             }
 
             state.Control.RemoveRange(state.Control.Count - 2, 2);
-            state.Compile(Jump(new Branch { Target = dest.Target }));
+
+            var start = new Branch
+            {
+                Target = dest.Target
+            };
+
+            state.Compile(_ => start);
+
             orig.Branch.Target = state.Definition!.Here;
+
             return Result.Ok;
         }),
 
         ["DO"] = Compiling(state => {
             state.Definition!.UsesLoops = true;
-            state.Compile(Start);
+            state.Compile(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2).Within("DO");
+                }
+
+                var index = stateStack.Pop();
+
+                state.Loops.Push(index, stateStack.Pop());
+
+                return Result.Ok;
+            });
+
             state.Control.Add(new DoSys(state.Definition!.Here, []));
         }),
 
         ["?DO"] = Compiling(state => {
             var skip = new Branch();
             state.Definition!.UsesLoops = true;
-            state.Compile(StartUnlessEqual(skip));
+            state.Compile(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2).Within("?DO");
+                }
+
+                var index = stateStack.Pop();
+                var limit = stateStack.Pop();
+
+                if (index == limit) {
+                    return skip;
+                }
+
+                state.Loops.Push(index, limit);
+
+                return Result.Ok;
+            });
+
             state.Control.Add(new DoSys(state.Definition!.Here, [skip]));
         }),
 
-        ["LOOP"] = Looping("LOOP", Loop),
-        ["+LOOP"] = Looping("+LOOP", StepLoop),
+        ["LOOP"] = Looping("LOOP", body => state => {
+            var loops = state.Loops;
+            if (loops.Count < 1) {
+                return Errors.Thrown(Errors.LoopUnavailable).Within("LOOP");
+            }
+
+            ref var frame = ref loops.Top;
+
+            if (++frame.Index != frame.Limit) {
+                return body;
+            }
+
+            loops.Count--;
+
+            return Result.Ok;
+        }),
+
+        ["+LOOP"] = Looping("+LOOP", body => state => {
+            if (state.Stack.Count < 1) {
+                return Errors.Underflow(1).Within("+LOOP");
+            }
+
+            var loops = state.Loops;
+            if (loops.Count < 1) {
+                return Errors.Thrown(Errors.LoopUnavailable).Within("+LOOP");
+            }
+
+            var step = state.Stack.Pop();
+            ref var frame = ref loops.Top;
+            var offset = frame.Index - frame.Limit;
+            frame.Index += step;
+
+            if (((offset ^ (offset + step)) & (offset ^ step)) >= 0) {
+                return body;
+            }
+
+            loops.Count--;
+
+            return Result.Ok;
+        }),
 
         ["LEAVE"] = InLoop(1, state => {
             var loop = state.Control.OfType<DoSys>().Last();
             var exit = new Branch();
+
             loop.Exits.Add(exit);
+
             return s => {
                 if (s.Loops.Count < 1) {
                     return Errors.Thrown(Errors.LoopUnavailable).Within("LEAVE");
                 }
 
                 s.Loops.Count--;
+
                 return exit;
             };
         }),
@@ -303,6 +444,7 @@ public static partial class Words {
             }
 
             state.Loops.Count--;
+
             return Result.Ok;
         }),
 
@@ -312,6 +454,7 @@ public static partial class Words {
             }
 
             state.Stack.Push(state.Loops.Index(1));
+
             return Result.Ok;
         }),
 
@@ -321,6 +464,7 @@ public static partial class Words {
             }
 
             state.Stack.Push(state.Loops.Index(2));
+
             return Result.Ok;
         }),
 
@@ -332,8 +476,25 @@ public static partial class Words {
             }
 
             var next = new Branch();
-            state.Compile(Of(next));
+
+            state.Compile(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2).Within("OF");
+                }
+
+                var candidate = stateStack.Pop();
+                if (stateStack.Peek() != candidate) {
+                    return next;
+                }
+
+                stateStack.Pop();
+
+                return Result.Ok;
+            });
+
             state.Control.Add(new OfSys(next));
+
             return Result.Ok;
         }),
 
@@ -343,10 +504,14 @@ public static partial class Words {
             }
 
             state.Control.RemoveAt(state.Control.Count - 1);
+
             var exit = new Branch();
-            state.Compile(Jump(exit));
+
+            state.Compile(_ => exit);
             selection.Exits.Add(exit);
+
             of.Branch.Target = state.Definition!.Here;
+
             return Result.Ok;
         }),
 
@@ -356,8 +521,17 @@ public static partial class Words {
             }
 
             state.Control.RemoveAt(state.Control.Count - 1);
-            state.Compile(EndCase);
+            state.Compile(state => {
+                if (state.Stack.Count < 1) {
+                    return Errors.Underflow(1).Within("ENDCASE");
+                }
+
+                state.Stack.Pop();
+                return Result.Ok;
+            });
+
             Resolve(selection.Exits, state.Definition!.Here);
+
             return Result.Ok;
         }),
 
@@ -376,6 +550,7 @@ public static partial class Words {
             }
 
             state.Control.Add(state.Control[^(int)(n + 1)]);
+
             return Result.Ok;
         }),
 
@@ -390,8 +565,10 @@ public static partial class Words {
 
             var index = state.Control.Count - 1 - (int)n;
             var entry = state.Control[index];
+
             state.Control.RemoveAt(index);
             state.Control.Add(entry);
+
             return Result.Ok;
         }),
 
@@ -452,6 +629,7 @@ public static partial class Words {
             }
 
             Declare(state, names, names.Count, lastOnTop: false);
+
             return Result.Ok;
         }),
 
@@ -461,6 +639,7 @@ public static partial class Words {
             }
 
             var pending = state.Definition!.Pending;
+
             if (length > 0) {
                 pending.Add(ReadText(state, address, length));
                 return Result.Ok;
@@ -468,6 +647,7 @@ public static partial class Words {
 
             Declare(state, pending, pending.Count, lastOnTop: false);
             pending.Clear();
+
             return Result.Ok;
         }),
 
@@ -479,8 +659,8 @@ public static partial class Words {
             var loops = state.Loops.Count;
             var frame = state.LocalBase;
             var top = state.LocalTop;
-
             var result = word.Call(state);
+
             if (result is Ok) {
                 state.Stack.Push(0);
                 return Result.Ok;
@@ -493,11 +673,14 @@ public static partial class Words {
             Resize(state.Stack, depth);
             Resize(state.Floats, floats);
             Resize(state.ReturnStack, returns);
+
             state.Loops.Count = loops;
             state.LocalBase = frame;
             state.LocalTop = top;
             state.Caught = error;
+
             state.Stack.Push(error.Code);
+
             return Result.Ok;
         }),
 
@@ -525,17 +708,20 @@ public static partial class Words {
     };
 
     private static Result Begin(State state, string name) {
-        var definition = new Definition(new Word(Unfinished) { Name = name }, named: name.Length > 0);
+        var word = new Word(_ => new Error(Errors.Unsupported, "Definition is not finished.")) { Name = name };
+        var definition = new Definition(word, named: name.Length > 0);
+
         definition.Record(state.Source, state.Tokens.Line, state.Tokens.Start);
+
         state.Definition = definition;
+
         state.Control.Clear();
         state.Control.Add(new ColonSys(definition));
+
         state.IsCompiling = true;
+
         return Result.Ok;
     }
-
-    private static Result Unfinished(State state) =>
-        new Error(Errors.Unsupported, "Definition is not finished.");
 
     private static Result Unclosed(State state) =>
         Errors.Mismatch($"Unclosed {state.Control.LastOrDefault()?.Opener ?? "definition"}.");
@@ -554,8 +740,10 @@ public static partial class Words {
 
     private static Result Forward(State state, string opener, Func<Branch, Instruction> jump) {
         var branch = new Branch();
+
         state.Compile(jump(branch));
         state.Control.Add(new Orig(opener, branch));
+
         return Result.Ok;
     }
 
@@ -566,6 +754,7 @@ public static partial class Words {
 
         state.Control.RemoveAt(state.Control.Count - 1);
         state.Compile(jump(new Branch { Target = dest.Target }));
+
         return Result.Ok;
     });
 
@@ -575,8 +764,13 @@ public static partial class Words {
         }
 
         state.Control.RemoveAt(state.Control.Count - 1);
-        state.Compile(loop(new Branch { Target = block.Body }));
+        state.Compile(loop(new Branch
+        {
+            Target = block.Body
+        }));
+
         Resolve(block.Exits, state.Definition!.Here);
+
         return Result.Ok;
     });
 
@@ -586,6 +780,7 @@ public static partial class Words {
         }
 
         state.Compile(instruction(state));
+
         return Result.Ok;
     });
 
@@ -598,163 +793,45 @@ public static partial class Words {
     private static void Declare(State state, List<string> names, int initialized, bool lastOnTop) {
         var definition = state.Definition!;
         var first = definition.LocalCount;
+        var count = names.Count;
+
         foreach (var name in names) {
             definition.AddLocal(name);
         }
 
-        state.Compile(DeclareLocals(first, names.Count, initialized, lastOnTop));
+        state.Compile(state => {
+            var stateStack = state.Stack;
+
+            if (stateStack.Count < initialized) {
+                return Errors.Underflow(initialized);
+            }
+
+            var frame = state.LocalBase + first;
+            state.ReserveLocals(frame + count);
+            var locals = state.Locals;
+
+            for (var i = 0; i < initialized; i++) {
+                locals[frame + (lastOnTop ? initialized - 1 - i : i)] = stateStack.Pop();
+            }
+
+            Array.Clear(locals, frame + initialized, count - initialized);
+            return Result.Ok;
+        });
     }
 
-    private static Instruction Jump(Branch branch) =>
-        _ => branch;
-
     private static Instruction JumpUnless(Branch branch, string name) => state => {
-        var s = state.Stack;
-        if (s.Count < 1) {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 1) {
             return Errors.Underflow(1).Within(name);
         }
 
-        return s.Pop() == 0 ? branch : Result.Ok;
+        return stateStack.Pop() == 0 ? branch : Result.Ok;
     };
 
-    private static Result Start(State state) {
-        var s = state.Stack;
-        if (s.Count < 2) {
-            return Errors.Underflow(2).Within("DO");
-        }
-
-        var index = s.Pop();
-        state.Loops.Push(index, s.Pop());
-        return Result.Ok;
-    }
-
-    private static Instruction StartUnlessEqual(Branch skip) => state => {
-        var s = state.Stack;
-        if (s.Count < 2) {
-            return Errors.Underflow(2).Within("?DO");
-        }
-
-        var index = s.Pop();
-        var limit = s.Pop();
-        if (index == limit) {
-            return skip;
-        }
-
-        state.Loops.Push(index, limit);
-        return Result.Ok;
-    };
-
-    private static Instruction Loop(Branch body) => state => {
-        var loops = state.Loops;
-        if (loops.Count < 1) {
-            return Errors.Thrown(Errors.LoopUnavailable).Within("LOOP");
-        }
-
-        ref var frame = ref loops.Top;
-        if (++frame.Index != frame.Limit) {
-            return body;
-        }
-
-        loops.Count--;
-        return Result.Ok;
-    };
-
-    private static Instruction StepLoop(Branch body) => state => {
-        if (state.Stack.Count < 1) {
-            return Errors.Underflow(1).Within("+LOOP");
-        }
-
-        var loops = state.Loops;
-        if (loops.Count < 1) {
-            return Errors.Thrown(Errors.LoopUnavailable).Within("+LOOP");
-        }
-
-        var step = state.Stack.Pop();
-        ref var frame = ref loops.Top;
-        var offset = frame.Index - frame.Limit;
-        frame.Index += step;
-
-        if (((offset ^ (offset + step)) & (offset ^ step)) >= 0) {
-            return body;
-        }
-
-        loops.Count--;
-        return Result.Ok;
-    };
-
-    private static Instruction Of(Branch next) => state => {
-        var s = state.Stack;
-        if (s.Count < 2) {
-            return Errors.Underflow(2).Within("OF");
-        }
-
-        var candidate = s.Pop();
-        if (s.Peek() != candidate) {
-            return next;
-        }
-
-        s.Pop();
-        return Result.Ok;
-    };
-
-    private static Result EndCase(State state) {
-        if (state.Stack.Count < 1) {
-            return Errors.Underflow(1).Within("ENDCASE");
-        }
-
-        state.Stack.Pop();
-        return Result.Ok;
-    }
-
-    private static Instruction Does(Definition definition, int entry) => state => {
-        if (state.Latest is not Created created) {
-            return new Error(Errors.NotCreated, "Requires a word made with CREATE.");
-        }
-
-        var run = Entry(definition, entry);
-        var address = created.Address;
-        created.Action = s => {
-            s.Stack.Push(address);
-            return run(s);
-        };
-
-        return definition.Exit;
-    };
-
-    private static Instruction DeclareLocals(int first, int count, int initialized, bool lastOnTop) => state => {
-        var s = state.Stack;
-        if (s.Count < initialized) {
-            return Errors.Underflow(initialized);
-        }
-
-        var frame = state.LocalBase + first;
-        state.ReserveLocals(frame + count);
-        var locals = state.Locals;
-
-        for (var i = 0; i < initialized; i++) {
-            locals[frame + (lastOnTop ? initialized - 1 - i : i)] = s.Pop();
-        }
-
-        Array.Clear(locals, frame + initialized, count - initialized);
-        return Result.Ok;
-    };
-
-    private static Instruction FetchLocal(int index) => state => {
+    public static Instruction Local(int index) => state => {
         state.Stack.Push(state.Locals[state.LocalBase + index]);
         return Result.Ok;
     };
-
-    private static Instruction StoreLocal(int index) => state => {
-        if (state.Stack.Count < 1) {
-            return Errors.Underflow(1);
-        }
-
-        state.Locals[state.LocalBase + index] = state.Stack.Pop();
-        return Result.Ok;
-    };
-
-    public static Instruction Local(int index) =>
-        FetchLocal(index);
 
     private static Instruction Fetch(long address) => state => {
         state.Stack.Push(state.Memory[address]);
@@ -767,25 +844,6 @@ public static partial class Words {
         }
 
         state.Memory[address] = state.Stack.Pop();
-        return Result.Ok;
-    };
-
-    private static Instruction StoreFloat(long address) => state => {
-        if (state.Floats.Count < 1) {
-            return Errors.FloatsUnderflow(1);
-        }
-
-        state.Memory[address] = BitConverter.DoubleToInt64Bits(state.Floats.Pop());
-        return Result.Ok;
-    };
-
-    private static Instruction StoreDouble(long address) => state => {
-        if (state.Stack.Count < 2) {
-            return Errors.Underflow(2);
-        }
-
-        state.Memory[address] = state.Stack.Pop();
-        state.Memory[address + 1] = state.Stack.Pop();
         return Result.Ok;
     };
 

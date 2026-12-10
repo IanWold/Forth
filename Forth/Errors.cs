@@ -22,6 +22,9 @@ public static class Errors {
     public const long CompilerNesting = -29;
     public const long NotCreated = -31;
     public const long InvalidName = -32;
+    public const long BlockRead = -33;
+    public const long BlockWrite = -34;
+    public const long InvalidBlock = -35;
     public const long FileError = -37;
     public const long MissingFile = -38;
     public const long EndOfFile = -39;

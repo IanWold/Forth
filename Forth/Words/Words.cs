@@ -5,16 +5,42 @@ using System.Text;
 namespace Forth;
 
 public static partial class Words {
-    public static readonly FrozenDictionary<string, Word> Dictionary = Combine(
-        CoreWords(),
-        CompilerWords(),
-        SourceWords(),
-        DoubleWords(),
-        FloatWords(),
-        FileWords(),
-        ToolWords(),
-        FacilityWords(),
-        StringWords())
+    private static readonly (string Alias, string Name)[] _aliases = [
+        ("SQRT", "FSQRT"),
+        ("POW", "F**"),
+        ("SIN", "FSIN"),
+        ("COS", "FCOS"),
+        ("TAN", "FTAN"),
+        ("ASIN", "FASIN"),
+        ("ACOS", "FACOS"),
+        ("ATAN", "FATAN"),
+        ("ATAN2", "FATAN2"),
+        ("SINH", "FSINH"),
+        ("COSH", "FCOSH"),
+        ("TANH", "FTANH"),
+        ("ROUND", "FROUND"),
+        ("TRUNC", "FTRUNC"),
+        ("EXP", "FEXP"),
+        ("LN", "FLN"),
+        ("LOG", "FLOG"),
+        ("XEMIT", "EMIT"),
+        ("XKEY", "KEY"),
+        ("XKEY?", "KEY?"),
+    ];
+
+    public static readonly FrozenDictionary<string, Word> Dictionary =
+        Combine(
+            CoreWords(),
+            CompilerWords(),
+            SourceWords(),
+            DoubleWords(),
+            FloatWords(),
+            FileWords(),
+            ToolWords(),
+            FacilityWords(),
+            BlockWords(),
+            StringWords()
+        )
         .ToFrozenDictionary(entry => entry.Key, entry => entry.Value with { Name = entry.Key }, StringComparer.OrdinalIgnoreCase);
 
     private static Dictionary<string, Word> Combine(params Dictionary<string, Word>[] sets) {
@@ -25,27 +51,7 @@ public static partial class Words {
             }
         }
 
-        (string Alias, string Name)[] aliases = [
-            ("SQRT", "FSQRT"),
-            ("POW", "F**"),
-            ("SIN", "FSIN"),
-            ("COS", "FCOS"),
-            ("TAN", "FTAN"),
-            ("ASIN", "FASIN"),
-            ("ACOS", "FACOS"),
-            ("ATAN", "FATAN"),
-            ("ATAN2", "FATAN2"),
-            ("SINH", "FSINH"),
-            ("COSH", "FCOSH"),
-            ("TANH", "FTANH"),
-            ("ROUND", "FROUND"),
-            ("TRUNC", "FTRUNC"),
-            ("EXP", "FEXP"),
-            ("LN", "FLN"),
-            ("LOG", "FLOG"),
-        ];
-
-        foreach (var (alias, name) in aliases) {
+        foreach (var (alias, name) in _aliases) {
             words[alias] = words[name];
         }
 
@@ -97,8 +103,11 @@ public static partial class Words {
         var loops = state.Loops.Count;
         var frame = state.LocalBase;
         var top = state.LocalTop;
+
         state.LocalBase = top;
+
         var result = Run(definition.Compiled, entry, state);
+
         state.LocalBase = frame;
         state.LocalTop = top;
 
@@ -107,11 +116,6 @@ public static partial class Words {
         }
 
         return result;
-    };
-
-    private static Instruction Print(string text) => state => {
-        state.Output.Write(text);
-        return Result.Ok;
     };
 
     private static Word Do(Action<Stack<long>> action) => new(state => {
@@ -126,28 +130,23 @@ public static partial class Words {
         new(FloatLiteral(value));
 
     private static Word Require(Func<Stack<long>, long, Result> action) => new(state => {
-        var s = state.Stack;
-        return s.Count < 1 ? Errors.Underflow(1) : action(s, s.Pop());
+        var stateStack = state.Stack;
+        return stateStack.Count < 1 ? Errors.Underflow(1) : action(stateStack, stateStack.Pop());
     });
 
     private static Word Require(Func<Stack<long>, long, long, Result> action) => new(state => {
-        var s = state.Stack;
-        return s.Count < 2 ? Errors.Underflow(2) : action(s, s.Pop(), s.Pop());
+        var stateStack = state.Stack;
+        return stateStack.Count < 2 ? Errors.Underflow(2) : action(stateStack, stateStack.Pop(), stateStack.Pop());
     });
 
     private static Word Require(Func<Stack<long>, long, long, long, Result> action) => new(state => {
-        var s = state.Stack;
-        return s.Count < 3 ? Errors.Underflow(3) : action(s, s.Pop(), s.Pop(), s.Pop());
+        var stateStack = state.Stack;
+        return stateStack.Count < 3 ? Errors.Underflow(3) : action(stateStack, stateStack.Pop(), stateStack.Pop(), stateStack.Pop());
     });
 
     private static Word Require(Func<Stack<long>, long, long, long, long, Result> action) => new(state => {
-        var s = state.Stack;
-        return s.Count < 4 ? Errors.Underflow(4) : action(s, s.Pop(), s.Pop(), s.Pop(), s.Pop());
-    });
-
-    private static Word Require(Func<Stack<long>, long, long, long, long, long, long, Result> action) => new(state => {
-        var s = state.Stack;
-        return s.Count < 6 ? Errors.Underflow(6) : action(s, s.Pop(), s.Pop(), s.Pop(), s.Pop(), s.Pop(), s.Pop());
+        var stateStack = state.Stack;
+        return stateStack.Count < 4 ? Errors.Underflow(4) : action(stateStack, stateStack.Pop(), stateStack.Pop(), stateStack.Pop(), stateStack.Pop());
     });
 
     private static Word Require(Action<Stack<long>, long> action) =>
@@ -162,43 +161,54 @@ public static partial class Words {
     private static Word Require(Action<Stack<long>, long, long, long, long> action) =>
         Require((s, a, b, c, d) => { action(s, a, b, c, d); return Result.Ok; });
 
-    private static Word Require(Action<Stack<long>, long, long, long, long, long, long> action) =>
-        Require((s, a, b, c, d, e, f) => { action(s, a, b, c, d, e, f); return Result.Ok; });
+    private static Word Require(Action<Stack<long>, long, long, long, long, long, long> action) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 6) {
+            return Errors.Underflow(6);
+        }
 
-    private static Word RequireFloats(Func<Stack<double>, double, Result> action) => new(state => {
-        var f = state.Floats;
-        return f.Count < 1 ? Errors.FloatsUnderflow(1) : action(f, f.Pop());
+        action(stateStack, stateStack.Pop(), stateStack.Pop(), stateStack.Pop(), stateStack.Pop(), stateStack.Pop(), stateStack.Pop());
+
+        return Result.Ok;
     });
 
-    private static Word RequireFloats(Func<Stack<double>, double, double, Result> action) => new(state => {
+    private static Word RequireFloats(Action<Stack<double>, double> action) => new(state => {
         var f = state.Floats;
-        return f.Count < 2 ? Errors.FloatsUnderflow(2) : action(f, f.Pop(), f.Pop());
+        if (f.Count < 1) {
+            return Errors.FloatsUnderflow(1);
+        }
+
+        action(f, f.Pop());
+
+        return Result.Ok;
     });
 
-    private static Word RequireFloats(Func<Stack<double>, double, double, double, Result> action) => new(state => {
+    private static Word RequireFloats(Action<Stack<double>, double, double> action) => new(state => {
         var f = state.Floats;
-        return f.Count < 3 ? Errors.FloatsUnderflow(3) : action(f, f.Pop(), f.Pop(), f.Pop());
+        if (f.Count < 2) {
+            return Errors.FloatsUnderflow(2);
+        }
+
+        action(f, f.Pop(), f.Pop());
+
+        return Result.Ok;
     });
 
-    private static Word RequireFloats(Action<Stack<double>, double> action) =>
-        RequireFloats((f, a) => { action(f, a); return Result.Ok; });
+    private static Word RequireFloats(Action<Stack<double>, double, double, double> action) => new(state => {
+        var f = state.Floats;
+        if (f.Count < 3) {
+            return Errors.FloatsUnderflow(3);
+        }
 
-    private static Word RequireFloats(Action<Stack<double>, double, double> action) =>
-        RequireFloats((f, a, b) => { action(f, a, b); return Result.Ok; });
+        action(f, f.Pop(), f.Pop(), f.Pop());
 
-    private static Word RequireFloats(Action<Stack<double>, double, double, double> action) =>
-        RequireFloats((f, a, b, c) => { action(f, a, b, c); return Result.Ok; });
+        return Result.Ok;
+    });
 
     private static Word Write(Action<State> write) => new(state => {
         write(state);
         return Result.Ok;
     });
-
-    private static Word Write(Func<State, long, Result> write) =>
-        Take(write);
-
-    private static Word Write(Action<State, long> write) =>
-        Take(write);
 
     private static Word Take(Func<State, long, Result> action) => new(state =>
         state.Stack.Count < 1 ? Errors.Underflow(1) : action(state, state.Stack.Pop()));
@@ -216,13 +226,15 @@ public static partial class Words {
         Require((s, a) => s.Push(op(a)));
 
     private static Word Operator(Func<long, long, long> op) => new(state => {
-        var s = state.Stack;
-        if (s.Count < 2) {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 2) {
             return Errors.Underflow(2);
         }
 
-        var b = s.Pop();
-        s.Push(op(s.Pop(), b));
+        var b = stateStack.Pop();
+
+        stateStack.Push(op(stateStack.Pop(), b));
+
         return Result.Ok;
     });
 
@@ -267,7 +279,9 @@ public static partial class Words {
 
         var b = f.Pop();
         var a = f.Pop();
+
         state.Stack.Push(Flag(predicate(a, b)));
+
         return Result.Ok;
     });
 
@@ -275,41 +289,43 @@ public static partial class Words {
         Address((state, address) => { action(state, address); return Result.Ok; });
 
     private static Word Address(Func<State, long, Result> action) => new(state => {
-        var s = state.Stack;
-        if (s.Count < 1) {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 1) {
             return Errors.Underflow(1);
         }
 
-        var address = s.Pop();
+        var address = stateStack.Pop();
+
         return state.Memory.Contains(address) ? action(state, address) : Errors.Address();
     });
 
-    private static Word Address(Action<State, long, long> action) =>
-        Address((state, address, value) => { action(state, address, value); return Result.Ok; });
-
-    private static Word Address(Func<State, long, long, Result> action) => new(state => {
-        var s = state.Stack;
-        if (s.Count < 2) {
+    private static Word Address(Action<State, long, long> action) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 2) {
             return Errors.Underflow(2);
         }
 
-        var address = s.Pop();
-        var value = s.Pop();
-        return state.Memory.Contains(address) ? action(state, address, value) : Errors.Address();
+        var address = stateStack.Pop();
+        var value = stateStack.Pop();
+
+        if (!state.Memory.Contains(address)) {
+            return Errors.Address();
+        }
+
+        action(state, address, value);
+
+        return Result.Ok;
     });
 
     private static Word Cells(int count, Func<State, long, Result> action) => new(state => {
-        var s = state.Stack;
-        if (s.Count < 1) {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 1) {
             return Errors.Underflow(1);
         }
 
-        var address = s.Pop();
+        var address = stateStack.Pop();
         return state.Memory.Contains(address, count) ? action(state, address) : Errors.Address();
     });
-
-    private static Word Cells(int count, Action<State, long> action) =>
-        Cells(count, (state, address) => { action(state, address); return Result.Ok; });
 
     private static Word Region(Func<State, long, int, Result> action) => new(state => {
         if (state.Stack.Count < 2) {
@@ -322,15 +338,6 @@ public static partial class Words {
     private static Word Region(Action<State, long, int> action) =>
         Region((state, address, length) => { action(state, address, length); return Result.Ok; });
 
-    private static Word Region(Func<State, long, int, long, Result> action) => new(state => {
-        if (state.Stack.Count < 3) {
-            return Errors.Underflow(3);
-        }
-
-        var value = state.Stack.Pop();
-        return TryPopRegion(state, out var address, out var length) ? action(state, address, length, value) : Errors.Range();
-    });
-
     private static Word Regions(Func<State, long, int, long, int, Result> action) => new(state => {
         if (state.Stack.Count < 4) {
             return Errors.Underflow(4);
@@ -338,6 +345,7 @@ public static partial class Words {
 
         var secondValid = TryPopRegion(state, out var second, out var secondLength);
         var firstValid = TryPopRegion(state, out var first, out var firstLength);
+
         return firstValid && secondValid ? action(state, first, firstLength, second, secondLength) : Errors.Range();
     });
 
@@ -347,12 +355,13 @@ public static partial class Words {
     private static Word Delimited(Func<State, char, Result> action) => Take((state, delimiter) =>
         IsCharacter(delimiter) && delimiter <= char.MaxValue ? action(state, (char)delimiter) : Errors.Argument("Requires a valid delimiter."));
 
-    private static Word Immediate(Func<State, Result> action) => new(action, Immediate: true);
+    private static Word Immediate(Instruction action) =>
+        new(action, Immediate: true);
 
     private static Word Immediate(Action<State> action) =>
         Immediate(state => { action(state); return Result.Ok; });
 
-    private static Word Compiling(Func<State, Result> action) =>
+    private static Word Compiling(Instruction action) =>
         new(state => state.IsCompiling ? action(state) : new Error(Errors.CompileOnly, "Only valid inside a definition."), Immediate: true) { CompileOnly = true };
 
     private static Word Compiling(Action<State> action) =>

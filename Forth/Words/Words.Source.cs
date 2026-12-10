@@ -65,7 +65,14 @@ public static partial class Words {
             return Result.Ok;
         }),
 
-        ["\\"] = Immediate(state => state.Tokens.SkipLine()),
+        ["\\"] = Immediate(state => {
+            if (state.Source.Block > 0) {
+                state.Memory[State.In] = Math.Min((state.Memory[State.In] / Blocks.LineLength + 1) * Blocks.LineLength, state.Tokens.Length);
+            }
+            else {
+                state.Tokens.SkipLine();
+            }
+        }),
 
         // Conditional compilation
         ["[IF]"] = Immediate(state => {

@@ -9,6 +9,7 @@ public static partial class Words {
         ["DUP"] = Require((s, d) => s.Push(d, d)),
         ["?DUP"] = Require((s, d) => {
             s.Push(d);
+
             if (d != 0) {
                 s.Push(d);
             }
@@ -34,6 +35,7 @@ public static partial class Words {
             }
 
             s.Push(s.PeekAt((int)n));
+
             return Result.Ok;
         }),
 
@@ -48,16 +50,19 @@ public static partial class Words {
 
             var depth = (int)n;
             Span<long> above = depth <= 64 ? stackalloc long[depth] : new long[depth];
+
             for (var i = 0; i < depth; i++) {
                 above[i] = s.Pop();
             }
 
             var target = s.Pop();
+
             for (var i = depth - 1; i >= 0; i--) {
                 s.Push(above[i]);
             }
 
             s.Push(target);
+
             return Result.Ok;
         }),
 
@@ -71,13 +76,15 @@ public static partial class Words {
         ["R@"] = FromReturnStack(1, (returns, s) => s.Push(returns.Peek())),
 
         ["2>R"] = new(state => {
-            var s = state.Stack;
-            if (s.Count < 2) {
+            var stateStack = state.Stack;
+            if (stateStack.Count < 2) {
                 return Errors.Underflow(2);
             }
 
-            var second = s.Pop();
-            state.ReturnStack.Push(s.Pop(), second);
+            var second = stateStack.Pop();
+
+            state.ReturnStack.Push(stateStack.Pop(), second);
+
             return Result.Ok;
         }),
 
@@ -89,12 +96,13 @@ public static partial class Words {
         ["2R@"] = FromReturnStack(2, (returns, s) => {
             var second = returns.Pop();
             var first = returns.Peek();
+
             returns.Push(second);
             s.Push(first, second);
         }),
 
         // Output
-        ["."] = Write((state, value) => PrintNumber(state, value, unsigned: false)),
+        ["."] = Take((state, value) => PrintNumber(state, value, unsigned: false)),
 
         [".S"] = new(state => {
             if (!TryGetRadix(state, out var radix)) {
@@ -102,33 +110,39 @@ public static partial class Words {
             }
 
             state.Output.WriteLine($"<{state.Stack.Count}> {string.Join(" ", state.Stack.Reverse().Select(value => Number.Format(value, radix)))}");
+
             return Result.Ok;
         }),
 
         ["CR"] = Write(state => state.Output.WriteLine()),
         ["SPACE"] = Write(state => state.Output.Write(" ")),
 
-        ["SPACES"] = Write((state, n) => {
+        ["SPACES"] = Take((state, n) => {
             for (var i = 0L; i < n; i++) {
                 state.Output.Write(" ");
             }
         }),
 
-        ["EMIT"] = Write((state, c) => {
+        ["EMIT"] = Take((state, c) => {
             if (!IsCharacter(c)) {
                 return Errors.Argument("Requires a valid character code.");
             }
 
             Span<char> buffer = stackalloc char[2];
+
             state.Output.Write(buffer[..new Rune((int)c).EncodeToUtf16(buffer)]);
+
             return Result.Ok;
         }),
 
         [".\""] = Immediate(state => {
-            var text = state.Tokens.ReadUntil('"', out _);
+            var text = state.Tokens.ReadUntil('"', out _).ToString();
 
             if (state.IsCompiling) {
-                state.Compile(Print(text.ToString()));
+                state.Compile(state => {
+                    state.Output.Write(text);
+                    return Result.Ok;
+                });
             }
             else {
                 state.Output.Write(text);
@@ -150,6 +164,7 @@ public static partial class Words {
             }
 
             state.Output.Write(text.ToString());
+
             return Result.Ok;
         }),
 
@@ -162,19 +177,71 @@ public static partial class Words {
             }
 
             state.Compile(Literal(character));
+
             return Result.Ok;
         }),
 
         // Strings
         ["S\""] = Immediate(state => StringLiteral(state, state.Tokens.ReadUntil('"', out _))),
 
-        ["S\\\""] = Immediate(state =>
-            Unescape(state.Tokens.ReadUntil('"', '\\', out _), out var text) is Error error ? error : StringLiteral(state, text)),
+        ["S\\\""] = Immediate(state => {
+            var raw = state.Tokens.ReadUntil('"', '\\', out _);
+            var text = new StringBuilder(raw.Length);
+
+            for (var i = 0; i < raw.Length; i++) {
+                if (raw[i] != '\\') {
+                    text.Append(raw[i]);
+                    continue;
+                }
+
+                if (++i == raw.Length) {
+                    return new Error(Errors.InvalidEscape, "Incomplete escape.");
+                }
+
+                if (raw[i] == 'x') {
+                    if (i + 2 >= raw.Length || !byte.TryParse(raw.Slice(i + 1, 2), System.Globalization.NumberStyles.AllowHexSpecifier, null, out var code)) {
+                        return new Error(Errors.InvalidEscape, "\\x requires two hex digits.");
+                    }
+
+                    text.Append((char)code);
+
+                    i += 2;
+
+                    continue;
+                }
+
+                var escaped = raw[i] switch {
+                    'a' => "\a",
+                    'b' => "\b",
+                    'e' => "\u001b",
+                    'f' => "\f",
+                    'l' or 'n' => "\n",
+                    'm' => "\r\n",
+                    'q' or '"' => "\"",
+                    'r' => "\r",
+                    't' => "\t",
+                    'v' => "\v",
+                    'z' => "\0",
+                    '\\' => "\\",
+                    _ => null,
+                };
+
+                if (escaped is null) {
+                    return new Error(Errors.InvalidEscape, $"Unknown escape \\{raw[i]}.");
+                }
+
+                text.Append(escaped);
+            }
+
+            return StringLiteral(state, text.ToString());
+        }),
 
         ["C\""] = Immediate(state => {
             var address = state.Memory.Here;
+
             state.Memory.Add(0);
             state.Memory[address] = Append(state, state.Tokens.ReadUntil('"', out _));
+
             return Perform(state, Literal(address));
         }),
 
@@ -184,38 +251,44 @@ public static partial class Words {
         ["PARSE"] = Delimited((state, delimiter) => {
             state.Tokens.ReadUntil(delimiter, out _);
             state.Stack.Push(state.SourceAddress() + state.Tokens.RuneStart, state.Tokens.RuneLength);
+
             return Result.Ok;
         }),
 
         ["PARSE-NAME"] = new(state => {
             state.Tokens.Next();
             state.Stack.Push(state.SourceAddress() + state.Tokens.RuneStart, state.Tokens.RuneLength);
+
             return Result.Ok;
         }),
 
         ["WORD"] = Delimited((state, delimiter) => {
             var text = delimiter == ' ' ? state.Tokens.Next() : state.Tokens.Next(delimiter);
+
             if (!TryPlace(state, State.ParseBuffer + 1, State.BufferSize - 1, text, out var length)) {
                 return new Error(Errors.ParsedOverflow, "Parsed text is too long.");
             }
 
             state.Memory[State.ParseBuffer] = length;
+
             if (length < State.BufferSize - 1) {
                 state.Memory[State.ParseBuffer + length + 1] = ' ';
             }
+
             state.Stack.Push(State.ParseBuffer);
+
             return Result.Ok;
         }),
 
         [">NUMBER"] = new(state => {
-            var s = state.Stack;
-            if (s.Count < 4) {
+            var stateStack = state.Stack;
+            if (stateStack.Count < 4) {
                 return Errors.Underflow(4);
             }
 
             var valid = TryPopRegion(state, out var address, out var length);
-            var high = s.Pop();
-            var low = s.Pop();
+            var high = stateStack.Pop();
+            var low = stateStack.Pop();
 
             if (!valid) {
                 return Errors.Range();
@@ -227,22 +300,32 @@ public static partial class Words {
 
             var value = DoubleCell(low, high);
             var converted = 0;
+
             while (converted < length && Number.TryGetDigit(state.Memory[address + converted], radix, out var digit)) {
                 value = value * (uint)radix + (uint)digit;
                 converted++;
             }
 
-            PushDoubleCell(s, value);
-            s.Push(address + converted, length - converted);
+            PushDoubleCell(stateStack, value);
+            stateStack.Push(address + converted, length - converted);
+
             return Result.Ok;
         }),
 
         // Number formatting
         ["BASE"] = Constant(State.Base),
-        ["DECIMAL"] = new(state => SetBase(state, 10)),
-        ["HEX"] = new(state => SetBase(state, 16)),
 
-        ["U."] = Write((state, value) => PrintNumber(state, value, unsigned: true)),
+        ["DECIMAL"] = new(state => {
+            state.Memory[State.Base] = 10;
+            return Result.Ok;
+        }),
+
+        ["HEX"] = new(state => {
+            state.Memory[State.Base] = 16;
+            return Result.Ok;
+        }),
+
+        ["U."] = Take((state, value) => PrintNumber(state, value, unsigned: true)),
         [".R"] = Aligned(unsigned: false),
         ["U.R"] = Aligned(unsigned: true),
 
@@ -275,6 +358,7 @@ public static partial class Words {
             state.Stack.Pop();
             state.Stack.Pop();
             state.Stack.Push(state.Hold, State.HoldEnd - state.Hold);
+
             return Result.Ok;
         }),
 
@@ -288,6 +372,7 @@ public static partial class Words {
 
             TryPlace(state, address, capacity, line, out var count);
             state.Stack.Push(count);
+
             return Result.Ok;
         }),
 
@@ -317,6 +402,7 @@ public static partial class Words {
             }
 
             s.Push(Remainder(a, b), Quotient(a, b));
+
             return Result.Ok;
         }),
 
@@ -326,6 +412,7 @@ public static partial class Words {
             }
 
             s.Push((long)((Int128)a * b / c));
+
             return Result.Ok;
         }),
 
@@ -335,7 +422,9 @@ public static partial class Words {
             }
 
             var product = (Int128)a * b;
+
             s.Push((long)(product % c), (long)(product / c));
+
             return Result.Ok;
         }),
 
@@ -369,6 +458,7 @@ public static partial class Words {
             }
 
             s.Push(Math.Clamp(x, min, max));
+
             return Result.Ok;
         }),
 
@@ -380,7 +470,11 @@ public static partial class Words {
         ["+!"] = Address((state, address, value) => state.Memory[address] += value),
         ["C@"] = Address((state, address) => state.Stack.Push(state.Memory[address])),
         ["C!"] = Address((state, address, value) => state.Memory[address] = value),
-        ["2@"] = Cells(2, (state, address) => state.Stack.Push(state.Memory[address + 1], state.Memory[address])),
+
+        ["2@"] = Cells(2, (state, address) => {
+            state.Stack.Push(state.Memory[address + 1], state.Memory[address]);
+            return Result.Ok;
+        }),
 
         ["2!"] = Cells(2, (state, address) => {
             if (state.Stack.Count < 2) {
@@ -389,6 +483,7 @@ public static partial class Words {
 
             state.Memory[address] = state.Stack.Pop();
             state.Memory[address + 1] = state.Stack.Pop();
+
             return Result.Ok;
         }),
 
@@ -403,7 +498,9 @@ public static partial class Words {
         }),
 
         ["ALLOT"] = Take((state, n) =>
-            state.Memory.TryAllot(n) ? Result.Ok : n < 0
+            state.Memory.TryAllot(n)
+            ? Result.Ok
+            : n < 0
                 ? Errors.Argument("Cannot release more memory than was allotted.")
                 : new Error(Errors.DictionaryOverflow, "Not enough memory.")),
 
@@ -431,8 +528,19 @@ public static partial class Words {
             }
         }),
 
-        ["FILL"] = Region((state, address, length, value) => {
+        ["FILL"] = new(state => {
+            if (state.Stack.Count < 3) {
+                return Errors.Underflow(3);
+            }
+
+            var value = state.Stack.Pop();
+
+            if (!TryPopRegion(state, out var address, out var length)) {
+                return Errors.Range();
+            }
+
             state.Memory.Span(address, length).Fill(value);
+
             return Result.Ok;
         }),
 
@@ -447,52 +555,57 @@ public static partial class Words {
         }
 
         take(state.ReturnStack, state.Stack);
+
         return Result.Ok;
     });
 
     private static Word Copying(Action<Memory, long, long, int> copy) => new(state => {
-        var s = state.Stack;
-        if (s.Count < 3) {
+        var stateStack = state.Stack;
+
+        if (stateStack.Count < 3) {
             return Errors.Underflow(3);
         }
 
-        var length = s.Pop();
-        var target = s.Pop();
-        var source = s.Pop();
+        var length = stateStack.Pop();
+        var target = stateStack.Pop();
+        var source = stateStack.Pop();
 
         if (!state.Memory.Contains(source, length) || !state.Memory.Contains(target, length)) {
             return Errors.Range();
         }
 
         copy(state.Memory, source, target, (int)length);
+
         return Result.Ok;
     });
 
     private static Word Aligned(bool unsigned) => new(state => {
-        var s = state.Stack;
-        if (s.Count < 2) {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 2) {
             return Errors.Underflow(2);
         }
 
-        var width = s.Pop();
-        var value = s.Pop();
+        var width = stateStack.Pop();
+        var value = stateStack.Pop();
+
         return PrintNumber(state, value, unsigned, width);
     });
 
     private static Word Converting(bool all) => new(state => {
-        var s = state.Stack;
-        if (s.Count < 2) {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 2) {
             return Errors.Underflow(2);
         }
 
-        var high = s.Pop();
-        var low = s.Pop();
+        var high = stateStack.Pop();
+        var low = stateStack.Pop();
 
         if (!TryGetRadix(state, out var radix)) {
             return Errors.Radix();
         }
 
         var value = DoubleCell(low, high);
+
         do {
             if (Hold(state, Number.Digit((int)(value % (uint)radix))) is Error error) {
                 return error;
@@ -501,7 +614,8 @@ public static partial class Words {
             value /= (uint)radix;
         } while (all && value != 0);
 
-        PushDoubleCell(s, value);
+        PushDoubleCell(stateStack, value);
+
         return Result.Ok;
     });
 
@@ -524,11 +638,7 @@ public static partial class Words {
         }
 
         state.Output.Write(text);
-        return Result.Ok;
-    }
 
-    private static Result SetBase(State state, int radix) {
-        state.Memory[State.Base] = radix;
         return Result.Ok;
     }
 
@@ -542,6 +652,7 @@ public static partial class Words {
         }
 
         state.Memory[--state.Hold] = character;
+
         return Result.Ok;
     }
 
@@ -554,58 +665,9 @@ public static partial class Words {
 
         var start = state.Memory.Here;
         var length = Append(state, text);
+
         state.Compile(Literal(start, length));
-        return Result.Ok;
-    }
 
-    private static Result Unescape(ReadOnlySpan<char> raw, out string text) {
-        var builder = new StringBuilder(raw.Length);
-        text = "";
-
-        for (var i = 0; i < raw.Length; i++) {
-            if (raw[i] != '\\') {
-                builder.Append(raw[i]);
-                continue;
-            }
-
-            if (++i == raw.Length) {
-                return new Error(Errors.InvalidEscape, "Incomplete escape.");
-            }
-
-            if (raw[i] == 'x') {
-                if (i + 2 >= raw.Length || !byte.TryParse(raw.Slice(i + 1, 2), System.Globalization.NumberStyles.AllowHexSpecifier, null, out var code)) {
-                    return new Error(Errors.InvalidEscape, "\\x requires two hex digits.");
-                }
-
-                builder.Append((char)code);
-                i += 2;
-                continue;
-            }
-
-            var escaped = raw[i] switch {
-                'a' => "\a",
-                'b' => "\b",
-                'e' => "\u001b",
-                'f' => "\f",
-                'l' or 'n' => "\n",
-                'm' => "\r\n",
-                'q' or '"' => "\"",
-                'r' => "\r",
-                't' => "\t",
-                'v' => "\v",
-                'z' => "\0",
-                '\\' => "\\",
-                _ => null,
-            };
-
-            if (escaped is null) {
-                return new Error(Errors.InvalidEscape, $"Unknown escape \\{raw[i]}.");
-            }
-
-            builder.Append(escaped);
-        }
-
-        text = builder.ToString();
         return Result.Ok;
     }
 
@@ -618,7 +680,9 @@ public static partial class Words {
         }
 
         Rune.DecodeFromUtf16(token, out var rune, out _);
+
         character = rune.Value;
+
         return Result.Ok;
     }
 }

@@ -13,7 +13,9 @@ public class State {
     public const int Base = HoldEnd;
     public const int Compiling = Base + 1;
     public const int In = Compiling + 1;
-    public const int Reserved = In + 1;
+    public const int Blk = In + 1;
+    public const int Scr = Blk + 1;
+    public const int Reserved = Scr + 1;
     public const int ShallowDepth = 1000;
 
     private readonly FrozenDictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> builtins = Words.Dictionary.GetAlternateLookup<ReadOnlySpan<char>>();
@@ -33,6 +35,7 @@ public class State {
         Input = input;
         Memory[Base] = 10;
         Tokens = new Tokenizer(Memory);
+        Blocks = new Blocks(Memory, "blocks.blk");
         Forth = new WordList(1, "FORTH");
         WordLists.Add(Forth);
         Current = Forth;
@@ -44,6 +47,7 @@ public class State {
     public Stack<double> Floats { get; } = new();
     public Memory Memory { get; } = new(Reserved);
     public Tokenizer Tokens { get; }
+    public Blocks Blocks { get; }
     public List<Source> Sources { get; } = [];
     public LoopStack Loops { get; } = new();
     public long[] Locals { get; private set; } = new long[64];
@@ -230,6 +234,10 @@ public class State {
             return text.Address;
         }
 
+        if (source.Block > 0 && Blocks.TryFind(source.Block, out var block)) {
+            return block;
+        }
+
         if (!source.Materialized) {
             if (source.Buffer < 0) {
                 Memory.TryAllocate(Math.Max(source.Text.Length, 80), out var buffer);
@@ -321,7 +329,7 @@ public class State {
     }
 }
 
-public sealed class WordList(long id, string? name) {
+public class WordList(long id, string? name) {
     private readonly Dictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> words =
         new Dictionary<string, Word>(StringComparer.OrdinalIgnoreCase).GetAlternateLookup<ReadOnlySpan<char>>();
     private readonly List<Word> history = [];
@@ -358,9 +366,9 @@ public sealed class WordList(long id, string? name) {
     }
 }
 
-public sealed record Snapshot(int Here, Word? Latest, int WordListCount, int[] Counts, WordList[] Order, WordList Current);
+public record Snapshot(int Here, Word? Latest, int WordListCount, int[] Counts, WordList[] Order, WordList Current);
 
-public sealed class LoopStack {
+public class LoopStack {
     private Frame[] frames = new Frame[16];
 
     public int Count { get; set; }

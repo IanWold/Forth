@@ -17,11 +17,13 @@ public static partial class Words {
 
             var dividend = DoubleCell(low, high);
             var quotient = dividend / (ulong)divisor;
+
             if (quotient > ulong.MaxValue) {
-                return OutOfRange();
+                return new Error(Errors.OutOfRange, "Result out of range.");
             }
 
             s.Push((long)(ulong)(dividend % (ulong)divisor), (long)(ulong)quotient);
+            
             return Result.Ok;
         }),
 
@@ -35,10 +37,11 @@ public static partial class Words {
 
             var quotient = (BigInteger)Signed(low, high) * multiplier / divisor;
             if (quotient < (BigInteger)Int128.MinValue || quotient > (BigInteger)Int128.MaxValue) {
-                return OutOfRange();
+                return new Error(Errors.OutOfRange, "Result out of range.");
             }
 
             PushDoubleCell(s, (Int128)quotient);
+
             return Result.Ok;
         }),
 
@@ -50,7 +53,9 @@ public static partial class Words {
 
             var second = state.Stack.Pop();
             var first = state.Stack.Pop();
+
             state.Define(name, new Word(Literal(first, second)) { Source = $"{first} {second} 2CONSTANT {name}" });
+
             return Result.Ok;
         }),
 
@@ -68,6 +73,7 @@ public static partial class Words {
             state.Define(name, new DoubleValue(state.Memory.Here) { Source = $"2VALUE {name}" });
             state.Memory.Add(state.Stack.Pop());
             state.Memory.Add(state.Stack.Pop());
+
             return Result.Ok;
         }),
 
@@ -77,7 +83,9 @@ public static partial class Words {
             }
 
             var second = state.Stack.Pop();
+
             state.Compile(Literal(state.Stack.Pop(), second));
+
             return Result.Ok;
         }),
 
@@ -106,6 +114,7 @@ public static partial class Words {
             }
 
             var high = state.Stack.Pop();
+
             return PrintDouble(state, Signed(state.Stack.Pop(), high), null);
         }),
 
@@ -116,6 +125,7 @@ public static partial class Words {
 
             var width = state.Stack.Pop();
             var high = state.Stack.Pop();
+
             return PrintDouble(state, Signed(state.Stack.Pop(), high), width);
         }),
     };
@@ -149,10 +159,11 @@ public static partial class Words {
         }
 
         if (quotient < long.MinValue || quotient > long.MaxValue || (divisor == -1 && dividend == Int128.MinValue)) {
-            return OutOfRange();
+            return new Error(Errors.OutOfRange, "Result out of range.");
         }
 
         s.Push((long)remainder, (long)quotient);
+
         return Result.Ok;
     }
 
@@ -162,9 +173,7 @@ public static partial class Words {
         }
 
         var magnitude = Number.Format(value < 0 ? (UInt128)(-value) : (UInt128)value, radix);
+
         return PrintText(state, value < 0 ? "-" + magnitude : magnitude, width);
     }
-
-    private static Error OutOfRange() =>
-        new(Errors.OutOfRange, "Result out of range.");
 }

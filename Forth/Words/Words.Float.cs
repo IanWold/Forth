@@ -171,9 +171,9 @@ public static partial class Words {
 
         // Float memory
         ["F@"] = Address((state, address) => state.Floats.Push(BitConverter.Int64BitsToDouble(state.Memory[address]))),
-        ["F!"] = FloatStore(r => BitConverter.DoubleToInt64Bits(r)),
+        ["F!"] = FloatStore(BitConverter.DoubleToInt64Bits),
         ["DF@"] = Address((state, address) => state.Floats.Push(BitConverter.Int64BitsToDouble(state.Memory[address]))),
-        ["DF!"] = FloatStore(r => BitConverter.DoubleToInt64Bits(r)),
+        ["DF!"] = FloatStore(BitConverter.DoubleToInt64Bits),
         ["SF@"] = Address((state, address) => state.Floats.Push(BitConverter.Int32BitsToSingle((int)state.Memory[address]))),
         ["SF!"] = FloatStore(r => (uint)BitConverter.SingleToInt32Bits((float)r)),
 

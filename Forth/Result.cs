@@ -5,12 +5,12 @@ public readonly union Result(Ok, Error, Branch, Bye) {
     public static Result Bye => Forth.Bye.Instance;
 }
 
-public sealed record Ok {
+public record Ok {
     public static readonly Ok Instance = new();
     private Ok() { }
 }
 
-public sealed record Error(long Code, string Message) {
+public record Error(long Code, string Message) {
     private const int TraceLimit = 8;
 
     public bool Located { get; init; }
@@ -21,11 +21,11 @@ public sealed record Error(long Code, string Message) {
         : this with { Message = Trace == TraceLimit ? $"... {Message}" : $"{context}: {Message}", Trace = Trace + 1 };
 }
 
-public sealed class Branch {
+public class Branch {
     public int Target { get; set; }
 }
 
-public sealed record Bye {
+public record Bye {
     public static readonly Bye Instance = new();
     private Bye() { }
 }
