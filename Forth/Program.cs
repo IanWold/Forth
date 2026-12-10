@@ -8,6 +8,24 @@ var output = new Output(writer);
 var input = new Input(Console.In, output.Flush);
 var interpreter = new Interpreter(output, input);
 
+switch (args) {
+    case ["--help", var name] when Words.Dictionary.TryGetValue(name, out var word):
+        output.WriteWrapped(word.Help);
+        return 0;
+    case ["--help", var name]:
+        ReportError(output, Errors.Unknown(name).Message);
+        return 1;
+    case ["--help", ..]:
+        output.WriteLine("""
+            Usage:
+              forth                Start a prompt
+              forth FILE...        Run programs
+              forth --help WORD    Explain a word
+            """
+        );
+        return 0;
+}
+
 if (args.Length > 0) {
     foreach (var path in args) {
         switch (interpreter.Include(path)) {

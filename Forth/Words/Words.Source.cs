@@ -1,92 +1,277 @@
 namespace Forth;
 
 public static partial class Words {
-    private static Dictionary<string, Word> SourceWords() => new(StringComparer.OrdinalIgnoreCase) {
+    private static WordSet SourceWords() => new("Input source") {
         // Input source
-        ["SOURCE"] = new(state => {
-            state.Stack.Push(state.SourceAddress(), state.Tokens.Length);
-            return Result.Ok;
-        }),
+        ["SOURCE", """
+            ( -- addr u )
 
-        [">IN"] = Constant(State.In),
+            Leaves the line of text that Forth is reading, as a string.
 
-        ["SOURCE-ID"] = new(state => {
-            state.Stack.Push(state.Source.Id);
-            return Result.Ok;
-        }),
+                SOURCE TYPE  \ SOURCE TYPE
 
-        ["EVALUATE"] = Region((state, address, length) => Interpreter.Evaluate(state, ReadText(state, address, length).ToString(), address)),
+            With >IN, which says how far along the line Forth has read, you can look at the text that's coming up.
 
-        ["REFILL"] = new(state => {
-            state.Stack.Push(Flag(state.Refill()));
-            return Result.Ok;
-        }),
+            See also: >IN, SOURCE-ID, PARSE
+            """
+        ] =
+            new(state => {
+                state.Stack.Push(state.SourceAddress(), state.Tokens.Length);
+                return Result.Ok;
+            }),
 
-        ["SAVE-INPUT"] = new(state => {
-            state.Stack.Push(state.Sources.Count, state.Source.Line, state.Memory[State.In], 3);
-            return Result.Ok;
-        }),
+        [">IN", """
+            ( -- addr )
 
-        ["RESTORE-INPUT"] = Take((state, count) => {
-            if (count < 0 || count > state.Stack.Count) {
-                return Errors.Underflow((int)Math.Min(count + 1, int.MaxValue));
-            }
+            Leaves the address of a cell that says how far along the line Forth has read.
+            It's a number of characters from the start of the line, and changing it moves Forth to another part of the line.
 
-            Span<long> saved = stackalloc long[(int)Math.Min(count, 16)];
-            for (var i = 0L; i < count; i++) {
-                var value = state.Stack.Pop();
-                if (i < saved.Length) {
-                    saved[(int)i] = value;
+            This skips the rest of the line by moving to the end of it:
+
+                : IGNORE ( -- )  SOURCE NIP >IN ! ;
+                1 . IGNORE 2 . 3 .  \ 1
+
+            See also: SOURCE, PARSE, SAVE-INPUT
+            """
+        ] =
+            Constant(State.In),
+
+        ["SOURCE-ID", """
+            ( -- n )
+
+            Leaves a number that says where the text that Forth is reading comes from:
+
+            - 0 is the prompt, or a block
+            - -1 is a string that's being run by EVALUATE
+            - any other number is a file
+
+                SOURCE-ID .  \ 0
+                S" SOURCE-ID ." EVALUATE  \ -1
+
+            See also: SOURCE, BLK, EVALUATE, INCLUDE-FILE
+            """
+        ] =
+            new(state => {
+                state.Stack.Push(state.Source.Id);
+                return Result.Ok;
+            }),
+
+        ["EVALUATE", """
+            ( addr u -- )
+
+            Runs a string as if you had typed it.
+            The code in the string can take items from the stack and leave others.
+
+                S" 2 3 + ." EVALUATE  \ 5
+
+            See also: INCLUDED, LOAD, SOURCE-ID
+            """
+        ] =
+            Region((state, address, length) => Interpreter.Evaluate(state, ReadText(state, address, length).ToString(), address)),
+
+        ["REFILL", """
+            ( -- flag )
+
+            Reads the next line of text, so that a word can carry on reading from it.
+            It leaves -1 if there was a line to read, or 0 if there wasn't.
+
+            Use it in words that read more than one line, such as ones that skip over part of a program.
+            At the prompt, it waits for you to type a line.
+            It always leaves 0 in a string that's being run by EVALUATE.
+
+            See also: SOURCE, ACCEPT, PARSE
+            """
+        ] =
+            new(state => {
+                state.Stack.Push(Flag(state.Refill()));
+                return Result.Ok;
+            }),
+
+        ["SAVE-INPUT", """
+            ( -- x1 ... xn n )
+
+            Leaves numbers that say which part of the program Forth is reading, so that RESTORE-INPUT can go back there.
+            The number on top says how many others there are.
+
+                SAVE-INPUT DEPTH .  \ 4
+
+            See also: RESTORE-INPUT, >IN, SOURCE
+            """
+        ] =
+            new(state => {
+                state.Stack.Push(state.Sources.Count, state.Source.Line, state.Memory[State.In], 3);
+                return Result.Ok;
+            }),
+
+        ["RESTORE-INPUT", """
+            ( x1 ... xn n -- flag )
+
+            Goes back to the part of the program that was saved by SAVE-INPUT.
+            It leaves 0 if that worked, or -1 if it didn't.
+
+            It can go back to another place in the same file, block or line, but it can't go from one file to another.
+
+            See also: SAVE-INPUT, >IN
+            """
+        ] =
+            Take((state, count) => {
+                if (count < 0 || count > state.Stack.Count) {
+                    return Errors.Underflow((int)Math.Min(count + 1, int.MaxValue));
                 }
-            }
 
-            var source = state.Source;
-            var restored = count == 3 && saved[2] == state.Sources.Count && source.TrySeek(saved[1]);
-            if (restored) {
-                state.Tokens.Reset(source, saved[0]);
-            }
+                Span<long> saved = stackalloc long[(int)Math.Min(count, 16)];
+                for (var i = 0L; i < count; i++) {
+                    var value = state.Stack.Pop();
+                    if (i < saved.Length) {
+                        saved[(int)i] = value;
+                    }
+                }
 
-            state.Stack.Push(Flag(!restored));
-            return Result.Ok;
-        }),
+                var source = state.Source;
+                var restored = count == 3 && saved[2] == state.Sources.Count && source.TrySeek(saved[1]);
+                if (restored) {
+                    state.Tokens.Reset(source, saved[0]);
+                }
+
+                state.Stack.Push(Flag(!restored));
+                return Result.Ok;
+            }),
 
         // Comments
-        ["("] = Immediate(state => {
-            state.Tokens.ReadUntil(')', out var closed);
+        ["(", """
+            ( "text" -- )
 
-            while (!closed && state.Source is FileSource) {
-                if (!state.Refill()) {
-                    return new Error(Errors.EndOfFile, "Unclosed comment.");
+            Starts a comment, which ends at the next closing parenthesis.
+            Comments are ignored, so you can use them to explain your program.
+
+                : SQUARE ( n -- n*n )  DUP * ;
+
+            The space after ( is required, because ( is a word.
+            In a file, the comment can go on for several lines.
+
+            See also: \
+            """
+        ] =
+            Immediate(state => {
+                state.Tokens.ReadUntil(')', out var closed);
+
+                while (!closed && state.Source is FileSource) {
+                    if (!state.Refill()) {
+                        return new Error(Errors.EndOfFile, "Unclosed comment.");
+                    }
+
+                    state.Tokens.ReadUntil(')', out closed);
                 }
 
-                state.Tokens.ReadUntil(')', out closed);
-            }
+                return Result.Ok;
+            }),
 
-            return Result.Ok;
-        }),
+        ["\\", """
+            ( "text" -- )
 
-        ["\\"] = Immediate(state => {
-            if (state.Source.Block > 0) {
-                state.Memory[State.In] = Math.Min((state.Memory[State.In] / Blocks.LineLength + 1) * Blocks.LineLength, state.Tokens.Length);
-            }
-            else {
-                state.Tokens.SkipLine();
-            }
-        }),
+            Starts a comment, which goes up to the end of the line.
+            Comments are ignored, so you can use them to explain your program.
+
+            In these examples, the comments show what gets printed:
+
+                2 3 + .  \ 5
+
+            The space after \ is required, because \ is a word.
+            In a block, where there are no separate lines, the comment goes up to the next multiple of 64 characters.
+
+            See also: (
+            """
+        ] =
+            Immediate(state => {
+                if (state.Source.Block > 0) {
+                    state.Memory[State.In] = Math.Min((state.Memory[State.In] / Blocks.LineLength + 1) * Blocks.LineLength, state.Tokens.Length);
+                }
+                else {
+                    state.Tokens.SkipLine();
+                }
+            }),
 
         // Conditional compilation
-        ["[IF]"] = Immediate(state => {
-            if (state.Stack.Count < 1) {
-                return Errors.Underflow(1);
-            }
+        ["[IF]", """
+            ( flag -- )
 
-            return state.Stack.Pop() == 0 ? Skip(state, toElse: true) : Result.Ok;
-        }),
+            Runs the code that follows only if the flag is true.
+            The code goes up to [THEN], or up to [ELSE] if there's other code to run when the flag is false.
 
-        ["[ELSE]"] = Immediate(state => Skip(state, toElse: false)),
-        ["[THEN]"] = Immediate(_ => Result.Ok),
-        ["[DEFINED]"] = Immediate(state => Defined(state, defined: true)),
-        ["[UNDEFINED]"] = Immediate(state => Defined(state, defined: false)),
+            Unlike IF, you can use it outside of definitions.
+            It's useful for defining a word only if it doesn't already exist:
+
+                [UNDEFINED] SQUARE [IF] : SQUARE ( n -- n*n )  DUP * ; [THEN]
+                7 SQUARE .  \ 49
+
+            The code can be several lines long, and can contain other [IF]s.
+
+            See also: [ELSE], [THEN], [DEFINED], [UNDEFINED], IF
+            """
+        ] =
+            Immediate(state => {
+                if (state.Stack.Count < 1) {
+                    return Errors.Underflow(1);
+                }
+
+                return state.Stack.Pop() == 0 ? Skip(state, toElse: true) : Result.Ok;
+            }),
+
+        ["[ELSE]", """
+            ( -- )
+
+            Goes between [IF] and [THEN], to separate the code that runs if the flag is true from the code that runs if it's false.
+
+                5 10 > [IF] .( Big) [ELSE] .( Small) [THEN]  \ Small
+
+            See also: [IF], [THEN]
+            """
+        ] =
+            Immediate(state => Skip(state, toElse: false)),
+
+        ["[THEN]", """
+            ( -- )
+
+            Marks the end of the code that's controlled by [IF].
+
+                15 10 > [IF] .( Big) [THEN]  \ Big
+
+            See also: [IF], [ELSE]
+            """
+        ] =
+            Immediate(_ => Result.Ok),
+
+        ["[DEFINED]", """
+            ( "name" -- flag )
+
+            Tests whether there's a word with the name that follows.
+            It leaves -1 if there is, or 0 if there isn't.
+
+                [DEFINED] DUP .  \ -1
+                [DEFINED] SQUARE .  \ 0
+
+            It's often used with [IF], to make a program work in different Forths.
+
+            See also: [UNDEFINED], [IF], FIND
+            """
+        ] =
+            Immediate(state => Defined(state, defined: true)),
+
+        ["[UNDEFINED]", """
+            ( "name" -- flag )
+
+            Tests whether there's no word with the name that follows.
+            It leaves -1 if there isn't one, or 0 if there is.
+
+                [UNDEFINED] DUP .  \ 0
+                [UNDEFINED] SQUARE .  \ -1
+
+            It's often used with [IF], to define a word only if it doesn't already exist.
+
+            See also: [DEFINED], [IF], FIND
+            """
+        ] =
+            Immediate(state => Defined(state, defined: false)),
     };
 
     private static Result Skip(State state, bool toElse) {
