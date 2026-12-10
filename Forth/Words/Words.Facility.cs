@@ -66,6 +66,7 @@ public static partial class Words {
 
         ["MS"] = Take((state, milliseconds) => {
             if (milliseconds > 0) {
+                state.Output.Flush();
                 Thread.Sleep(TimeSpan.FromMilliseconds(milliseconds));
             }
         }),

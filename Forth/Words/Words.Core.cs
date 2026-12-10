@@ -117,11 +117,7 @@ public static partial class Words {
         ["CR"] = Write(state => state.Output.WriteLine()),
         ["SPACE"] = Write(state => state.Output.Write(" ")),
 
-        ["SPACES"] = Take((state, n) => {
-            for (var i = 0L; i < n; i++) {
-                state.Output.Write(" ");
-            }
-        }),
+        ["SPACES"] = Take((state, n) => state.Output.WriteSpaces(n)),
 
         ["EMIT"] = Take((state, c) => {
             if (!IsCharacter(c)) {
@@ -152,18 +148,13 @@ public static partial class Words {
         [".("] = Immediate(state => state.Output.Write(state.Tokens.ReadUntil(')', out _))),
 
         ["TYPE"] = Region((state, address, length) => {
-            var text = new StringBuilder(length);
-            Span<char> buffer = stackalloc char[2];
-
             foreach (var code in state.Memory.Span(address, length)) {
                 if (!IsCharacter(code)) {
                     return Errors.Argument("Requires valid character codes.");
                 }
-
-                text.Append(buffer[..new Rune((int)code).EncodeToUtf16(buffer)]);
             }
 
-            state.Output.Write(text.ToString());
+            state.Output.Write(ReadText(state, address, length));
 
             return Result.Ok;
         }),
@@ -624,17 +615,25 @@ public static partial class Words {
             return Errors.Radix();
         }
 
-        return PrintText(state, unsigned ? Number.Format((ulong)value, radix) : Number.Format(value, radix), width);
+        Span<char> buffer = stackalloc char[Number.MaxLength];
+
+        return PrintText(state, unsigned ? Number.Format((ulong)value, negative: false, radix, buffer) : Number.Format(value, radix, buffer), width);
     }
 
-    private static Result PrintText(State state, string text, long? width) {
+    private static Result PrintText(State state, ReadOnlySpan<char> text, long? width) {
         if (width is null) {
-            state.Output.Write($"{text} ");
+            Span<char> buffer = stackalloc char[text.Length + 1];
+
+            text.CopyTo(buffer);
+            buffer[^1] = ' ';
+
+            state.Output.Write(buffer);
+
             return Result.Ok;
         }
 
-        for (var i = (long)text.Length; i < width; i++) {
-            state.Output.Write(" ");
+        if (width > text.Length) {
+            state.Output.WriteSpaces(width.Value - text.Length);
         }
 
         state.Output.Write(text);

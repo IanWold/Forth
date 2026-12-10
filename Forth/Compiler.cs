@@ -16,7 +16,7 @@ public record OfSys(Branch Branch) : Control("OF");
 
 public record ColonSys(Definition Definition) : Control(":");
 
-public class Definition(Word word, bool named) {
+public class Definition(Word word, bool named, List<Word> code, StringBuilder text) {
     private Dictionary<string, int>.AlternateLookup<ReadOnlySpan<char>>? locals;
     private Source? source;
     private int start;
@@ -24,10 +24,10 @@ public class Definition(Word word, bool named) {
 
     public Word Word { get; } = word;
     public bool Named { get; } = named;
-    public List<Instruction> Code { get; } = [];
-    public Instruction[] Compiled { get; private set; } = [];
+    public List<Word> Code { get; } = code;
+    public Word[] Compiled { get; private set; } = [];
     public Branch Exit { get; } = new();
-    public StringBuilder Text { get; } = new();
+    public StringBuilder Text { get; } = text;
     public bool UsesLocals { get; private set; }
     public bool UsesLoops { get; set; }
     public int LocalCount { get; private set; }
@@ -68,7 +68,7 @@ public class Definition(Word word, bool named) {
         return Text.ToString();
     }
 
-    public Instruction[] Seal() {
+    public Word[] Seal() {
         Exit.Target = Code.Count;
         return Compiled = [.. Code];
     }

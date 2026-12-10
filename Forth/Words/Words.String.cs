@@ -55,12 +55,12 @@ public static partial class Words {
         }),
 
         ["REPLACES"] = Regions((state, text, textLength, name, nameLength) => {
-            state.Replacements[ReadText(state, name, nameLength)] = ReadText(state, text, textLength);
+            state.Replacements[ReadText(state, name, nameLength).ToString()] = ReadText(state, text, textLength).ToString();
             return Result.Ok;
         }),
 
         ["SUBSTITUTE"] = Regions((state, source, sourceLength, target, capacity) => {
-            var text = ReadText(state, source, sourceLength);
+            var text = ReadText(state, source, sourceLength).ToString();
             var result = new StringBuilder();
             var count = 0;
 
