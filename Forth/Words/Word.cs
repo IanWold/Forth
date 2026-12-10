@@ -6,8 +6,15 @@ public record Word(Instruction Action, bool Immediate = false) {
     public Instruction Action { get; set; } = Action;
     public bool Immediate { get; set; } = Immediate;
     public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
     public string? Source { get; set; }
     public bool CompileOnly { get; init; }
+
+    public string Help => Description.Split('\n', 2) switch {
+        [var effect, var text] when Source is not null => $"{Name} {effect}\n\n    {Source}\n{text}",
+        [_, _] => $"{Name} {Description}",
+        _ => Source ?? $"{Name} has no help yet.",
+    };
 
     public Result Call(State state) => Action(state) switch {
         Error error => error.Within(Name),

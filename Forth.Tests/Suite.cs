@@ -59,7 +59,7 @@ public abstract partial class Suite {
         return failed;
     }
 
-    private static string CreateWorkspace(string name) {
+    public static string CreateWorkspace(string name) {
         var workspace = Path.Combine(AppContext.BaseDirectory, "workspace", name);
 
         if (Directory.Exists(workspace)) {

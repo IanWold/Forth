@@ -4,7 +4,7 @@ using System.Text;
 namespace Forth;
 
 public static partial class Words {
-    private static readonly (string Alias, string Name)[] _aliases = [
+    public static readonly (string Alias, string Name)[] Aliases = [
         ("SQRT", "FSQRT"),
         ("POW", "F**"),
         ("SIN", "FSIN"),
@@ -27,31 +27,31 @@ public static partial class Words {
         ("XKEY?", "KEY?"),
     ];
 
-    public static readonly Dictionary<string, Word> Dictionary =
-        Combine(
-            CoreWords(),
-            CompilerWords(),
-            SourceWords(),
-            DoubleWords(),
-            FloatWords(),
-            FileWords(),
-            ToolWords(),
-            FacilityWords(),
-            BlockWords(),
-            StringWords()
-        );
+    public static readonly Dictionary<string, Word> Dictionary = Combine(Sets());
 
-    private static Dictionary<string, Word> Combine(params Dictionary<string, Word>[] sets) {
+    public static WordSet[] Sets() => [
+        CoreWords(),
+        CompilerWords(),
+        SourceWords(),
+        DoubleWords(),
+        FloatWords(),
+        FileWords(),
+        ToolWords(),
+        FacilityWords(),
+        BlockWords(),
+        StringWords(),
+    ];
+
+    private static Dictionary<string, Word> Combine(WordSet[] sets) {
         var words = new Dictionary<string, Word>(512, StringComparer.OrdinalIgnoreCase);
         foreach (var set in sets) {
-            foreach (var (name, word) in set) {
-                word.Name = name;
-                words.Add(name, word);
+            foreach (var word in set.Words) {
+                words.Add(word.Name, word);
             }
         }
 
-        foreach (var (alias, name) in _aliases) {
-            words.Add(alias, words[name] with { Name = alias });
+        foreach (var (alias, name) in Aliases) {
+            words.Add(alias, words[name] with { Name = alias, Source = $"SYNONYM {alias} {name}" });
         }
 
         return words;

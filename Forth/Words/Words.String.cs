@@ -3,176 +3,490 @@ using System.Text;
 namespace Forth;
 
 public static partial class Words {
-    private static Dictionary<string, Word> StringWords() => new(StringComparer.OrdinalIgnoreCase) {
+    private static WordSet StringWords() => new("Strings") {
         // Strings
-        ["COMPARE"] = Regions((state, first, firstLength, second, secondLength) => {
-            var memory = state.Memory;
-            state.Stack.Push(Math.Sign(memory.Span(first, firstLength).SequenceCompareTo(memory.Span(second, secondLength))));
-            return Result.Ok;
-        }),
+        ["COMPARE", """
+            ( addr1 u1 addr2 u2 -- n )
 
-        ["SEARCH"] = Regions((state, text, textLength, pattern, patternLength) => {
-            var memory = state.Memory;
-            var index = memory.Span(text, textLength).IndexOf(memory.Span(pattern, patternLength));
+            Compares two strings.
+            It leaves 0 if they're the same, -1 if the first one comes before the second, or 1 if it comes after.
 
-            if (index < 0) {
-                state.Stack.Push(text, textLength, Flag(false));
-            }
-            else {
-                state.Stack.Push(text + index, textLength - index, Flag(true));
-            }
+                S" apple" S" apple" COMPARE .  \ 0
+                S" apple" S" banana" COMPARE .  \ -1
 
-            return Result.Ok;
-        }),
+            Capital letters are different from small ones, and come before them.
+            If one string is the start of the other, the shorter one comes first.
 
-        ["-TRAILING"] = Region((state, address, length) => {
-            while (length > 0 && state.Memory[address + length - 1] == ' ') {
-                length--;
-            }
+            See also: SEARCH, =, S"
+            """
+        ] =
+            Regions((state, first, firstLength, second, secondLength) => {
+                var memory = state.Memory;
+                state.Stack.Push(Math.Sign(memory.Span(first, firstLength).SequenceCompareTo(memory.Span(second, secondLength))));
+                return Result.Ok;
+            }),
 
-            state.Stack.Push(address, length);
-            return Result.Ok;
-        }),
+        ["SEARCH", """
+            ( addr1 u1 addr2 u2 -- addr3 u3 flag )
 
-        ["/STRING"] = Require((s, n, length, address) => s.Push(address + n, length - n)),
+            Looks for the second string inside the first one.
+            If it's there, it leaves the part of the first string that starts with it, and -1.
+            If it isn't, it leaves the whole first string, and 0.
 
-        ["SLITERAL"] = Compiling(state => {
-            if (state.Stack.Count < 2) {
-                return Errors.Underflow(2);
-            }
+                S" the cat sat" S" cat" SEARCH . TYPE  \ -1 cat sat
+                S" the cat sat" S" dog" SEARCH . TYPE  \ 0 the cat sat
 
-            if (!TryPopRegion(state, out var address, out var length)) {
-                return Errors.Range();
-            }
+            Capital letters are different from small ones.
 
-            var start = state.Memory.Here;
-            foreach (var code in state.Memory.Span(address, length).ToArray()) {
-                state.Memory.Add(code);
-            }
+            See also: COMPARE, /STRING
+            """
+        ] =
+            Regions((state, text, textLength, pattern, patternLength) => {
+                var memory = state.Memory;
+                var index = memory.Span(text, textLength).IndexOf(memory.Span(pattern, patternLength));
 
-            state.Compile(Literal(start, length));
-            return Result.Ok;
-        }),
-
-        ["REPLACES"] = Regions((state, text, textLength, name, nameLength) => {
-            state.Replacements[ReadText(state, name, nameLength).ToString()] = ReadText(state, text, textLength).ToString();
-            return Result.Ok;
-        }),
-
-        ["SUBSTITUTE"] = Regions((state, source, sourceLength, target, capacity) => {
-            var text = ReadText(state, source, sourceLength).ToString();
-            var result = new StringBuilder();
-            var count = 0;
-
-            for (var i = 0; i < text.Length; i++) {
-                if (text[i] != '%') {
-                    result.Append(text[i]);
-                    continue;
-                }
-
-                if (i + 1 < text.Length && text[i + 1] == '%') {
-                    result.Append('%');
-                    i++;
-                    continue;
-                }
-
-                var end = text.IndexOf('%', i + 1);
-                if (end < 0) {
-                    result.Append(text, i, text.Length - i);
-                    break;
-                }
-
-                var name = text[(i + 1)..end];
-                if (state.Replacements.TryGetValue(name, out var replacement)) {
-                    result.Append(replacement);
-                    count++;
+                if (index < 0) {
+                    state.Stack.Push(text, textLength, Flag(false));
                 }
                 else {
-                    result.Append(text, i, end - i + 1);
+                    state.Stack.Push(text + index, textLength - index, Flag(true));
                 }
 
-                i = end;
-            }
-
-            var output = result.ToString();
-            if (!TryPlace(state, target, capacity, output, out var length)) {
-                state.Stack.Push(target, 0, -78);
                 return Result.Ok;
-            }
+            }),
 
-            state.Stack.Push(target, length, count);
-            return Result.Ok;
-        }),
+        ["-TRAILING", """
+            ( addr u1 -- addr u2 )
 
-        ["UNESCAPE"] = new(state => {
-            var stateStack = state.Stack;
-            if (stateStack.Count < 3) {
-                return Errors.Underflow(3);
-            }
+            Removes any spaces from the end of a string.
 
-            var target = stateStack.Pop();
-            if (!TryPopRegion(state, out var source, out var length)) {
-                return Errors.Range();
-            }
+                S" hello   " -TRAILING TYPE ." !"  \ hello!
 
-            var escaped = new List<long>(length);
-            foreach (var code in state.Memory.Span(source, length)) {
-                escaped.Add(code);
-                if (code == '%') {
-                    escaped.Add(code);
+            See also: BLANK, /STRING
+            """
+        ] =
+            Region((state, address, length) => {
+                while (length > 0 && state.Memory[address + length - 1] == ' ') {
+                    length--;
                 }
-            }
 
-            if (!state.Memory.Contains(target, escaped.Count)) {
-                return Errors.Range();
-            }
+                state.Stack.Push(address, length);
+                return Result.Ok;
+            }),
 
-            escaped.CopyTo(state.Memory.Span(target, escaped.Count));
-            stateStack.Push(target, escaped.Count);
-            return Result.Ok;
-        }),
+        ["/STRING", """
+            ( addr1 u1 n -- addr2 u2 )
+
+            Removes n characters from the start of a string.
+
+                S" hello" 2 /STRING TYPE  \ llo
+
+            It doesn't check how long the string is, so don't remove more characters than there are.
+
+            See also: -TRAILING, +X/STRING, SEARCH
+            """
+        ] =
+            Require((s, n, length, address) => s.Push(address + n, length - n)),
+
+        ["SLITERAL", """
+            ( addr u -- )
+
+            Takes a string off the stack while a definition is being written, and adds a copy of it to the definition.
+            The copy goes on the stack each time that the definition runs.
+
+                : GREETING ( -- addr u )  [ S" Hello" ] SLITERAL ;
+                GREETING TYPE  \ Hello
+
+            Use S" instead if you know the text when you write the definition.
+            It can only be used inside a definition.
+
+            See also: LITERAL, S", [
+            """
+        ] =
+            Compiling(state => {
+                if (state.Stack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                var start = state.Memory.Here;
+                foreach (var code in state.Memory.Span(address, length).ToArray()) {
+                    state.Memory.Add(code);
+                }
+
+                state.Compile(Literal(start, length));
+                return Result.Ok;
+            }),
+
+        ["REPLACES", """
+            ( addr1 u1 addr2 u2 -- )
+
+            Sets the text that SUBSTITUTE puts in place of a name.
+            The first string is the text, and the second is the name.
+
+                S" Ada" S" name" REPLACES
+                S" Hello, %name%!" PAD 256 SUBSTITUTE DROP TYPE  \ Hello, Ada!
+
+            Capital letters and small ones are the same in the name.
+            If the name already has text, the new text replaces it.
+
+            See also: SUBSTITUTE, UNESCAPE
+            """
+        ] =
+            Regions((state, text, textLength, name, nameLength) => {
+                state.Replacements[ReadText(state, name, nameLength).ToString()] = ReadText(state, text, textLength).ToString();
+                return Result.Ok;
+            }),
+
+        ["SUBSTITUTE", """
+            ( addr1 u1 addr2 u2 -- addr2 u3 n )
+
+            Copies a string to another place in memory, and replaces any names in it.
+            A name goes between two % signs, and REPLACES sets the text that replaces it.
+
+                S" Ada" S" name" REPLACES
+                S" Hello, %name%!" PAD 256 SUBSTITUTE . TYPE  \ 1 Hello, Ada!
+
+            The copy is stored at addr2, where there's room for u2 characters.
+            It leaves the copy as a string, with the number of names that it replaced on top.
+            If there isn't enough room, the string is empty and the number is -78.
+
+            Names that haven't been set don't change, and %% becomes a single %.
+
+            See also: REPLACES, UNESCAPE
+            """
+        ] =
+            Regions((state, source, sourceLength, target, capacity) => {
+                var text = ReadText(state, source, sourceLength).ToString();
+                var result = new StringBuilder();
+                var count = 0;
+
+                for (var i = 0; i < text.Length; i++) {
+                    if (text[i] != '%') {
+                        result.Append(text[i]);
+                        continue;
+                    }
+
+                    if (i + 1 < text.Length && text[i + 1] == '%') {
+                        result.Append('%');
+                        i++;
+                        continue;
+                    }
+
+                    var end = text.IndexOf('%', i + 1);
+                    if (end < 0) {
+                        result.Append(text, i, text.Length - i);
+                        break;
+                    }
+
+                    var name = text[(i + 1)..end];
+                    if (state.Replacements.TryGetValue(name, out var replacement)) {
+                        result.Append(replacement);
+                        count++;
+                    }
+                    else {
+                        result.Append(text, i, end - i + 1);
+                    }
+
+                    i = end;
+                }
+
+                var output = result.ToString();
+                if (!TryPlace(state, target, capacity, output, out var length)) {
+                    state.Stack.Push(target, 0, -78);
+                    return Result.Ok;
+                }
+
+                state.Stack.Push(target, length, count);
+                return Result.Ok;
+            }),
+
+        ["UNESCAPE", """
+            ( addr1 u1 addr2 -- addr2 u2 )
+
+            Copies a string to another place in memory, and doubles any % signs in it.
+            That stops SUBSTITUTE from treating them as part of a name.
+
+                S" 50% off" PAD UNESCAPE TYPE  \ 50%% off
+
+            The copy is stored at addr2, and there needs to be room for it.
+            It can be up to twice as long as the original.
+
+            See also: SUBSTITUTE, REPLACES
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                var target = stateStack.Pop();
+                if (!TryPopRegion(state, out var source, out var length)) {
+                    return Errors.Range();
+                }
+
+                var escaped = new List<long>(length);
+                foreach (var code in state.Memory.Span(source, length)) {
+                    escaped.Add(code);
+                    if (code == '%') {
+                        escaped.Add(code);
+                    }
+                }
+
+                if (!state.Memory.Contains(target, escaped.Count)) {
+                    return Errors.Range();
+                }
+
+                escaped.CopyTo(state.Memory.Span(target, escaped.Count));
+                stateStack.Push(target, escaped.Count);
+                return Result.Ok;
+            }),
 
         // Extended characters
-        ["XC-SIZE"] = Require((s, _) => s.Push(1)),
-        ["X-SIZE"] = Require((s, length, _) => s.Push(length > 0 ? 1 : 0)),
-        ["XC-WIDTH"] = Require((s, _) => s.Push(1)),
-        ["X-WIDTH"] = Require((s, length, _) => s.Push(length)),
-        ["XCHAR+"] = Operator(a => a + 1),
-        ["XCHAR-"] = Operator(a => a - 1),
-        ["+X/STRING"] = Require((s, length, address) => s.Push(address + 1, length - 1)),
-        ["X\\STRING-"] = Require((s, length, address) => s.Push(address, length - 1)),
-        ["-TRAILING-GARBAGE"] = Require((s, length, address) => s.Push(address, length)),
-        ["XC@+"] = Address((state, address) => state.Stack.Push(address + 1, state.Memory[address])),
-        ["XC!+"] = Address((state, address, code) => {
-            state.Memory[address] = code;
-            state.Stack.Push(address + 1);
-        }),
+        ["XC-SIZE", """
+            ( xchar -- u )
 
-        ["XC!+?"] = new(state => {
-            var stateStack = state.Stack;
-            if (stateStack.Count < 3) {
-                return Errors.Underflow(3);
-            }
+            Leaves the amount of memory that a character takes up.
 
-            var length = stateStack.Pop();
-            var address = stateStack.Pop();
-            var code = stateStack.Pop();
-            if (length < 1) {
-                stateStack.Push(address, length, Flag(false));
+                'A' XC-SIZE .  \ 1
+
+            Every character takes up one cell in this Forth, so it's always 1.
+            In some other Forths, characters outside the basic English ones take up more.
+
+            See also: X-SIZE, XC-WIDTH
+            """
+        ] =
+            Require((s, _) => s.Push(1)),
+
+        ["X-SIZE", """
+            ( addr u1 -- u2 )
+
+            Leaves the amount of memory that the first character of a string takes up, or 0 if the string is empty.
+
+                S" Hello" X-SIZE .  \ 1
+
+            Every character takes up one cell in this Forth, so it's always 1 unless the string is empty.
+
+            See also: XC-SIZE, X-WIDTH
+            """
+        ] =
+            Require((s, length, _) => s.Push(length > 0 ? 1 : 0)),
+
+        ["XC-WIDTH", """
+            ( xchar -- n )
+
+            Leaves the number of columns that a character takes up on the screen.
+
+                'A' XC-WIDTH .  \ 1
+
+            It's always 1 in this Forth, even though some characters, such as Chinese ones, are usually twice as wide.
+
+            See also: X-WIDTH, XC-SIZE
+            """
+        ] =
+            Require((s, _) => s.Push(1)),
+
+        ["X-WIDTH", """
+            ( addr u -- n )
+
+            Leaves the number of columns that a string takes up on the screen.
+
+                S" Hello" X-WIDTH .  \ 5
+
+            It's always the number of characters in this Forth, even though some characters, such as Chinese ones, are usually twice as wide.
+
+            See also: XC-WIDTH, X-SIZE
+            """
+        ] =
+            Require((s, length, _) => s.Push(length)),
+
+        ["XCHAR+", """
+            ( addr1 -- addr2 )
+
+            Changes the address of a character into the address of the next one.
+
+                S" Hello" DROP XCHAR+ C@ EMIT  \ e
+
+            Every character takes up one cell in this Forth, so XCHAR+ does the same thing as CHAR+.
+            In some other Forths characters can be different sizes, and only XCHAR+ handles that.
+
+            See also: XCHAR-, CHAR+, XC@+
+            """
+        ] =
+            Operator(a => a + 1),
+
+        ["XCHAR-", """
+            ( addr1 -- addr2 )
+
+            Changes the address of a character into the address of the one before it.
+
+                S" Hello" DROP 4 + XCHAR- C@ EMIT  \ l
+
+            Every character takes up one cell in this Forth, so XCHAR- does the same thing as 1-.
+
+            See also: XCHAR+, X\STRING-
+            """
+        ] =
+            Operator(a => a - 1),
+
+        ["+X/STRING", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Removes the first character of a string.
+
+                S" hello" +X/STRING TYPE  \ ello
+
+            It doesn't check how long the string is, so make sure that it isn't empty.
+
+            See also: X\STRING-, /STRING
+            """
+        ] =
+            Require((s, length, address) => s.Push(address + 1, length - 1)),
+
+        ["X\\STRING-", """
+            ( addr u1 -- addr u2 )
+
+            Removes the last character of a string.
+
+                S" hello" X\STRING- TYPE  \ hell
+
+            It doesn't check how long the string is, so make sure that it isn't empty.
+
+            See also: +X/STRING, -TRAILING
+            """
+        ] =
+            Require((s, length, address) => s.Push(address, length - 1)),
+
+        ["-TRAILING-GARBAGE", """
+            ( addr u1 -- addr u2 )
+
+            Removes the last character of a string if only part of it is there.
+
+                S" hello" -TRAILING-GARBAGE TYPE  \ hello
+
+            Every character takes up one cell in this Forth, so there can't be only part of one, and the string never changes.
+
+            See also: X\STRING-, -TRAILING
+            """
+        ] =
+            Require((s, length, address) => s.Push(address, length)),
+
+        ["XC@+", """
+            ( addr1 -- addr2 xchar )
+
+            Reads the character that's stored in memory at addr1, and leaves the address of the next one below it.
+
+                S" Hello" DROP XC@+ EMIT XC@+ EMIT  \ He
+
+            It throws exception -9 if addr1 is outside your program's memory.
+
+            See also: XC!+, XCHAR+, C@
+            """
+        ] =
+            Address((state, address) => state.Stack.Push(address + 1, state.Memory[address])),
+
+        ["XC!+", """
+            ( xchar addr1 -- addr2 )
+
+            Stores a character in memory at addr1, and leaves the address where the next one goes.
+
+                'H' PAD XC!+ 'i' SWAP XC!+ DROP
+                PAD 2 TYPE  \ Hi
+
+            It throws exception -9 if addr1 is outside your program's memory.
+
+            See also: XC!+?, XC@+, C!
+            """
+        ] =
+            Address((state, address, code) => {
+                state.Memory[address] = code;
+                state.Stack.Push(address + 1);
+            }),
+
+        ["XC!+?", """
+            ( xchar addr1 u1 -- addr2 u2 flag )
+
+            Stores a character in memory at addr1, if there's room.
+
+            The number u1 says how much room there is.
+            If there's enough, it leaves the address where the next character goes, how much room is left, and -1.
+            If there isn't, it leaves the same address and amount of room, and 0.
+
+                'H' PAD 1 XC!+? . . DROP  \ -1 0
+                PAD 1 TYPE  \ H
+
+            See also: XC!+, XC-SIZE
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                var length = stateStack.Pop();
+                var address = stateStack.Pop();
+                var code = stateStack.Pop();
+                if (length < 1) {
+                    stateStack.Push(address, length, Flag(false));
+                    return Result.Ok;
+                }
+
+                if (!state.Memory.Contains(address)) {
+                    return Errors.Address();
+                }
+
+                state.Memory[address] = code;
+                stateStack.Push(address + 1, length - 1, Flag(true));
                 return Result.Ok;
-            }
+            }),
 
-            if (!state.Memory.Contains(address)) {
-                return Errors.Address();
-            }
+        ["XC,", """
+            ( xchar -- )
 
-            state.Memory[address] = code;
-            stateStack.Push(address + 1, length - 1, Flag(true));
-            return Result.Ok;
-        }),
+            Reserves the next cell of your program's memory and stores a character in it.
 
-        ["XC,"] = Take((state, code) => state.Memory.Add(code)),
-        ["XHOLD"] = Take(Hold),
-        ["EKEY>XCHAR"] = Require((s, key) => s.Push(key, Flag((key & Input.SpecialKey) == 0))),
+                CREATE GREETING 'H' XC, 'i' XC,
+                GREETING 2 TYPE  \ Hi
+
+            See also: C,, XC!+, ALLOT
+            """
+        ] =
+            Take((state, code) => state.Memory.Add(code)),
+
+        ["XHOLD", """
+            ( xchar -- )
+
+            Adds a character to the text that's being built between <# and #>.
+
+                : .CENTS ( n -- )  0 <# 'c' XHOLD #S #> TYPE ;
+                42 .CENTS  \ 42c
+
+            It does the same thing as HOLD in this Forth.
+            In some other Forths, only XHOLD works with characters outside the basic English ones.
+
+            See also: HOLD, <#
+            """
+        ] =
+            Take(Hold),
+
+        ["EKEY>XCHAR", """
+            ( x -- xchar -1 | x 0 )
+
+            Tests whether a key that was read by EKEY is a character.
+            If it is, it leaves the character and -1.
+            If it isn't, as with an arrow key, it leaves the same number and 0.
+
+                'A' EKEY>XCHAR . EMIT  \ -1 A
+                K-UP EKEY>XCHAR . DROP  \ 0
+
+            See also: EKEY, EKEY>CHAR, EKEY>FKEY
+            """
+        ] =
+            Require((s, key) => s.Push(key, Flag((key & Input.SpecialKey) == 0))),
     };
 }
