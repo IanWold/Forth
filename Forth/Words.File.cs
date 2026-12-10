@@ -1,0 +1,257 @@
+using System.Text;
+
+namespace Forth;
+
+public static partial class Words {
+    private const long ReadOnly = 0;
+    private const long WriteOnly = 1;
+    private const long ReadWrite = 2;
+    private const long Binary = 4;
+
+    private static Dictionary<string, Word> FileWords() => new(StringComparer.OrdinalIgnoreCase) {
+        // File access
+        ["R/O"] = Constant(ReadOnly),
+        ["W/O"] = Constant(WriteOnly),
+        ["R/W"] = Constant(ReadWrite),
+        ["BIN"] = Operator(a => a | Binary),
+
+        ["CREATE-FILE"] = Opening(FileMode.Create, -63),
+        ["OPEN-FILE"] = Opening(FileMode.Open, -69),
+
+        ["CLOSE-FILE"] = Take((state, id) => state.Stack.Push(state.CloseFile(id) ? 0 : -62)),
+
+        ["DELETE-FILE"] = Text((state, name) => {
+            state.Stack.Push(Attempt(() => {
+                if (!File.Exists(name)) {
+                    throw new FileNotFoundException();
+                }
+
+                File.Delete(name);
+            }, -64));
+
+            return Result.Ok;
+        }),
+
+        ["RENAME-FILE"] = Regions((state, from, fromLength, to, toLength) => {
+            var source = ReadText(state, from, fromLength);
+            var target = ReadText(state, to, toLength);
+            state.Stack.Push(Attempt(() => File.Move(source, target), -72));
+            return Result.Ok;
+        }),
+
+        ["FILE-STATUS"] = Text((state, name) => {
+            state.Stack.Push(0, File.Exists(name) || Directory.Exists(name) ? 0 : -67);
+            return Result.Ok;
+        }),
+
+        ["FILE-POSITION"] = WithFile(-65, (state, stream) => PushDoubleCell(state.Stack, (UInt128)stream.Position), 2),
+        ["FILE-SIZE"] = WithFile(-66, (state, stream) => PushDoubleCell(state.Stack, (UInt128)stream.Length), 2),
+        ["FLUSH-FILE"] = WithFile(-68, (_, stream) => stream.Flush(), 0),
+
+        ["REPOSITION-FILE"] = Positioning(-73, (stream, position) => stream.Position = position),
+        ["RESIZE-FILE"] = Positioning(-74, (stream, size) => stream.SetLength(size)),
+
+        ["READ-FILE"] = Transferring(-70, (state, stream, address, length) => {
+            var count = 0;
+            while (count < length && ReadCode(stream) is var code && code >= 0) {
+                state.Memory[address + count++] = code;
+            }
+
+            state.Stack.Push(count);
+        }, 1),
+
+        ["READ-LINE"] = Transferring(-71, (state, stream, address, length) => {
+            var atEnd = stream.Position >= stream.Length;
+            var count = 0;
+
+            while (count < length) {
+                var code = ReadCode(stream);
+                if (code is < 0 or '\n') {
+                    break;
+                }
+
+                if (code == '\r') {
+                    var mark = stream.Position;
+                    if (ReadCode(stream) != '\n') {
+                        stream.Position = mark;
+                    }
+
+                    break;
+                }
+
+                state.Memory[address + count++] = code;
+            }
+
+            state.Stack.Push(count, Flag(!atEnd));
+        }, 2),
+
+        ["WRITE-FILE"] = Transferring(-75, (state, stream, address, length) => Write(state, stream, address, length, ""), 0),
+        ["WRITE-LINE"] = Transferring(-76, (state, stream, address, length) => Write(state, stream, address, length, "\n"), 0),
+
+        ["INCLUDE-FILE"] = Take((state, id) =>
+            state.TryGetFile(id, out var stream) ? Interpreter.IncludeFile(state, id, stream.Name) : new Error(Errors.FileError, "Invalid file.")),
+
+        ["INCLUDED"] = Text(Interpreter.Include),
+        ["INCLUDE"] = new(state => ReadPath(state, out var path) is Error error ? error : Interpreter.Include(state, path)),
+        ["REQUIRED"] = Text(Require),
+        ["REQUIRE"] = new(state => ReadPath(state, out var path) is Error error ? error : Require(state, path)),
+    };
+
+    private static Result Require(State state, string path) {
+        var resolved = Interpreter.Resolve(state, path);
+        return resolved is not null && state.Included.Contains(Path.GetFullPath(resolved)) ? Result.Ok : Interpreter.Include(state, path);
+    }
+
+    private static Result ReadPath(State state, out string path) {
+        path = state.Tokens.Next().ToString();
+        return path.Length == 0 ? Errors.Name() : Result.Ok;
+    }
+
+    private static Word Opening(FileMode mode, long failure) => new(state => {
+        var s = state.Stack;
+        if (s.Count < 3) {
+            return Errors.Underflow(3);
+        }
+
+        var access = (s.Pop() & ~Binary) switch {
+            WriteOnly => FileAccess.Write,
+            ReadWrite => FileAccess.ReadWrite,
+            _ => mode == FileMode.Create ? FileAccess.ReadWrite : FileAccess.Read,
+        };
+
+        if (!TryPopRegion(state, out var address, out var length)) {
+            return Errors.Range();
+        }
+
+        var name = ReadText(state, address, length);
+        try {
+            s.Push(state.OpenFile(new FileStream(name, mode, access, FileShare.ReadWrite | FileShare.Delete)), 0);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+            s.Push(0, failure);
+        }
+
+        return Result.Ok;
+    });
+
+    private static Word WithFile(long failure, Action<State, FileStream> action, int results) => Take((state, id) => {
+        if (state.TryGetFile(id, out var stream)) {
+            try {
+                action(state, stream);
+                state.Stack.Push(0);
+                return Result.Ok;
+            }
+            catch (IOException) {
+            }
+        }
+
+        for (var i = 0; i < results; i++) {
+            state.Stack.Push(0);
+        }
+
+        state.Stack.Push(failure);
+        return Result.Ok;
+    });
+
+    private static Word Positioning(long failure, Action<FileStream, long> action) => new(state => {
+        var s = state.Stack;
+        if (s.Count < 3) {
+            return Errors.Underflow(3);
+        }
+
+        var id = s.Pop();
+        var high = s.Pop();
+        var position = DoubleCell(s.Pop(), high);
+        s.Push(Attempt(() => {
+            if (!state.TryGetFile(id, out var stream) || position > long.MaxValue) {
+                throw new IOException();
+            }
+
+            action(stream, (long)position);
+        }, failure));
+
+        return Result.Ok;
+    });
+
+    private static Word Transferring(long failure, Action<State, FileStream, long, int> transfer, int results) => new(state => {
+        var s = state.Stack;
+        if (s.Count < 3) {
+            return Errors.Underflow(3);
+        }
+
+        var id = s.Pop();
+        if (!TryPopRegion(state, out var address, out var length)) {
+            return Errors.Range();
+        }
+
+        if (state.TryGetFile(id, out var stream)) {
+            var depth = s.Count;
+            try {
+                transfer(state, stream, address, length);
+                s.Push(0);
+                return Result.Ok;
+            }
+            catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException) {
+                while (s.Count > depth) {
+                    s.Pop();
+                }
+            }
+        }
+
+        for (var i = 0; i < results; i++) {
+            s.Push(0);
+        }
+
+        s.Push(failure);
+        return Result.Ok;
+    });
+
+    private static long Attempt(Action action, long failure) {
+        try {
+            action();
+            return 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+            return failure;
+        }
+    }
+
+    private static void Write(State state, FileStream stream, long address, int length, string ending) {
+        var text = new StringBuilder(length + ending.Length);
+        Span<char> buffer = stackalloc char[2];
+
+        foreach (var code in state.Memory.Span(address, length)) {
+            var rune = IsCharacter(code) ? new Rune((int)code) : Rune.ReplacementChar;
+            text.Append(buffer[..rune.EncodeToUtf16(buffer)]);
+        }
+
+        stream.Write(Encoding.UTF8.GetBytes(text.Append(ending).ToString()));
+    }
+
+    private static long ReadCode(FileStream stream) {
+        var first = stream.ReadByte();
+        if (first < 0x80) {
+            return first;
+        }
+
+        var extra = first >= 0xF0 ? 3 : first >= 0xE0 ? 2 : first >= 0xC0 ? 1 : 0;
+        if (extra == 0) {
+            return first;
+        }
+
+        var start = stream.Position;
+        var value = first & (0x3F >> extra);
+
+        for (var i = 0; i < extra; i++) {
+            var next = stream.ReadByte();
+            if (next < 0 || (next & 0xC0) != 0x80) {
+                stream.Position = start;
+                return first;
+            }
+
+            value = (value << 6) | (next & 0x3F);
+        }
+
+        return value;
+    }
+}

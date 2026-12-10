@@ -1,0 +1,166 @@
+namespace Forth;
+
+public static class Errors {
+    public const long Abort = -1;
+    public const long AbortMessage = -2;
+    public const long StackUnderflow = -4;
+    public const long ReturnStackOverflow = -5;
+    public const long ReturnStackUnderflow = -6;
+    public const long DictionaryOverflow = -8;
+    public const long InvalidAddress = -9;
+    public const long DivisionByZero = -10;
+    public const long OutOfRange = -11;
+    public const long Undefined = -13;
+    public const long CompileOnly = -14;
+    public const long EmptyName = -16;
+    public const long PicturedOverflow = -17;
+    public const long ParsedOverflow = -18;
+    public const long Unsupported = -21;
+    public const long ControlMismatch = -22;
+    public const long InvalidArgument = -24;
+    public const long LoopUnavailable = -26;
+    public const long CompilerNesting = -29;
+    public const long NotCreated = -31;
+    public const long InvalidName = -32;
+    public const long FileError = -37;
+    public const long MissingFile = -38;
+    public const long EndOfFile = -39;
+    public const long FloatBase = -40;
+    public const long FloatDivisionByZero = -42;
+    public const long FloatOutOfRange = -43;
+    public const long FloatUnderflow = -45;
+    public const long FloatInvalid = -46;
+    public const long OrderOverflow = -49;
+    public const long OrderUnderflow = -50;
+    public const long Quit = -56;
+    public const long Conditional = -58;
+    public const long InvalidToken = -256;
+    public const long Protected = -257;
+    public const long Unset = -258;
+    public const long InvalidEscape = -259;
+    public const long NoDefinition = -260;
+
+    private static readonly string[] Standard = [
+        "Aborted.",
+        "Aborted.",
+        "Stack overflow.",
+        "Stack underflow.",
+        "Return stack overflow.",
+        "Return stack underflow.",
+        "Do-loops nested too deeply during execution.",
+        "Dictionary overflow.",
+        "Invalid memory address.",
+        "Division by zero.",
+        "Result out of range.",
+        "Argument type mismatch.",
+        "Undefined word.",
+        "Interpreting a compile-only word.",
+        "Invalid FORGET.",
+        "Attempt to use zero-length string as a name.",
+        "Pictured numeric output string overflow.",
+        "Parsed string overflow.",
+        "Definition name too long.",
+        "Write to a read-only location.",
+        "Unsupported operation.",
+        "Control structure mismatch.",
+        "Address alignment exception.",
+        "Invalid numeric argument.",
+        "Return stack imbalance.",
+        "Loop parameters unavailable.",
+        "Invalid recursion.",
+        "User interrupt.",
+        "Compiler nesting.",
+        "Obsolescent feature.",
+        ">BODY used on non-CREATEd definition.",
+        "Invalid name argument.",
+        "Block read exception.",
+        "Block write exception.",
+        "Invalid block number.",
+        "Invalid file position.",
+        "File I/O exception.",
+        "Non-existent file.",
+        "Unexpected end of file.",
+        "Invalid BASE for floating point conversion.",
+        "Loss of precision.",
+        "Floating-point divide by zero.",
+        "Floating-point result out of range.",
+        "Floating-point stack overflow.",
+        "Floating-point stack underflow.",
+        "Floating-point invalid argument.",
+        "Compilation word list deleted.",
+        "Invalid POSTPONE.",
+        "Search-order overflow.",
+        "Search-order underflow.",
+        "Compilation word list changed.",
+        "Control-flow stack overflow.",
+        "Exception stack overflow.",
+        "Floating-point underflow.",
+        "Floating-point unidentified fault.",
+        "QUIT.",
+        "Exception in sending or receiving a character.",
+        "[IF], [ELSE], or [THEN] exception.",
+        "ALLOCATE failed.",
+        "FREE failed.",
+        "RESIZE failed.",
+        "CLOSE-FILE failed.",
+        "CREATE-FILE failed.",
+        "DELETE-FILE failed.",
+        "FILE-POSITION failed.",
+        "FILE-SIZE failed.",
+        "FILE-STATUS failed.",
+        "FLUSH-FILE failed.",
+        "OPEN-FILE failed.",
+        "READ-FILE failed.",
+        "READ-LINE failed.",
+        "RENAME-FILE failed.",
+        "REPOSITION-FILE failed.",
+        "RESIZE-FILE failed.",
+        "WRITE-FILE failed.",
+        "WRITE-LINE failed.",
+        "Malformed xchar.",
+        "SUBSTITUTE failed.",
+        "REPLACES failed.",
+    ];
+
+    public static Error Thrown(long code) =>
+        new(code, code is < 0 and >= -79 ? Standard[-code - 1] : $"Uncaught exception {code}.");
+
+    public static Error Overflow() =>
+        Thrown(ReturnStackOverflow);
+
+    public static Error Underflow(int count) =>
+        new(StackUnderflow, Requires(count, "the stack"));
+
+    public static Error FloatsUnderflow(int count) =>
+        new(FloatUnderflow, Requires(count, "the float stack"));
+
+    public static Error ReturnUnderflow(int count) =>
+        new(ReturnStackUnderflow, Requires(count, "the return stack"));
+
+    public static Error Argument(string message) =>
+        new(InvalidArgument, message);
+
+    public static Error Address() =>
+        new(InvalidAddress, "Invalid address.");
+
+    public static Error Range() =>
+        new(InvalidAddress, "Invalid address range.");
+
+    public static Error Radix() =>
+        new(InvalidArgument, "Invalid BASE.");
+
+    public static Error Mismatch(string message) =>
+        new(ControlMismatch, message);
+
+    public static Error Unknown(ReadOnlySpan<char> name) =>
+        new(Undefined, $"Unable to recognize {name}.");
+
+    public static Error Token() =>
+        new(InvalidToken, "Invalid execution token.");
+
+    public static Error Name() =>
+        new(EmptyName, "Requires a name.");
+
+    private static string Requires(int count, string where) =>
+        count == 1 ? $"Requires 1 value on {where}." : $"Requires {count} values on {where}.";
+}

@@ -4,38 +4,72 @@ using System.Runtime.CompilerServices;
 
 namespace Forth;
 
-public class State(Output output, Input input) {
+public class State {
     public const int BufferSize = 256;
     public const int Pad = 0;
     public const int ParseBuffer = Pad + BufferSize;
     public const int HoldBuffer = ParseBuffer + BufferSize;
     public const int HoldEnd = HoldBuffer + BufferSize;
     public const int Base = HoldEnd;
-    public const int Reserved = Base + 1;
+    public const int Compiling = Base + 1;
+    public const int In = Compiling + 1;
+    public const int Reserved = In + 1;
+    public const int ShallowDepth = 1000;
 
     private readonly FrozenDictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> builtins = Words.Dictionary.GetAlternateLookup<ReadOnlySpan<char>>();
-    private readonly Dictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> definitions = new Dictionary<string, Word>(StringComparer.OrdinalIgnoreCase).GetAlternateLookup<ReadOnlySpan<char>>();
     private readonly List<Word> tokenWords = [];
     private readonly Dictionary<Word, int> wordTokens = [with(ReferenceEqualityComparer.Instance)];
+    private readonly Dictionary<Word, long> names = [with(ReferenceEqualityComparer.Instance)];
+    private readonly Dictionary<long, FileStream> files = [];
+    private readonly long[] transient = new long[8];
+    private readonly List<WordList> order = [];
+    private long nextFile = 1;
+    private int nextTransient;
+    private bool compiling;
+    private bool simpleOrder = true;
+
+    public State(Output output, Input input) {
+        Output = output;
+        Input = input;
+        Memory[Base] = 10;
+        Tokens = new Tokenizer(Memory);
+        Forth = new WordList(1, "FORTH");
+        WordLists.Add(Forth);
+        Current = Forth;
+        SetOrder([Forth]);
+    }
 
     public Stack<long> Stack { get; } = new();
     public Stack<long> ReturnStack { get; } = new();
     public Stack<double> Floats { get; } = new();
-    public Memory Memory { get; } = CreateMemory();
-    public Dictionary<string, Word> Definitions => definitions.Dictionary;
-    public Tokenizer Tokens { get; } = new();
-    public Stack<Block> Blocks { get; } = new();
-    public List<long> Loops { get; } = [];
-    public Output Output { get; } = output;
-    public Input Input { get; } = input;
-    public bool InComment { get; set; }
+    public Memory Memory { get; } = new(Reserved);
+    public Tokenizer Tokens { get; }
+    public List<Source> Sources { get; } = [];
+    public LoopStack Loops { get; } = new();
+    public long[] Locals { get; private set; } = new long[64];
+    public int Depth { get; set; }
+    public int LocalBase { get; set; }
+    public int LocalTop { get; set; }
+    public List<Control> Control { get; } = [];
+    public Definition? Definition { get; set; }
+    public WordList Forth { get; }
+    public List<WordList> WordLists { get; } = [];
+    public IReadOnlyList<WordList> Order => order;
+    public WordList Current { get; set; }
+    public Output Output { get; }
+    public Input Input { get; }
     public Word? Latest { get; private set; }
     public int Hold { get; set; } = HoldEnd;
     public int Precision { get; set; } = 15;
+    public Error? Caught { get; set; }
+    public HashSet<string> Included { get; } = [];
+    public Dictionary<string, string> Replacements { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public Source Source { get; private set; } = null!;
 
     public bool IsDecimal {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Memory[Base] == 10;
+        get => Memory.Cells[Base] == 10;
     }
 
     public int Radix {
@@ -45,17 +79,84 @@ public class State(Output output, Input input) {
         }
     }
 
-    public bool IsDefining => Blocks.Count > 0;
+    public bool IsDefining => Definition is not null;
+
     public bool IsCompiling {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => IsDefining && Blocks.Peek().Opener != "[";
+        get => compiling;
+        set {
+            compiling = value;
+            Memory[Compiling] = value ? -1 : 0;
+        }
     }
 
-    public bool TryFind(ReadOnlySpan<char> name, [MaybeNullWhen(false)] out Word word) =>
-        (definitions.Dictionary.Count > 0 && definitions.TryGetValue(name, out word)) || builtins.TryGetValue(name, out word);
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool TryFind(ReadOnlySpan<char> name, [MaybeNullWhen(false)] out Word word) {
+        if (simpleOrder) {
+            return Forth.TryGet(name, out word) || builtins.TryGetValue(name, out word);
+        }
 
-    public void Define(string name, Word word) =>
-        Definitions[name] = Latest = word with { Name = name };
+        return TryFindOrdered(name, out word);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool TryFindOrdered(ReadOnlySpan<char> name, [MaybeNullWhen(false)] out Word word) {
+        foreach (var list in order) {
+            if (TryFind(list, name, out word)) {
+                return true;
+            }
+        }
+
+        word = null;
+        return false;
+    }
+
+    public bool TryFind(WordList list, ReadOnlySpan<char> name, [MaybeNullWhen(false)] out Word word) =>
+        list.TryGet(name, out word) || (list == Forth && builtins.TryGetValue(name, out word));
+
+    public IEnumerable<Word> Contents(WordList list, bool hidden = false) {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var i = list.History.Count - 1; i >= 0; i--) {
+            var word = list.History[i];
+            if (hidden || seen.Add(word.Name)) {
+                yield return word;
+            }
+        }
+
+        if (list == Forth) {
+            foreach (var word in Words.Dictionary.Values) {
+                if (hidden || seen.Add(word.Name)) {
+                    yield return word;
+                }
+            }
+        }
+    }
+
+    public void SetOrder(IEnumerable<WordList> lists) {
+        order.Clear();
+        order.AddRange(lists);
+        simpleOrder = order is [var only] && only == Forth;
+    }
+
+    public bool TryGetWordList(long id, [MaybeNullWhen(false)] out WordList list) {
+        list = WordLists.Find(candidate => candidate.Id == id);
+        return list is not null;
+    }
+
+    public WordList CreateWordList() {
+        var list = new WordList(WordLists[^1].Id + 1, null);
+        WordLists.Add(list);
+        return list;
+    }
+
+    public bool NumberNames { get; private set; }
+
+    public void Define(string name, Word word) {
+        NumberNames |= Number.TryParse(name, 10, out _, out _) != NumberKind.None;
+        word.Name = name;
+        Current.Add(word);
+        Latest = word;
+    }
 
     public long ExecutionToken(Word word) {
         if (!wordTokens.TryGetValue(word, out var token)) {
@@ -72,22 +173,216 @@ public class State(Output output, Input input) {
         return valid;
     }
 
+    public long NameAddress(Word word) {
+        if (!names.TryGetValue(word, out var address)) {
+            Memory.TryAllocate(word.Name.Length, out address);
+            Memory.Store(address, word.Name);
+            names[word] = address;
+        }
+
+        return address;
+    }
+
     public void Compile(Instruction instruction) =>
-        Blocks.Peek().Code.Add(instruction);
+        Definition!.Code.Add(instruction);
 
-    public bool TryClose(string opener, [MaybeNullWhen(false)] out Block block) {
-        block = Blocks.Peek().Opener == opener ? Blocks.Pop() : null;
-        return block is not null;
+    public void Push(Source source) {
+        if (Sources.Count > 0) {
+            Source.Position = Memory[In];
+        }
+
+        Sources.Add(source);
+        Source = source;
+        Tokens.Reset(source);
     }
 
-    public void SkipComment() {
-        Tokens.ReadUntil(')', out var closed);
-        InComment = !closed;
+    public void Pop() {
+        var source = Sources[^1];
+        Sources.RemoveAt(Sources.Count - 1);
+
+        if (source.Buffer >= 0) {
+            Memory.TryFree(source.Buffer);
+        }
+
+        if (Sources.Count > 0) {
+            Source = Sources[^1];
+            Tokens.Reset(Source, Source.Position);
+        }
     }
 
-    private static Memory CreateMemory() {
-        var memory = new Memory(Reserved);
-        memory[Base] = 10;
-        return memory;
+    public bool Refill() {
+        if (!Source.Refill()) {
+            return false;
+        }
+
+        Reload();
+        return true;
+    }
+
+    public void Reload() {
+        Tokens.Reset(Source);
+        Definition?.Continue(Source);
+    }
+
+    public long SourceAddress() {
+        var source = Source;
+        if (source is StringSource text) {
+            return text.Address;
+        }
+
+        if (!source.Materialized) {
+            if (source.Buffer < 0) {
+                Memory.TryAllocate(Math.Max(source.Text.Length, 80), out var buffer);
+                source.Buffer = buffer;
+            }
+
+            Memory.Store(source.Buffer, source.Text);
+            source.Materialized = true;
+        }
+
+        return source.Buffer;
+    }
+
+    public long Transient(ReadOnlySpan<char> text, out long length) {
+        ref var address = ref transient[nextTransient];
+        nextTransient = (nextTransient + 1) % transient.Length;
+
+        if (address == 0) {
+            Memory.TryAllocate(Math.Max(text.Length, 64), out address);
+        }
+
+        length = Memory.Store(address, text);
+        return address;
+    }
+
+    public void ReserveLocals(int count) {
+        if (count > Locals.Length) {
+            var locals = Locals;
+            Array.Resize(ref locals, Math.Max(count, Locals.Length * 2));
+            Locals = locals;
+        }
+
+        LocalTop = Math.Max(LocalTop, count);
+    }
+
+    public long OpenFile(FileStream stream) {
+        files[nextFile] = stream;
+        return nextFile++;
+    }
+
+    public bool TryGetFile(long id, [MaybeNullWhen(false)] out FileStream stream) =>
+        files.TryGetValue(id, out stream);
+
+    public bool CloseFile(long id) {
+        if (!files.Remove(id, out var stream)) {
+            return false;
+        }
+
+        try {
+            stream.Dispose();
+            return true;
+        }
+        catch (IOException) {
+            return false;
+        }
+    }
+
+    public Snapshot Snapshot() => new(
+        Memory.Here,
+        Latest,
+        WordLists.Count,
+        [.. WordLists.Select(list => list.History.Count)],
+        [.. order],
+        Current);
+
+    public void Restore(Snapshot snapshot) {
+        Memory.Restore(snapshot.Here);
+        Latest = snapshot.Latest;
+        WordLists.RemoveRange(snapshot.WordListCount, WordLists.Count - snapshot.WordListCount);
+
+        for (var i = 0; i < WordLists.Count; i++) {
+            WordLists[i].Truncate(snapshot.Counts[i]);
+        }
+
+        SetOrder(snapshot.Order.Where(WordLists.Contains));
+        Current = WordLists.Contains(snapshot.Current) ? snapshot.Current : Forth;
+    }
+
+    public void Reset() {
+        Stack.Clear();
+        Floats.Clear();
+        ReturnStack.Clear();
+        Loops.Count = 0;
+        Depth = 0;
+        LocalBase = LocalTop = 0;
+        Control.Clear();
+        Definition = null;
+        IsCompiling = false;
+    }
+}
+
+public sealed class WordList(long id, string? name) {
+    private readonly Dictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> words =
+        new Dictionary<string, Word>(StringComparer.OrdinalIgnoreCase).GetAlternateLookup<ReadOnlySpan<char>>();
+    private readonly List<Word> history = [];
+
+    public long Id => id;
+    public string Name => name ?? id.ToString();
+    public IReadOnlyList<Word> History => history;
+
+    public void Add(Word word) {
+        history.Add(word);
+        words.Dictionary[word.Name] = word;
+    }
+
+    public void Truncate(int count) {
+        if (count >= history.Count) {
+            return;
+        }
+
+        history.RemoveRange(count, history.Count - count);
+        words.Dictionary.Clear();
+        foreach (var word in history) {
+            words.Dictionary[word.Name] = word;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool TryGet(ReadOnlySpan<char> name, [MaybeNullWhen(false)] out Word word) {
+        if (words.Dictionary.Count == 0) {
+            word = null;
+            return false;
+        }
+
+        return words.TryGetValue(name, out word);
+    }
+}
+
+public sealed record Snapshot(int Here, Word? Latest, int WordListCount, int[] Counts, WordList[] Order, WordList Current);
+
+public sealed class LoopStack {
+    private Frame[] frames = new Frame[16];
+
+    public int Count { get; set; }
+
+    public ref Frame Top {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => ref frames[Count - 1];
+    }
+
+    public long Index(int depth) =>
+        frames[Count - depth].Index;
+
+    public void Push(long index, long limit) {
+        if (Count == frames.Length) {
+            Array.Resize(ref frames, frames.Length * 2);
+        }
+
+        frames[Count++] = new Frame { Index = index, Limit = limit };
+    }
+
+    public struct Frame {
+        public long Index;
+        public long Limit;
     }
 }

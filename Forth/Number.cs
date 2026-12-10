@@ -98,8 +98,102 @@ public static class Number {
         return text.ToString();
     }
 
+    public static string FormatScientific(double value, int precision, bool engineering) {
+        if (!double.IsFinite(value)) {
+            return double.IsNaN(value) ? "NaN" : value < 0 ? "-Inf" : "Inf";
+        }
+
+        var (digits, exponent) = Represent(value, precision);
+        digits = digits.TrimEnd('0');
+        exponent--;
+
+        if (value == 0) {
+            exponent = 0;
+        }
+
+        var whole = 1;
+        if (engineering) {
+            var shift = (int)((exponent % 3 + 3) % 3);
+            exponent -= shift;
+            whole += shift;
+        }
+
+        digits = digits.PadRight(whole, '0');
+        var sign = double.IsNegative(value) ? "-" : "";
+        return $"{sign}{digits[..whole]}.{digits[whole..]}E{exponent}";
+    }
+
+    public static (string Digits, long Exponent) Represent(double value, int length) {
+        if (!double.IsFinite(value)) {
+            return ((double.IsNaN(value) ? "NaN" : "Inf").PadRight(length)[..Math.Max(length, 0)], 0);
+        }
+
+        var scientific = Math.Abs(value).ToString($"E{Math.Max(length - 1, 0)}", CultureInfo.InvariantCulture);
+        var exponentAt = scientific.IndexOf('E');
+        var digits = scientific[..exponentAt].Replace(".", "");
+        var exponent = int.Parse(scientific.AsSpan(exponentAt + 1), CultureInfo.InvariantCulture) + 1;
+        return (length > 0 ? digits : "", exponent);
+    }
+
+    public static bool TryConvertFloat(ReadOnlySpan<char> text, out double value) {
+        value = 0;
+        if (!text.ContainsAnyExcept(' ')) {
+            return true;
+        }
+
+        var i = 0;
+        var negative = text[0] == '-';
+        if (text[0] is '+' or '-') {
+            i++;
+        }
+
+        var whole = Run(text, ref i);
+        var fraction = ReadOnlySpan<char>.Empty;
+        if (i < text.Length && text[i] == '.') {
+            i++;
+            fraction = Run(text, ref i);
+        }
+
+        if (whole.IsEmpty && fraction.IsEmpty) {
+            return false;
+        }
+
+        var exponentSign = '+';
+        var power = ReadOnlySpan<char>.Empty;
+        if (i < text.Length) {
+            if (text[i] is 'E' or 'e' or 'D' or 'd') {
+                i++;
+            }
+            else if (text[i] is not ('+' or '-')) {
+                return false;
+            }
+
+            if (i < text.Length && text[i] is '+' or '-') {
+                exponentSign = text[i++];
+            }
+
+            power = Run(text, ref i);
+        }
+
+        if (i != text.Length) {
+            return false;
+        }
+
+        var normalized = $"{(negative ? "-" : "")}{(whole.IsEmpty ? "0" : whole)}.{(fraction.IsEmpty ? "0" : fraction)}E{exponentSign}{(power.IsEmpty ? "0" : power)}";
+        return double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+    }
+
     public static char Digit(int value) =>
         Digits[value];
+
+    private static ReadOnlySpan<char> Run(ReadOnlySpan<char> text, scoped ref int index) {
+        var start = index;
+        while (index < text.Length && char.IsAsciiDigit(text[index])) {
+            index++;
+        }
+
+        return text[start..index];
+    }
 
     private static NumberKind TryParseInteger(ReadOnlySpan<char> token, int radix, out Int128 value) {
         var negative = token is ['-', ..];

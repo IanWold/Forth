@@ -23,6 +23,18 @@ public class Output(TextWriter writer) {
         }
     }
 
+    public void MoveTo(int column, int row) {
+        if (writer == Console.Out && !Console.IsOutputRedirected) {
+            try {
+                Console.SetCursorPosition(column, row);
+            }
+            catch (ArgumentOutOfRangeException) {
+            }
+        }
+
+        atLineStart = column == 0;
+    }
+
     public void Clear() {
         if (writer == Console.Out && !Console.IsOutputRedirected) {
             Console.Clear();

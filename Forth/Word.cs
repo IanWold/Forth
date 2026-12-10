@@ -3,10 +3,14 @@ global using Instruction = System.Func<Forth.State, Forth.Result>;
 namespace Forth;
 
 public record Word(Instruction Action, bool Immediate = false) {
-    public string Name { get; init; } = "";
+    public Instruction Action { get; set; } = Action;
+    public bool Immediate { get; set; } = Immediate;
+    public string Name { get; set; } = "";
+    public string? Source { get; set; }
+    public bool CompileOnly { get; init; }
 
     public Result Call(State state) => Action(state) switch {
-        Error(var message) => new Error($"{Name}: {message}"),
+        Error error => error.Within(Name),
         var result => result,
     };
 }
@@ -23,5 +27,16 @@ public record Value(long Address) : Data(Address, state => {
     return Result.Ok;
 });
 
+public record FloatValue(long Address) : Data(Address, state => {
+    state.Floats.Push(BitConverter.Int64BitsToDouble(state.Memory[Address]));
+    return Result.Ok;
+});
+
+public record DoubleValue(long Address) : Data(Address, state => {
+    state.Stack.Push(state.Memory[Address + 1]);
+    state.Stack.Push(state.Memory[Address]);
+    return Result.Ok;
+});
+
 public record Deferred(long Address) : Data(Address, state =>
-    state.TryGetWord(state.Memory[Address], out var word) ? word.Call(state) : new Error("Requires an action set with IS."));
+    state.TryGetWord(state.Memory[Address], out var word) ? word.Call(state) : new Error(Errors.Unset, "Requires an action set with IS."));
