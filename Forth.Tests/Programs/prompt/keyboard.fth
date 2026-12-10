@@ -1,0 +1,33 @@
+INCLUDE ../tester.fth
+
+TESTING KEY KEY? XKEY XKEY?
+
+T{ KEY? XKEY? -> TRUE TRUE }T
+T{ KEY KEY -> CHAR a CHAR b }T
+ab
+T{ XKEY KEY -> CHAR é CHAR 😀 }T
+é😀
+
+TESTING EKEY EKEY?
+
+T{ EKEY? -> TRUE }T
+T{ EKEY EKEY>CHAR -> CHAR c TRUE }T
+c
+T{ EKEY EKEY>XCHAR -> CHAR 😀 TRUE }T
+😀
+
+TESTING ACCEPT
+
+T{ PAD 20 ACCEPT PAD SWAP S" typed text" S= -> TRUE }T
+typed text
+T{ PAD 3 ACCEPT PAD SWAP S" lon" S= -> TRUE }T
+longer than three
+T{ PAD 20 ACCEPT PAD SWAP S" é😀" S= -> TRUE }T
+é😀
+T{ PAD 20 ACCEPT -> 0 }T
+
+CR .( End of keyboard tests) CR
+
+TESTING THE END OF INPUT
+
+T{ KEY? EKEY? S" KEY" THROWN S" EKEY" THROWN S" PAD 9 ACCEPT" THROWN -> FALSE FALSE -39 -39 -39 }T

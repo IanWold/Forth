@@ -224,6 +224,7 @@ public class State {
     }
 
     public void Reload() {
+        Caught = null;
         Tokens.Reset(Source);
         Definition?.Continue(Source);
     }
@@ -316,9 +317,12 @@ public class State {
         Current = WordLists.Contains(snapshot.Current) ? snapshot.Current : Forth;
     }
 
-    public void Reset() {
-        Stack.Clear();
-        Floats.Clear();
+    public void Reset(bool keepStacks) {
+        if (!keepStacks) {
+            Stack.Clear();
+            Floats.Clear();
+        }
+
         ReturnStack.Clear();
         Loops.Count = 0;
         Depth = 0;

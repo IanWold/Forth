@@ -1,0 +1,46 @@
+INCLUDE ../tester.fth
+
+TESTING DEFINITIONS ACROSS LINES
+
+: SQUARE
+    DUP
+    *
+;
+
+T{ 5 SQUARE -> 25 }T
+
+: ENSURE
+    DUP IF
+        EXIT
+    THEN
+    DROP 7
+;
+
+T{ 5 ENSURE 0 ENSURE -> 5 7 }T
+
+TESTING [IF] ACROSS LINES
+
+FALSE [IF]
+    NONSENSE
+[ELSE]
+    : CHOSEN 1 ;
+[THEN]
+
+T{ CHOSEN -> 1 }T
+
+TESTING REFILL
+
+T{ REFILL
+-> TRUE }T
+
+TESTING SOURCE-ID BLK
+
+T{ SOURCE-ID BLK @ -> 0 0 }T
+
+TESTING BLANK LINES
+
+
+
+T{ DEPTH -> 0 }T
+
+CR .( End of line tests) CR

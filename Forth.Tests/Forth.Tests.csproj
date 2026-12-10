@@ -21,10 +21,6 @@
     <ProjectReference Include="../Forth/Forth.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <None Include="../forth-standard-test-suite/src/**" LinkBase="suite" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
   <Target Name="CheckSuite" BeforeTargets="BeforeBuild" Condition="!Exists('../forth-standard-test-suite/src/runtests.fth')">
     <Error Text="The Forth test suite is missing. Run: git submodule update --init" />
   </Target>

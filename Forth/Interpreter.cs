@@ -233,8 +233,8 @@ public class Interpreter {
     }
 
     private Result Finish(Result result) {
-        if (result is Error) {
-            state.Reset();
+        if (result is Error error) {
+            state.Reset(keepStacks: error.Code == Errors.Quit);
         }
 
         return result;

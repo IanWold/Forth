@@ -11,6 +11,9 @@ if (args.Length > 0) {
             case Bye:
                 output.EndLine();
                 return 0;
+            case Error { Code: Errors.Abort }:
+                output.EndLine();
+                return 1;
             case Error(_, var message):
                 ReportError(output, message);
                 return 1;
@@ -36,7 +39,7 @@ static void RunRepl(Interpreter interpreter, Input input, Output output) {
         }
 
         switch (interpreter.Interpret(line)) {
-            case Error { Code: Errors.Quit }:
+            case Error { Code: Errors.Quit or Errors.Abort }:
                 break;
             case Error(_, var message):
                 ReportError(output, message);
