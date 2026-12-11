@@ -58,7 +58,7 @@ public static partial class Words {
 
                 S" missing.dat" R/O BIN OPEN-FILE . DROP  \ -69
 
-            It makes no difference in this Forth, which always treats files as UTF-8 text.
+            It makes no difference in Ian's Forth, which always treats files as UTF-8 text.
 
             See also: R/O, W/O, R/W, OPEN-FILE
             """
@@ -184,7 +184,7 @@ public static partial class Words {
 
                 S" missing.txt" FILE-STATUS . DROP  \ -67
 
-            The item x is always 0 in this Forth.
+            The item x is always 0 in Ian's Forth.
             Other Forths might use it for information about the file.
 
             See also: OPEN-FILE, DELETE-FILE
@@ -442,7 +442,7 @@ public static partial class Words {
                 EXAMPLE CLOSE-FILE THROW
                 S" example.fth" INCLUDED  \ 5
 
-            If it's used in a file, it looks for the other file in the same folder first, and then in the folder where Forth was started.
+            If it's used in a file, it looks for the other file in the same folder first, and then in the folder where Ian's Forth was started.
             It throws exception -38 if it can't find the file.
 
             See also: INCLUDE, REQUIRED, EVALUATE
@@ -462,7 +462,7 @@ public static partial class Words {
 
             The name ends at the next space, so use INCLUDED for a file with a space in its name.
 
-            If it's used in a file, it looks for the other file in the same folder first, and then in the folder where Forth was started.
+            If it's used in a file, it looks for the other file in the same folder first, and then in the folder where Ian's Forth was started.
             It throws exception -38 if it can't find the file.
 
             See also: INCLUDED, REQUIRE

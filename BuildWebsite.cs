@@ -106,7 +106,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             <head>
                 <meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
-                <title>Forth</title>
+                <title>Ian's Forth</title>
                 <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300italic,700,700italic&amp;display=swap">
                 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/normalize.css@8.0.1/normalize.min.css">
                 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/milligram@1.4.1/dist/milligram.min.css">
@@ -125,7 +125,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
 
             <header>
                 <nav class="container">
-                    <a href="index.html"><strong>Forth</strong></a>
+                    <a href="index.html"><strong>Ian's Forth</strong></a>
                     <ul>
                         <li><a {% if page == "install" %}aria-current="page" {% endif %}href="install.html">Install</a></li>
                         <li><a {% if page contains "words" %}aria-current="page" {% endif %}href="words.html">Words</a></li>

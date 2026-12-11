@@ -57,7 +57,7 @@ jobs:
     - name: Upload artifact
       uses: actions/upload-artifact@v7
       with:
-        name: forth-${{ matrix.platform }}
+        name: ians-forth-${{ matrix.platform }}
         path: output
         if-no-files-found: error
 
@@ -75,10 +75,10 @@ jobs:
     - name: Package
       working-directory: artifacts
       run: |
-        chmod +x forth-*/Forth*
-        for dir in forth-*; do
+        chmod +x ians-forth-*/ians-forth*
+        for dir in ians-forth-*; do
           case "$dir" in
-            forth-win-*) zip -r "$dir.zip" "$dir" ;;
+            ians-forth-win-*) zip -r "$dir.zip" "$dir" ;;
             *) tar -czf "$dir.tar.gz" "$dir" ;;
           esac
         done

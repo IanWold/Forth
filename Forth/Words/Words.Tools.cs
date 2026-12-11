@@ -88,7 +88,7 @@ public static partial class Words {
                 : SQUARE ( n -- n*n )  DUP * ;
                 HELP SQUARE  \ : SQUARE ( n -- n*n )  DUP * ;
 
-            You can also get help from the command line, as in forth --help dup.
+            You can also get help from the command line, as in ians-forth --help dup.
             Put quotes around names that contain characters like > and *, which mean something else there.
 
             HELP isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -331,7 +331,7 @@ public static partial class Words {
         ["ENVIRONMENT?", """
             ( addr u -- 0 | ... -1 )
 
-            Looks up a fact about this Forth.
+            Looks up a fact about Ian's Forth.
             If it knows about what the string asks for, it leaves the answer and -1.
             If it doesn't, it only leaves 0.
 
@@ -398,7 +398,7 @@ public static partial class Words {
         ["BYE", """
             ( -- )
 
-            Leaves Forth.
+            Leaves Ian's Forth.
 
             You can also type exit at the prompt.
 
@@ -452,7 +452,7 @@ public static partial class Words {
         ["GET-ORDER", """
             ( -- widn ... wid1 n )
 
-            Leaves the search order, which is the word lists that Forth looks in to find a word.
+            Leaves the search order, which is the word lists that Ian's Forth looks in to find a word.
             The number n on top is how many there are, and wid1 is the one that it looks in first.
 
                 GET-ORDER .S  \ <2> 1 1
@@ -472,7 +472,7 @@ public static partial class Words {
         ["SET-ORDER", """
             ( widn ... wid1 n -- )
 
-            Sets the search order, which is the word lists that Forth looks in to find a word.
+            Sets the search order, which is the word lists that Ian's Forth looks in to find a word.
             The number n on top is how many there are, and wid1 is the one that it looks in first.
 
             This adds a word list to the start of the search order:
@@ -484,7 +484,7 @@ public static partial class Words {
                 \ Compilation: FORTH
 
             If n is -1, it goes back to the usual search order, which is only FORTH-WORDLIST.
-            If n is 0, Forth can't find any words at all, so you'd have to start it again.
+            If n is 0, Ian's Forth can't find any words at all, so you'd have to start it again.
 
             See also: GET-ORDER, ORDER, ALSO, ONLY, SET-CURRENT
             """
@@ -539,7 +539,7 @@ public static partial class Words {
                 : SQUARE ( -- )  ." A square" ;
                 FORTH-WORDLIST SET-CURRENT
 
-            It doesn't change where Forth looks for words, which is what SET-ORDER does.
+            It doesn't change where Ian's Forth looks for words, which is what SET-ORDER does.
 
             See also: GET-CURRENT, DEFINITIONS, SET-ORDER
             """
@@ -668,7 +668,7 @@ public static partial class Words {
         ["ONLY", """
             ( -- )
 
-            Sets the search order to only FORTH-WORDLIST, which is what it is when Forth starts.
+            Sets the search order to only FORTH-WORDLIST, which is what it is when Ian's Forth starts.
 
                 ALSO ALSO ONLY ORDER
                 \ Search order: FORTH
@@ -704,7 +704,7 @@ public static partial class Words {
         ["ORDER", """
             ( -- )
 
-            Prints the search order, which is the word lists that Forth looks in to find a word, and the word list that new words are added to.
+            Prints the search order, which is the word lists that Ian's Forth looks in to find a word, and the word list that new words are added to.
 
                 ORDER
                 \ Search order: FORTH
@@ -775,7 +775,7 @@ public static partial class Words {
                 SCORES FREE THROW
 
             What's stored in the memory stays the same, except that the end is lost if the new size is smaller.
-            The address never changes in this Forth, but it might in others, so always use the new one.
+            The address never changes in Ian's Forth, but it might in other Forths, so always use the new one.
 
             See also: ALLOCATE, FREE
             """

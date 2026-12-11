@@ -254,7 +254,7 @@ public static partial class Words {
 
                 'A' XC-SIZE .  \ 1
 
-            Every character takes up one cell in this Forth, so it's always 1.
+            Every character takes up one cell in Ian's Forth, so it's always 1.
             In some other Forths, characters outside the basic English ones take up more.
 
             See also: X-SIZE, XC-WIDTH
@@ -269,7 +269,7 @@ public static partial class Words {
 
                 S" Hello" X-SIZE .  \ 1
 
-            Every character takes up one cell in this Forth, so it's always 1 unless the string is empty.
+            Every character takes up one cell in Ian's Forth, so it's always 1 unless the string is empty.
 
             See also: XC-SIZE, X-WIDTH
             """
@@ -283,7 +283,7 @@ public static partial class Words {
 
                 'A' XC-WIDTH .  \ 1
 
-            It's always 1 in this Forth, even though some characters, such as Chinese ones, are usually twice as wide.
+            It's always 1 in Ian's Forth, even though some characters, such as Chinese ones, are usually twice as wide.
 
             See also: X-WIDTH, XC-SIZE
             """
@@ -297,7 +297,7 @@ public static partial class Words {
 
                 S" Hello" X-WIDTH .  \ 5
 
-            It's always the number of characters in this Forth, even though some characters, such as Chinese ones, are usually twice as wide.
+            It's always the number of characters in Ian's Forth, even though some characters, such as Chinese ones, are usually twice as wide.
 
             See also: XC-WIDTH, X-SIZE
             """
@@ -311,7 +311,7 @@ public static partial class Words {
 
                 S" Hello" DROP XCHAR+ C@ EMIT  \ e
 
-            Every character takes up one cell in this Forth, so XCHAR+ does the same thing as CHAR+.
+            Every character takes up one cell in Ian's Forth, so XCHAR+ does the same thing as CHAR+.
             In some other Forths characters can be different sizes, and only XCHAR+ handles that.
 
             See also: XCHAR-, CHAR+, XC@+
@@ -326,7 +326,7 @@ public static partial class Words {
 
                 S" Hello" DROP 4 + XCHAR- C@ EMIT  \ l
 
-            Every character takes up one cell in this Forth, so XCHAR- does the same thing as 1-.
+            Every character takes up one cell in Ian's Forth, so XCHAR- does the same thing as 1-.
 
             See also: XCHAR+, X\STRING-
             """
@@ -368,7 +368,7 @@ public static partial class Words {
 
                 S" hello" -TRAILING-GARBAGE TYPE  \ hello
 
-            Every character takes up one cell in this Forth, so there can't be only part of one, and the string never changes.
+            Every character takes up one cell in Ian's Forth, so there can't be only part of one, and the string never changes.
 
             See also: X\STRING-, -TRAILING
             """
@@ -466,7 +466,7 @@ public static partial class Words {
                 : .CENTS ( n -- )  0 <# 'c' XHOLD #S #> TYPE ;
                 42 .CENTS  \ 42c
 
-            It does the same thing as HOLD in this Forth.
+            It does the same thing as HOLD in Ian's Forth.
             In some other Forths, only XHOLD works with characters outside the basic English ones.
 
             See also: HOLD, <#

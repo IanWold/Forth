@@ -1136,7 +1136,7 @@ public static partial class Words {
                 49 SQUARE? .  \ -1
                 50 SQUARE? .  \ 0
 
-            This Forth doesn't need it, but most others do.
+            Ian's Forth doesn't need it, but most other Forths do.
             It can only be used inside a loop.
 
             See also: EXIT, LEAVE, DO
@@ -1702,7 +1702,7 @@ public static partial class Words {
             Stops what's running and goes back to the prompt, without clearing the stack or printing anything.
             If the program was run from a file, the program stops.
 
-            It doesn't leave Forth, which is what BYE does.
+            It doesn't leave Ian's Forth, which is what BYE does.
 
             See also: ABORT, BYE
             """

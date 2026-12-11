@@ -18,9 +18,9 @@ switch (args) {
     case ["--help", ..]:
         output.WriteLine("""
             Usage:
-              forth                Start a prompt
-              forth FILE...        Run programs
-              forth --help WORD    Explain a word
+              ians-forth                Start a prompt
+              ians-forth FILE...        Run programs
+              ians-forth --help WORD    Explain a word
             """
         );
         return 0;

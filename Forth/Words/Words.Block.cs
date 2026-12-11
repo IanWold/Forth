@@ -6,7 +6,7 @@ public static partial class Words {
         ["BLK", """
             ( -- addr )
 
-            Leaves the address of a cell that says which block Forth is reading code from.
+            Leaves the address of a cell that says which block Ian's Forth is reading code from.
             It contains 0 if the code isn't coming from a block.
 
                 BLK @ .  \ 0
@@ -34,7 +34,7 @@ public static partial class Words {
             Reads block u, and leaves the address where it's stored in memory.
 
             A block is 1024 characters, and blocks are an older way to store programs and data than files.
-            They're kept in a file called blocks.blk in the folder where Forth was started, and the first one is block 1.
+            They're kept in a file called blocks.blk in the folder where Ian's Forth was started, and the first one is block 1.
             A block that hasn't been used yet is blank.
 
             This stores a program in a block, and then runs it:
@@ -93,7 +93,7 @@ public static partial class Words {
 
                 10 BLOCK 1024 BLANK UPDATE SAVE-BUFFERS
 
-            Blocks aren't saved when you leave Forth, so use SAVE-BUFFERS or FLUSH first.
+            Blocks aren't saved when you leave Ian's Forth, so use SAVE-BUFFERS or FLUSH first.
             It throws exception -34 if a block can't be saved.
 
             See also: FLUSH, UPDATE, EMPTY-BUFFERS
@@ -108,7 +108,7 @@ public static partial class Words {
 
                 10 BLOCK 1024 BLANK UPDATE FLUSH
 
-            Blocks aren't saved when you leave Forth, so use SAVE-BUFFERS or FLUSH first.
+            Blocks aren't saved when you leave Ian's Forth, so use SAVE-BUFFERS or FLUSH first.
             It throws exception -34 if a block can't be saved.
 
             See also: SAVE-BUFFERS, UPDATE, EMPTY-BUFFERS

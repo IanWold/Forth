@@ -140,7 +140,7 @@ public static partial class Words {
 
                 EMIT? .  \ -1
 
-            It's always true in this Forth.
+            It's always true in Ian's Forth.
 
             See also: EMIT, KEY?
             """
