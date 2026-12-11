@@ -1,5 +1,7 @@
 global using Instruction = System.Func<Forth.State, Forth.Result>;
 
+using System.Diagnostics;
+
 namespace Forth;
 
 public record Word(Instruction Action, bool Immediate = false) {
@@ -20,6 +22,26 @@ public record Word(Instruction Action, bool Immediate = false) {
         Error error => error.Within(Name),
         var result => result,
     };
+}
+
+public enum Jump {
+    Always,
+    Unless,
+    Of,
+    QuestionDo,
+    Loop,
+    PlusLoop,
+    Leave,
+}
+
+public sealed record Branch : Word {
+    public Branch(Jump kind, string name) : base(_ => throw new UnreachableException()) {
+        Kind = kind;
+        Name = name;
+    }
+
+    public Jump Kind { get; }
+    public int Target { get; set; }
 }
 
 public abstract record Data(long Address, Instruction Action) : Word(Action);

@@ -1,6 +1,6 @@
 namespace Forth;
 
-public readonly union Result(Ok, Error, Branch, Bye) {
+public readonly union Result(Ok, Error, Bye) {
     public static Result Ok => Forth.Ok.Instance;
     public static Result Bye => Forth.Bye.Instance;
 }
@@ -19,10 +19,6 @@ public record Error(long Code, string Message) {
     public Error Within(ReadOnlySpan<char> context) => Located || context.IsEmpty || Trace > TraceLimit
         ? this
         : this with { Message = Trace == TraceLimit ? $"... {Message}" : $"{context}: {Message}", Trace = Trace + 1 };
-}
-
-public class Branch {
-    public int Target { get; set; }
 }
 
 public record Bye {

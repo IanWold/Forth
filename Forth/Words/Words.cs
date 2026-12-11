@@ -64,23 +64,124 @@ public static partial class Words {
         }
 
         while ((uint)ip < (uint)code.Length) {
-            var word = code[ip];
-            var result = word.Action(state);
-            ip++;
+            var word = code[ip++];
+            var result = word is Branch branch ? Follow(branch, state, ref ip) : word.Action(state);
 
-            if (ReferenceEquals(result.Value, Ok.Instance)) {
-                continue;
-            }
-
-            if (result is not Branch branch) {
+            if (!ReferenceEquals(result.Value, Ok.Instance)) {
                 state.Depth--;
                 return result is Error error ? error.Within(word.Name) : result;
             }
-
-            ip = branch.Target;
         }
 
         state.Depth--;
+        return Result.Ok;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Result Follow(Branch branch, State state, ref int ip) {
+        var stateStack = state.Stack;
+        var loops = state.Loops;
+
+        switch (branch.Kind) {
+            case Jump.Always:
+                ip = branch.Target;
+                break;
+
+            case Jump.Unless:
+                if (stateStack.Count < 1) {
+                    return Errors.Underflow(1);
+                }
+
+                if (stateStack.Pop() == 0) {
+                    ip = branch.Target;
+                }
+
+                break;
+
+            case Jump.Of:
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var candidate = stateStack.Pop();
+
+                if (stateStack.Peek() != candidate) {
+                    ip = branch.Target;
+                }
+                else {
+                    stateStack.Pop();
+                }
+
+                break;
+
+            case Jump.QuestionDo:
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var index = stateStack.Pop();
+                var limit = stateStack.Pop();
+
+                if (index == limit) {
+                    ip = branch.Target;
+                }
+                else {
+                    loops.Push(index, limit);
+                }
+
+                break;
+
+            case Jump.Loop: {
+                if (loops.Count < 1) {
+                    return Errors.Thrown(Errors.LoopUnavailable);
+                }
+
+                ref var frame = ref loops.Top;
+
+                if (++frame.Index != frame.Limit) {
+                    ip = branch.Target;
+                }
+                else {
+                    loops.Count--;
+                }
+
+                break;
+            }
+
+            case Jump.PlusLoop: {
+                if (stateStack.Count < 1) {
+                    return Errors.Underflow(1);
+                }
+
+                if (loops.Count < 1) {
+                    return Errors.Thrown(Errors.LoopUnavailable);
+                }
+
+                var step = stateStack.Pop();
+                ref var frame = ref loops.Top;
+                var offset = frame.Index - frame.Limit;
+                frame.Index += step;
+
+                if (((offset ^ (offset + step)) & (offset ^ step)) >= 0) {
+                    ip = branch.Target;
+                }
+                else {
+                    loops.Count--;
+                }
+
+                break;
+            }
+
+            case Jump.Leave:
+                if (loops.Count < 1) {
+                    return Errors.Thrown(Errors.LoopUnavailable);
+                }
+
+                loops.Count--;
+                ip = branch.Target;
+                break;
+        }
+
         return Result.Ok;
     }
 
@@ -149,17 +250,49 @@ public static partial class Words {
         return stateStack.Count < 4 ? Errors.Underflow(4) : action(stateStack, stateStack.Pop(), stateStack.Pop(), stateStack.Pop(), stateStack.Pop());
     });
 
-    private static Word Require(Action<Stack<long>, long> action) =>
-        Require((s, a) => { action(s, a); return Result.Ok; });
+    private static Word Require(Action<Stack<long>, long> action) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 1) {
+            return Errors.Underflow(1);
+        }
 
-    private static Word Require(Action<Stack<long>, long, long> action) =>
-        Require((s, a, b) => { action(s, a, b); return Result.Ok; });
+        action(stateStack, stateStack.Pop());
 
-    private static Word Require(Action<Stack<long>, long, long, long> action) =>
-        Require((s, a, b, c) => { action(s, a, b, c); return Result.Ok; });
+        return Result.Ok;
+    });
 
-    private static Word Require(Action<Stack<long>, long, long, long, long> action) =>
-        Require((s, a, b, c, d) => { action(s, a, b, c, d); return Result.Ok; });
+    private static Word Require(Action<Stack<long>, long, long> action) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 2) {
+            return Errors.Underflow(2);
+        }
+
+        action(stateStack, stateStack.Pop(), stateStack.Pop());
+
+        return Result.Ok;
+    });
+
+    private static Word Require(Action<Stack<long>, long, long, long> action) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 3) {
+            return Errors.Underflow(3);
+        }
+
+        action(stateStack, stateStack.Pop(), stateStack.Pop(), stateStack.Pop());
+
+        return Result.Ok;
+    });
+
+    private static Word Require(Action<Stack<long>, long, long, long, long> action) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 4) {
+            return Errors.Underflow(4);
+        }
+
+        action(stateStack, stateStack.Pop(), stateStack.Pop(), stateStack.Pop(), stateStack.Pop());
+
+        return Result.Ok;
+    });
 
     private static Word Require(Action<Stack<long>, long, long, long, long, long, long> action) => new(state => {
         var stateStack = state.Stack;
@@ -213,17 +346,39 @@ public static partial class Words {
     private static Word Take(Func<State, long, Result> action) => new(state =>
         state.Stack.Count < 1 ? Errors.Underflow(1) : action(state, state.Stack.Pop()));
 
-    private static Word Take(Action<State, long> action) =>
-        Take((state, value) => { action(state, value); return Result.Ok; });
+    private static Word Take(Action<State, long> action) => new(state => {
+        if (state.Stack.Count < 1) {
+            return Errors.Underflow(1);
+        }
+
+        action(state, state.Stack.Pop());
+
+        return Result.Ok;
+    });
 
     private static Word TakeFloat(Func<State, double, Result> action) => new(state =>
         state.Floats.Count < 1 ? Errors.FloatsUnderflow(1) : action(state, state.Floats.Pop()));
 
-    private static Word TakeFloat(Action<State, double> action) =>
-        TakeFloat((state, value) => { action(state, value); return Result.Ok; });
+    private static Word TakeFloat(Action<State, double> action) => new(state => {
+        if (state.Floats.Count < 1) {
+            return Errors.FloatsUnderflow(1);
+        }
 
-    private static Word Operator(Func<long, long> op) =>
-        Require((s, a) => s.Push(op(a)));
+        action(state, state.Floats.Pop());
+
+        return Result.Ok;
+    });
+
+    private static Word Operator(Func<long, long> op) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 1) {
+            return Errors.Underflow(1);
+        }
+
+        stateStack.Push(op(stateStack.Pop()));
+
+        return Result.Ok;
+    });
 
     private static Word Operator(Func<long, long, long> op) => new(state => {
         var stateStack = state.Stack;
@@ -238,38 +393,97 @@ public static partial class Words {
         return Result.Ok;
     });
 
-    private static Word Dividing(Func<long, long, long> op) => Require((s, b, a) => {
+    private static Word Dividing(Func<long, long, long> op) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 2) {
+            return Errors.Underflow(2);
+        }
+
+        var b = stateStack.Pop();
+        var a = stateStack.Pop();
+
         if (b == 0) {
             return DivisionByZero();
         }
 
-        s.Push(op(a, b));
+        stateStack.Push(op(a, b));
         return Result.Ok;
     });
 
-    private static Word Shift(Func<long, int, long> shift) => Require((s, n, a) => {
+    private static Word Shift(Func<long, int, long> shift) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 2) {
+            return Errors.Underflow(2);
+        }
+
+        var n = stateStack.Pop();
+        var a = stateStack.Pop();
+
         if (n is < 0 or > 63) {
             return Errors.Argument("Requires a shift from 0 to 63.");
         }
 
-        s.Push(shift(a, (int)n));
+        stateStack.Push(shift(a, (int)n));
         return Result.Ok;
     });
 
-    private static Word Predicate(Func<long, bool> predicate) =>
-        Require((s, a) => s.Push(Flag(predicate(a))));
+    private static Word Predicate(Func<long, bool> predicate) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 1) {
+            return Errors.Underflow(1);
+        }
 
-    private static Word Predicate(Func<long, long, bool> predicate) =>
-        Require((s, b, a) => s.Push(Flag(predicate(a, b))));
+        stateStack.Push(Flag(predicate(stateStack.Pop())));
 
-    private static Word FloatOperator(Func<double, double> op) =>
-        RequireFloats((f, a) => f.Push(op(a)));
+        return Result.Ok;
+    });
 
-    private static Word FloatOperator(Func<double, double, double> op) =>
-        RequireFloats((f, b, a) => f.Push(op(a, b)));
+    private static Word Predicate(Func<long, long, bool> predicate) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 2) {
+            return Errors.Underflow(2);
+        }
 
-    private static Word FloatPredicate(Func<double, bool> predicate) =>
-        TakeFloat((state, a) => state.Stack.Push(Flag(predicate(a))));
+        var b = stateStack.Pop();
+
+        stateStack.Push(Flag(predicate(stateStack.Pop(), b)));
+
+        return Result.Ok;
+    });
+
+    private static Word FloatOperator(Func<double, double> op) => new(state => {
+        var f = state.Floats;
+        if (f.Count < 1) {
+            return Errors.FloatsUnderflow(1);
+        }
+
+        f.Push(op(f.Pop()));
+
+        return Result.Ok;
+    });
+
+    private static Word FloatOperator(Func<double, double, double> op) => new(state => {
+        var f = state.Floats;
+        if (f.Count < 2) {
+            return Errors.FloatsUnderflow(2);
+        }
+
+        var b = f.Pop();
+
+        f.Push(op(f.Pop(), b));
+
+        return Result.Ok;
+    });
+
+    private static Word FloatPredicate(Func<double, bool> predicate) => new(state => {
+        if (state.Floats.Count < 1) {
+            return Errors.FloatsUnderflow(1);
+        }
+
+        state.Stack.Push(Flag(predicate(state.Floats.Pop())));
+
+        return Result.Ok;
+    });
 
     private static Word FloatPredicate(Func<double, double, bool> predicate) => new(state => {
         var f = state.Floats;
@@ -285,8 +499,22 @@ public static partial class Words {
         return Result.Ok;
     });
 
-    private static Word Address(Action<State, long> action) =>
-        Address((state, address) => { action(state, address); return Result.Ok; });
+    private static Word Address(Action<State, long> action) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 1) {
+            return Errors.Underflow(1);
+        }
+
+        var address = stateStack.Pop();
+
+        if (!state.Memory.Contains(address)) {
+            return Errors.Address();
+        }
+
+        action(state, address);
+
+        return Result.Ok;
+    });
 
     private static Word Address(Func<State, long, Result> action) => new(state => {
         var stateStack = state.Stack;
@@ -335,8 +563,19 @@ public static partial class Words {
         return TryPopRegion(state, out var address, out var length) ? action(state, address, length) : Errors.Range();
     });
 
-    private static Word Region(Action<State, long, int> action) =>
-        Region((state, address, length) => { action(state, address, length); return Result.Ok; });
+    private static Word Region(Action<State, long, int> action) => new(state => {
+        if (state.Stack.Count < 2) {
+            return Errors.Underflow(2);
+        }
+
+        if (!TryPopRegion(state, out var address, out var length)) {
+            return Errors.Range();
+        }
+
+        action(state, address, length);
+
+        return Result.Ok;
+    });
 
     private static Word Regions(Func<State, long, int, long, int, Result> action) => new(state => {
         if (state.Stack.Count < 4) {
@@ -349,11 +588,23 @@ public static partial class Words {
         return firstValid && secondValid ? action(state, first, firstLength, second, secondLength) : Errors.Range();
     });
 
-    private static Word Text(Func<State, string, Result> action) =>
-        Region((state, address, length) => action(state, ReadText(state, address, length).ToString()));
+    private static Word Text(Func<State, string, Result> action) => new(state => {
+        if (state.Stack.Count < 2) {
+            return Errors.Underflow(2);
+        }
 
-    private static Word Delimited(Func<State, char, Result> action) => Take((state, delimiter) =>
-        IsCharacter(delimiter) && delimiter <= char.MaxValue ? action(state, (char)delimiter) : Errors.Argument("Requires a valid delimiter."));
+        return TryPopRegion(state, out var address, out var length) ? action(state, ReadText(state, address, length).ToString()) : Errors.Range();
+    });
+
+    private static Word Delimited(Func<State, char, Result> action) => new(state => {
+        if (state.Stack.Count < 1) {
+            return Errors.Underflow(1);
+        }
+
+        var delimiter = state.Stack.Pop();
+
+        return IsCharacter(delimiter) && delimiter <= char.MaxValue ? action(state, (char)delimiter) : Errors.Argument("Requires a valid delimiter.");
+    });
 
     private static Word Immediate(Instruction action) =>
         new(action, Immediate: true);
@@ -364,17 +615,36 @@ public static partial class Words {
     private static Word Compiling(Instruction action) =>
         new(state => state.IsCompiling ? action(state) : new Error(Errors.CompileOnly, "Only valid inside a definition."), Immediate: true) { CompileOnly = true };
 
-    private static Word Compiling(Action<State> action) =>
-        Compiling(state => { action(state); return Result.Ok; });
+    private static Word Compiling(Action<State> action) => new(state => {
+        if (!state.IsCompiling) {
+            return new Error(Errors.CompileOnly, "Only valid inside a definition.");
+        }
 
-    private static Word Resolving(Func<State, Word, Result> action) => Take((state, token) =>
-        state.TryGetWord(token, out var word) ? action(state, word) : Errors.Token());
+        action(state);
+
+        return Result.Ok;
+    }, Immediate: true) { CompileOnly = true };
+
+    private static Word Resolving(Func<State, Word, Result> action) => new(state => {
+        if (state.Stack.Count < 1) {
+            return Errors.Underflow(1);
+        }
+
+        return state.TryGetWord(state.Stack.Pop(), out var word) ? action(state, word) : Errors.Token();
+    });
 
     private static Word Defining(Func<State, string, Result> define) => new(state =>
         ReadName(state, out var name) is Error error ? error : define(state, name));
 
-    private static Word Defining(Action<State, string> define) =>
-        Defining((state, name) => { define(state, name); return Result.Ok; });
+    private static Word Defining(Action<State, string> define) => new(state => {
+        if (ReadName(state, out var name) is Error error) {
+            return error;
+        }
+
+        define(state, name);
+
+        return Result.Ok;
+    });
 
     private static Result Perform(State state, Instruction instruction) {
         if (!state.IsCompiling) {

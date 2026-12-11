@@ -26,7 +26,7 @@ public class Definition(Word word, bool named, List<Word> code, StringBuilder te
     public bool Named { get; } = named;
     public List<Word> Code { get; } = code;
     public Word[] Compiled { get; private set; } = [];
-    public Branch Exit { get; } = new();
+    public Branch Exit { get; } = new(Jump.Always, "EXIT");
     public StringBuilder Text { get; } = text;
     public bool UsesLocals { get; private set; }
     public bool UsesLoops { get; set; }

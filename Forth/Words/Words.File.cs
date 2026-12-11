@@ -548,8 +548,12 @@ public static partial class Words {
         return Result.Ok;
     });
 
-    private static Word WithFile(long failure, Action<State, FileStream> action, int results) => Take((state, id) => {
-        if (state.TryGetFile(id, out var stream)) {
+    private static Word WithFile(long failure, Action<State, FileStream> action, int results) => new(state => {
+        if (state.Stack.Count < 1) {
+            return Errors.Underflow(1);
+        }
+
+        if (state.TryGetFile(state.Stack.Pop(), out var stream)) {
             try {
                 action(state, stream);
                 state.Stack.Push(0);

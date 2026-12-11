@@ -404,7 +404,7 @@ public static partial class Words {
                     return Unclosed(state);
                 }
 
-                var entry = definition.Here + 1;
+                var entry = definition.Here + 2;
 
                 state.Compile(state => {
                     if (state.Latest is not Created created) {
@@ -419,8 +419,10 @@ public static partial class Words {
                         return run(state);
                     };
 
-                    return definition.Exit;
+                    return Result.Ok;
                 });
+
+                state.Compile(definition.Exit);
 
                 definition.ResetLocals();
                 return Result.Ok;
@@ -762,7 +764,7 @@ public static partial class Words {
             See also: ELSE, THEN, CASE, ?DUP, [IF]
             """
         ] =
-            Compiling(state => Forward(state, "IF", branch => JumpUnless(branch, "IF"))),
+            Compiling(state => Forward(state, "IF", new Branch(Jump.Unless, "IF"))),
 
         ["AHEAD", """
             ( -- )
@@ -778,7 +780,7 @@ public static partial class Words {
             See also: THEN, IF, CS-ROLL
             """
         ] =
-            Compiling(state => Forward(state, "AHEAD", branch => _ => branch)),
+            Compiling(state => Forward(state, "AHEAD", new Branch(Jump.Always, "AHEAD"))),
 
         ["ELSE", """
             ( -- )
@@ -800,7 +802,7 @@ public static partial class Words {
                 }
 
                 state.Control.RemoveAt(state.Control.Count - 1);
-                Forward(state, "ELSE", branch => _ => branch);
+                Forward(state, "ELSE", new Branch(Jump.Always, "ELSE"));
 
                 orig.Branch.Target = state.Definition!.Here;
 
@@ -869,7 +871,7 @@ public static partial class Words {
             See also: BEGIN, WHILE, AGAIN
             """
         ] =
-            Backward("UNTIL", branch => JumpUnless(branch, "UNTIL")),
+            Backward("UNTIL", Jump.Unless),
 
         ["AGAIN", """
             ( -- )
@@ -886,7 +888,7 @@ public static partial class Words {
             See also: BEGIN, UNTIL, EXIT, THROW
             """
         ] =
-            Backward("AGAIN", branch => _ => branch),
+            Backward("AGAIN", Jump.Always),
 
         ["WHILE", """
             ( flag -- )
@@ -907,9 +909,9 @@ public static partial class Words {
                     return Errors.Mismatch("WHILE without BEGIN.");
                 }
 
-                var branch = new Branch();
+                var branch = new Branch(Jump.Unless, "WHILE");
 
-                state.Compile(JumpUnless(branch, "WHILE"));
+                state.Compile(branch);
                 state.Control.Insert(state.Control.Count - 1, new Orig("WHILE", branch));
 
                 return Result.Ok;
@@ -935,12 +937,10 @@ public static partial class Words {
 
                 state.Control.RemoveRange(state.Control.Count - 2, 2);
 
-                var start = new Branch
+                state.Compile(new Branch(Jump.Always, "REPEAT")
                 {
                     Target = dest.Target
-                };
-
-                state.Compile(_ => start);
+                });
 
                 orig.Branch.Target = state.Definition!.Here;
 
@@ -997,26 +997,9 @@ public static partial class Words {
             """
         ] =
             Compiling(state => {
-                var skip = new Branch();
+                var skip = new Branch(Jump.QuestionDo, "?DO");
                 state.Definition!.UsesLoops = true;
-                state.Compile(state => {
-                    var stateStack = state.Stack;
-                    if (stateStack.Count < 2) {
-                        return Errors.Underflow(2).Within("?DO");
-                    }
-
-                    var index = stateStack.Pop();
-                    var limit = stateStack.Pop();
-
-                    if (index == limit) {
-                        return skip;
-                    }
-
-                    state.Loops.Push(index, limit);
-
-                    return Result.Ok;
-                });
-
+                state.Compile(skip);
                 state.Control.Add(new DoSys(state.Definition!.Here, [skip]));
             }),
 
@@ -1035,22 +1018,7 @@ public static partial class Words {
             See also: DO, ?DO, +LOOP, I, LEAVE
             """
         ] =
-            Looping("LOOP", body => state => {
-                var loops = state.Loops;
-                if (loops.Count < 1) {
-                    return Errors.Thrown(Errors.LoopUnavailable).Within("LOOP");
-                }
-
-                ref var frame = ref loops.Top;
-
-                if (++frame.Index != frame.Limit) {
-                    return body;
-                }
-
-                loops.Count--;
-
-                return Result.Ok;
-            }),
+            Looping("LOOP", Jump.Loop),
 
         ["+LOOP", """
             ( n -- )
@@ -1072,29 +1040,7 @@ public static partial class Words {
             See also: LOOP, DO, I
             """
         ] =
-            Looping("+LOOP", body => state => {
-                if (state.Stack.Count < 1) {
-                    return Errors.Underflow(1).Within("+LOOP");
-                }
-
-                var loops = state.Loops;
-                if (loops.Count < 1) {
-                    return Errors.Thrown(Errors.LoopUnavailable).Within("+LOOP");
-                }
-
-                var step = state.Stack.Pop();
-                ref var frame = ref loops.Top;
-                var offset = frame.Index - frame.Limit;
-                frame.Index += step;
-
-                if (((offset ^ (offset + step)) & (offset ^ step)) >= 0) {
-                    return body;
-                }
-
-                loops.Count--;
-
-                return Result.Ok;
-            }),
+            Looping("+LOOP", Jump.PlusLoop),
 
         ["LEAVE", """
             ( -- )
@@ -1111,19 +1057,11 @@ public static partial class Words {
         ] =
             InLoop(1, state => {
                 var loop = state.Control.OfType<DoSys>().Last();
-                var exit = new Branch();
+                var exit = new Branch(Jump.Leave, "LEAVE");
 
                 loop.Exits.Add(exit);
 
-                return s => {
-                    if (s.Loops.Count < 1) {
-                        return Errors.Thrown(Errors.LoopUnavailable).Within("LEAVE");
-                    }
-
-                    s.Loops.Count--;
-
-                    return exit;
-                };
+                return exit;
             }),
 
         ["UNLOOP", """
@@ -1142,7 +1080,7 @@ public static partial class Words {
             See also: EXIT, LEAVE, DO
             """
         ] =
-            InLoop(1, _ => state => {
+            InLoop(1, _ => new(state => {
                 if (state.Loops.Count < 1) {
                     return Errors.Thrown(Errors.LoopUnavailable).Within("UNLOOP");
                 }
@@ -1150,7 +1088,7 @@ public static partial class Words {
                 state.Loops.Count--;
 
                 return Result.Ok;
-            }),
+            })),
 
         ["I", """
             ( -- n )
@@ -1166,7 +1104,7 @@ public static partial class Words {
             See also: J, DO, LOOP
             """
         ] =
-            InLoop(1, _ => state => {
+            InLoop(1, _ => new(state => {
                 if (state.Loops.Count < 1) {
                     return Errors.Thrown(Errors.LoopUnavailable).Within("I");
                 }
@@ -1174,7 +1112,7 @@ public static partial class Words {
                 state.Stack.Push(state.Loops.Index(1));
 
                 return Result.Ok;
-            }),
+            })),
 
         ["J", """
             ( -- n )
@@ -1192,7 +1130,7 @@ public static partial class Words {
             See also: I, DO, LOOP
             """
         ] =
-            InLoop(2, _ => state => {
+            InLoop(2, _ => new(state => {
                 if (state.Loops.Count < 2) {
                     return Errors.Thrown(Errors.LoopUnavailable).Within("J");
                 }
@@ -1200,7 +1138,7 @@ public static partial class Words {
                 state.Stack.Push(state.Loops.Index(2));
 
                 return Result.Ok;
-            }),
+            })),
 
         ["CASE", """
             ( -- )
@@ -1254,24 +1192,9 @@ public static partial class Words {
                     return Errors.Mismatch("OF without CASE.");
                 }
 
-                var next = new Branch();
+                var next = new Branch(Jump.Of, "OF");
 
-                state.Compile(state => {
-                    var stateStack = state.Stack;
-                    if (stateStack.Count < 2) {
-                        return Errors.Underflow(2).Within("OF");
-                    }
-
-                    var candidate = stateStack.Pop();
-                    if (stateStack.Peek() != candidate) {
-                        return next;
-                    }
-
-                    stateStack.Pop();
-
-                    return Result.Ok;
-                });
-
+                state.Compile(next);
                 state.Control.Add(new OfSys(next));
 
                 return Result.Ok;
@@ -1302,9 +1225,9 @@ public static partial class Words {
 
                 state.Control.RemoveAt(state.Control.Count - 1);
 
-                var exit = new Branch();
+                var exit = new Branch(Jump.Always, "ENDOF");
 
-                state.Compile(_ => exit);
+                state.Compile(exit);
                 selection.Exits.Add(exit);
 
                 of.Branch.Target = state.Definition!.Here;
@@ -1369,10 +1292,7 @@ public static partial class Words {
             See also: UNLOOP, LEAVE, ;
             """
         ] =
-            Compiling(state => {
-                var exit = state.Definition!.Exit;
-                state.Compile(_ => exit);
-            }),
+            Compiling(state => state.Compile(state.Definition!.Exit)),
 
         ["CS-PICK", """
             ( u -- )
@@ -1739,48 +1659,46 @@ public static partial class Words {
         return Result.Ok;
     }
 
-    private static Result Forward(State state, string opener, Func<Branch, Instruction> jump) {
-        var branch = new Branch();
-
-        state.Compile(jump(branch));
+    private static Result Forward(State state, string opener, Branch branch) {
+        state.Compile(branch);
         state.Control.Add(new Orig(opener, branch));
 
         return Result.Ok;
     }
 
-    private static Word Backward(string closer, Func<Branch, Instruction> jump) => Compiling(state => {
+    private static Word Backward(string closer, Jump jump) => Compiling(state => {
         if (state.Control is not [.., Dest dest]) {
             return Errors.Mismatch($"{closer} without BEGIN.");
         }
 
         state.Control.RemoveAt(state.Control.Count - 1);
-        state.Compile(jump(new Branch { Target = dest.Target }));
+        state.Compile(new Branch(jump, closer) { Target = dest.Target });
 
         return Result.Ok;
     });
 
-    private static Word Looping(string closer, Func<Branch, Instruction> loop) => Compiling(state => {
+    private static Word Looping(string closer, Jump jump) => Compiling(state => {
         if (state.Control is not [.., DoSys block]) {
             return Errors.Mismatch($"{closer} without DO.");
         }
 
         state.Control.RemoveAt(state.Control.Count - 1);
-        state.Compile(loop(new Branch
+        state.Compile(new Branch(jump, closer)
         {
             Target = block.Body
-        }));
+        });
 
         Resolve(block.Exits, state.Definition!.Here);
 
         return Result.Ok;
     });
 
-    private static Word InLoop(int depth, Func<State, Instruction> instruction) => Compiling(state => {
+    private static Word InLoop(int depth, Func<State, Word> compile) => Compiling(state => {
         if (state.Control.Count(entry => entry is DoSys) < depth) {
             return new Error(Errors.LoopUnavailable, depth == 1 ? "Only valid inside DO ... LOOP." : "Only valid inside nested DO ... LOOPs.");
         }
 
-        state.Compile(instruction(state));
+        state.Compile(compile(state));
 
         return Result.Ok;
     });
@@ -1819,15 +1737,6 @@ public static partial class Words {
             return Result.Ok;
         });
     }
-
-    private static Instruction JumpUnless(Branch branch, string name) => state => {
-        var stateStack = state.Stack;
-        if (stateStack.Count < 1) {
-            return Errors.Underflow(1).Within(name);
-        }
-
-        return stateStack.Pop() == 0 ? branch : Result.Ok;
-    };
 
     public static Instruction Local(int index) => state => {
         state.Stack.Push(state.Locals[state.LocalBase + index]);
