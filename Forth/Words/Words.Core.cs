@@ -1942,7 +1942,7 @@ public static partial class Words {
 
                 S" Hello" DROP C@ EMIT  \ H
 
-            A character takes up a whole cell in this Forth, so C@ does the same thing as @.
+            A character takes up a whole cell in Ian's Forth, so C@ does the same thing as @.
             They're different in most other Forths, so use C@ for characters and @ for numbers.
 
             It throws exception -9 if addr is outside your program's memory.
@@ -1961,7 +1961,7 @@ public static partial class Words {
                 CHAR J PAD C!
                 PAD 5 TYPE  \ Jello
 
-            A character takes up a whole cell in this Forth, so C! does the same thing as !.
+            A character takes up a whole cell in Ian's Forth, so C! does the same thing as !.
             They're different in most other Forths, so use C! for characters and ! for numbers.
 
             It throws exception -9 if addr is outside your program's memory.
@@ -2101,7 +2101,7 @@ public static partial class Words {
                 CREATE WORDS-START 'H' C, 'i' C,
                 WORDS-START 2 TYPE  \ Hi
 
-            A character takes up a whole cell in this Forth, so C, does the same thing as , does.
+            A character takes up a whole cell in Ian's Forth, so C, does the same thing as , does.
             They're different in most other Forths, so use C, for characters and , for numbers.
 
             See also: ,, C!, ALLOT
@@ -2118,7 +2118,7 @@ public static partial class Words {
                 95 SCORES 3 CELLS + !
                 SCORES 3 CELLS + @ .  \ 95
 
-            Each address in this Forth holds a whole cell, so CELLS doesn't change the number.
+            Each address in Ian's Forth holds a whole cell, so CELLS doesn't change the number.
             In most other Forths each address holds a byte, so use CELLS to make programs work in both.
 
             See also: CELL+, CHARS, ALLOT
@@ -2134,7 +2134,7 @@ public static partial class Words {
                 CREATE PAIR 10 , 20 ,
                 PAIR CELL+ @ .  \ 20
 
-            Each address in this Forth holds a whole cell, so CELL+ does the same thing as 1+.
+            Each address in Ian's Forth holds a whole cell, so CELL+ does the same thing as 1+.
             In most other Forths each address holds a byte, so use CELL+ to make programs work in both.
 
             See also: CELLS, CHAR+, 1+
@@ -2149,7 +2149,7 @@ public static partial class Words {
 
                 CREATE NAME 40 CHARS ALLOT
 
-            A character takes up one address in this Forth, so CHARS doesn't change the number.
+            A character takes up one address in Ian's Forth, so CHARS doesn't change the number.
 
             See also: CHAR+, CELLS
             """
@@ -2163,7 +2163,7 @@ public static partial class Words {
 
                 S" Hello" DROP CHAR+ C@ EMIT  \ e
 
-            A character takes up one address in this Forth, so CHAR+ does the same thing as 1+.
+            A character takes up one address in Ian's Forth, so CHAR+ does the same thing as 1+.
 
             See also: CHARS, CELL+, XCHAR+
             """
@@ -2175,7 +2175,7 @@ public static partial class Words {
 
             Moves the next free address in memory forward to one where a number can be stored.
 
-            A number can be stored at any address in this Forth, so ALIGN does nothing.
+            A number can be stored at any address in Ian's Forth, so ALIGN does nothing.
             Some other Forths need it between a word that stores characters, such as C, and one that stores numbers.
 
             See also: ALIGNED, HERE, C,
@@ -2188,7 +2188,7 @@ public static partial class Words {
 
             Leaves the first address, starting from addr1, where a number can be stored.
 
-            A number can be stored at any address in this Forth, so ALIGNED doesn't change the address.
+            A number can be stored at any address in Ian's Forth, so ALIGNED doesn't change the address.
 
             See also: ALIGN, CELLS
             """

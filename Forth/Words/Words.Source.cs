@@ -6,11 +6,11 @@ public static partial class Words {
         ["SOURCE", """
             ( -- addr u )
 
-            Leaves the line of text that Forth is reading, as a string.
+            Leaves the line of text that Ian's Forth is reading, as a string.
 
                 SOURCE TYPE  \ SOURCE TYPE
 
-            With >IN, which says how far along the line Forth has read, you can look at the text that's coming up.
+            With >IN, which says how far along the line Ian's Forth has read, you can look at the text that's coming up.
 
             See also: >IN, SOURCE-ID, PARSE
             """
@@ -23,8 +23,8 @@ public static partial class Words {
         [">IN", """
             ( -- addr )
 
-            Leaves the address of a cell that says how far along the line Forth has read.
-            It's a number of characters from the start of the line, and changing it moves Forth to another part of the line.
+            Leaves the address of a cell that says how far along the line Ian's Forth has read.
+            It's a number of characters from the start of the line, and changing it moves Ian's Forth to another part of the line.
 
             This skips the rest of the line by moving to the end of it:
 
@@ -39,7 +39,7 @@ public static partial class Words {
         ["SOURCE-ID", """
             ( -- n )
 
-            Leaves a number that says where the text that Forth is reading comes from:
+            Leaves a number that says where the text that Ian's Forth is reading comes from:
 
             - 0 is the prompt, or a block
             - -1 is a string that's being run by EVALUATE
@@ -90,7 +90,7 @@ public static partial class Words {
         ["SAVE-INPUT", """
             ( -- x1 ... xn n )
 
-            Leaves numbers that say which part of the program Forth is reading, so that RESTORE-INPUT can go back there.
+            Leaves numbers that say which part of the program Ian's Forth is reading, so that RESTORE-INPUT can go back there.
             The number on top says how many others there are.
 
                 SAVE-INPUT DEPTH .  \ 4

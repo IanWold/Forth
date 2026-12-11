@@ -16,7 +16,7 @@ public partial class PromptTests {
         var path = Path.Combine(Folder, file);
         var typed = await File.ReadAllTextAsync(path, cancellation);
 
-        using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Forth")) {
+        using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth")) {
             WorkingDirectory = Folder,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,

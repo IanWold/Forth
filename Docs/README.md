@@ -28,10 +28,10 @@ The [install page](install.md) covers specific versions, other folders and unins
 
 ## Run
 
-Run `forth` to start a prompt, and type `bye` to leave it. To run a program instead, give it the file:
+Run `ians-forth` to start a prompt, and type `bye` to leave it. To run a program instead, give it the file:
 
 ```sh
-forth program.fth
+ians-forth program.fth
 ```
 
-To find out what a word does, use `HELP DUP` at the prompt, or `forth --help dup` on the command line.
+To find out what a word does, use `HELP DUP` at the prompt, or `ians-forth --help dup` on the command line.

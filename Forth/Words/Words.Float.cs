@@ -1076,7 +1076,7 @@ public static partial class Words {
                 9.5e PRICE DF!
                 PRICE DF@ F.  \ 9.5
 
-            Floating-point numbers are always 64 bits in this Forth, so DF@ does the same thing as F@.
+            Floating-point numbers are always 64 bits in Ian's Forth, so DF@ does the same thing as F@.
 
             See also: DF!, F@, SF@
             """
@@ -1092,7 +1092,7 @@ public static partial class Words {
                 9.5e PRICE DF!
                 PRICE DF@ F.  \ 9.5
 
-            Floating-point numbers are always 64 bits in this Forth, so DF! does the same thing as F!.
+            Floating-point numbers are always 64 bits in Ian's Forth, so DF! does the same thing as F!.
 
             See also: DF@, F!, SF!
             """
@@ -1125,7 +1125,7 @@ public static partial class Words {
                 9.95e PRICE SF!
                 PRICE SF@ F.  \ 9.94999980926514
 
-            It still takes up a whole cell, so it doesn't save any memory in this Forth.
+            It still takes up a whole cell, so it doesn't save any memory in Ian's Forth.
 
             See also: SF@, F!, DF!
             """
@@ -1141,7 +1141,7 @@ public static partial class Words {
                 9.5e PRICES 3 FLOATS + F!
                 PRICES 3 FLOATS + F@ F.  \ 9.5
 
-            A floating-point number takes up one address in this Forth, so FLOATS doesn't change the number.
+            A floating-point number takes up one address in Ian's Forth, so FLOATS doesn't change the number.
             Most other Forths are different, so use FLOATS to make programs work in both.
 
             See also: FLOAT+, CELLS
@@ -1158,7 +1158,7 @@ public static partial class Words {
                 9.5e PRICES FLOAT+ F!
                 PRICES FLOAT+ F@ F.  \ 9.5
 
-            A floating-point number takes up one address in this Forth, so FLOAT+ does the same thing as 1+.
+            A floating-point number takes up one address in Ian's Forth, so FLOAT+ does the same thing as 1+.
 
             See also: FLOATS, CELL+
             """
@@ -1172,7 +1172,7 @@ public static partial class Words {
 
                 CREATE PRICES 10 DFLOATS ALLOT
 
-            A floating-point number takes up one address in this Forth, so DFLOATS doesn't change the number.
+            A floating-point number takes up one address in Ian's Forth, so DFLOATS doesn't change the number.
 
             See also: DFLOAT+, FLOATS, DF!
             """
@@ -1188,7 +1188,7 @@ public static partial class Words {
                 9.5e PRICES DFLOAT+ DF!
                 PRICES DFLOAT+ DF@ F.  \ 9.5
 
-            A floating-point number takes up one address in this Forth, so DFLOAT+ does the same thing as 1+.
+            A floating-point number takes up one address in Ian's Forth, so DFLOAT+ does the same thing as 1+.
 
             See also: DFLOATS, FLOAT+
             """
@@ -1202,7 +1202,7 @@ public static partial class Words {
 
                 CREATE PRICES 10 SFLOATS ALLOT
 
-            A floating-point number takes up one address in this Forth, so SFLOATS doesn't change the number.
+            A floating-point number takes up one address in Ian's Forth, so SFLOATS doesn't change the number.
 
             See also: SFLOAT+, FLOATS, SF!
             """
@@ -1218,7 +1218,7 @@ public static partial class Words {
                 9.5e PRICES SFLOAT+ SF!
                 PRICES SFLOAT+ SF@ F.  \ 9.5
 
-            A floating-point number takes up one address in this Forth, so SFLOAT+ does the same thing as 1+.
+            A floating-point number takes up one address in Ian's Forth, so SFLOAT+ does the same thing as 1+.
 
             See also: SFLOATS, FLOAT+
             """
@@ -1230,7 +1230,7 @@ public static partial class Words {
 
             Moves the next free address in memory forward to one where a floating-point number can be stored.
 
-            A floating-point number can be stored at any address in this Forth, so FALIGN does nothing.
+            A floating-point number can be stored at any address in Ian's Forth, so FALIGN does nothing.
 
             See also: FALIGNED, ALIGN
             """
@@ -1242,7 +1242,7 @@ public static partial class Words {
 
             Leaves the first address, starting from addr1, where a floating-point number can be stored.
 
-            A floating-point number can be stored at any address in this Forth, so FALIGNED doesn't change the address.
+            A floating-point number can be stored at any address in Ian's Forth, so FALIGNED doesn't change the address.
 
             See also: FALIGN, ALIGNED
             """
@@ -1254,7 +1254,7 @@ public static partial class Words {
 
             Moves the next free address in memory forward to one where a 64-bit floating-point number can be stored.
 
-            A floating-point number can be stored at any address in this Forth, so DFALIGN does nothing.
+            A floating-point number can be stored at any address in Ian's Forth, so DFALIGN does nothing.
 
             See also: DFALIGNED, FALIGN
             """
@@ -1266,7 +1266,7 @@ public static partial class Words {
 
             Leaves the first address, starting from addr1, where a 64-bit floating-point number can be stored.
 
-            A floating-point number can be stored at any address in this Forth, so DFALIGNED doesn't change the address.
+            A floating-point number can be stored at any address in Ian's Forth, so DFALIGNED doesn't change the address.
 
             See also: DFALIGN, FALIGNED
             """
@@ -1278,7 +1278,7 @@ public static partial class Words {
 
             Moves the next free address in memory forward to one where a 32-bit floating-point number can be stored.
 
-            A floating-point number can be stored at any address in this Forth, so SFALIGN does nothing.
+            A floating-point number can be stored at any address in Ian's Forth, so SFALIGN does nothing.
 
             See also: SFALIGNED, FALIGN
             """
@@ -1290,7 +1290,7 @@ public static partial class Words {
 
             Leaves the first address, starting from addr1, where a 32-bit floating-point number can be stored.
 
-            A floating-point number can be stored at any address in this Forth, so SFALIGNED doesn't change the address.
+            A floating-point number can be stored at any address in Ian's Forth, so SFALIGNED doesn't change the address.
 
             See also: SFALIGN, FALIGNED
             """
