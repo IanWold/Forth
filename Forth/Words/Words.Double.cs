@@ -504,17 +504,65 @@ public static partial class Words {
     private static Int128 Signed(long low, long high) =>
         (Int128)DoubleCell(low, high);
 
-    private static Word DoubleOperator(Func<Int128, Int128> op) =>
-        Require((s, high, low) => PushDoubleCell(s, op(Signed(low, high))));
+    private static Word DoubleOperator(Func<Int128, Int128> op) => new(state => {
+        var s = state.Stack;
+        if (s.Count < 2) {
+            return Errors.Underflow(2);
+        }
 
-    private static Word DoubleOperator(Func<Int128, Int128, Int128> op) =>
-        Require((s, high2, low2, high1, low1) => PushDoubleCell(s, op(Signed(low1, high1), Signed(low2, high2))));
+        var high = s.Pop();
+        var low = s.Pop();
 
-    private static Word DoublePredicate(Func<Int128, bool> predicate) =>
-        Require((s, high, low) => s.Push(Flag(predicate(Signed(low, high)))));
+        PushDoubleCell(s, op(Signed(low, high)));
 
-    private static Word DoublePredicate(Func<Int128, Int128, bool> predicate) =>
-        Require((s, high2, low2, high1, low1) => s.Push(Flag(predicate(Signed(low1, high1), Signed(low2, high2)))));
+        return Result.Ok;
+    });
+
+    private static Word DoubleOperator(Func<Int128, Int128, Int128> op) => new(state => {
+        var s = state.Stack;
+        if (s.Count < 4) {
+            return Errors.Underflow(4);
+        }
+
+        var high2 = s.Pop();
+        var low2 = s.Pop();
+        var high1 = s.Pop();
+        var low1 = s.Pop();
+
+        PushDoubleCell(s, op(Signed(low1, high1), Signed(low2, high2)));
+
+        return Result.Ok;
+    });
+
+    private static Word DoublePredicate(Func<Int128, bool> predicate) => new(state => {
+        var s = state.Stack;
+        if (s.Count < 2) {
+            return Errors.Underflow(2);
+        }
+
+        var high = s.Pop();
+        var low = s.Pop();
+
+        s.Push(Flag(predicate(Signed(low, high))));
+
+        return Result.Ok;
+    });
+
+    private static Word DoublePredicate(Func<Int128, Int128, bool> predicate) => new(state => {
+        var s = state.Stack;
+        if (s.Count < 4) {
+            return Errors.Underflow(4);
+        }
+
+        var high2 = s.Pop();
+        var low2 = s.Pop();
+        var high1 = s.Pop();
+        var low1 = s.Pop();
+
+        s.Push(Flag(predicate(Signed(low1, high1), Signed(low2, high2))));
+
+        return Result.Ok;
+    });
 
     private static Result Divide(Stack<long> s, Int128 dividend, long divisor, bool floored) {
         if (divisor == 0) {

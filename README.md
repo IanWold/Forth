@@ -4,7 +4,7 @@
 
 <a href="https://github.com/IanWold/Forth/releases"><img src="https://img.shields.io/github/v/release/ianwold/forth?include_prereleases&style=for-the-badge" /></a>
 
-A fully **standards-compliant**, and **self-documenting** [Forth](https://en.wikipedia.org/wiki/Forth_(programming_language))
+A fully **standards-compliant** and **self-documenting** [Forth](https://en.wikipedia.org/wiki/Forth_(programming_language))
 
 [Documentation](Docs/README.md) • [Reference](https://ian.wold.guru/Forth/words.html) • [Download](https://github.com/IanWold/Forth/releases)
 

@@ -1390,7 +1390,18 @@ public static partial class Words {
             }),
     };
 
-    private static Word FloatStore(Func<double, long> encode) => Address((state, address) => {
+    private static Word FloatStore(Func<double, long> encode) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 1) {
+            return Errors.Underflow(1);
+        }
+
+        var address = stateStack.Pop();
+
+        if (!state.Memory.Contains(address)) {
+            return Errors.Address();
+        }
+
         if (state.Floats.Count < 1) {
             return Errors.FloatsUnderflow(1);
         }
