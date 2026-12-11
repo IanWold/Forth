@@ -1,0 +1,37 @@
+Ian's Forth is an interpreter for the Forth Programming Language, compliant with the [2012 Forth Standard](https://forth-standard.org/standard/index) and verified directly against the [standard's test suite](https://github.com/Forth-Standard/forth-standard-test-suite). It has full support for local variables, exceptions, files, blocks, Unicode text, 64-bit integers, and uses a separate stack for floating-point numbers
+
+```forth
+: SQUARE ( n -- n*n )  DUP * ;
+7 SQUARE .
+
+: COUNTDOWN ( n -- )
+  BEGIN DUP . 1- DUP 0= UNTIL
+  DROP ." Liftoff!" ;
+5 COUNTDOWN
+```
+
+## Install
+
+On Linux or macOS:
+
+```sh
+curl -fsSL https://github.com/IanWold/Forth/releases/latest/download/install.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+irm https://github.com/IanWold/Forth/releases/latest/download/install.ps1 | iex
+```
+
+The [install page](install.md) covers specific versions, other folders and uninstalling.
+
+## Run
+
+Run `forth` to start a prompt, and type `bye` to leave it. To run a program instead, give it the file:
+
+```sh
+forth program.fth
+```
+
+To find out what a word does, use `HELP DUP` at the prompt, or `forth --help dup` on the command line.
