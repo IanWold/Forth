@@ -1,0 +1,186 @@
+#:package Metalsharp@1.1.0
+#:package Metalsharp.LiquidTemplates@1.1.0
+#:project ./Forth/Forth.csproj
+#:property PublishAot=false
+
+using System.Net;
+using System.Text;
+using Forth;
+using Metalsharp;
+using Metalsharp.LiquidTemplates;
+
+Directory.SetCurrentDirectory((string)AppContext.GetData("EntryPointFileDirectoryPath")!);
+
+new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutput")
+    .AddInput("Docs", "./")
+    .Use(project => {
+        foreach (var file in project.InputFiles) {
+            file.Name = file.Name switch {
+                "README" => "index",
+                var name => name.ToLowerInvariant()
+            };
+            file.Contents = Encoding.UTF8.GetBytes(file.Text.Replace(".md", ".html"));
+        }
+    })
+    .Use(project => {
+        var sections = Words.Sets().Select(set => {
+            var page = $"words-{set.Heading.ToLowerInvariant().Replace(' ', '-')}";
+            var aliases = Words.Aliases
+                .Where(alias => set.Words.Any(word => word.Name == alias.Name))
+                .Select(alias => Words.Dictionary[alias.Alias]);
+
+            return new Section(set.Heading, page, [
+                .. set.Words.Concat(aliases).Select(word => new Entry(
+                    word.Name,
+                    word.Help.ReplaceLineEndings("\n"),
+                    $"{page}.html#{Uri.EscapeDataString(word.Name)}"
+                )),
+            ]);
+        }).ToArray();
+
+        var links = sections
+            .SelectMany(section => section.Entries)
+            .ToDictionary(entry => entry.Name, entry => entry.Link);
+
+        project.AddOutput(new MetalsharpFile("", "./words.html", new() {
+            ["template"] = "words",
+            ["sections"] = sections,
+        }));
+
+        foreach (var section in sections) {
+            var entryHtmls = section.Entries.Select(entry => {
+                var name = WebUtility.HtmlEncode(entry.Name);
+                var blocks = entry.Help[(entry.Name.Length + 1)..].Split("\n\n");
+                var blockHtmls = blocks.Skip(1).Select(block => {
+                    var lines = block.Split('\n');
+
+                    if (block.StartsWith("    ")) {
+                        return $"<pre><code>{string.Join('\n', lines.Select(line => line[4..]))}</code></pre>";
+                    }
+
+                    if (block.StartsWith("- ")) {
+                        return $"<ul>{string.Concat(lines.Select(line => $"<li>{WebUtility.HtmlEncode(line[2..])}</li>"))}</ul>";
+                    }
+
+                    if (block.StartsWith("See also")) {
+                        return $"<p>See also: {string.Join(", ", block[10..].Split(", ").Select(name => $"<a href=\"{links[name]}\"><code>{WebUtility.HtmlEncode(name)}</code></a>"))}</p>";
+                    }
+
+                    return $"<p>{WebUtility.HtmlEncode(block)}</p>";
+                });
+
+                return $"""
+                    <hr>
+                    <article id="{name}">
+                    <h3><code>{name}</code></h3>
+                    <p><samp>{WebUtility.HtmlEncode(blocks[0])}</samp></p>
+                    {string.Join('\n', blockHtmls)}
+                    </article>
+                    """;
+            });
+
+            project.AddOutput(new MetalsharpFile(
+                $"""
+                <h2>{section.Heading}</h2>
+                {string.Join('\n', entryHtmls)}
+                """
+                ,
+                $"./{section.Page}.html",
+                new() {
+                    ["parent"] = "Words",
+                }
+            ));
+        }
+    })
+    .UseMarkdown()
+    .Use(project => {
+        foreach (var file in project.OutputFiles) {
+            file.Metadata["page"] = file.Name;
+        }
+    })
+    .AddInput(new MetalsharpFile(
+        filePath: "templates/layout.liquid",
+        text: """
+            <!doctype html>
+            <html lang="en">
+            <head>
+                <meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <title>Forth</title>
+                <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300italic,700,700italic&amp;display=swap">
+                <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/normalize.css@8.0.1/normalize.min.css">
+                <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/milligram@1.4.1/dist/milligram.min.css">
+                <style>
+                    html { scroll-padding-top: 7rem; }
+                    header { position: sticky; top: 0; z-index: 1; margin-bottom: 3rem; border-bottom: 0.1rem solid whitesmoke; background: white; }
+                    nav { display: flex; justify-content: space-between;
+                        ul, li { margin: 0; }
+                        ul { display: flex; gap: 3rem; list-style: none; }
+                        a { display: block; color: #606c76; line-height: 5rem; }
+                        a:hover, a[aria-current] { color: #9b4dca; }
+                    }
+                </style>
+            </head>
+            <body>
+
+            <header>
+                <nav class="container">
+                    <a href="index.html"><strong>Forth</strong></a>
+                    <ul>
+                        <li><a {% if page == "install" %}aria-current="page" {% endif %}href="install.html">Install</a></li>
+                        <li><a {% if page contains "words" %}aria-current="page" {% endif %}href="words.html">Words</a></li>
+                        <li><a href="https://github.com/IanWold/Forth">GitHub</a></li>
+                    </ul>
+                </nav>
+            </header>
+            <main class="container">{{ content }}</main>
+            </body>
+            </html>
+            """
+    ))
+    .AddInput(new MetalsharpFile(
+        filePath: "templates/words.liquid",
+        text: """
+            <input type="search" aria-label="Filter words" placeholder="Filter words, like DUP or &gt;R" autocomplete="off" autocapitalize="none" spellcheck="false">
+            <p class="empty" role="status" hidden>No words match.</p>
+
+            {% for section in sections %}
+            <section>
+                <h2>{{ section.Heading }}</h2>
+                <p>
+                {% for entry in section.Entries %}
+                    <a href="{{ entry.Link | escape }}"><code>{{ entry.Name | escape }}</code></a>
+                {% endfor %}
+                </p>
+            </section>
+            {% endfor %}
+
+            <script>
+                const filter = document.querySelector("input");
+                const empty = document.querySelector(".empty");
+                const sections = [...document.querySelectorAll("section")];
+
+                filter.addEventListener("input", () => {
+                    const query = filter.value.trim().toUpperCase();
+
+                    for (const section of sections) {
+                        const words = [...section.querySelectorAll("a")];
+
+                        for (const word of words) {
+                            word.hidden = !word.textContent.includes(query);
+                        }
+
+                        section.hidden = words.every(word => word.hidden);
+                    }
+
+                    empty.hidden = sections.some(section => !section.hidden);
+                });
+            </script>
+            """
+    ))
+    .UseLiquidTemplates("templates", loadFromFilesystem: false)
+    .Build();
+
+record Section(string Heading, string Page, Entry[] Entries);
+
+record Entry(string Name, string Help, string Link);
