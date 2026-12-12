@@ -112,12 +112,17 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/milligram@1.4.1/dist/milligram.min.css">
                 <style>
                     html { scroll-padding-top: 7rem; }
+                    body { display: flex; flex-direction: column; min-height: 100dvh; }
+                    main { flex-grow: 1; }
                     header { position: sticky; top: 0; z-index: 1; margin-bottom: 3rem; border-bottom: 0.1rem solid whitesmoke; background: white; }
                     nav { display: flex; justify-content: space-between;
                         ul, li { margin: 0; }
                         ul { display: flex; gap: 3rem; list-style: none; }
                         a { display: block; color: #606c76; line-height: 5rem; }
                         a:hover, a[aria-current] { color: #9b4dca; }
+                    }
+                    footer { border-top: 0.1rem solid whitesmoke;
+                        p { margin: 0; color: #606c76; line-height: 5rem; }
                     }
                 </style>
             </head>
@@ -135,6 +140,11 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 </nav>
             </header>
             <main class="container">{{ content }}</main>
+            <footer>
+                <div class="container">
+                    <p>Ian's Forth is released under the <a href="https://github.com/IanWold/Forth/blob/main/LICENSE">MIT License</a>.</p>
+                </div>
+            </footer>
             </body>
             </html>
             """
