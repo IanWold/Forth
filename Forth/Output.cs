@@ -1,9 +1,16 @@
 namespace Forth;
 
 public class Output(TextWriter writer) {
-    private bool atLineStart = true;
+    private Position position = Position.LineStart;
+
+    private enum Position {
+        Marked,
+        LineStart,
+        MidLine,
+    }
 
     public bool IsConsole => writer == Console.Out && !Console.IsOutputRedirected;
+    public bool IsMarked => position == Position.Marked;
 
     public void Write(ReadOnlySpan<char> text) {
         if (text.IsEmpty) {
@@ -11,12 +18,12 @@ public class Output(TextWriter writer) {
         }
 
         writer.Write(text);
-        atLineStart = text[^1] == '\n';
+        position = text[^1] == '\n' ? Position.LineStart : Position.MidLine;
     }
 
     public void WriteLine(string text = "") {
         writer.WriteLine(text);
-        atLineStart = true;
+        position = Position.LineStart;
     }
 
     public void WriteWrapped(string text) {
@@ -41,7 +48,7 @@ public class Output(TextWriter writer) {
 
     public void WriteSpaces(long count) {
         Span<char> spaces = stackalloc char[64];
-        
+
         spaces.Fill(' ');
 
         for (; count > 0; count -= spaces.Length) {
@@ -52,8 +59,11 @@ public class Output(TextWriter writer) {
     public void Flush() =>
         writer.Flush();
 
+    public void Mark() =>
+        position = Position.Marked;
+
     public void EndLine() {
-        if (!atLineStart) {
+        if (position != Position.LineStart) {
             WriteLine();
         }
     }
@@ -67,7 +77,7 @@ public class Output(TextWriter writer) {
             }
         }
 
-        atLineStart = column == 0;
+        position = column == 0 ? Position.LineStart : Position.MidLine;
     }
 
     public void Clear() {
@@ -75,6 +85,6 @@ public class Output(TextWriter writer) {
             Console.Clear();
         }
 
-        atLineStart = true;
+        position = Position.LineStart;
     }
 }

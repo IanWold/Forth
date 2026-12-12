@@ -50,7 +50,7 @@ To start a REPL session:
 ians-forth
 ```
 
-To exit the REPL session, `bye` or `CTRL+C` exit the program.
+After each line it prints `ok` and what's on the stack, Tab completes the names of words, and the arrow keys bring back earlier lines. `CTRL+C` stops a word that's running. To exit the REPL session, type `bye` or press `CTRL+D`.
 
 Alternatively if you have Forth files, you can run one or more:
 

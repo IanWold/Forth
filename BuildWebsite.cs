@@ -122,7 +122,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                         a:hover, a[aria-current] { color: #9b4dca; }
                     }
                     footer { border-top: 0.1rem solid whitesmoke;
-                        p { margin: 0; color: #606c76; line-height: 5rem; }
+                        p { margin: 0; color: #606c76; line-height: 6rem; }
                     }
                 </style>
             </head>

@@ -43,6 +43,8 @@ public static partial class Words {
                     return Errors.Radix();
                 }
 
+                state.Output.EndLine();
+
                 for (var row = 0; row < length; row += 4) {
                     var line = new StringBuilder($"{Number.Format(address + row, radix)}:");
                     var count = Math.Min(4, length - row);
@@ -281,6 +283,7 @@ public static partial class Words {
             """
         ] =
             new(state => Find(state, word => {
+                state.Output.EndLine();
                 state.Output.WriteWrapped(word.Help);
                 return Result.Ok;
             })),
@@ -299,6 +302,7 @@ public static partial class Words {
             """
         ] =
             new(state => Find(state, word => {
+                state.Output.EndLine();
                 state.Output.WriteLine(word.Source ?? $"{word.Name} is built in.");
                 return Result.Ok;
             })),
@@ -315,6 +319,7 @@ public static partial class Words {
         ] =
             new(state => {
                 if (state.Order is [var first, ..]) {
+                    state.Output.EndLine();
                     state.Output.WriteLine(string.Join(" ", state.Contents(first).Select(word => word.Name).Order(StringComparer.OrdinalIgnoreCase)));
                 }
 
@@ -936,6 +941,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
+                state.Output.EndLine();
                 state.Output.WriteLine($"Search order: {string.Join(" ", state.Order.Select(list => list.Name))}");
                 state.Output.WriteLine($"Compilation: {state.Current.Name}");
 

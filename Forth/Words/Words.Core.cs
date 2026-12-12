@@ -498,7 +498,7 @@ public static partial class Words {
                     return Errors.Radix();
                 }
 
-                state.Output.WriteLine($"<{state.Stack.Count}> {string.Join(" ", state.Stack.Reverse().Select(value => Number.Format(value, radix)))}");
+                state.Output.Write($"<{state.Stack.Count}> {string.Concat(state.Stack.Reverse().Select(value => Number.Format(value, radix) + " "))}");
 
                 return Result.Ok;
             }),
