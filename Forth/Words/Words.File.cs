@@ -548,6 +548,7 @@ public static partial class Words {
         return Result.Ok;
     });
 
+    [Inline]
     private static Word WithFile(long failure, Action<State, FileStream> action, int results) => new(state => {
         if (state.Stack.Count < 1) {
             return Errors.Underflow(1);
@@ -571,6 +572,7 @@ public static partial class Words {
         return Result.Ok;
     });
 
+    [Inline]
     private static Word Positioning(long failure, Action<FileStream, long> action) => new(state => {
         var stateStack = state.Stack;
         if (stateStack.Count < 3) {
@@ -595,6 +597,7 @@ public static partial class Words {
         return Result.Ok;
     });
 
+    [Inline]
     private static Word Transferring(long failure, Action<State, FileStream, long, int> transfer, int results) => new(state => {
         var stateStack = state.Stack;
         if (stateStack.Count < 3) {

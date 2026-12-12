@@ -26,15 +26,15 @@ An interpreter for the Forth Programming Language, compliant with the [2012 Fort
 
 ## Getting Started
 
-Ian's Forth is a single native program for Linux, macOS, and Windows, so there's no runtime to install alongside it. The install scripts download the latest release and add it to your PATH.
+You can download and install the binaries manually [from the releases page], but I also have install scripts for Linux, Windows, and macOS to simplify things:
 
-On Linux or macOS:
+**On Linux or macOS:**
 
 ```sh
 curl -fsSL https://github.com/IanWold/Forth/releases/latest/download/install.sh | sh
 ```
 
-On Windows, in PowerShell:
+**On Windows (PowerShell):**
 
 ```powershell
 irm https://github.com/IanWold/Forth/releases/latest/download/install.ps1 | iex
@@ -44,17 +44,25 @@ The [full installation documentation](Docs/Install.md) covers specific versions,
 
 ### Running Forth
 
-Run `ians-forth` to start a prompt, and type `bye` to leave it. To run a program instead, give it the file, or several files to run them in order:
+To start a REPL session:
+
+```
+ians-forth
+```
+
+To exit the REPL session, `bye` or `CTRL+C` exit the program.
+
+Alternatively if you have Forth files, you can run one or more:
 
 ```sh
-ians-forth program.fth
+ians-forth my-program.fth
 ```
 
 ### Getting Help
 
-Every word knows what it does. Type `HELP DUP` at the prompt, or ask from the command line:
+To make the interpreter standalone and self-documenting, you can get help for any word with `--help`:
 
-```plaintext
+```
 $ ians-forth --help dup
 DUP ( x -- x x )
 
@@ -71,7 +79,7 @@ This squares a number by multiplying it by a copy of itself:
 See also: ?DUP, OVER, 2DUP
 ```
 
-The same descriptions make up the [word reference](https://ian.wold.guru/Forth/words.html) on the website. Every example in them runs as a test, so they can't drift out of date.
+The same descriptions are used to generate the [website's words reference](https://ian.wold.guru/Forth/words.html), and an automated test ensures all the sample code in the descriptions actually execute. Nifty!
 
 ## Standard Conformance
 

@@ -5,5 +5,6 @@
     <Platform Name="x86" />
   </Configurations>
   <Project Path="Forth/Forth.csproj" />
+  <Project Path="Forth.Generators/Forth.Generators.csproj" />
   <Project Path="Forth.Tests/Forth.Tests.csproj" />
 </Solution>

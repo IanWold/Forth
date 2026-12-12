@@ -504,6 +504,7 @@ public static partial class Words {
     private static Int128 Signed(long low, long high) =>
         (Int128)DoubleCell(low, high);
 
+    [Inline]
     private static Word DoubleOperator(Func<Int128, Int128> op) => new(state => {
         var s = state.Stack;
         if (s.Count < 2) {
@@ -518,6 +519,7 @@ public static partial class Words {
         return Result.Ok;
     });
 
+    [Inline]
     private static Word DoubleOperator(Func<Int128, Int128, Int128> op) => new(state => {
         var s = state.Stack;
         if (s.Count < 4) {
@@ -534,6 +536,7 @@ public static partial class Words {
         return Result.Ok;
     });
 
+    [Inline]
     private static Word DoublePredicate(Func<Int128, bool> predicate) => new(state => {
         var s = state.Stack;
         if (s.Count < 2) {
@@ -548,6 +551,7 @@ public static partial class Words {
         return Result.Ok;
     });
 
+    [Inline]
     private static Word DoublePredicate(Func<Int128, Int128, bool> predicate) => new(state => {
         var s = state.Stack;
         if (s.Count < 4) {

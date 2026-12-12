@@ -38,7 +38,7 @@ public static partial class Words {
             See also: ?DUP, OVER, 2DUP
             """
         ] =
-            Require((s, d) => s.Push(d, d)),
+            Require(1, s => s.Push(s.Peek())),
 
         ["?DUP", """
             ( x -- 0 | x x )
@@ -100,7 +100,7 @@ public static partial class Words {
             See also: DUP, TUCK, PICK, 2OVER
             """
         ] =
-            Require((s, b, a) => s.Push(a, b, a)),
+            Require(2, s => s.Push(s.PeekAt(1))),
 
         ["ROT", """
             ( x1 x2 x3 -- x2 x3 x1 )
@@ -208,7 +208,7 @@ public static partial class Words {
             See also: DUP, 2OVER
             """
         ] =
-            Require((s, b, a) => s.Push(a, b, a, b)),
+            Require(2, s => s.Push(s.PeekAt(1), s.Peek())),
 
         ["2SWAP", """
             ( x1 x2 x3 x4 -- x3 x4 x1 x2 )
@@ -2338,6 +2338,7 @@ public static partial class Words {
             Constant(State.Pad),
     };
 
+    [Inline]
     private static Word FromReturnStack(int count, Action<Stack<long>, Stack<long>> take) => new(state => {
         if (state.ReturnStack.Count < count) {
             return Errors.ReturnUnderflow(count);
@@ -2348,6 +2349,7 @@ public static partial class Words {
         return Result.Ok;
     });
 
+    [Inline]
     private static Word Copying(Action<Memory, long, long, int> copy) => new(state => {
         var stateStack = state.Stack;
 
