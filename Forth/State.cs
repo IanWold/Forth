@@ -15,7 +15,9 @@ public class State {
     public const int In = Compiling + 1;
     public const int Blk = In + 1;
     public const int Scr = Blk + 1;
-    public const int Reserved = Scr + 1;
+    public const int ArgumentCount = Scr + 1;
+    public const int Seed = ArgumentCount + 1;
+    public const int Reserved = Seed + 1;
     public const int ShallowDepth = 1000;
 
     private readonly List<Word> tokenWords = [];
@@ -24,7 +26,10 @@ public class State {
     private readonly Dictionary<long, FileStream> files = [];
     private readonly long[] transient = new long[8];
     private readonly List<Word> code = [];
+    private readonly List<int> positions = [];
     private readonly StringBuilder text = new();
+    private readonly List<string> arguments;
+    private readonly Dictionary<string, (long Address, long Length)> permanent = [];
     private char[] scratch = new char[256];
     private readonly List<WordList> order = [];
     private long nextFile = 1;
@@ -32,10 +37,13 @@ public class State {
     private bool compiling;
     private bool simpleOrder = true;
 
-    public State(Output output, Input input) {
+    public State(Output output, Input input, IEnumerable<string> arguments) {
         Output = output;
         Input = input;
+        this.arguments = [.. arguments];
         Memory[Base] = 10;
+        Memory[ArgumentCount] = this.arguments.Count;
+        Memory[Seed] = Random.Shared.NextInt64(long.MinValue, long.MaxValue);
         Tokens = new Tokenizer(Memory);
         Blocks = new Blocks(Memory, "blocks.blk");
         Forth = new WordList(1, "FORTH", Words.Dictionary);
@@ -68,6 +76,8 @@ public class State {
     public int Hold { get; set; } = HoldEnd;
     public int Precision { get; set; } = 15;
     public Error? Caught { get; set; }
+    public int TokenStart { get; set; }
+    public long CommandStatus { get; set; }
     public HashSet<string> Included { get; } = [];
     public Dictionary<string, string> Replacements { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -191,20 +201,29 @@ public class State {
 
     public Definition Begin(Word word, bool named) {
         code.Clear();
-        text.Clear().Append(": ");
+        positions.Clear();
+        text.Clear();
 
-        return Definition = new Definition(word, named, code, text);
+        if (named) {
+            text.Append(": ");
+        }
+
+        return Definition = new Definition(word, named, code, positions, text);
     }
 
     public void Compile(Instruction instruction) =>
         Compile(new Word(instruction));
 
-    public void Compile(Word word) =>
-        Definition!.Code.Add(word);
+    public void Compile(Word word) {
+        var definition = Definition!;
+        definition.Code.Add(word);
+        definition.Positions.Add(definition.Locate(Source, TokenStart));
+    }
 
     public void Push(Source source) {
         if (Sources.Count > 0) {
             Source.Position = Memory[In];
+            Source.TokenStart = TokenStart;
         }
 
         Sources.Add(source);
@@ -222,6 +241,7 @@ public class State {
 
         if (Sources.Count > 0) {
             Source = Sources[^1];
+            TokenStart = Source.TokenStart;
             Tokens.Reset(Source, Source.Position);
         }
     }
@@ -274,6 +294,31 @@ public class State {
 
         length = Memory.Store(address, text);
         return address;
+    }
+
+    public long Permanent(string text, out long length) {
+        if (!permanent.TryGetValue(text, out var placed)) {
+            Memory.TryAllocate(Math.Max(text.Length, 1), out var address);
+            placed = permanent[text] = (address, Memory.Store(address, text));
+        }
+
+        length = placed.Length;
+        return placed.Address;
+    }
+
+    public string? Argument(long index) =>
+        (ulong)index < (ulong)arguments.Count ? arguments[(int)index] : null;
+
+    public string? NextArgument() {
+        if (arguments.Count < 2) {
+            return null;
+        }
+
+        var argument = arguments[1];
+        arguments.RemoveAt(1);
+        Memory[ArgumentCount] = arguments.Count;
+
+        return argument;
     }
 
     public Span<char> Scratch(int length) {

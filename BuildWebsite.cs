@@ -118,7 +118,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     nav { display: flex; justify-content: space-between;
                         ul, li { margin: 0; }
                         ul { display: flex; gap: 3rem; list-style: none; }
-                        a { display: block; color: #606c76; line-height: 5rem; }
+                        a { display: block; color: #606c76; line-height: 6rem; }
                         a:hover, a[aria-current] { color: #9b4dca; }
                     }
                     footer { border-top: 0.1rem solid whitesmoke;

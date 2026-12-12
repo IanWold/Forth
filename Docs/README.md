@@ -34,6 +34,8 @@ Run `ians-forth` to start a prompt, and type `bye` to leave it. To run a program
 ians-forth program.fth
 ```
 
+Anything after the file is passed to the program, which reads it with `NEXT-ARG`. On Linux and macOS, start a file with `#!/usr/bin/env ians-forth` to run it like any other command.
+
 To find out what a word does, use `HELP DUP` at the prompt, or `ians-forth --help dup` on the command line.
 
 New to Forth? The [tutorial](tutorial.md) walks you through the prompt, the language and running files.

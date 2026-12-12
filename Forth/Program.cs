@@ -6,7 +6,7 @@ using var writer = Console.IsOutputRedirected
 
 var output = new Output(writer);
 var input = new Input(Console.In, output.Flush);
-var interpreter = new Interpreter(output, input);
+var interpreter = new Interpreter(output, input, ["ians-forth", .. args]);
 
 switch (args) {
     case ["--help", var name] when Words.Dictionary.TryGetValue(name, out var word):
@@ -20,6 +20,7 @@ switch (args) {
             Usage:
               ians-forth                Start a prompt
               ians-forth FILE...        Run programs
+              ians-forth FILE ARG...    Run a program that reads its arguments with NEXT-ARG
               ians-forth --help WORD    Explain a word
             """
         );
@@ -27,7 +28,7 @@ switch (args) {
 }
 
 if (args.Length > 0) {
-    foreach (var path in args) {
+    while (interpreter.NextArgument() is string path) {
         switch (interpreter.Include(path)) {
             case Error { Code: Errors.Quit }:
             case Bye:

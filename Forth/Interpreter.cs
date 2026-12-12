@@ -6,8 +6,8 @@ public class Interpreter {
     private readonly State state;
     private readonly UserSource user;
 
-    public Interpreter(Output output, Input input) {
-        state = new State(output, input);
+    public Interpreter(Output output, Input input, IEnumerable<string>? arguments = null) {
+        state = new State(output, input, arguments ?? ["ians-forth"]);
         user = new UserSource(() => {
             output.EndLine();
             output.WriteLine(">");
@@ -17,6 +17,9 @@ public class Interpreter {
     }
 
     public bool IsDefining => state.IsDefining;
+
+    public string? NextArgument() =>
+        state.NextArgument();
 
     public Result Interpret(string line) {
         user.Enter(line);
@@ -28,6 +31,10 @@ public class Interpreter {
         var result = Guard(() => Include(state, path));
 
         if (result is Ok && state.Definition is { } definition) {
+            while (definition.Enclosing is { } enclosing) {
+                definition = enclosing;
+            }
+
             result = new Error(Errors.ControlMismatch, $"{path}: Unclosed definition of {(definition.Named ? definition.Word.Name : ":NONAME")}.");
         }
 
@@ -38,6 +45,7 @@ public class Interpreter {
         var tokens = state.Tokens;
 
         for (var token = tokens.Next(); !token.IsEmpty; token = tokens.Next()) {
+            state.TokenStart = tokens.Start;
             var result = Execute(state, token);
             if (result is not Ok) {
                 return result is Error error ? error.Within(token) : result;

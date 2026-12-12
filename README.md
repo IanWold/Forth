@@ -58,6 +58,12 @@ Alternatively if you have Forth files, you can run one or more:
 ians-forth my-program.fth
 ```
 
+A program can read the arguments that follow it with `NEXT-ARG`, and a first line of `#!/usr/bin/env ians-forth` lets you run it directly as a script:
+
+```sh
+ians-forth greet.fth Ada
+```
+
 ### Getting Help
 
 To make the interpreter standalone and self-documenting, you can get help for any word with `--help`:
@@ -99,6 +105,15 @@ The standard leaves some decisions up to each system. Here are the ones you're m
 * **Blocks are stored in `blocks.blk`** in the working directory.
 * **`INCLUDE` looks next to the including file first**, then in the working directory.
 * **A few non-standard words are included**, like `NOT`, `CLEAR`, `CLAMP`, and `HYPOT`.
+
+### Beyond the Standard
+
+Some words from other Forths and from the next version of the standard are included too:
+
+* **Quotations** with `[:` and `;]`, and `FIND-NAME` and `FIND-NAME-IN` from the next standard.
+* **Scripting**, with `NEXT-ARG`, `ARG`, and `ARGC` for command-line arguments, `GETENV` for environment variables, and `SYSTEM` for shell commands.
+* **Random numbers** with `RANDOM`, `CHOOSE`, and `SEED`, and **timing** with `UTIME`, `COUNTER`, and `TIMER`.
+* **Debugging** with `~~`, which prints where it is and what's on the stack, and `DBG`, which steps through a word one word at a time.
 
 ## Building from Source
 

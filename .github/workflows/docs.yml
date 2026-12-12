@@ -4,6 +4,7 @@ on:
   push:
     branches: [ "main" ]
     paths:
+    - "BuildWebsite.cs"
     - "Docs/**"
     - "Forth/**"
     - ".github/workflows/docs.yml"

@@ -1,5 +1,7 @@
 S" tester.fth" INCLUDED
 S" extratest.fth" INCLUDED
+S" systemtest.fth" INCLUDED
+S" quotationtest.fth" INCLUDED
 S" floattest.fth" INCLUDED
 S" outputtest.fth" INCLUDED
 S" xchartest.fth" INCLUDED
