@@ -116,7 +116,9 @@ public static partial class Words {
             """
         ] =
             Text((state, name) => {
-                var address = state.Transient(name.Length > 0 ? Environment.GetEnvironmentVariable(name) : "", out var length);
+                if (state.Transient(name.Length > 0 ? Environment.GetEnvironmentVariable(name) : "", out var address, out var length) is Error error) {
+                    return error;
+                }
 
                 state.Stack.Push(address, length);
                 return Result.Ok;

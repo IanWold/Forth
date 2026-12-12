@@ -44,6 +44,7 @@ public static partial class Words {
         TaskWords(),
         TextWords(),
         CollectionWords(),
+        BigWords(),
     ];
 
     private static Dictionary<string, Word> Combine(WordSet[] sets) {

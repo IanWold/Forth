@@ -166,6 +166,9 @@ public static class Errors {
     public static Error FloatsUnderflow(int count) =>
         new(FloatUnderflow, Requires(count, "the float stack"));
 
+    public static Error BigsUnderflow(int count) =>
+        new(StackUnderflow, Requires(count, "the big-integer stack"));
+
     public static Error ReturnUnderflow(int count) =>
         new(ReturnStackUnderflow, Requires(count, "the return stack"));
 
