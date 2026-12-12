@@ -377,6 +377,33 @@ Enter: next, I: into, O: out, C: continue, Q: quit
 
 `O` finishes the word that you're in, `C` runs everything that's left, and `Q` stops and leaves the stack as it is.
 
+## Tasks
+
+A task runs a word while the rest of your program carries on. Tasks take turns: each one runs until it waits, as `MS` does, or gives the others a turn with `PAUSE`, and then the next task carries on from where it left off.
+
+Making a task takes three steps. `TASK` names it, `CONSTRUCT` gets it ready, and `START-TASK` gives it a word to run:
+
+```forth
+TASK TICKER
+TICKER CONSTRUCT
+: TICKS ( -- )  4 1 DO ." Tick " I . CR 1000 MS LOOP ;
+' TICKS TICKER START-TASK
+```
+
+At the prompt, tasks take their turns while Ian's Forth waits for you to type. Once `TICKER` has started, it prints a line every second above the line that you're typing, and you can carry on in the meantime:
+
+```
+' TICKS TICKER START-TASK  ok
+Tick 1
+Tick 2
+2 3 + . 5  ok
+Tick 3
+```
+
+A task that never waits never lets the others have a turn, so put `PAUSE` in any long loop. If a task gets stuck anyway, press Ctrl+C at the prompt to stop it.
+
+`STOP` makes a task wait until another task wakes it with `AWAKEN`. The task that runs the prompt is called `OPERATOR`, so another task can use `OPERATOR AWAKEN` to tell it that a job is done. The [reference](https://ian.wold.guru/Forth/reference.html) has the rest of the task words, such as `GET` and `RELEASE` for keeping tasks out of each other's way.
+
 ## Where to go next
 
 - `WORDS` and `HELP` at the prompt, or the [reference](https://ian.wold.guru/Forth/reference.html), for everything Ian's Forth can do.

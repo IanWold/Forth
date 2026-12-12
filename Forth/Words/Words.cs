@@ -41,6 +41,7 @@ public static partial class Words {
         BlockWords(),
         StringWords(),
         SystemWords(),
+        TaskWords(),
     ];
 
     private static Dictionary<string, Word> Combine(WordSet[] sets) {
@@ -187,7 +188,11 @@ public static partial class Words {
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static Error Interrupt(State state) {
+    private static Result Interrupt(State state) {
+        if (!state.Scheduler.IsOperator) {
+            return state.Scheduler.Interrupt();
+        }
+
         state.Interrupted = false;
         return Errors.Thrown(Errors.UserInterrupt);
     }

@@ -1,6 +1,8 @@
 namespace Forth;
 
 public class Output(TextWriter writer) {
+    private readonly TextWriter original = writer;
+    private TextWriter target = writer;
     private Position position = Position.LineStart;
 
     private enum Position {
@@ -9,7 +11,7 @@ public class Output(TextWriter writer) {
         MidLine,
     }
 
-    public bool IsConsole => writer == Console.Out && !Console.IsOutputRedirected;
+    public bool IsConsole => target == Console.Out && !Console.IsOutputRedirected;
     public bool IsMarked => position == Position.Marked;
 
     public void Write(ReadOnlySpan<char> text) {
@@ -17,12 +19,12 @@ public class Output(TextWriter writer) {
             return;
         }
 
-        writer.Write(text);
+        target.Write(text);
         position = text[^1] == '\n' ? Position.LineStart : Position.MidLine;
     }
 
     public void WriteLine(string text = "") {
-        writer.WriteLine(text);
+        target.WriteLine(text);
         position = Position.LineStart;
     }
 
@@ -57,7 +59,13 @@ public class Output(TextWriter writer) {
     }
 
     public void Flush() =>
-        writer.Flush();
+        target.Flush();
+
+    public void Divert(TextWriter to) =>
+        target = to;
+
+    public void Restore() =>
+        target = original;
 
     public void Mark() =>
         position = Position.Marked;

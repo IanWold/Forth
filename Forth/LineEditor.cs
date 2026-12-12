@@ -7,7 +7,9 @@ public record Candidate(string Text, string Note = "", bool Finished = true);
 
 public record Completion(int Start, IReadOnlyList<Candidate> Candidates);
 
-public class LineEditor(ITerminal terminal, Func<string, int, Completion> complete) {
+public record Background(string Printed, bool Busy, bool Interrupted);
+
+public class LineEditor(ITerminal terminal, Func<string, int, Completion> complete, Func<Background>? idle = null) {
     private readonly List<string> history = [];
     private string line = "";
     private int cursor;
@@ -26,6 +28,22 @@ public class LineEditor(ITerminal terminal, Func<string, int, Completion> comple
 
         try {
             while (true) {
+                while (idle is not null && !terminal.KeyAvailable) {
+                    var (printed, busy, stopped) = idle();
+
+                    if (printed.Length > 0) {
+                        Interject(printed);
+                    }
+
+                    if (stopped) {
+                        return Cancel(out interrupted);
+                    }
+
+                    if (!busy) {
+                        break;
+                    }
+                }
+
                 var key = terminal.ReadKey();
 
                 switch (key) {
@@ -39,10 +57,7 @@ public class LineEditor(ITerminal terminal, Func<string, int, Completion> comple
                         return line;
 
                     case { KeyChar: '\x03' }:
-                        MoveToEnd();
-                        terminal.Write("^C");
-                        interrupted = true;
-                        return null;
+                        return Cancel(out interrupted);
 
                     case { KeyChar: '\x04' } when line.Length == 0:
                         return null;
@@ -202,6 +217,32 @@ public class LineEditor(ITerminal terminal, Func<string, int, Completion> comple
 
     private void MoveToEnd() {
         cursor = line.Length;
+        Render();
+    }
+
+    private string? Cancel(out bool interrupted) {
+        MoveToEnd();
+        terminal.Write("^C");
+        interrupted = true;
+        return null;
+    }
+
+    private void Interject(string text) {
+        var output = new StringBuilder("\r");
+
+        if (row > 0) {
+            output.Append($"\e[{row}A");
+        }
+
+        output.Append("\e[J").Append(text.ReplaceLineEndings("\r\n"));
+
+        if (!text.EndsWith('\n')) {
+            output.Append("\r\n");
+        }
+
+        row = 0;
+        
+        terminal.Write(output.ToString());
         Render();
     }
 

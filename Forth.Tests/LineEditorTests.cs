@@ -222,6 +222,26 @@ public class LineEditorTests {
     }
 
     [Fact]
+    public void ShowsWhatTasksPrintAboveTheLine() {
+        var screen = new Screen(width: 10).Paste("0123456789ab").Type("\r");
+        var printed = new Queue<string>(["tick\n", "tock"]);
+        var editor = new LineEditor(screen, Complete, () => new(printed.TryDequeue(out var text) ? text : "", Busy: printed.Count > 0, Interrupted: false));
+
+        Assert.Equal("0123456789ab", editor.ReadLine(out _));
+        Assert.Equal(["tick", "tock", "0123456789", "ab"], screen.Lines);
+    }
+
+    [Fact]
+    public void StopsWhenInterruptedWhileWaiting() {
+        var screen = new Screen().Type("x");
+        var editor = new LineEditor(screen, Complete, () => new("", Busy: true, Interrupted: true));
+
+        Assert.Null(editor.ReadLine(out var interrupted));
+        Assert.True(interrupted);
+        Assert.Equal(["^C"], screen.Lines);
+    }
+
+    [Fact]
     public void MeasuresWideCharacters() {
         Assert.Equal(4, LineEditor.Width("ab漢", 0, 3));
         Assert.Equal(3, LineEditor.Width("a😀", 0, 3));

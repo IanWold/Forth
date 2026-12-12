@@ -7,7 +7,7 @@ using var writer = Console.IsOutputRedirected
 var output = new Output(writer);
 var input = new Input(Console.In, output.Flush);
 var terminal = args.Length == 0 ? ConsoleTerminal.TryCreate() : null;
-var interpreter = new Interpreter(output, input, ["ians-forth", .. args], terminal);
+var interpreter = new Interpreter(output, input, ["ians-forth", .. args], terminal, message => ReportError(output, message));
 
 switch (args) {
     case ["--help", var name] when Words.Dictionary.TryGetValue(name, out var word):

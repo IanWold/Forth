@@ -1454,6 +1454,41 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
+        ["CS-DROP", """
+            ( -- )
+
+            Throws away the most recent unfinished control structure in the definition that's being written, without finishing it.
+
+            Use it in immediate words that make new kinds of control structure, once a copy made by CS-PICK has been finished instead.
+            This makes a loop that goes back to BEGIN whenever ?REPEAT finds a true flag, and ends at END-REPEAT:
+
+                : ?REPEAT ( flag -- )  POSTPONE 0= 0 CS-PICK POSTPONE UNTIL ; IMMEDIATE
+                : END-REPEAT ( -- )  CS-DROP ; IMMEDIATE
+                : HALVES ( n -- )  BEGIN DUP . 2/ DUP ?REPEAT DROP END-REPEAT ;
+                20 HALVES  \ 20 10 5 2 1
+
+            Only throw away an IF, AHEAD or WHILE after finishing a copy of it, because its jump has to go somewhere.
+            It works on structures made by IF, AHEAD, WHILE and BEGIN, and throws exception -22 for any other.
+
+            CS-DROP is new in the next version of the Forth standard, so older Forths may not have it.
+
+            See also: CS-PICK, CS-ROLL, POSTPONE, IMMEDIATE
+            """
+        ] =
+            new(state => {
+                if (!state.IsDefining) {
+                    return new Error(Errors.CompileOnly, "Only valid inside a definition.");
+                }
+
+                if (state.Control is not [.., Orig or Dest]) {
+                    return Errors.Mismatch("Requires an IF, AHEAD, WHILE or BEGIN.");
+                }
+
+                state.Control.RemoveAt(state.Control.Count - 1);
+
+                return Result.Ok;
+            }),
+
         // Locals
         ["{:", """
             ( x1 ... xn -- )

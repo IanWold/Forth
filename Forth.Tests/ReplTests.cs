@@ -213,6 +213,91 @@ public class ReplTests {
     }
 
     [Fact]
+    public void RunsTasksWhileWaitingToRead() {
+        var screen = new Screen();
+        var interpreter = new Interpreter(new Output(screen.Writer), new Input(TextReader.Null), terminal: screen);
+
+        Run(interpreter, "TASK GREETER  GREETER CONSTRUCT  :NONAME .\" Hello\" CR ; GREETER START-TASK");
+        screen.Type("1\r");
+
+        Assert.Equal("1", interpreter.ReadLine());
+        Assert.Equal(["Hello", "1"], screen.Lines);
+    }
+
+    [Fact]
+    public void KeepsTheLineWhileTasksPrint() {
+        var screen = new Screen();
+        var interpreter = new Interpreter(new Output(screen.Writer), new Input(TextReader.Null), terminal: screen);
+
+        Run(interpreter, "TASK LATER  LATER CONSTRUCT  :NONAME 30 MS .\" Done\" ; LATER START-TASK");
+        screen.Paste("1 2").Type("\r");
+
+        Assert.Equal("1 2", interpreter.ReadLine());
+        Assert.Equal(["Done", "1 2"], screen.Lines);
+    }
+
+    [Fact]
+    public void ReportsErrorsInTasksAboveTheLine() {
+        var screen = new Screen();
+        var interpreter = new Interpreter(new Output(screen.Writer), new Input(TextReader.Null), terminal: screen);
+
+        Run(interpreter, "TASK BROKEN  BROKEN CONSTRUCT  : FAIL 1 0 / ;  ' FAIL BROKEN START-TASK");
+        screen.Type("\r");
+
+        Assert.Equal("", interpreter.ReadLine());
+        Assert.Equal(["BROKEN: FAIL: /: Division by zero.", ""], screen.Lines);
+    }
+
+    [Fact]
+    public async Task InterruptStopsTheCommandBeforeATask() {
+        var interpreter = Run(Start(), "TASK RUNAWAY  RUNAWAY CONSTRUCT  : SPIN BEGIN AGAIN ;  ' SPIN RUNAWAY START-TASK");
+        var running = Task.Run(() => interpreter.Interpret("5 1000 MS"), TestContext.Current.CancellationToken);
+
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.True(interpreter.Interrupt());
+
+        var error = Assert.IsType<Error>((await running.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).Value);
+
+        Assert.Equal(Errors.UserInterrupt, error.Code);
+        Assert.Equal("MS: User interrupt.", error.Message);
+        Assert.Equal("ok", interpreter.Status);
+    }
+
+    [Fact]
+    public async Task InterruptStopsARunawayTaskAtThePrompt() {
+        var screen = new Screen();
+        var interpreter = new Interpreter(new Output(screen.Writer), new Input(TextReader.Null), terminal: screen);
+
+        Run(interpreter, "TASK RUNAWAY  RUNAWAY CONSTRUCT  : SPIN BEGIN AGAIN ;  ' SPIN RUNAWAY START-TASK");
+        screen.Type("\r");
+
+        var reading = Task.Run(interpreter.ReadLine, TestContext.Current.CancellationToken);
+
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.True(interpreter.Interrupt());
+
+        Assert.Equal("", await reading.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        Assert.Equal(["RUNAWAY: SPIN: AGAIN: User interrupt.", ""], screen.Lines);
+    }
+
+    [Fact]
+    public async Task InterruptClearsTheLineWhileTasksWait() {
+        var screen = new Screen();
+        var interpreter = new Interpreter(new Output(screen.Writer), new Input(TextReader.Null), terminal: screen);
+
+        Run(interpreter, "TASK NAPPER  NAPPER CONSTRUCT  :NONAME 10000 MS ; NAPPER START-TASK");
+        screen.Paste("DUP");
+
+        var reading = Task.Run(interpreter.ReadLine, TestContext.Current.CancellationToken);
+
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.True(interpreter.Interrupt());
+
+        Assert.Equal("", await reading.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        Assert.Equal(["DUP^C"], screen.Lines);
+    }
+
+    [Fact]
     public void ReadsWithoutTheEditor() {
         var interpreter = new Interpreter(new Output(printed), new Input(new StringReader("3 4\n")));
 
