@@ -6,8 +6,15 @@ using var writer = Console.IsOutputRedirected
 
 var output = new Output(writer);
 var input = new Input(Console.In, output.Flush);
-var terminal = args.Length == 0 ? ConsoleTerminal.TryCreate() : null;
-var interpreter = new Interpreter(output, input, ["ians-forth", .. args], terminal, message => ReportError(output, message));
+
+if (Bundle.Read(Environment.ProcessPath) is { } bundle) {
+    var name = OperatingSystem.IsWindows() ? Path.GetFileNameWithoutExtension(Environment.ProcessPath) : Path.GetFileName(Environment.ProcessPath);
+    var program = new Interpreter(output, input, [name!, .. args], report: message => ReportError(output, message), bundle: bundle);
+    var exit = Exit(program.Include(bundle.Main), output);
+
+    program.FlushFiles();
+    return exit;
+}
 
 switch (args) {
     case ["--help", var name] when Words.Dictionary.TryGetValue(name, out var word):
@@ -19,40 +26,166 @@ switch (args) {
     case ["--help", ..]:
         output.WriteLine("""
             Usage:
-              ians-forth                Start a prompt
-              ians-forth FILE...        Run programs
-              ians-forth FILE ARG...    Run a program that reads its arguments with NEXT-ARG
-              ians-forth --help WORD    Explain a word
+              ians-forth                        Start a prompt
+              ians-forth FILE...                Run programs
+              ians-forth FILE ARG...            Run a program that reads its arguments with NEXT-ARG
+              ians-forth -e CODE                Run code, before, between or after files
+              ians-forth -n CODE                Run code on each line of standard input
+              ians-forth --watch FILE ARG...    Run a program again whenever it changes
+              ians-forth --build FILE -o OUT    Make OUT, a program that runs FILE
+              ians-forth --help WORD            Explain a word
             """
         );
         return 0;
+    case ["--build", var file, "-o", var target]:
+        return Build(file, target, output);
+    case ["--build", ..]:
+        ReportError(output, "Usage: ians-forth --build FILE -o OUT");
+        return 1;
+    case ["--watch", _, ..]:
+        return Watch(args[1..], output, input);
+    case ["--watch"]:
+        ReportError(output, "Usage: ians-forth --watch FILE ARG...");
+        return 1;
 }
 
-var status = args.Length > 0 ? RunFiles(interpreter, output) : RunRepl(interpreter, output, terminal);
+var terminal = args.Length == 0 ? ConsoleTerminal.TryCreate() : null;
+var interpreter = new Interpreter(output, input, ["ians-forth", .. args], terminal, message => ReportError(output, message));
+var status = args.Length > 0 ? Exit(RunArguments(interpreter), output) : RunRepl(interpreter, output, terminal);
 
 interpreter.FlushFiles();
 return status;
 
-static int RunFiles(Interpreter interpreter, Output output) {
-    while (interpreter.NextArgument() is string path) {
-        switch (interpreter.Include(path)) {
-            case Error { Code: Errors.Quit }:
-                output.EndLine();
-                return 0;
-            case Bye { Status: var status }:
-                output.EndLine();
-                return status;
-            case Error { Code: Errors.Abort }:
-                output.EndLine();
-                return 1;
-            case Error(_, var message):
-                ReportError(output, message);
-                return 1;
+static Result RunArguments(Interpreter interpreter) {
+    while (interpreter.NextArgument() is string argument) {
+        var result = argument switch {
+            "-e" or "-n" when interpreter.NextArgument() is string code => argument == "-e" ? interpreter.Evaluate(code) : interpreter.EachLine(code),
+            "-e" or "-n" => Errors.Argument($"Missing code after {argument}."),
+            _ => interpreter.Include(argument),
+        };
+
+        if (result is not Ok) {
+            return result;
         }
     }
 
-    output.EndLine();
+    return Result.Ok;
+}
+
+static int Exit(Result result, Output output) {
+    switch (result) {
+        case Error { Code: Errors.Quit } or Ok:
+            output.EndLine();
+            return 0;
+        case Bye { Status: var status }:
+            output.EndLine();
+            return status;
+        case Error { Code: Errors.Abort }:
+            output.EndLine();
+            return 1;
+        case Error(_, var message):
+            ReportError(output, message);
+            return 1;
+    }
+
     return 0;
+}
+
+static int Build(string file, string target, Output output) {
+    if (!File.Exists(file)) {
+        ReportError(output, $"File not found: {file}");
+        return 1;
+    }
+
+    var executable = Environment.ProcessPath!;
+    var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+    var replaced = Path.GetFullPath(target) switch {
+        var path when path.Equals(Path.GetFullPath(file), comparison) => "the program's own file",
+        var path when path.Equals(executable, comparison) => "ians-forth itself",
+        _ => null,
+    };
+
+    if (replaced is not null) {
+        ReportError(output, $"Unable to build {target}, because that's {replaced}.");
+        return 1;
+    }
+
+    try {
+        Bundle.Write(executable, file, target);
+        return 0;
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) {
+        ReportError(output, $"Unable to build {target}: {exception.Message}");
+        return 1;
+    }
+}
+
+static int Watch(string[] arguments, Output output, Input input) {
+    var file = Path.GetFullPath(arguments[0]);
+
+    if (!File.Exists(file)) {
+        ReportError(output, $"File not found: {arguments[0]}");
+        return 1;
+    }
+
+    var home = Environment.CurrentDirectory;
+    var comparer = OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+    var watched = new Dictionary<string, (DateTime, long)>(comparer) { [file] = Stamp(file) };
+    var gate = new Lock();
+    using var changed = new AutoResetEvent(false);
+    Interpreter? running = null;
+
+    new Thread(() => {
+        while (true) {
+            Thread.Sleep(200);
+
+            lock (gate) {
+                foreach (var path in watched.Keys.ToArray()) {
+                    if (Stamp(path) is var stamp && stamp != watched[path]) {
+                        watched[path] = stamp;
+                        changed.Set();
+                        running?.Interrupt();
+                    }
+                }
+            }
+        }
+    })
+    {
+        IsBackground = true
+    }
+        .Start();
+
+    while (true) {
+        Directory.SetCurrentDirectory(home);
+
+        var interpreter = new Interpreter(output, input, ["ians-forth", .. arguments], report: message => ReportError(output, message));
+        lock (gate) {
+            running = interpreter;
+        }
+
+        var result = RunArguments(interpreter);
+
+        lock (gate) {
+            running = null;
+            watched = interpreter.Included.Append(file).Distinct(comparer).ToDictionary(path => path, path => watched.TryGetValue(path, out var stamp) ? stamp : Stamp(path), comparer);
+        }
+
+        if (result is not Error { Code: Errors.UserInterrupt }) {
+            Exit(result, output);
+        }
+
+        interpreter.FlushFiles();
+        output.Flush();
+
+        changed.WaitOne();
+
+        while (changed.WaitOne(250)) { }
+
+        output.Clear();
+    }
+
+    static (DateTime, long) Stamp(string path) =>
+        new FileInfo(path) is { Exists: true } info ? (info.LastWriteTimeUtc, info.Length) : default;
 }
 
 static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) {

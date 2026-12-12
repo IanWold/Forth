@@ -3,6 +3,9 @@ using System.Text.RegularExpressions;
 namespace Forth.Tests;
 
 public partial class HelpTests : IDisposable {
+    [GeneratedRegex(@"^    (?!\\ )(?<code>.*?)(  \\ (?<output>.*))?(\n    \\ (?<output>.*))*$", RegexOptions.Multiline)]
+    internal static partial Regex Example();
+
     private const string SeeAlso = "See also: ";
 
     private static readonly string Workspace = Suite.CreateWorkspace(nameof(HelpTests));
@@ -49,7 +52,4 @@ public partial class HelpTests : IDisposable {
             Assert.All(last[SeeAlso.Length..].Split(", "), link => Assert.Contains(link, Words.Dictionary.Keys));
         }
     }
-
-    [GeneratedRegex(@"^    (?!\\ )(?<code>.*?)(  \\ (?<output>.*))?(\n    \\ (?<output>.*))*$", RegexOptions.Multiline)]
-    private static partial Regex Example();
 }

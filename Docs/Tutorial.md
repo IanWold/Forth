@@ -246,7 +246,7 @@ Without the E, `1.5` is a double-cell integer, which takes up two places on the 
 
 Once you have words worth keeping, put them in a file. Save this as `table.fth`:
 
-```forth
+```forth table.fth
 \ Prints a multiplication table.
 
 : ROW ( n -- )
@@ -263,7 +263,7 @@ TABLE
 
 Give the file to `ians-forth` to run it:
 
-```
+```console
 $ ians-forth table.fth
    1   2   3   4   5
    2   4   6   8  10
@@ -293,7 +293,7 @@ A file can also run another file with `INCLUDE library.fth`, which looks for it 
 
 A program can read what comes after its file on the command line. `NEXT-ARG` takes the next argument and leaves it as a string, or leaves `0 0` when there aren't any left. Save this as `greet.fth`:
 
-```forth
+```forth greet.fth
 #!/usr/bin/env ians-forth
 : GREET ( -- )
   BEGIN  NEXT-ARG DUP WHILE  ." Hello, " TYPE ." !" CR  REPEAT
@@ -302,7 +302,7 @@ A program can read what comes after its file on the command line. `NEXT-ARG` tak
 GREET
 ```
 
-```
+```console
 $ ians-forth greet.fth Ada Grace
 Hello, Ada!
 Hello, Grace!
@@ -312,7 +312,7 @@ Ian's Forth runs any arguments that are left when a program ends as programs too
 
 Ian's Forth skips the first line of a file if it starts with `#!`. On Linux and macOS, that line lets you run the file like any other command, once you've made it executable:
 
-```
+```console
 $ chmod +x greet.fth
 $ ./greet.fth Ada
 Hello, Ada!
@@ -407,5 +407,6 @@ A task that never waits never lets the others have a turn, so put `PAUSE` in any
 ## Where to go next
 
 - `WORDS` and `HELP` at the prompt, or the [reference](https://ian.wold.guru/Forth/reference.html), for everything Ian's Forth can do.
+- [Scripting](scripting.md), for programs that work with files, folders, and other commands, and for code on the command line.
 - [Starting FORTH](https://www.forth.com/starting-forth/) by Leo Brodie, a classic introduction to the language.
 - The [Forth 2012 standard](https://forth-standard.org/standard/index), which Ian's Forth follows, for the exact details of every standard word.

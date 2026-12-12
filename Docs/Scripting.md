@@ -1,0 +1,232 @@
+Ian's Forth runs programs from the command line as well as at the prompt, so you can use it for the small tools and scripts you might otherwise write for a shell. This page covers running programs, code on the command line, reading and writing files and folders, running other commands, and turning a program into a command you can share. It assumes you've read the [tutorial](tutorial.md), or know some Forth already.
+
+## Running a program
+
+Give Ian's Forth a file, and it runs it and then leaves:
+
+```sh
+ians-forth hello.fth
+```
+
+With more than one file, it runs them in order, so a file can use the words that an earlier one defined.
+
+On Linux and macOS, start a file with `#!/usr/bin/env ians-forth` to run it like any other command. Save this as `hello.fth`:
+
+```forth hello.fth
+#!/usr/bin/env ians-forth
+.( Hello from a script) CR
+```
+
+Then make it executable and run it:
+
+```console
+$ chmod +x hello.fth
+$ ./hello.fth
+Hello from a script
+```
+
+When a program gets to the end, Ian's Forth leaves with exit status 0, which tells the shell that it worked. When an error isn't caught, it prints the error on standard error with the file and line it happened on, and leaves with exit status 1. Save this as `oops.fth`:
+
+```forth oops.fth
+.( Starting) CR
+1 0 /
+.( Never gets here) CR
+```
+
+```console
+$ ians-forth oops.fth; echo "Exit status $?"
+Starting
+oops.fth:2: /: Division by zero.
+Exit status 1
+```
+
+To choose the exit status yourself, use `(BYE)`, as in `3 (BYE)`.
+
+## Code on the command line
+
+`-e` runs the code that follows it, so a quick calculation doesn't need a file:
+
+```console
+$ ians-forth -e "2 3 + ."
+5
+```
+
+`-e` can be used more than once and mixed with files, and they all run in order. Save this as `square.fth`:
+
+```forth square.fth
+: SQUARE ( n -- n*n )  DUP * ;
+```
+
+```console
+$ ians-forth square.fth -e "12 SQUARE ."
+144
+```
+
+`-n` runs its code once for each line of standard input, with the line on the stack as a string. This prints the lines that have `error` in them:
+
+```console
+$ printf 'ok\nerror: disk full\nok\n' | ians-forth -n '2DUP S" error" SEARCH NIP NIP IF TYPE CR ELSE 2DROP THEN'
+error: disk full
+```
+
+The code is compiled once before the first line, as if it were a definition, so it can use `IF`, loops, and any word you've defined. The string only lasts until the code finishes with that line, so copy it with `MOVE` if you need it for longer.
+
+A `-e` before `-n` runs before the first line, and a `-e` after it runs once standard input ends. The stack carries over from line to line, so this counts the lines:
+
+```console
+$ printf 'one\ntwo\nthree\n' | ians-forth -e 0 -n '2DROP 1+' -e .
+3
+```
+
+If the code fails on a line, the error says which line of standard input it was on, as in `stdin:3:`.
+
+## Arguments and the environment
+
+Anything after a file is passed to the program. `NEXT-ARG` uses up the next argument and leaves it as a string, or leaves `0 0` once they've all been used. Save this as `greet.fth`:
+
+```forth greet.fth
+: GREET-ALL ( -- )
+  BEGIN NEXT-ARG DUP WHILE ." Hello, " TYPE ." !" CR REPEAT 2DROP ;
+GREET-ALL
+```
+
+```console
+$ ians-forth greet.fth Ada Grace
+Hello, Ada!
+Hello, Grace!
+```
+
+`ARG` leaves an argument without using it up: `1 ARG` is the next one, and `0 ARG` is the name of the program, `ians-forth`. `ARGC @` is how many there are, counting `0 ARG`. When a program ends, Ian's Forth runs any arguments that are left as programs too, so use up the ones that are meant for yours.
+
+`GETENV` leaves the value of an environment variable, or an empty string if there isn't one with that name:
+
+```console
+$ GREETING=Hi ians-forth -e 'S" GREETING" GETENV TYPE'
+Hi
+```
+
+## Standard input and output
+
+`STDIN`, `STDOUT`, and `STDERR` stand for standard input, output, and error, and the file words work on them as if they were files. `EACH-LINE` runs a word on every line that's left in a file, so this numbers the lines that are piped into it. Save this as `number.fth`:
+
+```forth number.fth
+VARIABLE #LINES
+: NUMBERED ( addr u -- )  1 #LINES +!  #LINES @ 3 .R SPACE TYPE CR ;
+' NUMBERED STDIN EACH-LINE
+```
+
+```console
+$ printf 'first\nsecond\n' | ians-forth number.fth
+  1 first
+  2 second
+```
+
+`READ-LINE` reads one line at a time instead, and `SLURP-FID` leaves everything that's left as one string.
+
+Messages that aren't part of a program's output belong on standard error, so they still show up when the output is piped somewhere else:
+
+```forth
+S" Something went wrong" STDERR WRITE-LINE THROW  \ Something went wrong
+```
+
+## Files
+
+`SPIT-FILE` writes a string to a file, replacing what was in it, and `SLURP-FILE` reads a whole file back as a string:
+
+```forth
+S\" milk\neggs\n" S" shopping.txt" SPIT-FILE
+S" shopping.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ milk
+\ eggs
+```
+
+`SLURP-FILE` puts the string in memory reserved by `ALLOCATE`, so give it back with `FREE` once you've finished with it.
+
+To work through a file a line at a time, open it and use `EACH-LINE`:
+
+```forth
+: ITEM ( addr u -- )  ." - " TYPE CR ;
+S" shopping.txt" R/O OPEN-FILE THROW VALUE SHOPPING
+' ITEM SHOPPING EACH-LINE  \ - milk
+\ - eggs
+SHOPPING CLOSE-FILE THROW
+```
+
+The standard file words, such as `OPEN-FILE`, `READ-LINE`, and `WRITE-LINE`, work too. Files are UTF-8 text, unless they're opened with `BIN`, which reads and writes one byte at a time.
+
+## Folders
+
+`MAKE-DIR` makes a folder, along with any folders it's in that don't exist yet. `FILE-EXISTS?` and `DIR-EXISTS?` check whether a file or folder is there:
+
+```forth
+S" notes/2026" MAKE-DIR THROW
+S" Hello" S" notes/2026/first.txt" SPIT-FILE
+S" Again" S" notes/2026/second.txt" SPIT-FILE
+S" notes/2026/first.txt" FILE-EXISTS? .  \ -1
+```
+
+`GLOB` runs a word on every path that matches a pattern, in order. In the pattern, `*` matches any number of characters in a name, `?` matches any one, and `**` matches any number of folders:
+
+```forth
+: .NAME ( addr u -- )  TYPE SPACE ;
+' .NAME S" notes/**/*.txt" GLOB  \ notes/2026/first.txt notes/2026/second.txt
+```
+
+`SET-DIR` changes the current folder, which is where file names that don't start from the root are looked for, and `GET-DIR` leaves it:
+
+```forth
+S" notes" SET-DIR THROW
+' .NAME S" 2026/f*" GLOB  \ 2026/first.txt
+S" .." SET-DIR THROW
+```
+
+`OPEN-DIR`, `READ-DIR`, and `CLOSE-DIR` list a folder one name at a time, `DELETE-DIR` deletes an empty folder, and `FILENAME-MATCH` checks a name against a pattern.
+
+## Running other commands
+
+`SYSTEM` runs a command as if it was typed into the shell, which is `sh` on Linux and macOS and `cmd` on Windows. Afterwards, `$?` leaves the command's exit status:
+
+```forth
+S" echo Hello" SYSTEM  \ Hello
+S" exit 3" SYSTEM $? .  \ 3
+```
+
+`SH-GET` runs a command and leaves what it printed as a string, in memory reserved by `ALLOCATE`:
+
+```forth
+S" echo Hello" SH-GET  2DUP TYPE  DROP FREE THROW  \ Hello
+```
+
+`OPEN-PIPE` starts a command and gives you a file to read what it prints, with `R/O`, or to write what it reads, with `W/O`. `CLOSE-PIPE` waits for the command to finish and leaves its exit status:
+
+```forth
+S" sort" W/O OPEN-PIPE THROW VALUE SORTER
+S" pear" SORTER WRITE-LINE THROW
+S" apple" SORTER WRITE-LINE THROW
+SORTER CLOSE-PIPE THROW .  \ apple
+\ pear
+\ 0
+```
+
+## Watching a program as you write it
+
+`--watch` runs a program, and then runs it again each time you save it:
+
+```sh
+ians-forth --watch game.fth
+```
+
+Each run starts afresh, in a new Ian's Forth, and the screen is cleared before it. Changes to the files that the program includes count too, and anything after the file is passed to the program as usual. If a file changes while the program is still running, Ian's Forth stops it and starts again. An error is printed as usual, and Ian's Forth carries on watching, so you can fix the mistake and save again. Press Ctrl+C to stop watching.
+
+## Building a program to share
+
+`--build` makes a program into a command of its own, which runs without Ian's Forth installed:
+
+```console
+$ ians-forth --build greet.fth -o greet
+$ ./greet Ada
+Hello, Ada!
+```
+
+The new file is a copy of `ians-forth` with the program attached to the end, so it's about the same size, and it runs anywhere that `ians-forth` itself would. Every `.fth` file in the program's folder, and in the folders inside it, is attached as well, apart from folders whose names start with a dot. `INCLUDE` and `REQUIRE` look for files among the attached ones before they look on the disk, so a program that's split across several files still works. Other files, such as data that the program reads, aren't attached.
+
+All the arguments go to the program, even ones like `--help`, and `0 ARG` is the new command's own name. On Windows, give it a name that ends in `.exe`. On macOS, `--build` signs it with `codesign`, which macOS requires before it will run it.
