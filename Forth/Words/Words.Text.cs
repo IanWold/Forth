@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Forth;
 
@@ -220,7 +221,7 @@ public static partial class Words {
 
             SPLIT isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: TRIM, SEARCH, EACH-LINE
+            See also: SPLIT-MATCHES, TRIM, SEARCH, EACH-LINE
             """
         ] =
             new(state => {
@@ -496,6 +497,281 @@ public static partial class Words {
 
                 return Result.Ok;
             }),
+
+        ["MATCH?", """
+            ( addr1 u1 addr2 u2 -- flag )
+
+            Leaves -1 if the first string contains a match for the pattern in the second string, or 0 if it doesn't.
+
+                S" order 66 shipped" S" \d+" MATCH? .  \ -1
+                S" no numbers here" S" \d+" MATCH? .  \ 0
+
+            It remembers the first match it finds, and GROUP gives its text and the text of its captures, the parts of the pattern in brackets:
+
+                S" 2026-12-25" S" (\d+)-(\d+)-(\d+)" MATCH? DROP
+                1 GROUP TYPE SPACE 3 GROUP TYPE  \ 2026 25
+
+            The pattern is a regular expression, written the way .NET writes them.
+            The parts you'll use most are:
+
+            - . for any character, \d for a digit, \w for a letter, digit or _, and \s for a space, tab or line break
+            - [abc] for any one of a, b or c, [a-z] for any one from a to z, and [^abc] for anything but a, b or c
+            - * after something for any number of it, + for one or more, and ? for none or one
+            - ^ and $ for the start and end of the string
+            - | between choices, and brackets around a part of the pattern to capture it
+            - \ before any of .$^{[(|)*+?\ to match the character itself, as in \.
+
+            Capitals are different from small letters, unless the pattern starts with (?i):
+
+                S" Hello" S" (?i)^hello$" MATCH? .  \ -1
+
+            A pattern sees most emoji, and the other characters above U+FFFF, as two characters each.
+            So . on its own matches only half of one, but .+ or [^,]+ match whole ones.
+
+            Write patterns with S" rather than S\", so their \ characters stay as they are.
+            To match a " character, which can't go inside S", write \x22.
+            It throws exception -268 if the pattern isn't valid, with a message that says what's wrong with it.
+
+            MATCH? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: GROUP, EACH-MATCH, REPLACE-ALL, SPLIT-MATCHES, SEARCH
+            """
+        ] =
+            Regions((state, text, textLength, pattern, patternLength) => {
+                var input = ReadText(state, text, textLength).ToString();
+
+                if (FindMatch(input, ReadText(state, pattern, patternLength).ToString(), out var match) is Error error) {
+                    return error;
+                }
+
+                state.LastMatch = match;
+                state.Stack.Push(Flag(match.Success));
+
+                return Result.Ok;
+            }),
+
+        ["GROUP", """
+            ( n -- addr u )
+
+            Leaves the text of capture n from the last match that MATCH? found, or the whole match for 0.
+
+                S" width = 80" S" (\w+)\s*=\s*(\d+)" MATCH? DROP
+                0 GROUP TYPE  \ width = 80
+                2 GROUP TYPE  \ 80
+
+            The captures are numbered in the order their opening brackets come in the pattern, starting from 1.
+            It leaves an empty string if there's no capture n, if capture n took no part in the match, or if the last MATCH? didn't find one.
+            In the word that EACH-MATCH runs, it gives the captures of the match that EACH-MATCH has reached.
+
+            The text is copied when MATCH? runs, so changing the string afterwards doesn't change what GROUP gives.
+            The string GROUP leaves is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+            To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
+
+            GROUP isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: MATCH?, EACH-MATCH
+            """
+        ] =
+            Take((state, number) => {
+                var text = number is >= 0 and <= int.MaxValue && state.LastMatch is { } match ? match.Groups[(int)number].Value : "";
+                var address = state.Transient(text, out var length);
+
+                state.Stack.Push(address, length);
+
+                return Result.Ok;
+            }),
+
+        ["EACH-MATCH", """
+            ( addr1 u1 addr2 u2 xt -- )
+
+            Runs the word with the execution token xt once for each match of the pattern in the second string, from the start of the first string to its end.
+            The word takes ( -- ), and GROUP gives it the text of the match and of its captures.
+
+                : .MATCH ( -- )  0 GROUP TYPE SPACE ;
+                S" 3 cats, 12 dogs and 1 bird" S" \d+" ' .MATCH EACH-MATCH  \ 3 12 1
+
+            Each match starts after the end of the one before, so they don't overlap.
+            The word can also use what's under the strings on the stack, so this adds up the numbers in a string:
+
+                : ADD-NUMBER ( n1 -- n2 )  0 GROUP S>N? DROP + ;
+                0 S" 3 cats, 12 dogs and 1 bird" S" \d+" ' ADD-NUMBER EACH-MATCH .  \ 16
+
+            When it's finished, GROUP gives the captures of the match it gave before EACH-MATCH started, so one EACH-MATCH can run inside another.
+            It throws exception -268 if the pattern isn't valid, as MATCH? does.
+
+            EACH-MATCH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: MATCH?, GROUP, SPLIT-MATCHES
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 5) {
+                    return Errors.Underflow(5);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var visit)) {
+                    return Errors.Token();
+                }
+
+                var patternValid = TryPopRegion(state, out var pattern, out var patternLength);
+                var textValid = TryPopRegion(state, out var text, out var textLength);
+
+                if (!patternValid || !textValid) {
+                    return Errors.Range();
+                }
+
+                var input = ReadText(state, text, textLength).ToString();
+
+                if (FindMatch(input, ReadText(state, pattern, patternLength).ToString(), out var match) is Error error) {
+                    return error;
+                }
+
+                var previous = state.LastMatch;
+
+                for (; match.Success; match = match.NextMatch()) {
+                    state.LastMatch = match;
+
+                    if (visit.Call(state) is not Ok and var result) {
+                        state.LastMatch = previous;
+                        return result;
+                    }
+                }
+
+                state.LastMatch = previous;
+
+                return Result.Ok;
+            }),
+
+        ["SPLIT-MATCHES", """
+            ( addr1 u1 addr2 u2 xt -- )
+
+            Splits the first string into pieces wherever the pattern in the second string matches, and runs the word with the execution token xt on each piece.
+            The word gets each piece as a string, so it takes ( addr u -- ).
+
+                : .PIECE ( addr u -- )  ." [" TYPE ." ] " ;
+                S" one  two   three" S" \s+" ' .PIECE SPLIT-MATCHES  \ [one] [two] [three]
+
+            It works like SPLIT, but with a pattern in place of a character, so the pieces can be split by several characters, or by different ones:
+
+                S" a, b ;c" S" \s*[,;]\s*" ' .PIECE SPLIT-MATCHES  \ [a] [b] [c]
+
+            The pieces don't include the matches.
+            There's always one more piece than there are matches, so a match at the start or end of the string leaves an empty piece there.
+            To split a line into words, TRIM it first, so spaces at its ends don't leave empty pieces.
+            Each piece is part of the same string rather than a copy.
+
+            It throws exception -268 if the pattern isn't valid, as MATCH? does.
+
+            SPLIT-MATCHES isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SPLIT, EACH-MATCH, MATCH?, TRIM
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 5) {
+                    return Errors.Underflow(5);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var visit)) {
+                    return Errors.Token();
+                }
+
+                var patternValid = TryPopRegion(state, out var pattern, out var patternLength);
+                var textValid = TryPopRegion(state, out var text, out var textLength);
+
+                if (!patternValid || !textValid) {
+                    return Errors.Range();
+                }
+
+                var input = ReadText(state, text, textLength).ToString();
+
+                if (FindMatch(input, ReadText(state, pattern, patternLength).ToString(), out var match) is Error error) {
+                    return error;
+                }
+
+                var position = 0;
+                var cell = 0L;
+                var start = 0L;
+
+                for (; match.Success; match = match.NextMatch()) {
+                    for (; position < match.Index; position++) {
+                        cell += char.IsLowSurrogate(input[position]) ? 0 : 1;
+                    }
+
+                    stateStack.Push(text + start, cell - start);
+
+                    if (visit.Call(state) is not Ok and var result) {
+                        return result;
+                    }
+
+                    for (; position < match.Index + match.Length; position++) {
+                        cell += char.IsLowSurrogate(input[position]) ? 0 : 1;
+                    }
+
+                    start = cell;
+                }
+
+                stateStack.Push(text + start, textLength - start);
+
+                return visit.Call(state);
+            }),
+
+        ["REPLACE-ALL", """
+            ( addr1 u1 addr2 u2 addr3 u3 -- addr4 u4 )
+
+            Leaves a copy of the first string with every match of the pattern in the second string replaced by the third string.
+
+                S" one, two,three" S" ,\s*" S" ; " REPLACE-ALL TYPE  \ one; two; three
+
+            In the third string, $1 stands for the text of capture 1, $2 for capture 2 and so on, and $0 for the whole match.
+            Write $$ for a $ sign.
+
+                S" 2026-12-25" S" (\d+)-(\d+)-(\d+)" S" $3/$2/$1" REPLACE-ALL TYPE  \ 25/12/2026
+
+            It leaves a copy of the first string as it is if the pattern doesn't match.
+            It throws exception -268 if the pattern isn't valid, as MATCH? does.
+
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+            To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
+
+            REPLACE-ALL isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: MATCH?, GROUP, SUBSTITUTE
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 6) {
+                    return Errors.Underflow(6);
+                }
+
+                var replacementValid = TryPopRegion(state, out var replacement, out var replacementLength);
+                var patternValid = TryPopRegion(state, out var pattern, out var patternLength);
+                var textValid = TryPopRegion(state, out var text, out var textLength);
+
+                if (!replacementValid || !patternValid || !textValid) {
+                    return Errors.Range();
+                }
+
+                var input = ReadText(state, text, textLength).ToString();
+                var expression = ReadText(state, pattern, patternLength).ToString();
+                string replaced;
+
+                try {
+                    replaced = Regex.Replace(input, expression, ReadText(state, replacement, replacementLength).ToString());
+                }
+                catch (ArgumentException exception) {
+                    return new Error(Errors.InvalidPattern, exception.Message);
+                }
+
+                var address = state.Transient(replaced, out var length);
+
+                stateStack.Push(address, length);
+
+                return Result.Ok;
+            }),
     };
 
     private static Result StoreString(State state, bool append) {
@@ -551,5 +827,16 @@ public static partial class Words {
         }
 
         return new Error(Errors.InvalidAddress, "Requires a variable that holds 0 or a string from $! or $+!.");
+    }
+
+    private static Result FindMatch(string input, string pattern, out Match match) {
+        try {
+            match = Regex.Match(input, pattern);
+            return Result.Ok;
+        }
+        catch (ArgumentException exception) {
+            match = Match.Empty;
+            return new Error(Errors.InvalidPattern, exception.Message);
+        }
     }
 }

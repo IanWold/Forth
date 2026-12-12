@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Text.RegularExpressions;
 
 namespace Forth;
 
@@ -28,6 +29,7 @@ public class Job(long address, string name) {
     public int LocalTop { get; set; }
     public int Depth { get; set; }
     public Error? Caught { get; set; }
+    public Match? LastMatch { get; set; }
 
     public void Reset() {
         Stack = new();
@@ -37,6 +39,7 @@ public class Job(long address, string name) {
         Locals = new long[64];
         LocalBase = LocalTop = Depth = 0;
         Caught = null;
+        LastMatch = null;
         Wait = Wait.None;
         Awakened = false;
     }

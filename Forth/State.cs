@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Forth;
 
@@ -61,6 +62,7 @@ public class State {
         Current = Forth;
         SetOrder([Forth]);
         Scheduler = new Scheduler(this);
+        Regex.CacheSize = 64;
     }
 
     public Stack<long> Stack { get; private set; } = new();
@@ -77,6 +79,7 @@ public class State {
     public int LocalTop { get; set; }
     public List<Control> Control { get; } = [];
     public Definition? Definition { get; set; }
+    public Match? LastMatch { get; set; }
     public WordList Forth { get; }
     public List<WordList> WordLists { get; } = [];
     public IReadOnlyList<WordList> Order => order;
@@ -427,6 +430,7 @@ public class State {
         job.LocalTop = LocalTop;
         job.Depth = Depth;
         job.Caught = Caught;
+        job.LastMatch = LastMatch;
         Memory[job.Address] = Memory[Base];
     }
 
@@ -440,6 +444,7 @@ public class State {
         LocalTop = job.LocalTop;
         Depth = job.Depth;
         Caught = job.Caught;
+        LastMatch = job.LastMatch;
         User = job.Address;
         Memory[Base] = Memory[job.Address];
     }
