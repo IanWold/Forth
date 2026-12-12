@@ -4,6 +4,12 @@ using System.Text.RegularExpressions;
 namespace Forth.Tests;
 
 public partial class PromptTests {
+    [GeneratedRegex(@"\\ Error: (?<message>.*)$", RegexOptions.Multiline)]
+    private static partial Regex Expected();
+
+    [GeneratedRegex(@"^\\ Exit code: (?<code>-?\d+)\r?$", RegexOptions.Multiline)]
+    private static partial Regex ExitCode();
+    
     private static readonly string Folder = Path.Combine(Suite.Root, "Forth.Tests/Programs/prompt");
 
     public static TheoryData<string> Files =>
@@ -34,13 +40,10 @@ public partial class PromptTests {
 
             Assert.Empty(Suite.FindFailures(path, Result.Ok, await output));
             Assert.Equal(Expected().Matches(typed).Select(match => match.Groups["message"].Value), (await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries));
-            Assert.Equal(0, forth.ExitCode);
+            Assert.Equal(ExitCode().Match(typed) is { Success: true } code ? int.Parse(code.Groups["code"].Value) : 0, forth.ExitCode);
         }
         finally {
             forth.Kill();
         }
     }
-
-    [GeneratedRegex(@"\\ Error: (?<message>.*)$", RegexOptions.Multiline)]
-    private static partial Regex Expected();
 }

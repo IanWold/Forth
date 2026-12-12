@@ -65,4 +65,29 @@ public partial class ScriptTests {
             forth.Kill();
         }
     }
+
+    [Fact(Timeout = 30_000)]
+    public async Task OpenFilesAreSaved() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(OpenFilesAreSaved));
+
+        await File.WriteAllTextAsync(
+            Path.Combine(workspace, "unclosed.fth"),
+            """
+            S" unclosed.txt" W/O CREATE-FILE THROW VALUE UNCLOSED
+            S" Saved without CLOSE-FILE" UNCLOSED WRITE-LINE THROW
+            """,
+            cancellation
+        );
+
+        using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["unclosed.fth"]) {
+            WorkingDirectory = workspace,
+            RedirectStandardOutput = true,
+        })!;
+
+        await forth.WaitForExitAsync(cancellation);
+
+        Assert.Equal(0, forth.ExitCode);
+        Assert.Equal("Saved without CLOSE-FILE\n", await File.ReadAllTextAsync(Path.Combine(workspace, "unclosed.txt"), cancellation));
+    }
 }
