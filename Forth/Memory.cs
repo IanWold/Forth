@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 namespace Forth;
@@ -10,6 +11,7 @@ public class Memory(int reserved) {
     private long[] cells = new long[Math.Max(4096, reserved)];
     private readonly List<long[]?> segments = [null];
     private readonly Stack<int> released = new();
+    private readonly Dictionary<long, object> handles = [];
 
     public int Reserved { get; } = reserved;
     public long[] Cells => cells;
@@ -90,6 +92,17 @@ public class Memory(int reserved) {
         return true;
     }
 
+    public long Attach(object handle) {
+        TryAllocate(0, out var address);
+
+        handles[address] = handle;
+
+        return address;
+    }
+
+    public bool TryGetHandle<T>(long address, [NotNullWhen(true)] out T? handle) where T : class =>
+        (handle = handles.GetValueOrDefault(address) as T) is not null;
+
     public bool TryFree(long address) {
         if ((address & OffsetMask) != 0 || !TryGetSegment(address, out _)) {
             return false;
@@ -97,7 +110,10 @@ public class Memory(int reserved) {
 
         var id = (int)(address >> SegmentShift);
         segments[id] = null;
+
         released.Push(id);
+        handles.Remove(address);
+
         return true;
     }
 
@@ -107,7 +123,9 @@ public class Memory(int reserved) {
         }
 
         Array.Resize(ref segment, (int)size);
+        
         segments[(int)(address >> SegmentShift)] = segment;
+
         return true;
     }
 
