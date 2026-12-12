@@ -101,6 +101,9 @@ TRUE STOPS                          \ Error: STOPS: That's enough.
 EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on the stack.
 -10 THROW                           \ Error: THROW: Division by zero.
 1234 THROW                          \ Error: THROW: Uncaught exception 1234.
+-256 THROW                          \ Error: THROW: Invalid execution token.
+-263 THROW                          \ Error: THROW: OPEN-DIR failed.
+-268 THROW                          \ Error: THROW: Uncaught exception -268.
 QUOTED                              \ Error: QUOTED: EXECUTE: /: Division by zero.
 ENDLESS                             \ Error: ... ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: Return stack overflow.
 

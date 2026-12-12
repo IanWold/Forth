@@ -10,6 +10,7 @@ S" localstest.fth" INCLUDED
 S" toolstest.fth" INCLUDED
 S" tasktest.fth" INCLUDED
 S" filetest.fth" INCLUDED
+S" foldertest.fth" INCLUDED
 S" blocktest.fth" INCLUDED
 S" errortest.fth" INCLUDED
 S" limittest.fth" INCLUDED

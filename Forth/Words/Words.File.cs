@@ -193,7 +193,7 @@ public static partial class Words {
             The item x is always 0 in Ian's Forth.
             Other Forths might use it for information about the file.
 
-            See also: OPEN-FILE, DELETE-FILE
+            See also: FILE-EXISTS?, DIR-EXISTS?, OPEN-FILE, DELETE-FILE
             """
         ] =
             Text((state, name) => {
@@ -449,7 +449,7 @@ public static partial class Words {
                 EXAMPLE CLOSE-FILE THROW
                 S" example.fth" INCLUDED  \ 5
 
-            If it's used in a file, it looks for the other file in the same folder first, and then in the folder where Ian's Forth was started.
+            If it's used in a file, it looks for the other file in the same folder first, and then in the current folder.
             It throws exception -38 if it can't find the file.
 
             See also: INCLUDE, REQUIRED, EVALUATE
@@ -469,7 +469,7 @@ public static partial class Words {
 
             The name ends at the next space, so use INCLUDED for a file with a space in its name.
 
-            If it's used in a file, it looks for the other file in the same folder first, and then in the folder where Ian's Forth was started.
+            If it's used in a file, it looks for the other file in the same folder first, and then in the current folder.
             It throws exception -38 if it can't find the file.
 
             See also: INCLUDED, REQUIRE
