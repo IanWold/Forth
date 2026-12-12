@@ -28,13 +28,20 @@ switch (args) {
         return 0;
 }
 
-if (args.Length > 0) {
+var status = args.Length > 0 ? RunFiles(interpreter, output) : RunRepl(interpreter, output, terminal);
+
+interpreter.FlushFiles();
+return status;
+
+static int RunFiles(Interpreter interpreter, Output output) {
     while (interpreter.NextArgument() is string path) {
         switch (interpreter.Include(path)) {
             case Error { Code: Errors.Quit }:
-            case Bye:
                 output.EndLine();
                 return 0;
+            case Bye { Status: var status }:
+                output.EndLine();
+                return status;
             case Error { Code: Errors.Abort }:
                 output.EndLine();
                 return 1;
@@ -48,10 +55,7 @@ if (args.Length > 0) {
     return 0;
 }
 
-RunRepl(interpreter, output, terminal);
-return 0;
-
-static void RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) {
+static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) {
     Console.CancelKeyPress += (_, press) => press.Cancel = interpreter.Interrupt();
 
     if (terminal is not null) {
@@ -74,15 +78,16 @@ static void RunRepl(Interpreter interpreter, Output output, ITerminal? terminal)
                     ? LineEditor.Point(failure.Line, failure.Start, terminal.Width, repeat: !output.IsMarked)
                     : []);
                 break;
-            case Bye:
+            case Bye { Status: var status }:
                 output.EndLine();
-                return;
+                return status;
         }
 
         output.EndLine();
     }
 
     output.EndLine();
+    return 0;
 }
 
 static void ReportError(Output output, string message, params string[] pointer) {

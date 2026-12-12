@@ -384,6 +384,18 @@ public class State {
         }
     }
 
+    public void FlushFiles() {
+        foreach (var (id, channel) in files) {
+            if (id > StandardError) {
+                try {
+                    channel.Flush();
+                }
+                catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException) {
+                }
+            }
+        }
+    }
+
     public Snapshot Snapshot() => new(
         Memory.Here,
         Latest,

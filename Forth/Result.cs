@@ -21,7 +21,6 @@ public record Error(long Code, string Message) {
         : this with { Message = Trace == TraceLimit ? $"... {Message}" : $"{context}: {Message}", Trace = Trace + 1 };
 }
 
-public record Bye {
-    public static readonly Bye Instance = new();
-    private Bye() { }
+public record Bye(int Status) {
+    public static readonly Bye Instance = new(0);
 }
