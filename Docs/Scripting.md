@@ -1,4 +1,4 @@
-Ian's Forth runs programs from the command line as well as at the prompt, so you can use it for the small tools and scripts you might otherwise write for a shell. This page covers running programs, code on the command line, reading and writing files and folders, running other commands, and turning a program into a command you can share. It assumes you've read the [tutorial](tutorial.md), or know some Forth already.
+Ian's Forth runs programs from the command line as well as at the prompt, so you can use it for the small tools and scripts you might otherwise write for a shell. This page covers running programs, code on the command line, reading and writing files and folders, matching text, running other commands, and turning a program into a command you can share. It assumes you've read the [tutorial](tutorial.md), or know some Forth already.
 
 ## Running a program
 
@@ -180,6 +180,31 @@ S" .." SET-DIR THROW
 ```
 
 `OPEN-DIR`, `READ-DIR`, and `CLOSE-DIR` list a folder one name at a time, `DELETE-DIR` deletes an empty folder, and `FILENAME-MATCH` checks a name against a pattern.
+
+## Matching text
+
+`MATCH?` checks whether a string contains a match for a regular expression, and `GROUP` gives the parts of the match in brackets. This prints who logged in, and when:
+
+```console
+$ printf 'login ada 09:14\nlogout ada 17:02\nlogin grace 08:55\n' | ians-forth -n 'S" ^login (\w+) (\S+)" MATCH? IF 1 GROUP TYPE ."  at " 2 GROUP TYPE CR THEN'
+ada at 09:14
+grace at 08:55
+```
+
+`REPLACE-ALL` replaces every match, and in what it puts in, `$1` stands for the first part in brackets, `$2` for the second, and so on:
+
+```forth
+S" 2026-12-25" S" (\d+)-(\d+)-(\d+)" S" $3/$2/$1" REPLACE-ALL TYPE  \ 25/12/2026
+```
+
+`SPLIT-MATCHES` runs a word on each piece of a string between matches, so it can split a line into fields, however many spaces are between them:
+
+```forth
+: .FIELD ( addr u -- )  ." [" TYPE ." ] " ;
+S" ada  09:14   ok" S" \s+" ' .FIELD SPLIT-MATCHES  \ [ada] [09:14] [ok]
+```
+
+`EACH-MATCH` runs a word on every match, and `HELP MATCH?` lists the parts of a regular expression that you'll use most. Regular expressions are written the way .NET writes them.
 
 ## Running other commands
 

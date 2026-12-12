@@ -50,6 +50,7 @@ public static class Errors {
     public const long CloseDirFailed = -265;
     public const long MakeDirFailed = -266;
     public const long DeleteDirFailed = -267;
+    public const long InvalidPattern = -268;
 
     private static readonly string[] Standard = [
         "Aborted.",
@@ -146,6 +147,7 @@ public static class Errors {
         "CLOSE-DIR failed.",
         "MAKE-DIR failed.",
         "DELETE-DIR failed.",
+        "Invalid pattern.",
     ];
 
     public static Error Thrown(long code) =>
