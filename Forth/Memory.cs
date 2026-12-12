@@ -130,7 +130,7 @@ public class Memory(int reserved) {
         }
 
         if (TryGetSegment(address, out var segment) && segment.Length < length) {
-            TryResize(address, Math.Max(length, segment.Length * 2));
+            TryResize(address, Math.Max(length, Math.Min(segment.Length * 2L, Limit)));
         }
 
         var index = address;

@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -68,6 +69,7 @@ public class State {
     public Stack<long> Stack { get; private set; } = new();
     public Stack<long> ReturnStack { get; private set; } = new();
     public Stack<double> Floats { get; private set; } = new();
+    public Stack<BigInteger> Bigs { get; private set; } = new();
     public Memory Memory { get; } = new(Reserved);
     public Tokenizer Tokens { get; }
     public Blocks Blocks { get; }
@@ -308,16 +310,30 @@ public class State {
         return source.Buffer;
     }
 
-    public long Transient(ReadOnlySpan<char> text, out long length) {
-        ref var address = ref transient[nextTransient];
-        nextTransient = (nextTransient + 1) % transient.Length;
+    public Result Transient(ReadOnlySpan<char> text, out long address, out long length) {
+        address = length = 0;
 
-        if (address == 0) {
-            Memory.TryAllocate(Math.Max(text.Length, 64), out address);
+        if (text.Length > Memory.Limit) {
+            foreach (var _ in text.EnumerateRunes()) {
+                length++;
+            }
+
+            if (length > Memory.Limit) {
+                return new Error(-59, $"Requires a string of at most {Memory.Limit} characters.");
+            }
         }
 
-        length = Memory.Store(address, text);
-        return address;
+        ref var slot = ref transient[nextTransient];
+        nextTransient = (nextTransient + 1) % transient.Length;
+
+        if (slot == 0) {
+            Memory.TryAllocate(Math.Clamp(text.Length, 64, Memory.Limit), out slot);
+        }
+
+        address = slot;
+        length = Memory.Store(slot, text);
+
+        return Result.Ok;
     }
 
     public long Permanent(string text, out long length) {
@@ -424,6 +440,7 @@ public class State {
         job.Stack = Stack;
         job.ReturnStack = ReturnStack;
         job.Floats = Floats;
+        job.Bigs = Bigs;
         job.Loops = Loops;
         job.Locals = Locals;
         job.LocalBase = LocalBase;
@@ -438,6 +455,7 @@ public class State {
         Stack = job.Stack;
         ReturnStack = job.ReturnStack;
         Floats = job.Floats;
+        Bigs = job.Bigs;
         Loops = job.Loops;
         Locals = job.Locals;
         LocalBase = job.LocalBase;
@@ -467,6 +485,7 @@ public class State {
         if (!keepStacks) {
             Stack.Clear();
             Floats.Clear();
+            Bigs.Clear();
         }
 
         ReturnStack.Clear();
