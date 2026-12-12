@@ -6,7 +6,7 @@
 
 A fully **standards-compliant** and **self-documenting** [Forth](https://en.wikipedia.org/wiki/Forth_(programming_language))
 
-[Documentation](Docs/README.md) • [Reference](https://ian.wold.guru/Forth/words.html) • [Download](https://github.com/IanWold/Forth/releases)
+[Tutorial](Docs/Tutorial.md) • [Reference](https://ian.wold.guru/Forth/reference.html) • [Download](https://github.com/IanWold/Forth/releases)
 
 </div>
 
@@ -79,7 +79,7 @@ This squares a number by multiplying it by a copy of itself:
 See also: ?DUP, OVER, 2DUP
 ```
 
-The same descriptions are used to generate the [website's words reference](https://ian.wold.guru/Forth/words.html), and an automated test ensures all the sample code in the descriptions actually execute. Nifty!
+The same descriptions are used to generate the [website's reference](https://ian.wold.guru/Forth/reference.html), and an automated test ensures all the sample code in the descriptions actually execute. Nifty!
 
 ## Standard Conformance
 

@@ -35,3 +35,5 @@ ians-forth program.fth
 ```
 
 To find out what a word does, use `HELP DUP` at the prompt, or `ians-forth --help dup` on the command line.
+
+New to Forth? The [tutorial](tutorial.md) walks you through the prompt, the language and running files.

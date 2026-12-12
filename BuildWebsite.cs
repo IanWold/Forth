@@ -24,7 +24,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
     })
     .Use(project => {
         var sections = Words.Sets().Select(set => {
-            var page = $"words-{set.Heading.ToLowerInvariant().Replace(' ', '-')}";
+            var page = $"reference-{set.Heading.ToLowerInvariant().Replace(' ', '-')}";
             var aliases = Words.Aliases
                 .Where(alias => set.Words.Any(word => word.Name == alias.Name))
                 .Select(alias => Words.Dictionary[alias.Alias]);
@@ -42,8 +42,8 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             .SelectMany(section => section.Entries)
             .ToDictionary(entry => entry.Name, entry => entry.Link);
 
-        project.AddOutput(new MetalsharpFile("", "./words.html", new() {
-            ["template"] = "words",
+        project.AddOutput(new MetalsharpFile("", "./reference.html", new() {
+            ["template"] = "reference",
             ["sections"] = sections,
         }));
 
@@ -87,7 +87,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 ,
                 $"./{section.Page}.html",
                 new() {
-                    ["parent"] = "Words",
+                    ["parent"] = "Reference",
                 }
             ));
         }
@@ -128,7 +128,8 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     <a href="index.html"><strong>Ian's Forth</strong></a>
                     <ul>
                         <li><a {% if page == "install" %}aria-current="page" {% endif %}href="install.html">Install</a></li>
-                        <li><a {% if page contains "words" %}aria-current="page" {% endif %}href="words.html">Words</a></li>
+                        <li><a {% if page == "tutorial" %}aria-current="page" {% endif %}href="tutorial.html">Tutorial</a></li>
+                        <li><a {% if page contains "reference" %}aria-current="page" {% endif %}href="reference.html">Reference</a></li>
                         <li><a href="https://github.com/IanWold/Forth">GitHub</a></li>
                     </ul>
                 </nav>
@@ -139,7 +140,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             """
     ))
     .AddInput(new MetalsharpFile(
-        filePath: "templates/words.liquid",
+        filePath: "templates/reference.liquid",
         text: """
             <input type="search" aria-label="Filter words" placeholder="Filter words, like DUP or &gt;R" autocomplete="off" autocapitalize="none" spellcheck="false">
             <p class="empty" role="status" hidden>No words match.</p>

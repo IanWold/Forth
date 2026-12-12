@@ -1,0 +1,301 @@
+This tutorial starts at the prompt and ends with a program in a file, introducing Forth along the way. It assumes you've [installed Ian's Forth](install.md), but not that you've used Forth before.
+
+## The prompt
+
+Run `ians-forth` with nothing after it to start a prompt, which is a `>` on a line of its own:
+
+```
+$ ians-forth
+>
+```
+
+Type a line of Forth under the `>` and press Enter. Ian's Forth runs the line, prints whatever it was asked to print, and gives you a new prompt:
+
+```
+>
+2 3 + .
+5
+>
+```
+
+That added 2 and 3 and printed the answer. To leave, type `bye` or `exit`.
+
+From here on, each example is written on one line, with what it prints after a backslash:
+
+```forth
+2 3 + .  \ 5
+```
+
+A backslash starts a comment in Forth, so you can paste the examples into the prompt as they are.
+
+## The stack
+
+Forth keeps the numbers it's working with on a stack. A number you type goes on top of the stack, and a word like `+` or `.` takes the numbers it needs off the top and puts its results back. In `2 3 + .`, the 2 and the 3 go on the stack, `+` replaces them with 5, and `.` takes the 5 off and prints it.
+
+Forth splits a line only at spaces, so every number and word needs a space around it. `2 3+` doesn't work, because Forth reads `3+` as one word, and there's no word by that name.
+
+`.S` prints everything on the stack without removing any of it. The number of items comes first, and the top of the stack is on the right:
+
+```forth
+1 2 3 .S  \ <3> 1 2 3
+. . .  \ 3 2 1
+```
+
+The stack stays as you left it from one line to the next, so `.S` is the quickest way to check where you are.
+
+Arithmetic works just like `+`. Each operator takes the two numbers below it, so there are no parentheses or rules of precedence: things happen in the order you write them.
+
+```forth
+2 3 4 + * .  \ 14
+10 3 - .  \ 7
+7 2 / .  \ 3
+7 2 MOD .  \ 1
+```
+
+Numbers are 64-bit integers, and division rounds toward zero, so `-7 2 /` gives -3.
+
+Some words do nothing but rearrange the stack. Here is what each one does, written the way Forth programmers usually write it: the stack before is on the left of the dashes, the stack after is on the right, and the top of the stack is the last item on each side.
+
+```
+DUP   ( x -- x x )
+DROP  ( x -- )
+SWAP  ( x1 x2 -- x2 x1 )
+OVER  ( x1 x2 -- x1 x2 x1 )
+ROT   ( x1 x2 x3 -- x2 x3 x1 )
+```
+
+Try them with `.S` to see what they do, and use `CLEAR` to empty the stack when you want to start again:
+
+```forth
+1 2 3 ROT .S  \ <3> 2 3 1
+CLEAR .S  \ <0>
+```
+
+Words are case-insensitive, so `clear` works as well as `CLEAR`. This tutorial writes them in capitals so they stand out.
+
+When something goes wrong, Ian's Forth prints what happened in red and empties the stack:
+
+```forth
+1 2 FROB  \ FROB: Unable to recognize word.
+.S  \ <0>
+.  \ .: Requires 1 value on the stack.
+```
+
+## Getting help
+
+Every word built into Ian's Forth comes with its own explanation, so you never have to leave the prompt to look one up. Type `HELP` and then the word:
+
+```
+>
+HELP SWAP
+SWAP ( x1 x2 -- x2 x1 )
+
+Swaps the top two items on the stack.
+
+    1 2 SWAP .S  \ <2> 2 1
+
+Use it when two items are in the wrong order for the next word.
+This subtracts a number from 100, so it has to put the 100 underneath:
+
+    : REMAINING ( n -- n )  100 SWAP - ;
+    30 REMAINING .  \ 70
+
+See also: ROT, 2SWAP
+>
+```
+
+The first line is the word's stack effect, written as above. The letters say what kind of item each one is, like `n` for a number or `addr` for an address, and `HELP HELP` lists them all. Every example in these explanations is run by Ian's Forth's tests, so they show what really gets printed.
+
+You can get the same explanation from the command line:
+
+```sh
+ians-forth --help swap
+```
+
+Put quotes around a name with characters that mean something to your shell, as in `ians-forth --help '>R'`.
+
+`WORDS` prints the name of every word you can use, and the [reference](https://ian.wold.guru/Forth/reference.html) has all of their explanations. `HELP` isn't part of standard Forth, so other Forths may not have it.
+
+## Defining words
+
+A Forth program is made of new words built from old ones. A colon starts a definition, followed by the new word's name, then the words it runs, then a semicolon to end it:
+
+```forth
+: SQUARE ( n -- n*n )  DUP * ;
+7 SQUARE .  \ 49
+```
+
+Forth ignores anything in parentheses, so `( n -- n*n )` is a comment. Most definitions start with one like it, written the same way as the stack effects that `HELP` shows, to say what the word does to the stack.
+
+A word you've defined works just like a built-in one, so the next definition can use it:
+
+```forth
+: CUBE ( n -- n*n*n )  DUP SQUARE * ;
+3 CUBE .  \ 27
+```
+
+A definition can also run over several lines, since Ian's Forth keeps reading until it sees the semicolon:
+
+```
+>
+: CUBE ( n -- n*n*n )
+>
+DUP SQUARE * ;
+>
+```
+
+`HELP` shows how you defined a word, and so does `SEE`:
+
+```forth
+HELP SQUARE  \ : SQUARE ( n -- n*n )  DUP * ;
+```
+
+Defining a word again replaces it in everything you type afterwards, but words you defined before that keep using the old one.
+
+## Making decisions
+
+Comparison words leave a flag on the stack: -1 for true, or 0 for false.
+
+```forth
+3 4 < .  \ -1
+4 3 < .  \ 0
+5 5 = .  \ -1
+```
+
+`IF` takes a flag, and runs the words after it only if the flag is true. `ELSE` is optional, and `THEN` marks the end, which reads oddly at first if you know other languages:
+
+```forth
+: PARITY ( n -- )  2 MOD 0= IF ." even" ELSE ." odd" THEN ;
+4 PARITY  \ even
+7 PARITY  \ odd
+```
+
+`0=` is true if the number is 0, and `."` prints the text after it, up to the next quotation mark.
+
+`IF` and the loops below only work inside a definition, so typing them straight into the prompt gives an error.
+
+## Loops
+
+`DO` and `LOOP` count from one number up to another, not including the last. `DO` takes the limit and then the starting count, and `I` puts the current count on the stack:
+
+```forth
+: STARS ( n -- )  0 DO ." *" LOOP ;
+5 STARS  \ *****
+
+: COUNT-UP ( n -- )  1+ 1 DO I . LOOP ;
+5 COUNT-UP  \ 1 2 3 4 5
+```
+
+`BEGIN` and `UNTIL` repeat the words between them until there's a true flag at `UNTIL`. This one prints the number, takes 1 from it, and stops when it reaches 0:
+
+```forth
+: COUNTDOWN ( n -- )  BEGIN DUP . 1- DUP 0= UNTIL DROP ;
+3 COUNTDOWN  \ 3 2 1
+```
+
+## Variables and constants
+
+The stack is usually all you need, but a variable holds a number until you change it. The variable's name puts its address on the stack, `!` stores a number at an address, `@` fetches it, and `+!` adds to it:
+
+```forth
+VARIABLE SCORE
+10 SCORE !
+SCORE @ .  \ 10
+5 SCORE +!
+SCORE @ .  \ 15
+```
+
+A constant gives a name to a number that doesn't change:
+
+```forth
+7 CONSTANT DAYS-PER-WEEK
+DAYS-PER-WEEK 52 * .  \ 364
+```
+
+## Floating-point numbers
+
+Numbers with fractions live on a separate stack, and the words that work with them start with F. To type one, give it an exponent with an E, as in `1.5E` or `2E`:
+
+```forth
+1.5E 2E F* F.  \ 3.
+2E FSQRT F.  \ 1.4142135623731
+```
+
+Without the E, `1.5` is a double-cell integer, which takes up two places on the ordinary stack. That's what the Forth standard asks for, but it's rarely what you meant:
+
+```forth
+1.5 .S  \ <2> 15 0
+```
+
+## Programs in files
+
+Once you have words worth keeping, put them in a file. Save this as `table.fth`:
+
+```forth
+\ Prints a multiplication table.
+
+: ROW ( n -- )
+  6 1 DO  DUP I * 4 .R  LOOP
+  DROP CR ;
+
+: TABLE ( -- )
+  6 1 DO  I ROW  LOOP ;
+
+TABLE
+```
+
+`ROW` prints the first five multiples of a number, each one right-aligned in four columns by `.R`, and `CR` starts a new line. `TABLE` runs `ROW` for each number from 1 to 5. Only the last line does anything you can see, because everything above it is definitions.
+
+Give the file to `ians-forth` to run it:
+
+```
+$ ians-forth table.fth
+   1   2   3   4   5
+   2   4   6   8  10
+   3   6   9  12  15
+   4   8  12  16  20
+   5  10  15  20  25
+```
+
+Ian's Forth runs a file as if you'd typed it at the prompt, and stops at the end. One difference is that a comment in parentheses can run over several lines in a file, while at the prompt it ends with the line.
+
+When there's an error, Ian's Forth says which file and line it was on, and stops with an exit code of 1:
+
+```
+$ ians-forth table.fth
+table.fth:4: DPU: Unable to recognize word.
+```
+
+Give more than one file to run them in order, so that each can use the words the ones before it defined:
+
+```sh
+ians-forth library.fth program.fth
+```
+
+A file can also run another file with `INCLUDE library.fth`, which looks for it next to the file that includes it.
+
+## Files and the prompt together
+
+`INCLUDE` works at the prompt too, and that's the best way to work on a program. It runs the file, then gives you the prompt back with all of the file's words defined, so you can try them out:
+
+```
+>
+INCLUDE table.fth
+   1   2   3   4   5
+   2   4   6   8  10
+   3   6   9  12  15
+   4   8  12  16  20
+   5  10  15  20  25
+>
+7 ROW
+   7  14  21  28  35
+>
+```
+
+Keep the file open in your editor, and `INCLUDE` it again whenever you change it.
+
+## Where to go next
+
+- `WORDS` and `HELP` at the prompt, or the [reference](https://ian.wold.guru/Forth/reference.html), for everything Ian's Forth can do.
+- [Starting FORTH](https://www.forth.com/starting-forth/) by Leo Brodie, a classic introduction to the language.
+- The [Forth 2012 standard](https://forth-standard.org/standard/index), which Ian's Forth follows, for the exact details of every standard word.
