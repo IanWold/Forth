@@ -44,6 +44,12 @@ public static class Errors {
     public const long InvalidEscape = -259;
     public const long NoDefinition = -260;
     public const long Deadlock = -261;
+    public const long SetDirFailed = -262;
+    public const long OpenDirFailed = -263;
+    public const long ReadDirFailed = -264;
+    public const long CloseDirFailed = -265;
+    public const long MakeDirFailed = -266;
+    public const long DeleteDirFailed = -267;
 
     private static readonly string[] Standard = [
         "Aborted.",
@@ -127,8 +133,27 @@ public static class Errors {
         "REPLACES failed.",
     ];
 
+    private static readonly string[] Extended = [
+        "Invalid execution token.",
+        "Cannot redefine that word.",
+        "Requires an action set with IS.",
+        "Invalid escape.",
+        "Requires a definition.",
+        "No other task can run.",
+        "SET-DIR failed.",
+        "OPEN-DIR failed.",
+        "READ-DIR failed.",
+        "CLOSE-DIR failed.",
+        "MAKE-DIR failed.",
+        "DELETE-DIR failed.",
+    ];
+
     public static Error Thrown(long code) =>
-        new(code, code is < 0 and >= -79 ? Standard[-code - 1] : $"Uncaught exception {code}.");
+        new(code, code switch {
+            < 0 and >= -79 => Standard[-code - 1],
+            <= InvalidToken when InvalidToken - code < Extended.Length => Extended[InvalidToken - code],
+            _ => $"Uncaught exception {code}.",
+        });
 
     public static Error Overflow() =>
         Thrown(ReturnStackOverflow);
