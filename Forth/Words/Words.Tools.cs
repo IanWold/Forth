@@ -590,8 +590,9 @@ public static partial class Words {
             Leaves Ian's Forth.
 
             You can also type exit at the prompt.
+            Use (BYE) instead to leave with an exit status that tells whatever started Ian's Forth that something went wrong.
 
-            See also: QUIT, ABORT
+            See also: (BYE), QUIT, ABORT
             """
         ] =
             new(_ => Result.Bye),

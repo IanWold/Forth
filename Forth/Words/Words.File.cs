@@ -348,7 +348,7 @@ public static partial class Words {
 
             In other Forths, the memory might need room for two more characters than u1.
 
-            See also: READ-FILE, OPEN-FILE, WRITE-LINE
+            See also: READ-FILE, EACH-LINE, OPEN-FILE, WRITE-LINE
             """
         ] =
             Transferring(

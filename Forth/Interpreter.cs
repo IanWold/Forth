@@ -117,6 +117,9 @@ public partial class Interpreter {
     public string? NextArgument() =>
         state.NextArgument();
 
+    public void FlushFiles() =>
+        state.FlushFiles();
+
     public string? ReadLine() {
         state.Interrupted = false;
 
