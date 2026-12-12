@@ -26,7 +26,7 @@ public partial class HelpTests : IDisposable {
         var description = Words.Dictionary[name].Description.ReplaceLineEndings("\n");
         var printed = new StringWriter();
         var output = new Output(printed);
-        var interpreter = new Interpreter(output, new Input(TextReader.Null));
+        var interpreter = new Interpreter(output, new Input(TextReader.Null), errors: printed);
 
         Assert.StartsWith("( ", description);
 

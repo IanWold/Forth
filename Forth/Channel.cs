@@ -1,0 +1,215 @@
+using System.Buffers;
+using System.Text;
+
+namespace Forth;
+
+public abstract class Channel {
+    public virtual long Position {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
+    public virtual long Length =>
+        throw new NotSupportedException();
+
+    public virtual long Read() =>
+        throw new NotSupportedException();
+
+    public virtual long Peek() =>
+        throw new NotSupportedException();
+
+    public virtual void Write(ReadOnlySpan<long> text) =>
+        throw new NotSupportedException();
+
+    public virtual void Resize(long length) =>
+        throw new NotSupportedException();
+
+    public virtual void Flush() { }
+
+    public virtual void Close() { }
+
+    protected static Rune ToRune(long code) =>
+        code is >= 0 and <= 0x10FFFF && Rune.IsValid((int)code)
+        ? new Rune((int)code)
+        : Rune.ReplacementChar;
+}
+
+public class StreamChannel(Stream stream, bool binary, string? path = null) : Channel {
+    private readonly byte[] buffer = new byte[4096];
+    private int start;
+    private int end;
+
+    public string? Path => path;
+
+    public override long Position {
+        get => stream.Position - (end - start);
+        set {
+            stream.Position = value;
+            start = end = 0;
+        }
+    }
+
+    public override long Length =>
+        stream.Length;
+
+    public override long Read() {
+        var code = Decode(out var size);
+        start += size;
+
+        return code;
+    }
+
+    public override long Peek() =>
+        Decode(out _);
+
+    public override void Write(ReadOnlySpan<long> text) {
+        Settle();
+
+        var bytes = ArrayPool<byte>.Shared.Rent(binary ? text.Length : text.Length * 4);
+        var count = 0;
+
+        if (binary) {
+            foreach (var code in text) {
+                bytes[count++] = (byte)code;
+            }
+        }
+        else {
+            foreach (var code in text) {
+                if (code is >= 0 and < 0x80) {
+                    bytes[count++] = (byte)code;
+                }
+                else {
+                    count += ToRune(code).EncodeToUtf8(bytes.AsSpan(count));
+                }
+            }
+        }
+
+        try {
+            stream.Write(bytes, 0, count);
+        }
+        finally {
+            ArrayPool<byte>.Shared.Return(bytes);
+        }
+    }
+
+    public override void Resize(long length) {
+        Settle();
+        stream.SetLength(length);
+    }
+
+    public override void Flush() =>
+        stream.Flush();
+
+    public override void Close() =>
+        stream.Dispose();
+
+    public Stream Settle() {
+        if (start < end && stream.CanSeek) {
+            stream.Position -= end - start;
+            start = end = 0;
+        }
+
+        return stream;
+    }
+
+    private long Decode(out int size) {
+        size = 0;
+        if (!Fill(1)) {
+            return -1;
+        }
+
+        int first = buffer[start];
+        size = 1;
+
+        if (binary || first < 0x80) {
+            return first;
+        }
+
+        var extra = first >= 0xF0 ? 3 : first >= 0xE0 ? 2 : first >= 0xC0 ? 1 : 0;
+        if (extra == 0 || !Fill(1 + extra)) {
+            return first;
+        }
+
+        var value = first & (0x3F >> extra);
+
+        for (var i = 1; i <= extra; i++) {
+            var next = buffer[start + i];
+            if ((next & 0xC0) != 0x80) {
+                return first;
+            }
+
+            value = (value << 6) | (next & 0x3F);
+        }
+
+        size = 1 + extra;
+
+        return value;
+    }
+
+    private bool Fill(int count) {
+        if (end - start >= count) {
+            return true;
+        }
+
+        if (start > 0) {
+            buffer.AsSpan(start, end - start).CopyTo(buffer);
+            end -= start;
+            start = 0;
+        }
+
+        while (end < count) {
+            var read = stream.Read(buffer, end, buffer.Length - end);
+            if (read == 0) {
+                return false;
+            }
+
+            end += read;
+        }
+
+        return true;
+    }
+}
+
+public class InputChannel(Input input) : Channel {
+    public override long Read() =>
+        input.ReadCode();
+
+    public override long Peek() =>
+        input.PeekCode();
+}
+
+public class OutputChannel(Output output, TextWriter? target = null) : Channel {
+    public override void Write(ReadOnlySpan<long> text) {
+        Span<char> chars = stackalloc char[256];
+        var count = 0;
+
+        if (target is not null) {
+            output.Flush();
+        }
+
+        foreach (var code in text) {
+            if (count > chars.Length - 2) {
+                Send(chars[..count]);
+                count = 0;
+            }
+
+            count += ToRune(code).EncodeToUtf16(chars[count..]);
+        }
+
+        Send(chars[..count]);
+    }
+
+    public override void Flush() {
+        output.Flush();
+        target?.Flush();
+    }
+
+    private void Send(ReadOnlySpan<char> text) {
+        if (target is null) {
+            output.Write(text);
+        }
+        else {
+            target.Write(text);
+        }
+    }
+}

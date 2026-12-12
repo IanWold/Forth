@@ -13,7 +13,7 @@ public partial class Interpreter {
     private readonly Action<string> report;
     private bool idling;
 
-    public Interpreter(Output output, Input input, IEnumerable<string>? arguments = null, ITerminal? terminal = null, Action<string>? report = null) {
+    public Interpreter(Output output, Input input, IEnumerable<string>? arguments = null, ITerminal? terminal = null, Action<string>? report = null, TextWriter? errors = null) {
         this.output = output;
         this.input = input;
         this.terminal = terminal;
@@ -21,7 +21,7 @@ public partial class Interpreter {
             output.EndLine();
             output.WriteLine(message);
         });
-        state = new State(output, input, arguments ?? ["ians-forth"]);
+        state = new State(output, input, arguments ?? ["ians-forth"], errors ?? Console.Error);
         state.Scheduler.Failed = (job, error) => Report($"{job.Name}: {error.Message}");
         editor = terminal is null ? null : new LineEditor(terminal, Complete, Idle);
         user = new UserSource(() => {
@@ -272,11 +272,11 @@ public partial class Interpreter {
             return new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}");
         }
 
-        return IncludeFile(state, state.OpenFile(stream), resolved);
+        return IncludeFile(state, state.OpenFile(new StreamChannel(stream, binary: false, resolved)), resolved);
     }
 
     public static Result IncludeFile(State state, long id, string path) {
-        if (!state.TryGetFile(id, out var stream)) {
+        if (!state.TryGetFile(id, out var channel) || channel is not StreamChannel file) {
             return new Error(Errors.FileError, "Invalid file.");
         }
 
@@ -286,7 +286,7 @@ public partial class Interpreter {
         }
 
         state.Included.Add(Path.GetFullPath(path));
-        var source = new FileSource(id, path, stream);
+        var source = new FileSource(id, path, file.Settle());
         state.Push(source);
 
         try {
