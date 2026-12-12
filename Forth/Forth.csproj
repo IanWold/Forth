@@ -11,6 +11,7 @@
     <OptimizationPreference>Speed</OptimizationPreference>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <InterceptorsNamespaces>$(InterceptorsNamespaces);Forth</InterceptorsNamespaces>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

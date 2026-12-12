@@ -36,6 +36,7 @@ public class State {
     private int nextTransient;
     private bool compiling;
     private bool simpleOrder = true;
+    private volatile bool interrupted;
 
     public State(Output output, Input input, IEnumerable<string> arguments) {
         Output = output;
@@ -96,6 +97,12 @@ public class State {
     }
 
     public bool IsDefining => Definition is not null;
+
+    public bool Interrupted {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => interrupted;
+        set => interrupted = value;
+    }
 
     public bool IsCompiling {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

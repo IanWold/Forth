@@ -1,30 +1,192 @@
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 
 namespace Forth;
 
-public class Interpreter {
+public partial class Interpreter {
     private readonly State state;
     private readonly UserSource user;
+    private readonly Output output;
+    private readonly Input input;
+    private readonly LineEditor? editor;
 
-    public Interpreter(Output output, Input input, IEnumerable<string>? arguments = null) {
+    public Interpreter(Output output, Input input, IEnumerable<string>? arguments = null, ITerminal? terminal = null) {
+        this.output = output;
+        this.input = input;
         state = new State(output, input, arguments ?? ["ians-forth"]);
+        editor = terminal is null ? null : new LineEditor(terminal, Complete);
         user = new UserSource(() => {
-            output.EndLine();
-            output.WriteLine(">");
-            return input.ReadLine();
+            var line = Read(out var interrupted);
+
+            if (interrupted) {
+                state.Interrupted = true;
+            }
+
+            return line;
         });
         state.Push(user);
     }
 
     public bool IsDefining => state.IsDefining;
 
+    public (string Line, int Start)? Failure { get; private set; }
+
+    public string Status {
+        get {
+            List<string> parts = [state.IsDefining ? "compiled" : "ok"];
+            List<string> stacks = [];
+            var radix = state.Radix;
+
+            if (radix != 10) {
+                parts.Add(radix == 16 ? "hex" : $"base {state.Memory[State.Base]}");
+            }
+
+            if (state.Stack.Count > 0) {
+                stacks.Add(Items($"<{state.Stack.Count}>", state.Stack.Select(value => Number.Format(value, radix > 0 ? radix : 10))));
+            }
+
+            if (state.Floats.Count > 0) {
+                stacks.Add(Items($"F: <{state.Floats.Count}>", state.Floats.Select(value => Number.FormatFixed(value, state.Precision))));
+            }
+
+            parts.AddRange(stacks);
+
+            List<string> open = [];
+            var waiting = 0;
+
+            foreach (var control in state.Control) {
+                switch (control) {
+                    case ColonSys { Definition: var definition }:
+                        open.Add(definition.Named ? $": {definition.Word.Name}" : ":NONAME");
+                        break;
+
+                    case Orig { Opener: "WHILE" }:
+                        waiting++;
+                        break;
+
+                    case Dest:
+                        open.Add(control.Opener);
+                        open.AddRange(Enumerable.Repeat("WHILE", waiting));
+                        waiting = 0;
+                        break;
+
+                    default:
+                        open.Add(control.Opener);
+                        break;
+                }
+            }
+
+            if (open.Count > 0) {
+                var structures = string.Join(' ', open);
+                parts.Add(stacks.Count > 0 ? $"| {structures}" : structures);
+            }
+
+            return string.Join(' ', parts);
+
+            static string Items(string label, IEnumerable<string> values) {
+                List<string> shown = [];
+                var length = 0;
+
+                foreach (var value in values) {
+                    if (shown.Count > 0 && length + value.Length > 40) {
+                        shown.Add("...");
+                        break;
+                    }
+
+                    shown.Add(value);
+                    length += value.Length + 1;
+                }
+
+                shown.Add(label);
+                shown.Reverse();
+
+                return string.Join(' ', shown);
+            }
+        }
+    }
+
     public string? NextArgument() =>
         state.NextArgument();
+
+    public string? ReadLine() {
+        state.Interrupted = false;
+
+        var line = Read(out var interrupted);
+
+        if (interrupted) {
+            state.Reset(keepStacks: true);
+            return "";
+        }
+
+        return line;
+    }
+
+    public bool Interrupt() {
+        if (state.Interrupted) {
+            return false;
+        }
+
+        state.Interrupted = true;
+        return true;
+    }
+
+    public Completion Complete(string line, int cursor) {
+        var start = cursor;
+        while (start > 0 && line[start - 1] > ' ') {
+            start--;
+        }
+
+        var prefix = line[start..cursor];
+
+        if (line[..start].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) is [.., var previous] && previous.ToUpperInvariant() is "INCLUDE" or "REQUIRE") {
+            var name = Path.GetFileName(prefix);
+            var folder = prefix[..^name.Length];
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+            try {
+                return new(start, [..
+                    new DirectoryInfo(folder.Length > 0 ? folder : ".").EnumerateFileSystemInfos()
+                        .Where(entry => entry.Name.StartsWith(name, comparison) && !entry.Name.Contains(' ') && (name.StartsWith('.') || !entry.Name.StartsWith('.')))
+                        .Select(entry => entry is DirectoryInfo
+                            ? new Candidate($"{folder}{entry.Name}{Path.DirectorySeparatorChar}", Finished: false)
+                            : new Candidate($"{folder}{entry.Name}"))
+                        .OrderBy(candidate => candidate.Text, StringComparer.FromComparison(comparison))
+                ]);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException) {
+                return new(start, []);
+            }
+        }
+
+        if (prefix.Length == 0) {
+            return new(start, []);
+        }
+
+        var lower = prefix.Any(char.IsLower) && !prefix.Any(char.IsUpper);
+
+        return new(start, [..
+            (state.Definition?.Locals ?? []).Select(name => new Candidate(name, "local"))
+                .Concat(state.Order.SelectMany(list => state.Contents(list)).Select(word => new Candidate(word.Name, Effect(word))))
+                .Where(candidate => candidate.Text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .DistinctBy(candidate => candidate.Text, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(candidate => candidate.Text, StringComparer.OrdinalIgnoreCase)
+                .Select(candidate => lower ? candidate with { Text = candidate.Text.ToLowerInvariant() } : candidate)
+        ]);
+
+        static string Effect(Word word) =>
+            word.Description.Length > 0 ? word.Description.Split('\n', 2)[0].Trim()
+                : word.Source is { } source && StackComment().Match(source) is { Success: true } match ? match.Groups["effect"].Value
+                : "";
+    }
 
     public Result Interpret(string line) {
         user.Enter(line);
         state.Reload();
-        return Finish(Guard(() => Interpret(state)));
+
+        var result = Guard(() => Interpret(state));
+        Failure = result is Error { Located: false } && state.Source == user ? (user.Text, state.TokenStart) : null;
+
+        return Finish(result);
     }
 
     public Result Include(string path) {
@@ -247,4 +409,27 @@ public class Interpreter {
 
         return result;
     }
+
+    private string? Read(out bool interrupted) {
+        interrupted = false;
+        output.EndLine();
+
+        if (editor is null) {
+            return input.ReadLine();
+        }
+
+        output.Flush();
+
+        var line = editor.ReadLine(out interrupted);
+
+        if (line is not null || interrupted) {
+            output.Write(" ");
+            output.Mark();
+        }
+
+        return line;
+    }
+
+    [GeneratedRegex(@"^:\s+\S+\s+(?<effect>\([^)]*\))")]
+    private static partial Regex StackComment();
 }

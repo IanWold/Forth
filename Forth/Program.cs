@@ -6,7 +6,8 @@ using var writer = Console.IsOutputRedirected
 
 var output = new Output(writer);
 var input = new Input(Console.In, output.Flush);
-var interpreter = new Interpreter(output, input, ["ians-forth", .. args]);
+var terminal = args.Length == 0 ? ConsoleTerminal.TryCreate() : null;
+var interpreter = new Interpreter(output, input, ["ians-forth", .. args], terminal);
 
 switch (args) {
     case ["--help", var name] when Words.Dictionary.TryGetValue(name, out var word):
@@ -47,25 +48,31 @@ if (args.Length > 0) {
     return 0;
 }
 
-RunRepl(interpreter, input, output);
+RunRepl(interpreter, output, terminal);
 return 0;
 
-static void RunRepl(Interpreter interpreter, Input input, Output output) {
-    while (true) {
-        output.WriteLine(">");
-        if (input.ReadLine() is not string line) {
-            break;
-        }
+static void RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) {
+    Console.CancelKeyPress += (_, press) => press.Cancel = interpreter.Interrupt();
 
+    if (terminal is not null) {
+        output.WriteLine("Ian's Forth. Try HELP DUP, or type BYE to leave.");
+    }
+
+    while (interpreter.ReadLine() is string line) {
         if (!interpreter.IsDefining && line.Trim().Equals("exit", StringComparison.OrdinalIgnoreCase)) {
             break;
         }
 
         switch (interpreter.Interpret(line)) {
+            case Ok:
+                output.Write($" {interpreter.Status}");
+                break;
             case Error { Code: Errors.Quit or Errors.Abort }:
                 break;
             case Error(_, var message):
-                ReportError(output, message);
+                ReportError(output, message, terminal is not null && interpreter.Failure is { } failure
+                    ? LineEditor.Point(failure.Line, failure.Start, terminal.Width, repeat: !output.IsMarked)
+                    : []);
                 break;
             case Bye:
                 output.EndLine();
@@ -74,15 +81,25 @@ static void RunRepl(Interpreter interpreter, Input input, Output output) {
 
         output.EndLine();
     }
+
+    output.EndLine();
 }
 
-static void ReportError(Output output, string message) {
+static void ReportError(Output output, string message, params string[] pointer) {
     output.EndLine();
     output.Flush();
 
     var previousColor = Console.ForegroundColor;
-    
+
+    foreach (var line in pointer.SkipLast(1)) {
+        Console.Error.WriteLine(line);
+    }
+
     Console.ForegroundColor = ConsoleColor.Red;
-    Console.Error.WriteLine(message);
+
+    foreach (var line in pointer.TakeLast(1).Append(message)) {
+        Console.Error.WriteLine(line);
+    }
+
     Console.ForegroundColor = previousColor;
 }

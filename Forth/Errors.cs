@@ -19,6 +19,7 @@ public static class Errors {
     public const long ControlMismatch = -22;
     public const long InvalidArgument = -24;
     public const long LoopUnavailable = -26;
+    public const long UserInterrupt = -28;
     public const long CompilerNesting = -29;
     public const long NotCreated = -31;
     public const long InvalidName = -32;

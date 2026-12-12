@@ -38,6 +38,7 @@ public class Definition(Word word, bool named, List<Word> code, List<int> positi
     public int LocalCount { get; private set; }
     public List<string> Pending { get; } = [];
     public int Here => Code.Count;
+    public IEnumerable<string> Locals => locals?.Dictionary.Keys ?? Enumerable.Empty<string>();
 
     public bool TryGetLocal(ReadOnlySpan<char> name, out int index) {
         index = 0;

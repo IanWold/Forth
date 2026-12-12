@@ -183,7 +183,13 @@ public static partial class Words {
                 break;
         }
 
-        return Result.Ok;
+        return state.Interrupted ? Interrupt(state) : Result.Ok;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static Error Interrupt(State state) {
+        state.Interrupted = false;
+        return Errors.Thrown(Errors.UserInterrupt);
     }
 
     public static Instruction Literal(long value) => state => {

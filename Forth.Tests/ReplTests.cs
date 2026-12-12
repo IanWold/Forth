@@ -1,0 +1,225 @@
+namespace Forth.Tests;
+
+public class ReplTests {
+    private readonly StringWriter printed = new();
+
+    private Interpreter Start(ITerminal? terminal = null) =>
+        new(new Output(printed), new Input(TextReader.Null), terminal: terminal);
+
+    private static Interpreter Run(Interpreter interpreter, string line) {
+        Assert.IsType<Ok>(interpreter.Interpret(line).Value);
+        return interpreter;
+    }
+
+    [Fact]
+    public void StatusIsPlainWhenThereIsNothingToShow() =>
+        Assert.Equal("ok", Start().Status);
+
+    [Fact]
+    public void StatusShowsTheStack() {
+        Assert.Equal("ok <2> 1 -2", Run(Start(), "1 -2").Status);
+        Assert.Equal("ok F: <1> 1.5", Run(Start(), "1.5E").Status);
+        Assert.Equal("ok <1> 7 F: <2> 1. 2.5", Run(Start(), "7 1E 2.5E").Status);
+    }
+
+    [Fact]
+    public void StatusShortensADeepStack() {
+        var status = Run(Start(), string.Join(' ', Enumerable.Range(1, 100))).Status;
+
+        Assert.StartsWith("ok <100> ... ", status);
+        Assert.EndsWith(" 98 99 100", status);
+        Assert.True(status.Length < 60);
+    }
+
+    [Fact]
+    public void StatusShowsTheBase() {
+        Assert.Equal("ok hex <2> 1F -A", Run(Start(), "31 -10 HEX").Status);
+        Assert.Equal("ok base 2 <1> 101", Run(Start(), "5 2 BASE !").Status);
+        Assert.Equal("ok base 99 <1> 5", Run(Start(), "5 99 BASE !").Status);
+    }
+
+    [Fact]
+    public void StatusShowsWhatIsOpen() {
+        Assert.Equal("compiled : SQUARE", Run(Start(), ": SQUARE").Status);
+        Assert.Equal("compiled :NONAME DO IF", Run(Start(), ":NONAME 10 0 DO I IF").Status);
+        Assert.Equal("compiled : WAIT BEGIN WHILE CASE OF", Run(Start(), ": WAIT BEGIN DUP WHILE CASE 1 OF").Status);
+        Assert.Equal("compiled : OUTER [: BEGIN", Run(Start(), ": OUTER [: BEGIN").Status);
+        Assert.Equal("compiled <1> 5 | : LATER", Run(Start(), "5 : LATER").Status);
+        Assert.Equal("ok <1> 5", Run(Start(), "5 : LATER ;").Status);
+    }
+
+    [Fact]
+    public void CompletesWordsWithTheirStackEffects() {
+        var completion = Start().Complete("1 2DU", 5);
+
+        Assert.Equal(2, completion.Start);
+        Assert.Contains(new Candidate("2DUP", "( x1 x2 -- x1 x2 x1 x2 )"), completion.Candidates);
+        Assert.All(completion.Candidates, candidate => Assert.StartsWith("2DU", candidate.Text));
+    }
+
+    [Fact]
+    public void CompletesInTheCaseTyped() {
+        var interpreter = Start();
+
+        Assert.Contains("swap", interpreter.Complete("sw", 2).Candidates.Select(candidate => candidate.Text));
+        Assert.Contains("SWAP", interpreter.Complete("Sw", 2).Candidates.Select(candidate => candidate.Text));
+    }
+
+    [Fact]
+    public void CompletesNewWordsAndLocals() {
+        var interpreter = Run(Start(), ": SQUARE ( n -- n*n ) DUP * ;");
+
+        Assert.Equal([new Candidate("SQUARE", "( n -- n*n )")], interpreter.Complete("SQUA", 4).Candidates);
+
+        Run(interpreter, ": AREA {: width height :}");
+
+        Assert.Equal([new Candidate("width", "local")], interpreter.Complete("wid", 3).Candidates);
+    }
+
+    [Fact]
+    public void CompletesNothingWithoutAPrefix() =>
+        Assert.Empty(Start().Complete("1 ", 2).Candidates);
+
+    [Fact]
+    public void CompletesFileNamesAfterInclude() {
+        var folder = Suite.CreateWorkspace(nameof(CompletesFileNamesAfterInclude));
+        Directory.CreateDirectory(Path.Combine(folder, "games"));
+        File.WriteAllText(Path.Combine(folder, "greet.fth"), "");
+        File.WriteAllText(Path.Combine(folder, ".hidden.fth"), "");
+        File.WriteAllText(Path.Combine(folder, "with space.fth"), "");
+
+        var interpreter = Start();
+        var line = $"INCLUDE {folder}/g";
+
+        Assert.Equal(
+            [new Candidate($"{folder}/games{Path.DirectorySeparatorChar}", Finished: false), new Candidate($"{folder}/greet.fth")],
+            interpreter.Complete(line, line.Length).Candidates
+        );
+
+        line = $"require {folder}/";
+
+        Assert.Equal(2, interpreter.Complete(line, line.Length).Candidates.Count);
+
+        line = $"INCLUDE {folder}/.";
+
+        Assert.Equal([new Candidate($"{folder}/.hidden.fth")], interpreter.Complete(line, line.Length).Candidates);
+
+        line = $"INCLUDE {folder}/missing/";
+
+        Assert.Empty(interpreter.Complete(line, line.Length).Candidates);
+    }
+
+    [Fact]
+    public async Task InterruptStopsALoop() {
+        var interpreter = Run(Start(), ": SPIN BEGIN AGAIN ;");
+        var running = Task.Run(() => interpreter.Interpret("5 SPIN"), TestContext.Current.CancellationToken);
+
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.True(interpreter.Interrupt());
+
+        var result = await running.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        var error = Assert.IsType<Error>(result.Value);
+
+        Assert.Equal(Errors.UserInterrupt, error.Code);
+        Assert.Equal("SPIN: AGAIN: User interrupt.", error.Message);
+        Assert.Equal("ok", interpreter.Status);
+    }
+
+    [Fact]
+    public async Task InterruptCanBeCaught() {
+        var interpreter = Run(Start(), ": FOREVER [: 0 0 DO LOOP ;] CATCH ;");
+        var running = Task.Run(() => interpreter.Interpret("FOREVER"), TestContext.Current.CancellationToken);
+
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        interpreter.Interrupt();
+
+        Assert.IsType<Ok>((await running.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).Value);
+        Assert.Equal("ok <1> -28", interpreter.Status);
+    }
+
+    [Fact]
+    public void InterruptOnlyCountsOnce() {
+        var interpreter = Start();
+
+        Assert.True(interpreter.Interrupt());
+        Assert.False(interpreter.Interrupt());
+    }
+
+    [Fact]
+    public void RemembersWhereALineFailed() {
+        var interpreter = Start();
+
+        Assert.IsType<Error>(interpreter.Interpret("1 2 + + +").Value);
+        Assert.Equal(("1 2 + + +", 6), interpreter.Failure);
+
+        Assert.IsType<Error>(interpreter.Interpret(": BROKEN 1 0 / ; 3 BROKEN").Value);
+        Assert.Equal((": BROKEN 1 0 / ; 3 BROKEN", 19), interpreter.Failure);
+
+        Assert.IsType<Error>(interpreter.Interpret("S\" 1 +\" EVALUATE").Value);
+        Assert.Equal(("S\" 1 +\" EVALUATE", 8), interpreter.Failure);
+
+        Assert.IsType<Ok>(interpreter.Interpret("1").Value);
+        Assert.Null(interpreter.Failure);
+    }
+
+    [Fact]
+    public void ReadsThroughTheEditor() {
+        var screen = new Screen();
+        var output = new Output(screen.Writer);
+        var interpreter = new Interpreter(output, new Input(TextReader.Null), terminal: screen);
+
+        screen.Type("1 2\r");
+        Run(interpreter, interpreter.ReadLine()!);
+        output.Write($" {interpreter.Status}");
+
+        screen.Type("\t3\r");
+        Assert.Equal("3", interpreter.ReadLine());
+        Assert.True(output.IsMarked);
+
+        Run(interpreter, "3 .");
+        Assert.False(output.IsMarked);
+
+        Assert.Equal(["1 2  ok <2> 1 2", "3 3"], screen.Lines);
+    }
+
+    [Fact]
+    public void ControlCAbandonsADefinition() {
+        var screen = new Screen();
+        var output = new Output(screen.Writer);
+        var interpreter = new Interpreter(output, new Input(TextReader.Null), terminal: screen);
+
+        screen.Type("1 2 : HALF\r");
+        Run(interpreter, interpreter.ReadLine()!);
+        output.Write($" {interpreter.Status}");
+        Assert.True(interpreter.IsDefining);
+
+        screen.Type("DUP\u0003");
+        Assert.Equal("", interpreter.ReadLine());
+        Assert.False(interpreter.IsDefining);
+        Assert.Equal("ok <2> 1 2", interpreter.Status);
+        Assert.Equal(["1 2 : HALF  compiled <2> 1 2 | : HALF", "DUP^C"], screen.Lines);
+    }
+
+    [Fact]
+    public void ControlCStopsReadingMore() {
+        var screen = new Screen();
+        var interpreter = new Interpreter(new Output(screen.Writer), new Input(TextReader.Null), terminal: screen);
+
+        screen.Type("\u0003");
+        Run(interpreter, "REFILL .");
+
+        Assert.Equal(["^C 0"], screen.Lines);
+    }
+
+    [Fact]
+    public void ReadsWithoutTheEditor() {
+        var interpreter = new Interpreter(new Output(printed), new Input(new StringReader("3 4\n")));
+
+        Run(interpreter, "1 2");
+
+        Assert.Equal("3 4", interpreter.ReadLine());
+        Assert.Null(interpreter.ReadLine());
+        Assert.Empty(printed.ToString());
+    }
+}
