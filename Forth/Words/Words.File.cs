@@ -1,6 +1,3 @@
-using System.Buffers;
-using System.Text;
-
 namespace Forth;
 
 public static partial class Words {
@@ -54,11 +51,20 @@ public static partial class Words {
         ["BIN", """
             ( n1 -- n2 )
 
-            Goes after R/O, W/O or R/W to say that a file contains something other than text.
+            Goes after R/O, W/O or R/W to open a file as bytes instead of text.
 
-                S" missing.dat" R/O BIN OPEN-FILE . DROP  \ -69
+            Without BIN, Ian's Forth reads and writes files as UTF-8 text, where a character such as é takes two bytes.
+            With BIN, each character it reads is one byte, from 0 to 255, and each character it writes becomes one byte, keeping only its lowest 8 bits.
 
-            It makes no difference in Ian's Forth, which always treats files as UTF-8 text.
+            This shows the two bytes that make up é:
+
+                S" example.txt" W/O CREATE-FILE THROW VALUE EXAMPLE
+                S" é" EXAMPLE WRITE-FILE THROW
+                EXAMPLE CLOSE-FILE THROW
+                S" example.txt" R/O BIN OPEN-FILE THROW TO EXAMPLE
+                PAD 80 EXAMPLE READ-FILE THROW .  \ 2
+                PAD C@ . PAD CHAR+ C@ .  \ 195 169
+                EXAMPLE CLOSE-FILE THROW
 
             See also: R/O, W/O, R/W, OPEN-FILE
             """
@@ -210,7 +216,7 @@ public static partial class Words {
             See also: REPOSITION-FILE, FILE-SIZE
             """
         ] =
-            WithFile(-65, (state, stream) => PushDoubleCell(state.Stack, (UInt128)stream.Position), 2),
+            WithFile(-65, (state, channel) => PushDoubleCell(state.Stack, (UInt128)channel.Position), 2),
 
         ["FILE-SIZE", """
             ( n -- ud ior )
@@ -227,7 +233,7 @@ public static partial class Words {
             See also: RESIZE-FILE, FILE-POSITION
             """
         ] =
-            WithFile(-66, (state, stream) => PushDoubleCell(state.Stack, (UInt128)stream.Length), 2),
+            WithFile(-66, (state, channel) => PushDoubleCell(state.Stack, (UInt128)channel.Length), 2),
 
         ["FLUSH-FILE", """
             ( n -- ior )
@@ -245,7 +251,7 @@ public static partial class Words {
             See also: CLOSE-FILE, WRITE-FILE
             """
         ] =
-            WithFile(-68, (_, stream) => stream.Flush(), 0),
+            WithFile(-68, (_, channel) => channel.Flush(), 0),
 
         ["REPOSITION-FILE", """
             ( ud n -- ior )
@@ -265,7 +271,7 @@ public static partial class Words {
             See also: FILE-POSITION, FILE-SIZE
             """
         ] =
-            Positioning(-73, (stream, position) => stream.Position = position),
+            Positioning(-73, (channel, position) => channel.Position = position),
 
         ["RESIZE-FILE", """
             ( ud n -- ior )
@@ -285,7 +291,7 @@ public static partial class Words {
             See also: FILE-SIZE, REPOSITION-FILE
             """
         ] =
-            Positioning(-74, (stream, size) => stream.SetLength(size)),
+            Positioning(-74, (channel, size) => channel.Resize(size)),
 
         ["READ-FILE", """
             ( addr u1 n -- u2 ior )
@@ -305,9 +311,9 @@ public static partial class Words {
         ] =
             Transferring(
                 -70,
-                (state, stream, address, length) => {
+                (state, channel, address, length) => {
                     var count = 0;
-                    while (count < length && ReadCode(stream) is var code && code >= 0) {
+                    while (count < length && channel.Read() is var code && code >= 0) {
                         state.Memory[address + count++] = code;
                     }
 
@@ -347,21 +353,20 @@ public static partial class Words {
         ] =
             Transferring(
                 -71,
-                (state, stream, address, length) => {
-                    var atEnd = length == 0 && stream.Position >= stream.Length;
+                (state, channel, address, length) => {
+                    var atEnd = length == 0 && channel.Peek() < 0;
                     var count = 0;
 
                     while (count < length) {
-                        var code = ReadCode(stream);
+                        var code = channel.Read();
                         if (code is < 0 or '\n') {
                             atEnd = code < 0 && count == 0;
                             break;
                         }
 
                         if (code == '\r') {
-                            var mark = stream.Position;
-                            if (ReadCode(stream) != '\n') {
-                                stream.Position = mark;
+                            if (channel.Peek() == '\n') {
+                                channel.Read();
                             }
 
                             break;
@@ -390,7 +395,7 @@ public static partial class Words {
             See also: WRITE-LINE, CREATE-FILE, READ-FILE
             """
         ] =
-            Transferring(-75, (state, stream, address, length) => WriteText(stream, ReadText(state, address, length)), 0),
+            Transferring(-75, (state, channel, address, length) => channel.Write(state.Memory.Span(address, length)), 0),
 
         ["WRITE-LINE", """
             ( addr u n -- ior )
@@ -407,9 +412,9 @@ public static partial class Words {
         ] =
             Transferring(
                 -76,
-                (state, stream, address, length) => {
-                    WriteText(stream, ReadText(state, address, length));
-                    stream.WriteByte((byte)'\n');
+                (state, channel, address, length) => {
+                    channel.Write(state.Memory.Span(address, length));
+                    channel.Write(['\n']);
                 },
                 0
             ),
@@ -430,7 +435,9 @@ public static partial class Words {
             """
         ] =
             Take((state, id) =>
-                state.TryGetFile(id, out var stream) ? Interpreter.IncludeFile(state, id, stream.Name) : new Error(Errors.FileError, "Invalid file.")),
+                state.TryGetFile(id, out var channel) && channel is StreamChannel { Path: string path }
+                    ? Interpreter.IncludeFile(state, id, path)
+                    : new Error(Errors.FileError, "Invalid file.")),
 
         ["INCLUDED", """
             ( addr u -- )
@@ -527,7 +534,8 @@ public static partial class Words {
             return Errors.Underflow(3);
         }
 
-        var access = (stateStack.Pop() & ~Binary) switch {
+        var method = stateStack.Pop();
+        var access = (method & ~Binary) switch {
             WriteOnly => FileAccess.Write,
             ReadWrite => FileAccess.ReadWrite,
             _ => mode == FileMode.Create ? FileAccess.ReadWrite : FileAccess.Read,
@@ -539,7 +547,8 @@ public static partial class Words {
 
         var name = ReadText(state, address, length).ToString();
         try {
-            stateStack.Push(state.OpenFile(new FileStream(name, mode, access, FileShare.ReadWrite | FileShare.Delete)), 0);
+            var stream = new FileStream(name, mode, access, FileShare.ReadWrite | FileShare.Delete);
+            stateStack.Push(state.OpenFile(new StreamChannel(stream, (method & Binary) != 0, stream.Name)), 0);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
             stateStack.Push(0, failure);
@@ -549,18 +558,18 @@ public static partial class Words {
     });
 
     [Inline]
-    private static Word WithFile(long failure, Action<State, FileStream> action, int results) => new(state => {
+    private static Word WithFile(long failure, Action<State, Channel> action, int results) => new(state => {
         if (state.Stack.Count < 1) {
             return Errors.Underflow(1);
         }
 
-        if (state.TryGetFile(state.Stack.Pop(), out var stream)) {
+        if (state.TryGetFile(state.Stack.Pop(), out var channel)) {
             try {
-                action(state, stream);
+                action(state, channel);
                 state.Stack.Push(0);
                 return Result.Ok;
             }
-            catch (IOException) {
+            catch (Exception exception) when (exception is IOException or NotSupportedException) {
             }
         }
 
@@ -573,7 +582,7 @@ public static partial class Words {
     });
 
     [Inline]
-    private static Word Positioning(long failure, Action<FileStream, long> action) => new(state => {
+    private static Word Positioning(long failure, Action<Channel, long> action) => new(state => {
         var stateStack = state.Stack;
         if (stateStack.Count < 3) {
             return Errors.Underflow(3);
@@ -585,11 +594,11 @@ public static partial class Words {
 
         stateStack.Push(Attempt(
             () => {
-                if (!state.TryGetFile(id, out var stream) || position > long.MaxValue) {
+                if (!state.TryGetFile(id, out var channel) || position > long.MaxValue) {
                     throw new IOException();
                 }
 
-                action(stream, (long)position);
+                action(channel, (long)position);
             },
             failure
         ));
@@ -598,7 +607,7 @@ public static partial class Words {
     });
 
     [Inline]
-    private static Word Transferring(long failure, Action<State, FileStream, long, int> transfer, int results) => new(state => {
+    private static Word Transferring(long failure, Action<State, Channel, long, int> transfer, int results) => new(state => {
         var stateStack = state.Stack;
         if (stateStack.Count < 3) {
             return Errors.Underflow(3);
@@ -609,10 +618,10 @@ public static partial class Words {
             return Errors.Range();
         }
 
-        if (state.TryGetFile(id, out var stream)) {
+        if (state.TryGetFile(id, out var channel)) {
             var depth = stateStack.Count;
             try {
-                transfer(state, stream, address, length);
+                transfer(state, channel, address, length);
                 stateStack.Push(0);
                 return Result.Ok;
             }
@@ -639,39 +648,5 @@ public static partial class Words {
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
             return failure;
         }
-    }
-
-    private static void WriteText(FileStream stream, ReadOnlySpan<char> text) {
-        var bytes = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetMaxByteCount(text.Length));
-        
-        stream.Write(bytes, 0, Encoding.UTF8.GetBytes(text, bytes));
-        ArrayPool<byte>.Shared.Return(bytes);
-    }
-
-    private static long ReadCode(FileStream stream) {
-        var first = stream.ReadByte();
-        if (first < 0x80) {
-            return first;
-        }
-
-        var extra = first >= 0xF0 ? 3 : first >= 0xE0 ? 2 : first >= 0xC0 ? 1 : 0;
-        if (extra == 0) {
-            return first;
-        }
-
-        var start = stream.Position;
-        var value = first & (0x3F >> extra);
-
-        for (var i = 0; i < extra; i++) {
-            var next = stream.ReadByte();
-            if (next < 0 || (next & 0xC0) != 0x80) {
-                stream.Position = start;
-                return first;
-            }
-
-            value = (value << 6) | (next & 0x3F);
-        }
-
-        return value;
     }
 }

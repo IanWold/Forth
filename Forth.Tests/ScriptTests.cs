@@ -1,9 +1,22 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Forth.Tests;
 
 public partial class ScriptTests {
+    [GeneratedRegex(@"^\\ Command line: ians-forth (?<arguments>.*)$", RegexOptions.Multiline)]
+    private static partial Regex CommandLine();
+
+    [GeneratedRegex(@"^\\ Input:(?: (?<text>.*?))?\r?$", RegexOptions.Multiline)]
+    private static partial Regex Input();
+
+    [GeneratedRegex(@"^\\ Error: (?<text>.*?)\r?$", RegexOptions.Multiline)]
+    private static partial Regex Error();
+
+    [GeneratedRegex(@"^\\ Exit code: (?<code>-?\d+)\r?$", RegexOptions.Multiline)]
+    private static partial Regex ExitCode();
+    
     private static readonly string Folder = Path.Combine(Suite.Root, "Forth.Tests/Programs/scripts");
 
     public static TheoryData<string> Files =>
@@ -20,6 +33,7 @@ public partial class ScriptTests {
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
         };
 
         foreach (var argument in CommandLine().Match(text) is { Success: true } line ? line.Groups["arguments"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries) : [file]) {
@@ -32,19 +46,23 @@ public partial class ScriptTests {
             var output = forth.StandardOutput.ReadToEndAsync(cancellation);
             var errors = forth.StandardError.ReadToEndAsync(cancellation);
 
+            foreach (Match line in Input().Matches(text)) {
+                await forth.StandardInput.WriteLineAsync(line.Groups["text"].Value.AsMemory(), cancellation);
+            }
+
             forth.StandardInput.Close();
 
             await forth.WaitForExitAsync(cancellation);
 
             Assert.Empty(Suite.FindFailures(path, Result.Ok, await output));
-            Assert.Empty(await errors);
-            Assert.Equal(0, forth.ExitCode);
+            Assert.Equal(
+                Error().Matches(text).Select(line => line.Groups["text"].Value),
+                (await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r'))
+            );
+            Assert.Equal(ExitCode().Match(text) is { Success: true } code ? int.Parse(code.Groups["code"].Value) : 0, forth.ExitCode);
         }
         finally {
             forth.Kill();
         }
     }
-
-    [GeneratedRegex(@"^\\ Command line: ians-forth (?<arguments>.*)$", RegexOptions.Multiline)]
-    private static partial Regex CommandLine();
 }
