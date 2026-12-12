@@ -1,4 +1,4 @@
-Ian's Forth runs programs from the command line as well as at the prompt, so you can use it for the small tools and scripts you might otherwise write for a shell. This page covers running programs, code on the command line, reading and writing files and folders, matching text, running other commands, and turning a program into a command you can share. It assumes you've read the [tutorial](tutorial.md), or know some Forth already.
+Ian's Forth runs programs from the command line as well as at the prompt, so you can use it for the small tools and scripts you might otherwise write for a shell. This page covers running programs, code on the command line, reading and writing files and folders, matching text, keeping lists and tables, running other commands, and turning a program into a command you can share. It assumes you've read the [tutorial](tutorial.md), or know some Forth already.
 
 ## Running a program
 
@@ -205,6 +205,37 @@ S" ada  09:14   ok" S" \s+" ' .FIELD SPLIT-MATCHES  \ [ada] [09:14] [ok]
 ```
 
 `EACH-MATCH` runs a word on every match, and `HELP MATCH?` lists the parts of a regular expression that you'll use most. Regular expressions are written the way .NET writes them.
+
+## Lists and tables
+
+A table keeps a value under each string you give it. `TABLE!` stores a value under a string, and `TABLE@` leaves the value and a flag, or 0 and false if nothing is stored under that string. `EACH-KEY` runs a word on every string and its value, in the order they were first stored. This counts how many times each line appears:
+
+```console
+$ printf 'red\nblue\nred\nred\n' | ians-forth -e 'TABLE VALUE SEEN' -n '2DUP SEEN TABLE@ DROP 1+ -ROT SEEN TABLE!' -e ": .COUNT ( addr u n -- )  -ROT TYPE SPACE . CR ;  SEEN ' .COUNT EACH-KEY"
+red 3
+blue 1
+```
+
+The table keeps its own copy of each string, so it can keep the line, which only lasts until the code finishes with it.
+
+A vector is a list of cells that grows as you add to it. `PUSH` adds an item to the end, `EACH` runs a word on every item, `MAP` and `FILTER` make new vectors from the items, and `REDUCE` combines them into one:
+
+```forth
+VECTOR VALUE TIMES
+42 TIMES PUSH  17 TIMES PUSH  30 TIMES PUSH
+TIMES 0 ' + REDUCE .  \ 89
+: SLOW? ( n -- flag )  20 > ;
+TIMES ' SLOW? FILTER  DUP ' . EACH  FREE THROW  \ 42 30
+```
+
+The first cell of a vector holds the number of items, and the items follow it, so `TIMES @` leaves how many there are, and words that work on cells work on the items too, such as `SORT`:
+
+```forth
+TIMES CELL+ TIMES @ ' < SORT
+TIMES ' . EACH  \ 17 30 42
+```
+
+Vectors and tables are in memory reserved by `ALLOCATE`, so give them back with `FREE` when you've finished with them.
 
 ## Running other commands
 
