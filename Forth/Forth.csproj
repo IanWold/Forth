@@ -10,6 +10,11 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <OptimizationPreference>Speed</OptimizationPreference>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <InterceptorsNamespaces>$(InterceptorsNamespaces);Forth</InterceptorsNamespaces>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Forth.Generators/Forth.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
 
 </Project>

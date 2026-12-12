@@ -25,7 +25,7 @@ public static partial class Words {
             See also: DUP, FOVER, FDROP
             """
         ] =
-            RequireFloats((f, r) => f.Push(r, r)),
+            RequireFloats(1, f => f.Push(f.Peek())),
 
         ["FSWAP", """
             ( F: r1 r2 -- r2 r1 )
@@ -49,7 +49,7 @@ public static partial class Words {
             See also: OVER, FDUP, FSWAP
             """
         ] =
-            RequireFloats((f, b, a) => f.Push(a, b, a)),
+            RequireFloats(2, f => f.Push(f.PeekAt(1))),
 
         ["FROT", """
             ( F: r1 r2 r3 -- r2 r3 r1 )
@@ -1390,6 +1390,7 @@ public static partial class Words {
             }),
     };
 
+    [Inline]
     private static Word FloatStore(Func<double, long> encode) => new(state => {
         var stateStack = state.Stack;
         if (stateStack.Count < 1) {
