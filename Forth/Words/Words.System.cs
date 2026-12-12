@@ -107,8 +107,8 @@ public static partial class Words {
 
             Environment variables are settings that every program can read, such as PATH, which lists the folders where the operating system looks for commands.
 
-            The string is temporary: it's replaced once you've made eight more strings like it with GETENV or with S" outside of a definition.
-            To keep it for longer, copy it somewhere else with MOVE.
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+            To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
 
             GETENV isn't part of the Forth 2012 standard, so other Forths may not have it.
 
