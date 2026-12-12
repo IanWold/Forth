@@ -40,6 +40,7 @@ public static partial class Words {
         FacilityWords(),
         BlockWords(),
         StringWords(),
+        SystemWords(),
     ];
 
     private static Dictionary<string, Word> Combine(WordSet[] sets) {
@@ -200,14 +201,14 @@ public static partial class Words {
         return Result.Ok;
     };
 
-    private static Instruction Entry(Definition definition, int entry) => state => {
+    private static Instruction Entry(Word[] code, int entry) => state => {
         var loops = state.Loops.Count;
         var frame = state.LocalBase;
         var top = state.LocalTop;
 
         state.LocalBase = top;
 
-        var result = Run(definition.Compiled, entry, state);
+        var result = Run(code, entry, state);
 
         state.LocalBase = frame;
         state.LocalTop = top;

@@ -71,11 +71,12 @@ public static partial class Words {
 
                 state.Control.RemoveAt(state.Control.Count - 1);
 
-                var code = definition.Seal();
+                var body = definition.Seal(definition.Locate(state.Source, state.TokenStart));
                 var word = definition.Word;
 
-                word.Action = definition.UsesLocals || definition.UsesLoops ? Entry(definition, 0) : s => Run(code, 0, s);
-                word.Source = definition.Named ? definition.Finish(state.Source, state.Tokens.End) : null;
+                word.Action = definition.UsesLocals || definition.UsesLoops ? Entry(body.Code, 0) : body.Run;
+                word.Source = definition.Finish(state.Source, state.Tokens.End);
+                word.Body = body;
                 state.Definition = null;
                 state.IsCompiling = false;
 
@@ -85,6 +86,76 @@ public static partial class Words {
                 else {
                     state.Stack.Push(state.ExecutionToken(word));
                 }
+
+                return Result.Ok;
+            }),
+
+        ["[:", """
+            ( -- xt )
+
+            Starts a quotation, which is a word without a name that's written inside another definition.
+            The quotation goes up to ;] and leaves its execution token when the definition runs, so that EXECUTE or CATCH can run it.
+
+                : TWICE ( xt -- )  DUP EXECUTE EXECUTE ;
+                : CHEER ( -- )  [: ." Hooray! " ;] TWICE ;
+                CHEER  \ Hooray! Hooray!
+
+            It saves you from defining a separate word that you'll only use in one place, such as the word that CATCH runs:
+
+                : SAFE/ ( n1 n2 -- n3 )  [: / ;] CATCH IF 2DROP 0 THEN ;
+                10 2 SAFE/ .  \ 5
+                10 0 SAFE/ .  \ 0
+
+            A quotation can have its own local variables, but it can't use the ones that belong to the definition around it.
+            It can only be used inside a definition.
+
+            [: is new in the next version of the Forth standard, so older Forths may not have it.
+
+            See also: ;], :NONAME, EXECUTE, CATCH
+            """
+        ] =
+            Compiling(state => {
+                var enclosing = state.Definition!;
+                var word = new Word(_ => new Error(Errors.Unsupported, "Definition is not finished."));
+                var quotation = new Definition(word, named: false, [], [], enclosing.Text, enclosing);
+
+                state.Control.Add(new QuotationSys(quotation, enclosing.Locate(state.Source, state.TokenStart)));
+                state.Definition = quotation;
+            }),
+
+        [";]", """
+            ( -- )
+
+            Ends a quotation that was started with [:.
+
+                : TWICE ( xt -- )  DUP EXECUTE EXECUTE ;
+                : CHEER ( -- )  [: ." Hooray! " ;] TWICE ;
+                CHEER  \ Hooray! Hooray!
+
+            It throws exception -22 if something in the quotation is unfinished, such as an IF without a THEN.
+
+            ;] is new in the next version of the Forth standard, so older Forths may not have it.
+
+            See also: [:, ;
+            """
+        ] =
+            Compiling(state => {
+                var quotation = state.Definition!;
+                if (state.Control is not [.., QuotationSys opened] || opened.Definition != quotation) {
+                    return quotation.Enclosing is null ? Errors.Mismatch(";] without [:.") : Unclosed(state);
+                }
+
+                state.Control.RemoveAt(state.Control.Count - 1);
+
+                var body = quotation.Seal(quotation.Locate(state.Source, state.TokenStart));
+                var word = quotation.Word;
+
+                word.Action = quotation.UsesLocals || quotation.UsesLoops ? Entry(body.Code, 0) : body.Run;
+                word.Body = body;
+
+                state.Definition = quotation.Enclosing;
+                state.Compile(Literal(state.ExecutionToken(word)));
+                state.Definition!.Positions[^1] = opened.Position;
 
                 return Result.Ok;
             }),
@@ -411,7 +482,7 @@ public static partial class Words {
                         return new Error(Errors.NotCreated, "Requires a word made with CREATE.");
                     }
 
-                    var run = Entry(definition, entry);
+                    var run = Entry(definition.Compiled, entry);
                     var address = created.Address;
 
                     created.Action = state => {
@@ -580,6 +651,27 @@ public static partial class Words {
 
                 return Result.Ok;
             }),
+
+        ["FIND-NAME", """
+            ( addr u -- nt | 0 )
+
+            Looks for the word whose name is in the string.
+            If there is one, it leaves the word's name token, which is a number that stands for the word.
+            If there isn't, it leaves 0.
+
+                5 S" DUP" FIND-NAME NAME>INTERPRET EXECUTE .S  \ <2> 5 5
+                S" NONSENSE" FIND-NAME .  \ 0
+
+            Use NAME>STRING, NAME>INTERPRET and NAME>COMPILE to find out about the word.
+            It's easier to use than FIND, because it takes an ordinary string and leaves only one item.
+
+            FIND-NAME is new in the next version of the Forth standard, so older Forths may not have it.
+
+            See also: FIND, FIND-NAME-IN, NAME>STRING, NAME>INTERPRET, NAME>COMPILE
+            """
+        ] =
+            Region((state, address, length) =>
+                state.Stack.Push(state.TryFind(ReadText(state, address, length), out var word) ? state.ExecutionToken(word) : 0)),
 
         // Compilation
         ["IMMEDIATE", """
@@ -1694,7 +1786,15 @@ public static partial class Words {
     });
 
     private static Word InLoop(int depth, Func<State, Word> compile) => Compiling(state => {
-        if (state.Control.Count(entry => entry is DoSys) < depth) {
+        var loops = 0;
+
+        for (var i = state.Control.Count - 1; i >= 0 && state.Control[i] is not QuotationSys; i--) {
+            if (state.Control[i] is DoSys) {
+                loops++;
+            }
+        }
+
+        if (loops < depth) {
             return new Error(Errors.LoopUnavailable, depth == 1 ? "Only valid inside DO ... LOOP." : "Only valid inside nested DO ... LOOPs.");
         }
 

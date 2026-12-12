@@ -16,7 +16,9 @@ public record OfSys(Branch Branch) : Control("OF");
 
 public record ColonSys(Definition Definition) : Control(":");
 
-public class Definition(Word word, bool named, List<Word> code, StringBuilder text) {
+public record QuotationSys(Definition Definition, int Position) : Control("[:");
+
+public class Definition(Word word, bool named, List<Word> code, List<int> positions, StringBuilder text, Definition? enclosing = null) {
     private Dictionary<string, int>.AlternateLookup<ReadOnlySpan<char>>? locals;
     private Source? source;
     private int start;
@@ -24,7 +26,10 @@ public class Definition(Word word, bool named, List<Word> code, StringBuilder te
 
     public Word Word { get; } = word;
     public bool Named { get; } = named;
+    public Definition? Enclosing { get; } = enclosing;
     public List<Word> Code { get; } = code;
+    public List<int> Positions { get; } = positions;
+    public Word Owner => Enclosing?.Owner ?? Word;
     public Word[] Compiled { get; private set; } = [];
     public Branch Exit { get; } = new(Jump.Always, "EXIT");
     public StringBuilder Text { get; } = text;
@@ -59,17 +64,29 @@ public class Definition(Word word, bool named, List<Word> code, StringBuilder te
     }
 
     public void Continue(Source next) {
+        if (Enclosing is { } enclosing) {
+            enclosing.Continue(next);
+            return;
+        }
+
         Text.Append('\n');
         Record(next, next.Text, 0);
     }
+
+    public int Locate(Source current, int position) => Enclosing switch {
+        { } enclosing => enclosing.Locate(current, position),
+        _ when ReferenceEquals(current, source) => origin + position,
+        _ => -1,
+    };
 
     public string Finish(Source current, int end) {
         Text.Length = ReferenceEquals(current, source) && origin + end >= start && origin + end <= Text.Length ? origin + end : start;
         return Text.ToString();
     }
 
-    public Word[] Seal() {
+    public Body Seal(int end) {
         Exit.Target = Code.Count;
-        return Compiled = [.. Code];
+        Compiled = [.. Code];
+        return new Body(Compiled, [.. Positions], end, Owner);
     }
 }

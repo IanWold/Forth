@@ -57,6 +57,190 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
+        ["~~", """
+            ( -- )
+
+            Prints where it is in your program and everything on the stack, and then carries on as if it wasn't there.
+
+                : SQUARE ( n -- n*n )  ~~ DUP * ;
+                7 SQUARE .
+                \ Line 1: <1> 7
+                \ 49
+
+            Put it in a definition, or between the lines of a file, to check what's on the stack when your program gets there.
+            In a program that's run from a file, it shows the file and the line number, as in game.fth:12.
+            Numbers on the floating-point stack come after F:.
+
+            ~~ isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: .S, DBG
+            """
+        ] =
+            Immediate(state => {
+                var location = state.Sources.LastOrDefault(source => source is not StringSource) switch {
+                    FileSource file => $"{file.Path}:{file.Line}",
+                    BlockSource block => $"Block {block.Block}",
+                    var source => $"Line {source?.Line}",
+                };
+
+                if (state.IsCompiling) {
+                    state.Compile(s => {
+                        Show(s, location);
+                        return Result.Ok;
+                    });
+                }
+                else {
+                    Show(state, location);
+                }
+
+                static void Show(State state, string location) {
+                    state.Output.EndLine();
+                    state.Output.WriteLine($"{location}: {Stacks(state)}");
+                }
+            }),
+
+        ["DBG", """
+            ( "name" -- )
+
+            Runs a word one step at a time, so that you can see what each step does to the stack.
+            Before each step, it shows what's on the stack and the code that's about to run.
+
+                : SQUARE ( n -- n*n )  DUP * ;
+                7 DBG SQUARE
+                \ Enter: next, I: into, O: out, C: continue, Q: quit
+                \ : SQUARE
+                \ <1> 7 | DUP * ;
+                \ <2> 7 7 | * ;
+                \ <1> 49 | ;
+
+            At each step, press one of these keys:
+
+            - Enter or space runs the next step.
+            - I goes into the next word, if it's one that you defined, and steps through that too.
+            - O finishes the word that you're in, and stops again after it.
+            - C finishes everything without stopping.
+            - Q stops right away, and leaves the stack as it is.
+
+            When there's nothing left to read, such as when the input comes from a file that has ended, it goes through every step without waiting.
+            It throws exception -32 if the word wasn't defined with :, because then it doesn't have any steps.
+
+            DBG isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: ~~, .S, SEE
+            """
+        ] =
+            new(state => Find(state, word => {
+                if (word.Body is null) {
+                    return new Error(Errors.InvalidName, "Requires a word defined with :.");
+                }
+
+                var pause = 0;
+
+                Show("Enter: next, I: into, O: out, C: continue, Q: quit");
+
+                var result = Step(word, 0);
+                return result is Error error ? error.Within(word.Name) : result;
+
+                Result Step(Word word, int level) {
+                    var body = word.Body!;
+                    var code = body.Code;
+                    var indent = new string(' ', level * 2);
+                    var loops = state.Loops.Count;
+                    var frame = state.LocalBase;
+                    var top = state.LocalTop;
+
+                    if (level <= pause && word.Name.Length > 0) {
+                        Show($"{indent}: {word.Name}");
+                    }
+
+                    state.LocalBase = top;
+
+                    var result = Walk();
+
+                    state.LocalBase = frame;
+                    state.LocalTop = top;
+
+                    if (result is Ok) {
+                        state.Loops.Count = loops;
+                    }
+
+                    return result;
+
+                    Result Walk() {
+                        for (var ip = 0; (uint)ip < (uint)code.Length;) {
+                            var next = code[ip];
+                            var into = false;
+
+                            if (level <= pause) {
+                                Show($"{indent}{Stacks(state)} | {Rest(body.Positions[ip], next.Name)}");
+
+                                switch (Choose()) {
+                                    case 'I':
+                                        into = next.Body is not null;
+                                        pause = into ? level + 1 : level;
+                                        break;
+                                    case 'O':
+                                        pause = level - 1;
+                                        break;
+                                    case 'C':
+                                        pause = -1;
+                                        break;
+                                    case 'Q':
+                                        return new Error(Errors.Quit, "");
+                                    default:
+                                        pause = level;
+                                        break;
+                                }
+                            }
+
+                            ip++;
+
+                            var result = next is Branch branch ? Follow(branch, state, ref ip)
+                                : into ? Step(next, level + 1)
+                                : next.Action(state);
+
+                            if (result is not Ok) {
+                                return result is Error error ? error.Within(next.Name) : result;
+                            }
+                        }
+
+                        if (level <= pause) {
+                            Show($"{indent}{Stacks(state)} | {Rest(body.End, ";")}");
+                        }
+
+                        return Result.Ok;
+                    }
+
+                    string Rest(int position, string name) {
+                        var text = body.Owner.Source ?? "";
+                        if (position < 0 || position >= text.Length) {
+                            return name.Length > 0 ? name : "...";
+                        }
+
+                        var end = text.IndexOf('\n', position);
+                        return text[position..(end < 0 ? text.Length : end)].TrimEnd();
+                    }
+                }
+
+                void Show(string line) {
+                    state.Output.EndLine();
+                    state.Output.WriteLine(line);
+                }
+
+                char Choose() {
+                    while (true) {
+                        if (state.Input.ReadKey() is not int key) {
+                            return ' ';
+                        }
+
+                        var choice = char.ToUpperInvariant((char)key);
+                        if (choice is '\r' or '\n' or ' ' or 'I' or 'O' or 'C' or 'Q') {
+                            return choice;
+                        }
+                    }
+                }
+            })),
+
         ["HELP", """
             ( "name" -- )
 
@@ -615,6 +799,42 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
+        ["FIND-NAME-IN", """
+            ( addr u wid -- nt | 0 )
+
+            Looks for the word whose name is in the string, in one word list.
+            If it's there, it leaves the word's name token, which is a number that stands for the word.
+            If it isn't there, it leaves 0.
+
+                S" DUP" FORTH-WORDLIST FIND-NAME-IN NAME>STRING TYPE  \ DUP
+                S" DUP" WORDLIST FIND-NAME-IN .  \ 0
+
+            FIND-NAME-IN is new in the next version of the Forth standard, so older Forths may not have it.
+
+            See also: FIND-NAME, SEARCH-WORDLIST, NAME>STRING, NAME>INTERPRET
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                var id = stateStack.Pop();
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                if (!state.TryGetWordList(id, out var list)) {
+                    return Errors.Argument("Invalid word list.");
+                }
+
+                stateStack.Push(state.TryFind(list, ReadText(state, address, length), out var word) ? state.ExecutionToken(word) : 0);
+
+                return Result.Ok;
+            }),
+
         ["ALSO", """
             ( -- )
 
@@ -794,4 +1014,16 @@ public static partial class Words {
                 return Result.Ok;
             }),
     };
+
+    private static string Stacks(State state) {
+        var radix = TryGetRadix(state, out var valid) ? valid : 10;
+        List<string> items = [$"<{state.Stack.Count}>", .. state.Stack.Reverse().Select(value => Number.Format(value, radix))];
+
+        if (state.Floats.Count > 0) {
+            items.Add($"F: <{state.Floats.Count}>");
+            items.AddRange(state.Floats.Reverse().Select(value => Number.FormatFixed(value, state.Precision)));
+        }
+
+        return string.Join(' ', items);
+    }
 }

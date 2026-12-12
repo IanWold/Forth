@@ -88,6 +88,37 @@ T{ 255 -1 HEX .S DECIMAL S\" <2> FF -1\n" PRINTS -> 255 -1 TRUE }T
 VARIABLE SEVEN 7 SEVEN !
 T{ SEVEN ? S" 7 " PRINTS -> TRUE }T
 
+TESTING ~~
+
+: CHECKED ( -- )  ~~ ;
+T{ 1 2 CHECKED S\" outputtest.fth:93: <2> 1 2\n" MENTIONS -> 1 2 TRUE }T
+T{ 1 2 ~~ S\" : <2> 1 2\n" MENTIONS -> 1 2 TRUE }T
+T{ 255 HEX ~~ DECIMAL S\" : <1> FF\n" MENTIONS -> 255 TRUE }T
+T{ 3 1.5E ~~ S\" : <1> 3 F: <1> 1.5\n" MENTIONS -> 3 TRUE 1.5E }T
+T{ ~~ S\" : <0>\n" MENTIONS -> TRUE }T
+
+TESTING TIMER SYSTEM
+
+T{ COUNTER TIMER PRINTED NIP 0> -> TRUE }T
+T{ S" echo Hello" SYSTEM S\" Hello\n" PRINTS -> TRUE }T
+
+TESTING DBG
+
+: DRAIN ( -- )  BEGIN KEY? WHILE KEY DROP REPEAT ;
+: SQUARED ( n -- n*n )  DUP * ;
+: COUNTED ( n -- )  0 ?DO I . LOOP ;
+: TWO-LINES ( n -- n )
+    1+
+    2* ;
+: QUOTED ( -- n )  [: 5 ;] EXECUTE ;
+DRAIN
+
+T{ 3 DBG SQUARED S\" Enter: next, I: into, O: out, C: continue, Q: quit\n: SQUARED\n<1> 3 | DUP * ;\n<2> 3 3 | * ;\n<1> 9 | ;\n" MENTIONS -> 9 TRUE }T
+T{ 2 DBG COUNTED S\" <0> | I . LOOP ;\n<1> 0 | . LOOP ;\n0 \n<0> | LOOP ;\n<0> | I . LOOP ;\n" MENTIONS -> TRUE }T
+T{ 1 DBG TWO-LINES S\" <1> 1 | 1+\n<1> 2 | 2* ;\n<1> 4 | ;\n" MENTIONS -> 4 TRUE }T
+T{ DBG QUOTED S\" <0> | [: 5 ;] EXECUTE ;\n<1> " MENTIONS -> 5 TRUE }T
+T{ DBG QUOTED S\" | EXECUTE ;\n<1> 5 | ;\n" MENTIONS -> 5 TRUE }T
+
 TESTING DUMP
 
 CREATE DUMPED 1 , 20 , -3 , 255 , 5 ,

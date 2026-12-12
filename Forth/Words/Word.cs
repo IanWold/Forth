@@ -10,6 +10,7 @@ public record Word(Instruction Action, bool Immediate = false) {
     public string Name { get; set; } = "";
     public string Description { get; set; } = "";
     public string? Source { get; set; }
+    public Body? Body { get; set; }
     public bool CompileOnly { get; init; }
 
     public string Help => Description.Split('\n', 2) switch {
@@ -22,6 +23,11 @@ public record Word(Instruction Action, bool Immediate = false) {
         Error error => error.Within(Name),
         var result => result,
     };
+}
+
+public record Body(Word[] Code, int[] Positions, int End, Word Owner) {
+    public Result Run(State state) =>
+        Words.Run(Code, 0, state);
 }
 
 public enum Jump {

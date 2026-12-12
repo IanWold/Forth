@@ -39,6 +39,7 @@ UPDATE                              \ Error: UPDATE: Requires a current block bu
 5 TO DUP                            \ Error: TO: DUP is not a VALUE.
 ' DUP IS DUP                        \ Error: IS: DUP is not a DEFER.
 ' DUP >BODY                         \ Error: >BODY: Requires a word made with CREATE.
+DBG DUP                             \ Error: DBG: Requires a word defined with :.
 DEFER LATER LATER                   \ Error: LATER: Requires an action set with IS.
 : IF ;                              \ Error: :: Cannot redefine IF.
 S\" \j"                             \ Error: S\": Unknown escape \j.
@@ -46,6 +47,7 @@ S" :" EVALUATE                      \ Error: EVALUATE: :: Requires a name.
 S" CHAR" EVALUATE                   \ Error: EVALUATE: CHAR: Requires a character.
 
 IF                                  \ Error: IF: Only valid inside a definition.
+[:                                  \ Error: [:: Only valid inside a definition.
 ]                                   \ Error: ]: ] without [.
 : BAD [ : WORSE                     \ Error: :: Cannot be used inside a definition.
 : BAD NONSENSE ;                    \ Error: NONSENSE: Unable to recognize word.
@@ -77,6 +79,12 @@ S" : BAD [CHAR]" EVALUATE           \ Error: EVALUATE: [CHAR]: Requires a charac
 : BAD I ;                           \ Error: I: Only valid inside DO ... LOOP.
 : BAD 1 0 DO J LOOP ;               \ Error: J: Only valid inside nested DO ... LOOPs.
 : BAD LEAVE ;                       \ Error: LEAVE: Only valid inside DO ... LOOP.
+: BAD [: ;                          \ Error: ;: Unclosed [:.
+: BAD ;] ;                          \ Error: ;]: ;] without [:.
+: BAD [: IF ;] ;                    \ Error: ;]: Unclosed IF.
+: BAD {: A :} [: A ;] ;             \ Error: A: Unable to recognize word.
+: BAD 1 0 DO [: I ;] LOOP ;         \ Error: I: Only valid inside DO ... LOOP.
+: BAD 1 0 DO [: LEAVE ;] LOOP ;     \ Error: LEAVE: Only valid inside DO ... LOOP.
 BAD                                 \ Error: BAD: Unable to recognize word.
 
 : INNER 1 0 / ;
@@ -85,6 +93,7 @@ BAD                                 \ Error: BAD: Unable to recognize word.
 : STOPS ABORT" That's enough." ;
 : EMPTY-IF IF THEN ;
 : ENDLESS RECURSE ;
+: QUOTED [: 1 0 / ;] EXECUTE ;
 
 OUTER                               \ Error: OUTER: INNER: /: Division by zero.
 RETHROWS                            \ Error: RETHROWS: THROW: INNER: /: Division by zero.
@@ -92,6 +101,7 @@ TRUE STOPS                          \ Error: STOPS: That's enough.
 EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on the stack.
 -10 THROW                           \ Error: THROW: Division by zero.
 1234 THROW                          \ Error: THROW: Uncaught exception 1234.
+QUOTED                              \ Error: QUOTED: EXECUTE: /: Division by zero.
 ENDLESS                             \ Error: ... ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: Return stack overflow.
 
 S" 1 0 /" EVALUATE                  \ Error: EVALUATE: /: Division by zero.

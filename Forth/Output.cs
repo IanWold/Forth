@@ -3,6 +3,8 @@ namespace Forth;
 public class Output(TextWriter writer) {
     private bool atLineStart = true;
 
+    public bool IsConsole => writer == Console.Out && !Console.IsOutputRedirected;
+
     public void Write(ReadOnlySpan<char> text) {
         if (text.IsEmpty) {
             return;
@@ -18,7 +20,7 @@ public class Output(TextWriter writer) {
     }
 
     public void WriteWrapped(string text) {
-        if (writer != Console.Out || Console.IsOutputRedirected) {
+        if (!IsConsole) {
             WriteLine(text);
             return;
         }
@@ -57,7 +59,7 @@ public class Output(TextWriter writer) {
     }
 
     public void MoveTo(int column, int row) {
-        if (writer == Console.Out && !Console.IsOutputRedirected) {
+        if (IsConsole) {
             try {
                 Console.SetCursorPosition(column, row);
             }
@@ -69,7 +71,7 @@ public class Output(TextWriter writer) {
     }
 
     public void Clear() {
-        if (writer == Console.Out && !Console.IsOutputRedirected) {
+        if (IsConsole) {
             Console.Clear();
         }
 

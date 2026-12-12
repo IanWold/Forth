@@ -274,6 +274,35 @@ ians-forth library.fth program.fth
 
 A file can also run another file with `INCLUDE library.fth`, which looks for it next to the file that includes it.
 
+## Programs that take arguments
+
+A program can read what comes after its file on the command line. `NEXT-ARG` takes the next argument and leaves it as a string, or leaves `0 0` when there aren't any left. Save this as `greet.fth`:
+
+```forth
+#!/usr/bin/env ians-forth
+: GREET ( -- )
+  BEGIN  NEXT-ARG DUP WHILE  ." Hello, " TYPE ." !" CR  REPEAT
+  2DROP ;
+
+GREET
+```
+
+```
+$ ians-forth greet.fth Ada Grace
+Hello, Ada!
+Hello, Grace!
+```
+
+Ian's Forth runs any arguments that are left when a program ends as programs too, which is how `ians-forth library.fth program.fth` works. So a program should use up all of the arguments that are meant for it.
+
+Ian's Forth skips the first line of a file if it starts with `#!`. On Linux and macOS, that line lets you run the file like any other command, once you've made it executable:
+
+```
+$ chmod +x greet.fth
+$ ./greet.fth Ada
+Hello, Ada!
+```
+
 ## Files and the prompt together
 
 `INCLUDE` works at the prompt too, and that's the best way to work on a program. It runs the file, then gives you the prompt back with all of the file's words defined, so you can try them out:
@@ -293,6 +322,44 @@ INCLUDE table.fth
 ```
 
 Keep the file open in your editor, and `INCLUDE` it again whenever you change it.
+
+## Finding mistakes
+
+When a word doesn't do what you expect, there are two ways to watch it work.
+
+`~~` prints where it is and everything on the stack when your program gets to it, and then carries on as if it wasn't there. Put it in a definition wherever you want to look:
+
+```
+>
+: AVERAGE ( n1 n2 -- n3 )  + ~~ 2 / ;
+>
+10 20 AVERAGE .
+Line 1: <1> 30
+15
+>
+```
+
+At the prompt, it counts the lines that you've typed since Ian's Forth started. In a file, it shows the file and the line number instead, as in `average.fth:3`.
+
+`DBG` runs a word one step at a time. Before each step, it shows what's on the stack and the rest of the line that's about to run, and then waits for you to press a key. Enter runs the next step, and `I` goes into the next word if it's one that you defined, so you can step through that too:
+
+```
+>
+3 DBG CUBE
+Enter: next, I: into, O: out, C: continue, Q: quit
+: CUBE
+<1> 3 | DUP SQUARE * ;
+<2> 3 3 | SQUARE * ;
+  : SQUARE
+  <2> 3 3 | DUP * ;
+  <3> 3 3 3 | * ;
+  <2> 3 9 | ;
+<2> 3 9 | * ;
+<1> 27 | ;
+>
+```
+
+`O` finishes the word that you're in, `C` runs everything that's left, and `Q` stops and leaves the stack as it is.
 
 ## Where to go next
 

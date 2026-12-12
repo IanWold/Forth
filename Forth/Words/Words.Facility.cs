@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Forth;
 
 public static partial class Words {
@@ -537,6 +539,61 @@ public static partial class Words {
                 state.Stack.Push(now.Second, now.Minute, now.Hour, now.Day, now.Month, now.Year);
                 return Result.Ok;
             }),
+
+        ["UTIME", """
+            ( -- ud )
+
+            Leaves the number of microseconds since the start of 1970, as a double-cell number.
+            There are a million microseconds in a second.
+
+                : SECONDS ( -- n )  UTIME 1000000 UM/MOD NIP ;
+
+            The number fits in one cell, so UTIME DROP leaves it as an ordinary number.
+            Subtract one time from another to find out how long something took.
+
+            UTIME isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: COUNTER, TIME&DATE, MS
+            """
+        ] =
+            new(state => {
+                state.Stack.Push((DateTime.UtcNow - DateTime.UnixEpoch).Ticks / 10, 0);
+                return Result.Ok;
+            }),
+
+        ["COUNTER", """
+            ( -- n )
+
+            Leaves the number of milliseconds since some time in the past, for measuring how long something takes.
+            There are 1000 milliseconds in a second.
+
+                : BENCHMARK ( -- )  COUNTER  1000000 0 DO LOOP  TIMER ." ms" ;
+
+            The count never goes backwards, even if the computer's clock is changed, so it's better than UTIME for timing.
+
+            COUNTER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TIMER, UTIME, MS
+            """
+        ] =
+            new(state => {
+                state.Stack.Push(Stopwatch.GetTimestamp() / (Stopwatch.Frequency / 1000));
+                return Result.Ok;
+            }),
+
+        ["TIMER", """
+            ( n -- )
+
+            Prints how many milliseconds have gone by since COUNTER left n.
+
+                : BENCHMARK ( -- )  COUNTER  1000000 0 DO LOOP  TIMER ." ms" ;
+
+            TIMER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: COUNTER, UTIME, .
+            """
+        ] =
+            Take((state, start) => PrintNumber(state, Stopwatch.GetTimestamp() / (Stopwatch.Frequency / 1000) - start, unsigned: false)),
 
         // Structures
         ["BEGIN-STRUCTURE", """

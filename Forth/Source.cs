@@ -6,6 +6,7 @@ public abstract class Source {
     public string Text { get; private set; } = "";
     public bool Plain { get; private set; } = true;
     public long Position { get; set; }
+    public int TokenStart { get; set; }
     public long Buffer { get; set; } = -1;
     public bool Materialized { get; set; }
     public long Block { get; protected set; }
@@ -100,7 +101,7 @@ public class FileSource(long id, string path, Stream stream) : Source {
         }
 
         line++;
-        Load(text);
+        Load(line == 1 && start == 0 && text.StartsWith("#!") ? "" : text);
         return true;
     }
 
