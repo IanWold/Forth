@@ -597,6 +597,438 @@ public static partial class Words {
                 }
             }),
 
+        // Files and folders
+        ["GET-DIR", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Puts the name of the current folder in the buffer at addr1, which has room for u1 characters, and leaves it as a string.
+            It leaves 0 0 if the name doesn't fit.
+
+                S" notes" MAKE-DIR THROW  S" notes" SET-DIR THROW
+                PAD 256 GET-DIR  + 5 -  5 TYPE  \ notes
+                S" .." SET-DIR THROW
+
+            PAD 256 GET-DIR TYPE prints the whole name, such as /home/ada/notes.
+            File names that aren't full paths, such as notes.txt or data/notes.txt, are in the current folder.
+            It starts as the folder where you ran ians-forth, and SET-DIR changes it.
+
+            GET-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SET-DIR, OPEN-DIR, PAD
+            """
+        ] =
+            Region((state, address, capacity) => {
+                try {
+                    var fits = TryPlace(state, address, capacity, Environment.CurrentDirectory, out var length);
+                    state.Stack.Push(fits ? address : 0, fits ? length : 0);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+                    state.Stack.Push(0, 0);
+                }
+            }),
+
+        ["SET-DIR", """
+            ( addr u -- ior )
+
+            Changes the current folder to the one with the name in the string.
+            The ior is 0 if it worked or -262 if it didn't.
+
+                S" notes" MAKE-DIR THROW
+                S" Hello" S" notes/hello.txt" SPIT-FILE
+                S" notes" SET-DIR THROW
+                S" hello.txt" FILE-EXISTS? .  \ -1
+                S" .." SET-DIR THROW
+
+            After it, every word that takes a file name, such as OPEN-FILE, looks for names that aren't full paths in the new folder.
+            INCLUDED and INCLUDE still look in the folder of the file that uses them first, so the files of a program can find each other.
+            Commands that SYSTEM, SH-GET and OPEN-PIPE run start in the new folder too.
+            Blocks stay in blocks.blk in the folder where Ian's Forth was started.
+
+            SET-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: GET-DIR, MAKE-DIR, INCLUDED
+            """
+        ] =
+            Text((state, name) => {
+                state.Stack.Push(Attempt(() => Directory.SetCurrentDirectory(name), Errors.SetDirFailed));
+                return Result.Ok;
+            }),
+
+        ["OPEN-DIR", """
+            ( addr u -- n ior )
+
+            Opens the folder with the name in the string, so READ-DIR can read the names of the files and folders in it.
+            The number n stands for the folder until CLOSE-DIR closes it.
+            The ior is 0 if it worked or -263 if it didn't.
+
+                S" letters" MAKE-DIR THROW
+                S" Bee" S" letters/b.txt" SPIT-FILE
+                S" Ant" S" letters/a.txt" SPIT-FILE
+                S" letters" OPEN-DIR THROW VALUE LETTERS
+                PAD 256 LETTERS READ-DIR THROW DROP  PAD SWAP TYPE  \ a.txt
+                LETTERS CLOSE-DIR THROW
+
+            It reads all the names when it opens the folder, so READ-DIR doesn't see files made after that.
+            The names are sorted by the numbers of their characters, so B.txt comes before a.txt.
+
+            OPEN-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: READ-DIR, CLOSE-DIR, GLOB
+            """
+        ] =
+            Text((state, name) => {
+                try {
+                    var entries = new DirectoryInfo(name).GetFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false })
+                        .Select(entry => entry.Name)
+                        .Order(StringComparer.Ordinal);
+
+                    state.Stack.Push(state.OpenFolder(new Queue<string>(entries)), 0);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+                    state.Stack.Push(0, Errors.OpenDirFailed);
+                }
+
+                return Result.Ok;
+            }),
+
+        ["READ-DIR", """
+            ( addr u1 n -- u2 flag ior )
+
+            Reads the name of the next file or folder in the folder that n stands for, which came from OPEN-DIR.
+            It puts the name in the buffer at addr, which has room for u1 characters, and leaves its length u2 and true.
+            When there are no more names, it leaves 0 and false.
+            The ior is 0 if it worked or -264 if it didn't.
+
+                S" fruit" MAKE-DIR THROW
+                S" fruit/apples" MAKE-DIR THROW
+                S" Ripe" S" fruit/pear.txt" SPIT-FILE
+                : .NAMES ( n -- )  BEGIN  PAD 256 2 PICK READ-DIR THROW  WHILE  PAD SWAP TYPE SPACE  REPEAT  2DROP ;
+                S" fruit" OPEN-DIR THROW  DUP .NAMES  \ apples pear.txt
+                CLOSE-DIR THROW
+
+            If the name doesn't fit, it puts as much as fits in the buffer, and leaves u1, true and -264.
+            The next READ-DIR reads the same name again, so you can try again with a bigger buffer.
+            The names don't include . and .., which some other Forths give for the folder itself and the folder it's in.
+
+            READ-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-DIR, CLOSE-DIR, DIR-EXISTS?
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                var id = stateStack.Pop();
+
+                if (!TryPopRegion(state, out var address, out var capacity)) {
+                    return Errors.Range();
+                }
+
+                if (!state.TryGetFolder(id, out var entries)) {
+                    stateStack.Push(0, 0, Errors.ReadDirFailed);
+                }
+                else if (!entries.TryPeek(out var name)) {
+                    stateStack.Push(0, 0, 0);
+                }
+                else if (TryPlace(state, address, capacity, name, out var length)) {
+                    entries.Dequeue();
+                    stateStack.Push(length, -1, 0);
+                }
+                else {
+                    stateStack.Push(length, -1, Errors.ReadDirFailed);
+                }
+
+                return Result.Ok;
+            }),
+
+        ["CLOSE-DIR", """
+            ( n -- ior )
+
+            Closes the folder that n stands for, which came from OPEN-DIR.
+            The ior is 0 if it worked or -265 if it didn't.
+
+                S" boxes" MAKE-DIR THROW
+                S" boxes" OPEN-DIR THROW  DUP CLOSE-DIR .  \ 0
+                CLOSE-DIR .  \ -265
+
+            CLOSE-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-DIR, READ-DIR
+            """
+        ] =
+            Take((state, id) => state.Stack.Push(state.CloseFolder(id) ? 0 : Errors.CloseDirFailed)),
+
+        ["MAKE-DIR", """
+            ( addr u -- ior )
+
+            Makes a folder with the name in the string, along with any folders it goes in that aren't there yet.
+            The ior is 0 if it worked or -266 if it didn't.
+
+                S" reports/2026/december" MAKE-DIR .  \ 0
+                S" reports/2026" DIR-EXISTS? .  \ -1
+
+            The ior is also 0 if the folder is already there, but it's -266 if there's a file with that name.
+
+            MAKE-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+            Gforth's MKDIR-PARENTS does the same, but also takes the folder's permissions.
+
+            See also: DELETE-DIR, DIR-EXISTS?, SET-DIR
+            """
+        ] =
+            Text((state, name) => {
+                state.Stack.Push(Attempt(() => Directory.CreateDirectory(name), Errors.MakeDirFailed));
+                return Result.Ok;
+            }),
+
+        ["DELETE-DIR", """
+            ( addr u -- ior )
+
+            Deletes the folder with the name in the string.
+            The ior is 0 if it worked or -267 if it didn't.
+
+                S" empty" MAKE-DIR THROW
+                S" empty" DELETE-DIR .  \ 0
+                S" empty" DELETE-DIR .  \ -267
+
+            It only deletes a folder that's empty, so a wrong name can't delete a whole tree of files.
+            Delete what's in it first with DELETE-FILE and DELETE-DIR.
+
+            DELETE-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: MAKE-DIR, DELETE-FILE, GLOB
+            """
+        ] =
+            Text((state, name) => {
+                state.Stack.Push(Attempt(
+                    () => {
+                        if (!Directory.Exists(name)) {
+                            throw new DirectoryNotFoundException();
+                        }
+
+                        Directory.Delete(name);
+                    },
+                    Errors.DeleteDirFailed
+                ));
+
+                return Result.Ok;
+            }),
+
+        ["FILE-EXISTS?", """
+            ( addr u -- flag )
+
+            Leaves true if there's a file with the name in the string, or false if there isn't.
+
+                S" greeting.txt" FILE-EXISTS? .  \ 0
+                S" Hello" S" greeting.txt" SPIT-FILE
+                S" greeting.txt" FILE-EXISTS? .  \ -1
+
+            It leaves false for a folder, so use DIR-EXISTS? to test for a folder, or FILE-STATUS to test for either.
+
+            FILE-EXISTS? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: DIR-EXISTS?, FILE-STATUS
+            """
+        ] =
+            Text((state, name) => {
+                state.Stack.Push(Flag(File.Exists(name)));
+                return Result.Ok;
+            }),
+
+        ["DIR-EXISTS?", """
+            ( addr u -- flag )
+
+            Leaves true if there's a folder with the name in the string, or false if there isn't.
+
+                S" photos" DIR-EXISTS? .  \ 0
+                S" photos" MAKE-DIR THROW
+                S" photos" DIR-EXISTS? .  \ -1
+
+            It leaves false for a file, so use FILE-EXISTS? to test for a file, or FILE-STATUS to test for either.
+
+            DIR-EXISTS? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: FILE-EXISTS?, FILE-STATUS, MAKE-DIR
+            """
+        ] =
+            Text((state, name) => {
+                state.Stack.Push(Flag(Directory.Exists(name)));
+                return Result.Ok;
+            }),
+
+        ["FILENAME-MATCH", """
+            ( addr1 u1 addr2 u2 -- flag )
+
+            Leaves true if the name in the first string matches the pattern in the second, or false if it doesn't.
+            In the pattern, * matches any number of characters, ? matches any one character, and every other character only matches itself.
+
+                S" notes.txt" S" *.txt" FILENAME-MATCH .  \ -1
+                S" notes.md" S" *.txt" FILENAME-MATCH .  \ 0
+                S" day7.log" S" day?.log" FILENAME-MATCH .  \ -1
+
+            Capital and small letters are different, so *.txt doesn't match NOTES.TXT.
+            It only compares strings, so there doesn't need to be a file with the name.
+
+            FILENAME-MATCH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: GLOB, READ-DIR
+            """
+        ] =
+            Regions((state, name, nameLength, pattern, patternLength) => {
+                var text = ReadText(state, name, nameLength).ToString();
+
+                state.Stack.Push(Flag(Matches(text, ReadText(state, pattern, patternLength))));
+                return Result.Ok;
+            }),
+
+        ["GLOB", """
+            ( xt addr u -- )
+
+            Runs the word with the execution token xt on the name of every file and folder that matches the pattern in the string.
+            The word gets each name as a string, so it takes ( addr u -- ).
+
+                S" site/posts" MAKE-DIR THROW
+                S" Home" S" site/index.md" SPIT-FILE
+                S" Hello" S" site/posts/first.md" SPIT-FILE
+                S" Plain" S" site/style.css" SPIT-FILE
+                : .NAME ( addr u -- )  TYPE SPACE ;
+                ' .NAME S" site/*.md" GLOB  \ site/index.md
+                ' .NAME S" site/**/*.md" GLOB  \ site/index.md site/posts/first.md
+
+            In the pattern, * matches any number of characters in a name and ? matches any one, as in FILENAME-MATCH.
+            A ** between slashes matches any number of folders, even none, so site/**/*.md finds the .md files in site and in every folder inside it.
+            A ** at the end matches everything inside the folder before it.
+            Use / between folders, on Windows too.
+
+            It gives the names in sorted order, by the numbers of their characters.
+            It finds all of them before it runs the word, so the word can make or delete files.
+            A * or ? doesn't match a name that starts with a dot, such as .git, unless the pattern starts with a dot too.
+            A ** doesn't go into folders that start with a dot, or follow links to other folders.
+
+            The word can also use what's under the string on the stack, as with EACH-LINE.
+            The string only lasts until the word finishes, because GLOB uses the same memory for the next name.
+
+            GLOB isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: FILENAME-MATCH, OPEN-DIR, EACH-LINE
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                var pattern = ReadText(state, address, length).ToString();
+
+                if (!state.TryGetWord(stateStack.Pop(), out var visit)) {
+                    return Errors.Token();
+                }
+
+                var root = Path.GetPathRoot(pattern) ?? "";
+                var segments = pattern[root.Length..].Split(OperatingSystem.IsWindows() ? ['/', '\\'] : ['/'], StringSplitOptions.RemoveEmptyEntries);
+                var options = new EnumerationOptions { AttributesToSkip = 0 };
+                var found = new SortedSet<string>(StringComparer.Ordinal);
+
+                if (segments.Length > 0) {
+                    Walk(root.Length > 0 ? root : ".", root, 0);
+                }
+
+                if (state.Interrupted) {
+                    return Interrupt(state);
+                }
+
+                var memory = state.Memory;
+                memory.TryAllocate(256, out var buffer);
+
+                try {
+                    foreach (var path in found) {
+                        stateStack.Push(buffer, memory.Store(buffer, path));
+
+                        if (visit.Call(state) is not Ok and var result) {
+                            return result;
+                        }
+
+                        if (state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
+                            return interrupted;
+                        }
+                    }
+
+                    return Result.Ok;
+                }
+                finally {
+                    memory.TryFree(buffer);
+                }
+
+                void Walk(string folder, string prefix, int index) {
+                    if (state.Interrupted) {
+                        return;
+                    }
+
+                    var segment = segments[index];
+                    var last = index == segments.Length - 1;
+
+                    if (segment == "**") {
+                        if (!last) {
+                            Walk(folder, prefix, index + 1);
+                        }
+
+                        foreach (var entry in Entries(folder)) {
+                            if (entry.Name.StartsWith('.')) {
+                                continue;
+                            }
+
+                            if (last) {
+                                found.Add(prefix + entry.Name);
+                            }
+
+                            if (entry is DirectoryInfo && entry.LinkTarget is null) {
+                                Walk(entry.FullName, $"{prefix}{entry.Name}/", index);
+                            }
+                        }
+                    }
+                    else if (segment.AsSpan().IndexOfAny('*', '?') < 0) {
+                        var path = Path.Combine(folder, segment);
+
+                        if (last && Path.Exists(path)) {
+                            found.Add(prefix + segment);
+                        }
+                        else if (!last && Directory.Exists(path)) {
+                            Walk(path, $"{prefix}{segment}/", index + 1);
+                        }
+                    }
+                    else {
+                        foreach (var entry in Entries(folder)) {
+                            if ((entry.Name.StartsWith('.') && !segment.StartsWith('.')) || !Matches(entry.Name, segment)) {
+                                continue;
+                            }
+
+                            if (last) {
+                                found.Add(prefix + entry.Name);
+                            }
+                            else if (entry is DirectoryInfo) {
+                                Walk(entry.FullName, $"{prefix}{entry.Name}/", index + 1);
+                            }
+                        }
+                    }
+                }
+
+                FileSystemInfo[] Entries(string folder) {
+                    try {
+                        return new DirectoryInfo(folder).GetFileSystemInfos("*", options);
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+                        return [];
+                    }
+                }
+            }),
+
         // Random numbers
         ["RANDOM", """
             ( -- u )
@@ -693,6 +1125,45 @@ public static partial class Words {
         state.Stack.Push(address, count);
 
         return Result.Ok;
+    }
+
+    private static bool Matches(ReadOnlySpan<char> name, ReadOnlySpan<char> pattern) {
+        var n = 0;
+        var p = 0;
+        var star = -1;
+        var resume = 0;
+
+        while (n < name.Length) {
+            if (p < pattern.Length && pattern[p] == '*') {
+                star = ++p;
+                resume = n;
+            }
+            else if (p < pattern.Length && pattern[p] == '?') {
+                p++;
+                n += Width(name, n);
+            }
+            else if (p < pattern.Length && pattern[p] == name[n]) {
+                p++;
+                n++;
+            }
+            else if (star >= 0) {
+                p = star;
+                resume += Width(name, resume);
+                n = resume;
+            }
+            else {
+                return false;
+            }
+        }
+
+        while (p < pattern.Length && pattern[p] == '*') {
+            p++;
+        }
+
+        return p == pattern.Length;
+
+        static int Width(ReadOnlySpan<char> text, int index) =>
+            index + 1 < text.Length && char.IsSurrogatePair(text[index], text[index + 1]) ? 2 : 1;
     }
 
     private static ulong NextRandom(State state) {

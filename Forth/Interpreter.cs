@@ -319,7 +319,7 @@ public partial class Interpreter {
         if (!Path.IsPathRooted(path)) {
             for (var i = state.Sources.Count - 1; i >= 0; i--) {
                 if (state.Sources[i] is FileSource file) {
-                    var relative = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(file.Path)) ?? "", path);
+                    var relative = Path.Combine(file.Folder, path);
                     if (File.Exists(relative)) {
                         return relative;
                     }
