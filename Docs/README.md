@@ -1,3 +1,11 @@
+<section class="container" style="text-align: center; padding-block: 10rem">
+    <h1>Ian's Forth</h1>
+    <p>A fully <strong>standards-compliant</strong> and <strong>self-documenting</strong> Forth interpreter</p>
+  <small>v1.0.0</small>
+</section>
+
+---
+
 Ian's Forth is an interpreter for the Forth Programming Language, compliant with the [2012 Forth Standard](https://forth-standard.org/standard/index) and verified directly against the [standard's test suite](https://github.com/Forth-Standard/forth-standard-test-suite). It has full support for local variables, exceptions, files, blocks, Unicode text, 64-bit integers, and uses a separate stack for floating-point numbers.
 
 ```forth
