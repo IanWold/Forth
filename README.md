@@ -64,6 +64,14 @@ A program can read the arguments that follow it with `NEXT-ARG`, and a first lin
 ians-forth greet.fth Ada
 ```
 
+Code can also go straight on the command line, with `-e` to run it once, or `-n` to run it on each line of standard input:
+
+```sh
+ians-forth -e "2 3 + ."
+```
+
+`--watch` runs a program again whenever you save it, and `--build` turns it into a command of its own that runs without Ian's Forth installed. The [scripting guide](Docs/Scripting.md) covers these, along with files, folders, and running other commands.
+
 ### Getting Help
 
 To make the interpreter standalone and self-documenting, you can get help for any word with `--help`:
@@ -115,6 +123,7 @@ Some words from other Forths and from the next version of the standard are inclu
 * **Cooperative multitasking** with `TASK`, `START-TASK`, `PAUSE`, `STOP`, and `AWAKEN`, user variables with `+USER`, and mutexes with `GET` and `RELEASE`, following the multitasking proposal for the next standard. Tasks take turns while the prompt waits for you to type.
 * **Scripting**, with `NEXT-ARG`, `ARG`, and `ARGC` for command-line arguments, `GETENV` for environment variables, and `SYSTEM` for shell commands. `STDIN`, `STDOUT`, and `STDERR` work with the file words, so a program can read what's piped into it with `READ-LINE`. `SH-GET` leaves a command's output as a string, and `OPEN-PIPE` and `CLOSE-PIPE` read from or write to a command as if it were a file. `SLURP-FILE`, `SLURP-FID`, and `SPIT-FILE` read and write whole files, `EACH-LINE` runs a word on every line of a file, and `(BYE)` leaves with an exit status.
 * **Files and folders**, with `GET-DIR` and `SET-DIR` for the current folder, `OPEN-DIR`, `READ-DIR`, and `CLOSE-DIR` to list a folder, `MAKE-DIR` and `DELETE-DIR`, and `FILE-EXISTS?` and `DIR-EXISTS?`. `FILENAME-MATCH` checks a name against a pattern such as `*.txt`, and `GLOB` runs a word on every path that matches a pattern such as `src/**/*.fth`.
+* **Command-line modes**: `-e` runs code, `-n` runs code on each line of standard input, `--watch` runs a program again whenever it or a file it includes changes, and `--build` makes a program into a single executable, with the `.fth` files from its folder attached.
 * **Random numbers** with `RANDOM`, `CHOOSE`, and `SEED`, and **timing** with `UTIME`, `COUNTER`, and `TIMER`.
 * **Debugging** with `~~`, which prints where it is and what's on the stack, and `DBG`, which steps through a word one word at a time.
 

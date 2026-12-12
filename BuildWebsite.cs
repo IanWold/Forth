@@ -133,7 +133,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     <a href="index.html"><strong>Ian's Forth</strong></a>
                     <ul>
                         <li><a {% if page == "install" %}aria-current="page" {% endif %}href="install.html">Install</a></li>
-                        <li><a {% if page == "tutorial" %}aria-current="page" {% endif %}href="tutorial.html">Tutorial</a></li>
+                        <li><a {% if page == "tutorials" or page == "tutorial" or page == "scripting" %}aria-current="page" {% endif %}href="tutorials.html">Tutorials</a></li>
                         <li><a {% if page contains "reference" %}aria-current="page" {% endif %}href="reference.html">Reference</a></li>
                         <li><a href="https://github.com/IanWold/Forth">GitHub</a></li>
                     </ul>

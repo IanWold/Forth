@@ -11,12 +11,12 @@ Ian's Forth is an interpreter for the Forth Programming Language, compliant with
 
 ```forth
 : SQUARE ( n -- n*n )  DUP * ;
-7 SQUARE .
+7 SQUARE .  \ 49
 
 : COUNTDOWN ( n -- )
   BEGIN DUP . 1- DUP 0= UNTIL
   DROP ." Liftoff!" ;
-5 COUNTDOWN
+5 COUNTDOWN  \ 5 4 3 2 1 Liftoff!
 ```
 
 ## Install
@@ -47,4 +47,4 @@ Anything after the file is passed to the program, which reads it with `NEXT-ARG`
 
 To find out what a word does, use `HELP DUP` at the prompt, or `ians-forth --help dup` on the command line.
 
-New to Forth? The [tutorial](tutorial.md) walks you through the prompt, the language and running files.
+New to Forth? The [tutorial](tutorial.md) walks you through the prompt, the language and running files. To write scripts and command-line tools, see [scripting](scripting.md).

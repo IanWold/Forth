@@ -523,10 +523,10 @@ public static partial class Words {
             }),
     };
 
-    private static Result Require(State state, string path) {
-        var resolved = Interpreter.Resolve(state, path);
-        return resolved is not null && state.Included.Contains(Path.GetFullPath(resolved)) ? Result.Ok : Interpreter.Include(state, path);
-    }
+    private static Result Require(State state, string path) =>
+        Interpreter.Resolve(state, path) is (var resolved, var bundled) && state.Included.Contains(Interpreter.Key(resolved, bundled))
+            ? Result.Ok
+            : Interpreter.Include(state, path);
 
     private static Word Opening(FileMode mode, long failure) => new(state => {
         var stateStack = state.Stack;
