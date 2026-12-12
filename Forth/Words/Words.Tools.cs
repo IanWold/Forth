@@ -926,6 +926,51 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
+        ["VOCABULARY", """
+            ( "name" -- )
+
+            Makes a new word list with a name.
+            Using the name replaces the first word list in the search order with the new one, the way FORTH does with FORTH-WORDLIST.
+
+                VOCABULARY SHAPES
+                ALSO SHAPES DEFINITIONS
+                : SQUARE ( -- )  ." A square" ;
+                PREVIOUS DEFINITIONS
+                [DEFINED] SQUARE .  \ 0
+                ALSO SHAPES SQUARE  \ A square
+
+            ORDER shows the word list by its name:
+
+                ORDER
+                \ Search order: SHAPES FORTH
+                \ Compilation: FORTH
+
+            Using the name throws exception -50 if the search order is empty.
+
+            VOCABULARY is new in the next version of the Forth standard, so older Forths may not have it.
+
+            See also: ALSO, PREVIOUS, DEFINITIONS, WORDLIST, FORTH
+            """
+        ] =
+            Defining((state, name) => {
+                var list = state.CreateWordList(name);
+
+                state.Define(
+                    name,
+                    new Word(s => {
+                        if (s.Order.Count == 0) {
+                            return new Error(Errors.OrderUnderflow, "The search order is empty.");
+                        }
+
+                        s.SetOrder([list, .. s.Order.Skip(1)]);
+                        return Result.Ok;
+                    })
+                    {
+                        Source = $"VOCABULARY {name}"
+                    }
+                );
+            }),
+
         ["ORDER", """
             ( -- )
 

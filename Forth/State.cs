@@ -17,7 +17,9 @@ public class State {
     public const int Scr = Blk + 1;
     public const int ArgumentCount = Scr + 1;
     public const int Seed = ArgumentCount + 1;
-    public const int Reserved = Seed + 1;
+    public const int UserArea = Seed + 1;
+    public const int UserSize = 256;
+    public const int Reserved = UserArea + UserSize;
     public const int ShallowDepth = 1000;
 
     private readonly List<Word> tokenWords = [];
@@ -51,16 +53,17 @@ public class State {
         WordLists.Add(Forth);
         Current = Forth;
         SetOrder([Forth]);
+        Scheduler = new Scheduler(this);
     }
 
-    public Stack<long> Stack { get; } = new();
-    public Stack<long> ReturnStack { get; } = new();
-    public Stack<double> Floats { get; } = new();
+    public Stack<long> Stack { get; private set; } = new();
+    public Stack<long> ReturnStack { get; private set; } = new();
+    public Stack<double> Floats { get; private set; } = new();
     public Memory Memory { get; } = new(Reserved);
     public Tokenizer Tokens { get; }
     public Blocks Blocks { get; }
     public List<Source> Sources { get; } = [];
-    public LoopStack Loops { get; } = new();
+    public LoopStack Loops { get; private set; } = new();
     public long[] Locals { get; private set; } = new long[64];
     public int Depth { get; set; }
     public int LocalBase { get; set; }
@@ -81,6 +84,9 @@ public class State {
     public long CommandStatus { get; set; }
     public HashSet<string> Included { get; } = [];
     public Dictionary<string, string> Replacements { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Scheduler Scheduler { get; }
+    public long User { get; private set; } = UserArea;
+    public int UserUsed { get; set; } = 1;
 
     public Source Source { get; private set; } = null!;
 
@@ -166,8 +172,8 @@ public class State {
         return list is not null;
     }
 
-    public WordList CreateWordList() {
-        var list = new WordList(WordLists[^1].Id + 1, null, []);
+    public WordList CreateWordList(string? name = null) {
+        var list = new WordList(WordLists[^1].Id + 1, name, []);
         WordLists.Add(list);
         return list;
     }
@@ -376,7 +382,35 @@ public class State {
         [.. order],
         Current);
 
+    public void Save(Job job) {
+        job.Stack = Stack;
+        job.ReturnStack = ReturnStack;
+        job.Floats = Floats;
+        job.Loops = Loops;
+        job.Locals = Locals;
+        job.LocalBase = LocalBase;
+        job.LocalTop = LocalTop;
+        job.Depth = Depth;
+        job.Caught = Caught;
+        Memory[job.Address] = Memory[Base];
+    }
+
+    public void Load(Job job) {
+        Stack = job.Stack;
+        ReturnStack = job.ReturnStack;
+        Floats = job.Floats;
+        Loops = job.Loops;
+        Locals = job.Locals;
+        LocalBase = job.LocalBase;
+        LocalTop = job.LocalTop;
+        Depth = job.Depth;
+        Caught = job.Caught;
+        User = job.Address;
+        Memory[Base] = Memory[job.Address];
+    }
+
     public void Restore(Snapshot snapshot) {
+        Scheduler.Forget(snapshot.Here);
         Memory.Restore(snapshot.Here);
         Latest = snapshot.Latest;
         WordLists.RemoveRange(snapshot.WordListCount, WordLists.Count - snapshot.WordListCount);

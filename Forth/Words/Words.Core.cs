@@ -1203,17 +1203,21 @@ public static partial class Words {
             Waits for a key to be pressed and leaves its character code.
             The character isn't shown on the screen.
 
-                : PAUSE ( -- )  ." Press any key" KEY DROP ;
+                : WAIT-FOR-KEY ( -- )  ." Press any key" KEY DROP ;
 
             For keys that aren't characters, such as the arrow keys, use EKEY.
 
             If the input comes from a file or another program, KEY reads the next character from there.
             It throws exception -39 if there isn't one.
 
-            See also: KEY?, EKEY, ACCEPT
+            Other tasks take turns while KEY waits.
+
+            See also: KEY?, EKEY, ACCEPT, PAUSE
             """
         ] =
-            new(state => state.Input.ReadKey() is int key ? Literal(key)(state) : new Error(Errors.EndOfFile, "End of input.")),
+            new(state => state.Scheduler.AwaitKey(state.Input) is Error error ? error
+                : state.Input.ReadKey() is int key ? Literal(key)(state)
+                : new Error(Errors.EndOfFile, "End of input.")),
 
         ["ACCEPT", """
             ( addr u1 -- u2 )

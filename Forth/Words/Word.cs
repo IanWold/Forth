@@ -40,7 +40,7 @@ public enum Jump {
     Leave,
 }
 
-public sealed record Branch : Word {
+public record Branch : Word {
     public Branch(Jump kind, string name) : base(_ => throw new UnreachableException()) {
         Kind = kind;
         Name = name;

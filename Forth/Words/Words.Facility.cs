@@ -57,10 +57,16 @@ public static partial class Words {
 
                 : WAIT ( -- )  BEGIN KEY? 0= WHILE ." ." 500 MS REPEAT KEY DROP ;
 
-            See also: KEY, EKEY?, MS
+            It gives other tasks a turn before it looks.
+
+            See also: KEY, EKEY?, MS, PAUSE
             """
         ] =
             new(state => {
+                if (state.Scheduler.Pause() is Error error) {
+                    return error;
+                }
+
                 state.Stack.Push(Flag(state.Input.KeyAvailable));
                 return Result.Ok;
             }),
@@ -73,10 +79,16 @@ public static partial class Words {
 
                 : CHECK-KEY ( -- )  EKEY? IF EKEY DROP ." You pressed a key" THEN ;
 
-            See also: EKEY, KEY?
+            It gives other tasks a turn before it looks.
+
+            See also: EKEY, KEY?, PAUSE
             """
         ] =
             new(state => {
+                if (state.Scheduler.Pause() is Error error) {
+                    return error;
+                }
+
                 state.Stack.Push(Flag(state.Input.KeyAvailable));
                 return Result.Ok;
             }),
@@ -96,10 +108,14 @@ public static partial class Words {
             If the input comes from a file or another program, EKEY reads the next character from there.
             It throws exception -39 if there isn't one.
 
+            Other tasks take turns while EKEY waits.
+
             See also: EKEY>CHAR, EKEY>FKEY, EKEY?, KEY
             """
         ] =
-            new(state => state.Input.ReadEvent() is long key ? Literal(key)(state) : new Error(Errors.EndOfFile, "End of input.")),
+            new(state => state.Scheduler.AwaitKey(state.Input) is Error error ? error
+                : state.Input.ReadEvent() is long key ? Literal(key)(state)
+                : new Error(Errors.EndOfFile, "End of input.")),
 
         ["EKEY>CHAR", """
             ( x -- char -1 | x 0 )
@@ -513,14 +529,14 @@ public static partial class Words {
 
                 : COUNTDOWN ( -- )  0 3 DO I . 1000 MS -1 +LOOP ;
 
-            See also: TIME&DATE, KEY?
+            Other tasks take turns while MS waits, so 0 MS does the same thing as PAUSE.
+
+            See also: TIME&DATE, KEY?, PAUSE
             """
         ] =
             Take((state, milliseconds) => {
-                if (milliseconds > 0) {
-                    state.Output.Flush();
-                    Thread.Sleep(TimeSpan.FromMilliseconds(milliseconds));
-                }
+                state.Output.Flush();
+                return milliseconds > 0 ? state.Scheduler.Sleep(milliseconds) : state.Scheduler.Pause();
             }),
 
         ["TIME&DATE", """

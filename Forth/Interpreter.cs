@@ -8,13 +8,22 @@ public partial class Interpreter {
     private readonly UserSource user;
     private readonly Output output;
     private readonly Input input;
+    private readonly ITerminal? terminal;
     private readonly LineEditor? editor;
+    private readonly Action<string> report;
+    private bool idling;
 
-    public Interpreter(Output output, Input input, IEnumerable<string>? arguments = null, ITerminal? terminal = null) {
+    public Interpreter(Output output, Input input, IEnumerable<string>? arguments = null, ITerminal? terminal = null, Action<string>? report = null) {
         this.output = output;
         this.input = input;
+        this.terminal = terminal;
+        this.report = report ?? (message => {
+            output.EndLine();
+            output.WriteLine(message);
+        });
         state = new State(output, input, arguments ?? ["ians-forth"]);
-        editor = terminal is null ? null : new LineEditor(terminal, Complete);
+        state.Scheduler.Failed = (job, error) => Report($"{job.Name}: {error.Message}");
+        editor = terminal is null ? null : new LineEditor(terminal, Complete, Idle);
         user = new UserSource(() => {
             var line = Read(out var interrupted);
 
@@ -408,6 +417,41 @@ public partial class Interpreter {
         }
 
         return result;
+    }
+
+    private Background Idle() {
+        var scheduler = state.Scheduler;
+
+        if (!scheduler.CanRun) {
+            return new("", Busy: false, Interrupted: false);
+        }
+
+        var printed = new StringWriter();
+
+        output.Divert(printed);
+        idling = scheduler.Idle = true;
+        terminal!.End();
+
+        scheduler.Sleep(15);
+
+        terminal.Begin();
+        idling = scheduler.Idle = false;
+        output.Restore();
+
+        var interrupted = state.Interrupted;
+        state.Interrupted = false;
+
+        return new(printed.ToString(), scheduler.CanRun, interrupted);
+    }
+
+    private void Report(string message) {
+        if (!idling) {
+            report(message);
+            return;
+        }
+
+        output.EndLine();
+        output.Write($"\e[31m{message}\e[0m\n");
     }
 
     private string? Read(out bool interrupted) {

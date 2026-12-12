@@ -43,6 +43,7 @@ public static class Errors {
     public const long Unset = -258;
     public const long InvalidEscape = -259;
     public const long NoDefinition = -260;
+    public const long Deadlock = -261;
 
     private static readonly string[] Standard = [
         "Aborted.",

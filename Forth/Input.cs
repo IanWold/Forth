@@ -6,7 +6,7 @@ public class Input(TextReader reader, Action? waiting = null) {
     public const long ControlMask = 1L << 34;
     public const long AltMask = 1L << 35;
 
-    private bool Interactive => reader == Console.In && !Console.IsInputRedirected;
+    public bool Interactive => reader == Console.In && !Console.IsInputRedirected;
 
     public bool KeyAvailable {
         get {

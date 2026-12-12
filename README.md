@@ -110,7 +110,8 @@ The standard leaves some decisions up to each system. Here are the ones you're m
 
 Some words from other Forths and from the next version of the standard are included too:
 
-* **Quotations** with `[:` and `;]`, and `FIND-NAME` and `FIND-NAME-IN` from the next standard.
+* **Quotations** with `[:` and `;]`, and `FIND-NAME`, `FIND-NAME-IN`, `VOCABULARY`, and `CS-DROP` from the next standard.
+* **Cooperative multitasking** with `TASK`, `START-TASK`, `PAUSE`, `STOP`, and `AWAKEN`, user variables with `+USER`, and mutexes with `GET` and `RELEASE`, following the multitasking proposal for the next standard. Tasks take turns while the prompt waits for you to type.
 * **Scripting**, with `NEXT-ARG`, `ARG`, and `ARGC` for command-line arguments, `GETENV` for environment variables, and `SYSTEM` for shell commands.
 * **Random numbers** with `RANDOM`, `CHOOSE`, and `SEED`, and **timing** with `UTIME`, `COUNTER`, and `TIMER`.
 * **Debugging** with `~~`, which prints where it is and what's on the stack, and `DBG`, which steps through a word one word at a time.
