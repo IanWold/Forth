@@ -59,6 +59,7 @@ public static class Errors {
     public const long InvalidEncoding = -273;
     public const long NetworkFailure = -274;
     public const long InvalidRequest = -275;
+    public const long SerialFailure = -276;
 
     private static readonly string[] Standard = [
         "Aborted.",
@@ -163,6 +164,7 @@ public static class Errors {
         "Invalid encoding.",
         "Network failure.",
         "Invalid request.",
+        "Serial port failure.",
     ];
 
     public static Error Thrown(long code) =>

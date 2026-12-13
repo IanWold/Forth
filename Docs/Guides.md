@@ -20,7 +20,7 @@ Strings, regular expressions, lists and tables, and reading and writing JSON and
 
 ### [Networking](Networking.md)
 
-Fetching web pages, talking to web services, and making connections and servers of your own.
+Fetching web pages, talking to web services, making connections and servers of your own, and talking to boards over serial ports.
 
 ### [The Terminal](Terminal.md)
 

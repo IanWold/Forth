@@ -51,6 +51,7 @@ public static partial class Words {
         JsonWords(),
         FormatWords(),
         NetWords(),
+        SerialWords(),
         TerminalWords(),
         PictureWords(),
         TurtleWords(),

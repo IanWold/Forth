@@ -1,4 +1,4 @@
-Ian's Forth can fetch web pages, talk to web services, and make TCP connections and servers of its own. The words for these are in the `NET` word list, so put it in the search order first with `ALSO NET`. This guide assumes you've read the [tutorial](Tutorial.md), and it reads JSON the way that [Text and Data](Data.md) shows.
+Ian's Forth can fetch web pages, talk to web services, and make TCP connections and servers of its own. It can also talk to a board such as an Arduino over a serial port. The words for the network are in the `NET` word list, so put it in the search order first with `ALSO NET`. This guide assumes you've read the [tutorial](Tutorial.md), and it reads JSON the way that [Text and Data](Data.md) shows.
 
 The examples ask a test server on port 8765, which Ian's Forth's tests start. To try them, put the address of a real server in place of `http://localhost:8765`.
 
@@ -67,3 +67,25 @@ ALSO NET
 While `ians-forth server.fth` runs, `nc localhost 8080` prints the greeting, until Ctrl+C stops the server.
 
 Other tasks get a turn while a network word waits, so a task can run a server, or wait for a page, while the rest of the program goes on.
+
+## Serial ports
+
+A microcontroller board, such as an Arduino, usually talks to the computer over a serial port. `OPEN-SERIAL` opens one at a speed in baud, which has to match the board's, and leaves a number that the file words read and write, as they do a socket. Opening the port restarts many Arduino boards, so open it once and keep it in a value:
+
+```forth
+0 VALUE BOARD
+: ASK ( addr u -- )  BOARD WRITE-LINE THROW  PAD 80 BOARD READ-LINE THROW DROP  PAD SWAP TYPE ;
+```
+
+Open the port with `S" /dev/ttyACM0" 115200 OPEN-SERIAL TO BOARD`, and give the board a moment to start. Then `S" led on" ASK` sends a line and prints the line the board answers with. `READ-LINE` understands the line ends that Arduino's `println` sends.
+
+Ports have names such as `/dev/ttyACM0` on Linux, `/dev/cu.usbmodem101` on macOS and `COM3` on Windows. `:NONAME TYPE CR ; SERIAL-PORTS` prints the names of the ports the computer has, and the board's is the one that appears when you plug it in. On Linux, you usually need to be in the `dialout` group to use them.
+
+Some boards send lines of their own, such as sensor readings. A task can print them as they arrive while you go on typing at the prompt, because other tasks get a turn while a word waits for the port:
+
+```forth
+: LISTEN ( -- )  BEGIN PAD 80 BOARD READ-LINE THROW WHILE PAD SWAP TYPE CR REPEAT DROP ;
+TASK LISTENER  LISTENER CONSTRUCT
+```
+
+`' LISTEN LISTENER START-TASK` starts it. Ctrl+C stops a word that waits for the port, as it does for a socket.

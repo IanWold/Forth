@@ -29,6 +29,7 @@ public abstract partial class Suite {
         var previous = Environment.CurrentDirectory;
 
         WebServer.Start();
+        SerialPair.Share();
         Environment.CurrentDirectory = CreateWorkspace(GetType().Name);
 
         try {
