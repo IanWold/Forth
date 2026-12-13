@@ -104,6 +104,7 @@ The standard leaves some decisions up to each system. Here are the ones you're m
 * **Words are case-insensitive**, so `dup` and `DUP` are the same word.
 * **Blocks are stored in `blocks.blk`** in the working directory.
 * **`INCLUDE` looks next to the including file first**, then in the working directory.
+* **Files are UTF-8 text**, unless they're opened with `BIN`, which reads and writes one byte per character.
 * **A few non-standard words are included**, like `NOT`, `CLEAR`, `CLAMP`, and `HYPOT`.
 
 ### Beyond the Standard
@@ -112,7 +113,7 @@ Some words from other Forths and from the next version of the standard are inclu
 
 * **Quotations** with `[:` and `;]`, and `FIND-NAME`, `FIND-NAME-IN`, `VOCABULARY`, and `CS-DROP` from the next standard.
 * **Cooperative multitasking** with `TASK`, `START-TASK`, `PAUSE`, `STOP`, and `AWAKEN`, user variables with `+USER`, and mutexes with `GET` and `RELEASE`, following the multitasking proposal for the next standard. Tasks take turns while the prompt waits for you to type.
-* **Scripting**, with `NEXT-ARG`, `ARG`, and `ARGC` for command-line arguments, `GETENV` for environment variables, and `SYSTEM` for shell commands.
+* **Scripting**, with `NEXT-ARG`, `ARG`, and `ARGC` for command-line arguments, `GETENV` for environment variables, and `SYSTEM` for shell commands. `STDIN`, `STDOUT`, and `STDERR` work with the file words, so a program can read what's piped into it with `READ-LINE`.
 * **Random numbers** with `RANDOM`, `CHOOSE`, and `SEED`, and **timing** with `UTIME`, `COUNTER`, and `TIMER`.
 * **Debugging** with `~~`, which prints where it is and what's on the stack, and `DBG`, which steps through a word one word at a time.
 

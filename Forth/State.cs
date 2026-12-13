@@ -21,11 +21,14 @@ public class State {
     public const int UserSize = 256;
     public const int Reserved = UserArea + UserSize;
     public const int ShallowDepth = 1000;
+    public const int StandardInput = 1;
+    public const int StandardOutput = 2;
+    public const int StandardError = 3;
 
     private readonly List<Word> tokenWords = [];
     private readonly Dictionary<Word, int> wordTokens = [with(ReferenceEqualityComparer.Instance)];
     private readonly Dictionary<Word, long> names = [with(ReferenceEqualityComparer.Instance)];
-    private readonly Dictionary<long, FileStream> files = [];
+    private readonly Dictionary<long, Channel> files = [];
     private readonly long[] transient = new long[8];
     private readonly List<Word> code = [];
     private readonly List<int> positions = [];
@@ -34,19 +37,22 @@ public class State {
     private readonly Dictionary<string, (long Address, long Length)> permanent = [];
     private char[] scratch = new char[256];
     private readonly List<WordList> order = [];
-    private long nextFile = 1;
+    private long nextFile = StandardError + 1;
     private int nextTransient;
     private bool compiling;
     private bool simpleOrder = true;
     private volatile bool interrupted;
 
-    public State(Output output, Input input, IEnumerable<string> arguments) {
+    public State(Output output, Input input, IEnumerable<string> arguments, TextWriter errors) {
         Output = output;
         Input = input;
         this.arguments = [.. arguments];
         Memory[Base] = 10;
         Memory[ArgumentCount] = this.arguments.Count;
         Memory[Seed] = Random.Shared.NextInt64(long.MinValue, long.MaxValue);
+        files[StandardInput] = new InputChannel(input);
+        files[StandardOutput] = new OutputChannel(output);
+        files[StandardError] = new OutputChannel(output, errors);
         Tokens = new Tokenizer(Memory);
         Blocks = new Blocks(Memory, "blocks.blk");
         Forth = new WordList(1, "FORTH", Words.Dictionary);
@@ -352,21 +358,25 @@ public class State {
         LocalTop = Math.Max(LocalTop, count);
     }
 
-    public long OpenFile(FileStream stream) {
-        files[nextFile] = stream;
+    public long OpenFile(Channel channel) {
+        files[nextFile] = channel;
         return nextFile++;
     }
 
-    public bool TryGetFile(long id, [MaybeNullWhen(false)] out FileStream stream) =>
-        files.TryGetValue(id, out stream);
+    public bool TryGetFile(long id, [MaybeNullWhen(false)] out Channel channel) =>
+        files.TryGetValue(id, out channel);
 
     public bool CloseFile(long id) {
-        if (!files.Remove(id, out var stream)) {
+        if (id <= StandardError) {
+            return files.ContainsKey(id);
+        }
+
+        if (!files.Remove(id, out var channel)) {
             return false;
         }
 
         try {
-            stream.Dispose();
+            channel.Close();
             return true;
         }
         catch (IOException) {

@@ -6,21 +6,61 @@ public class Input(TextReader reader, Action? waiting = null) {
     public const long ControlMask = 1L << 34;
     public const long AltMask = 1L << 35;
 
+    private long? ahead;
+
     public bool Interactive => reader == Console.In && !Console.IsInputRedirected;
 
     public bool KeyAvailable {
         get {
             waiting?.Invoke();
-            return Interactive ? Console.KeyAvailable : reader.Peek() >= 0;
+            return ahead is not null || (Interactive ? Console.KeyAvailable : reader.Peek() >= 0);
         }
     }
 
     public string? ReadLine() {
         waiting?.Invoke();
-        return reader.ReadLine();
+
+        if (ahead is not long code) {
+            return reader.ReadLine();
+        }
+
+        ahead = null;
+
+        return code switch {
+            < 0 => null,
+            '\n' => "",
+            <= char.MaxValue => (char)code + reader.ReadLine(),
+            _ => char.ConvertFromUtf32((int)code) + reader.ReadLine(),
+        };
     }
 
+    public long ReadCode() {
+        if (ahead is long code) {
+            ahead = null;
+            return code;
+        }
+
+        waiting?.Invoke();
+
+        var first = reader.Read();
+        if (first < 0) {
+            return -1;
+        }
+
+        return char.IsHighSurrogate((char)first) && reader.Read() is var second and >= 0 && char.IsLowSurrogate((char)second)
+            ? char.ConvertToUtf32((char)first, (char)second)
+            : first;
+    }
+
+    public long PeekCode() =>
+        ahead ??= ReadCode();
+
     public int? ReadKey() {
+        if (ahead is long code) {
+            ahead = null;
+            return code < 0 ? null : (int)code;
+        }
+
         if (Read() is not char first) {
             return null;
         }
@@ -31,7 +71,7 @@ public class Input(TextReader reader, Action? waiting = null) {
     }
 
     public long? ReadEvent() {
-        if (!Interactive) {
+        if (!Interactive || ahead is not null) {
             return ReadKey();
         }
 

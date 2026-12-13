@@ -187,6 +187,66 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
+        // Standard streams
+        ["STDIN", """
+            ( -- n )
+
+            Leaves the number that stands for standard input, so the file words can read from it as if it were a file.
+            Standard input is whatever is piped into Ian's Forth, or the keyboard if nothing is.
+
+                : SHOUT ( -- )  BEGIN PAD 80 STDIN READ-LINE THROW WHILE  PAD SWAP TYPE ." !" CR  REPEAT DROP ;
+                SHOUT
+
+            When you run echo Hello | ians-forth shout.fth, and shout.fth uses SHOUT, it prints Hello! and then stops at the end of the input.
+            KEY and ACCEPT read from standard input too, so they can be mixed with READ-LINE and READ-FILE.
+            CLOSE-FILE leaves it open.
+
+            STDIN isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: STDOUT, STDERR, READ-LINE, ACCEPT
+            """
+        ] =
+            Constant(State.StandardInput),
+
+        ["STDOUT", """
+            ( -- n )
+
+            Leaves the number that stands for standard output, so the file words can write to it as if it were a file.
+            Standard output is the screen, unless the output of Ian's Forth is piped somewhere else.
+
+                S" Hello" STDOUT WRITE-LINE THROW  \ Hello
+
+            TYPE and . print to standard output too, so a word that writes to a file can print to the screen instead:
+
+                : GREET-TO ( n -- )  S" Hello" ROT WRITE-LINE THROW ;
+                STDOUT GREET-TO  \ Hello
+
+            CLOSE-FILE leaves it open.
+
+            STDOUT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: STDERR, STDIN, WRITE-LINE, TYPE
+            """
+        ] =
+            Constant(State.StandardOutput),
+
+        ["STDERR", """
+            ( -- n )
+
+            Leaves the number that stands for standard error, which is where a program reports problems.
+            It's shown on the screen like standard output, but stays separate when standard output is piped into a file or another program.
+
+                S" Something went wrong" STDERR WRITE-LINE THROW  \ Something went wrong
+
+            CLOSE-FILE leaves it open.
+
+            STDERR isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: STDOUT, STDIN, WRITE-LINE
+            """
+        ] =
+            Constant(State.StandardError),
+
         // Random numbers
         ["RANDOM", """
             ( -- u )
