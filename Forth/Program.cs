@@ -73,6 +73,8 @@ static Result RunArguments(Interpreter interpreter) {
 }
 
 static int Exit(Result result, Output output) {
+    output.RestoreTerminal();
+
     switch (result) {
         case Error { Code: Errors.Quit } or Ok:
             output.EndLine();
@@ -165,6 +167,8 @@ static int Watch(string[] arguments, Output output, Input input) {
 
         var result = RunArguments(interpreter);
 
+        output.RestoreTerminal();
+
         lock (gate) {
             running = null;
             watched = interpreter.Included.Append(file).Distinct(comparer).ToDictionary(path => path, path => watched.TryGetValue(path, out var stamp) ? stamp : Stamp(path), comparer);
@@ -200,7 +204,11 @@ static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) 
             break;
         }
 
-        switch (interpreter.Interpret(line)) {
+        var result = interpreter.Interpret(line);
+
+        output.RestoreTerminal();
+
+        switch (result) {
             case Ok:
                 output.Write($" {interpreter.Status}");
                 break;

@@ -125,6 +125,11 @@ S" Zm9vY" BASE64>                     \ Error: BASE64>: Requires base64 whose la
 S" 日" SHA256                        \ Error: SHA256: Requires bytes from 0 to 255, not 26085 at index 0, so use >UTF8 first for text.
 S" 100%" URL>                         \ Error: URL>: Requires two hexadecimal digits after the % at index 3.
 
+256 FG                              \ Error: FG: Requires a color, such as RED or one from RGB, not 256.
+16 BRIGHT                           \ Error: BRIGHT: Requires one of the colors from BLACK to WHITE, not 16.
+255 256 0 RGB                       \ Error: RGB: Requires red, green and blue from 0 to 255, not 256.
+0 40000 AT-DELTAXY                  \ Error: AT-DELTAXY: Requires a distance on the screen.
+
 ALSO NET
 S" localhost" 0 OPEN-SOCKET         \ Error: OPEN-SOCKET: Requires a port from 1 to 65535, not 0.
 S" localhost" 1 OPEN-SOCKET         \ Error: OPEN-SOCKET: Unable to connect to localhost on port 1: Connection refused

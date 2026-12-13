@@ -1,0 +1,194 @@
+using System.Diagnostics;
+using System.Text;
+
+namespace Forth.Tests;
+
+public class TerminalTests {
+    private const string Script = "/usr/bin/script";
+
+    private readonly StringWriter printed = new();
+
+    private Output Terminal() =>
+        new(printed, terminal: true);
+
+    private string Run(string line, Output? output = null) {
+        var interpreter = new Interpreter(output ?? Terminal(), new Input(TextReader.Null));
+
+        Assert.IsType<Ok>(interpreter.Interpret(line).Value);
+
+        return printed.ToString();
+    }
+
+    private static void With(string name, string? value, Action action) {
+        var previous = Environment.GetEnvironmentVariable(name);
+
+        Environment.SetEnvironmentVariable(name, value);
+
+        try {
+            action();
+        }
+        finally {
+            Environment.SetEnvironmentVariable(name, previous);
+        }
+    }
+
+    [Fact]
+    public void ColorsBecomeEscapes() =>
+        Assert.Equal("\e[31mStop\e[0m", Run("RED FG .\" Stop\" DEFAULT-COLOR"));
+
+    [Fact]
+    public void BackgroundsBrightColorsThePaletteAndRgb() =>
+        Assert.Equal(
+            "\e[44m\e[91m\e[100m\e[38;5;200m\e[48;5;16m\e[48;2;255;165;0m\e[38;2;0;0;0m",
+            Run("BLUE BG RED BRIGHT FG BLACK BRIGHT BG 200 FG 16 BG 255 165 0 RGB BG 0 0 0 RGB FG")
+        );
+
+    [Fact]
+    public void StylesBecomeEscapes() =>
+        Assert.Equal("\e[1m\e[2m\e[3m\e[4m\e[5m\e[7m\e[9m\e[0m", Run("BOLD DIM ITALIC UNDERLINE BLINK INVERSE STRIKETHROUGH RESET-STYLE"));
+
+    [Fact]
+    public void CursorWordsBecomeEscapes() =>
+        Assert.Equal(
+            "\e[?25l\e[?25h\e7\e8\e[3C\e[2A\e[4D\e[5B\e[1C",
+            Run("CURSOR-HIDE CURSOR-SHOW SAVE-CURSOR-POSITION RESTORE-CURSOR-POSITION 3 -2 AT-DELTAXY -4 5 AT-DELTAXY 0 0 AT-DELTAXY 1 0 AT-DELTAXY")
+        );
+
+    [Fact]
+    public void OutputThatIsNotATerminalStaysPlain() =>
+        Assert.Equal("Stop", Run("RED FG BOLD CURSOR-HIDE 1 1 AT-DELTAXY SAVE-CURSOR-POSITION .\" Stop\" DEFAULT-COLOR", new Output(printed)));
+
+    [Fact]
+    public void DivertedOutputStaysPlain() {
+        var output = Terminal();
+        var diverted = new StringWriter();
+
+        output.Divert(diverted);
+        output.Style("31");
+        output.ShowCursor(false);
+        output.Write("Stop");
+        output.Restore();
+        output.RestoreTerminal();
+
+        Assert.Equal("Stop", diverted.ToString());
+        Assert.Equal("", printed.ToString());
+    }
+
+    [Fact]
+    public void NoColorKeepsTextPlainButStillMovesTheCursor() =>
+        With("NO_COLOR", "1", () => Assert.Equal("Stop\e[?25l\e[1C", Run("RED FG BOLD .\" Stop\" DEFAULT-COLOR CURSOR-HIDE 1 0 AT-DELTAXY")));
+
+    [Fact]
+    public void AnEmptyNoColorIsIgnored() =>
+        With("NO_COLOR", "", () => Assert.Equal("\e[31m", Run("RED FG")));
+
+    [Fact]
+    public void RestoringTheTerminalEndsStylesAndShowsTheCursor() {
+        var output = Terminal();
+
+        Run("RED FG CURSOR-HIDE", output);
+        output.RestoreTerminal();
+
+        Assert.Equal("\e[31m\e[?25l\e[0m\e[?25h", printed.ToString());
+
+        output.RestoreTerminal();
+
+        Assert.Equal("\e[31m\e[?25l\e[0m\e[?25h", printed.ToString());
+    }
+
+    [Fact]
+    public void RestoringATidyTerminalWritesNothing() {
+        var output = Terminal();
+
+        Run("RED FG DEFAULT-COLOR CURSOR-HIDE CURSOR-SHOW", output);
+        output.RestoreTerminal();
+
+        Assert.Equal("\e[31m\e[0m\e[?25l\e[?25h", printed.ToString());
+    }
+
+    [Fact]
+    public void StylesLeaveTheLineAsItWas() {
+        var output = Terminal();
+
+        Run("CR RED FG CURSOR-HIDE", output);
+        output.EndLine();
+
+        Assert.Equal("\n\e[31m\e[?25l", printed.ToString().ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void MovingTheCursorEndsTheLine() {
+        var output = Terminal();
+
+        Run("CR 1 0 AT-DELTAXY", output);
+        output.EndLine();
+
+        Assert.Equal("\n\e[1C\n", printed.ToString().ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void FormUsesLinesAndColumnsOutsideATerminal() {
+        var interpreter = new Interpreter(new Output(printed), new Input(TextReader.Null));
+
+        With("LINES", "40", () => With("COLUMNS", "120", () => {
+            Assert.IsType<Ok>(interpreter.Interpret("FORM").Value);
+            Assert.Equal("ok <2> 40 120", interpreter.Status);
+        }));
+
+        With("LINES", null, () => With("COLUMNS", "wide", () => {
+            Assert.IsType<Ok>(interpreter.Interpret("2DROP FORM").Value);
+            Assert.Equal("ok <2> 24 80", interpreter.Status);
+        }));
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task ThePromptRestoresTheTerminalBeforeOk() {
+        Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        using var session = InTerminal("");
+
+        try {
+            await session.StandardInput.WriteAsync("RED FG CURSOR-HIDE .\" hi\"\nBYE\n");
+            await session.StandardInput.FlushAsync(cancellation);
+
+            Assert.Contains("\e[31m\e[?25lhi\e[0m\e[?25h ok", await session.StandardOutput.ReadToEndAsync(cancellation));
+        }
+        finally {
+            session.Kill(entireProcessTree: true);
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task CtrlCRestoresTheTerminalOfAProgram() {
+        Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        using var session = InTerminal("-e ': SPIN CURSOR-HIDE RED FG BEGIN 10 MS AGAIN ; SPIN'");
+
+        try {
+            var seen = new StringBuilder();
+            var buffer = new char[256];
+
+            while (!seen.ToString().Contains("\e[31m") && await session.StandardOutput.ReadAsync(buffer, cancellation) is > 0 and var count) {
+                seen.Append(buffer, 0, count);
+            }
+
+            await session.StandardInput.WriteAsync("\x03");
+            await session.StandardInput.FlushAsync(cancellation);
+
+            seen.Append(await session.StandardOutput.ReadToEndAsync(cancellation));
+
+            Assert.Matches(@"\e\[\?25l\e\[31m(\^C)?\e\[0m\e\[\?25h", seen.ToString());
+        }
+        finally {
+            session.Kill(entireProcessTree: true);
+        }
+    }
+
+    private static Process InTerminal(string arguments) =>
+        Process.Start(new ProcessStartInfo(Script, ["-qc", $"{Path.Combine(AppContext.BaseDirectory, "ians-forth")} {arguments}", "/dev/null"]) {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+        })!;
+}

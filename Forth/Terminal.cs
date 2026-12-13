@@ -36,7 +36,7 @@ public partial class ConsoleTerminal : ITerminal {
     public void End() =>
         Console.TreatControlCAsInput = false;
 
-    private static bool EnableEscapes() {
+    public static bool EnableEscapes() {
         if (!OperatingSystem.IsWindows()) {
             return true;
         }
