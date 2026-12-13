@@ -291,7 +291,7 @@ public static partial class Words {
                     _ => null,
                 };
 
-                return store is null ? new Error(Errors.InvalidName, $"{word.Name} is not a VALUE.") : Perform(state, store);
+                return store is null ? new Error(Errors.InvalidName, $"{word.Name} is not a VALUE.") : Perform(state, word, store);
             }),
 
         ["DEFER", """
@@ -565,7 +565,7 @@ public static partial class Words {
             """
         ] =
             Compiling(state => Find(state, word => {
-                state.Compile(Literal(state.ExecutionToken(word)));
+                state.Compile(new Reference(word, Literal(state.ExecutionToken(word))));
                 return Result.Ok;
             })),
 
@@ -797,7 +797,7 @@ public static partial class Words {
             """
         ] =
             Compiling(state => Find(state, word => {
-                state.Compile(word.Immediate ? word : new Word(s => CompileCall(s, word)));
+                state.Compile(word.Immediate ? word : new Reference(word, s => CompileCall(s, word)));
                 return Result.Ok;
             })),
 
@@ -1775,7 +1775,7 @@ public static partial class Words {
         Errors.Mismatch($"Unclosed {state.Control.LastOrDefault()?.Opener ?? "definition"}.");
 
     private static Word Accessing<T>(string kind, Func<long, Instruction> access) where T : Data => Immediate(state =>
-        Find(state, word => word is T data ? Perform(state, access(data.Address)) : new Error(Errors.InvalidName, $"{word.Name} is not a {kind}.")));
+        Find(state, word => word is T data ? Perform(state, word, access(data.Address)) : new Error(Errors.InvalidName, $"{word.Name} is not a {kind}.")));
 
     private static Result CompileCall(State state, Word word) {
         if (!state.IsDefining) {

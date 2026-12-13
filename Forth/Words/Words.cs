@@ -766,6 +766,16 @@ public static partial class Words {
         return Result.Ok;
     }
 
+    private static Result Perform(State state, Word word, Instruction instruction) {
+        if (!state.IsCompiling) {
+            return instruction(state);
+        }
+
+        state.Compile(new Reference(word, instruction));
+        
+        return Result.Ok;
+    }
+
     private static Result Find(State state, Func<Word, Result> use, bool builtIn = false) {
         var name = state.Tokens.Next();
         if (name.IsEmpty) {

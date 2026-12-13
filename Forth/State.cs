@@ -212,6 +212,43 @@ public class State {
         word.Name = name;
         Current.Add(word);
         Latest = word;
+
+        if (!ReferenceEquals(word.Body?.Owner, word)) {
+            Place(word);
+        }
+    }
+
+    public void Place(Word word) {
+        for (var i = Sources.Count - 1; i >= 0; i--) {
+            if (Sources[i] is FileSource file) {
+                word.File = file.FullPath;
+                word.Line = file.Line;
+                
+                return;
+            }
+
+            if (Sources[i] is not StringSource) {
+                return;
+            }
+        }
+    }
+
+    public IEnumerable<Word> Definitions() {
+        var named = new HashSet<Word>(ReferenceEqualityComparer.Instance);
+
+        foreach (var list in WordLists) {
+            foreach (var word in list.History) {
+                if (word.Body is not null && named.Add(word)) {
+                    yield return word;
+                }
+            }
+        }
+
+        foreach (var word in tokenWords) {
+            if (word.Body is { Owner: var owner } && (owner.Name.Length == 0 || named.Contains(owner)) && !named.Contains(word)) {
+                yield return word;
+            }
+        }
     }
 
     public long ExecutionToken(Word word) {
@@ -247,6 +284,8 @@ public class State {
         if (named) {
             text.Append(": ");
         }
+
+        Place(word);
 
         return Definition = new Definition(word, named, code, positions, text);
     }

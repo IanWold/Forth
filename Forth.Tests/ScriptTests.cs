@@ -110,6 +110,46 @@ public partial class ScriptTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task EditOpensTheEditor() {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Uses a shell script as the editor.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(EditOpensTheEditor));
+        var program = Path.Combine(workspace, "game.fth");
+        var code = Path.Combine(workspace, "code");
+
+        await File.WriteAllTextAsync(program, ": SQUARE ( n -- n*n )\n    DUP * ;\nVARIABLE SCORE\n", cancellation);
+        await File.WriteAllTextAsync(code, "#!/bin/sh\necho \"code $*\"\n", cancellation);
+        File.SetUnixFileMode(code, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+        Assert.Equal($"+1 {program}\n+3 {program}\n", await Edit(("EDITOR", "echo")));
+        Assert.Equal($"+1 {program}\n+3 {program}\n", await Edit(("VISUAL", "echo"), ("EDITOR", "./code")));
+        Assert.Equal($"code -g {program}:1\ncode -g {program}:3\n", await Edit(("EDITOR", "./code")));
+        Assert.Equal($"code --wait -g {program}:1\ncode --wait -g {program}:3\n", await Edit(("VISUAL", "./code --wait")));
+
+        async Task<string> Edit(params (string Name, string Value)[] variables) {
+            var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["-e", "INCLUDE game.fth EDIT SQUARE EDIT SCORE BYE"]) {
+                WorkingDirectory = workspace,
+                RedirectStandardOutput = true,
+            };
+
+            start.Environment.Remove("VISUAL");
+            start.Environment.Remove("EDITOR");
+
+            foreach (var (name, value) in variables) {
+                start.Environment[name] = value;
+            }
+
+            using var forth = Process.Start(start)!;
+            var output = await forth.StandardOutput.ReadToEndAsync(cancellation);
+
+            await forth.WaitForExitAsync(cancellation);
+
+            return output;
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task BuiltProgramRuns() {
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(nameof(BuiltProgramRuns));

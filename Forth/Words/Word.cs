@@ -12,6 +12,8 @@ public record Word(Instruction Action, bool Immediate = false) {
     public string? Source { get; set; }
     public Body? Body { get; set; }
     public bool CompileOnly { get; init; }
+    public string? File { get; set; }
+    public int Line { get; set; }
 
     public string Help => Description.Split('\n', 2) switch {
         [var effect, var text] when Source is not null => $"{Name} {effect}\n\n    {Source}\n{text}",
@@ -48,6 +50,14 @@ public record Branch : Word {
 
     public Jump Kind { get; }
     public int Target { get; set; }
+}
+
+public record Reference : Word {
+    public Reference(Word target, Instruction action) : base(action) {
+        Target = target;
+    }
+
+    public Word Target { get; }
 }
 
 public abstract record Data(long Address, Instruction Action) : Word(Action);

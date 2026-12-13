@@ -143,27 +143,7 @@ public static partial class Words {
             See also: SH-GET, OPEN-PIPE, $?, GETENV, BYE
             """
         ] =
-            Text((state, command) => {
-                try {
-                    using var process = Shell(state, command, capture: !state.Output.IsConsole);
-
-                    if (process.StartInfo.RedirectStandardOutput) {
-                        Span<char> buffer = stackalloc char[4096];
-
-                        for (var count = process.StandardOutput.Read(buffer); count > 0; count = process.StandardOutput.Read(buffer)) {
-                            state.Output.Write(buffer[..count]);
-                        }
-                    }
-
-                    process.WaitForExit();
-                    state.CommandStatus = process.ExitCode;
-
-                    return state.Interrupted ? Interrupt(state) : Result.Ok;
-                }
-                catch (Win32Exception exception) {
-                    return new Error(Errors.Unsupported, $"Unable to run a command: {exception.Message}");
-                }
-            }),
+            Text(Command),
 
         ["SH-GET", """
             ( addr1 u1 -- addr2 u2 )
@@ -1094,6 +1074,28 @@ public static partial class Words {
         ] =
             Constant(State.Seed),
     };
+
+    private static Result Command(State state, string command) {
+        try {
+            using var process = Shell(state, command, capture: !state.Output.IsConsole);
+
+            if (process.StartInfo.RedirectStandardOutput) {
+                Span<char> buffer = stackalloc char[4096];
+
+                for (var count = process.StandardOutput.Read(buffer); count > 0; count = process.StandardOutput.Read(buffer)) {
+                    state.Output.Write(buffer[..count]);
+                }
+            }
+
+            process.WaitForExit();
+            state.CommandStatus = process.ExitCode;
+
+            return state.Interrupted ? Interrupt(state) : Result.Ok;
+        }
+        catch (Win32Exception exception) {
+            return new Error(Errors.Unsupported, $"Unable to run a command: {exception.Message}");
+        }
+    }
 
     private static Process Shell(State state, string command, bool capture, bool feed = false) {
         var start = OperatingSystem.IsWindows()
