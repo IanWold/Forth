@@ -12,8 +12,10 @@ public partial class HelpTests : IDisposable {
 
     private readonly string previous = Environment.CurrentDirectory;
 
-    public HelpTests() =>
+    public HelpTests() {
+        WebServer.Start();
         Environment.CurrentDirectory = Workspace;
+    }
 
     public static TheoryData<string> Names =>
         [.. Words.Lists.Values.SelectMany(words => words.Keys)];

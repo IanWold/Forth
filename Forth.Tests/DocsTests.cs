@@ -12,6 +12,8 @@ public partial class DocsTests {
     [Theory(Timeout = 60_000)]
     [MemberData(nameof(Pages))]
     public async Task Examples(string page) {
+        WebServer.Start();
+
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(Path.Combine(nameof(DocsTests), Path.GetFileNameWithoutExtension(page)));
         var previous = Environment.CurrentDirectory;

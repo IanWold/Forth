@@ -21,7 +21,8 @@ public class State {
     public const int Seed = ArgumentCount + 1;
     public const int CsvSeparator = Seed + 1;
     public const int CsvQuote = CsvSeparator + 1;
-    public const int UserArea = CsvQuote + 1;
+    public const int HttpTimeout = CsvQuote + 1;
+    public const int UserArea = HttpTimeout + 1;
     public const int UserSize = 256;
     public const int Reserved = UserArea + UserSize;
     public const int ShallowDepth = 1000;
@@ -57,6 +58,7 @@ public class State {
         Memory[Seed] = Random.Shared.NextInt64(long.MinValue, long.MaxValue);
         Memory[CsvSeparator] = ',';
         Memory[CsvQuote] = '"';
+        Memory[HttpTimeout] = 100_000;
         files[StandardInput] = new InputChannel(input);
         files[StandardOutput] = new OutputChannel(output);
         files[StandardError] = new OutputChannel(output, errors);
@@ -108,6 +110,8 @@ public class State {
     public HashSet<string> Included { get; } = [];
     public Bundle? Bundle { get; set; }
     public Dictionary<string, string> Replacements { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<(string Name, string Value)> RequestHeaders { get; } = [];
+    public Dictionary<string, string> ResponseHeaders { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Scheduler Scheduler { get; }
     public long User { get; private set; } = UserArea;
     public int UserUsed { get; set; } = 1;

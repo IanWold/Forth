@@ -57,6 +57,8 @@ public static class Errors {
     public const long InvalidJsonPath = -271;
     public const long JsonNotFound = -272;
     public const long InvalidEncoding = -273;
+    public const long NetworkFailure = -274;
+    public const long InvalidRequest = -275;
 
     private static readonly string[] Standard = [
         "Aborted.",
@@ -159,6 +161,8 @@ public static class Errors {
         "Invalid JSON path.",
         "JSON value not found.",
         "Invalid encoding.",
+        "Network failure.",
+        "Invalid request.",
     ];
 
     public static Error Thrown(long code) =>
