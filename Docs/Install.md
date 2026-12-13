@@ -25,13 +25,13 @@ Run the same command again.
 Set `IANS_FORTH_VERSION` to the release's tag. On Linux or macOS:
 
 ```sh
-curl -fsSL https://github.com/IanWold/Forth/releases/latest/download/install.sh | IANS_FORTH_VERSION=v1.0.0 sh
+curl -fsSL https://github.com/IanWold/Forth/releases/latest/download/install.sh | IANS_FORTH_VERSION=v0.9.0 sh
 ```
 
 On Windows:
 
 ```powershell
-$env:IANS_FORTH_VERSION = 'v1.0.0'
+$env:IANS_FORTH_VERSION = 'v0.9.0'
 irm https://github.com/IanWold/Forth/releases/latest/download/install.ps1 | iex
 ```
 
