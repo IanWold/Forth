@@ -203,7 +203,7 @@ public static class Errors {
         new(ControlMismatch, message);
 
     public static Error Unknown(ReadOnlySpan<char> name) =>
-        new(Undefined, $"Unable to recognize {name}.");
+        new(Undefined, $"Unable to recognize {name}.") { Unknown = name.ToString() };
 
     public static Error Token() =>
         new(InvalidToken, "Invalid execution token.");

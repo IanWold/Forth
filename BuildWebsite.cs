@@ -118,12 +118,14 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 <meta name="viewport" content="width=device-width, initial-scale=1">
                 <title>Ian's Forth</title>
                 <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300italic,700,700italic&amp;display=swap">
+                <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300..700&amp;display=swap">
                 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/normalize.css@8.0.1/normalize.min.css">
                 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/milligram@1.4.1/dist/milligram.min.css">
                 <style>
                     html { scroll-padding-top: 7rem; }
                     body { display: flex; flex-direction: column; min-height: 100dvh; }
                     main { flex-grow: 1; }
+                    code, pre, samp { font-family: "Fira Code", monospace; }
                     header { position: sticky; top: 0; z-index: 1; margin-bottom: 3rem; border-bottom: 0.1rem solid whitesmoke; background: white; }
                     nav { display: flex; justify-content: space-between;
                         ul, li { margin: 0; }

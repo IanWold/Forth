@@ -15,6 +15,7 @@ public record Error(long Code, string Message) {
 
     public bool Located { get; init; }
     public int Trace { get; init; }
+    public string? Unknown { get; init; }
 
     public Error Within(ReadOnlySpan<char> context) => Located || context.IsEmpty || Trace > TraceLimit
         ? this

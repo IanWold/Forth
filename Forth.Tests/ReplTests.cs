@@ -189,6 +189,123 @@ public class ReplTests {
     }
 
     [Fact]
+    public void MarksNumbersAndUnknownWords() =>
+        Assert.Equal(["Number 1", "Number 2.5E", "Unknown FROB", "Number $FF"], Marked(Start(), "1 2.5E DUP FROB $FF"));
+
+    [Fact]
+    public void MarksCommentsAndText() {
+        Assert.Equal(["Name GREET", "Comment ( -- )", "Text Hi, you\"", "Comment \\ says hi"], Marked(Start(), ": GREET ( -- )  .\" Hi, you\" CR ; \\ says hi"));
+        Assert.Equal(["Text a\\\"b\"", "Unknown X"], Marked(Start(), "S\\\" a\\\"b\" X"));
+        Assert.Equal(["Comment ( open"], Marked(Start(), "( open"));
+    }
+
+    [Fact]
+    public void MarksNamesThatWordsParse() {
+        Assert.Equal(["Name SQUARE", "Number 5"], Marked(Start(), ": SQUARE DUP * ; 5 SQUARE"));
+        Assert.Equal(["Name DUP", "Name A", "Name NEW", "Name OLD", "Number 123"], Marked(Start(), "' DUP CHAR A SYNONYM NEW OLD BIG 123"));
+        Assert.Equal(["Name X", "Name Y"], Marked(Start(), ": F [CHAR] X ['] Y ;").Skip(1));
+    }
+
+    [Fact]
+    public void MarksImmediateAndParsingWords() {
+        Assert.Equal(["Parsing :", "Name SQUARE", "Immediate IF", "Immediate THEN", "Immediate ;"], Marked(Start(), ": SQUARE DUP IF * THEN ;", words: true));
+        Assert.Equal(["Parsing '", "Name DUP", "Parsing HELP", "Name SWAP", "Immediate BIG", "Number 123"], Marked(Start(), "' DUP HELP SWAP BIG 123", words: true));
+        Assert.Equal(["Parsing :"], Marked(Start(), ":", words: true));
+    }
+
+    [Fact]
+    public void MarksLocals() {
+        Assert.Equal(["Name AREA", "Name w", "Name h"], Marked(Start(), ": AREA {: w h :} w h * ;"));
+        Assert.Empty(Marked(Run(Start(), ": F {: a b :}"), "a b +"));
+    }
+
+    [Fact]
+    public void MarksNumbersInTheBaseTheLineSets() =>
+        Assert.Equal(["Number FF", "Unknown FF"], Marked(Start(), "HEX FF DECIMAL FF"));
+
+    [Fact]
+    public void LeavesAWordBeingTypedUnmarked() {
+        Assert.Equal(["Number 1"], Marked(Start(), "1 SWA", cursor: 5));
+        Assert.Equal(["Number 1", "Unknown SWA"], Marked(Start(), "1 SWA"));
+        Assert.Equal(["Number 1", "Unknown SWAZ"], Marked(Start(), "1 SWAZ", cursor: 6));
+    }
+
+    [Fact]
+    public void HintsAtTheWordByTheCursor() {
+        var interpreter = Run(Start(), ": SQUARE ( n -- n*n )  DUP * ;");
+
+        Assert.Equal("SWAP ( x1 x2 -- x2 x1 )  Swaps the top two items on the stack.", interpreter.Annotate("1 2 SWAP", 8).Hint);
+        Assert.Equal("SWAP ( x1 x2 -- x2 x1 )  Swaps the top two items on the stack.", interpreter.Annotate("1 2 SWAP  3", 9).Hint);
+        Assert.StartsWith("DUP ( x -- x x )", interpreter.Annotate("DUP SWAP", 0).Hint);
+        Assert.Equal("SQUARE ( n -- n*n )", interpreter.Annotate("5 SQUARE", 8).Hint);
+    }
+
+    [Fact]
+    public void HintsAtNothingElse() {
+        var interpreter = Run(Start(), ": BARE 1 ;");
+
+        Assert.Equal("", interpreter.Annotate("1 2", 3).Hint);
+        Assert.Equal("", interpreter.Annotate("( a comment )", 5).Hint);
+        Assert.Equal("", interpreter.Annotate("BARE", 4).Hint);
+        Assert.Equal("", interpreter.Annotate("FROB", 4).Hint);
+        Assert.Equal("", interpreter.Annotate("SWAP", -1).Hint);
+    }
+
+    [Fact]
+    public void HintsAtWhatIsOpen() {
+        var interpreter = Run(Start(), ": SQUARE 1 IF");
+
+        Assert.Equal("Inside : SQUARE IF", interpreter.Annotate("", 0).Hint);
+        Assert.Equal("Inside : SQUARE IF", interpreter.Annotate("2", 1).Hint);
+        Assert.StartsWith("DUP ( x -- x x )", interpreter.Annotate("DUP", 3).Hint);
+    }
+
+    [Fact]
+    public void StackLineShowsTheStacks() {
+        Assert.Equal("<0>", Start().StackLine(colors: false));
+        Assert.Equal("<0>  F: <1> 1.", Run(Start(), "1E").StackLine(colors: false));
+        Assert.Equal("<3> 1 2 3", Run(Start(), "1 2 3").StackLine(colors: false));
+        Assert.Equal("<1> 7  F: <2> 1. 2.5", Run(Start(), "7 1E 2.5E").StackLine(colors: false));
+        Assert.StartsWith("<100> ... ", Run(Start(), string.Join(' ', Enumerable.Range(1, 100))).StackLine(colors: false));
+    }
+
+    [Fact]
+    public void StackLineShowsTheBase() {
+        Assert.Equal("<2> 1F -A  hex", Run(Start(), "31 -10 HEX").StackLine(colors: false));
+        Assert.Equal("<0>  base 2", Run(Start(), "2 BASE !").StackLine(colors: false));
+    }
+
+    [Fact]
+    public void StackLineWaitsForADefinitionToEnd() =>
+        Assert.Equal("", Run(Start(), "5 : LATER").StackLine(colors: false));
+
+    [Fact]
+    public void StackLineShowsItemsAsChips() =>
+        Assert.Equal($"{Theme.Paint("<2>", Role.Faint)} \e[97;100m 1 \e[0m \e[97;100m -2 \e[0m", Run(Start(), "1 -2").StackLine(colors: true));
+
+    [Fact]
+    public void SuggestsCloseWords() {
+        var interpreter = Run(Start(), ": square ( n -- n*n )  dup * ;");
+
+        Assert.Equal("Did you mean square?", interpreter.Suggest(interpreter.Interpret("5 sqaure")));
+        Assert.Equal("Did you mean SWAP?", interpreter.Suggest(interpreter.Interpret("1 2 SWPA")));
+        Assert.Equal("Did you mean VARIABLE?", interpreter.Suggest(interpreter.Interpret("VARAIBLE X")));
+        Assert.Equal("Did you mean square?", interpreter.Suggest(interpreter.Interpret("' SQAURE")));
+    }
+
+    [Fact]
+    public void SuggestsNothingFarOff() {
+        var interpreter = Start();
+
+        Assert.Null(interpreter.Suggest(interpreter.Interpret("FROBNICATE")));
+        Assert.Null(interpreter.Suggest(interpreter.Interpret("XY")));
+        Assert.Null(interpreter.Suggest(interpreter.Interpret("1 0 /")));
+    }
+
+    private static string[] Marked(Interpreter interpreter, string line, int cursor = -1, bool words = false) =>
+        [.. interpreter.Annotate(line, cursor).Marks.Where(mark => mark.Role != Role.Plain && (words || mark.Word is null)).Select(mark => $"{mark.Role} {line[mark.Start..mark.End]}")];
+
+    [Fact]
     public void RemembersWhereALineFailed() {
         var interpreter = Start();
 
@@ -213,7 +330,8 @@ public class ReplTests {
 
         screen.Type("1 2\r");
         Run(interpreter, interpreter.ReadLine()!);
-        output.Write($" {interpreter.Status}");
+        output.Indent("");
+        output.WriteLine(interpreter.StackLine(colors: false));
 
         screen.Type("\t3\r");
         Assert.Equal("3", interpreter.ReadLine());
@@ -222,7 +340,7 @@ public class ReplTests {
         Run(interpreter, "3 .");
         Assert.False(output.IsMarked);
 
-        Assert.Equal(["1 2  ok <2> 1 2", "3 3"], screen.Lines);
+        Assert.Equal(["||> 1 2", "<2> 1 2", "||> 3", "    3"], screen.Lines);
     }
 
     [Fact]
@@ -233,14 +351,13 @@ public class ReplTests {
 
         screen.Type("1 2 : HALF\r");
         Run(interpreter, interpreter.ReadLine()!);
-        output.Write($" {interpreter.Status}");
         Assert.True(interpreter.IsDefining);
 
         screen.Type("DUP\u0003");
         Assert.Equal("", interpreter.ReadLine());
         Assert.False(interpreter.IsDefining);
         Assert.Equal("ok <2> 1 2", interpreter.Status);
-        Assert.Equal(["1 2 : HALF  compiled <2> 1 2 | : HALF", "DUP^C"], screen.Lines);
+        Assert.Equal(["||> 1 2 : HALF", "... DUP^C", ""], screen.Lines);
     }
 
     [Fact]
@@ -251,7 +368,7 @@ public class ReplTests {
         screen.Type("\u0003");
         Run(interpreter, "REFILL .");
 
-        Assert.Equal(["^C 0"], screen.Lines);
+        Assert.Equal(["||> ^C", "    0"], screen.Lines);
     }
 
     [Fact]
@@ -263,7 +380,7 @@ public class ReplTests {
         screen.Type("1\r");
 
         Assert.Equal("1", interpreter.ReadLine());
-        Assert.Equal(["Hello", "1"], screen.Lines);
+        Assert.Equal(["    Hello", "||> 1", ""], screen.Lines);
     }
 
     [Fact]
@@ -275,7 +392,7 @@ public class ReplTests {
         screen.Paste("1 2").Type("\r");
 
         Assert.Equal("1 2", interpreter.ReadLine());
-        Assert.Equal(["Done", "1 2"], screen.Lines);
+        Assert.Equal(["    Done", "||> 1 2", ""], screen.Lines);
     }
 
     [Fact]
@@ -287,7 +404,7 @@ public class ReplTests {
         screen.Type("\r");
 
         Assert.Equal("", interpreter.ReadLine());
-        Assert.Equal(["BROKEN: FAIL: /: Division by zero.", ""], screen.Lines);
+        Assert.Equal(["    BROKEN: FAIL: /: Division by zero.", "||>", ""], screen.Lines);
     }
 
     [Fact]
@@ -383,7 +500,7 @@ public class ReplTests {
 
     [Fact]
     public async Task InterruptStopsARunawayTaskAtThePrompt() {
-        var screen = new Screen();
+        var screen = new Screen(60);
         var interpreter = new Interpreter(new Output(screen.Writer), new Input(TextReader.Null), terminal: screen);
 
         Run(interpreter, "TASK RUNAWAY  RUNAWAY CONSTRUCT  : SPIN BEGIN AGAIN ;  ' SPIN RUNAWAY START-TASK");
@@ -395,7 +512,7 @@ public class ReplTests {
         Assert.True(interpreter.Interrupt());
 
         Assert.Equal("", await reading.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
-        Assert.Equal(["RUNAWAY: SPIN: AGAIN: User interrupt.", ""], screen.Lines);
+        Assert.Equal(["    RUNAWAY: SPIN: AGAIN: User interrupt.", "||>", ""], screen.Lines);
     }
 
     [Fact]
@@ -412,7 +529,7 @@ public class ReplTests {
         Assert.True(interpreter.Interrupt());
 
         Assert.Equal("", await reading.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
-        Assert.Equal(["DUP^C"], screen.Lines);
+        Assert.Equal(["||> DUP^C", ""], screen.Lines);
     }
 
     [Fact]

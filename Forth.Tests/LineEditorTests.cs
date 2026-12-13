@@ -16,6 +16,14 @@ public class LineEditorTests {
     private static string? Read(Screen screen) =>
         new LineEditor(screen, Complete).ReadLine(out _);
 
+    private static Annotation Hinted(string line, int cursor) =>
+        new(line.Length > 2 ? [new Mark(0, 1, Role.Number), new Mark(2, line.Length, Role.Unknown)] : [], line.Length > 0 ? $"about {line}" : "");
+
+    private static Screen Pause(Screen screen, Func<string, int, Annotation>? annotate = null) {
+        Assert.Throws<InvalidOperationException>(() => new LineEditor(screen, Complete, annotate: annotate).ReadLine(out _));
+        return screen;
+    }
+
     [Fact]
     public void ReadsALine() {
         var screen = new Screen().Type("1 2 +\r");
@@ -116,20 +124,168 @@ public class LineEditorTests {
     }
 
     [Fact]
-    public void ListsTheMatches() {
-        var screen = new Screen().Type("1 2D\t").Type("U\t\r");
+    public void ShowsTheMatchesInAMenu() {
+        var screen = Pause(new Screen().Type("1 2D\t"));
 
-        Assert.Equal("1 2DUP ", Read(screen));
-        Assert.Equal(["1 2D", "2DROP  ( 2DROP )", "2DUP   ( 2DUP )", "1 2DUP"], screen.Lines);
+        Assert.Equal(["1 2D", "  2DROP  ( 2DROP )", "  2DUP   ( 2DUP )"], screen.Lines);
+        Assert.Equal((4, 0), (screen.Column, screen.Row));
     }
 
     [Fact]
-    public void ShortensLongLists() {
-        var screen = new Screen(40, 8).Type("W\t\r");
-        var editor = new LineEditor(screen, (line, cursor) => new(0, [.. Enumerable.Range(1, 10).Select(number => new Candidate($"W{number}"))]));
+    public void TabMovesThroughTheMenu() {
+        var screen = Pause(new Screen().Type("1 2D\t\t"));
 
-        editor.ReadLine(out _);
-        Assert.Equal(["W", "W1", "W2", "W3", "W4", "...and 6 more", "W"], screen.Lines);
+        Assert.Equal(["1 2DROP", "› 2DROP  ( 2DROP )", "  2DUP   ( 2DUP )"], screen.Lines);
+        Assert.Equal("1 2DROP", Read(new Screen().Type("1 2D\t\t\t\t\r\r"))!.TrimEnd());
+        Assert.Equal("1 2DUP", Read(new Screen().Type("1 2D\t\t\t\r\r"))!.TrimEnd());
+    }
+
+    [Fact]
+    public void ShiftTabAndTheArrowsMoveBothWays() {
+        Assert.Equal("2DUP ", Read(new Screen().Type("2D\t").Press(ConsoleKey.Tab, ConsoleModifiers.Shift).Type("\r\r")));
+        Assert.Equal("2DROP ", Read(new Screen().Type("2D\t").Press(ConsoleKey.DownArrow).Press(ConsoleKey.DownArrow).Press(ConsoleKey.UpArrow).Type("\r\r")));
+    }
+
+    [Fact]
+    public void EnterTakesTheChoiceWithoutRunningTheLine() {
+        var screen = new Screen().Type("1 2D\t\t\r");
+
+        Pause(screen);
+        Assert.Equal(["1 2DROP"], screen.Lines);
+    }
+
+    [Fact]
+    public void EnterWithoutAChoiceRunsTheLine() {
+        var screen = new Screen().Type("1 2D\t\r");
+
+        Assert.Equal("1 2D", Read(screen));
+        Assert.Equal(["1 2D"], screen.Lines);
+    }
+
+    [Fact]
+    public void EscapePutsBackWhatWasTyped() =>
+        Assert.Equal("1 2D", Read(new Screen().Type("1 2D\t\t\t").Press(ConsoleKey.Escape).Type("\r")));
+
+    [Fact]
+    public void TypingNarrowsTheMenu() {
+        var screen = Pause(new Screen().Type("DU\t\tL"));
+
+        Assert.Equal(["DUPL", "  DUPLICATE  ( DUPLICATE )"], screen.Lines);
+        Assert.Equal("DUPLICATE ", Read(new Screen().Type("DU\t\tL\t\r")));
+        Assert.Equal(["D", "  DROP       ( DROP )", "  DUP        ( DUP )", "  DUPLICATE  ( DUPLICATE )"], Pause(new Screen().Type("DU\t\t\b\b")).Lines);
+        Assert.Equal([""], Pause(new Screen().Type("DU\t\t\b\b\b")).Lines);
+    }
+
+    [Fact]
+    public void TypingAfterAChoiceKeepsIt() =>
+        Assert.Equal("2DROP 5", Read(new Screen().Type("2D\t\t 5\r")));
+
+    [Fact]
+    public void ScrollsALongMenu() {
+        var candidates = Enumerable.Range(1, 10).Select(number => new Candidate($"W{number}")).ToList();
+        var screen = new Screen(40, 8).Type("W\t");
+        var editor = new LineEditor(screen, (line, cursor) => new(0, candidates));
+
+        Assert.Throws<InvalidOperationException>(() => editor.ReadLine(out _));
+        Assert.Equal(["W", "  W1", "  W2", "  W3", "  W4", "  W5", "  W6", "  1-6 of 10"], screen.Lines);
+    }
+
+    [Fact]
+    public void KeepsTheChoiceInView() {
+        var candidates = Enumerable.Range(1, 10).Select(number => new Candidate($"W{number}")).ToList();
+        var screen = new Screen(40, 8).Type("W\t\t\t\t\t\t\t\t");
+
+        Assert.Throws<InvalidOperationException>(() => new LineEditor(screen, (line, cursor) => new(0, candidates)).ReadLine(out _));
+        Assert.Equal(["W7", "  W2", "  W3", "  W4", "  W5", "  W6", "› W7", "  2-7 of 10"], screen.Lines);
+    }
+
+    [Fact]
+    public void ShowsAHintBelowTheLine() {
+        var screen = Pause(new Screen().Type("1 DUP"), Hinted);
+
+        Assert.Equal(["1 DUP", "about 1 DUP"], screen.Lines);
+        Assert.Equal((5, 0), (screen.Column, screen.Row));
+    }
+
+    [Fact]
+    public void ErasesTheHintWhenTheLineIsDone() {
+        var screen = new Screen().Type("1 DUP\r");
+
+        Assert.Equal("1 DUP", new LineEditor(screen, Complete, annotate: Hinted).ReadLine(out _));
+        Assert.Equal(["1 DUP"], screen.Lines);
+
+        screen.Write("\r\n");
+        screen.Type("2\u0003");
+        new LineEditor(screen, Complete, annotate: Hinted).ReadLine(out _);
+        Assert.Equal(["1 DUP", "2^C"], screen.Lines);
+    }
+
+    [Fact]
+    public void PutsTheHintBelowAWrappedLine() {
+        var screen = Pause(new Screen(10).Type("0123456789ab").Press(ConsoleKey.Home), Hinted);
+
+        Assert.Equal(["0123456789", "ab", "about ..."], screen.Lines);
+        Assert.Equal((0, 0), (screen.Column, screen.Row));
+    }
+
+    [Fact]
+    public void ShowsThePromptBeforeTheLine() {
+        var screen = new Screen();
+        var editor = new LineEditor(screen, Complete) { Prompt = ("||> ", Role.Prompt) };
+
+        Assert.Throws<InvalidOperationException>(() => editor.ReadLine(out _));
+        Assert.Equal(["||>"], screen.Lines);
+        Assert.Equal((4, 0), (screen.Column, screen.Row));
+
+        screen.Type("1 2").Press(ConsoleKey.LeftArrow);
+        Assert.Throws<InvalidOperationException>(() => editor.ReadLine(out _));
+        Assert.Equal(["||> 1 2"], screen.Lines);
+        Assert.Equal((6, 0), (screen.Column, screen.Row));
+    }
+
+    [Fact]
+    public void WrapsAfterThePrompt() {
+        var screen = new Screen(10).Type("0123456789");
+        var editor = new LineEditor(screen, Complete) { Prompt = ("||> ", Role.Prompt) };
+
+        Assert.Throws<InvalidOperationException>(() => editor.ReadLine(out _));
+        Assert.Equal(["||> 012345", "6789"], screen.Lines);
+        Assert.Equal((4, 1), (screen.Column, screen.Row));
+    }
+
+    [Fact]
+    public void PutsTheFooterUnderTheLine() {
+        var screen = new Screen().Type("1 2D\t");
+        var editor = new LineEditor(screen, Complete, annotate: Hinted) { Prompt = ("||> ", Role.Prompt) };
+
+        Assert.Throws<InvalidOperationException>(() => editor.ReadLine(out _));
+        Assert.Equal(["||> 1 2D", "      2DROP  ( 2DROP )", "      2DUP   ( 2DUP )"], screen.Lines);
+
+        screen.Type("\u0015D");
+        Assert.Throws<InvalidOperationException>(() => editor.ReadLine(out _));
+        Assert.Equal(["||> D", "    about D"], screen.Lines);
+    }
+
+    [Fact]
+    public void ColorsThePrompt() {
+        var screen = new Screen().Type("\r");
+
+        new LineEditor(screen, Complete) { Prompt = ("||> ", Role.Prompt) }.ReadLine(out _);
+        Assert.Contains(Theme.Paint("||> ", Role.Prompt), screen.Printed);
+    }
+
+    [Fact]
+    public void ColorsTheMarks() {
+        var screen = new Screen().Type("1 FROB\r");
+
+        new LineEditor(screen, Complete, annotate: Hinted).ReadLine(out _);
+        Assert.Contains($"{Theme.Paint("1", Role.Number)} \e[97;41mFROB\e[0m", screen.Printed);
+        Assert.Contains(Theme.Paint("about 1 FROB", Role.Faint), screen.Printed);
+
+        var plain = new Screen { Colors = false }.Type("1 FROB\r");
+
+        new LineEditor(plain, Complete, annotate: Hinted).ReadLine(out _);
+        Assert.DoesNotMatch(@"\e\[[\d;]*m", plain.Printed);
     }
 
     [Fact]

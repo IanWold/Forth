@@ -1,10 +1,15 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Forth;
 
 public partial class Interpreter {
+    public const string Prompt = "||> ";
+    public const string Continuation = "... ";
+    public const string Margin = "    ";
+
     private static readonly Word?[] Literals = new Word?[256];
 
     private readonly State state;
@@ -26,7 +31,7 @@ public partial class Interpreter {
         });
         state = new State(output, input, arguments ?? ["ians-forth"], errors ?? Console.Error) { Bundle = bundle };
         state.Scheduler.Failed = (job, error) => Report($"{job.Name}: {error.Message}");
-        editor = terminal is null ? null : new LineEditor(terminal, Complete, Idle);
+        editor = terminal is null ? null : new LineEditor(terminal, Complete, Idle, Annotate);
         user = new UserSource(() => {
             var line = Read(out var interrupted);
 
@@ -48,89 +53,132 @@ public partial class Interpreter {
     public string Status {
         get {
             List<string> parts = [state.IsDefining ? "compiled" : "ok"];
-            List<string> stacks = [];
-            var radix = state.Radix;
+            var stacks = Stacks();
 
-            if (radix != 10) {
-                parts.Add(radix == 16 ? "hex" : $"base {state.Memory[State.Base]}");
+            if (Base() is { Length: > 0 } radix) {
+                parts.Add(radix);
             }
 
-            if (state.Stack.Count > 0) {
-                stacks.Add(Items($"<{state.Stack.Count}>", state.Stack.Select(value => Number.Format(value, radix > 0 ? radix : 10))));
-            }
+            parts.AddRange(stacks.Select(stack => string.Join(' ', [stack.Label, .. stack.Items])));
 
-            if (state.Floats.Count > 0) {
-                stacks.Add(Items($"F: <{state.Floats.Count}>", state.Floats.Select(value => Number.FormatFixed(value, state.Precision))));
-            }
-
-            if (state.Bigs.Count > 0) {
-                stacks.Add(Items($"B: <{state.Bigs.Count}>", state.Bigs.Select(value => Big(value, radix > 0 ? radix : 10))));
-            }
-
-            parts.AddRange(stacks);
-
-            List<string> open = [];
-            var waiting = 0;
-
-            foreach (var control in state.Control) {
-                switch (control) {
-                    case ColonSys { Definition: var definition }:
-                        open.Add(definition.Named ? $": {definition.Word.Name}" : ":NONAME");
-                        break;
-
-                    case Orig { Opener: "WHILE" }:
-                        waiting++;
-                        break;
-
-                    case Dest:
-                        open.Add(control.Opener);
-                        open.AddRange(Enumerable.Repeat("WHILE", waiting));
-                        waiting = 0;
-                        break;
-
-                    default:
-                        open.Add(control.Opener);
-                        break;
-                }
-            }
-
-            if (open.Count > 0) {
-                var structures = string.Join(' ', open);
+            if (Open() is { Length: > 0 } structures) {
                 parts.Add(stacks.Count > 0 ? $"| {structures}" : structures);
             }
 
             return string.Join(' ', parts);
+        }
+    }
 
-            static string Big(BigInteger value, int radix) {
-                if (value.GetBitLength() > 1 << 20) {
-                    return $"({value.GetBitLength()} bits)";
-                }
+    public string StackLine(bool colors) {
+        var stacks = Stacks();
+        var radix = Base();
 
-                var number = Number.Format(value, radix);
+        if (state.IsDefining) {
+            return "";
+        }
 
-                return number.Length <= 20 ? number : $"{number[..10]}...({number.TrimStart('-').Length} digits)";
-            }
+        if (state.Stack.Count == 0) {
+            stacks.Insert(0, ("<0>", []));
+        }
 
-            static string Items(string label, IEnumerable<string> values) {
-                List<string> shown = [];
-                var length = 0;
+        var line = new StringBuilder();
 
-                foreach (var value in values) {
-                    if (shown.Count > 0 && length + value.Length > 40) {
-                        shown.Add("...");
-                        break;
-                    }
+        foreach (var (label, items) in stacks) {
+            line.Append(line.Length > 0 ? "  " : "").Append(Theme.Paint(label, Role.Faint, colors));
 
-                    shown.Add(value);
-                    length += value.Length + 1;
-                }
-
-                shown.Add(label);
-                shown.Reverse();
-
-                return string.Join(' ', shown);
+            foreach (var item in items) {
+                line.Append(' ').Append(item == "..." || !colors ? Theme.Paint(item, Role.Faint, colors) : Theme.Paint($" {item} ", Role.Item));
             }
         }
+
+        if (radix.Length > 0) {
+            line.Append("  ").Append(Theme.Paint(radix, Role.Faint, colors));
+        }
+
+        return line.ToString();
+    }
+
+    private string Base() => state.Radix switch {
+        10 => "",
+        16 => "hex",
+        _ => $"base {state.Memory[State.Base]}",
+    };
+
+    private List<(string Label, List<string> Items)> Stacks() {
+        var radix = state.Radix > 0 ? state.Radix : 10;
+        List<(string Label, List<string> Items)> stacks = [];
+
+        if (state.Stack.Count > 0) {
+            stacks.Add(($"<{state.Stack.Count}>", Shown(state.Stack.Select(value => Number.Format(value, radix)))));
+        }
+
+        if (state.Floats.Count > 0) {
+            stacks.Add(($"F: <{state.Floats.Count}>", Shown(state.Floats.Select(value => Number.FormatFixed(value, state.Precision)))));
+        }
+
+        if (state.Bigs.Count > 0) {
+            stacks.Add(($"B: <{state.Bigs.Count}>", Shown(state.Bigs.Select(value => Big(value, radix)))));
+        }
+
+        return stacks;
+
+        static string Big(BigInteger value, int radix) {
+            if (value.GetBitLength() > 1 << 20) {
+                return $"({value.GetBitLength()} bits)";
+            }
+
+            var number = Number.Format(value, radix);
+
+            return number.Length <= 20 ? number : $"{number[..10]}...({number.TrimStart('-').Length} digits)";
+        }
+
+        static List<string> Shown(IEnumerable<string> values) {
+            List<string> shown = [];
+            var length = 0;
+
+            foreach (var value in values) {
+                if (shown.Count > 0 && length + value.Length > 40) {
+                    shown.Add("...");
+                    break;
+                }
+
+                shown.Add(value);
+                length += value.Length + 1;
+            }
+
+            shown.Reverse();
+
+            return shown;
+        }
+    }
+
+    private string Open() {
+        List<string> open = [];
+        var waiting = 0;
+
+        foreach (var control in state.Control) {
+            switch (control) {
+                case ColonSys { Definition: var definition }:
+                    open.Add(definition.Named ? $": {definition.Word.Name}" : ":NONAME");
+                    break;
+
+                case Orig { Opener: "WHILE" }:
+                    waiting++;
+                    break;
+
+                case Dest:
+                    open.Add(control.Opener);
+                    open.AddRange(Enumerable.Repeat("WHILE", waiting));
+                    waiting = 0;
+                    break;
+
+                default:
+                    open.Add(control.Opener);
+                    break;
+            }
+        }
+
+        return string.Join(' ', open);
     }
 
     public string? NextArgument() =>
@@ -200,18 +248,100 @@ public partial class Interpreter {
 
         return new(start, [..
             (state.Definition?.Locals ?? []).Select(name => new Candidate(name, "local"))
-                .Concat(state.Order.SelectMany(list => state.Contents(list)).Select(word => new Candidate(word.Name, Effect(word))))
+                .Concat(state.Order.SelectMany(list => state.Contents(list)).Select(word => new Candidate(word.Name, StackEffect(word))))
                 .Where(candidate => candidate.Text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 .DistinctBy(candidate => candidate.Text, StringComparer.OrdinalIgnoreCase)
                 .OrderBy(candidate => candidate.Text, StringComparer.OrdinalIgnoreCase)
                 .Select(candidate => lower ? candidate with { Text = candidate.Text.ToLowerInvariant() } : candidate)
         ]);
-
-        static string Effect(Word word) =>
-            word.Description.Length > 0 ? word.Description.Split('\n', 2)[0].Trim()
-                : word.Source is { } source && StackComment().Match(source) is { Success: true } match ? match.Groups["effect"].Value
-                : "";
     }
+
+    public Annotation Annotate(string line, int cursor) {
+        var marks = Highlighter.Scan(state, line, cursor);
+
+        if (cursor < 0) {
+            return new(marks, "");
+        }
+
+        var hint = marks.LastOrDefault(mark => mark.Start <= cursor) is { Word: { } word } ? Hint(word) : "";
+
+        return new(marks, hint.Length == 0 && state.IsDefining ? $"Inside {Open()}" : hint);
+
+        static string Hint(Word word) {
+            var effect = StackEffect(word);
+            var about = word.Description.Split('\n', 2) is [_, var text] ? text.TrimStart().Split('\n', 2)[0].Trim() : "";
+
+            return effect.Length + about.Length == 0 ? "" : $"{word.Name} {effect}".TrimEnd() + (about.Length > 0 ? $"  {about}" : "");
+        }
+    }
+
+    public string? Suggest(Result result) {
+        if (result is not Error { Code: Errors.Undefined, Unknown: { Length: > 2 } name }) {
+            return null;
+        }
+
+        var limit = name.Length <= 5 ? 1 : 2;
+        List<string> close = [];
+
+        foreach (var word in state.Order.SelectMany(list => state.Contents(list))) {
+            var distance = Distance(name, word.Name, limit);
+
+            if (distance < limit) {
+                limit = distance;
+                close.Clear();
+            }
+
+            if (distance == limit) {
+                close.Add(word.Name);
+            }
+        }
+
+        var lower = name.Any(char.IsLower) && !name.Any(char.IsUpper);
+        var names = close.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).Take(3).Select(match => lower ? match.ToLowerInvariant() : match).ToList();
+
+        return names switch {
+            [] => null,
+            [var only] => $"Did you mean {only}?",
+            [.. var first, var last] => $"Did you mean {string.Join(", ", first)} or {last}?",
+        };
+
+        static int Distance(string typed, string word, int limit) {
+            if (Math.Abs(typed.Length - word.Length) > limit) {
+                return int.MaxValue;
+            }
+
+            var a = typed.ToUpperInvariant();
+            var b = word.ToUpperInvariant();
+            var rows = new int[3, b.Length + 1];
+
+            for (var j = 0; j <= b.Length; j++) {
+                rows[0, j] = j;
+            }
+
+            for (var i = 1; i <= a.Length; i++) {
+                var (current, previous, before) = (i % 3, (i - 1) % 3, (i + 1) % 3);
+                rows[current, 0] = i;
+
+                for (var j = 1; j <= b.Length; j++) {
+                    var cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                    var best = Math.Min(Math.Min(rows[previous, j] + 1, rows[current, j - 1] + 1), rows[previous, j - 1] + cost);
+
+                    if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) {
+                        best = Math.Min(best, rows[before, j - 2] + 1);
+                    }
+
+                    rows[current, j] = best;
+                }
+            }
+
+            return rows[a.Length % 3, b.Length];
+        }
+    }
+
+    private static string StackEffect(Word word) =>
+        word.Description.Length > 0 ? word.Description.Split('\n', 2)[0].Trim()
+            : word.Source is { } source && StackComment().Match(source) is { Success: true } match ? match.Groups["effect"].Value
+            : "";
 
     public Result Interpret(string line) {
         user.Enter(line);
@@ -430,7 +560,7 @@ public partial class Interpreter {
             NumberKind.Cell => Literal(state, (long)number),
             NumberKind.DoubleCell => Literal(state, Words.Literal((long)number, (long)(number >> 64)), Effect.PushPair),
             NumberKind.Float => Literal(state, Words.FloatLiteral(real), Effect.PushFloat),
-            _ => new Error(Errors.Undefined, "Unable to recognize word."),
+            _ => new Error(Errors.Undefined, "Unable to recognize word.") { Unknown = token.ToString() },
         };
     }
 
@@ -534,7 +664,9 @@ public partial class Interpreter {
         var interrupted = state.Interrupted;
         state.Interrupted = false;
 
-        return new(printed.ToString(), scheduler.CanRun, interrupted);
+        var text = string.Join('\n', printed.ToString().Split('\n').Select(line => line.Length > 0 ? Margin + line : line));
+
+        return new(text, scheduler.CanRun, interrupted);
     }
 
     private void Report(string message) {
@@ -544,7 +676,7 @@ public partial class Interpreter {
         }
 
         output.EndLine();
-        output.Write($"\e[31m{message}\e[0m\n");
+        output.Write($"{Theme.Paint(message, Role.Error, terminal?.Colors ?? false)}\n");
     }
 
     private string? Read(out bool interrupted) {
@@ -556,12 +688,14 @@ public partial class Interpreter {
         }
 
         output.Flush();
+        editor.Prompt = state.IsDefining ? (Continuation, Role.Faint) : (Prompt, Role.Prompt);
 
         var line = editor.ReadLine(out interrupted);
 
         if (line is not null || interrupted) {
-            output.Write(" ");
+            output.WriteLine();
             output.Mark();
+            output.Indent(Margin);
         }
 
         return line;

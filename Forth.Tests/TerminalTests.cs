@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Forth.Tests;
 
@@ -127,6 +128,47 @@ public class TerminalTests {
     }
 
     [Fact]
+    public void IndentsEachLine() {
+        var output = new Output(printed);
+
+        output.Indent("    ");
+        output.Write("a\nb");
+        output.WriteLine();
+        output.Write("\rc\n\n");
+
+        Assert.Equal($"    a\n    b{Environment.NewLine}\r    c\n\n", printed.ToString());
+        Assert.Equal("    ", output.Margin);
+    }
+
+    [Fact]
+    public void MovingTheCursorStopsTheIndent() {
+        var output = Terminal();
+
+        output.Indent("    ");
+        output.Write("a\n");
+        output.Control("\e[2A", moves: true);
+        output.Write("b\n");
+
+        Assert.Equal("    a\n\e[2Ab\n", printed.ToString());
+        Assert.Equal("", output.Margin);
+    }
+
+    [Fact]
+    public void DivertedOutputIsNotIndented() {
+        var output = new Output(printed);
+        var diverted = new StringWriter();
+
+        output.Indent("    ");
+        output.Divert(diverted);
+        output.Write("a\n");
+        output.Restore();
+        output.Write("b");
+
+        Assert.Equal("a\n", diverted.ToString());
+        Assert.Equal("    b", printed.ToString());
+    }
+
+    [Fact]
     public void FormUsesLinesAndColumnsOutsideATerminal() {
         var interpreter = new Interpreter(new Output(printed), new Input(TextReader.Null));
 
@@ -142,7 +184,42 @@ public class TerminalTests {
     }
 
     [Fact(Timeout = 30_000)]
-    public async Task ThePromptRestoresTheTerminalBeforeOk() {
+    public async Task ThePromptStartsOnAClearWindow() {
+        Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        using var session = InTerminal("");
+
+        try {
+            await session.StandardInput.WriteAsync("BYE\n");
+            await session.StandardInput.FlushAsync(cancellation);
+
+            var printed = await session.StandardOutput.ReadToEndAsync(cancellation);
+
+            Assert.InRange(printed.IndexOf("\e[H\e[2J\e[3J"), 0, printed.IndexOf("||> ") - 1);
+        }
+        finally {
+            session.Kill(entireProcessTree: true);
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task ArgumentsDoNotClearTheWindow() {
+        Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        using var session = InTerminal("-e '1 . BYE'");
+
+        try {
+            Assert.DoesNotContain("\e[2J", await session.StandardOutput.ReadToEndAsync(cancellation));
+        }
+        finally {
+            session.Kill(entireProcessTree: true);
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task TheTerminalIsRestoredBeforeThePrompt() {
         Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
 
         var cancellation = TestContext.Current.CancellationToken;
@@ -152,7 +229,7 @@ public class TerminalTests {
             await session.StandardInput.WriteAsync("RED FG CURSOR-HIDE .\" hi\"\nBYE\n");
             await session.StandardInput.FlushAsync(cancellation);
 
-            Assert.Contains("\e[31m\e[?25lhi\e[0m\e[?25h ok", await session.StandardOutput.ReadToEndAsync(cancellation));
+            Assert.Matches($@"    \e\[31m\e\[\?25lhi\e\[0m\e\[\?25h\r?\n{Regex.Escape(Theme.Paint("<0>", Role.Faint))}\r?\n\r\e\[J{Regex.Escape(Theme.Paint("||> ", Role.Prompt))}", await session.StandardOutput.ReadToEndAsync(cancellation));
         }
         finally {
             session.Kill(entireProcessTree: true);
@@ -160,17 +237,62 @@ public class TerminalTests {
     }
 
     [Fact(Timeout = 30_000)]
-    public async Task WarningsComeAfterTheOk() {
+    public async Task WarningsComeBeforeTheStack() {
         Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
 
         var cancellation = TestContext.Current.CancellationToken;
         using var session = InTerminal("");
 
         try {
-            await session.StandardInput.WriteAsync(": SQUARE ( n -- n*n )  DUP DUP * ;\nBYE\n");
+            await session.StandardInput.WriteAsync("1 : SQUARE ( n -- n*n )  DUP DUP * ;\nBYE\n");
             await session.StandardInput.FlushAsync(cancellation);
 
-            Assert.Matches(@" ok\r?\nWarning: SQUARE says \( n -- n\*n \) but leaves 2 items\.", await session.StandardOutput.ReadToEndAsync(cancellation));
+            Assert.Matches($@"\r?\n    {Regex.Escape(Theme.Paint("Warning:", Role.Warning))} SQUARE says \( n -- n\*n \) but leaves 2 items\.\r?\n{Regex.Escape(Theme.Paint("<1>", Role.Faint))} \e\[97;100m 1 \e\[0m", await session.StandardOutput.ReadToEndAsync(cancellation));
+        }
+        finally {
+            session.Kill(entireProcessTree: true);
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task TyposAreMarkedWithASuggestion() {
+        Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        using var session = InTerminal("");
+
+        try {
+            await session.StandardInput.WriteAsync(": square ( n -- n*n )  dup * ;\n5 sqaure .\nBYE\n");
+            await session.StandardInput.FlushAsync(cancellation);
+
+            var printed = await session.StandardOutput.ReadToEndAsync(cancellation);
+
+            Assert.Contains($"{Theme.Paint("5", Role.Number)} \e[97;41msqaure\e[0m .", printed);
+            Assert.Matches(@"    \e\[31msqaure: Unable to recognize word\.\e\[0m\r?\n    Did you mean square\?", printed);
+        }
+        finally {
+            session.Kill(entireProcessTree: true);
+        }
+    }
+
+    [Theory(Timeout = 30_000)]
+    [InlineData("COLORTERM=truecolor IANS_FORTH_THEME=", "\e[38;2;166;226;46m||> ", "\e[38;2;166;226;46m:\e[0m \e[38;2;102;217;239mSQUARE\e[0m DUP * \e[38;2;249;38;114m;\e[0m")]
+    [InlineData("COLORTERM= IANS_FORTH_THEME=", "\e[38;5;148m||> ", "\e[38;5;148m:\e[0m \e[38;5;81mSQUARE\e[0m DUP * \e[38;5;197m;\e[0m")]
+    [InlineData("IANS_FORTH_THEME=terminal", "\e[35m||> ", ": \e[1mSQUARE\e[0m DUP * ;")]
+    public async Task TheEnvironmentPicksThePalette(string environment, string prompt, string line) {
+        Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        using var session = InTerminal("", setup: $"{environment} ");
+
+        try {
+            await session.StandardInput.WriteAsync(": SQUARE DUP * ;\nBYE\n");
+            await session.StandardInput.FlushAsync(cancellation);
+
+            var printed = await session.StandardOutput.ReadToEndAsync(cancellation);
+
+            Assert.Contains(prompt, printed);
+            Assert.Contains(line, printed);
         }
         finally {
             session.Kill(entireProcessTree: true);

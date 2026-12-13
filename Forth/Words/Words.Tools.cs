@@ -292,8 +292,26 @@ public static partial class Words {
             new(state => Find(
                 state,
                 word => {
-                    state.Output.EndLine();
-                    state.Output.WriteWrapped(word.Help);
+                    var output = state.Output;
+                    var paint = Highlighter.Painter(state);
+                    var described = word.Description.Contains('\n');
+                    var first = true;
+
+                    output.EndLine();
+                    output.WriteWrapped(word.Help, !output.IsStyled ? null : line => {
+                        var heading = first;
+                        first = false;
+
+                        if (!described) {
+                            return word.Source is null ? line : paint(line);
+                        }
+
+                        return heading ? Theme.Paint(line, Role.Heading)
+                            : line.StartsWith("    ") ? paint(line)
+                            : line.StartsWith("See also:") ? $"{Theme.Paint("See also:", Role.Faint)}{line[9..]}"
+                            : line;
+                    });
+
                     return Result.Ok;
                 },
                 builtIn: true
@@ -313,8 +331,14 @@ public static partial class Words {
             """
         ] =
             new(state => Find(state, word => {
+                var paint = Highlighter.Painter(state);
+
                 state.Output.EndLine();
-                state.Output.WriteLine(word.Source ?? $"{word.Name} is built in.");
+
+                foreach (var line in word.Source?.Split('\n') ?? [$"{word.Name} is built in."]) {
+                    state.Output.WriteLine(word.Source is null ? line : paint(line));
+                }
+
                 return Result.Ok;
             })),
 
@@ -340,6 +364,8 @@ public static partial class Words {
         ] =
             new(state => Find(state, word => {
                 var output = state.Output;
+                var paint = Highlighter.Painter(state);
+
                 output.EndLine();
 
                 if (word.File is { } file) {
@@ -356,7 +382,7 @@ public static partial class Words {
                     output.WriteLine($"{Shown(file)}:{word.Line}");
 
                     foreach (var line in lines.Length == count ? lines : word.Source?.Split('\n') ?? []) {
-                        output.WriteLine(line);
+                        output.WriteLine(paint(line));
                     }
                 }
                 else if (TryGetBuiltIn(word.Name, out var builtIn, out _) && ReferenceEquals(builtIn, word)) {
@@ -365,8 +391,8 @@ public static partial class Words {
                 else {
                     output.WriteLine($"{word.Name} wasn't loaded from a file.");
 
-                    if (word.Source is { } source) {
-                        output.WriteLine(source);
+                    foreach (var line in word.Source?.Split('\n') ?? []) {
+                        output.WriteLine(paint(line));
                     }
                 }
 
@@ -700,7 +726,7 @@ public static partial class Words {
             new(state => {
                 if (state.Order is [var first, ..]) {
                     state.Output.EndLine();
-                    state.Output.WriteLine(string.Join(" ", state.Contents(first).Select(word => word.Name).Order(StringComparer.OrdinalIgnoreCase)));
+                    state.Output.WriteWrapped(string.Join(" ", state.Contents(first).Select(word => word.Name).Order(StringComparer.OrdinalIgnoreCase)));
                 }
 
                 return Result.Ok;

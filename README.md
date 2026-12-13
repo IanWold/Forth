@@ -50,7 +50,7 @@ To start a REPL session:
 ians-forth
 ```
 
-After each line it prints `ok` and what's on the stack, Tab completes the names of words, and the arrow keys bring back earlier lines. `CTRL+C` stops a word that's running. To exit the REPL session, type `bye` or press `CTRL+D`.
+You type after the `||>` prompt, and what each line prints appears underneath, indented to line up with what you typed, followed by what's on the stack. The arrow keys bring back earlier lines. As you type, it colors the line, marks words it doesn't know, and shows what the word under the cursor does. Tab completes the names of words, with a menu when more than one fits. `CTRL+C` stops a word that's running. To exit the REPL session, type `bye` or press `CTRL+D`.
 
 Alternatively if you have Forth files, you can run one or more:
 

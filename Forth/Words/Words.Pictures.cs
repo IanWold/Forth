@@ -497,6 +497,6 @@ public static partial class Words {
 
     private static (int Columns, int Rows) PictureSize(State state, int margin) =>
         state.Output.IsConsole && Console.WindowWidth is > 0 and var width && Console.WindowHeight is > 0 and var height
-            ? (Math.Max(width - 1 - margin, 4), Math.Max(height - 2, 2))
+            ? (Math.Max(width - 1 - margin - state.Output.Margin.Length, 4), Math.Max(height - 2, 2))
             : (60, 16);
 }

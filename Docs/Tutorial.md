@@ -6,18 +6,29 @@ Run `ians-forth` with nothing after it to start a prompt:
 
 ```
 $ ians-forth
-Ian's Forth. Try HELP DUP, or type BYE to leave.
 ```
 
-Type a line of Forth and press Enter. Ian's Forth runs the line and prints whatever it was asked to print on the same line, then says `ok` when it's done and waits for the next one:
+Type a line of Forth after the `||>` and press Enter. Ian's Forth runs the line and prints whatever it was asked to print underneath, lined up with what you typed, and then waits for the next line:
 
 ```
-2 3 + . 5  ok
+||> 2 3 + .
+    5
+<0>
+||>
 ```
 
 You typed `2 3 + .`, which added 2 and 3 and printed the answer. To leave, type `bye` or `exit`, or press Ctrl+D.
 
 The arrow keys move along the line as you type, and Up brings back the lines you've typed before, so you can run one again or fix a mistake in it.
+
+Ian's Forth colors the line as you type. Numbers, text in quotes, comments and words like `IF` and `:` each get their own color, and a word it doesn't know is white on red, so you can spot a typo before you press Enter. Under the line, it shows what the word you're on does, which goes away when you press Enter:
+
+```
+||> 1 2 SWAP
+    SWAP ( x1 x2 -- x2 x1 )  Swaps the top two items on the stack.
+```
+
+The colors come from the Monokai theme, which is made for a dark background. If your terminal has a light background, set the `IANS_FORTH_THEME` environment variable to `terminal`, and Ian's Forth uses your terminal's own colors instead. If you'd rather not have colors at all, set the `NO_COLOR` environment variable.
 
 From here on, each example is written on one line, with what it prints after a backslash:
 
@@ -40,14 +51,18 @@ Forth splits a line only at spaces, so every number and word needs a space aroun
 . . .  \ 3 2 1
 ```
 
-The stack stays as you left it from one line to the next, and after `ok` Ian's Forth shows what's on it the same way `.S` does, so you can always see where you are:
+The stack stays as you left it from one line to the next. After every line, Ian's Forth shows what's on it the same way `.S` does, even when it's empty, so you can always see where you are:
 
 ```
-1 2 3  ok <3> 1 2 3
-. . . 3 2 1  ok
+||> 1 2 3
+<3> 1 2 3
+||> . . .
+    3 2 1
+<0>
+||>
 ```
 
-When the stack gets deep, it only shows the items nearest the top.
+The count starts at the left edge, and with colors on each item is shaded, so the stack stands apart from what your program printed. When the stack gets deep, it only shows the items nearest the top.
 
 Arithmetic works just like `+`. Each operator takes the two numbers below it, so there are no parentheses or rules of precedence: things happen in the order you write them.
 
@@ -92,21 +107,21 @@ When something goes wrong, Ian's Forth prints what happened in red and empties t
 Every word built into Ian's Forth comes with its own explanation, so you never have to leave the prompt to look one up. Type `HELP` and then the word:
 
 ```
-HELP SWAP
-SWAP ( x1 x2 -- x2 x1 )
+||> HELP SWAP
+    SWAP ( x1 x2 -- x2 x1 )
 
-Swaps the top two items on the stack.
+    Swaps the top two items on the stack.
 
-    1 2 SWAP .S  \ <2> 2 1
+        1 2 SWAP .S  \ <2> 2 1
 
-Use it when two items are in the wrong order for the next word.
-This subtracts a number from 100, so it has to put the 100 underneath:
+    Use it when two items are in the wrong order for the next word.
+    This subtracts a number from 100, so it has to put the 100 underneath:
 
-    : REMAINING ( n -- n )  100 SWAP - ;
-    30 REMAINING .  \ 70
+        : REMAINING ( n -- n )  100 SWAP - ;
+        30 REMAINING .  \ 70
 
-See also: ROT, 2SWAP
- ok
+    See also: ROT, 2SWAP
+<0>
 ```
 
 The first line is the word's stack effect, written as above. The letters say what kind of item each one is, like `n` for a number or `addr` for an address, and `HELP HELP` lists them all. Every example in these explanations is run by Ian's Forth's tests, so they show what really gets printed.
@@ -119,14 +134,15 @@ ians-forth --help swap
 
 Put quotes around a name with characters that mean something to your shell, as in `ians-forth --help '>R'`.
 
-Tab finishes the name of a word that you've started typing. When more than one word fits, it lists them with their stack effects and gives you the line back to keep typing:
+Tab finishes the name of a word that you've started typing. When more than one word fits, it shows them in a menu under the line, with their stack effects:
 
 ```
-2D
-2DROP  ( x1 x2 -- )
-2DUP   ( x1 x2 -- x1 x2 x1 x2 )
-2D
+||> 2D
+      2DROP  ( x1 x2 -- )
+      2DUP   ( x1 x2 -- x1 x2 x1 x2 )
 ```
+
+Press Tab again, or use the arrow keys, to pick one, and then carry on typing. Typing more narrows the menu down, and Escape puts back what you'd typed.
 
 `WORDS` prints the name of every word you can use, and the [reference](https://ian.wold.guru/Forth/reference.html) has all of their explanations. `HELP` isn't part of standard Forth, so other Forths may not have it.
 
@@ -148,11 +164,12 @@ A word you've defined works just like a built-in one, so the next definition can
 3 CUBE .  \ 27
 ```
 
-A definition can also run over several lines, since Ian's Forth keeps reading until it sees the semicolon. Until then, it says `compiled` instead of `ok`, followed by the definition you're in:
+A definition can also run over several lines, since Ian's Forth keeps reading until it sees the semicolon. Until then, the prompt is `...` instead of `||>`, and the line under it says which definition you're in:
 
 ```
-: CUBE ( n -- n*n*n )  compiled : CUBE
-DUP SQUARE * ;  ok
+||> : CUBE ( n -- n*n*n )
+...
+    Inside : CUBE
 ```
 
 If you change your mind halfway through, Ctrl+C abandons the definition.
@@ -332,14 +349,16 @@ Hello, Ada!
 `INCLUDE` works at the prompt too, and that's the best way to work on a program. It runs the file and leaves all of the file's words defined, so you can try them out:
 
 ```
-INCLUDE table.fth    1   2   3   4   5
-   2   4   6   8  10
-   3   6   9  12  15
-   4   8  12  16  20
-   5  10  15  20  25
- ok
-7 ROW    7  14  21  28  35
- ok
+||> INCLUDE table.fth
+       1   2   3   4   5
+       2   4   6   8  10
+       3   6   9  12  15
+       4   8  12  16  20
+       5  10  15  20  25
+<0>
+||> 7 ROW
+       7  14  21  28  35
+<0>
 ```
 
 Keep the file open in your editor, and `INCLUDE` it again whenever you change it.
@@ -349,9 +368,20 @@ Keep the file open in your editor, and `INCLUDE` it again whenever you change it
 When a line you've typed at the prompt fails, Ian's Forth marks the word that failed:
 
 ```
-1 2 + + .
-      ^
-+: Requires 2 values on the stack.
+||> 1 2 + + .
+          ^
+    +: Requires 2 values on the stack.
+<0>
+```
+
+When it's a word that Ian's Forth doesn't know, it also suggests words with a similar name:
+
+```
+||> 5 SQAURE .
+      ^^^^^^
+    SQAURE: Unable to recognize word.
+    Did you mean SQUARE?
+<0>
 ```
 
 When a word doesn't do what you expect, there are two ways to watch it work.
@@ -359,10 +389,12 @@ When a word doesn't do what you expect, there are two ways to watch it work.
 `~~` prints where it is and everything on the stack when your program gets to it, and then carries on as if it wasn't there. Put it in a definition wherever you want to look:
 
 ```
-: AVERAGE ( n1 n2 -- n3 )  + ~~ 2 / ;  ok
-10 20 AVERAGE .
-Line 1: <1> 30
-15  ok
+||> : AVERAGE ( n1 n2 -- n3 )  + ~~ 2 / ;
+<0>
+||> 10 20 AVERAGE .
+    Line 1: <1> 30
+    15
+<0>
 ```
 
 At the prompt, it counts the lines that you've typed since Ian's Forth started. In a file, it shows the file and the line number instead, as in `average.fth:3`.
@@ -370,18 +402,18 @@ At the prompt, it counts the lines that you've typed since Ian's Forth started. 
 `DBG` runs a word one step at a time. Before each step, it shows what's on the stack and the rest of the line that's about to run, and then waits for you to press a key. Enter runs the next step, and `I` goes into the next word if it's one that you defined, so you can step through that too:
 
 ```
-3 DBG CUBE
-Enter: next, I: into, O: out, C: continue, Q: quit
-: CUBE
-<1> 3 | DUP SQUARE * ;
-<2> 3 3 | SQUARE * ;
-  : SQUARE
-  <2> 3 3 | DUP * ;
-  <3> 3 3 3 | * ;
-  <2> 3 9 | ;
-<2> 3 9 | * ;
-<1> 27 | ;
- ok <1> 27
+||> 3 DBG CUBE
+    Enter: next, I: into, O: out, C: continue, Q: quit
+    : CUBE
+    <1> 3 | DUP SQUARE * ;
+    <2> 3 3 | SQUARE * ;
+      : SQUARE
+      <2> 3 3 | DUP * ;
+      <3> 3 3 3 | * ;
+      <2> 3 9 | ;
+    <2> 3 9 | * ;
+    <1> 27 | ;
+<1> 27
 ```
 
 `O` finishes the word that you're in, `C` runs everything that's left, and `Q` stops and leaves the stack as it is.
@@ -391,12 +423,13 @@ Once a program spreads over a few files, `LOCATE SQUARE` shows the file and the 
 When a program is slower than you'd like, `PROFILE` runs a word and then shows how many times each word that you defined was used, and how long it took, with the slowest first:
 
 ```
-: SQUARES ( -- )  1000 0 DO I SQUARE DROP LOOP ;  ok
-' SQUARES PROFILE
-Calls     Time  Word
-    1   131 µs  SQUARES
- 1000  65.7 µs  SQUARE
- ok
+||> : SQUARES ( -- )  1000 0 DO I SQUARE DROP LOOP ;
+<0>
+||> ' SQUARES PROFILE
+    Calls     Time  Word
+        1   131 µs  SQUARES
+     1000  65.7 µs  SQUARE
+<0>
 ```
 
 `BENCH` runs a word many times and prints its average and fastest times, so `' SQUARES 100 BENCH` is a quick way to compare two ways of writing `SQUARES`.
@@ -417,11 +450,14 @@ TICKER CONSTRUCT
 At the prompt, tasks take their turns while Ian's Forth waits for you to type. Once `TICKER` has started, it prints a line every second above the line that you're typing, and you can carry on in the meantime:
 
 ```
-' TICKS TICKER START-TASK  ok
-Tick 1
-Tick 2
-2 3 + . 5  ok
-Tick 3
+||> ' TICKS TICKER START-TASK
+<0>
+    Tick 1
+    Tick 2
+||> 2 3 + .
+    5
+<0>
+    Tick 3
 ```
 
 A task that never waits never lets the others have a turn, so put `PAUSE` in any long loop. If a task gets stuck anyway, press Ctrl+C at the prompt to stop it.

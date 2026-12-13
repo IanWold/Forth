@@ -320,7 +320,7 @@ public class State {
             if (location is not null) {
                 Output.EndLine();
                 Output.Flush();
-                errors.WriteLine($"{location}Warning: {message}");
+                errors.WriteLine($"{Output.Margin}{location}{Caution} {message}");
 
                 return;
             }
@@ -330,8 +330,10 @@ public class State {
             }
         }
 
-        warnings.Add($"Warning: {message}");
+        warnings.Add(message);
     }
+
+    private string Caution => Theme.Paint("Warning:", Role.Warning, errors == Console.Error && Theme.OnErrors);
 
     public void ReportWarnings() {
         if (warnings.Count == 0) {
@@ -342,7 +344,7 @@ public class State {
         Output.Flush();
 
         foreach (var warning in warnings) {
-            errors.WriteLine(warning);
+            errors.WriteLine($"{Output.Margin}{Caution} {warning}");
         }
 
         warnings.Clear();

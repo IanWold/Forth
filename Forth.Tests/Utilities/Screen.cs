@@ -6,6 +6,7 @@ namespace Forth.Tests;
 public partial class Screen(int width = 40, int height = 24) : ITerminal {
     private readonly Queue<(ConsoleKeyInfo Key, bool Pasted)> keys = new();
     private readonly List<StringBuilder> rows = [new()];
+    private readonly StringBuilder printed = new();
     private bool pending;
 
     public int Width => width;
@@ -13,8 +14,11 @@ public partial class Screen(int width = 40, int height = 24) : ITerminal {
     public int Column { get; private set; }
     public int Row { get; private set; }
     public bool KeyAvailable => keys.TryPeek(out var next) && next.Pasted;
+    public bool Colors { get; init; } = true;
 
     public string[] Lines => [.. rows.Select(row => row.ToString().TrimEnd())];
+
+    public string Printed => printed.ToString();
 
     public TextWriter Writer => new Forwarder(this);
 
@@ -25,7 +29,7 @@ public partial class Screen(int width = 40, int height = 24) : ITerminal {
         Enqueue(text, pasted: true);
 
     public Screen Press(ConsoleKey key, ConsoleModifiers modifiers = 0, char character = '\0') {
-        keys.Enqueue((new ConsoleKeyInfo(character, key, shift: false, modifiers.HasFlag(ConsoleModifiers.Alt), modifiers.HasFlag(ConsoleModifiers.Control)), false));
+        keys.Enqueue((new ConsoleKeyInfo(character, key, modifiers.HasFlag(ConsoleModifiers.Shift), modifiers.HasFlag(ConsoleModifiers.Alt), modifiers.HasFlag(ConsoleModifiers.Control)), false));
         return this;
     }
 
@@ -33,11 +37,13 @@ public partial class Screen(int width = 40, int height = 24) : ITerminal {
         keys.TryDequeue(out var next) ? next.Key : throw new InvalidOperationException("Ran out of keys.");
 
     public void Write(string text) {
+        printed.Append(text);
+
         for (var i = 0; i < text.Length; i++) {
             switch (text[i]) {
                 case '\e':
                     var match = Escape().Match(text, i);
-                    var count = match.Groups["count"].Value is { Length: > 0 } digits ? int.Parse(digits) : 1;
+                    var count = int.TryParse(match.Groups["count"].Value, out var number) ? number : 1;
 
                     switch (match.Groups["command"].Value) {
                         case "A":
@@ -119,7 +125,7 @@ public partial class Screen(int width = 40, int height = 24) : ITerminal {
         rows.RemoveRange(Row + 1, rows.Count - Row - 1);
     }
 
-    [GeneratedRegex(@"\G\e\[(?<count>\d*)(?<command>[A-Za-z])")]
+    [GeneratedRegex(@"\G\e\[(?<count>[\d;]*)(?<command>[A-Za-z])")]
     private static partial Regex Escape();
 
     private class Forwarder : TextWriter {

@@ -1,11 +1,43 @@
+using System.Text;
+
 namespace Forth;
 
 public class Output(TextWriter writer, bool terminal = false) {
-    private static readonly Lazy<bool> Escapes = new(ConsoleTerminal.EnableEscapes);
+    private class Indenter : TextWriter {
+        private readonly TextWriter inner;
+        private bool lineStart = true;
 
+        public Indenter(TextWriter inner, string margin) {
+            this.inner = inner;
+            Margin = margin;
+            NewLine = inner.NewLine;
+        }
+
+        public string Margin { get; }
+
+        public override Encoding Encoding => inner.Encoding;
+
+        public override void Write(char value) {
+            if (lineStart && value is not ('\n' or '\r')) {
+                inner.Write(Margin);
+                lineStart = false;
+            }
+
+            inner.Write(value);
+
+            if (value is '\n' or '\r') {
+                lineStart = true;
+            }
+        }
+
+        public override void Flush() =>
+            inner.Flush();
+    }
+    
     private readonly TextWriter original = writer;
     private TextWriter target = writer;
     private Position position = Position.LineStart;
+    private Indenter? indenter;
     private bool styled;
     private bool hidden;
     private bool guarded;
@@ -16,9 +48,13 @@ public class Output(TextWriter writer, bool terminal = false) {
         MidLine,
     }
 
-    public bool IsConsole => target == Console.Out && !Console.IsOutputRedirected;
+    public bool IsConsole => Direct && original == Console.Out && !Console.IsOutputRedirected;
     public bool IsMarked => position == Position.Marked;
-    public bool IsTerminal => target == original && (terminal || IsConsole && Escapes.Value);
+    public bool IsTerminal => Direct && (terminal || IsConsole && Theme.Escapes);
+    public bool IsStyled => IsTerminal && Theme.Enabled;
+    public string Margin => indenter is not null && target == indenter ? indenter.Margin : "";
+
+    private bool Direct => target == original || target == indenter;
 
     public void Write(ReadOnlySpan<char> text) {
         if (text.IsEmpty) {
@@ -34,23 +70,24 @@ public class Output(TextWriter writer, bool terminal = false) {
         position = Position.LineStart;
     }
 
-    public void WriteWrapped(string text) {
-        if (!IsConsole) {
+    public void WriteWrapped(string text, Func<string, string>? paint = null) {
+        if (!IsConsole && paint is null) {
             WriteLine(text);
             return;
         }
 
-        var width = Console.WindowWidth is > 1 and var columns ? columns - 1 : int.MaxValue;
+        var width = IsConsole && Console.WindowWidth is > 1 and var columns ? Math.Max(columns - 1 - Margin.Length, 20) : int.MaxValue;
+        paint ??= line => line;
 
         foreach (var line in text.ReplaceLineEndings("\n").Split('\n')) {
             var rest = line;
 
             while (rest.Length > width && !rest.StartsWith(' ') && rest.LastIndexOf(' ', width) is > 0 and var end) {
-                WriteLine(rest[..end]);
+                WriteLine(paint(rest[..end]));
                 rest = rest[(end + 1)..];
             }
 
-            WriteLine(rest);
+            WriteLine(paint(rest));
         }
     }
 
@@ -71,13 +108,23 @@ public class Output(TextWriter writer, bool terminal = false) {
         target = to;
 
     public void Restore() =>
-        target = original;
+        target = (TextWriter?)indenter ?? original;
 
     public void Mark() =>
         position = Position.Marked;
 
+    public void Indent(string by) {
+        var direct = Direct;
+
+        indenter = by.Length > 0 ? new(original, by) : null;
+
+        if (direct) {
+            target = (TextWriter?)indenter ?? original;
+        }
+    }
+
     public void EndLine() {
-        if (position != Position.LineStart) {
+        if (position == Position.MidLine) {
             WriteLine();
         }
     }
@@ -91,11 +138,12 @@ public class Output(TextWriter writer, bool terminal = false) {
             }
         }
 
+        StopIndenting();
         position = column == 0 ? Position.LineStart : Position.MidLine;
     }
 
     public void Style(string codes) {
-        if (IsTerminal && Environment.GetEnvironmentVariable("NO_COLOR") is null or "") {
+        if (IsStyled) {
             target.Write($"\e[{codes}m");
 
             styled = codes != "0";
@@ -109,11 +157,12 @@ public class Output(TextWriter writer, bool terminal = false) {
             return;
         }
 
-        target.Write(sequence);
-
         if (moves) {
+            StopIndenting();
             position = Position.MidLine;
         }
+
+        target.Write(sequence);
     }
 
     public void ShowCursor(bool show) {
@@ -149,6 +198,15 @@ public class Output(TextWriter writer, bool terminal = false) {
             Console.Clear();
         }
 
+        StopIndenting();
         position = Position.LineStart;
+    }
+
+    private void StopIndenting() {
+        if (target == indenter) {
+            target = original;
+        }
+
+        indenter = null;
     }
 }

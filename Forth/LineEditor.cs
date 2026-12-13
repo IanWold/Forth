@@ -9,16 +9,33 @@ public record Completion(int Start, IReadOnlyList<Candidate> Candidates);
 
 public record Background(string Printed, bool Busy, bool Interrupted);
 
-public class LineEditor(ITerminal terminal, Func<string, int, Completion> complete, Func<Background>? idle = null) {
+public record Annotation(IReadOnlyList<Mark> Marks, string Hint);
+
+public class LineEditor(ITerminal terminal, Func<string, int, Completion> complete, Func<Background>? idle = null, Func<string, int, Annotation>? annotate = null) {
+    private class Menu(int start, string typed, IReadOnlyList<Candidate> candidates) {
+        public int Start { get; } = start;
+        public string Typed { get; } = typed;
+        public IReadOnlyList<Candidate> Candidates { get; } = candidates;
+        public int Selected { get; set; } = -1;
+        public int First { get; set; }
+    }
+
+    private const int MenuRows = 10;
+    private const int MenuWidest = 24;
+
     private readonly List<string> history = [];
     private string line = "";
     private int cursor;
     private int row;
+    private Menu? menu;
+
+    public (string Text, Role Role) Prompt { get; set; } = ("", Role.Plain);
 
     public string? ReadLine(out bool interrupted) {
         line = "";
         cursor = 0;
         row = 0;
+        menu = null;
         interrupted = false;
 
         var browsing = history.Count;
@@ -27,6 +44,8 @@ public class LineEditor(ITerminal terminal, Func<string, int, Completion> comple
         terminal.Begin();
 
         try {
+            Render();
+
             while (true) {
                 while (idle is not null && !terminal.KeyAvailable) {
                     var (printed, busy, stopped) = idle();
@@ -45,6 +64,17 @@ public class LineEditor(ITerminal terminal, Func<string, int, Completion> comple
                 }
 
                 var key = terminal.ReadKey();
+                var narrowing = menu is { Selected: < 0 };
+
+                if (menu is not null && Choose(key)) {
+                    if (!terminal.KeyAvailable) {
+                        Render();
+                    }
+
+                    continue;
+                }
+
+                var before = line;
 
                 switch (key) {
                     case { Key: ConsoleKey.Enter } or { KeyChar: '\r' or '\n' }:
@@ -131,6 +161,11 @@ public class LineEditor(ITerminal terminal, Func<string, int, Completion> comple
                         break;
                 }
 
+                if (narrowing && line != before) {
+                    var (start, candidates) = complete(line, cursor);
+                    menu = candidates.Count > 0 ? new(start, line[start..cursor], candidates) : null;
+                }
+
                 if (!terminal.KeyAvailable) {
                     Render();
                 }
@@ -183,27 +218,37 @@ public class LineEditor(ITerminal terminal, Func<string, int, Completion> comple
         return width;
     }
 
-    private void Render() {
+    private void Render(bool final = false) {
         var columns = terminal.Width;
-        var total = Width(line, 0, line.Length);
-        var at = Width(line, 0, cursor);
+        var gutter = Width(Prompt.Text, 0, Prompt.Text.Length);
+        var total = gutter + Width(line, 0, line.Length);
+        var at = gutter + Width(line, 0, cursor);
+        var colors = terminal.Colors;
+        var annotation = annotate?.Invoke(line, final ? -1 : cursor);
+        var text = line.Replace('\t', ' ');
         var output = new StringBuilder("\r");
 
         if (row > 0) {
             output.Append($"\e[{row}A");
         }
 
-        output.Append("\e[J").Append(line.Replace('\t', ' '));
+        output.Append("\e[J").Append(Theme.Paint(Prompt.Text, Prompt.Role, colors)).Append(colors && annotation is not null ? Highlighter.Paint(text, annotation.Marks) : text);
 
         if (total > 0 && total % columns == 0) {
             output.Append("\r\n");
         }
 
         var end = total / columns;
+        var footer = final ? [] : Footer(columns - 1 - gutter, terminal.Height - end - 1, annotation?.Hint ?? "", colors);
+
+        foreach (var below in footer) {
+            output.Append("\r\n").Append(' ', gutter).Append(below);
+        }
+
         row = at / columns;
 
-        if (end > row) {
-            output.Append($"\e[{end - row}A");
+        if (end + footer.Count > row) {
+            output.Append($"\e[{end + footer.Count - row}A");
         }
 
         output.Append('\r');
@@ -215,12 +260,71 @@ public class LineEditor(ITerminal terminal, Func<string, int, Completion> comple
         terminal.Write(output.ToString());
     }
 
+    private List<string> Footer(int width, int room, string hint, bool colors) {
+        if (room <= 0 || width < 8) {
+            return [];
+        }
+
+        if (menu is null) {
+            return hint.Length > 0 ? [Theme.Paint(Fit(hint, width), Role.Faint, colors)] : [];
+        }
+
+        var candidates = menu.Candidates;
+        var limit = Math.Min(MenuRows, room);
+        var shown = candidates.Count <= limit ? candidates.Count : limit - 1;
+
+        if (shown <= 0) {
+            return [];
+        }
+
+        if (menu.Selected >= 0 && menu.Selected < menu.First) {
+            menu.First = menu.Selected;
+        }
+        else if (menu.Selected >= menu.First + shown) {
+            menu.First = menu.Selected - shown + 1;
+        }
+
+        var widest = Math.Min(candidates.Max(candidate => Width(candidate.Text, 0, candidate.Text.Length)), MenuWidest);
+        List<string> rows = [];
+
+        for (var i = menu.First; i < menu.First + shown; i++) {
+            var candidate = candidates[i];
+            var name = $"{(i == menu.Selected ? '›' : ' ')} {candidate.Text}{new string(' ', Math.Max(widest - Width(candidate.Text, 0, candidate.Text.Length), 0))}";
+            var entry = Fit($"{name}  {candidate.Note}".TrimEnd(), width);
+
+            rows.Add(i == menu.Selected ? Theme.Paint(entry, Role.Selected, colors)
+                : entry.Length > name.Length ? entry[..name.Length] + Theme.Paint(entry[name.Length..], Role.Faint, colors)
+                : entry);
+        }
+
+        if (shown < candidates.Count) {
+            rows.Add(Theme.Paint(Fit($"  {menu.First + 1}-{menu.First + shown} of {candidates.Count}", width), Role.Faint, colors));
+        }
+
+        return rows;
+    }
+
+    private static string Fit(string text, int width) {
+        if (Width(text, 0, text.Length) <= width) {
+            return text;
+        }
+
+        var end = 0;
+
+        while (Next(text, end) is var next && next < text.Length && Width(text, 0, next) <= width - 3) {
+            end = next;
+        }
+
+        return $"{text[..end]}...";
+    }
+
     private void MoveToEnd() {
         cursor = line.Length;
-        Render();
+        Render(final: true);
     }
 
     private string? Cancel(out bool interrupted) {
+        menu = null;
         MoveToEnd();
         terminal.Write("^C");
         interrupted = true;
@@ -266,39 +370,57 @@ public class LineEditor(ITerminal terminal, Func<string, int, Completion> comple
         }
 
         if (candidates is [var only]) {
-            Replace(start, only.Finished && (cursor == line.Length || line[cursor] > ' ') ? $"{only.Text} " : only.Text);
+            Replace(start, Insertion(only));
         }
         else if (common.Length > cursor - start) {
             Replace(start, common);
         }
         else {
-            List(candidates);
+            menu = new(start, line[start..cursor], candidates);
         }
     }
 
-    private void List(IReadOnlyList<Candidate> candidates) {
-        var limit = Math.Max(terminal.Height - 3, 5);
-        var shown = candidates.Count > limit ? limit - 1 : candidates.Count;
-        var widest = candidates.Take(shown).Max(candidate => candidate.Text.Length);
-        var total = Width(line, 0, line.Length);
-        var output = new StringBuilder(total > 0 && total % terminal.Width == 0 ? "" : "\r\n");
+    private bool Choose(ConsoleKeyInfo key) {
+        var open = menu!;
+        var count = open.Candidates.Count;
 
-        foreach (var candidate in candidates.Take(shown)) {
-            output.Append($"{candidate.Text.PadRight(widest)}  {candidate.Note}".TrimEnd()).Append("\r\n");
+        switch (key) {
+            case { Key: ConsoleKey.Tab, Modifiers: ConsoleModifiers.Shift } or { Key: ConsoleKey.UpArrow } when !terminal.KeyAvailable:
+                Select(open.Selected < 0 ? count - 1 : (open.Selected + count - 1) % count);
+                return true;
+
+            case { Key: ConsoleKey.Tab } or { KeyChar: '\t' } when !terminal.KeyAvailable && count == 1:
+                Replace(open.Start, Insertion(open.Candidates[0]));
+                menu = null;
+                return true;
+
+            case { Key: ConsoleKey.Tab } or { KeyChar: '\t' } or { Key: ConsoleKey.DownArrow } when !terminal.KeyAvailable:
+                Select((open.Selected + 1) % count);
+                return true;
+
+            case { Key: ConsoleKey.Enter } or { KeyChar: '\r' or '\n' } when open.Selected >= 0:
+                Replace(open.Start, Insertion(open.Candidates[open.Selected]));
+                menu = null;
+                return true;
+
+            case { Key: ConsoleKey.Escape }:
+                Replace(open.Start, open.Typed);
+                menu = null;
+                return true;
+
+            default:
+                menu = null;
+                return false;
         }
 
-        if (shown < candidates.Count) {
-            output.Append($"...and {candidates.Count - shown} more\r\n");
+        void Select(int index) {
+            open.Selected = index;
+            Replace(open.Start, open.Candidates[index].Text);
         }
-
-        var position = cursor;
-
-        MoveToEnd();
-        terminal.Write(output.ToString());
-
-        row = 0;
-        cursor = position;
     }
+
+    private string Insertion(Candidate candidate) =>
+        candidate.Finished && (cursor == line.Length || line[cursor] > ' ') ? $"{candidate.Text} " : candidate.Text;
 
     private void Replace(int start, string text) {
         line = line[..start] + text + line[cursor..];

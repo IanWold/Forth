@@ -6,6 +6,7 @@ public interface ITerminal {
     int Width { get; }
     int Height { get; }
     bool KeyAvailable { get; }
+    bool Colors { get; }
     ConsoleKeyInfo ReadKey();
     void Write(string text);
     void Begin() { }
@@ -18,6 +19,7 @@ public partial class ConsoleTerminal : ITerminal {
     public int Width => Console.WindowWidth is > 0 and var width ? width : 80;
     public int Height => Console.WindowHeight is > 0 and var height ? height : 24;
     public bool KeyAvailable => Console.KeyAvailable;
+    public bool Colors => Theme.Enabled;
 
     public static ConsoleTerminal? TryCreate() =>
         !Console.IsInputRedirected && !Console.IsOutputRedirected && EnableEscapes() ? new() : null;
@@ -36,12 +38,12 @@ public partial class ConsoleTerminal : ITerminal {
     public void End() =>
         Console.TreatControlCAsInput = false;
 
-    public static bool EnableEscapes() {
+    public static bool EnableEscapes(bool errors = false) {
         if (!OperatingSystem.IsWindows()) {
             return true;
         }
 
-        var output = GetStdHandle(-11);
+        var output = GetStdHandle(errors ? -12 : -11);
         return GetConsoleMode(output, out var mode) != 0 && SetConsoleMode(output, mode | 4) != 0;
     }
 

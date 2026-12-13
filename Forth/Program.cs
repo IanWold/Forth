@@ -50,7 +50,7 @@ switch (args) {
 }
 
 var terminal = args.Length == 0 ? ConsoleTerminal.TryCreate() : null;
-var interpreter = new Interpreter(output, input, ["ians-forth", .. args], terminal, message => ReportError(output, message));
+var interpreter = new Interpreter(output, input, ["ians-forth", .. args], terminal, message => ReportError(output, message, margin: output.Margin));
 var status = args.Length > 0 ? Exit(RunArguments(interpreter), output) : RunRepl(interpreter, output, terminal);
 
 interpreter.FlushFiles();
@@ -194,10 +194,7 @@ static int Watch(string[] arguments, Output output, Input input) {
 
 static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) {
     Console.CancelKeyPress += (_, press) => press.Cancel = interpreter.Interrupt();
-
-    if (terminal is not null) {
-        output.WriteLine("Ian's Forth. Try HELP DUP, or type BYE to leave.");
-    }
+    terminal?.Write("\e[H\e[2J\e[3J");
 
     while (interpreter.ReadLine() is string line) {
         if (!interpreter.IsDefining && line.Trim().Equals("exit", StringComparison.OrdinalIgnoreCase)) {
@@ -209,15 +206,21 @@ static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) 
         output.RestoreTerminal();
 
         switch (result) {
-            case Ok:
-                output.Write($" {interpreter.Status}");
+            case Ok when terminal is null:
+                var said = interpreter.Status;
+                var end = said.IndexOf(' ') is >= 0 and var space ? space : said.Length;
+                output.Write($" {Theme.Paint(said[..end], Role.Faint, output.IsStyled)}{said[end..]}");
                 break;
-            case Error { Code: Errors.Quit or Errors.Abort }:
+            case Ok or Error { Code: Errors.Quit or Errors.Abort }:
                 break;
             case Error(_, var message):
-                ReportError(output, message, terminal is not null && interpreter.Failure is { } failure
-                    ? LineEditor.Point(failure.Line, failure.Start, terminal.Width, repeat: !output.IsMarked)
-                    : []);
+                ReportError(
+                    output,
+                    message,
+                    terminal is not null && interpreter.Failure is { } failure ? LineEditor.Point(failure.Line, failure.Start, terminal.Width - Interpreter.Margin.Length, repeat: !output.IsMarked) : [],
+                    terminal is not null ? interpreter.Suggest(result) : null,
+                    terminal is not null ? Interpreter.Margin : ""
+                );
                 break;
             case Bye { Status: var status }:
                 output.EndLine();
@@ -227,27 +230,33 @@ static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) 
 
         output.EndLine();
         interpreter.ReportWarnings();
+        output.Indent("");
+
+        if (terminal is not null && interpreter.StackLine(output.IsStyled) is { Length: > 0 } stack) {
+            output.WriteLine(stack);
+        }
     }
 
     output.EndLine();
     return 0;
 }
 
-static void ReportError(Output output, string message, params string[] pointer) {
+static void ReportError(Output output, string message, string[]? pointer = null, string? suggestion = null, string margin = "") {
     output.EndLine();
     output.Flush();
 
-    var previousColor = Console.ForegroundColor;
+    var colors = Theme.OnErrors;
+    pointer ??= [];
 
     foreach (var line in pointer.SkipLast(1)) {
-        Console.Error.WriteLine(line);
+        Console.Error.WriteLine($"{margin}{Theme.Paint(line, Role.Faint, colors)}");
     }
-
-    Console.ForegroundColor = ConsoleColor.Red;
 
     foreach (var line in pointer.TakeLast(1).Append(message)) {
-        Console.Error.WriteLine(line);
+        Console.Error.WriteLine($"{margin}{Theme.Paint(line, Role.Error, colors)}");
     }
 
-    Console.ForegroundColor = previousColor;
+    if (suggestion is not null) {
+        Console.Error.WriteLine($"{margin}{suggestion}");
+    }
 }
