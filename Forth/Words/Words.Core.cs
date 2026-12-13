@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Numerics;
 using System.Text;
 
 namespace Forth;
@@ -336,7 +338,7 @@ public static partial class Words {
 
                 1 2 3 CLEAR .S  \ <0>
 
-            Floating-point numbers have their own stack, which CLEAR leaves alone.
+            Floating-point numbers and big integers have their own stacks, which CLEAR leaves alone.
 
             CLEAR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -488,7 +490,7 @@ public static partial class Words {
                 10 20 30 .S  \ <3> 10 20 30
 
             Use it to see what a word has done to the stack, especially when something goes wrong.
-            Floating-point numbers have their own stack, which .S doesn't show.
+            Floating-point numbers and big integers have their own stacks, which .S doesn't show.
 
             See also: ., DEPTH, CLEAR
             """
@@ -1025,6 +1027,54 @@ public static partial class Words {
             """
         ] =
             Take((state, value) => PrintNumber(state, value, unsigned: true)),
+
+        ["DEC.", """
+            ( n -- )
+
+            Prints a number in decimal, followed by a space, whatever the number base is.
+
+                HEX FF DEC. DECIMAL  \ 255
+
+            DEC. isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: HEX., BIN., ., DECIMAL
+            """
+        ] =
+            Take((state, value) => state.Output.Write($"{Number.Format(value, 10)} ")),
+
+        ["HEX.", """
+            ( u -- )
+
+            Prints an unsigned number in hexadecimal with a $ in front, followed by a space, whatever the number base is.
+
+                255 HEX.  \ $FF
+                -1 HEX.  \ $FFFFFFFFFFFFFFFF
+
+            With the $ in front, you can type the number back in as it is.
+
+            HEX. isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: DEC., BIN., U., HEX
+            """
+        ] =
+            Take((state, value) => state.Output.Write($"${Number.Format((ulong)value, negative: false, 16, stackalloc char[Number.MaxLength])} ")),
+
+        ["BIN.", """
+            ( u -- )
+
+            Prints an unsigned number in binary with a % in front, followed by a space, whatever the number base is.
+
+                5 BIN.  \ %101
+                $F0 BIN.  \ %11110000
+
+            With the % in front, you can type the number back in as it is.
+
+            BIN. isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: HEX., DEC., U.
+            """
+        ] =
+            Take((state, value) => state.Output.Write($"%{Number.Format((ulong)value, negative: false, 2, stackalloc char[Number.MaxLength])} ")),
 
         [".R", """
             ( n1 n2 -- )
@@ -1842,6 +1892,128 @@ public static partial class Words {
         ] =
             Shift((a, n) => (long)((ulong)a >> n)),
 
+        ["ARSHIFT", """
+            ( n1 u -- n2 )
+
+            Moves the bits of a number u places to the right, filling in with copies of its sign bit, so a negative number stays negative.
+            Each place halves the number, rounding down.
+
+                -16 2 ARSHIFT .  \ -4
+                16 2 ARSHIFT .  \ 4
+
+            RSHIFT fills in with zeros instead, which makes a negative number very large.
+            It throws exception -24 if u isn't from 0 to 63.
+
+            ARSHIFT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: RSHIFT, 2/, LSHIFT
+            """
+        ] =
+            Shift((a, n) => a >> n),
+
+        ["ROL", """
+            ( x1 u -- x2 )
+
+            Moves the bits of a number u places to the left, and puts the bits that fall off the top back in at the bottom.
+
+                1 4 ROL .  \ 16
+                $8000000000000001 1 ROL .  \ 3
+
+            It throws exception -24 if u isn't from 0 to 63.
+
+            ROL isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: ROR, LSHIFT
+            """
+        ] =
+            Shift((a, n) => (long)BitOperations.RotateLeft((ulong)a, n)),
+
+        ["ROR", """
+            ( x1 u -- x2 )
+
+            Moves the bits of a number u places to the right, and puts the bits that fall off the bottom back in at the top.
+
+                16 4 ROR .  \ 1
+                1 1 ROR HEX.  \ $8000000000000000
+
+            It throws exception -24 if u isn't from 0 to 63.
+
+            ROR isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: ROL, RSHIFT
+            """
+        ] =
+            Shift((a, n) => (long)BitOperations.RotateRight((ulong)a, n)),
+
+        ["POPCOUNT", """
+            ( x -- n )
+
+            Counts the bits of a number that are 1.
+
+                7 POPCOUNT .  \ 3
+                -1 POPCOUNT .  \ 64
+
+            POPCOUNT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CLZ, CTZ, AND
+            """
+        ] =
+            Operator(a => BitOperations.PopCount((ulong)a)),
+
+        ["CLZ", """
+            ( x -- n )
+
+            Counts the bits that are 0 at the top of a number, above its highest bit that's 1.
+
+                1 CLZ .  \ 63
+                -1 CLZ .  \ 0
+
+            It leaves 64 for 0, which has no bits that are 1.
+            64 minus CLZ is how many bits it takes to write a number that isn't negative:
+
+                255 CLZ 64 SWAP - .  \ 8
+
+            CLZ isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CTZ, POPCOUNT
+            """
+        ] =
+            Operator(a => BitOperations.LeadingZeroCount((ulong)a)),
+
+        ["CTZ", """
+            ( x -- n )
+
+            Counts the bits that are 0 at the bottom of a number, below its lowest bit that's 1.
+
+                8 CTZ .  \ 3
+                12 CTZ .  \ 2
+
+            It leaves 64 for 0, which has no bits that are 1.
+            For any other number, it's how many times the number can be halved before it's odd.
+
+            CTZ isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CLZ, POPCOUNT
+            """
+        ] =
+            Operator(a => BitOperations.TrailingZeroCount((ulong)a)),
+
+        ["BYTE-SWAP", """
+            ( x1 -- x2 )
+
+            Reverses the order of the 8 bytes in a number, so that its lowest byte becomes its highest.
+
+                $0102030405060708 BYTE-SWAP HEX.  \ $807060504030201
+
+            It's for numbers from files and other computers that keep their bytes in the opposite order.
+
+            BYTE-SWAP isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: ROL, ROR, RSHIFT
+            """
+        ] =
+            Operator(a => BinaryPrimitives.ReverseEndianness(a)),
+
         // Utilities
         ["CLAMP", """
             ( n1 n2 n3 -- n4 )
@@ -2461,7 +2633,10 @@ public static partial class Words {
 
     private static Result StringLiteral(State state, ReadOnlySpan<char> text) {
         if (!state.IsCompiling) {
-            var address = state.Transient(text, out var count);
+            if (state.Transient(text, out var address, out var count) is Error error) {
+                return error;
+            }
+
             state.Stack.Push(address, count);
             return Result.Ok;
         }

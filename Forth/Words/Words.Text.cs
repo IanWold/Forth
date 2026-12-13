@@ -27,7 +27,9 @@ public static partial class Words {
                     return Errors.Radix();
                 }
 
-                var address = state.Transient(Number.Format(value, radix), out var length);
+                if (state.Transient(Number.Format(value, radix), out var address, out var length) is Error error) {
+                    return error;
+                }
 
                 state.Stack.Push(address, length);
 
@@ -170,7 +172,9 @@ public static partial class Words {
             """
         ] =
             Text((state, text) => {
-                var address = state.Transient(text.ToUpperInvariant(), out var length);
+                if (state.Transient(text.ToUpperInvariant(), out var address, out var length) is Error error) {
+                    return error;
+                }
 
                 state.Stack.Push(address, length);
 
@@ -194,7 +198,9 @@ public static partial class Words {
             """
         ] =
             Text((state, text) => {
-                var address = state.Transient(text.ToLowerInvariant(), out var length);
+                if (state.Transient(text.ToLowerInvariant(), out var address, out var length) is Error error) {
+                    return error;
+                }
 
                 state.Stack.Push(address, length);
 
@@ -393,7 +399,9 @@ public static partial class Words {
                     }
                 }
 
-                var result = state.Transient(text.ToString(), out var resultLength);
+                if (state.Transient(text.ToString(), out var result, out var resultLength) is Error error) {
+                    return error;
+                }
 
                 stateStack.Push(result, resultLength);
 
@@ -574,7 +582,9 @@ public static partial class Words {
         ] =
             Take((state, number) => {
                 var text = number is >= 0 and <= int.MaxValue && state.LastMatch is { } match ? match.Groups[(int)number].Value : "";
-                var address = state.Transient(text, out var length);
+                if (state.Transient(text, out var address, out var length) is Error error) {
+                    return error;
+                }
 
                 state.Stack.Push(address, length);
 
@@ -766,7 +776,9 @@ public static partial class Words {
                     return new Error(Errors.InvalidPattern, exception.Message);
                 }
 
-                var address = state.Transient(replaced, out var length);
+                if (state.Transient(replaced, out var address, out var length) is Error error) {
+                    return error;
+                }
 
                 stateStack.Push(address, length);
 

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 using System.Text.RegularExpressions;
 
 namespace Forth;
@@ -23,6 +24,7 @@ public class Job(long address, string name) {
     public Stack<long> Stack { get; set; } = new();
     public Stack<long> ReturnStack { get; set; } = new();
     public Stack<double> Floats { get; set; } = new();
+    public Stack<BigInteger> Bigs { get; set; } = new();
     public LoopStack Loops { get; set; } = new();
     public long[] Locals { get; set; } = new long[64];
     public int LocalBase { get; set; }
@@ -35,6 +37,7 @@ public class Job(long address, string name) {
         Stack = new();
         ReturnStack = new();
         Floats = new();
+        Bigs = new();
         Loops = new();
         Locals = new long[64];
         LocalBase = LocalTop = Depth = 0;

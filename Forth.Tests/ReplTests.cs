@@ -23,6 +23,24 @@ public class ReplTests {
     }
 
     [Fact]
+    public void StatusShowsTheBigIntegerStack() {
+        Assert.Equal("ok B: <1> 5", Run(Start(), "BIG 5").Status);
+        Assert.Equal("ok <1> 7 F: <1> 1.5 B: <2> 1 -2", Run(Start(), "7 1.5E BIG 1 BIG -2").Status);
+        Assert.Equal("ok hex B: <1> FF", Run(Start(), "BIG 255 HEX").Status);
+        Assert.Equal("ok B: <1> 1267650600...(31 digits)", Run(Start(), "BIG 2 100 B**").Status);
+        Assert.Equal("ok B: <1> -253530120...(31 digits)", Run(Start(), "BIG -2 101 B**").Status);
+        Assert.Equal("ok B: <1> (2000001 bits)", Run(Start(), "BIG 2 2000000 B**").Status);
+    }
+
+    [Fact]
+    public void AnErrorEmptiesTheBigIntegerStack() {
+        var interpreter = Run(Start(), "BIG 5");
+
+        Assert.IsType<Error>(interpreter.Interpret("NONSENSE").Value);
+        Assert.Equal("ok", interpreter.Status);
+    }
+
+    [Fact]
     public void StatusShortensADeepStack() {
         var status = Run(Start(), string.Join(' ', Enumerable.Range(1, 100))).Status;
 

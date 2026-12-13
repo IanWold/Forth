@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
@@ -60,6 +61,10 @@ public partial class Interpreter {
                 stacks.Add(Items($"F: <{state.Floats.Count}>", state.Floats.Select(value => Number.FormatFixed(value, state.Precision))));
             }
 
+            if (state.Bigs.Count > 0) {
+                stacks.Add(Items($"B: <{state.Bigs.Count}>", state.Bigs.Select(value => Big(value, radix > 0 ? radix : 10))));
+            }
+
             parts.AddRange(stacks);
 
             List<string> open = [];
@@ -93,6 +98,16 @@ public partial class Interpreter {
             }
 
             return string.Join(' ', parts);
+
+            static string Big(BigInteger value, int radix) {
+                if (value.GetBitLength() > 1 << 20) {
+                    return $"({value.GetBitLength()} bits)";
+                }
+
+                var number = Number.Format(value, radix);
+
+                return number.Length <= 20 ? number : $"{number[..10]}...({number.TrimStart('-').Length} digits)";
+            }
 
             static string Items(string label, IEnumerable<string> values) {
                 List<string> shown = [];
