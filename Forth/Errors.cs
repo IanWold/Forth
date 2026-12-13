@@ -51,6 +51,7 @@ public static class Errors {
     public const long MakeDirFailed = -266;
     public const long DeleteDirFailed = -267;
     public const long InvalidPattern = -268;
+    public const long InvalidHandle = -269;
 
     private static readonly string[] Standard = [
         "Aborted.",
@@ -148,6 +149,7 @@ public static class Errors {
         "MAKE-DIR failed.",
         "DELETE-DIR failed.",
         "Invalid pattern.",
+        "Invalid handle.",
     ];
 
     public static Error Thrown(long code) =>

@@ -104,7 +104,8 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -256 THROW                          \ Error: THROW: Invalid execution token.
 -263 THROW                          \ Error: THROW: OPEN-DIR failed.
 -268 THROW                          \ Error: THROW: Invalid pattern.
--269 THROW                          \ Error: THROW: Uncaught exception -269.
+-269 THROW                          \ Error: THROW: Invalid handle.
+-270 THROW                          \ Error: THROW: Uncaught exception -270.
 QUOTED                              \ Error: QUOTED: EXECUTE: /: Division by zero.
 ENDLESS                             \ Error: ... ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: Return stack overflow.
 
