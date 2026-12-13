@@ -20,6 +20,7 @@ public partial class Interpreter {
     private readonly LineEditor? editor;
     private readonly Action<string> report;
     private bool idling;
+    private bool prompted;
 
     public Interpreter(Output output, Input input, IEnumerable<string>? arguments = null, ITerminal? terminal = null, Action<string>? report = null, TextWriter? errors = null, Bundle? bundle = null) {
         this.output = output;
@@ -688,7 +689,9 @@ public partial class Interpreter {
         }
 
         output.Flush();
+        editor.Header = prompted ? StackLine(terminal is { Colors: true }) : "";
         editor.Prompt = state.IsDefining ? (Continuation, Role.Faint) : (Prompt, Role.Prompt);
+        prompted = true;
 
         var line = editor.ReadLine(out interrupted);
 

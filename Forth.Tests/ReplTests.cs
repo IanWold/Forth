@@ -324,14 +324,12 @@ public class ReplTests {
 
     [Fact]
     public void ReadsThroughTheEditor() {
-        var screen = new Screen();
+        var screen = new Screen { Colors = false };
         var output = new Output(screen.Writer);
         var interpreter = new Interpreter(output, new Input(TextReader.Null), terminal: screen);
 
         screen.Type("1 2\r");
         Run(interpreter, interpreter.ReadLine()!);
-        output.Indent("");
-        output.WriteLine(interpreter.StackLine(colors: false));
 
         screen.Type("\t3\r");
         Assert.Equal("3", interpreter.ReadLine());
@@ -341,6 +339,20 @@ public class ReplTests {
         Assert.False(output.IsMarked);
 
         Assert.Equal(["||> 1 2", "<2> 1 2", "||> 3", "    3"], screen.Lines);
+    }
+
+    [Fact]
+    public void ShowsTheStackBeforeEachPromptButTheFirst() {
+        var screen = new Screen { Colors = false };
+        var interpreter = new Interpreter(new Output(screen.Writer), new Input(TextReader.Null), terminal: screen);
+
+        screen.Type("5\r: F\r;\r\r");
+
+        for (var i = 0; i < 4; i++) {
+            Run(interpreter, interpreter.ReadLine()!);
+        }
+
+        Assert.Equal(["||> 5", "<1> 5", "||> : F", "... ;", "<1> 5", "||>", ""], screen.Lines);
     }
 
     [Fact]
@@ -393,6 +405,20 @@ public class ReplTests {
 
         Assert.Equal("1 2", interpreter.ReadLine());
         Assert.Equal(["    Done", "||> 1 2", ""], screen.Lines);
+    }
+
+    [Fact]
+    public void TasksPrintAboveTheStack() {
+        var screen = new Screen { Colors = false };
+        var interpreter = new Interpreter(new Output(screen.Writer), new Input(TextReader.Null), terminal: screen);
+
+        screen.Type("5\r");
+        Run(interpreter, interpreter.ReadLine()!);
+        Run(interpreter, "TASK LATER  LATER CONSTRUCT  :NONAME 30 MS .\" Done\" ; LATER START-TASK");
+        screen.Type("\r");
+
+        Assert.Equal("", interpreter.ReadLine());
+        Assert.Equal(["||> 5", "    Done", "<1> 5", "||>", ""], screen.Lines);
     }
 
     [Fact]

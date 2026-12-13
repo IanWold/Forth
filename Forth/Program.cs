@@ -230,11 +230,6 @@ static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) 
 
         output.EndLine();
         interpreter.ReportWarnings();
-        output.Indent("");
-
-        if (terminal is not null && interpreter.StackLine(output.IsStyled) is { Length: > 0 } stack) {
-            output.WriteLine(stack);
-        }
     }
 
     output.EndLine();

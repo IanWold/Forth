@@ -229,7 +229,7 @@ public class TerminalTests {
             await session.StandardInput.WriteAsync("RED FG CURSOR-HIDE .\" hi\"\nBYE\n");
             await session.StandardInput.FlushAsync(cancellation);
 
-            Assert.Matches($@"    \e\[31m\e\[\?25lhi\e\[0m\e\[\?25h\r?\n{Regex.Escape(Theme.Paint("<0>", Role.Faint))}\r?\n\r\e\[J{Regex.Escape(Theme.Paint("||> ", Role.Prompt))}", await session.StandardOutput.ReadToEndAsync(cancellation));
+            Assert.Matches($@"    \e\[31m\e\[\?25lhi\e\[0m\e\[\?25h\r?\n\r{Regex.Escape(Theme.Paint("<0>", Role.Faint))}\r*\n\r\e\[J{Regex.Escape(Theme.Paint("||> ", Role.Prompt))}", await session.StandardOutput.ReadToEndAsync(cancellation));
         }
         finally {
             session.Kill(entireProcessTree: true);
@@ -247,7 +247,7 @@ public class TerminalTests {
             await session.StandardInput.WriteAsync("1 : SQUARE ( n -- n*n )  DUP DUP * ;\nBYE\n");
             await session.StandardInput.FlushAsync(cancellation);
 
-            Assert.Matches($@"\r?\n    {Regex.Escape(Theme.Paint("Warning:", Role.Warning))} SQUARE says \( n -- n\*n \) but leaves 2 items\.\r?\n{Regex.Escape(Theme.Paint("<1>", Role.Faint))} \e\[97;100m 1 \e\[0m", await session.StandardOutput.ReadToEndAsync(cancellation));
+            Assert.Matches($@"\r?\n    {Regex.Escape(Theme.Paint("Warning:", Role.Warning))} SQUARE says \( n -- n\*n \) but leaves 2 items\.\r?\n\r{Regex.Escape(Theme.Paint("<1>", Role.Faint))} \e\[97;100m 1 \e\[0m", await session.StandardOutput.ReadToEndAsync(cancellation));
         }
         finally {
             session.Kill(entireProcessTree: true);

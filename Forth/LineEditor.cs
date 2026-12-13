@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Forth;
 
@@ -11,7 +12,7 @@ public record Background(string Printed, bool Busy, bool Interrupted);
 
 public record Annotation(IReadOnlyList<Mark> Marks, string Hint);
 
-public class LineEditor(ITerminal terminal, Func<string, int, Completion> complete, Func<Background>? idle = null, Func<string, int, Annotation>? annotate = null) {
+public partial class LineEditor(ITerminal terminal, Func<string, int, Completion> complete, Func<Background>? idle = null, Func<string, int, Annotation>? annotate = null) {
     private class Menu(int start, string typed, IReadOnlyList<Candidate> candidates) {
         public int Start { get; } = start;
         public string Typed { get; } = typed;
@@ -31,6 +32,8 @@ public class LineEditor(ITerminal terminal, Func<string, int, Completion> comple
 
     public (string Text, Role Role) Prompt { get; set; } = ("", Role.Plain);
 
+    public string Header { get; set; } = "";
+
     public string? ReadLine(out bool interrupted) {
         line = "";
         cursor = 0;
@@ -44,6 +47,7 @@ public class LineEditor(ITerminal terminal, Func<string, int, Completion> comple
         terminal.Begin();
 
         try {
+            terminal.Write(Top());
             Render();
 
             while (true) {
@@ -333,9 +337,10 @@ public class LineEditor(ITerminal terminal, Func<string, int, Completion> comple
 
     private void Interject(string text) {
         var output = new StringBuilder("\r");
+        var up = row + HeaderRows();
 
-        if (row > 0) {
-            output.Append($"\e[{row}A");
+        if (up > 0) {
+            output.Append($"\e[{up}A");
         }
 
         output.Append("\e[J").Append(text.ReplaceLineEndings("\r\n"));
@@ -344,6 +349,7 @@ public class LineEditor(ITerminal terminal, Func<string, int, Completion> comple
             output.Append("\r\n");
         }
 
+        output.Append(Top());
         row = 0;
         
         terminal.Write(output.ToString());
@@ -485,4 +491,20 @@ public class LineEditor(ITerminal terminal, Func<string, int, Completion> comple
             or >= 0x1F300 and <= 0x1F64F
             or >= 0x1F900 and <= 0x1F9FF
             or >= 0x20000 and <= 0x3FFFD;
+
+    private string Top() =>
+        Header.Length > 0 ? $"\r{Header}\r\n" : "";
+
+    private int HeaderRows() {
+        if (Header.Length == 0) {
+            return 0;
+        }
+
+        var plain = StyleCodes().Replace(Header, "");
+
+        return Math.Max(1, (Width(plain, 0, plain.Length) + terminal.Width - 1) / terminal.Width);
+    }
+
+    [GeneratedRegex(@"\e\[[\d;]*m")]
+    private static partial Regex StyleCodes();
 }

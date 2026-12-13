@@ -451,13 +451,14 @@ At the prompt, tasks take their turns while Ian's Forth waits for you to type. O
 
 ```
 ||> ' TICKS TICKER START-TASK
-<0>
     Tick 1
     Tick 2
+<0>
 ||> 2 3 + .
     5
-<0>
     Tick 3
+<0>
+||>
 ```
 
 A task that never waits never lets the others have a turn, so put `PAUSE` in any long loop. If a task gets stuck anyway, press Ctrl+C at the prompt to stop it.
