@@ -108,7 +108,8 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -270 THROW                          \ Error: THROW: Invalid JSON.
 -271 THROW                          \ Error: THROW: Invalid JSON path.
 -272 THROW                          \ Error: THROW: JSON value not found.
--273 THROW                          \ Error: THROW: Uncaught exception -273.
+-273 THROW                          \ Error: THROW: Invalid encoding.
+-274 THROW                          \ Error: THROW: Uncaught exception -274.
 QUOTED                              \ Error: QUOTED: EXECUTE: /: Division by zero.
 ENDLESS                             \ Error: ... ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: Return stack overflow.
 
@@ -116,6 +117,10 @@ ALSO JSON
 S\" [1,\n 2" S>JSON                 \ Error: S>JSON: Invalid JSON at line 2, column 3: expected , or ] after the item.
 S\" {\"a\":[]}" S>JSON S" a[0]" JSON@ \ Error: JSON@: Requires a[0] to exist, but a has 0 items.
 PREVIOUS
+
+S" 4g" HEX>                          \ Error: HEX>: Requires hexadecimal digits, not g at index 1.
+S" Zm9vY" BASE64>                     \ Error: BASE64>: Requires base64 whose last character makes a whole byte.
+S" 日" SHA256                        \ Error: SHA256: Requires bytes from 0 to 255, not 26085 at index 0, so use >UTF8 first for text.
 
 S" 1 0 /" EVALUATE                  \ Error: EVALUATE: /: Division by zero.
 INCLUDE missing.fth                 \ Error: INCLUDE: File not found: missing.fth

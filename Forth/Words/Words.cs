@@ -49,6 +49,7 @@ public static partial class Words {
         CollectionWords(),
         BigWords(),
         JsonWords(),
+        FormatWords(),
     ];
 
     public static bool TryGetBuiltIn(string name, [MaybeNullWhen(false)] out Word word, out string list) {
