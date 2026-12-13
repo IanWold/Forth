@@ -111,6 +111,18 @@ public class Memory(int reserved) {
         return true;
     }
 
+    public bool TryGetSize(long address, out long size) {
+        size = 0;
+
+        if ((address & OffsetMask) != 0 || !TryGetSegment(address, out var segment)) {
+            return false;
+        }
+
+        size = segment.Length;
+        
+        return true;
+    }
+
     public long Store(long address, ReadOnlySpan<char> text) {
         var length = 0;
         foreach (var rune in text.EnumerateRunes()) {
