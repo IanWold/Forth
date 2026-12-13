@@ -178,7 +178,7 @@ public static partial class Words {
                 var second = state.Stack.Pop();
                 var first = state.Stack.Pop();
 
-                state.Define(name, new Word(Literal(first, second)) { Source = $"{first} {second} 2CONSTANT {name}" });
+                state.Define(name, new Word(Literal(first, second)) { Source = $"{first} {second} 2CONSTANT {name}", Effect = Effect.PushPair });
 
                 return Result.Ok;
             }),
@@ -252,7 +252,7 @@ public static partial class Words {
 
                 var second = state.Stack.Pop();
 
-                state.Compile(Literal(state.Stack.Pop(), second));
+                state.Compile(Literal(state.Stack.Pop(), second), Effect.PushPair);
 
                 return Result.Ok;
             }),

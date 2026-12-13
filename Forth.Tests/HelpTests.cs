@@ -48,6 +48,8 @@ public partial class HelpTests : IDisposable {
                 Assert.Fail($"{example.Value.Trim()}: {error.Message}");
             }
 
+            interpreter.ReportWarnings();
+
             Assert.Equal(
                 example.Groups["output"].Captures.Select(capture => capture.Value.Trim()),
                 printed.ToString().Trim().Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)

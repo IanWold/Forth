@@ -644,7 +644,8 @@ public static partial class Words {
                         s.Stack.Push(s.Memory[address]);
                         return Result.Ok;
                     }) {
-                        Source = $"BEGIN-STRUCTURE {name}"
+                        Source = $"BEGIN-STRUCTURE {name}",
+                        Effect = Effect.Push
                     }
                 );
 
@@ -830,7 +831,8 @@ public static partial class Words {
                 s.Stack.Push(s.Stack.Pop() + offset);
                 return Result.Ok;
             }) {
-                Source = $"{offset} {size} +FIELD {name}"
+                Source = $"{offset} {size} +FIELD {name}",
+                Effect = new(1, 1)
             }
         );
 

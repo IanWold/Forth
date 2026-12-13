@@ -238,10 +238,17 @@ public static partial class Words {
                 }
 
                 state.UserUsed += (int)size;
-                state.Define(name, new Word(s => {
-                    s.Stack.Push(s.User + offset);
-                    return Result.Ok;
-                }) { Source = $"{size} +USER {name}" });
+                state.Define(
+                    name,
+                    new Word(s => {
+                        s.Stack.Push(s.User + offset);
+                        return Result.Ok;
+                    })
+                    {
+                        Source = $"{size} +USER {name}",
+                        Effect = Effect.Push
+                    }
+                );
 
                 return Result.Ok;
             }),

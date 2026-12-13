@@ -22,6 +22,7 @@ S" nettest.fth" INCLUDED
 S" termtest.fth" INCLUDED
 S" picturetest.fth" INCLUDED
 S" devtest.fth" INCLUDED
+S" checktest.fth" INCLUDED
 S" blocktest.fth" INCLUDED
 S" errortest.fth" INCLUDED
 S" limittest.fth" INCLUDED

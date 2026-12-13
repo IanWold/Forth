@@ -44,10 +44,14 @@ public static partial class Words {
                     return Errors.Argument($"Unable to read {token} as a number.");
                 }
 
-                return Perform(state, bigState => {
-                    bigState.Bigs.Push(value);
-                    return Result.Ok;
-                });
+                return Perform(
+                    state,
+                    bigState => {
+                        bigState.Bigs.Push(value);
+                        return Result.Ok;
+                    },
+                    Effect.None
+                );
             }),
 
         [">BIG", """
