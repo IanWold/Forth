@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 
 namespace Forth;
@@ -304,7 +306,7 @@ public static partial class Words {
 
             Built-in words don't have a definition to show, so use HELP to find out about them.
 
-            See also: HELP, WORDS
+            See also: HELP, WORDS, LOCATE
             """
         ] =
             new(state => Find(state, word => {
@@ -312,6 +314,339 @@ public static partial class Words {
                 state.Output.WriteLine(word.Source ?? $"{word.Name} is built in.");
                 return Result.Ok;
             })),
+
+        ["LOCATE", """
+            ( "name" -- )
+
+            Shows where a word was defined, and its definition.
+
+                : SQUARE ( n -- n*n )  DUP * ;
+                LOCATE SQUARE
+                \ SQUARE wasn't loaded from a file.
+                \ : SQUARE ( n -- n*n )  DUP * ;
+
+            When the word was loaded from a file, the first line is the file and the line number instead, as in game.fth:12.
+            Then come the lines of the file that hold the definition, as they are now, which is where EDIT would take you.
+
+            Built-in words don't have a definition to show, so use HELP to find out about them.
+
+            LOCATE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: EDIT, WHERE, SEE, HELP
+            """
+        ] =
+            new(state => Find(state, word => {
+                var output = state.Output;
+                output.EndLine();
+
+                if (word.File is { } file) {
+                    var count = word.Source?.Count(c => c == '\n') + 1 ?? 1;
+                    string[] lines;
+
+                    try {
+                        lines = [.. File.ReadLines(file).Skip(word.Line - 1).Take(count)];
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+                        lines = [];
+                    }
+
+                    output.WriteLine($"{Shown(file)}:{word.Line}");
+
+                    foreach (var line in lines.Length == count ? lines : word.Source?.Split('\n') ?? []) {
+                        output.WriteLine(line);
+                    }
+                }
+                else if (TryGetBuiltIn(word.Name, out var builtIn, out _) && ReferenceEquals(builtIn, word)) {
+                    output.WriteLine($"{word.Name} is built in.");
+                }
+                else {
+                    output.WriteLine($"{word.Name} wasn't loaded from a file.");
+
+                    if (word.Source is { } source) {
+                        output.WriteLine(source);
+                    }
+                }
+
+                return Result.Ok;
+            })),
+
+        ["EDIT", """
+            ( "name" -- )
+
+            Opens the file that a word was loaded from in a text editor, at the line where the word is defined.
+
+            The editor is the one that the VISUAL environment variable names, or else the one that EDITOR names, or else vi.
+            On Windows, it's Notepad when neither is set.
+            For a word on line 12 of game.fth, it runs vi +12 game.fth, which vi, Vim, nano and Emacs all understand.
+            Visual Studio Code gets code -g game.fth:12 instead.
+
+            Changes that you make don't reach Ian's Forth until you load the file again with INCLUDE.
+            It throws exception -32 if the word wasn't loaded from a file, and -38 if the file isn't there anymore.
+
+            EDIT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: LOCATE, WHERE, INCLUDE
+            """
+        ] =
+            new(state => Find(state, word => {
+                static string Quote(string text) =>
+                    OperatingSystem.IsWindows() ? $"\"{text}\"" : $"'{text.Replace("'", "'\\''")}'";
+
+                if (word.File is not { } file) {
+                    return new Error(Errors.InvalidName, "Requires a word that was loaded from a file.");
+                }
+
+                if (!File.Exists(file)) {
+                    return new Error(Errors.MissingFile, $"File not found: {file}");
+                }
+
+                var editor = Environment.GetEnvironmentVariable("VISUAL") is { Length: > 0 } visual
+                    ? visual
+                    : Environment.GetEnvironmentVariable("EDITOR") is { Length: > 0 } chosen
+                        ? chosen
+                        : OperatingSystem.IsWindows()
+                            ? "notepad"
+                            : "vi";
+
+                return Command(state, Path.GetFileNameWithoutExtension(editor.Split(' ')[0]).ToLowerInvariant() switch {
+                    "code" or "code-insiders" or "codium" => $"{editor} -g {Quote($"{file}:{word.Line}")}",
+                    "notepad" => $"{editor} {Quote(file)}",
+                    _ => $"{editor} +{word.Line} {Quote(file)}",
+                });
+            })),
+
+        ["WHERE", """
+            ( "name" -- )
+
+            Shows each line of your definitions that uses a word.
+
+                : SQUARE ( n -- n*n )  DUP * ;
+                : CUBE ( n -- n*n*n )  DUP SQUARE * ;
+                : FOURTH ( n -- n*n*n*n )  SQUARE SQUARE ;
+                WHERE SQUARE
+                \ : CUBE ( n -- n*n*n )  DUP SQUARE * ;
+                \ : FOURTH ( n -- n*n*n*n )  SQUARE SQUARE ;
+
+            For a definition that was loaded from a file, the line starts with the file and the line number, as in game.fth:14.
+            It finds the places where a definition runs the word, including in quotations, and where ['], POSTPONE, TO, IS or ACTION-OF name it.
+            It doesn't look at what you typed outside of definitions.
+
+            WHERE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: LOCATE, EDIT, SEE
+            """
+        ] =
+            new(state => Find(state, target => {
+                var bodies = new HashSet<Body>(ReferenceEqualityComparer.Instance);
+                var uses = new Dictionary<Word, bool[]>(ReferenceEqualityComparer.Instance);
+
+                foreach (var word in state.Definitions()) {
+                    var body = word.Body!;
+                    if (!bodies.Add(body)) {
+                        continue;
+                    }
+
+                    var text = body.Owner.Source ?? "";
+
+                    for (var i = 0; i < body.Code.Length; i++) {
+                        if (ReferenceEquals(body.Code[i], target) || body.Code[i] is Reference reference && ReferenceEquals(reference.Target, target)) {
+                            if (!uses.TryGetValue(body.Owner, out var lines)) {
+                                uses[body.Owner] = lines = new bool[text.Count('\n') + 1];
+                            }
+
+                            lines[text.AsSpan(0, Math.Clamp(body.Positions[i], 0, text.Length)).Count('\n')] = true;
+                        }
+                    }
+                }
+
+                state.Output.EndLine();
+
+                if (uses.Count == 0) {
+                    state.Output.WriteLine($"No definition uses {target.Name}.");
+                }
+
+                var placed = Comparer<Word>.Create((a, b) =>
+                    a.File is null || b.File is null ? (a.File is null).CompareTo(b.File is null)
+                    : string.CompareOrdinal(a.File, b.File) is not 0 and var order ? order
+                    : a.Line.CompareTo(b.Line));
+
+                foreach (var owner in uses.Keys.Order(placed)) {
+                    var lines = (owner.Source ?? "").Split('\n');
+
+                    for (var line = 0; line < lines.Length; line++) {
+                        if (uses[owner][line]) {
+                            state.Output.WriteLine(owner.File is { } file ? $"{Shown(file)}:{owner.Line + line}: {lines[line].Trim()}" : lines[line].Trim());
+                        }
+                    }
+                }
+
+                return Result.Ok;
+            })),
+
+        ["BENCH", """
+            ( xt n -- )
+
+            Runs a word n times, and then prints how long it took on average, and how long the fastest run took.
+
+                : SQUARE ( n -- n*n )  DUP * ;
+                : SQUARES ( -- )  1000 0 DO I SQUARE DROP LOOP ;
+                : SPEED ( -- )  ['] SQUARES 100 BENCH ;
+
+            SPEED prints something like this:
+
+                \ Average 35.4 µs, fastest 34.6 µs
+
+            The times are in nanoseconds (ns), microseconds (µs), milliseconds (ms) or seconds (s), whichever suits them.
+            The fastest run is often the best guide, because the others can include time when the computer was busy with something else.
+            Each run starts with what the last one left on the stack, so the word should leave the stack as it found it.
+
+            It throws exception -24 if n is less than 1, and passes on any exception that the word throws.
+
+            BENCH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: PROFILE, COUNTER, TIMER
+            """
+        ] =
+            new(state => {
+                if (state.Stack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var count = state.Stack.Pop();
+
+                if (!state.TryGetWord(state.Stack.Pop(), out var word)) {
+                    return Errors.Token();
+                }
+
+                if (count < 1) {
+                    return Errors.Argument("Requires a count of at least 1.");
+                }
+
+                var total = 0L;
+                var fastest = long.MaxValue;
+
+                for (var run = 0L; run < count; run++) {
+                    var start = Stopwatch.GetTimestamp();
+
+                    if (word.Call(state) is not Ok and var result) {
+                        return result;
+                    }
+
+                    var elapsed = Stopwatch.GetTimestamp() - start;
+                    total += elapsed;
+                    fastest = Math.Min(fastest, elapsed);
+
+                    if (state.Interrupted) {
+                        return Interrupt(state);
+                    }
+                }
+
+                state.Output.EndLine();
+                state.Output.WriteLine($"Average {Duration((double)total / count / Stopwatch.Frequency)}, fastest {Duration((double)fastest / Stopwatch.Frequency)}");
+
+                return Result.Ok;
+            }),
+
+        ["PROFILE", """
+            ( xt -- )
+
+            Runs a word, and then shows how many times each word that you defined was used while it ran, and how long it took.
+
+                : SQUARE ( n -- n*n )  DUP * ;
+                : SQUARES ( -- )  1000 0 DO I SQUARE DROP LOOP ;
+                : CHECK ( -- )  ['] SQUARES PROFILE ;
+
+            CHECK prints a table like this one, with the slowest word first:
+
+                \ Calls     Time  Word
+                \     1   131 µs  SQUARES
+                \  1000  65.7 µs  SQUARE
+
+            Each time is how long the word took from start to finish, counting the words that it used, so the word that PROFILE runs comes first.
+            Built-in words aren't listed, but their time counts toward the words that used them.
+            When a word uses itself, such as with RECURSE, every use counts as a call, but only the outermost use counts toward its time.
+            Words made with :NONAME are listed as :NONAME, and quotations as [: in the word that they're in.
+
+            The table is printed even when the word throws an exception, which PROFILE then passes on.
+            Counting takes time too, so a word that uses many short words looks slower than it is.
+            Use PROFILE to find which words take the most time, and BENCH to time one of them.
+
+            PROFILE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: BENCH, DBG, WHERE
+            """
+        ] =
+            Resolving((state, word) => {
+                var words = state.Definitions().ToArray();
+                var actions = new Instruction[words.Length];
+                var calls = new long[words.Length];
+                var ticks = new long[words.Length];
+                var depths = new int[words.Length];
+
+                for (var i = 0; i < words.Length; i++) {
+                    var index = i;
+                    var action = actions[i] = words[i].Action;
+
+                    words[i].Action = s => {
+                        calls[index]++;
+
+                        if (depths[index]++ > 0) {
+                            var inner = action(s);
+                            depths[index]--;
+
+                            return inner;
+                        }
+
+                        var start = Stopwatch.GetTimestamp();
+                        var result = action(s);
+                        ticks[index] += Stopwatch.GetTimestamp() - start;
+                        depths[index]--;
+
+                        return result;
+                    };
+                }
+
+                Result outcome;
+
+                try {
+                    outcome = word.Call(state);
+                }
+                finally {
+                    for (var i = 0; i < words.Length; i++) {
+                        words[i].Action = actions[i];
+                    }
+                }
+
+                List<int> rows = [];
+                var width = "Calls".Length;
+
+                for (var i = 0; i < words.Length; i++) {
+                    if (calls[i] > 0) {
+                        rows.Add(i);
+                        width = Math.Max(width, calls[i].ToString(CultureInfo.InvariantCulture).Length);
+                    }
+                }
+
+                rows.Sort((a, b) => ticks[a] != ticks[b] ? ticks[b].CompareTo(ticks[a]) : calls[b].CompareTo(calls[a]));
+
+                if (rows.Count > 0) {
+                    state.Output.EndLine();
+                    state.Output.WriteLine($"{"Calls".PadLeft(width)}  {"Time",7}  Word");
+                }
+
+                foreach (var row in rows) {
+                    state.Output.WriteLine($"{calls[row].ToString(CultureInfo.InvariantCulture).PadLeft(width)}  {Duration((double)ticks[row] / Stopwatch.Frequency),7}  {Label(words[row])}");
+                }
+
+                return outcome;
+
+                static string Label(Word word) =>
+                    word.Name.Length > 0
+                    ? word.Name
+                    : ReferenceEquals(word.Body!.Owner, word)
+                        ? ":NONAME"
+                        : $"[: in {Label(word.Body.Owner)}";
+            }),
 
         ["WORDS", """
             ( -- )
@@ -1065,6 +1400,21 @@ public static partial class Words {
                 return Result.Ok;
             }),
     };
+
+    private static string Shown(string path) =>
+        Path.GetRelativePath(Environment.CurrentDirectory, path) is var relative && !relative.StartsWith("..") && !Path.IsPathRooted(relative) ? relative : path;
+
+    private static string Duration(double seconds) {
+        var rounded = seconds > 0 ? Math.Round(seconds, Math.Clamp(2 - (int)Math.Floor(Math.Log10(seconds)), 0, 15)) : 0;
+        var (value, unit) = rounded switch {
+            < 1e-6 => (rounded * 1e9, "ns"),
+            < 1e-3 => (rounded * 1e6, "µs"),
+            < 1 => (rounded * 1e3, "ms"),
+            _ => (rounded, "s"),
+        };
+
+        return $"{value.ToString(value < 10 ? "0.00" : value < 100 ? "0.0" : "0", CultureInfo.InvariantCulture)} {unit}";
+    }
 
     private static string Stacks(State state) {
         var radix = TryGetRadix(state, out var valid) ? valid : 10;

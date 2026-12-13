@@ -94,6 +94,7 @@ public class FileSource(long id, string path, Stream stream, string? folder = nu
     public override long Id => id;
     public override int Line => line;
     public string Path => path;
+    public string FullPath { get; } = folder is null ? System.IO.Path.GetFullPath(path) : path;
     public string Folder { get; } = folder ?? System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path)) ?? "";
     public bool Bundled { get; } = folder is not null;
 

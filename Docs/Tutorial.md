@@ -377,6 +377,21 @@ Enter: next, I: into, O: out, C: continue, Q: quit
 
 `O` finishes the word that you're in, `C` runs everything that's left, and `Q` stops and leaves the stack as it is.
 
+Once a program spreads over a few files, `LOCATE SQUARE` shows the file and the line where `SQUARE` was defined, along with its definition, and `WHERE SQUARE` lists each line of your definitions that uses it. `EDIT SQUARE` opens the file in your text editor at that line, and your changes take effect when you `INCLUDE` the file again.
+
+When a program is slower than you'd like, `PROFILE` runs a word and then shows how many times each word that you defined was used, and how long it took, with the slowest first:
+
+```
+: SQUARES ( -- )  1000 0 DO I SQUARE DROP LOOP ;  ok
+' SQUARES PROFILE
+Calls     Time  Word
+    1   131 µs  SQUARES
+ 1000  65.7 µs  SQUARE
+ ok
+```
+
+`BENCH` runs a word many times and prints its average and fastest times, so `' SQUARES 100 BENCH` is a quick way to compare two ways of writing `SQUARES`.
+
 ## Tasks
 
 A task runs a word while the rest of your program carries on. Tasks take turns: each one runs until it waits, as `MS` does, or gives the others a turn with `PAUSE`, and then the next task carries on from where it left off.
