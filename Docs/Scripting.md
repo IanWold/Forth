@@ -1,4 +1,4 @@
-Ian's Forth runs programs from the command line as well as at the prompt, so you can use it for the small tools and scripts you might otherwise write for a shell. This page covers running programs, code on the command line, coloring output, reading and writing files and folders, matching text, keeping lists and tables, reading and writing JSON and CSV, encoding and hashing bytes, talking to web services, running other commands, and turning a program into a command you can share. It assumes you've read the [tutorial](tutorial.md), or know some Forth already.
+Ian's Forth runs programs from the command line as well as at the prompt, so you can use it for the small tools and scripts you might otherwise write for a shell. This page covers running programs, code on the command line, coloring output, drawing pictures in the terminal, reading and writing files and folders, matching text, keeping lists and tables, reading and writing JSON and CSV, encoding and hashing bytes, talking to web services, running other commands, and turning a program into a command you can share. It assumes you've read the [tutorial](tutorial.md), or know some Forth already.
 
 ## Running a program
 
@@ -142,6 +142,50 @@ PASSED SPACE FAILED  \ passed FAILED
 The eight colors from `BLACK` to `WHITE` work in any terminal, `BRIGHT` makes them lighter, and `RGB` makes any color at all. Colors only reach a terminal: when the output goes to a file or another program, or the `NO_COLOR` environment variable is set, the text stays plain, so files and `grep` never see the codes that make the colors. A program that ends, or that Ctrl+C stops, leaves the terminal in its own colors again.
 
 For programs that draw on the screen, `FORM` gives its size, `AT-XY` and `AT-DELTAXY` move the cursor, and `CURSOR-HIDE` keeps it from flickering over what's drawn.
+
+## Pictures
+
+`SPARKLINE` prints numbers in cells as a row of bars, which shows at a glance how they rise and fall:
+
+```forth
+CREATE TEMPS  12 , 15 , 19 , 23 , 21 , 16 ,
+." Temperatures " TEMPS 6 SPARKLINE  \ Temperatures ▁▃▅█▇▄
+```
+
+`PLOT` draws a graph of a word that takes a floating-point number and leaves another, for x from one number to another. This one is a wave that dies away:
+
+```forth
+: DAMPED ( F: x -- y )  FDUP FSIN  FSWAP -5E F/ FEXP F* ;
+' DAMPED 0E 20E PLOT
+\  0.745 ┤   ⡰⠉⢆
+\        │  ⢰⠁ ⠘⡄
+\        │  ⡎   ⢣
+\        │ ⢀⠇   ⠸⡀
+\        │ ⢸     ⡇
+\        │ ⡎     ⢸
+\        │ ⡇     ⠈⡆
+\        │⢰⠁      ⢣            ⢀⠔⠢⢄
+\        │⢸       ⠸⡀          ⡰⠁   ⠱⡀
+\        │⡎        ⡇         ⡰⠁     ⠈⢆           ⣀⠤⠤⠤⠤⣀
+\        │⠃        ⢱        ⢰⠁       ⠈⠢⡀      ⡠⠔⠉      ⠉⠑⠢⠤⢄⣀⣀⣀⠤⠤⠔⠒⠒⠉⠉
+\        │         ⠈⡆      ⢀⠇          ⠑⠤⣀⣀⣀⠤⠊
+\        │          ⢱      ⡜
+\        │          ⠈⡆    ⡰⠁
+\        │           ⠱⡀  ⢠⠃
+\ -0.397 ┤            ⠱⣀⡠⠃
+```
+
+The graph is made of braille characters, which have eight dots each, and the numbers on the left are the largest and smallest y. In a terminal it fills the screen, and when the output goes to a file it's 60 characters wide and 16 lines high.
+
+The `TURTLE` word list has turtle graphics, as in Logo. The turtle carries a pen around a page: `FORWARD` and `BACK` move it, `LEFT` and `RIGHT` turn it, and `PEN-UP` and `PEN-DOWN` lift and lower its pen. `DRAW` shows the drawing in the terminal, and `SAVE-SVG` saves it as a picture that web browsers can open:
+
+```forth
+ALSO TURTLE
+: SQUARE ( n -- )  4 0 DO  DUP FORWARD  90 RIGHT  LOOP  DROP ;
+: FLOWER ( -- )  36 0 DO  100 SQUARE  10 RIGHT  LOOP ;
+FLOWER  S" flower.svg" SAVE-SVG
+PREVIOUS
+```
 
 ## Files
 

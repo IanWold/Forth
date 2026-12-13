@@ -113,6 +113,7 @@ public class State {
     public List<(string Name, string Value)> RequestHeaders { get; } = [];
     public Dictionary<string, string> ResponseHeaders { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Scheduler Scheduler { get; }
+    public Turtle Turtle { get; } = new();
     public long User { get; private set; } = UserArea;
     public int UserUsed { get; set; } = 1;
 
