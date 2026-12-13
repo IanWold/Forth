@@ -129,6 +129,8 @@ S" 100%" URL>                         \ Error: URL>: Requires two hexadecimal di
 16 BRIGHT                           \ Error: BRIGHT: Requires one of the colors from BLACK to WHITE, not 16.
 255 256 0 RGB                       \ Error: RGB: Requires red, green and blue from 0 to 255, not 256.
 0 40000 AT-DELTAXY                  \ Error: AT-DELTAXY: Requires a distance on the screen.
+: NOTHING ( F: x -- y )  FDROP 0E 0E F/ ;
+' NOTHING 0E 1E PLOT                \ Error: PLOT: Requires a word that leaves a finite number for some x from r1 to r2.
 
 ALSO NET
 S" localhost" 0 OPEN-SOCKET         \ Error: OPEN-SOCKET: Requires a port from 1 to 65535, not 0.

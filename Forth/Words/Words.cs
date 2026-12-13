@@ -52,6 +52,8 @@ public static partial class Words {
         FormatWords(),
         NetWords(),
         TerminalWords(),
+        PictureWords(),
+        TurtleWords(),
     ];
 
     public static bool TryGetBuiltIn(string name, [MaybeNullWhen(false)] out Word word, out string list) {

@@ -186,8 +186,29 @@ public class TerminalTests {
         }
     }
 
-    private static Process InTerminal(string arguments) =>
-        Process.Start(new ProcessStartInfo(Script, ["-qc", $"{Path.Combine(AppContext.BaseDirectory, "ians-forth")} {arguments}", "/dev/null"]) {
+    [Fact(Timeout = 30_000)]
+    public async Task PicturesFitTheTerminal() {
+        Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        using var session = InTerminal("-e \"' FSIN 0E 6E PLOT ALSO TURTLE 10 FORWARD DRAW BYE\"", setup: "stty cols 50 rows 12; ");
+
+        try {
+            var lines = (await session.StandardOutput.ReadToEndAsync(cancellation)).ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+            Assert.Equal(20, lines.Length);
+            Assert.StartsWith(" 1 ┤", lines[0]);
+            Assert.StartsWith("-1 ┤", lines[9]);
+            Assert.Equal(41, lines[..10].Max(line => line.Length));
+            Assert.All(lines[10..], line => Assert.Equal("⡇", line));
+        }
+        finally {
+            session.Kill(entireProcessTree: true);
+        }
+    }
+
+    private static Process InTerminal(string arguments, string setup = "") =>
+        Process.Start(new ProcessStartInfo(Script, ["-qc", $"{setup}{Path.Combine(AppContext.BaseDirectory, "ians-forth")} {arguments}", "/dev/null"]) {
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
         })!;
