@@ -5,11 +5,14 @@
 
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using Forth;
 using Metalsharp;
 using Metalsharp.LiquidTemplates;
 
 Directory.SetCurrentDirectory((string)AppContext.GetData("EntryPointFileDirectoryPath")!);
+
+var link = new Regex(@"\]\((\w+)\.md\)");
 
 new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutput")
     .AddInput("Docs", "./")
@@ -19,7 +22,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 "README" => "index",
                 var name => name.ToLowerInvariant()
             };
-            file.Contents = Encoding.UTF8.GetBytes(file.Text.Replace(".md", ".html"));
+            file.Contents = Encoding.UTF8.GetBytes(link.Replace(file.Text, match => $"]({match.Groups[1].Value.ToLowerInvariant()}.html)"));
         }
     })
     .Use(project => {
@@ -95,8 +98,14 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
     })
     .UseMarkdown()
     .Use(project => {
+        var guides = link.Matches(File.ReadAllText("Docs/Guides.md"))
+            .Select(match => match.Groups[1].Value.ToLowerInvariant())
+            .Append("guides")
+            .ToHashSet();
+
         foreach (var file in project.OutputFiles) {
             file.Metadata["page"] = file.Name;
+            file.Metadata["guide"] = guides.Contains(file.Name);
         }
     })
     .AddInput(new MetalsharpFile(
@@ -134,7 +143,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     <a href="index.html"><strong>Ian's Forth</strong></a>
                     <ul>
                         <li><a {% if page == "install" %}aria-current="page" {% endif %}href="install.html">Install</a></li>
-                        <li><a {% if page == "tutorials" or page == "tutorial" or page == "scripting" %}aria-current="page" {% endif %}href="tutorials.html">Tutorials</a></li>
+                        <li><a {% if guide %}aria-current="page" {% endif %}href="guides.html">Guides</a></li>
                         <li><a {% if page contains "reference" %}aria-current="page" {% endif %}href="reference.html">Reference</a></li>
                         <li><a href="https://github.com/IanWold/Forth">GitHub</a></li>
                     </ul>
