@@ -95,6 +95,19 @@ public class ReplTests {
     }
 
     [Fact]
+    public void CompletesWordsOnlyFromTheSearchOrder() {
+        var interpreter = Start();
+
+        Assert.Empty(interpreter.Complete("S>JS", 4).Candidates);
+        Assert.Equal([new Candidate("JSON", "( -- )")], interpreter.Complete("JSO", 3).Candidates);
+
+        Run(interpreter, "ALSO JSON");
+
+        Assert.Equal([new Candidate("S>JSON", "( addr u -- j )")], interpreter.Complete("S>JS", 4).Candidates);
+        Assert.Contains(new Candidate("JSON-COUNT", "( j addr u -- n )"), interpreter.Complete("JSO", 3).Candidates);
+    }
+
+    [Fact]
     public void CompletesNothingWithoutAPrefix() =>
         Assert.Empty(Start().Complete("1 ", 2).Candidates);
 

@@ -105,9 +105,17 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -263 THROW                          \ Error: THROW: OPEN-DIR failed.
 -268 THROW                          \ Error: THROW: Invalid pattern.
 -269 THROW                          \ Error: THROW: Invalid handle.
--270 THROW                          \ Error: THROW: Uncaught exception -270.
+-270 THROW                          \ Error: THROW: Invalid JSON.
+-271 THROW                          \ Error: THROW: Invalid JSON path.
+-272 THROW                          \ Error: THROW: JSON value not found.
+-273 THROW                          \ Error: THROW: Uncaught exception -273.
 QUOTED                              \ Error: QUOTED: EXECUTE: /: Division by zero.
 ENDLESS                             \ Error: ... ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: Return stack overflow.
+
+ALSO JSON
+S\" [1,\n 2" S>JSON                 \ Error: S>JSON: Invalid JSON at line 2, column 3: expected , or ] after the item.
+S\" {\"a\":[]}" S>JSON S" a[0]" JSON@ \ Error: JSON@: Requires a[0] to exist, but a has 0 items.
+PREVIOUS
 
 S" 1 0 /" EVALUATE                  \ Error: EVALUATE: /: Division by zero.
 INCLUDE missing.fth                 \ Error: INCLUDE: File not found: missing.fth
