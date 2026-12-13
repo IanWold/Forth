@@ -1,3 +1,5 @@
+using System.Net.Sockets;
+
 namespace Forth.Tests;
 
 public class ReplTests {
@@ -9,6 +11,15 @@ public class ReplTests {
     private static Interpreter Run(Interpreter interpreter, string line) {
         Assert.IsType<Ok>(interpreter.Interpret(line).Value);
         return interpreter;
+    }
+
+    private static async Task<Error> Interrupted(Interpreter interpreter, string line) {
+        var running = Task.Run(() => interpreter.Interpret(line), TestContext.Current.CancellationToken);
+
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.True(interpreter.Interrupt());
+
+        return Assert.IsType<Error>((await running.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).Value);
     }
 
     [Fact]
@@ -292,6 +303,82 @@ public class ReplTests {
         Assert.Equal(Errors.UserInterrupt, error.Code);
         Assert.Equal("MS: User interrupt.", error.Message);
         Assert.Equal("ok", interpreter.Status);
+    }
+
+    [Fact]
+    public async Task InterruptStopsWaitingForAConnection() {
+        var interpreter = Run(Start(), "ALSO NET  8781 CREATE-SERVER VALUE SERVER");
+        var error = await Interrupted(interpreter, "SERVER ACCEPT-SOCKET");
+
+        Assert.Equal(Errors.UserInterrupt, error.Code);
+        Assert.Equal("ACCEPT-SOCKET: User interrupt.", error.Message);
+
+        Run(interpreter, "S\" localhost\" 8781 OPEN-SOCKET VALUE CALLER  SERVER ACCEPT-SOCKET VALUE ANSWERER  CALLER CLOSE-SOCKET  ANSWERER CLOSE-SOCKET  SERVER CLOSE-SERVER");
+        Assert.Equal("ok", interpreter.Status);
+    }
+
+    [Fact]
+    public async Task InterruptStopsReadingFromASocket() {
+        var interpreter = Run(Start(), "ALSO NET  8782 CREATE-SERVER VALUE SERVER  S\" localhost\" 8782 OPEN-SOCKET VALUE CALLER  SERVER ACCEPT-SOCKET VALUE ANSWERER");
+        var error = await Interrupted(interpreter, "PAD 80 ANSWERER READ-LINE");
+
+        Assert.Equal("READ-LINE: User interrupt.", error.Message);
+
+        Run(interpreter, "S\" Hello\" CALLER WRITE-LINE THROW  PAD 80 ANSWERER READ-LINE THROW DROP PAD SWAP S\" Hello\" COMPARE");
+        Assert.Equal("ok <1> 0", interpreter.Status);
+    }
+
+    [Fact]
+    public async Task InterruptStopsAnHttpRequest() {
+        WebServer.Start();
+
+        var interpreter = Run(Start(), "ALSO NET");
+        var error = await Interrupted(interpreter, "S\" http://localhost:8765/slow\" HTTP-GET");
+
+        Assert.Equal("HTTP-GET: User interrupt.", error.Message);
+        Assert.Equal("ok", interpreter.Status);
+    }
+
+    [Fact]
+    public async Task InterruptStopsANetworkWaitWhileTasksRun() {
+        var interpreter = Run(Start(), "ALSO NET  TASK NAPPER  NAPPER CONSTRUCT  :NONAME 10000 MS ; NAPPER START-TASK  8783 CREATE-SERVER VALUE SERVER");
+        var error = await Interrupted(interpreter, "SERVER ACCEPT-SOCKET");
+
+        Assert.Equal("ACCEPT-SOCKET: User interrupt.", error.Message);
+    }
+
+    [Fact]
+    public async Task ATaskServesWhileThePromptWaits() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var screen = new Screen();
+        var interpreter = new Interpreter(new Output(screen.Writer), new Input(TextReader.Null), terminal: screen);
+
+        Run(interpreter, "ALSO NET  TASK HOST  HOST CONSTRUCT  : GREET ( n -- )  S\" Hello\" ROT WRITE-LINE THROW  1 THROW ;");
+        Run(interpreter, ":NONAME  ['] GREET 8784 ['] SERVE CATCH DROP 2DROP ; HOST START-TASK");
+        screen.Type("\r");
+
+        var reading = Task.Run(interpreter.ReadLine, cancellation);
+        TcpClient client;
+
+        while (true) {
+            client = new TcpClient();
+
+            try {
+                await client.ConnectAsync("localhost", 8784, cancellation);
+                break;
+            }
+            catch (SocketException) {
+                client.Dispose();
+                await Task.Delay(10, cancellation);
+            }
+        }
+
+        using (client) {
+            using var reader = new StreamReader(client.GetStream());
+            Assert.Equal("Hello", await reader.ReadLineAsync(cancellation));
+        }
+
+        Assert.Equal("", await reading.WaitAsync(TimeSpan.FromSeconds(10), cancellation));
     }
 
     [Fact]

@@ -10,6 +10,7 @@ public enum Wait {
     Sleep,
     Stop,
     Mutex,
+    Network,
 }
 
 public class Job(long address, string name) {
@@ -19,6 +20,7 @@ public class Job(long address, string name) {
     public Wait Wait { get; set; }
     public long Until { get; set; }
     public long Mutex { get; set; }
+    public Task? Pending { get; set; }
     public bool Awakened { get; set; }
     public SemaphoreSlim Turn { get; } = new(0);
     public Stack<long> Stack { get; set; } = new();
@@ -64,7 +66,7 @@ public class Scheduler(State state) {
     public bool Idle { get; set; }
     public bool HasTasks => ring.Count > 0;
     public bool IsOperator => current is null || current == Operator;
-    public bool CanRun => ring.Exists(job => job.Wait == Wait.Sleep || Runnable(job));
+    public bool CanRun => ring.Exists(job => Waiting(job) || Runnable(job));
     public Action<Job, Error>? Failed { get; set; }
 
     public void Name(long address, string name) =>
@@ -198,6 +200,36 @@ public class Scheduler(State state) {
         return Result.Ok;
     }
 
+    public Result Await(Task task) {
+        if (task.IsCompleted) {
+            return Result.Ok;
+        }
+
+        state.Output.Flush();
+
+        if (ring.Count == 0) {
+            while (Task.WaitAny([task], Nap) < 0) {
+                if (state.Interrupted) {
+                    state.Interrupted = false;
+                    return Errors.Thrown(Errors.UserInterrupt);
+                }
+            }
+
+            return Result.Ok;
+        }
+
+        var me = Current;
+        me.Pending = task;
+        me.Wait = Wait.Network;
+
+        var result = Yield();
+        
+        me.Wait = Wait.None;
+        me.Pending = null;
+
+        return result;
+    }
+
     public Result Interrupt() {
         if (Idle) {
             state.Interrupted = false;
@@ -213,7 +245,7 @@ public class Scheduler(State state) {
         Job? next;
 
         while ((next = Next(ring.IndexOf(me))) is null) {
-            if (!ring.Exists(job => job.Wait == Wait.Sleep) && Operator.Wait != Wait.Sleep) {
+            if (!ring.Exists(Waiting) && !Waiting(Operator)) {
                 if (me == Operator) {
                     return Deadlock();
                 }
@@ -267,16 +299,30 @@ public class Scheduler(State state) {
             Wait.Sleep => Stopwatch.GetTimestamp() >= job.Until,
             Wait.Stop => job.Awakened,
             Wait.Mutex => state.Memory[job.Mutex] == 0,
+            Wait.Network => job.Pending is { IsCompleted: true },
             _ => false,
         };
+
+    private static bool Waiting(Job job) =>
+        job.Wait is Wait.Sleep or Wait.Network;
 
     private void Doze() {
         state.Output.Flush();
 
-        var until = ring.Append(Operator).Where(job => job.Wait == Wait.Sleep).Min(job => job.Until);
-        var wait = Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), until);
+        var jobs = ring.Append(Operator).ToList();
+        var wait = jobs.Exists(job => job.Wait == Wait.Sleep)
+            ? Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), jobs.Where(job => job.Wait == Wait.Sleep).Min(job => job.Until))
+            : Nap;
+        var pending = jobs.Where(job => job.Wait == Wait.Network).Select(job => job.Pending!).ToArray();
 
-        Thread.Sleep(wait < TimeSpan.Zero ? TimeSpan.Zero : wait > Nap ? Nap : wait);
+        wait = wait < TimeSpan.Zero ? TimeSpan.Zero : wait > Nap ? Nap : wait;
+
+        if (pending.Length > 0) {
+            Task.WaitAny(pending, wait);
+        }
+        else {
+            Thread.Sleep(wait);
+        }
     }
 
     private Error Deadlock() {
@@ -318,7 +364,7 @@ public class Scheduler(State state) {
         Job? next;
 
         while ((next = Next(index - 1)) is null) {
-            if (!ring.Append(Operator).Any(other => other.Wait == Wait.Sleep)) {
+            if (!ring.Append(Operator).Any(Waiting)) {
                 deadlocked = true;
                 next = Operator;
                 break;

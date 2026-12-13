@@ -31,6 +31,8 @@ public partial class ScriptTests {
     [Theory(Timeout = 30_000)]
     [MemberData(nameof(Files))]
     public async Task Script(string file) {
+        WebServer.Start();
+
         var cancellation = TestContext.Current.CancellationToken;
         var path = Path.Combine(Folder, file);
         var text = await File.ReadAllTextAsync(path, cancellation);

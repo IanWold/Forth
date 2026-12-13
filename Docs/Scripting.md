@@ -1,4 +1,4 @@
-Ian's Forth runs programs from the command line as well as at the prompt, so you can use it for the small tools and scripts you might otherwise write for a shell. This page covers running programs, code on the command line, reading and writing files and folders, matching text, keeping lists and tables, reading and writing JSON and CSV, encoding and hashing bytes, running other commands, and turning a program into a command you can share. It assumes you've read the [tutorial](tutorial.md), or know some Forth already.
+Ian's Forth runs programs from the command line as well as at the prompt, so you can use it for the small tools and scripts you might otherwise write for a shell. This page covers running programs, code on the command line, reading and writing files and folders, matching text, keeping lists and tables, reading and writing JSON and CSV, encoding and hashing bytes, talking to web services, running other commands, and turning a program into a command you can share. It assumes you've read the [tutorial](tutorial.md), or know some Forth already.
 
 ## Running a program
 
@@ -309,6 +309,60 @@ Text that only has ASCII characters is the same as its bytes, so it doesn't need
 ```forth
 S" GET /orders" S" secret" HMAC-SHA256 TYPE  \ 6437ed8bb9899709b3d01886ef60e4f7acbf8a8bf5817b12a3b1df41c737a890
 ```
+
+## The web and sockets
+
+The words that talk over a network are in the `NET` word list, so `ALSO NET` comes first. `HTTP-GET` asks a web server for a page, and leaves the page as a string and the HTTP status. The examples here ask a test server on port 8765 that Ian's Forth's tests start, so put the address of a real server in place of `http://localhost:8765`. The page is in memory reserved by `ALLOCATE`, so give it back with `FREE`. A status of 400 or above, such as 404 for a missing page, isn't an exception, so check it:
+
+```forth
+ALSO NET
+S" http://localhost:8765/hello" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 Hello, world!
+S" http://localhost:8765/missing" HTTP-GET .  DROP FREE THROW  \ 404
+```
+
+Most web services answer with JSON, which `S>JSON` reads:
+
+```forth
+ALSO JSON
+S" http://localhost:8765/json" HTTP-GET DROP  2DUP S>JSON VALUE PERSON  DROP FREE THROW
+PERSON S" name" JSON$@ TYPE  \ Ada
+PREVIOUS
+```
+
+`HTTP-POST` sends a string, and `HTTP-PUT`, `HTTP-PATCH` and `HTTP-DELETE` use the methods they're named for, while `HTTP-REQUEST` takes the name of any other method. `HTTP-HEADER` adds a header to the next request, such as the Content-Type that most services want with JSON, and `HTTP-HEADER@` reads a header of the answer:
+
+```forth
+S" Content-Type: application/json" HTTP-HEADER
+S\" {\"name\":\"Ada\"}" S" http://localhost:8765/echo" HTTP-POST .  2DUP TYPE  DROP FREE THROW  \ 200 POST {"name":"Ada"}
+S" Content-Type" HTTP-HEADER@ TYPE  \ text/plain; charset=utf-8
+```
+
+`>URL` writes text so it can go in a URL, and `FORMAT` puts it there:
+
+```forth
+S" café & co" >URL S" http://localhost:8765/search?q=%s" FORMAT HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 café & co
+```
+
+`HTTP-GET` reads the page as text, so `HTTP-SAVE` downloads pictures and other files to a file, byte for byte. A request that takes longer than `HTTP-TIMEOUT`, 100 seconds at first, throws exception -274, as it does when the server can't be reached, and Ctrl+C stops a request that's waiting. HTTPS works too, with the certificates the computer trusts.
+
+`OPEN-SOCKET` connects over TCP to a port of a computer, and leaves a number that the file words read and write like a file. This one asks the test server for a page by hand:
+
+```forth
+S" localhost" 8765 OPEN-SOCKET VALUE WEB
+S\" GET /hello HTTP/1.0\r\nHost: localhost\r\n\r\n" WEB WRITE-SOCKET
+PAD 80 WEB READ-LINE THROW DROP  PAD SWAP TYPE  \ HTTP/1.1 200 OK
+WEB CLOSE-SOCKET
+```
+
+`CREATE-SERVER` listens on a port, and `ACCEPT-SOCKET` waits for a connection to it. `SERVE` does both, and runs a word on each connection, one after another, closing it afterwards, so a server can be a few lines:
+
+```forth server.fth
+ALSO NET
+: GREET ( n -- )  S" Hello from Forth" ROT WRITE-LINE THROW ;
+' GREET 8080 SERVE
+```
+
+While `ians-forth server.fth` runs, `nc localhost 8080` prints the greeting, until Ctrl+C stops the server. Other tasks get a turn while a network word waits, so a task can run a server, or wait for a page, while the rest of the program goes on.
 
 ## Running other commands
 

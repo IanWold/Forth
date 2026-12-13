@@ -161,3 +161,26 @@ T{ S" msg" S" kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
 T{ S" " S" " HMAC-SHA256 S" b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad" S= -> TRUE }T
 T{ S" 日" S" key" ' HMAC-SHA256 CATCH >R 2DROP 2DROP R> -> -12 }T
 T{ S" msg" S" 日" ' HMAC-SHA256 CATCH >R 2DROP 2DROP R> -> -12 }T
+
+TESTING >URL URL>
+
+T{ S" AZaz09-._~" >URL S" AZaz09-._~" S= -> TRUE }T
+T{ S" a b&c=d/e?f+g%h#i" >URL S" a%20b%26c%3Dd%2Fe%3Ff%2Bg%25h%23i" S= -> TRUE }T
+T{ S" café ☕" >URL S" caf%C3%A9%20%E2%98%95" S= -> TRUE }T
+T{ S" 😀" >URL S" %F0%9F%98%80" S= -> TRUE }T
+T{ S" " >URL NIP -> 0 }T
+T{ S\" \n\t" >URL S" %0A%09" S= -> TRUE }T
+T{ NOT-CHARS 3 >URL S" %EF%BF%BD%EF%BF%BD%EF%BF%BD" S= -> TRUE }T
+
+T{ S" caf%C3%A9%20%E2%98%95" URL> S" café ☕" S= -> TRUE }T
+T{ S" caf%c3%a9" URL> S" café" S= -> TRUE }T
+T{ S" a+b" URL> S" a+b" S= -> TRUE }T
+T{ S" café ☕" URL> S" café ☕" S= -> TRUE }T
+T{ S" %25%2541" URL> S" %%41" S= -> TRUE }T
+T{ S" " URL> NIP -> 0 }T
+T{ S" %FF" URL> DROP @ -> 255 }T
+T{ S" a b/c?d=é&f" >URL URL> S" a b/c?d=é&f" S= -> TRUE }T
+T{ S" 100%" ' URL> CATCH NIP NIP -> -273 }T
+T{ S" %4" ' URL> CATCH NIP NIP -> -273 }T
+T{ S" %4g" ' URL> CATCH NIP NIP -> -273 }T
+T{ S" %%41" ' URL> CATCH NIP NIP -> -273 }T

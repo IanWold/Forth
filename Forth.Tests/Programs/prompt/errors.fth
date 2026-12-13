@@ -109,7 +109,9 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -271 THROW                          \ Error: THROW: Invalid JSON path.
 -272 THROW                          \ Error: THROW: JSON value not found.
 -273 THROW                          \ Error: THROW: Invalid encoding.
--274 THROW                          \ Error: THROW: Uncaught exception -274.
+-274 THROW                          \ Error: THROW: Network failure.
+-275 THROW                          \ Error: THROW: Invalid request.
+-276 THROW                          \ Error: THROW: Uncaught exception -276.
 QUOTED                              \ Error: QUOTED: EXECUTE: /: Division by zero.
 ENDLESS                             \ Error: ... ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: Return stack overflow.
 
@@ -121,6 +123,16 @@ PREVIOUS
 S" 4g" HEX>                          \ Error: HEX>: Requires hexadecimal digits, not g at index 1.
 S" Zm9vY" BASE64>                     \ Error: BASE64>: Requires base64 whose last character makes a whole byte.
 S" 日" SHA256                        \ Error: SHA256: Requires bytes from 0 to 255, not 26085 at index 0, so use >UTF8 first for text.
+S" 100%" URL>                         \ Error: URL>: Requires two hexadecimal digits after the % at index 3.
+
+ALSO NET
+S" localhost" 0 OPEN-SOCKET         \ Error: OPEN-SOCKET: Requires a port from 1 to 65535, not 0.
+S" localhost" 1 OPEN-SOCKET         \ Error: OPEN-SOCKET: Unable to connect to localhost on port 1: Connection refused
+S" localhost:80" HTTP-GET           \ Error: HTTP-GET: Requires a URL that starts with http:// or https://, not localhost:80.
+S" http://localhost:1/" HTTP-GET    \ Error: HTTP-GET: Unable to reach http://localhost:1/: Connection refused (localhost:1)
+S" Accept" HTTP-HEADER              \ Error: HTTP-HEADER: Requires a header written as Name: value, not Accept.
+STDIN ACCEPT-SOCKET                 \ Error: ACCEPT-SOCKET: Requires a server from CREATE-SERVER.
+PREVIOUS
 
 S" 1 0 /" EVALUATE                  \ Error: EVALUATE: /: Division by zero.
 INCLUDE missing.fth                 \ Error: INCLUDE: File not found: missing.fth

@@ -227,11 +227,8 @@ public static partial class Words {
             """
         ] =
             Region((state, address, length) => {
-                var stream = new MemoryStream();
-                new StreamChannel(stream, binary: false).Write(state.Memory.Span(address, length));
-
-                var codes = new long[stream.Length];
-                var bytes = stream.GetBuffer();
+                var bytes = ToUtf8(state.Memory.Span(address, length));
+                var codes = new long[bytes.Length];
 
                 for (var i = 0; i < codes.Length; i++) {
                     codes[i] = bytes[i];
@@ -256,16 +253,7 @@ public static partial class Words {
             See also: >UTF8, BASE64>, HEX>, BIN
             """
         ] =
-            Bytes((state, bytes) => {
-                var channel = new StreamChannel(new MemoryStream(bytes), binary: false);
-                var codes = new List<long>(bytes.Length);
-
-                for (var code = channel.Read(); code >= 0; code = channel.Read()) {
-                    codes.Add(code);
-                }
-
-                return PushCodes(state, CollectionsMarshal.AsSpan(codes));
-            }),
+            Bytes((state, bytes) => PushCodes(state, CollectionsMarshal.AsSpan(FromUtf8(bytes)))),
 
         [">HEX", """
             ( addr1 u1 -- addr2 u2 )
@@ -310,15 +298,9 @@ public static partial class Words {
 
                 for (var i = 0; i < text.Length; i++) {
                     var code = text[i];
-                    var digit = code switch {
-                        >= '0' and <= '9' => code - '0',
-                        >= 'a' and <= 'f' => code - 'a' + 10,
-                        >= 'A' and <= 'F' => code - 'A' + 10,
-                        ' ' or '\t' or '\n' or '\r' => -1,
-                        _ => -2,
-                    };
+                    var digit = HexDigit(code);
 
-                    if (digit == -2) {
+                    if (digit < 0 && code is not (' ' or '\t' or '\n' or '\r')) {
                         return new Error(Errors.InvalidEncoding, $"Requires hexadecimal digits, not {Character(code)} at index {i}.");
                     }
 
@@ -454,6 +436,86 @@ public static partial class Words {
                 }
 
                 return PushCodes(state, codes.AsSpan(0, count));
+            }),
+
+        [">URL", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Leaves the text with each character other than a letter, a digit, -, ., _ or ~ written as a % and two hexadecimal digits for each of its bytes in UTF-8, so it can go in a URL.
+
+                S" café & co" >URL TYPE  \ caf%C3%A9%20%26%20co
+
+            Use it on a value that goes in the query of a URL, after the ?, where FORMAT can put it:
+
+                S" café & co" >URL S" http://localhost:8765/search?q=%s" FORMAT TYPE  \ http://localhost:8765/search?q=caf%C3%A9%20%26%20co
+
+            It works on text, so unlike >BASE64 it doesn't need >UTF8 first.
+            A space becomes %20, not the + that HTML forms send.
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+
+            >URL isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: URL>, FORMAT, HTTP-GET, >BASE64
+            """
+        ] =
+            Region((state, address, length) => {
+                var text = new StringBuilder();
+
+                foreach (var value in ToUtf8(state.Memory.Span(address, length))) {
+                    if (char.IsAsciiLetterOrDigit((char)value) || value is (byte)'-' or (byte)'.' or (byte)'_' or (byte)'~') {
+                        text.Append((char)value);
+                    }
+                    else {
+                        text.Append('%').Append(value.ToString("X2"));
+                    }
+                }
+
+                return PushText(state, text.ToString());
+            }),
+
+        ["URL>", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Reads text written as >URL writes it, and leaves the text, with each % and two hexadecimal digits put back as the byte they stand for, read as UTF-8.
+
+                S" caf%C3%A9%20%26%20co" URL> TYPE  \ café & co
+
+            A + stays as it is, so for the text an HTML form sends, which has a + for each space, change them to spaces first:
+
+                S" caf%C3%A9+%26+co" S" \+" S"  " REPLACE-ALL URL> TYPE  \ café & co
+
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+            It throws exception -273 if a % isn't followed by two hexadecimal digits.
+
+            URL> isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: >URL, UTF8>, REPLACE-ALL
+            """
+        ] =
+            Region((state, address, length) => {
+                var text = state.Memory.Span(address, length);
+                var bytes = new List<byte>(length);
+
+                for (var i = 0; i < text.Length; i++) {
+                    var code = text[i];
+
+                    if (code != '%') {
+                        bytes.AddRange(code is >= 0 and < 0x80 ? [(byte)code] : ToUtf8([code]));
+                        continue;
+                    }
+
+                    var high = i + 2 < text.Length ? HexDigit(text[i + 1]) : -1;
+                    var low = i + 2 < text.Length ? HexDigit(text[i + 2]) : -1;
+
+                    if (high < 0 || low < 0) {
+                        return new Error(Errors.InvalidEncoding, $"Requires two hexadecimal digits after the % at index {i}.");
+                    }
+
+                    bytes.Add((byte)(high * 16 + low));
+                    i += 2;
+                }
+
+                return PushCodes(state, CollectionsMarshal.AsSpan(FromUtf8([.. bytes])));
             }),
 
         ["SHA256", """
@@ -611,6 +673,9 @@ public static partial class Words {
 
             return Result.Ok;
         }
+        catch (Interruption) {
+            return Errors.Thrown(Errors.UserInterrupt);
+        }
         catch (IOException exception) {
             return new Error(Errors.FileError, $"Unable to read the file: {exception.Message}");
         }
@@ -620,6 +685,24 @@ public static partial class Words {
         finally {
             memory.TryFree(buffer);
         }
+    }
+
+    private static byte[] ToUtf8(ReadOnlySpan<long> text) {
+        var stream = new MemoryStream();
+        new StreamChannel(stream, binary: false).Write(text);
+
+        return stream.ToArray();
+    }
+
+    private static List<long> FromUtf8(byte[] bytes) {
+        var channel = new StreamChannel(new MemoryStream(bytes), binary: false);
+        var codes = new List<long>(bytes.Length);
+
+        for (var code = channel.Read(); code >= 0; code = channel.Read()) {
+            codes.Add(code);
+        }
+
+        return codes;
     }
 
     private static Word Bytes(Func<State, byte[], Result> action) => new(state => {
@@ -668,6 +751,14 @@ public static partial class Words {
 
         return Result.Ok;
     }
+
+    private static long HexDigit(long code) =>
+        code switch {
+            >= '0' and <= '9' => code - '0',
+            >= 'a' and <= 'f' => code - 'a' + 10,
+            >= 'A' and <= 'F' => code - 'A' + 10,
+            _ => -1,
+        };
 
     private static string Character(long code) =>
         code is > ' ' and < 127

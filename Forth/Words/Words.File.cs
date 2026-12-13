@@ -625,6 +625,9 @@ public static partial class Words {
                 stateStack.Push(0);
                 return Result.Ok;
             }
+            catch (Interruption) {
+                return Errors.Thrown(Errors.UserInterrupt);
+            }
             catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException) {
                 while (stateStack.Count > depth) {
                     stateStack.Pop();

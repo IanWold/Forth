@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Diagnostics;
+using System.Net.Sockets;
 using System.Text;
 
 namespace Forth;
@@ -41,6 +42,8 @@ public class StreamChannel(Stream stream, bool binary, string? path = null) : Ch
     private int end;
 
     public string? Path => path;
+
+    public bool Buffered => start < end;
 
     public override long Position {
         get => stream.Position - (end - start);
@@ -170,6 +173,41 @@ public class StreamChannel(Stream stream, bool binary, string? path = null) : Ch
         return true;
     }
 }
+
+public class SocketStream(Socket socket, Scheduler scheduler) : NetworkStream(socket, ownsSocket: true) {
+    public override int Read(byte[] buffer, int offset, int count) {
+        using var cancel = new CancellationTokenSource();
+        var read = ReadAsync(buffer, offset, count, cancel.Token);
+
+        Await(read, cancel);
+
+        return read.GetAwaiter().GetResult();
+    }
+
+    public override void Write(byte[] buffer, int offset, int count) {
+        using var cancel = new CancellationTokenSource();
+        var write = WriteAsync(buffer, offset, count, cancel.Token);
+
+        Await(write, cancel);
+        write.GetAwaiter().GetResult();
+    }
+
+    private void Await(Task task, CancellationTokenSource cancel) {
+        if (scheduler.Await(task) is not Ok) {
+            cancel.Cancel();
+            throw new Interruption();
+        }
+    }
+}
+
+public class ServerChannel(Socket socket) : Channel {
+    public Socket Socket => socket;
+
+    public override void Close() =>
+        socket.Dispose();
+}
+
+public class Interruption() : IOException("Interrupted.");
 
 public class PipeChannel : StreamChannel {
     private readonly Process process;
