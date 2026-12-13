@@ -160,6 +160,24 @@ public class TerminalTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task WarningsComeAfterTheOk() {
+        Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        using var session = InTerminal("");
+
+        try {
+            await session.StandardInput.WriteAsync(": SQUARE ( n -- n*n )  DUP DUP * ;\nBYE\n");
+            await session.StandardInput.FlushAsync(cancellation);
+
+            Assert.Matches(@" ok\r?\nWarning: SQUARE says \( n -- n\*n \) but leaves 2 items\.", await session.StandardOutput.ReadToEndAsync(cancellation));
+        }
+        finally {
+            session.Kill(entireProcessTree: true);
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task CtrlCRestoresTheTerminalOfAProgram() {
         Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
 

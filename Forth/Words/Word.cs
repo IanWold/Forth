@@ -14,6 +14,7 @@ public record Word(Instruction Action, bool Immediate = false) {
     public bool CompileOnly { get; init; }
     public string? File { get; set; }
     public int Line { get; set; }
+    public Effect? Effect { get; set; }
 
     public string Help => Description.Split('\n', 2) switch {
         [var effect, var text] when Source is not null => $"{Name} {effect}\n\n    {Source}\n{text}",
@@ -46,6 +47,7 @@ public record Branch : Word {
     public Branch(Jump kind, string name) : base(_ => throw new UnreachableException()) {
         Kind = kind;
         Name = name;
+        Effect = Effect.Jump;
     }
 
     public Jump Kind { get; }
@@ -53,8 +55,9 @@ public record Branch : Word {
 }
 
 public record Reference : Word {
-    public Reference(Word target, Instruction action) : base(action) {
+    public Reference(Word target, Instruction action, Effect effect) : base(action) {
         Target = target;
+        Effect = effect;
     }
 
     public Word Target { get; }

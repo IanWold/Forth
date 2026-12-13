@@ -36,6 +36,10 @@ public class Definition(Word word, bool named, List<Word> code, List<int> positi
     public bool UsesLocals { get; private set; }
     public bool UsesLoops { get; set; }
     public int LocalCount { get; private set; }
+    public int CommentStart { get; set; } = -1;
+    public int CommentEnd { get; set; }
+    public int? Does { get; set; }
+    public Effect Made { get; set; } = Effect.Unknown;
     public List<string> Pending { get; } = [];
     public int Here => Code.Count;
     public IEnumerable<string> Locals => locals?.Dictionary.Keys ?? Enumerable.Empty<string>();

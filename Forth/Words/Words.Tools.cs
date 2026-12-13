@@ -88,10 +88,13 @@ public static partial class Words {
                 };
 
                 if (state.IsCompiling) {
-                    state.Compile(s => {
-                        Show(s, location);
-                        return Result.Ok;
-                    });
+                    state.Compile(
+                        s => {
+                            Show(s, location);
+                            return Result.Ok;
+                        },
+                        Effect.None
+                    );
                 }
                 else {
                     Show(state, location);
@@ -648,6 +651,42 @@ public static partial class Words {
                         : $"[: in {Label(word.Body.Owner)}";
             }),
 
+        ["WARNINGS", """
+            ( -- addr )
+
+            Leaves the address of a cell that turns warnings on or off.
+            Warnings are on to begin with, and 0 WARNINGS ! turns them off.
+
+            At the end of each definition, Ian's Forth checks that its code does what its stack comment says, and warns you if it doesn't:
+
+                : SQUARE ( n -- n*n )  DUP DUP * ;
+                \ Warning: SQUARE says ( n -- n*n ) but leaves 2 items.
+
+            The definition still works as written, so a warning never stops a program.
+            At the prompt, warnings come after the ok, and in a file they start with the file's name and line number.
+
+            The check counts items, without looking at what kind they are.
+            It finds out what a built-in word does from the first line of its help, and what your words do from their stack comments.
+            A stack comment is any comment with -- in it that comes before the definition's code.
+            A definition without one is taken to do what its code does, so the words that use it are checked too.
+            Items named d or ud, such as d1, count as two, like the double-cell numbers in HELP's list.
+            Items after F: count on the floating-point stack, and a comment without F: can also list them with the other items, as Gforth's comments do.
+
+            A definition isn't checked when what it does depends on what's on the stack, as with EXECUTE, PICK and ?DUP, or when its IF and ELSE, its loops or its EXITs leave different numbers of items.
+            To leave out a definition that you know doesn't match its comment, turn warnings off while you define it:
+
+                0 WARNINGS !
+                : SQUARE ( n -- n*n )  DUP DUP * ;
+                -1 WARNINGS !
+
+            Gforth's WARNINGS has levels for more or fewer warnings, but here any number other than 0 turns them on.
+            WARNINGS isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: (, :, HELP
+            """
+        ] =
+            Constant(State.Warnings),
+
         ["WORDS", """
             ( -- )
 
@@ -748,7 +787,7 @@ public static partial class Words {
             """
         ] =
             Defining((state, name) => Find(state, word => {
-                state.Define(name, word with { Source = $"SYNONYM {name} {word.Name}" });
+                state.Define(name, word with { Source = $"SYNONYM {name} {word.Name}", Effect = Checker.EffectOf(word) });
                 return Result.Ok;
             })),
 
@@ -1301,7 +1340,8 @@ public static partial class Words {
                     name,
                     new Word(s => Replace(s, list))
                     {
-                        Source = $"VOCABULARY {name}"
+                        Source = $"VOCABULARY {name}",
+                        Effect = Effect.None
                     }
                 );
             }),

@@ -7,7 +7,7 @@ TESTING DBG
 : ADD ( n1 n2 -- n3 )  {: a b :} a b + ;
 : ADD-TWICE ( n -- n )  {: x :} x x ADD x ADD ;
 : COUNT-UP ( n -- )  0 ?DO I LOOP ;
-: FAILS ( -- )  1 0 / ;
+: FAILS ( -- n )  1 0 / ;
 
 T{ 3 4 DBG SUM-SQUARES
 c

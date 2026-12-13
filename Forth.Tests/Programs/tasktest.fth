@@ -101,7 +101,7 @@ T{ -1 ' ATOMIC@ CATCH NIP -> -9 }T
 
 TESTING ERRORS IN TASKS
 
-: BROKEN ( -- )  1 0 / ;
+: BROKEN ( -- n )  1 0 / ;
 : QUITTER ( -- )  ABORT ;
 
 T{ ' BROKEN ALPHA START-TASK PAUSE S" ALPHA: BROKEN: /: Division by zero." MENTIONS -> TRUE }T

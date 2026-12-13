@@ -1385,7 +1385,7 @@ public static partial class Words {
                     return Errors.FloatsUnderflow(1);
                 }
 
-                state.Compile(FloatLiteral(state.Floats.Pop()));
+                state.Compile(FloatLiteral(state.Floats.Pop()), Effect.PushFloat);
                 return Result.Ok;
             }),
     };
