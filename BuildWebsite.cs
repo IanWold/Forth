@@ -13,6 +13,8 @@ using Metalsharp.LiquidTemplates;
 Directory.SetCurrentDirectory((string)AppContext.GetData("EntryPointFileDirectoryPath")!);
 
 var link = new Regex(@"\]\((\w+)\.md\)");
+var block = new Regex(@"<pre><code(?: class=""language-(?<language>[\w-]+)"")?>(?<code>[^<]*)</code></pre>");
+var stack = new Regex(@"\S+");
 
 new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutput")
     .AddInput("Docs", "./")
@@ -58,7 +60,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     var lines = block.Split('\n');
 
                     if (block.StartsWith("    ")) {
-                        return $"<pre><code>{string.Join('\n', lines.Select(line => line[4..]))}</code></pre>";
+                        return $"<pre><code class=\"language-forth\">{WebUtility.HtmlEncode(string.Join('\n', lines.Select(line => line[4..])))}</code></pre>";
                     }
 
                     if (block.StartsWith("- ")) {
@@ -98,6 +100,46 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
     })
     .UseMarkdown()
     .Use(project => {
+        var state = new State(new Output(TextWriter.Null), new Input(TextReader.Null), [], TextWriter.Null);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        state.SetOrder(state.WordLists);
+
+        foreach (var file in project.OutputFiles) {
+            names.Clear();
+            file.Contents = Encoding.UTF8.GetBytes(block.Replace(file.Text, match => {
+                var lines = WebUtility.HtmlDecode(match.Groups["code"].Value).Split('\n');
+                var html = match.Groups["language"].Value switch {
+                    "forth" => lines.Select(Painted),
+                    "" when lines[0].StartsWith("||>") => lines.Select(line => line switch {
+                        ['|', '|', '>', .. var code] => Span("||>", Role.Prompt) + Painted(code),
+                        ['.', '.', '.', .. var code] => Span("...", Role.Faint) + Painted(code),
+                        ['<', ..] => stack.Replace(line, item => Span(item.Value, item.Value is ['<', ..] or [_, ':'] or "..." or "hex" or "base" ? Role.Faint : Role.Item)),
+                        _ => WebUtility.HtmlEncode(line),
+                    }),
+                    _ => null,
+                };
+
+                return html is null ? match.Value : $"<pre><code>{string.Join('\n', html)}</code></pre>";
+            }));
+        }
+
+        string Painted(string line) {
+            var html = new StringBuilder();
+            var at = 0;
+
+            foreach (var mark in Highlighter.Scan(state, line, names: names).Where(mark => mark.Role is not (Role.Plain or Role.Unknown))) {
+                html.Append(WebUtility.HtmlEncode(line[at..mark.Start])).Append(Span(line[mark.Start..mark.End], mark.Role));
+                at = mark.End;
+            }
+
+            return html.Append(WebUtility.HtmlEncode(line[at..])).ToString();
+        }
+
+        static string Span(string text, Role role) =>
+            $"<span class=\"{role.ToString().ToLowerInvariant()}\">{WebUtility.HtmlEncode(text)}</span>";
+    })
+    .Use(project => {
         var guides = link.Matches(File.ReadAllText("Docs/Guides.md"))
             .Select(match => match.Groups[1].Value.ToLowerInvariant())
             .Append("guides")
@@ -126,6 +168,16 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     body { display: flex; flex-direction: column; min-height: 100dvh; }
                     main { flex-grow: 1; }
                     code, pre, samp { font-family: "Fira Code", monospace; font-variant-ligatures: contextual; font-feature-settings: "calt" 1; }
+                    pre { background: #303030; color: #f8f8f2; border: none;
+                        code { background: none; }
+                        .immediate { color: #f92672; }
+                        .parsing, .prompt { color: #a6e22e; }
+                        .name { color: #66d9ef; }
+                        .number { color: #ae81ff; }
+                        .text { color: #e6db74; }
+                        .comment, .faint { color: #AAA; }
+                        .item { padding: 0 1ch; background: #666; color: white; }
+                    }
                     header { position: sticky; top: 0; z-index: 1; margin-bottom: 3rem; border-bottom: 0.1rem solid whitesmoke; background: white; }
                     nav { display: flex; justify-content: space-between;
                         ul, li { margin: 0; }
