@@ -84,7 +84,7 @@ public static partial class Words {
             See also: ROT, 2SWAP
             """
         ] =
-            Require((s, b, a) => s.Push(b, a)),
+            Require(2, s => (s[1], s[0]) = (s[0], s[1])),
 
         ["OVER", """
             ( x1 x2 -- x1 x2 x1 )
@@ -120,7 +120,7 @@ public static partial class Words {
             See also: -ROT, SWAP, ROLL
             """
         ] =
-            Require((s, c, b, a) => s.Push(b, c, a)),
+            Require(3, s => (s[2], s[1], s[0]) = (s[1], s[0], s[2])),
 
         ["-ROT", """
             ( x1 x2 x3 -- x3 x1 x2 )
@@ -142,7 +142,7 @@ public static partial class Words {
             See also: ROT, TUCK
             """
         ] =
-            Require((s, c, b, a) => s.Push(c, a, b)),
+            Require(3, s => (s[2], s[1], s[0]) = (s[0], s[2], s[1])),
 
         ["NIP", """
             ( x1 x2 -- x2 )
@@ -159,7 +159,10 @@ public static partial class Words {
             See also: DROP, TUCK
             """
         ] =
-            Require((s, b, _) => s.Push(b)),
+            Require(2, s => {
+                var b = s.Pop();
+                s[0] = b;
+            }),
 
         ["TUCK", """
             ( x1 x2 -- x2 x1 x2 )
@@ -1561,7 +1564,9 @@ public static partial class Words {
                     return DivisionByZero();
                 }
 
-                s.Push((long)((Int128)a * b / c));
+                var high = Math.BigMul(a, b, out var low);
+
+                s.Push(high == low >> 63 ? Quotient(low, c) : (long)((Int128)a * b / c));
 
                 return Result.Ok;
             }),
@@ -1582,6 +1587,12 @@ public static partial class Words {
             Require((s, c, b, a) => {
                 if (c == 0) {
                     return DivisionByZero();
+                }
+
+                var high = Math.BigMul(a, b, out var low);
+                if (high == low >> 63) {
+                    s.Push(Remainder(low, c), Quotient(low, c));
+                    return Result.Ok;
                 }
 
                 var product = (Int128)a * b;
@@ -2078,7 +2089,7 @@ public static partial class Words {
             See also: !, VARIABLE, 2@, C@, F@
             """
         ] =
-            Address((state, address) => state.Stack.Push(state.Memory[address])),
+            Fetching((state, address) => state.Memory[address]),
 
         ["!", """
             ( x addr -- )
@@ -2129,7 +2140,7 @@ public static partial class Words {
             See also: C!, @, COUNT
             """
         ] =
-            Address((state, address) => state.Stack.Push(state.Memory[address])),
+            Fetching((state, address) => state.Memory[address]),
 
         ["C!", """
             ( char addr -- )
@@ -2167,7 +2178,8 @@ public static partial class Words {
             """
         ] =
             Cells(2, (state, address) => {
-                state.Stack.Push(state.Memory[address + 1], state.Memory[address]);
+                state.Stack.Push(state.Memory[address + 1]);
+                state.Stack.Push(state.Memory[address]);
                 return Result.Ok;
             }),
 
@@ -2577,11 +2589,11 @@ public static partial class Words {
         var value = DoubleCell(low, high);
 
         do {
-            if (Hold(state, Number.Digit((int)(value % (uint)radix))) is Error error) {
+            (value, var digit) = value > ulong.MaxValue ? UInt128.DivRem(value, (uint)radix) : radix == 10 ? Math.DivRem((ulong)value, 10) : Math.DivRem((ulong)value, (uint)radix);
+
+            if (Hold(state, Number.Digit((int)digit)) is Error error) {
                 return error;
             }
-
-            value /= (uint)radix;
         } while (all && value != 0);
 
         PushDoubleCell(stateStack, value);

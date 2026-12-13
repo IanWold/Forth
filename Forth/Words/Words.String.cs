@@ -22,7 +22,11 @@ public static partial class Words {
         ] =
             Regions((state, first, firstLength, second, secondLength) => {
                 var memory = state.Memory;
-                state.Stack.Push(Math.Sign(memory.Span(first, firstLength).SequenceCompareTo(memory.Span(second, secondLength))));
+                var one = memory.Span(first, firstLength);
+                var other = memory.Span(second, secondLength);
+                var common = one.CommonPrefixLength(other);
+
+                state.Stack.Push(common < firstLength && common < secondLength ? one[common].CompareTo(other[common]) : firstLength.CompareTo(secondLength));
                 return Result.Ok;
             }),
 
@@ -43,7 +47,15 @@ public static partial class Words {
         ] =
             Regions((state, text, textLength, pattern, patternLength) => {
                 var memory = state.Memory;
-                var index = memory.Span(text, textLength).IndexOf(memory.Span(pattern, patternLength));
+                var haystack = memory.Span(text, textLength);
+                var needle = memory.Span(pattern, patternLength);
+                var index = patternLength == 0 ? 0 : -1;
+
+                for (var i = 0; index < 0 && i <= textLength - patternLength; i++) {
+                    if (haystack[i] == needle[0] && haystack[i + patternLength - 1] == needle[^1] && haystack.Slice(i, patternLength).SequenceEqual(needle)) {
+                        index = i;
+                    }
+                }
 
                 if (index < 0) {
                     state.Stack.Push(text, textLength, Flag(false));

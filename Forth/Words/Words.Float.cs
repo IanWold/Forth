@@ -37,7 +37,7 @@ public static partial class Words {
             See also: SWAP, FROT, FOVER
             """
         ] =
-            RequireFloats((f, b, a) => f.Push(b, a)),
+            RequireFloats(2, f => (f[0], f[1]) = (f[1], f[0])),
 
         ["FOVER", """
             ( F: r1 r2 -- r1 r2 r1 )
@@ -61,7 +61,7 @@ public static partial class Words {
             See also: ROT, FSWAP
             """
         ] =
-            RequireFloats((f, c, b, a) => f.Push(b, c, a)),
+            RequireFloats(3, f => (f[2], f[1], f[0]) = (f[1], f[0], f[2])),
 
         ["FDEPTH", """
             ( -- n )
@@ -95,7 +95,7 @@ public static partial class Words {
             See also: FS., FE., SET-PRECISION, >FLOAT, .
             """
         ] =
-            TakeFloat((state, r) => state.Output.Write($"{Number.FormatFixed(r, state.Precision)} ")),
+            TakeFloat((state, r) => PrintText(state, Number.FormatFixed(r, state.Precision, stackalloc char[Number.MaxFloatLength]), null)),
 
         ["FS.", """
             ( F: r -- )
@@ -109,7 +109,7 @@ public static partial class Words {
             See also: FE., F., SET-PRECISION
             """
         ] =
-            TakeFloat((state, r) => state.Output.Write($"{Number.FormatScientific(r, state.Precision, engineering: false)} ")),
+            TakeFloat((state, r) => PrintText(state, Number.FormatScientific(r, state.Precision, engineering: false, stackalloc char[Number.MaxFloatLength]), null)),
 
         ["FE.", """
             ( F: r -- )
@@ -123,7 +123,7 @@ public static partial class Words {
             See also: FS., F., SET-PRECISION
             """
         ] =
-            TakeFloat((state, r) => state.Output.Write($"{Number.FormatScientific(r, state.Precision, engineering: true)} ")),
+            TakeFloat((state, r) => PrintText(state, Number.FormatScientific(r, state.Precision, engineering: true, stackalloc char[Number.MaxFloatLength]), null)),
 
         ["PRECISION", """
             ( -- u )

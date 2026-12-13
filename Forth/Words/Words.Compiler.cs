@@ -74,7 +74,7 @@ public static partial class Words {
                 var body = definition.Seal(definition.Locate(state.Source, state.TokenStart));
                 var word = definition.Word;
 
-                word.Action = definition.UsesLocals || definition.UsesLoops ? Entry(body.Code, 0) : body.Run;
+                word.Action = Entry(definition, body);
                 word.Source = definition.Finish(state.Source, state.Tokens.End);
                 word.Body = body;
                 state.Definition = null;
@@ -152,7 +152,7 @@ public static partial class Words {
                 var body = quotation.Seal(quotation.Locate(state.Source, state.TokenStart));
                 var word = quotation.Word;
 
-                word.Action = quotation.UsesLocals || quotation.UsesLoops ? Entry(body.Code, 0) : body.Run;
+                word.Action = Entry(quotation, body);
                 word.Body = body;
 
                 Checker.Check(state, quotation, body);
@@ -492,13 +492,24 @@ public static partial class Words {
                             return new Error(Errors.NotCreated, "Requires a word made with CREATE.");
                         }
 
-                        var run = Entry(definition.Compiled, entry);
+                        var code = definition.Compiled;
                         var address = created.Address;
 
-                        created.Action = state => {
-                            state.Stack.Push(address);
-                            return run(state);
-                        };
+                        if (definition.UsesLocals || definition.UsesLoops) {
+                            var run = Entry(code, entry);
+
+                            created.Action = state => {
+                                state.Stack.Push(address);
+                                return run(state);
+                            };
+                        }
+                        else {
+                            created.Action = state => {
+                                state.Stack.Push(address);
+                                return Run(code, entry, state);
+                            };
+                        }
+
                         created.Effect = definition.Made;
 
                         return Result.Ok;
@@ -1894,7 +1905,10 @@ public static partial class Words {
                     locals[frame + (lastOnTop ? initialized - 1 - i : i)] = stateStack.Pop();
                 }
 
-                Array.Clear(locals, frame + initialized, count - initialized);
+                if (count > initialized) {
+                    Array.Clear(locals, frame + initialized, count - initialized);
+                }
+
                 return Result.Ok;
             },
             new Effect(initialized, 0)
