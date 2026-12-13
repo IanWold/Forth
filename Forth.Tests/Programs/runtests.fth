@@ -19,6 +19,7 @@ S" bigtest.fth" INCLUDED
 S" jsontest.fth" INCLUDED
 S" formattest.fth" INCLUDED
 S" nettest.fth" INCLUDED
+S" termtest.fth" INCLUDED
 S" blocktest.fth" INCLUDED
 S" errortest.fth" INCLUDED
 S" limittest.fth" INCLUDED

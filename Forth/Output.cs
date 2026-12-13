@@ -1,9 +1,14 @@
 namespace Forth;
 
-public class Output(TextWriter writer) {
+public class Output(TextWriter writer, bool terminal = false) {
+    private static readonly Lazy<bool> Escapes = new(ConsoleTerminal.EnableEscapes);
+
     private readonly TextWriter original = writer;
     private TextWriter target = writer;
     private Position position = Position.LineStart;
+    private bool styled;
+    private bool hidden;
+    private bool guarded;
 
     private enum Position {
         Marked,
@@ -13,6 +18,7 @@ public class Output(TextWriter writer) {
 
     public bool IsConsole => target == Console.Out && !Console.IsOutputRedirected;
     public bool IsMarked => position == Position.Marked;
+    public bool IsTerminal => target == original && (terminal || IsConsole && Escapes.Value);
 
     public void Write(ReadOnlySpan<char> text) {
         if (text.IsEmpty) {
@@ -86,6 +92,56 @@ public class Output(TextWriter writer) {
         }
 
         position = column == 0 ? Position.LineStart : Position.MidLine;
+    }
+
+    public void Style(string codes) {
+        if (IsTerminal && Environment.GetEnvironmentVariable("NO_COLOR") is null or "") {
+            target.Write($"\e[{codes}m");
+
+            styled = codes != "0";
+            
+            Guard();
+        }
+    }
+
+    public void Control(string sequence, bool moves = false) {
+        if (!IsTerminal) {
+            return;
+        }
+
+        target.Write(sequence);
+
+        if (moves) {
+            position = Position.MidLine;
+        }
+    }
+
+    public void ShowCursor(bool show) {
+        if (IsTerminal) {
+            target.Write(show ? "\e[?25h" : "\e[?25l");
+
+            hidden = !show;
+
+            Guard();
+        }
+    }
+
+    public void RestoreTerminal() {
+        if (!styled && !hidden) {
+            return;
+        }
+
+        original.Write($"{(styled ? "\e[0m" : "")}{(hidden ? "\e[?25h" : "")}");
+        original.Flush();
+
+        styled = hidden = false;
+    }
+
+    private void Guard() {
+        if (!guarded && IsConsole) {
+            guarded = true;
+            Console.CancelKeyPress += (_, _) => RestoreTerminal();
+        }
     }
 
     public void Clear() {
