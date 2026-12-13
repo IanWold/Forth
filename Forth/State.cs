@@ -90,6 +90,7 @@ public class State {
     public int TokenStart { get; set; }
     public long CommandStatus { get; set; }
     public HashSet<string> Included { get; } = [];
+    public Bundle? Bundle { get; set; }
     public Dictionary<string, string> Replacements { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Scheduler Scheduler { get; }
     public long User { get; private set; } = UserArea;

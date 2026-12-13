@@ -1,0 +1,94 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+
+namespace Forth.Tests;
+
+public partial class DocsTests {
+    private static readonly string Folder = Path.Combine(Suite.Root, "Docs");
+
+    public static TheoryData<string> Pages =>
+        [.. Directory.GetFiles(Folder, "*.md").Select(path => Path.GetFileName(path)).Order()];
+
+    [Theory(Timeout = 60_000)]
+    [MemberData(nameof(Pages))]
+    public async Task Examples(string page) {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(DocsTests), Path.GetFileNameWithoutExtension(page)));
+        var previous = Environment.CurrentDirectory;
+        var printed = new StringWriter();
+        var interpreter = new Interpreter(new Output(printed), new Input(TextReader.Null), errors: printed);
+
+        foreach (var name in (string[])["ians-forth.dll", "ians-forth.runtimeconfig.json", "ians-forth.deps.json"]) {
+            File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(workspace, name));
+        }
+
+        Environment.CurrentDirectory = workspace;
+
+        try {
+            foreach (Match block in Block().Matches(await File.ReadAllTextAsync(Path.Combine(Folder, page), cancellation))) {
+                var body = block.Groups["body"].Value;
+
+                switch (block.Groups["info"].Value.Split(' ')) {
+                    case ["forth", var file]:
+                        await File.WriteAllTextAsync(Path.Combine(workspace, file), body, cancellation);
+                        break;
+
+                    case ["forth"]:
+                        foreach (Match example in HelpTests.Example().Matches(string.Join('\n', body.Split('\n').Select(line => $"    {line}")))) {
+                            printed.GetStringBuilder().Clear();
+
+                            if (interpreter.Interpret(example.Groups["code"].Value) is Error error) {
+                                printed.WriteLine(error.Message);
+                            }
+
+                            Assert.Equal(
+                                example.Groups["output"].Captures.Select(capture => capture.Value.Trim()),
+                                printed.ToString().Trim().Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                            );
+                        }
+
+                        break;
+
+                    case ["console"]:
+                        foreach (Match command in Command().Matches(body)) {
+                            Assert.Equal(Lines(command.Groups["output"].Value), await Run(command.Groups["command"].Value));
+                        }
+
+                        break;
+                }
+            }
+
+            Assert.False(interpreter.IsDefining);
+        }
+        finally {
+            Environment.CurrentDirectory = previous;
+        }
+
+        async Task<string[]> Run(string command) {
+            var start = new ProcessStartInfo("sh", ["-c", $"exec 2>&1\n{command}"]) {
+                WorkingDirectory = workspace,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+            };
+
+            start.Environment["PATH"] = $"{AppContext.BaseDirectory}{Path.PathSeparator}{Environment.GetEnvironmentVariable("PATH")}";
+
+            using var shell = Process.Start(start)!;
+            shell.StandardInput.Close();
+
+            var output = await shell.StandardOutput.ReadToEndAsync(cancellation);
+            await shell.WaitForExitAsync(cancellation);
+
+            return Lines(output);
+        }
+
+        static string[] Lines(string text) =>
+            text.Length == 0 ? [] : [.. text.TrimEnd('\n').Split('\n').Select(line => line.TrimEnd())];
+    }
+
+    [GeneratedRegex(@"^```(?<info>.*)\n(?<body>(?:(?!```).*\n)*)```$", RegexOptions.Multiline)]
+    private static partial Regex Block();
+
+    [GeneratedRegex(@"^\$ (?<command>.*)\n(?<output>(?:(?!\$ ).*\n)*)", RegexOptions.Multiline)]
+    private static partial Regex Command();
+}

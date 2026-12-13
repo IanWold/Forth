@@ -8,8 +8,14 @@ public partial class ScriptTests {
     [GeneratedRegex(@"^\\ Command line: ians-forth (?<arguments>.*)$", RegexOptions.Multiline)]
     private static partial Regex CommandLine();
 
+    [GeneratedRegex("""'(?<argument>[^']*)'|"(?<argument>[^"]*)"|(?<argument>\S+)""")]
+    private static partial Regex Argument();
+
     [GeneratedRegex(@"^\\ Input:(?: (?<text>.*?))?\r?$", RegexOptions.Multiline)]
     private static partial Regex Input();
+
+    [GeneratedRegex(@"^\\ Output:(?: (?<text>.*?))?\r?$", RegexOptions.Multiline)]
+    private static partial Regex Output();
 
     [GeneratedRegex(@"^\\ Error: (?<text>.*?)\r?$", RegexOptions.Multiline)]
     private static partial Regex Error();
@@ -36,7 +42,7 @@ public partial class ScriptTests {
             StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
         };
 
-        foreach (var argument in CommandLine().Match(text) is { Success: true } line ? line.Groups["arguments"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries) : [file]) {
+        foreach (var argument in CommandLine().Match(text) is { Success: true } line ? Argument().Matches(line.Groups["arguments"].Value).Select(match => match.Groups["argument"].Value) : [file]) {
             start.ArgumentList.Add(argument);
         }
 
@@ -54,7 +60,17 @@ public partial class ScriptTests {
 
             await forth.WaitForExitAsync(cancellation);
 
-            Assert.Empty(Suite.FindFailures(path, Result.Ok, await output));
+            var printed = await output;
+
+            Assert.Empty(Suite.FindFailures(path, Result.Ok, printed));
+
+            if (Output().Matches(text) is { Count: > 0 } expected) {
+                Assert.Equal(
+                    expected.Select(line => line.Groups["text"].Value.TrimEnd()),
+                    printed.TrimEnd('\n').Split('\n').Select(line => line.TrimEnd())
+                );
+            }
+
             Assert.Equal(
                 Error().Matches(text).Select(line => line.Groups["text"].Value),
                 (await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r'))
@@ -89,5 +105,108 @@ public partial class ScriptTests {
 
         Assert.Equal(0, forth.ExitCode);
         Assert.Equal("Saved without CLOSE-FILE\n", await File.ReadAllTextAsync(Path.Combine(workspace, "unclosed.txt"), cancellation));
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task BuiltProgramRuns() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(BuiltProgramRuns));
+        var source = Path.Combine(workspace, "source");
+
+        foreach (var (name, text) in ((string, string)[])[
+            (
+                "source/main.fth",
+                """
+                    INCLUDE lib/greet.fth
+                    REQUIRE ./lib/../lib/greet.fth
+                    0 ARG TYPE CR
+                    NEXT-ARG GREET
+                    NEXT-ARG TYPE CR
+                    INCLUDE disk.fth
+                    S" .hidden/secret.fth" ' INCLUDED CATCH . 2DROP CR
+                    1 0 /
+                    """
+            ),
+            (
+                "source/lib/greet.fth",
+                """
+                    REQUIRE ../shared.fth
+                    : GREET ( addr u -- )  ." Hello, " TYPE ." !" CR ;
+                    """
+            ),
+            ("source/shared.fth", ".( Shared) CR"),
+            ("source/notes.txt", "Not a program"),
+            ("source/.hidden/secret.fth", ".( INCORRECT RESULT: bundled a hidden folder) CR"),
+            ("lib/greet.fth", ".( INCORRECT RESULT: read the disk before the bundle) CR"),
+            ("disk.fth", ".( From the disk) CR"),
+        ]) {
+            var path = Path.Combine(workspace, name);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path, text, cancellation);
+        }
+
+        var (built, _, buildErrors) = await Run(Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["--build", "source/main.fth", "-o", "greet"]);
+        
+        Assert.Equal((0, ""), (built, buildErrors));
+
+        Directory.Delete(source, recursive: true);
+
+        foreach (var name in (string[])["ians-forth.dll", "ians-forth.runtimeconfig.json", "ians-forth.deps.json"]) {
+            File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(workspace, name));
+        }
+
+        var (status, output, errors) = await Run(Path.Combine(workspace, "greet"), ["Ada", "--help"]);
+
+        Assert.Equal(["Shared", "greet", "Hello, Ada!", "--help", "From the disk", "-38"], output.TrimEnd().Split('\n').Select(line => line.TrimEnd()));
+        Assert.Equal("main.fth:8: /: Division by zero.\n", errors);
+        Assert.Equal(1, status);
+
+        async Task<(int Status, string Output, string Errors)> Run(string program, string[] arguments) {
+            using var forth = Process.Start(new ProcessStartInfo(program, arguments) {
+                WorkingDirectory = workspace,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            })!;
+
+            var printed = forth.StandardOutput.ReadToEndAsync(cancellation);
+            var reported = forth.StandardError.ReadToEndAsync(cancellation);
+
+            await forth.WaitForExitAsync(cancellation);
+            return (forth.ExitCode, await printed, await reported);
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task WatchRunsAgain() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(WatchRunsAgain));
+        var part = Path.Combine(workspace, "part.fth");
+
+        await File.WriteAllTextAsync(Path.Combine(workspace, "main.fth"), "INCLUDE part.fth\n.( Main) CR\n", cancellation);
+        await File.WriteAllTextAsync(part, ".( First) CR\n", cancellation);
+
+        using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["--watch", "main.fth"]) {
+            WorkingDirectory = workspace,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        })!;
+
+        try {
+            Assert.Equal(["First", "Main"], [await Line(forth.StandardOutput), await Line(forth.StandardOutput)]);
+
+            await File.WriteAllTextAsync(part, "1 0 /\n", cancellation);
+            
+            Assert.Equal($"{part}:1: /: Division by zero.", await Line(forth.StandardError));
+
+            await File.WriteAllTextAsync(part, ".( Second) CR\n", cancellation);
+            
+            Assert.Equal(["Second", "Main"], [await Line(forth.StandardOutput), await Line(forth.StandardOutput)]);
+        }
+        finally {
+            forth.Kill();
+        }
+
+        async Task<string?> Line(StreamReader reader) =>
+            (await reader.ReadLineAsync(cancellation))?.TrimEnd();
     }
 }

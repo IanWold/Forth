@@ -13,7 +13,7 @@ public partial class Interpreter {
     private readonly Action<string> report;
     private bool idling;
 
-    public Interpreter(Output output, Input input, IEnumerable<string>? arguments = null, ITerminal? terminal = null, Action<string>? report = null, TextWriter? errors = null) {
+    public Interpreter(Output output, Input input, IEnumerable<string>? arguments = null, ITerminal? terminal = null, Action<string>? report = null, TextWriter? errors = null, Bundle? bundle = null) {
         this.output = output;
         this.input = input;
         this.terminal = terminal;
@@ -21,7 +21,7 @@ public partial class Interpreter {
             output.EndLine();
             output.WriteLine(message);
         });
-        state = new State(output, input, arguments ?? ["ians-forth"], errors ?? Console.Error);
+        state = new State(output, input, arguments ?? ["ians-forth"], errors ?? Console.Error) { Bundle = bundle };
         state.Scheduler.Failed = (job, error) => Report($"{job.Name}: {error.Message}");
         editor = terminal is null ? null : new LineEditor(terminal, Complete, Idle);
         user = new UserSource(() => {
@@ -37,6 +37,8 @@ public partial class Interpreter {
     }
 
     public bool IsDefining => state.IsDefining;
+
+    public IEnumerable<string> Included => state.Included;
 
     public (string Line, int Start)? Failure { get; private set; }
 
@@ -201,18 +203,51 @@ public partial class Interpreter {
         return Finish(result);
     }
 
-    public Result Include(string path) {
-        var result = Guard(() => Include(state, path));
+    public Result Include(string path) =>
+        Finish(Closed(Guard(() => Include(state, path)), $"{path}: "));
 
-        if (result is Ok && state.Definition is { } definition) {
-            while (definition.Enclosing is { } enclosing) {
-                definition = enclosing;
+    public Result Evaluate(string code) {
+        user.Enter(code);
+        state.Reload();
+
+        return Finish(Closed(Guard(() => Interpret(state)), ""));
+    }
+
+    public Result EachLine(string code) {
+        user.Enter($":NONAME {code}");
+        state.Reload();
+
+        return Finish(Guard(() => {
+            if (Interpret(state) is not Ok and var failed) {
+                return failed;
             }
 
-            result = new Error(Errors.ControlMismatch, $"{path}: Unclosed definition of {(definition.Named ? definition.Word.Name : ":NONAME")}.");
-        }
+            if (Words.Dictionary[";"].Action(state) is not Ok and var unclosed) {
+                return unclosed;
+            }
 
-        return Finish(result);
+            if (state.Stack.Count == 0 || !state.TryGetWord(state.Stack.Pop(), out var word)) {
+                return Errors.Token();
+            }
+
+            var memory = state.Memory;
+            memory.TryAllocate(256, out var line);
+
+            try {
+                for (var number = 1; input.ReadLine() is string text; number++) {
+                    state.Stack.Push(line, memory.Store(line, text));
+
+                    if (word.Call(state) is not Ok and var result) {
+                        return result is Error { Located: false } error ? error with { Message = $"stdin:{number}: {error.Message}", Located = true } : result;
+                    }
+                }
+
+                return Result.Ok;
+            }
+            finally {
+                memory.TryFree(line);
+            }
+        }));
     }
 
     public static Result Interpret(State state) {
@@ -263,22 +298,22 @@ public partial class Interpreter {
     }
 
     public static Result Include(State state, string path) {
-        if (Resolve(state, path) is not string resolved) {
+        if (Resolve(state, path) is not (string resolved, var bundled)) {
             return new Error(Errors.MissingFile, $"File not found: {path}");
         }
 
-        FileStream stream;
+        Stream stream;
         try {
-            stream = new FileStream(resolved, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            stream = bundled ? state.Bundle!.Open(resolved) : new FileStream(resolved, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
             return new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}");
         }
 
-        return IncludeFile(state, state.OpenFile(new StreamChannel(stream, binary: false, resolved)), resolved);
+        return IncludeFile(state, state.OpenFile(new StreamChannel(stream, binary: false, resolved)), resolved, bundled);
     }
 
-    public static Result IncludeFile(State state, long id, string path) {
+    public static Result IncludeFile(State state, long id, string path, bool bundled = false) {
         if (!state.TryGetFile(id, out var channel) || channel is not StreamChannel file) {
             return new Error(Errors.FileError, "Invalid file.");
         }
@@ -288,8 +323,8 @@ public partial class Interpreter {
             return Errors.Overflow();
         }
 
-        state.Included.Add(Path.GetFullPath(path));
-        var source = new FileSource(id, path, file.Settle());
+        state.Included.Add(Key(path, bundled));
+        var source = new FileSource(id, path, file.Settle(), bundled ? Bundle.Folder(path) : null);
         state.Push(source);
 
         try {
@@ -315,22 +350,36 @@ public partial class Interpreter {
         }
     }
 
-    public static string? Resolve(State state, string path) {
+    public static (string Path, bool Bundled)? Resolve(State state, string path) {
+        var bundle = state.Bundle;
+
         if (!Path.IsPathRooted(path)) {
             for (var i = state.Sources.Count - 1; i >= 0; i--) {
                 if (state.Sources[i] is FileSource file) {
                     var relative = Path.Combine(file.Folder, path);
-                    if (File.Exists(relative)) {
-                        return relative;
+
+                    if (file.Bundled && bundle!.Find(relative) is string name) {
+                        return (name, true);
+                    }
+
+                    if (!file.Bundled && File.Exists(relative)) {
+                        return (relative, false);
                     }
 
                     break;
                 }
             }
+
+            if (bundle?.Find(path) is string root) {
+                return (root, true);
+            }
         }
 
-        return File.Exists(path) ? path : null;
+        return File.Exists(path) ? (path, false) : null;
     }
+
+    public static string Key(string path, bool bundled) =>
+        bundled ? path : Path.GetFullPath(path);
 
     private static Result Execute(State state, ReadOnlySpan<char> token) {
         if (state.IsCompiling && state.Definition!.TryGetLocal(token, out var local)) {
@@ -412,6 +461,18 @@ public partial class Interpreter {
 
             return new Error(Errors.Unsupported, $"Internal error: {exception.Message}");
         }
+    }
+
+    private Result Closed(Result result, string location) {
+        if (result is not Ok || state.Definition is not { } definition) {
+            return result;
+        }
+
+        while (definition.Enclosing is { } enclosing) {
+            definition = enclosing;
+        }
+
+        return new Error(Errors.ControlMismatch, $"{location}Unclosed definition of {(definition.Named ? definition.Word.Name : ":NONAME")}.");
     }
 
     private Result Finish(Result result) {
