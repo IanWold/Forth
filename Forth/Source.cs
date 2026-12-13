@@ -94,6 +94,7 @@ public class FileSource(long id, string path, Stream stream) : Source {
     public override long Id => id;
     public override int Line => line;
     public string Path => path;
+    public string Folder { get; } = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path)) ?? "";
 
     public override bool Refill() {
         if (reader.ReadLine() is not string text) {

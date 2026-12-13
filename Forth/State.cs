@@ -29,6 +29,7 @@ public class State {
     private readonly Dictionary<Word, int> wordTokens = [with(ReferenceEqualityComparer.Instance)];
     private readonly Dictionary<Word, long> names = [with(ReferenceEqualityComparer.Instance)];
     private readonly Dictionary<long, Channel> files = [];
+    private readonly Dictionary<long, Queue<string>> folders = [];
     private readonly long[] transient = new long[8];
     private readonly List<Word> code = [];
     private readonly List<int> positions = [];
@@ -54,7 +55,7 @@ public class State {
         files[StandardOutput] = new OutputChannel(output);
         files[StandardError] = new OutputChannel(output, errors);
         Tokens = new Tokenizer(Memory);
-        Blocks = new Blocks(Memory, "blocks.blk");
+        Blocks = new Blocks(Memory, Path.GetFullPath("blocks.blk"));
         Forth = new WordList(1, "FORTH", Words.Dictionary);
         WordLists.Add(Forth);
         Current = Forth;
@@ -365,6 +366,17 @@ public class State {
 
     public bool TryGetFile(long id, [MaybeNullWhen(false)] out Channel channel) =>
         files.TryGetValue(id, out channel);
+
+    public long OpenFolder(Queue<string> entries) {
+        folders[nextFile] = entries;
+        return nextFile++;
+    }
+
+    public bool TryGetFolder(long id, [MaybeNullWhen(false)] out Queue<string> entries) =>
+        folders.TryGetValue(id, out entries);
+
+    public bool CloseFolder(long id) =>
+        folders.Remove(id);
 
     public bool CloseFile(long id) {
         if (id <= StandardError) {
