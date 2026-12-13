@@ -17,7 +17,7 @@ if (Bundle.Read(Environment.ProcessPath) is { } bundle) {
 }
 
 switch (args) {
-    case ["--help", var name] when Words.Dictionary.TryGetValue(name, out var word):
+    case ["--help", var name] when Words.TryGetBuiltIn(name, out var word, out _):
         output.WriteWrapped(word.Help);
         return 0;
     case ["--help", var name]:

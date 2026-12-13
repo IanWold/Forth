@@ -808,8 +808,25 @@ public static partial class Words {
         }
 
         var start = append && buffer != 0 ? memory[buffer] : 0;
-        var needed = 1 + start + length;
         var text = memory.Span(address, length).ToArray();
+
+        if (Reserve(state, variable, ref buffer, size, 1 + start + length) is Error full) {
+            return full;
+        }
+
+        if (!append) {
+            memory.Detach(buffer);
+        }
+
+        memory[buffer] = start + length;
+        
+        text.CopyTo(memory.Span(buffer + 1 + start, length));
+
+        return Result.Ok;
+    }
+
+    private static Result Reserve(State state, long variable, ref long buffer, long size, long needed) {
+        var memory = state.Memory;
 
         if (buffer == 0) {
             if (!memory.TryAllocate(Math.Max(needed, 16), out buffer)) {
@@ -821,10 +838,6 @@ public static partial class Words {
         else if (size < needed && !memory.TryResize(buffer, Math.Max(needed, Math.Min(needed * 2, Memory.Limit)))) {
             return Errors.Thrown(-61);
         }
-
-        memory[buffer] = start + length;
-        
-        text.CopyTo(memory.Span(buffer + 1 + start, length));
 
         return Result.Ok;
     }

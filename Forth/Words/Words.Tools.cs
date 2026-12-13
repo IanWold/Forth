@@ -277,16 +277,22 @@ public static partial class Words {
             You can also get help from the command line, as in ians-forth --help dup.
             Put quotes around names that contain characters like > and *, which mean something else there.
 
+            Both explain the words in the word lists that come with Ian's Forth, such as JSON, even when those lists aren't in the search order.
+
             HELP isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SEE, WORDS
             """
         ] =
-            new(state => Find(state, word => {
-                state.Output.EndLine();
-                state.Output.WriteWrapped(word.Help);
-                return Result.Ok;
-            })),
+            new(state => Find(
+                state,
+                word => {
+                    state.Output.EndLine();
+                    state.Output.WriteWrapped(word.Help);
+                    return Result.Ok;
+                },
+                builtIn: true
+            )),
 
         ["SEE", """
             ( "name" -- )
@@ -958,14 +964,7 @@ public static partial class Words {
 
                 state.Define(
                     name,
-                    new Word(s => {
-                        if (s.Order.Count == 0) {
-                            return new Error(Errors.OrderUnderflow, "The search order is empty.");
-                        }
-
-                        s.SetOrder([list, .. s.Order.Skip(1)]);
-                        return Result.Ok;
-                    })
+                    new Word(s => Replace(s, list))
                     {
                         Source = $"VOCABULARY {name}"
                     }

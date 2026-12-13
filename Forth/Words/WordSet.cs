@@ -1,7 +1,8 @@
 namespace Forth;
 
-public class WordSet(string heading) {
+public class WordSet(string heading, string? list = null) {
     public string Heading { get; } = heading;
+    public string? List { get; } = list;
     public List<Word> Words { get; } = [];
 
     public Word this[string name, string description] {

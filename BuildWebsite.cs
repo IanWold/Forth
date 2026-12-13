@@ -29,7 +29,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 .Where(alias => set.Words.Any(word => word.Name == alias.Name))
                 .Select(alias => Words.Dictionary[alias.Alias]);
 
-            return new Section(set.Heading, page, [
+            return new Section(set.Heading, page, set.List, [
                 .. set.Words.Concat(aliases).Select(word => new Entry(
                     word.Name,
                     word.Help.ReplaceLineEndings("\n"),
@@ -82,6 +82,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             project.AddOutput(new MetalsharpFile(
                 $"""
                 <h2>{section.Heading}</h2>
+                {(section.List is { } list ? $"<p>Apart from <code>{list}</code> itself, these words are in the {list} word list, so type <code>ALSO {list}</code> before using them.</p>" : "")}
                 {string.Join('\n', entryHtmls)}
                 """
                 ,
@@ -192,6 +193,6 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
     .UseLiquidTemplates("templates", loadFromFilesystem: false)
     .Build();
 
-record Section(string Heading, string Page, Entry[] Entries);
+record Section(string Heading, string Page, string? List, Entry[] Entries);
 
 record Entry(string Name, string Help, string Link);
