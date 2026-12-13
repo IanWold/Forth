@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text;
 
@@ -27,7 +28,9 @@ public static partial class Words {
         ("XKEY?", "KEY?"),
     ];
 
-    public static readonly Dictionary<string, Word> Dictionary = Combine(Sets());
+    public static readonly Dictionary<string, Dictionary<string, Word>> Lists = Combine(Sets());
+
+    public static readonly Dictionary<string, Word> Dictionary = Lists["FORTH"];
 
     public static WordSet[] Sets() => [
         CoreWords(),
@@ -45,21 +48,47 @@ public static partial class Words {
         TextWords(),
         CollectionWords(),
         BigWords(),
+        JsonWords(),
     ];
 
-    private static Dictionary<string, Word> Combine(WordSet[] sets) {
-        var words = new Dictionary<string, Word>(512, StringComparer.OrdinalIgnoreCase);
+    public static bool TryGetBuiltIn(string name, [MaybeNullWhen(false)] out Word word, out string list) {
+        foreach (var (key, words) in Lists) {
+            if (words.TryGetValue(name, out word)) {
+                list = key;
+                return true;
+            }
+        }
+
+        word = null;
+        list = "";
+
+        return false;
+    }
+
+    private static Dictionary<string, Dictionary<string, Word>> Combine(WordSet[] sets) {
+        var forth = new Dictionary<string, Word>(512, StringComparer.OrdinalIgnoreCase);
+        var lists = new Dictionary<string, Dictionary<string, Word>>(StringComparer.OrdinalIgnoreCase) { ["FORTH"] = forth };
+
         foreach (var set in sets) {
             foreach (var word in set.Words) {
-                words.Add(word.Name, word);
+                if (set.List is { } list && !list.Equals(word.Name, StringComparison.OrdinalIgnoreCase)) {
+                    if (!lists.TryGetValue(list, out var words)) {
+                        lists[list] = words = new(StringComparer.OrdinalIgnoreCase);
+                    }
+
+                    words.Add(word.Name, word);
+                }
+                else {
+                    forth.Add(word.Name, word);
+                }
             }
         }
 
         foreach (var (alias, name) in Aliases) {
-            words.Add(alias, words[name] with { Name = alias, Source = $"SYNONYM {alias} {name}" });
+            forth.Add(alias, forth[name] with { Name = alias, Source = $"SYNONYM {alias} {name}" });
         }
 
-        return words;
+        return lists;
     }
 
     public static Result Run(Word[] code, int ip, State state) {
@@ -732,13 +761,23 @@ public static partial class Words {
         return Result.Ok;
     }
 
-    private static Result Find(State state, Func<Word, Result> use) {
+    private static Result Find(State state, Func<Word, Result> use, bool builtIn = false) {
         var name = state.Tokens.Next();
         if (name.IsEmpty) {
             return Errors.Name();
         }
 
-        return state.TryFind(name, out var word) ? use(word) : Errors.Unknown(name);
+        return state.TryFind(name, out var word) || builtIn && TryGetBuiltIn(name.ToString(), out word, out _) ? use(word) : Errors.Unknown(name);
+    }
+
+    private static Result Replace(State state, WordList list) {
+        if (state.Order.Count == 0) {
+            return new Error(Errors.OrderUnderflow, "The search order is empty.");
+        }
+
+        state.SetOrder([list, .. state.Order.Skip(1)]);
+        
+        return Result.Ok;
     }
 
     private static Result ReadName(State state, out string name) {

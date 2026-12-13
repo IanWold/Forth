@@ -100,6 +100,12 @@ public class Memory(int reserved) {
         return address;
     }
 
+    public void Attach(long address, object handle) =>
+        handles[address] = handle;
+
+    public void Detach(long address) =>
+        handles.Remove(address);
+
     public bool TryGetHandle<T>(long address, [NotNullWhen(true)] out T? handle) where T : class =>
         (handle = handles.GetValueOrDefault(address) as T) is not null;
 

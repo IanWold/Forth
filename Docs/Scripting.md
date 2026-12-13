@@ -1,4 +1,4 @@
-Ian's Forth runs programs from the command line as well as at the prompt, so you can use it for the small tools and scripts you might otherwise write for a shell. This page covers running programs, code on the command line, reading and writing files and folders, matching text, keeping lists and tables, running other commands, and turning a program into a command you can share. It assumes you've read the [tutorial](tutorial.md), or know some Forth already.
+Ian's Forth runs programs from the command line as well as at the prompt, so you can use it for the small tools and scripts you might otherwise write for a shell. This page covers running programs, code on the command line, reading and writing files and folders, matching text, keeping lists and tables, reading and writing JSON, running other commands, and turning a program into a command you can share. It assumes you've read the [tutorial](tutorial.md), or know some Forth already.
 
 ## Running a program
 
@@ -236,6 +236,42 @@ TIMES ' . EACH  \ 17 30 42
 ```
 
 Vectors and tables are in memory reserved by `ALLOCATE`, so give them back with `FREE` when you've finished with them.
+
+## JSON
+
+The words for JSON are in a word list of their own, so put it in the search order first with `ALSO JSON`. `S>JSON` reads JSON text and leaves a handle to what it read, and the words that read JSON take the handle and a path to a value, such as `users[0].name`:
+
+```console
+$ echo '{"users": [{"name": "Ada", "born": 1815}, {"name": "Grace", "born": 1906}]}' | ians-forth -e 'ALSO JSON  STDIN SLURP-FID 2DUP S>JSON VALUE DOC  DROP FREE THROW' -e ': .USERS ( -- )  DOC S" users" JSON-COUNT 0 ?DO  DOC I S" users[%d].name" FORMAT JSON$@ TYPE SPACE  DOC I S" users[%d].born" FORMAT JSON@ . CR  LOOP ;  .USERS'
+Ada 1815
+Grace 1906
+```
+
+A path has a key after each dot and an index in brackets, counting from 0, and the empty path is the whole document. `JSON@` reads a whole number, or -1 for true and 0 for false, `JSONF@` reads any number onto the float stack, and `JSON$@` reads a string. `JSON?` tells whether there's a value at a path, `JSON-TYPE` tells what kind of value it is, `JSON-COUNT` tells how many items an array or keys an object has, and `JSON-KEY@` gives the keys of an object in order. Give the handle back with `FREE` when you've finished with it.
+
+To write JSON, keep it in a variable, as `$!` and `$+!` do. The words that write JSON add to the string, put in the commas, and throw an exception if a key or a value doesn't belong where it would go:
+
+```forth
+ALSO JSON
+VARIABLE OUT
+OUT JSON{
+  S" name" OUT JSON-KEY  S" Ada" OUT JSON$
+  S" langs" OUT JSON-KEY  OUT JSON[  S" en" OUT JSON$  S" fr" OUT JSON$  OUT ]JSON
+  S" active" OUT JSON-KEY  TRUE OUT JSON-FLAG
+OUT }JSON
+OUT $@ TYPE  \ {"name":"Ada","langs":["en","fr"],"active":true}
+OUT $FREE
+```
+
+After a line break, the next value starts a new line of its own, which is how JSON Lines files keep one value on each line:
+
+```forth
+: RECORD ( n -- )  OUT JSON{  S" n" OUT JSON-KEY  OUT JSON#  OUT }JSON  S\" \n" OUT $+! ;
+1 RECORD  2 RECORD  OUT $@ TYPE  \ {"n":1}
+\ {"n":2}
+```
+
+`JSON>S` gives the JSON text of any value in a document, and `JSON-TEXT` adds JSON text as one value, so a program can copy part of one document into another.
 
 ## Running other commands
 

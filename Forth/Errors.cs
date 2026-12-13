@@ -10,6 +10,7 @@ public static class Errors {
     public const long InvalidAddress = -9;
     public const long DivisionByZero = -10;
     public const long OutOfRange = -11;
+    public const long TypeMismatch = -12;
     public const long Undefined = -13;
     public const long CompileOnly = -14;
     public const long EmptyName = -16;
@@ -52,6 +53,9 @@ public static class Errors {
     public const long DeleteDirFailed = -267;
     public const long InvalidPattern = -268;
     public const long InvalidHandle = -269;
+    public const long InvalidJson = -270;
+    public const long InvalidJsonPath = -271;
+    public const long JsonNotFound = -272;
 
     private static readonly string[] Standard = [
         "Aborted.",
@@ -150,6 +154,9 @@ public static class Errors {
         "DELETE-DIR failed.",
         "Invalid pattern.",
         "Invalid handle.",
+        "Invalid JSON.",
+        "Invalid JSON path.",
+        "JSON value not found.",
     ];
 
     public static Error Thrown(long code) =>

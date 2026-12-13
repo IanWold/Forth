@@ -60,6 +60,13 @@ public class State {
         Blocks = new Blocks(Memory, Path.GetFullPath("blocks.blk"));
         Forth = new WordList(1, "FORTH", Words.Dictionary);
         WordLists.Add(Forth);
+
+        foreach (var (name, words) in Words.Lists) {
+            if (words != Words.Dictionary) {
+                WordLists.Add(new WordList(-1 - WordLists.Count, name, words));
+            }
+        }
+
         Current = Forth;
         SetOrder([Forth]);
         Scheduler = new Scheduler(this);
@@ -165,11 +172,9 @@ public class State {
             }
         }
 
-        if (list == Forth) {
-            foreach (var word in Words.Dictionary.Values) {
-                if (hidden || seen.Add(word.Name)) {
-                    yield return word;
-                }
+        foreach (var word in list.BuiltIns) {
+            if (hidden || seen.Add(word.Name)) {
+                yield return word;
             }
         }
     }
@@ -186,7 +191,7 @@ public class State {
     }
 
     public WordList CreateWordList(string? name = null) {
-        var list = new WordList(WordLists[^1].Id + 1, name, []);
+        var list = new WordList(WordLists.Max(candidate => candidate.Id) + 1, name, []);
         WordLists.Add(list);
         return list;
     }
@@ -506,6 +511,7 @@ public class WordList(long id, string? name, Dictionary<string, Word> builtins) 
     public long Id => id;
     public string Name => name ?? id.ToString();
     public IReadOnlyList<Word> History => history;
+    public IEnumerable<Word> BuiltIns => builtins.Values;
 
     public void Add(Word word) {
         history.Add(word);

@@ -16,7 +16,7 @@ public partial class HelpTests : IDisposable {
         Environment.CurrentDirectory = Workspace;
 
     public static TheoryData<string> Names =>
-        [.. Words.Dictionary.Keys];
+        [.. Words.Lists.Values.SelectMany(words => words.Keys)];
 
     public void Dispose() {
         Environment.CurrentDirectory = previous;
@@ -26,12 +26,18 @@ public partial class HelpTests : IDisposable {
     [Theory]
     [MemberData(nameof(Names))]
     public void Help(string name) {
-        var description = Words.Dictionary[name].Description.ReplaceLineEndings("\n");
+        Assert.True(Words.TryGetBuiltIn(name, out var word, out var list));
+
+        var description = word.Description.ReplaceLineEndings("\n");
         var printed = new StringWriter();
         var output = new Output(printed);
         var interpreter = new Interpreter(output, new Input(TextReader.Null), errors: printed);
 
         Assert.StartsWith("( ", description);
+
+        if (list != "FORTH") {
+            Assert.IsType<Ok>(interpreter.Interpret($"ALSO {list}").Value);
+        }
 
         foreach (Match example in Example().Matches(description)) {
             printed.GetStringBuilder().Clear();
@@ -49,7 +55,7 @@ public partial class HelpTests : IDisposable {
         Assert.False(interpreter.IsDefining);
 
         if (description.Split('\n')[^1] is var last && last.StartsWith(SeeAlso)) {
-            Assert.All(last[SeeAlso.Length..].Split(", "), link => Assert.Contains(link, Words.Dictionary.Keys));
+            Assert.All(last[SeeAlso.Length..].Split(", "), link => Assert.True(Words.TryGetBuiltIn(link, out _, out _), $"{link} isn't a word."));
         }
     }
 }
