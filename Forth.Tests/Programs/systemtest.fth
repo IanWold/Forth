@@ -21,6 +21,137 @@ T{ S" exit 7" SYSTEM $? -> 7 }T
 T{ $? -> 7 }T
 T{ S" exit 0" SYSTEM $? -> 0 }T
 
+CREATE LINE 80 CHARS ALLOT
+0 VALUE PIPE
+0 VALUE OPENED
+
+: SAME? ( addr1 u1 addr2 u2 -- flag ) 2OVER S= ROT ROT DROP FREE THROW ;
+: FIRST-CHAR ( addr u -- char u ) OVER C@ SWAP ROT FREE THROW ;
+
+TESTING SH-GET
+
+T{ S" echo Hello" SH-GET S\" Hello\n" SAME? -> TRUE }T
+T{ S" echo Wörld 😀" SH-GET S\" Wörld 😀\n" SAME? -> TRUE }T
+T{ S" printf 'a\nb'" SH-GET S\" a\nb" SAME? -> TRUE }T
+T{ S" exit 3" SH-GET S" " SAME? $? -> TRUE 3 }T
+T{ S" echo Done" SH-GET S\" Done\n" SAME? $? -> TRUE 0 }T
+T{ S" printf '\377a'" SH-GET FIRST-CHAR -> 255 2 }T
+T{ S" seq 1 100000" SH-GET SWAP FREE THROW -> 588895 }T
+
+TESTING OPEN-PIPE CLOSE-PIPE
+
+T{ S" printf 'one\ntwo\n'" R/O OPEN-PIPE SWAP TO PIPE -> 0 }T
+T{ LINE 80 PIPE READ-LINE -> 3 TRUE 0 }T
+T{ LINE 3 S" one" S= -> TRUE }T
+T{ LINE 80 PIPE READ-LINE -> 3 TRUE 0 }T
+T{ LINE 3 S" two" S= -> TRUE }T
+T{ LINE 80 PIPE READ-LINE -> 0 FALSE 0 }T
+T{ PIPE FILE-POSITION -> 0 0 -65 }T
+T{ PIPE FILE-SIZE -> 0 0 -66 }T
+T{ 0. PIPE REPOSITION-FILE -> -73 }T
+T{ S" text" PIPE WRITE-LINE -> -76 }T
+T{ PIPE CLOSE-PIPE -> 0 0 }T
+T{ PIPE CLOSE-PIPE -> 0 -62 }T
+T{ PIPE CLOSE-FILE -> -62 }T
+
+T{ S" exit 5" R/O OPEN-PIPE THROW CLOSE-PIPE -> 5 0 }T
+T{ S" exit 5" R/O OPEN-PIPE THROW CLOSE-FILE -> 0 }T
+T{ S" ians-forth-no-such-command 2> /dev/null" R/O OPEN-PIPE THROW CLOSE-PIPE -> 127 0 }T
+T{ S" true" R/W OPEN-PIPE -> 0 -69 }T
+T{ S" true" R/W BIN OPEN-PIPE -> 0 -69 }T
+T{ STDIN CLOSE-PIPE -> 0 -62 }T
+T{ 12345 CLOSE-PIPE -> 0 -62 }T
+
+T{ S" printf '\303\251'" R/O OPEN-PIPE SWAP TO PIPE -> 0 }T
+T{ LINE 80 PIPE READ-FILE -> 1 0 }T
+T{ LINE C@ PIPE CLOSE-PIPE -> 233 0 0 }T
+T{ S" printf '\303\251'" R/O BIN OPEN-PIPE SWAP TO PIPE -> 0 }T
+T{ LINE 80 PIPE READ-FILE -> 2 0 }T
+T{ LINE C@ LINE CHAR+ C@ PIPE CLOSE-PIPE -> 195 169 0 0 }T
+
+T{ S" cat > piped.txt" W/O OPEN-PIPE SWAP TO PIPE -> 0 }T
+T{ S" Wörld 😀" PIPE WRITE-LINE -> 0 }T
+T{ LINE 80 PIPE READ-LINE -> 0 0 -71 }T
+T{ PIPE CLOSE-PIPE -> 0 0 }T
+T{ S" piped.txt" SLURP-FILE S\" Wörld 😀\n" SAME? -> TRUE }T
+
+CREATE BYTE 233 ,
+T{ S" cat > piped.bin" W/O BIN OPEN-PIPE SWAP TO PIPE -> 0 }T
+T{ BYTE 1 PIPE WRITE-FILE -> 0 }T
+T{ PIPE CLOSE-PIPE -> 0 0 }T
+T{ S" piped.bin" R/O BIN OPEN-FILE SWAP TO OPENED -> 0 }T
+T{ OPENED SLURP-FID FIRST-CHAR -> 233 1 }T
+T{ OPENED CLOSE-FILE -> 0 }T
+
+T{ S" exit 2" W/O OPEN-PIPE THROW CLOSE-PIPE -> 2 0 }T
+
+TESTING SLURP-FILE SPIT-FILE SLURP-FID
+
+T{ S\" One\nTwö 😀\n" S" slurp.txt" SPIT-FILE -> }T
+T{ S" slurp.txt" SLURP-FILE S\" One\nTwö 😀\n" SAME? -> TRUE }T
+T{ S" Short" S" slurp.txt" SPIT-FILE -> }T
+T{ S" slurp.txt" SLURP-FILE S" Short" SAME? -> TRUE }T
+T{ S" " S" slurp.txt" SPIT-FILE -> }T
+T{ S" slurp.txt" SLURP-FILE S" " SAME? -> TRUE }T
+T{ S\" S\" missing.txt\" SLURP-FILE" THROWN -> -38 }T
+T{ S\" S\" missing/new.txt\" SLURP-FILE" THROWN -> -38 }T
+T{ S\" S\" .\" SLURP-FILE" THROWN -> -37 }T
+T{ S\" S\" Hello\" S\" missing/new.txt\" SPIT-FILE" THROWN -> -37 }T
+T{ S\" S\" Hello\" S\" .\" SPIT-FILE" THROWN -> -37 }T
+
+T{ S\" First\nRest\nof it\n" S" slurp.txt" SPIT-FILE -> }T
+T{ S" slurp.txt" R/O OPEN-FILE SWAP TO OPENED -> 0 }T
+T{ LINE 80 OPENED READ-LINE -> 5 TRUE 0 }T
+T{ OPENED SLURP-FID S\" Rest\nof it\n" SAME? -> TRUE }T
+T{ OPENED SLURP-FID S" " SAME? -> TRUE }T
+T{ OPENED CLOSE-FILE -> 0 }T
+T{ S" OPENED SLURP-FID" THROWN -> -37 }T
+T{ S" STDOUT SLURP-FID" THROWN -> -37 }T
+T{ S" printf piped" R/O OPEN-PIPE THROW DUP SLURP-FID S" piped" SAME? SWAP CLOSE-PIPE -> TRUE 0 0 }T
+
+TESTING EACH-LINE
+
+CREATE JOINED 200 CHARS ALLOT
+VARIABLE #JOINED
+
+: JOIN-LINE ( addr u -- ) TUCK JOINED #JOINED @ CHARS + SWAP CMOVE #JOINED +! [CHAR] | JOINED #JOINED @ CHARS + C! 1 #JOINED +! ;
+: EACH-JOINED ( addr u -- addr2 u2 )
+  0 #JOINED ! S" lines.txt" SPIT-FILE
+  S" lines.txt" R/O OPEN-FILE THROW DUP >R ['] JOIN-LINE SWAP EACH-LINE R> CLOSE-FILE THROW
+  JOINED #JOINED @ ;
+: COUNT-LINE ( n1 addr u -- n2 ) 2DROP 1+ ;
+: LAST-LENGTH ( u1 addr u2 -- u2 ) NIP NIP ;
+: STOP-LINE ( addr u -- ) 2DROP 99 THROW ;
+
+T{ S\" one\ntwo\n" EACH-JOINED S" one|two|" S= -> TRUE }T
+T{ S\" one\r\ntwo" EACH-JOINED S" one|two|" S= -> TRUE }T
+T{ S\" one\rtwo\n\nfour\n" EACH-JOINED S" one|two||four|" S= -> TRUE }T
+T{ S\" Wörld 😀\n" EACH-JOINED S" Wörld 😀|" S= -> TRUE }T
+T{ S\" \n" EACH-JOINED S" |" S= -> TRUE }T
+T{ S" " EACH-JOINED S" " S= -> TRUE }T
+
+T{ S\" a\nb\nc\n" S" lines.txt" SPIT-FILE -> }T
+T{ S" lines.txt" R/O OPEN-FILE SWAP TO OPENED -> 0 }T
+T{ 0 ' COUNT-LINE OPENED EACH-LINE -> 3 }T
+T{ 0 ' COUNT-LINE OPENED EACH-LINE -> 0 }T
+T{ 0. OPENED REPOSITION-FILE -> 0 }T
+T{ ' STOP-LINE OPENED ' EACH-LINE CATCH NIP NIP -> 99 }T
+T{ LINE 80 OPENED READ-LINE -> 1 TRUE 0 }T
+T{ LINE C@ -> CHAR b }T
+T{ OPENED CLOSE-FILE -> 0 }T
+T{ ' 2DROP OPENED ' EACH-LINE CATCH NIP NIP -> -37 }T
+T{ ' 2DROP STDOUT ' EACH-LINE CATCH NIP NIP -> -37 }T
+T{ 0 STDIN ' EACH-LINE CATCH NIP NIP -> -256 }T
+
+CREATE LONG 1000 CHARS ALLOT
+LONG 1000 CHARS CHAR x FILL
+T{ LONG 1000 S" lines.txt" SPIT-FILE -> }T
+T{ S" lines.txt" R/O OPEN-FILE SWAP TO OPENED -> 0 }T
+T{ 0 ' LAST-LENGTH OPENED EACH-LINE -> 1000 }T
+T{ OPENED CLOSE-FILE -> 0 }T
+
+T{ 0 ' COUNT-LINE S" seq 1 1000" R/O OPEN-PIPE THROW DUP >R EACH-LINE R> CLOSE-PIPE -> 1000 0 0 }T
+
 TESTING RANDOM CHOOSE SEED
 
 : IN-RANGE? ( u -- flag ) TRUE 1000 0 DO OVER CHOOSE 2 PICK U< AND LOOP NIP ;
