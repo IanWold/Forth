@@ -19,7 +19,9 @@ public class State {
     public const int Scr = Blk + 1;
     public const int ArgumentCount = Scr + 1;
     public const int Seed = ArgumentCount + 1;
-    public const int UserArea = Seed + 1;
+    public const int CsvSeparator = Seed + 1;
+    public const int CsvQuote = CsvSeparator + 1;
+    public const int UserArea = CsvQuote + 1;
     public const int UserSize = 256;
     public const int Reserved = UserArea + UserSize;
     public const int ShallowDepth = 1000;
@@ -53,6 +55,8 @@ public class State {
         Memory[Base] = 10;
         Memory[ArgumentCount] = this.arguments.Count;
         Memory[Seed] = Random.Shared.NextInt64(long.MinValue, long.MaxValue);
+        Memory[CsvSeparator] = ',';
+        Memory[CsvQuote] = '"';
         files[StandardInput] = new InputChannel(input);
         files[StandardOutput] = new OutputChannel(output);
         files[StandardError] = new OutputChannel(output, errors);
@@ -337,6 +341,30 @@ public class State {
 
         address = slot;
         length = Memory.Store(slot, text);
+
+        return Result.Ok;
+    }
+
+    public Result Transient(ReadOnlySpan<long> codes, out long address) {
+        address = 0;
+
+        if (codes.Length > Memory.Limit) {
+            return new Error(-59, $"Requires a string of at most {Memory.Limit} characters.");
+        }
+
+        ref var slot = ref transient[nextTransient];
+        nextTransient = (nextTransient + 1) % transient.Length;
+
+        if (slot == 0) {
+            Memory.TryAllocate(Math.Clamp(codes.Length, 64, Memory.Limit), out slot);
+        }
+        else if (Memory.TryGetSize(slot, out var size) && size < codes.Length) {
+            Memory.TryResize(slot, Math.Max(codes.Length, Math.Min(size * 2, Memory.Limit)));
+        }
+
+        address = slot;
+        
+        codes.CopyTo(Memory.Span(slot, codes.Length));
 
         return Result.Ok;
     }

@@ -1,4 +1,4 @@
-Ian's Forth runs programs from the command line as well as at the prompt, so you can use it for the small tools and scripts you might otherwise write for a shell. This page covers running programs, code on the command line, reading and writing files and folders, matching text, keeping lists and tables, reading and writing JSON, running other commands, and turning a program into a command you can share. It assumes you've read the [tutorial](tutorial.md), or know some Forth already.
+Ian's Forth runs programs from the command line as well as at the prompt, so you can use it for the small tools and scripts you might otherwise write for a shell. This page covers running programs, code on the command line, reading and writing files and folders, matching text, keeping lists and tables, reading and writing JSON and CSV, encoding and hashing bytes, running other commands, and turning a program into a command you can share. It assumes you've read the [tutorial](tutorial.md), or know some Forth already.
 
 ## Running a program
 
@@ -272,6 +272,43 @@ After a line break, the next value starts a new line of its own, which is how JS
 ```
 
 `JSON>S` gives the JSON text of any value in a document, and `JSON-TEXT` adds JSON text as one value, so a program can copy part of one document into another.
+
+## CSV
+
+`EACH-ROW` reads CSV a row at a time, from an open file or from standard input, and runs a word on each row. The word gets each field as a string, then the number of fields:
+
+```console
+$ printf 'name,born\n"Lovelace, Ada",1815\nGrace Hopper,1906\n' | ians-forth -e ':NONAME ( addr1 u1 addr2 u2 2 -- )  DROP 2SWAP TYPE ." : " TYPE CR ;  STDIN EACH-ROW'
+name: born
+Lovelace, Ada: 1815
+Grace Hopper: 1906
+```
+
+A field in double quotes can hold commas and line breaks, and two double quotes in a row stand for one. The strings only last until the word finishes, so copy any that you want to keep. `CSV-SEPARATOR` is a value that holds the comma, so `9 TO CSV-SEPARATOR` reads tab-separated values, and `CSV-QUOTE` holds the double quote. `READ-CSV`, which Gforth has as well, reads a file by its name and runs a word on each field, with the field's place in its row and the row's number.
+
+`.QUOTED-CSV` prints a field in double quotes, with each double quote in it written twice, so a program can print CSV a field at a time:
+
+```forth
+: .PERSON ( addr u n -- )  >R .QUOTED-CSV  CSV-SEPARATOR EMIT  R> 0 .R CR ;
+S" Lovelace, Ada" 1815 .PERSON  \ "Lovelace, Ada",1815
+```
+
+## Bytes, base64 and hashes
+
+Ian's Forth keeps one character in each cell, so a string can hold text or bytes. A file opened with `BIN` reads bytes, from 0 to 255, and `>UTF8` turns text into the bytes that UTF-8 uses for it, while `UTF8>` turns them back. The words for hexadecimal, base64 and hashes work on bytes:
+
+```forth
+S" café" >UTF8 >HEX TYPE  \ 636166c3a9
+S" café" >UTF8 >BASE64 TYPE  \ Y2Fmw6k=
+S" Y2Fmw6k=" BASE64> UTF8> TYPE  \ café
+S" café" >UTF8 SHA256 TYPE  \ 850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e
+```
+
+Text that only has ASCII characters is the same as its bytes, so it doesn't need `>UTF8`. A character above 255 isn't a byte, so these words throw an exception for it rather than guess. `SHA256` of a file opened with `BIN` gives what `sha256sum` prints for it. `>BASE64URL` writes the kind of base64 that goes in URLs and JSON Web Tokens, and `BASE64>` reads either kind. `HMAC-SHA256` signs a message with a secret key, as many web services ask:
+
+```forth
+S" GET /orders" S" secret" HMAC-SHA256 TYPE  \ 6437ed8bb9899709b3d01886ef60e4f7acbf8a8bf5817b12a3b1df41c737a890
+```
 
 ## Running other commands
 

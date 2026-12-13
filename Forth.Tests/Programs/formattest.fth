@@ -1,0 +1,163 @@
+TESTING CSV-SEPARATOR CSV-QUOTE EACH-ROW
+
+VARIABLE GOT
+: FIELD+ ( addr u -- ) GOT $+! S" |" GOT $+! ;
+: FIELDS ( addr1 u1 ... addrn un n -- ) DUP 0= IF DROP EXIT THEN 1- -ROT 2>R RECURSE 2R> FIELD+ ;
+: ROW ( addr1 u1 ... addrn un n -- ) FIELDS S" ;" GOT $+! ;
+: ROWS-IN ( addr u fam -- addr2 u2 ) >R S" rows.csv" SPIT-FILE S" " GOT $! S" rows.csv" R> OPEN-FILE THROW ['] ROW OVER EACH-ROW CLOSE-FILE THROW GOT $@ ;
+: ROWS ( addr u -- addr2 u2 ) R/O ROWS-IN ;
+
+T{ CSV-SEPARATOR CSV-QUOTE -> 44 34 }T
+T{ 9 TO CSV-SEPARATOR CSV-SEPARATOR 44 TO CSV-SEPARATOR CSV-SEPARATOR -> 9 44 }T
+
+T{ S\" a,b\nc,d\n" ROWS S" a|b|;c|d|;" S= -> TRUE }T
+T{ S\" a,b\nc,d" ROWS S" a|b|;c|d|;" S= -> TRUE }T
+T{ S\" a,b\r\nc,d\r\n" ROWS S" a|b|;c|d|;" S= -> TRUE }T
+T{ S\" a\rb\r" ROWS S" a|;b|;" S= -> TRUE }T
+T{ S" " ROWS NIP -> 0 }T
+T{ S\" \n" ROWS S" |;" S= -> TRUE }T
+T{ S\" a\n\nb\n" ROWS S" a|;|;b|;" S= -> TRUE }T
+T{ S\" a,\n" ROWS S" a||;" S= -> TRUE }T
+T{ S\" ,\n" ROWS S" ||;" S= -> TRUE }T
+T{ S\" \"a,b\",c\n" ROWS S" a,b|c|;" S= -> TRUE }T
+T{ S\" \"a\nb\",c\n" ROWS S\" a\nb|c|;" S= -> TRUE }T
+T{ S\" \"a\r\nb\"\r\n" ROWS S\" a\r\nb|;" S= -> TRUE }T
+T{ S\" \"a\"\"b\"\n" ROWS S\" a\"b|;" S= -> TRUE }T
+T{ S\" \"\",\"\"\"\"\n" ROWS S\" |\"|;" S= -> TRUE }T
+T{ S\" \"ab\"c,d\n" ROWS S" abc|d|;" S= -> TRUE }T
+T{ S\" a\"b,c\n" ROWS S\" a\"b|c|;" S= -> TRUE }T
+T{ S\" \"abc\n" ROWS S\" abc\n|;" S= -> TRUE }T
+T{ S\" é,日本,😀\n" ROWS S" é|日本|😀|;" S= -> TRUE }T
+T{ S\" é\n" R/O BIN ROWS-IN NIP -> 4 }T
+
+CREATE BOMMED $FEFF , CHAR a , CHAR , , CHAR b ,
+CREATE LATE-BOM CHAR a , $FEFF ,
+T{ BOMMED 4 ROWS S" a|b|;" S= -> TRUE }T
+T{ LATE-BOM 2 ROWS NIP -> 4 }T
+
+T{ 9 TO CSV-SEPARATOR S\" a\tb,c\n" ROWS 44 TO CSV-SEPARATOR S" a|b,c|;" S= -> TRUE }T
+T{ CHAR ' TO CSV-QUOTE S\" 'a,b','it''s',\"c\"\n" ROWS 34 TO CSV-QUOTE S\" a,b|it's|\"c\"|;" S= -> TRUE }T
+
+VARIABLE WIDE
+: COMMAS ( n -- addr u ) S" " WIDE $! 0 ?DO S" x," WIDE $+! LOOP S\" x\n" WIDE $+! WIDE $@ ;
+VARIABLE FIELD-COUNT
+: TALLY ( addr1 u1 ... addrn un n -- ) DUP FIELD-COUNT ! 0 ?DO 2DROP LOOP ;
+: TALLIED ( addr u -- n ) S" rows.csv" SPIT-FILE S" rows.csv" R/O OPEN-FILE THROW ['] TALLY OVER EACH-ROW CLOSE-FILE THROW FIELD-COUNT @ ;
+T{ 999 COMMAS TALLIED -> 1000 }T
+T{ 9999 COMMAS TALLIED -> 10000 }T
+
+: LONG-FIELD ( n -- addr u ) S" " WIDE $! 0 ?DO S" y" WIDE $+! LOOP S\" ,z\n" WIDE $+! WIDE $@ ;
+T{ 10000 LONG-FIELD ROWS NIP -> 10004 }T
+
+: BOOM ( addr1 u1 ... addrn un n -- ) 99 THROW ;
+T{ S\" a\nb\n" S" rows.csv" SPIT-FILE S" rows.csv" R/O OPEN-FILE THROW DUP ' BOOM SWAP ' EACH-ROW CATCH NIP NIP SWAP CLOSE-FILE THROW -> 99 }T
+T{ ' ROW 9999 ' EACH-ROW CATCH NIP NIP -> -37 }T
+T{ 12345 STDIN ' EACH-ROW CATCH NIP NIP -> -256 }T
+
+TESTING READ-CSV
+
+: GATHER ( addr u field line -- ) N>S GOT $+! S" ." GOT $+! N>S GOT $+! S" =" GOT $+! GOT $+! S" ;" GOT $+! ;
+: GATHERED ( addr u -- addr2 u2 ) S" read.csv" SPIT-FILE S" " GOT $! S" read.csv" ['] GATHER READ-CSV GOT $@ ;
+
+T{ S\" a,b\n\"c\nd\",e\n" GATHERED S\" 1.0=a;1.1=b;2.0=c\nd;2.1=e;" S= -> TRUE }T
+T{ S\" x\n\ny,\n" GATHERED S" 1.0=x;2.0=;3.0=y;3.1=;" S= -> TRUE }T
+T{ S" " GATHERED NIP -> 0 }T
+T{ 9 TO CSV-SEPARATOR S\" a\tb\n" GATHERED 44 TO CSV-SEPARATOR S" 1.0=a;1.1=b;" S= -> TRUE }T
+T{ S" missing.csv" ' GATHER ' READ-CSV CATCH NIP NIP NIP -> -38 }T
+: BOOM-FIELD ( addr u field line -- ) 2DROP 2DROP 98 THROW ;
+T{ S" read.csv" ' BOOM-FIELD ' READ-CSV CATCH NIP NIP NIP -> 98 }T
+
+TESTING .QUOTED-CSV
+
+T{ S" a" .QUOTED-CSV S\" \"a\"" PRINTS -> TRUE }T
+T{ S" " .QUOTED-CSV S\" \"\"" PRINTS -> TRUE }T
+T{ S\" say \"hi\", ok" .QUOTED-CSV S\" \"say \"\"hi\"\", ok\"" PRINTS -> TRUE }T
+T{ CHAR ' TO CSV-QUOTE S" it's" .QUOTED-CSV 34 TO CSV-QUOTE S" 'it''s'" PRINTS -> TRUE }T
+T{ S\" \"say \"\"hi\"\", ok\",\"\"\"\"\n" ROWS S\" say \"hi\", ok|\"|;" S= -> TRUE }T
+
+TESTING >UTF8 UTF8>
+
+T{ S" café" >UTF8 >HEX S" 636166c3a9" S= -> TRUE }T
+T{ S" 日本" >UTF8 >HEX S" e697a5e69cac" S= -> TRUE }T
+T{ S" 😀" >UTF8 NIP -> 4 }T
+T{ S" " >UTF8 NIP -> 0 }T
+T{ S" café 日本 😀" >UTF8 UTF8> S" café 日本 😀" S= -> TRUE }T
+
+CREATE NOT-CHARS $110000 , $D800 , -1 ,
+T{ NOT-CHARS 3 >UTF8 >HEX S" efbfbdefbfbdefbfbd" S= -> TRUE }T
+T{ S" ff" HEX> UTF8> DROP @ -> 255 }T
+T{ S" 日" ' UTF8> CATCH NIP NIP -> -12 }T
+
+: SPIT-BYTES ( addr u addr2 u2 -- ) W/O BIN CREATE-FILE THROW DUP >R WRITE-FILE THROW R> CLOSE-FILE THROW ;
+: AS-READ ( addr u -- flag ) HEX> 2DUP S" mixed.bin" SPIT-BYTES UTF8> S" mixed.bin" SLURP-FILE 2DUP 2>R COMPARE 0= 2R> DROP FREE THROW ;
+T{ S" 636166c3a9ff41e282" AS-READ -> TRUE }T
+T{ S" c0afeda080f4908080e2" AS-READ -> TRUE }T
+T{ S" 80bfc3" AS-READ -> TRUE }T
+
+TESTING >HEX HEX>
+
+T{ S" Hi!" >HEX S" 486921" S= -> TRUE }T
+T{ S" " >HEX NIP -> 0 }T
+T{ S" 486921" HEX> S" Hi!" S= -> TRUE }T
+T{ S\" 48 69\n\t21\r\n" HEX> S" Hi!" S= -> TRUE }T
+T{ S" 4A4a" HEX> S" JJ" S= -> TRUE }T
+T{ S" 00ff80" HEX> DROP DUP @ OVER CELL+ @ ROT 2 CELLS + @ -> 0 255 128 }T
+T{ S" " HEX> NIP -> 0 }T
+T{ S" 00ff80" HEX> >HEX S" 00ff80" S= -> TRUE }T
+
+CREATE EDGES 0 , 255 ,
+CREATE OVER-BYTE 256 ,
+CREATE UNDER-BYTE -1 ,
+T{ EDGES 2 >HEX S" 00ff" S= -> TRUE }T
+T{ OVER-BYTE 1 ' >HEX CATCH NIP NIP -> -12 }T
+T{ UNDER-BYTE 1 ' >HEX CATCH NIP NIP -> -12 }T
+T{ S" 日" ' >HEX CATCH NIP NIP -> -12 }T
+T{ S" 4" ' HEX> CATCH NIP NIP -> -273 }T
+T{ S" 4 8 6" ' HEX> CATCH NIP NIP -> -273 }T
+T{ S" 4g" ' HEX> CATCH NIP NIP -> -273 }T
+T{ S" 0x41" ' HEX> CATCH NIP NIP -> -273 }T
+
+TESTING >BASE64 >BASE64URL BASE64>
+
+T{ S" " >BASE64 NIP S" " >BASE64URL NIP -> 0 0 }T
+T{ S" f" >BASE64 S" Zg==" S= S" fo" >BASE64 S" Zm8=" S= S" foo" >BASE64 S" Zm9v" S= -> TRUE TRUE TRUE }T
+T{ S" foob" >BASE64 S" Zm9vYg==" S= S" fooba" >BASE64 S" Zm9vYmE=" S= S" foobar" >BASE64 S" Zm9vYmFy" S= -> TRUE TRUE TRUE }T
+T{ S" f" >BASE64URL S" Zg" S= S" fo" >BASE64URL S" Zm8" S= S" foobar" >BASE64URL S" Zm9vYmFy" S= -> TRUE TRUE TRUE }T
+T{ S" fbff" HEX> >BASE64 S" +/8=" S= S" fbff" HEX> >BASE64URL S" -_8" S= -> TRUE TRUE }T
+
+T{ S" Zm9vYmFy" BASE64> S" foobar" S= S" Zm9vYmE=" BASE64> S" fooba" S= S" Zm9vYg==" BASE64> S" foob" S= -> TRUE TRUE TRUE }T
+T{ S" Zg" BASE64> S" f" S= S" Zg=" BASE64> S" f" S= S" Zg==" BASE64> S" f" S= -> TRUE TRUE TRUE }T
+T{ S" +/8=" BASE64> >HEX S" fbff" S= S" -_8" BASE64> >HEX S" fbff" S= -> TRUE TRUE }T
+T{ S\" Zm9v\r\nYmFy\n" BASE64> S" foobar" S= S" Zm 9v Ym Fy" BASE64> S" foobar" S= -> TRUE TRUE }T
+T{ S" " BASE64> NIP S" ==" BASE64> NIP -> 0 0 }T
+T{ S" ada:secret" >BASE64 BASE64> S" ada:secret" S= -> TRUE }T
+
+T{ S" Zm9v!" ' BASE64> CATCH NIP NIP -> -273 }T
+T{ S" Z" ' BASE64> CATCH NIP NIP -> -273 }T
+T{ S" Zm9vY" ' BASE64> CATCH NIP NIP -> -273 }T
+T{ S" Zg==Zg==" ' BASE64> CATCH NIP NIP -> -273 }T
+T{ S" Zm=9v" ' BASE64> CATCH NIP NIP -> -273 }T
+T{ S" 日本" ' BASE64> CATCH NIP NIP -> -273 }T
+T{ S" 日" ' >BASE64 CATCH NIP NIP S" 日" ' >BASE64URL CATCH NIP NIP -> -12 -12 }T
+
+TESTING SHA256 HMAC-SHA256
+
+T{ S" " SHA256 S" e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" S= -> TRUE }T
+T{ S" abc" SHA256 S" ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" S= -> TRUE }T
+T{ S" abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq" SHA256 S" 248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1" S= -> TRUE }T
+: MILLION-A ( -- addr u ) 1000000 ALLOCATE THROW DUP 1000000 [CHAR] a FILL 1000000 ;
+T{ MILLION-A 2DUP SHA256 S" cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0" S= -ROT DROP FREE THROW -> TRUE }T
+T{ S" café" >UTF8 SHA256 S" 850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e" S= -> TRUE }T
+T{ S" abc" SHA256 NIP -> 64 }T
+T{ S" 日" ' SHA256 CATCH NIP NIP -> -12 }T
+
+T{ S" abc" S" abc.bin" SPIT-FILE S" abc.bin" R/O BIN OPEN-FILE THROW DUP SLURP-FID 2DUP SHA256 S" ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" S= -ROT DROP FREE THROW SWAP CLOSE-FILE THROW -> TRUE }T
+
+T{ S" Hi There" S" 0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b" HEX> HMAC-SHA256 S" b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7" S= -> TRUE }T
+T{ S" what do ya want for nothing?" S" Jefe" HMAC-SHA256 S" 5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843" S= -> TRUE }T
+T{ S" Test Using Larger Than Block-Size Key - Hash Key First" S" aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" HEX> HMAC-SHA256 S" 60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54" S= -> TRUE }T
+T{ S" msg" S" kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk" HMAC-SHA256 S" d62ad25bb128e96ab6ef43464aaf2bb91b5b85f013381e9ba6be747e8d0911b2" S= -> TRUE }T
+T{ S" msg" S" kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk" HMAC-SHA256 S" c65585780e821bd312cfaa440c33cb28d6af6b323d4977ae83934834ce589e38" S= -> TRUE }T
+T{ S" " S" " HMAC-SHA256 S" b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad" S= -> TRUE }T
+T{ S" 日" S" key" ' HMAC-SHA256 CATCH >R 2DROP 2DROP R> -> -12 }T
+T{ S" msg" S" 日" ' HMAC-SHA256 CATCH >R 2DROP 2DROP R> -> -12 }T
