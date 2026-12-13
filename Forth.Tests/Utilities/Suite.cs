@@ -77,7 +77,7 @@ public abstract partial class Suite {
         using var writer = new StreamWriter("output.txt") { AutoFlush = true };
         using var reader = new StreamReader(File.Open("output.txt", FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
         
-        var interpreter = new Interpreter(new Output(writer), new Input(new StringReader("Text for ACCEPT to read\n")));
+        var interpreter = new Interpreter(new Output(writer), new Input(new StringReader("Text for ACCEPT to read\n")), errors: writer);
         string? stuck = null;
 
         foreach (var file in Files(runner)) {

@@ -134,6 +134,9 @@ public partial class Interpreter {
     public string? NextArgument() =>
         state.NextArgument();
 
+    public void ReportWarnings() =>
+        state.ReportWarnings();
+
     public void FlushFiles() =>
         state.FlushFiles();
 
@@ -225,7 +228,11 @@ public partial class Interpreter {
         user.Enter(code);
         state.Reload();
 
-        return Finish(Closed(Guard(() => Interpret(state)), ""));
+        var result = Finish(Closed(Guard(() => Interpret(state)), ""));
+
+        state.ReportWarnings();
+
+        return result;
     }
 
     public Result EachLine(string code) {
@@ -240,6 +247,8 @@ public partial class Interpreter {
             if (Words.Dictionary[";"].Action(state) is not Ok and var unclosed) {
                 return unclosed;
             }
+
+            state.ReportWarnings();
 
             if (state.Stack.Count == 0 || !state.TryGetWord(state.Stack.Pop(), out var word)) {
                 return Errors.Token();
@@ -398,7 +407,7 @@ public partial class Interpreter {
 
     private static Result Execute(State state, ReadOnlySpan<char> token) {
         if (state.IsCompiling && state.Definition!.TryGetLocal(token, out var local)) {
-            state.Compile(Words.Local(local));
+            state.Compile(Words.Local(local), Effect.Push);
             return Result.Ok;
         }
 
@@ -417,15 +426,15 @@ public partial class Interpreter {
 
         return Number.TryParse(token, state.Radix, out var number, out var real) switch {
             NumberKind.Cell => Literal(state, (long)number),
-            NumberKind.DoubleCell => Literal(state, Words.Literal((long)number, (long)(number >> 64))),
-            NumberKind.Float => Literal(state, Words.FloatLiteral(real)),
+            NumberKind.DoubleCell => Literal(state, Words.Literal((long)number, (long)(number >> 64)), Effect.PushPair),
+            NumberKind.Float => Literal(state, Words.FloatLiteral(real), Effect.PushFloat),
             _ => new Error(Errors.Undefined, "Unable to recognize word."),
         };
     }
 
     private static Result Literal(State state, long value) {
         if (state.IsCompiling) {
-            state.Compile(Words.Literal(value));
+            state.Compile(Words.Literal(value), value == 0 ? Effect.Push : Effect.Nonzero);
         }
         else {
             state.Stack.Push(value);
@@ -434,12 +443,12 @@ public partial class Interpreter {
         return Result.Ok;
     }
 
-    private static Result Literal(State state, Instruction push) {
+    private static Result Literal(State state, Instruction push, Effect effect) {
         if (!state.IsCompiling) {
             return push(state);
         }
 
-        state.Compile(push);
+        state.Compile(push, effect);
         return Result.Ok;
     }
 

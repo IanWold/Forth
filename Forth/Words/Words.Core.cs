@@ -590,10 +590,13 @@ public static partial class Words {
                 var text = state.Tokens.ReadUntil('"', out _).ToString();
 
                 if (state.IsCompiling) {
-                    state.Compile(state => {
-                        state.Output.Write(text);
-                        return Result.Ok;
-                    });
+                    state.Compile(
+                        state => {
+                            state.Output.Write(text);
+                            return Result.Ok;
+                        },
+                        Effect.None
+                    );
                 }
                 else {
                     state.Output.Write(text);
@@ -690,7 +693,7 @@ public static partial class Words {
                     return error;
                 }
 
-                state.Compile(Literal(character));
+                state.Compile(Literal(character), Effect.Push);
 
                 return Result.Ok;
             }),
@@ -812,7 +815,7 @@ public static partial class Words {
                 state.Memory.Add(0);
                 state.Memory[address] = Append(state, state.Tokens.ReadUntil('"', out _));
 
-                return Perform(state, Literal(address));
+                return Perform(state, Literal(address), Effect.Push);
             }),
 
         ["COUNT", """
@@ -2644,7 +2647,7 @@ public static partial class Words {
         var start = state.Memory.Here;
         var length = Append(state, text);
 
-        state.Compile(Literal(start, length));
+        state.Compile(Literal(start, length), Effect.PushPair);
 
         return Result.Ok;
     }

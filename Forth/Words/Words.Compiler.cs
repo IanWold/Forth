@@ -80,6 +80,8 @@ public static partial class Words {
                 state.Definition = null;
                 state.IsCompiling = false;
 
+                Checker.Check(state, definition, body);
+
                 if (definition.Named) {
                     state.Define(word.Name, word);
                 }
@@ -153,8 +155,10 @@ public static partial class Words {
                 word.Action = quotation.UsesLocals || quotation.UsesLoops ? Entry(body.Code, 0) : body.Run;
                 word.Body = body;
 
+                Checker.Check(state, quotation, body);
+
                 state.Definition = quotation.Enclosing;
-                state.Compile(Literal(state.ExecutionToken(word)));
+                state.Compile(Literal(state.ExecutionToken(word)), Effect.Push);
                 state.Definition!.Positions[^1] = opened.Position;
 
                 return Result.Ok;
@@ -251,14 +255,17 @@ public static partial class Words {
                 }
 
                 if (state.IsCompiling && state.Definition!.TryGetLocal(name, out var index)) {
-                    state.Compile(state => {
-                        if (state.Stack.Count < 1) {
-                            return Errors.Underflow(1);
-                        }
+                    state.Compile(
+                        state => {
+                            if (state.Stack.Count < 1) {
+                                return Errors.Underflow(1);
+                            }
 
-                        state.Locals[state.LocalBase + index] = state.Stack.Pop();
-                        return Result.Ok;
-                    });
+                            state.Locals[state.LocalBase + index] = state.Stack.Pop();
+                            return Result.Ok;
+                        },
+                        Effect.Pop
+                    );
 
                     return Result.Ok;
                 }
@@ -267,9 +274,9 @@ public static partial class Words {
                     return Errors.Unknown(name);
                 }
 
-                Instruction? store = word switch {
-                    Value value => Store(value.Address),
-                    FloatValue value => state => {
+                (Instruction, Effect)? store = word switch {
+                    Value value => (Store(value.Address), Effect.Pop),
+                    FloatValue value => (state => {
                         if (state.Floats.Count < 1) {
                             return Errors.FloatsUnderflow(1);
                         }
@@ -277,8 +284,8 @@ public static partial class Words {
                         state.Memory[value.Address] = BitConverter.DoubleToInt64Bits(state.Floats.Pop());
 
                         return Result.Ok;
-                    },
-                    DoubleValue value => state => {
+                    }, new Effect(0, 0, 1, 0)),
+                    DoubleValue value => (state => {
                         if (state.Stack.Count < 2) {
                             return Errors.Underflow(2);
                         }
@@ -287,11 +294,11 @@ public static partial class Words {
                         state.Memory[value.Address + 1] = state.Stack.Pop();
 
                         return Result.Ok;
-                    },
+                    }, Effect.PopPair),
                     _ => null,
                 };
 
-                return store is null ? new Error(Errors.InvalidName, $"{word.Name} is not a VALUE.") : Perform(state, word, store);
+                return store is ({ } instruction, { } effect) ? Perform(state, word, instruction, effect) : new Error(Errors.InvalidName, $"{word.Name} is not a VALUE.");
             }),
 
         ["DEFER", """
@@ -334,7 +341,7 @@ public static partial class Words {
             See also: DEFER, ACTION-OF, DEFER!, '
             """
         ] =
-            Accessing<Deferred>("DEFER", Store),
+            Accessing<Deferred>("DEFER", Store, Effect.Pop),
 
         ["ACTION-OF", """
             ( "name" -- xt )
@@ -352,7 +359,7 @@ public static partial class Words {
             See also: DEFER, IS, DEFER@
             """
         ] =
-            Accessing<Deferred>("DEFER", Fetch),
+            Accessing<Deferred>("DEFER", Fetch, Effect.Push),
 
         ["DEFER!", """
             ( xt1 xt2 -- )
@@ -477,21 +484,27 @@ public static partial class Words {
 
                 var entry = definition.Here + 2;
 
-                state.Compile(state => {
-                    if (state.Latest is not Created created) {
-                        return new Error(Errors.NotCreated, "Requires a word made with CREATE.");
-                    }
+                definition.Does = definition.Does is null ? entry : -1;
 
-                    var run = Entry(definition.Compiled, entry);
-                    var address = created.Address;
+                state.Compile(
+                    state => {
+                        if (state.Latest is not Created created) {
+                            return new Error(Errors.NotCreated, "Requires a word made with CREATE.");
+                        }
 
-                    created.Action = state => {
-                        state.Stack.Push(address);
-                        return run(state);
-                    };
+                        var run = Entry(definition.Compiled, entry);
+                        var address = created.Address;
 
-                    return Result.Ok;
-                });
+                        created.Action = state => {
+                            state.Stack.Push(address);
+                            return run(state);
+                        };
+                        created.Effect = definition.Made;
+
+                        return Result.Ok;
+                    },
+                    Effect.None
+                );
 
                 state.Compile(definition.Exit);
 
@@ -524,7 +537,8 @@ public static partial class Words {
                         s.Restore(snapshot);
                         return Result.Ok;
                     }) {
-                        Source = $"MARKER {name}"
+                        Source = $"MARKER {name}",
+                        Effect = Effect.None
                     }
                 );
             }),
@@ -565,7 +579,7 @@ public static partial class Words {
             """
         ] =
             Compiling(state => Find(state, word => {
-                state.Compile(new Reference(word, Literal(state.ExecutionToken(word))));
+                state.Compile(new Reference(word, Literal(state.ExecutionToken(word)), Effect.Push));
                 return Result.Ok;
             })),
 
@@ -773,7 +787,9 @@ public static partial class Words {
                     return Errors.Underflow(1);
                 }
 
-                state.Compile(Literal(state.Stack.Pop()));
+                var value = state.Stack.Pop();
+
+                state.Compile(Literal(value), value == 0 ? Effect.Push : Effect.Nonzero);
 
                 return Result.Ok;
             }),
@@ -797,7 +813,7 @@ public static partial class Words {
             """
         ] =
             Compiling(state => Find(state, word => {
-                state.Compile(word.Immediate ? word : new Reference(word, s => CompileCall(s, word)));
+                state.Compile(word.Immediate ? word : new Reference(word, s => CompileCall(s, word), Effect.None));
                 return Result.Ok;
             })),
 
@@ -1058,18 +1074,21 @@ public static partial class Words {
         ] =
             Compiling(state => {
                 state.Definition!.UsesLoops = true;
-                state.Compile(state => {
-                    var stateStack = state.Stack;
-                    if (stateStack.Count < 2) {
-                        return Errors.Underflow(2).Within("DO");
-                    }
+                state.Compile(
+                    state => {
+                        var stateStack = state.Stack;
+                        if (stateStack.Count < 2) {
+                            return Errors.Underflow(2).Within("DO");
+                        }
 
-                    var index = stateStack.Pop();
+                        var index = stateStack.Pop();
 
-                    state.Loops.Push(index, stateStack.Pop());
+                        state.Loops.Push(index, stateStack.Pop());
 
-                    return Result.Ok;
-                });
+                        return Result.Ok;
+                    },
+                    Effect.PopPair
+                );
 
                 state.Control.Add(new DoSys(state.Definition!.Here, []));
             }),
@@ -1180,7 +1199,7 @@ public static partial class Words {
                 state.Loops.Count--;
 
                 return Result.Ok;
-            })),
+            }) { Effect = Effect.None }),
 
         ["I", """
             ( -- n )
@@ -1204,7 +1223,7 @@ public static partial class Words {
                 state.Stack.Push(state.Loops.Index(1));
 
                 return Result.Ok;
-            })),
+            }) { Effect = Effect.Push }),
 
         ["J", """
             ( -- n )
@@ -1230,7 +1249,7 @@ public static partial class Words {
                 state.Stack.Push(state.Loops.Index(2));
 
                 return Result.Ok;
-            })),
+            }) { Effect = Effect.Push }),
 
         ["CASE", """
             ( -- )
@@ -1355,14 +1374,17 @@ public static partial class Words {
                 }
 
                 state.Control.RemoveAt(state.Control.Count - 1);
-                state.Compile(state => {
-                    if (state.Stack.Count < 1) {
-                        return Errors.Underflow(1).Within("ENDCASE");
-                    }
+                state.Compile(
+                    state => {
+                        if (state.Stack.Count < 1) {
+                            return Errors.Underflow(1).Within("ENDCASE");
+                        }
 
-                    state.Stack.Pop();
-                    return Result.Ok;
-                });
+                        state.Stack.Pop();
+                        return Result.Ok;
+                    },
+                    Effect.Pop
+                );
 
                 Resolve(selection.Exits, state.Definition!.Here);
 
@@ -1734,13 +1756,16 @@ public static partial class Words {
             Compiling(state => {
                 var message = state.Tokens.ReadUntil('"', out _).ToString();
 
-                state.Compile(s => {
-                    if (s.Stack.Count < 1) {
-                        return Errors.Underflow(1).Within("ABORT\"");
-                    }
+                state.Compile(
+                    s => {
+                        if (s.Stack.Count < 1) {
+                            return Errors.Underflow(1).Within("ABORT\"");
+                        }
 
-                    return s.Stack.Pop() == 0 ? Result.Ok : new Error(Errors.AbortMessage, message);
-                });
+                        return s.Stack.Pop() == 0 ? Result.Ok : new Error(Errors.AbortMessage, message);
+                    },
+                    Effect.Pop
+                );
             }),
 
         ["QUIT", """
@@ -1774,8 +1799,8 @@ public static partial class Words {
     private static Result Unclosed(State state) =>
         Errors.Mismatch($"Unclosed {state.Control.LastOrDefault()?.Opener ?? "definition"}.");
 
-    private static Word Accessing<T>(string kind, Func<long, Instruction> access) where T : Data => Immediate(state =>
-        Find(state, word => word is T data ? Perform(state, word, access(data.Address)) : new Error(Errors.InvalidName, $"{word.Name} is not a {kind}.")));
+    private static Word Accessing<T>(string kind, Func<long, Instruction> access, Effect effect) where T : Data => Immediate(state =>
+        Find(state, word => word is T data ? Perform(state, word, access(data.Address), effect) : new Error(Errors.InvalidName, $"{word.Name} is not a {kind}.")));
 
     private static Result CompileCall(State state, Word word) {
         if (!state.IsDefining) {
@@ -1853,24 +1878,27 @@ public static partial class Words {
             definition.AddLocal(name);
         }
 
-        state.Compile(state => {
-            var stateStack = state.Stack;
+        state.Compile(
+            state => {
+                var stateStack = state.Stack;
 
-            if (stateStack.Count < initialized) {
-                return Errors.Underflow(initialized);
-            }
+                if (stateStack.Count < initialized) {
+                    return Errors.Underflow(initialized);
+                }
 
-            var frame = state.LocalBase + first;
-            state.ReserveLocals(frame + count);
-            var locals = state.Locals;
+                var frame = state.LocalBase + first;
+                state.ReserveLocals(frame + count);
+                var locals = state.Locals;
 
-            for (var i = 0; i < initialized; i++) {
-                locals[frame + (lastOnTop ? initialized - 1 - i : i)] = stateStack.Pop();
-            }
+                for (var i = 0; i < initialized; i++) {
+                    locals[frame + (lastOnTop ? initialized - 1 - i : i)] = stateStack.Pop();
+                }
 
-            Array.Clear(locals, frame + initialized, count - initialized);
-            return Result.Ok;
-        });
+                Array.Clear(locals, frame + initialized, count - initialized);
+                return Result.Ok;
+            },
+            new Effect(initialized, 0)
+        );
     }
 
     public static Instruction Local(int index) => state => {

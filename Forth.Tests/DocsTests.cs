@@ -39,7 +39,11 @@ public partial class DocsTests {
                         foreach (Match example in HelpTests.Example().Matches(string.Join('\n', body.Split('\n').Select(line => $"    {line}")))) {
                             printed.GetStringBuilder().Clear();
 
-                            if (interpreter.Interpret(example.Groups["code"].Value) is Error error) {
+                            var result = interpreter.Interpret(example.Groups["code"].Value);
+
+                            interpreter.ReportWarnings();
+
+                            if (result is Error error) {
                                 printed.WriteLine(error.Message);
                             }
 

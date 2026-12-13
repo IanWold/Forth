@@ -117,7 +117,7 @@ public static partial class Words {
                     state.Memory.Add(code);
                 }
 
-                state.Compile(Literal(start, length));
+                state.Compile(Literal(start, length), Effect.PushPair);
                 return Result.Ok;
             }),
 

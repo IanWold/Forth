@@ -22,7 +22,8 @@ public class State {
     public const int CsvSeparator = Seed + 1;
     public const int CsvQuote = CsvSeparator + 1;
     public const int HttpTimeout = CsvQuote + 1;
-    public const int UserArea = HttpTimeout + 1;
+    public const int Warnings = HttpTimeout + 1;
+    public const int UserArea = Warnings + 1;
     public const int UserSize = 256;
     public const int Reserved = UserArea + UserSize;
     public const int ShallowDepth = 1000;
@@ -43,6 +44,8 @@ public class State {
     private readonly Dictionary<string, (long Address, long Length)> permanent = [];
     private char[] scratch = new char[256];
     private readonly List<WordList> order = [];
+    private readonly List<string> warnings = [];
+    private readonly TextWriter errors;
     private long nextFile = StandardError + 1;
     private int nextTransient;
     private bool compiling;
@@ -59,6 +62,8 @@ public class State {
         Memory[CsvSeparator] = ',';
         Memory[CsvQuote] = '"';
         Memory[HttpTimeout] = 100_000;
+        Memory[Warnings] = -1;
+        this.errors = errors;
         files[StandardInput] = new InputChannel(input);
         files[StandardOutput] = new OutputChannel(output);
         files[StandardError] = new OutputChannel(output, errors);
@@ -114,6 +119,7 @@ public class State {
     public Dictionary<string, string> ResponseHeaders { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Scheduler Scheduler { get; }
     public Turtle Turtle { get; } = new();
+    public Dictionary<string, Effect>.AlternateLookup<ReadOnlySpan<char>> Declarations { get; } = new Dictionary<string, Effect>().GetAlternateLookup<ReadOnlySpan<char>>();
     public long User { get; private set; } = UserArea;
     public int UserUsed { get; set; } = 1;
 
@@ -290,13 +296,56 @@ public class State {
         return Definition = new Definition(word, named, code, positions, text);
     }
 
-    public void Compile(Instruction instruction) =>
-        Compile(new Word(instruction));
+    public void Compile(Instruction instruction, Effect effect) =>
+        Compile(new Word(instruction) { Effect = effect });
 
     public void Compile(Word word) {
         var definition = Definition!;
         definition.Code.Add(word);
         definition.Positions.Add(definition.Locate(Source, TokenStart));
+    }
+
+    public void Warn(string message, int line = 0) {
+        if (Memory[Warnings] == 0) {
+            return;
+        }
+
+        for (var i = Sources.Count - 1; i >= 0; i--) {
+            var location = Sources[i] switch {
+                FileSource file => $"{file.Path}:{(line > 0 ? line : file.Line)}: ",
+                BlockSource block => $"Block {block.Block}: ",
+                _ => null,
+            };
+
+            if (location is not null) {
+                Output.EndLine();
+                Output.Flush();
+                errors.WriteLine($"{location}Warning: {message}");
+
+                return;
+            }
+
+            if (Sources[i] is not StringSource) {
+                break;
+            }
+        }
+
+        warnings.Add($"Warning: {message}");
+    }
+
+    public void ReportWarnings() {
+        if (warnings.Count == 0) {
+            return;
+        }
+
+        Output.EndLine();
+        Output.Flush();
+
+        foreach (var warning in warnings) {
+            errors.WriteLine(warning);
+        }
+
+        warnings.Clear();
     }
 
     public void Push(Source source) {

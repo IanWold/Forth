@@ -165,6 +165,15 @@ HELP SQUARE  \ : SQUARE ( n -- n*n )  DUP * ;
 
 Defining a word again replaces it in everything you type afterwards, but words you defined before that keep using the old one.
 
+Ian's Forth also compares each stack comment with what the definition's code does, and warns you when they don't agree, which usually means something is missing:
+
+```forth
+: TWICE ( n -- n*2 )  DUP 2 ;
+\ Warning: TWICE says ( n -- n*2 ) but leaves 3 items.
+```
+
+The warning doesn't stop you from using the word, and `0 WARNINGS !` turns warnings off. `HELP WARNINGS` explains what they check.
+
 ## Making decisions
 
 Comparison words leave a flag on the stack: -1 for true, or 0 for false.

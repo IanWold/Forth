@@ -275,10 +275,10 @@ public static partial class Words {
     });
 
     private static Word Constant(long value) =>
-        new(Literal(value));
+        new(Literal(value)) { Effect = value == 0 ? Effect.Push : Effect.Nonzero };
 
     private static Word FloatConstant(double value) =>
-        new(FloatLiteral(value));
+        new(FloatLiteral(value)) { Effect = Effect.PushFloat };
 
     [Inline]
     private static Word Require(int depth, Action<Stack<long>> action) => new(state => {
@@ -757,21 +757,21 @@ public static partial class Words {
         return Result.Ok;
     });
 
-    private static Result Perform(State state, Instruction instruction) {
+    private static Result Perform(State state, Instruction instruction, Effect effect) {
         if (!state.IsCompiling) {
             return instruction(state);
         }
 
-        state.Compile(instruction);
+        state.Compile(instruction, effect);
         return Result.Ok;
     }
 
-    private static Result Perform(State state, Word word, Instruction instruction) {
+    private static Result Perform(State state, Word word, Instruction instruction, Effect effect) {
         if (!state.IsCompiling) {
             return instruction(state);
         }
 
-        state.Compile(new Reference(word, instruction));
+        state.Compile(new Reference(word, instruction, effect));
         
         return Result.Ok;
     }

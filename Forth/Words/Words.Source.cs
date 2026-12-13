@@ -153,7 +153,11 @@ public static partial class Words {
             """
         ] =
             Immediate(state => {
-                state.Tokens.ReadUntil(')', out var closed);
+                var text = state.Tokens.ReadUntil(')', out var closed);
+
+                if (closed) {
+                    Checker.Note(state, text);
+                }
 
                 while (!closed && state.Source is FileSource) {
                     if (!state.Refill()) {

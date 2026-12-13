@@ -221,10 +221,12 @@ static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) 
                 break;
             case Bye { Status: var status }:
                 output.EndLine();
+                interpreter.ReportWarnings();
                 return status;
         }
 
         output.EndLine();
+        interpreter.ReportWarnings();
     }
 
     output.EndLine();
