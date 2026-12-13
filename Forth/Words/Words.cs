@@ -268,6 +268,34 @@ public static partial class Words {
         return result;
     };
 
+    private static Instruction Entry(Definition definition, Body body) => (definition.UsesLocals, definition.UsesLoops) switch {
+        (true, true) => Entry(body.Code, 0),
+        (true, false) => state => {
+            var frame = state.LocalBase;
+            var top = state.LocalTop;
+
+            state.LocalBase = top;
+
+            var result = Run(body.Code, 0, state);
+
+            state.LocalBase = frame;
+            state.LocalTop = top;
+
+            return result;
+        },
+        (false, true) => state => {
+            var loops = state.Loops.Count;
+            var result = Run(body.Code, 0, state);
+
+            if (result is Ok) {
+                state.Loops.Count = loops;
+            }
+
+            return result;
+        },
+        _ => body.Run,
+    };
+
     [Inline]
     private static Word Do(Action<Stack<long>> action) => new(state => {
         action(state.Stack);
@@ -401,30 +429,6 @@ public static partial class Words {
     });
 
     [Inline]
-    private static Word RequireFloats(Action<Stack<double>, double, double> action) => new(state => {
-        var f = state.Floats;
-        if (f.Count < 2) {
-            return Errors.FloatsUnderflow(2);
-        }
-
-        action(f, f.Pop(), f.Pop());
-
-        return Result.Ok;
-    });
-
-    [Inline]
-    private static Word RequireFloats(Action<Stack<double>, double, double, double> action) => new(state => {
-        var f = state.Floats;
-        if (f.Count < 3) {
-            return Errors.FloatsUnderflow(3);
-        }
-
-        action(f, f.Pop(), f.Pop(), f.Pop());
-
-        return Result.Ok;
-    });
-
-    [Inline]
     private static Word Write(Action<State> write) => new(state => {
         write(state);
         return Result.Ok;
@@ -467,7 +471,8 @@ public static partial class Words {
             return Errors.Underflow(1);
         }
 
-        stateStack.Push(op(stateStack.Pop()));
+        ref var a = ref stateStack[0];
+        a = op(a);
 
         return Result.Ok;
     });
@@ -480,8 +485,8 @@ public static partial class Words {
         }
 
         var b = stateStack.Pop();
-
-        stateStack.Push(op(stateStack.Pop(), b));
+        ref var a = ref stateStack[0];
+        a = op(a, b);
 
         return Result.Ok;
     });
@@ -529,7 +534,8 @@ public static partial class Words {
             return Errors.Underflow(1);
         }
 
-        stateStack.Push(Flag(predicate(stateStack.Pop())));
+        ref var a = ref stateStack[0];
+        a = Flag(predicate(a));
 
         return Result.Ok;
     });
@@ -542,8 +548,8 @@ public static partial class Words {
         }
 
         var b = stateStack.Pop();
-
-        stateStack.Push(Flag(predicate(stateStack.Pop(), b)));
+        ref var a = ref stateStack[0];
+        a = Flag(predicate(a, b));
 
         return Result.Ok;
     });
@@ -555,7 +561,8 @@ public static partial class Words {
             return Errors.FloatsUnderflow(1);
         }
 
-        f.Push(op(f.Pop()));
+        ref var top = ref f[0];
+        top = op(top);
 
         return Result.Ok;
     });
@@ -568,8 +575,8 @@ public static partial class Words {
         }
 
         var b = f.Pop();
-
-        f.Push(op(f.Pop(), b));
+        ref var top = ref f[0];
+        top = op(top, b);
 
         return Result.Ok;
     });
@@ -614,6 +621,25 @@ public static partial class Words {
         }
 
         action(state, address);
+
+        return Result.Ok;
+    });
+
+    [Inline]
+    private static Word Fetching(Func<State, long, long> fetch) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 1) {
+            return Errors.Underflow(1);
+        }
+
+        ref var address = ref stateStack[0];
+
+        if (!state.Memory.Contains(address)) {
+            stateStack.Pop();
+            return Errors.Address();
+        }
+
+        address = fetch(state, address);
 
         return Result.Ok;
     });
@@ -817,8 +843,13 @@ public static partial class Words {
         var count = 0;
 
         foreach (var code in state.Memory.Span(address, length)) {
-            var rune = IsCharacter(code) ? new Rune((int)code) : Rune.ReplacementChar;
-            count += rune.EncodeToUtf16(text[count..]);
+            if ((ulong)code < 0xD800) {
+                text[count++] = (char)code;
+            }
+            else {
+                var rune = IsCharacter(code) ? new Rune((int)code) : Rune.ReplacementChar;
+                count += rune.EncodeToUtf16(text[count..]);
+            }
         }
 
         return text[..count];
@@ -869,8 +900,10 @@ public static partial class Words {
     private static UInt128 DoubleCell(long low, long high) =>
         ((UInt128)(ulong)high << 64) | (ulong)low;
 
-    private static void PushDoubleCell(Stack<long> s, UInt128 value) =>
-        s.Push((long)(ulong)value, (long)(ulong)(value >> 64));
+    private static void PushDoubleCell(Stack<long> s, UInt128 value) {
+        s.Push((long)(ulong)value);
+        s.Push((long)(ulong)(value >> 64));
+    }
 
     private static void PushDoubleCell(Stack<long> s, Int128 value) =>
         PushDoubleCell(s, (UInt128)value);

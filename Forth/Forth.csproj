@@ -15,6 +15,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.LOHThreshold" Value="16777216" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../Forth.Generators/Forth.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 

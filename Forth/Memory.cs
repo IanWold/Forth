@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace Forth;
 
@@ -20,19 +21,24 @@ public class Memory(int reserved) {
     public ref long this[long address] {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get {
+            var cells = this.cells;
             if ((ulong)address < (ulong)cells.Length) {
-                return ref cells[address];
+                return ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(cells), (nint)address);
             }
 
-            return ref segments[(int)(address >> SegmentShift)]![address & OffsetMask];
+            return ref Segment(address);
         }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Contains(long address) =>
-        (ulong)address < (ulong)Here || Contains(address, 1);
+        (ulong)address < (ulong)Here || Spans(address, 1);
 
-    public bool Contains(long address, long length) {
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool Contains(long address, long length) =>
+        (ulong)length <= (ulong)Here && (ulong)address <= (ulong)(Here - length) || Spans(address, length);
+
+    private bool Spans(long address, long length) {
         if (length < 0) {
             return false;
         }
@@ -164,6 +170,10 @@ public class Memory(int reserved) {
 
         return length;
     }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private ref long Segment(long address) =>
+        ref segments[(int)(address >> SegmentShift)]![address & OffsetMask];
 
     private bool TryGetSegment(long address, out long[] segment) {
         var id = address >> SegmentShift;

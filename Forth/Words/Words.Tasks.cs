@@ -316,7 +316,7 @@ public static partial class Words {
             See also: ATOMIC!, ATOMIC-XCHG, ATOMIC-CAS, @
             """
         ] =
-            Address((state, address) => state.Stack.Push(state.Memory[address])),
+            Fetching((state, address) => state.Memory[address]),
 
         ["ATOMIC!", """
             ( x a-addr -- )

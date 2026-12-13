@@ -14,12 +14,13 @@ public class Stack<T> : IEnumerable<T> where T : struct {
         var items = this.items;
         var index = count;
 
-        if ((uint)index >= (uint)items.Length) {
-            items = Grow();
+        if ((uint)index < (uint)items.Length) {
+            items[index] = value;
+            count = index + 1;
         }
-
-        items[index] = value;
-        count = index + 1;
+        else {
+            Grow(value);
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -27,6 +28,11 @@ public class Stack<T> : IEnumerable<T> where T : struct {
         var value = items[count - 1];
         count--;
         return value;
+    }
+
+    public ref T this[int depth] {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => ref items[count - 1 - depth];
     }
 
     public T Peek() =>
@@ -56,8 +62,8 @@ public class Stack<T> : IEnumerable<T> where T : struct {
         GetEnumerator();
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private T[] Grow() {
+    private void Grow(T value) {
         Array.Resize(ref items, items.Length * 2);
-        return items;
+        items[count++] = value;
     }
 }

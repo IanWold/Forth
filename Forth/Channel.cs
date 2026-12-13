@@ -57,6 +57,10 @@ public class StreamChannel(Stream stream, bool binary, string? path = null) : Ch
         stream.Length;
 
     public override long Read() {
+        if (start < end && (binary || buffer[start] < 0x80)) {
+            return buffer[start++];
+        }
+
         var code = Decode(out var size);
         start += size;
 
@@ -64,7 +68,7 @@ public class StreamChannel(Stream stream, bool binary, string? path = null) : Ch
     }
 
     public override long Peek() =>
-        Decode(out _);
+        start < end && (binary || buffer[start] < 0x80) ? buffer[start] : Decode(out _);
 
     public override void Write(ReadOnlySpan<long> text) {
         Settle();

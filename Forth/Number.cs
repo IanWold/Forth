@@ -14,6 +14,7 @@ public enum NumberKind {
 
 public static class Number {
     public const int MaxLength = 129;
+    public const int MaxFloatLength = 350;
     public const long MaxBigBits = Memory.Limit - 1;
 
     private const string Digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -146,8 +147,8 @@ public static class Number {
         var rest = (ulong)value;
 
         do {
-            buffer[--start] = Digits[(int)(rest % (uint)radix)];
-            rest /= (uint)radix;
+            (rest, var digit) = radix == 10 ? Math.DivRem(rest, 10) : Math.DivRem(rest, (uint)radix);
+            buffer[--start] = Digits[(int)digit];
         } while (rest != 0);
 
         if (negative) {
@@ -192,42 +193,49 @@ public static class Number {
         return text.ToString();
     }
 
-    public static string FormatFixed(double value, int precision) {
+    public static string FormatFixed(double value, int precision) =>
+        FormatFixed(value, precision, stackalloc char[MaxFloatLength]).ToString();
+
+    public static ReadOnlySpan<char> FormatFixed(double value, int precision, Span<char> buffer) {
         if (!double.IsFinite(value)) {
             return double.IsNaN(value) ? "NaN" : value < 0 ? "-Inf" : "Inf";
         }
 
-        var scientific = Math.Abs(value).ToString($"E{precision - 1}", CultureInfo.InvariantCulture);
-        var exponentAt = scientific.IndexOf('E');
-        var digits = scientific[..exponentAt].Replace(".", "").TrimEnd('0');
-        var exponent = value == 0 ? 0 : int.Parse(scientific.AsSpan(exponentAt + 1), CultureInfo.InvariantCulture);
-        var text = new StringBuilder();
+        var digits = Significand(value, precision, stackalloc char[32], out var exponent).TrimEnd('0');
 
-        if (double.IsNegative(value)) {
-            text.Append('-');
+        if (value == 0) {
+            exponent = 0;
         }
 
-        if (exponent < 0) {
-            text.Append("0.").Append('0', -exponent - 1).Append(digits);
-        }
-        else if (digits.Length <= exponent + 1) {
-            text.Append(digits).Append('0', exponent + 1 - digits.Length).Append('.');
-        }
-        else {
-            text.Append(digits.AsSpan(0, exponent + 1)).Append('.').Append(digits.AsSpan(exponent + 1));
+        var sign = double.IsNegative(value) ? 1 : 0;
+        var whole = Math.Max(exponent + 1, 1);
+        var text = buffer[..(sign + whole + 1 + Math.Max(digits.Length - exponent - 1, 0))];
+
+        text.Fill('0');
+        text[sign + whole] = '.';
+
+        if (sign > 0) {
+            text[0] = '-';
         }
 
-        return text.ToString();
+        var split = Math.Clamp(exponent + 1, 0, digits.Length);
+
+        digits[..split].CopyTo(text[sign..]);
+        digits[split..].CopyTo(text[(sign + whole + 1 + Math.Max(-exponent - 1, 0))..]);
+
+        return text;
     }
 
-    public static string FormatScientific(double value, int precision, bool engineering) {
+    public static string FormatScientific(double value, int precision, bool engineering) =>
+        FormatScientific(value, precision, engineering, stackalloc char[MaxFloatLength]).ToString();
+
+    public static ReadOnlySpan<char> FormatScientific(double value, int precision, bool engineering, Span<char> buffer) {
         if (!double.IsFinite(value)) {
             return double.IsNaN(value) ? "NaN" : value < 0 ? "-Inf" : "Inf";
         }
 
-        var (digits, exponent) = Represent(value, precision);
-        digits = digits.TrimEnd('0');
-        exponent--;
+        Span<char> scratch = stackalloc char[32];
+        var digits = Significand(value, precision, scratch, out var exponent).TrimEnd('0');
 
         if (value == 0) {
             exponent = 0;
@@ -235,14 +243,19 @@ public static class Number {
 
         var whole = 1;
         if (engineering) {
-            var shift = (int)((exponent % 3 + 3) % 3);
+            var shift = (exponent % 3 + 3) % 3;
             exponent -= shift;
             whole += shift;
         }
 
-        digits = digits.PadRight(whole, '0');
+        if (digits.Length < whole) {
+            scratch[digits.Length..whole].Fill('0');
+            digits = scratch[..whole];
+        }
+
         var sign = double.IsNegative(value) ? "-" : "";
-        return $"{sign}{digits[..whole]}.{digits[whole..]}E{exponent}";
+        buffer.TryWrite(CultureInfo.InvariantCulture, $"{sign}{digits[..whole]}.{digits[whole..]}E{exponent}", out var length);
+        return buffer[..length];
     }
 
     public static (string Digits, long Exponent) Represent(double value, int length) {
@@ -320,6 +333,24 @@ public static class Number {
         }
 
         return (size, power);
+    }
+
+    private static ReadOnlySpan<char> Significand(double value, int precision, Span<char> buffer, out int exponent) {
+        Span<char> format = stackalloc char[8];
+
+        format.TryWrite(CultureInfo.InvariantCulture, $"E{precision - 1}", out var formatLength);
+        Math.Abs(value).TryFormat(buffer, out var length, format[..formatLength], CultureInfo.InvariantCulture);
+
+        var exponentAt = buffer[..length].IndexOf('E');
+        exponent = int.Parse(buffer[(exponentAt + 1)..length], CultureInfo.InvariantCulture);
+
+        if (exponentAt == 1) {
+            return buffer[..1];
+        }
+
+        buffer[2..exponentAt].CopyTo(buffer[1..]);
+        
+        return buffer[..(exponentAt - 1)];
     }
 
     private static ReadOnlySpan<char> Run(ReadOnlySpan<char> text, scoped ref int index) {

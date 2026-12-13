@@ -20,7 +20,7 @@ public static partial class Words {
             See also: D>S, M*, D., S>F
             """
         ] =
-            Require((s, n) => s.Push(n, n < 0 ? -1 : 0)),
+            Require((s, n) => PushDoubleCell(s, n)),
 
         ["M*", """
             ( n1 n2 -- d )
@@ -73,6 +73,11 @@ public static partial class Words {
             Require((s, divisor, high, low) => {
                 if (divisor == 0) {
                     return DivisionByZero();
+                }
+
+                if (high == 0) {
+                    s.Push((long)((ulong)low % (ulong)divisor), (long)((ulong)low / (ulong)divisor));
+                    return Result.Ok;
                 }
 
                 var dividend = DoubleCell(low, high);
@@ -142,7 +147,9 @@ public static partial class Words {
 
                 var value = Signed(low, high);
                 if (value >= long.MinValue && value <= long.MaxValue) {
-                    PushDoubleCell(s, value * multiplier / divisor);
+                    var upper = Math.BigMul(low, multiplier, out var product);
+
+                    PushDoubleCell(s, upper == product >> 63 && divisor != -1 ? product / divisor : value * multiplier / divisor);
                     return Result.Ok;
                 }
 
@@ -573,8 +580,7 @@ public static partial class Words {
             return DivisionByZero();
         }
 
-        var quotient = divisor == -1 ? -dividend : dividend / divisor;
-        var remainder = divisor == -1 ? 0 : dividend % divisor;
+        var (quotient, remainder) = divisor == -1 ? (-dividend, 0) : dividend == (long)dividend ? Math.DivRem((long)dividend, divisor) : Int128.DivRem(dividend, divisor);
 
         if (floored && remainder != 0 && (remainder < 0) != (divisor < 0)) {
             quotient--;

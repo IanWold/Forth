@@ -495,6 +495,7 @@ public class State {
         return scratch.AsSpan(0, length);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ReserveLocals(int count) {
         if (count > Locals.Length) {
             var locals = Locals;

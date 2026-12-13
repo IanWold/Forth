@@ -5,6 +5,8 @@ using System.Text.RegularExpressions;
 namespace Forth;
 
 public partial class Interpreter {
+    private static readonly Word?[] Literals = new Word?[256];
+
     private readonly State state;
     private readonly UserSource user;
     private readonly Output output;
@@ -433,8 +435,11 @@ public partial class Interpreter {
     }
 
     private static Result Literal(State state, long value) {
-        if (state.IsCompiling) {
-            state.Compile(Words.Literal(value), value == 0 ? Effect.Push : Effect.Nonzero);
+        if (state.IsCompiling && (ulong)value < (ulong)Literals.Length) {
+            state.Compile(Literals[value] ??= new(Words.Literal(value)) { Effect = value == 0 ? Effect.Push : Effect.Nonzero });
+        }
+        else if (state.IsCompiling) {
+            state.Compile(Words.Literal(value), Effect.Nonzero);
         }
         else {
             state.Stack.Push(value);
