@@ -125,7 +125,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     html { scroll-padding-top: 7rem; }
                     body { display: flex; flex-direction: column; min-height: 100dvh; }
                     main { flex-grow: 1; }
-                    code, pre, samp { font-family: "Fira Code", monospace; }
+                    code, pre, samp { font-family: "Fira Code", monospace; font-variant-ligatures: contextual; font-feature-settings: "calt" 1; }
                     header { position: sticky; top: 0; z-index: 1; margin-bottom: 3rem; border-bottom: 0.1rem solid whitesmoke; background: white; }
                     nav { display: flex; justify-content: space-between;
                         ul, li { margin: 0; }
