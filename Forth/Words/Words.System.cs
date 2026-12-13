@@ -495,6 +495,9 @@ public static partial class Words {
                 try {
                     return Slurp(state, channel);
                 }
+                catch (Interruption) {
+                    return Errors.Thrown(Errors.UserInterrupt);
+                }
                 catch (IOException exception) {
                     return new Error(Errors.FileError, $"Unable to read the file: {exception.Message}");
                 }
@@ -587,6 +590,9 @@ public static partial class Words {
                     }
 
                     return Result.Ok;
+                }
+                catch (Interruption) {
+                    return Errors.Thrown(Errors.UserInterrupt);
                 }
                 catch (IOException exception) {
                     return new Error(Errors.FileError, $"Unable to read the file: {exception.Message}");
