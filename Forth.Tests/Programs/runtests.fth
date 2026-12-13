@@ -17,6 +17,7 @@ S" regextest.fth" INCLUDED
 S" numbertest.fth" INCLUDED
 S" bigtest.fth" INCLUDED
 S" jsontest.fth" INCLUDED
+S" formattest.fth" INCLUDED
 S" blocktest.fth" INCLUDED
 S" errortest.fth" INCLUDED
 S" limittest.fth" INCLUDED
