@@ -31,7 +31,7 @@ public partial class DocsTests {
                 var body = block.Groups["body"].Value;
 
                 switch (block.Groups["info"].Value.Split(' ')) {
-                    case ["forth", var file]:
+                    case [_, var file]:
                         await File.WriteAllTextAsync(Path.Combine(workspace, file), body, cancellation);
                         break;
 

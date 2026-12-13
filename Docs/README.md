@@ -33,7 +33,7 @@ On Windows, in PowerShell:
 irm https://github.com/IanWold/Forth/releases/latest/download/install.ps1 | iex
 ```
 
-The [install page](install.md) covers specific versions, other folders and uninstalling.
+The [install page](Install.md) covers specific versions, other folders and uninstalling.
 
 ## Run
 
@@ -47,4 +47,5 @@ Anything after the file is passed to the program, which reads it with `NEXT-ARG`
 
 To find out what a word does, use `HELP DUP` at the prompt, or `ians-forth --help dup` on the command line.
 
-New to Forth? The [tutorial](tutorial.md) walks you through the prompt, the language and running files. To write scripts and command-line tools, see [scripting](scripting.md).
+New to Forth? The [tutorial](Tutorial.md) walks you through the prompt, the language and running files, and the [guides](Guides.md) go on from there.
+

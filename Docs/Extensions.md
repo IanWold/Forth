@@ -1,0 +1,101 @@
+Ian's Forth has words for everyday programming that the [Forth 2012 standard](Conformance.md) leaves out. Where another Forth, such as Gforth, already had a word for something, Ian's Forth uses its name, and a few of the words come from the next version of the standard. This page is a tour of them. `HELP` explains any of them at the prompt, and the [reference](https://ian.wold.guru/Forth/reference.html) has them all.
+
+## From the next standard
+
+The next version of the standard has already accepted a few words, and Ian's Forth has them now. Quotations are the biggest: a definition without a name, written between `[:` and `;]` inside another definition, which leaves its execution token for later:
+
+```forth
+: TWICE ( xt -- )  DUP EXECUTE EXECUTE ;
+: GREET ( -- )  [: ." Hello " ;] TWICE ;
+GREET  \ Hello Hello
+```
+
+The others are `FIND-NAME` and `FIND-NAME-IN`, which look up words, `VOCABULARY`, which makes a word list with a name, and `CS-DROP`, which helps in defining new control structures.
+
+## Tasks
+
+Tasks run words side by side, following the multitasking proposal for the next standard. They take turns: each runs until it waits, as `MS` does, or gives the others a turn with `PAUSE`. At the prompt, tasks take their turns while Ian's Forth waits for you to type.
+
+The [tutorial](Tutorial.md) shows how to start a task. `GET` and `RELEASE` keep tasks from getting in each other's way, and `+USER` gives each task its own copy of a variable.
+
+## Scripting
+
+A program can be a command like any other. `NEXT-ARG` reads the arguments that come after it, `GETENV` reads environment variables, and the file words read and write standard input, output and error. `SYSTEM` runs another command, and `SH-GET` leaves what it printed.
+
+`SLURP-FILE` and `SPIT-FILE` read and write a whole file in one go, `EACH-LINE` works through a file a line at a time, and `GLOB` finds files with a pattern such as `src/**/*.fth`.
+
+The command line has more to offer too. `-e` runs code without a file, `-n` runs it on every line of standard input, `--watch` runs a program again each time you save it, and `--build` makes a program into a command of its own. The [scripting guide](Scripting.md) shows all of these at work.
+
+## Text and data
+
+`FORMAT` fills in the placeholders in a string, `SPLIT` breaks one into pieces, and `$!` and `$+!` keep a string of any length in a variable:
+
+```forth
+3 10 S" %d of %d done" FORMAT TYPE  \ 3 of 10 done
+```
+
+Regular expressions, written the way .NET writes them, find text with `MATCH?` and change it with `REPLACE-ALL`:
+
+```forth
+S" 2026-12-25" S" (\d+)-(\d+)-(\d+)" S" $3/$2/$1" REPLACE-ALL TYPE  \ 25/12/2026
+```
+
+A vector is a list that grows as you add to it, and a table keeps a value under each string. There are words to read and write JSON and CSV, and to turn bytes into base64 or hash them with SHA-256. [Text and Data](Data.md) goes through each of them.
+
+## Networking
+
+`HTTP-GET` fetches a web page, over HTTP or HTTPS, and the words for the other methods, such as `HTTP-POST`, talk to web services.
+
+Sockets make TCP connections that the file words read and write, and `SERVE` runs a word on every connection to a port, so a server only takes a few lines. These words are in the `NET` word list, and [Networking](Networking.md) shows them at work.
+
+## The terminal
+
+`FG` and `BG` color what's printed, and `BOLD`, `UNDERLINE` and the other styles change how it looks:
+
+```forth
+: PASSED ( -- )  GREEN FG ." passed" DEFAULT-COLOR ;
+PASSED  \ passed
+```
+
+Colors only reach a terminal, so output that goes to a file stays plain. Other words move the cursor around the screen and hide it, and [Implementing the Game Snake](Snake.md) puts them to work.
+
+`SPARKLINE` draws numbers as a row of bars, and `PLOT` draws a graph of a word with braille characters:
+
+```forth
+CREATE TEMPS  12 , 15 , 19 , 23 , 21 , 16 ,
+TEMPS 6 SPARKLINE  \ ▁▃▅█▇▄
+```
+
+The `TURTLE` word list has turtle graphics, as in Logo, which draw in the terminal and save pictures as SVG. [The Terminal](Terminal.md) has more about all of these.
+
+## Numbers
+
+Big integers can have millions of digits. They live on a stack of their own, like floating-point numbers, and their words start with `B`:
+
+```forth
+BIG 2 100 B** B.  \ 1267650600228229401496703205376
+```
+
+`HEX.`, `DEC.` and `BIN.` print a number in another base without changing `BASE`, and words such as `POPCOUNT` and `ROL` count and rotate bits:
+
+```forth
+255 HEX.  \ $FF
+255 POPCOUNT .  \ 8
+```
+
+`CHOOSE` picks a random number, and storing a number in `SEED` makes the random numbers the same each time, which helps when testing. `COUNTER` and `TIMER` measure how long something takes.
+
+## Developer tools
+
+`~~` prints where it is and what's on the stack whenever a program gets to it, and `DBG` steps through a word one word at a time. `LOCATE` shows where a word was defined, `WHERE` lists the lines that use it, and `EDIT` opens your text editor there.
+
+`BENCH` times a word over many runs, and `PROFILE` shows which of your words ran while a word ran, how many times, and for how long.
+
+Ian's Forth also warns you when a definition's stack comment doesn't match its code, which usually means something is missing:
+
+```forth
+: DOUBLE ( n -- n*2 )  DUP 2 ;
+\ Warning: DOUBLE says ( n -- n*2 ) but leaves 3 items.
+```
+
+The [tutorial](Tutorial.md) shows these tools at work, in its section on finding mistakes.

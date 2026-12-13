@@ -1,4 +1,4 @@
-This tutorial starts at the prompt and ends with a program in a file, introducing Forth along the way. It assumes you've [installed Ian's Forth](install.md), but not that you've used Forth before.
+This tutorial starts at the prompt and ends with a program in a file, introducing Forth along the way. It assumes you've [installed Ian's Forth](Install.md), but not that you've used Forth before.
 
 ## The prompt
 
@@ -431,6 +431,6 @@ A task that never waits never lets the others have a turn, so put `PAUSE` in any
 ## Where to go next
 
 - `WORDS` and `HELP` at the prompt, or the [reference](https://ian.wold.guru/Forth/reference.html), for everything Ian's Forth can do.
-- [Scripting](scripting.md), for programs that work with files, folders, and other commands, and for code on the command line.
+- The [guides](Guides.md), for scripts and command-line tools, text and data, networking, colors and pictures in the terminal, and a game to build.
 - [Starting FORTH](https://www.forth.com/starting-forth/) by Leo Brodie, a classic introduction to the language.
 - The [Forth 2012 standard](https://forth-standard.org/standard/index), which Ian's Forth follows, for the exact details of every standard word.
