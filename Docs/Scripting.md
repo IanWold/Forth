@@ -1,4 +1,4 @@
-Ian's Forth runs programs from the command line as well as at the prompt, so you can use it for the small tools and scripts you might otherwise write for a shell. This page covers running programs, code on the command line, reading and writing files and folders, matching text, keeping lists and tables, reading and writing JSON and CSV, encoding and hashing bytes, talking to web services, running other commands, and turning a program into a command you can share. It assumes you've read the [tutorial](tutorial.md), or know some Forth already.
+Ian's Forth runs programs from the command line as well as at the prompt, so you can use it for the small tools and scripts you might otherwise write for a shell. This page covers running programs, code on the command line, coloring output, reading and writing files and folders, matching text, keeping lists and tables, reading and writing JSON and CSV, encoding and hashing bytes, talking to web services, running other commands, and turning a program into a command you can share. It assumes you've read the [tutorial](tutorial.md), or know some Forth already.
 
 ## Running a program
 
@@ -128,6 +128,20 @@ Messages that aren't part of a program's output belong on standard error, so the
 ```forth
 S" Something went wrong" STDERR WRITE-LINE THROW  \ Something went wrong
 ```
+
+## Colors
+
+`FG` and `BG` print what follows in a color, `BOLD`, `UNDERLINE` and the other styles change how it looks, and `DEFAULT-COLOR` goes back to plain text:
+
+```forth
+: PASSED ( -- )  GREEN FG ." passed" DEFAULT-COLOR ;
+: FAILED ( -- )  RED FG BOLD ." FAILED" DEFAULT-COLOR ;
+PASSED SPACE FAILED  \ passed FAILED
+```
+
+The eight colors from `BLACK` to `WHITE` work in any terminal, `BRIGHT` makes them lighter, and `RGB` makes any color at all. Colors only reach a terminal: when the output goes to a file or another program, or the `NO_COLOR` environment variable is set, the text stays plain, so files and `grep` never see the codes that make the colors. A program that ends, or that Ctrl+C stops, leaves the terminal in its own colors again.
+
+For programs that draw on the screen, `FORM` gives its size, `AT-XY` and `AT-DELTAXY` move the cursor, and `CURSOR-HIDE` keeps it from flickering over what's drawn.
 
 ## Files
 

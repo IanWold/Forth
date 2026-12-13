@@ -51,6 +51,7 @@ public static partial class Words {
         JsonWords(),
         FormatWords(),
         NetWords(),
+        TerminalWords(),
     ];
 
     public static bool TryGetBuiltIn(string name, [MaybeNullWhen(false)] out Word word, out string list) {
