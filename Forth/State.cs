@@ -323,7 +323,7 @@ public class State {
             };
 
             if (location is not null) {
-                Output.EndLine();
+                Output.EndStandardLine();
                 Output.Flush();
                 errors.WriteLine($"{Output.Margin}{location}{Caution} {message}");
 
@@ -345,7 +345,7 @@ public class State {
             return;
         }
 
-        Output.EndLine();
+        Output.EndStandardLine();
         Output.Flush();
 
         foreach (var warning in warnings) {
@@ -585,6 +585,7 @@ public class State {
         job.LastMatch = LastMatch;
         job.RequestHeaders = RequestHeaders;
         job.ResponseHeaders = ResponseHeaders;
+        job.Redirect = Output.Redirect;
         Memory[job.Address] = Memory[Base];
     }
 
@@ -602,6 +603,7 @@ public class State {
         LastMatch = job.LastMatch;
         RequestHeaders = job.RequestHeaders;
         ResponseHeaders = job.ResponseHeaders;
+        Output.Redirect = job.Redirect;
         User = job.Address;
         Memory[Base] = Memory[job.Address];
     }

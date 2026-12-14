@@ -859,6 +859,24 @@ public static partial class Words {
         return Result.Ok;
     }
 
+    private static Result Allocated(State state, ReadOnlySpan<char> text) {
+        var length = 0L;
+
+        foreach (var _ in text.EnumerateRunes()) {
+            length++;
+        }
+
+        if (length > Memory.Limit) {
+            return new Error(-59, $"Requires a string of at most {Memory.Limit} characters.");
+        }
+
+        state.Memory.TryAllocate(length, out var address);
+        state.Memory.Store(address, text);
+        state.Stack.Push(address, length);
+
+        return Result.Ok;
+    }
+
     private static ReadOnlySpan<char> ReadText(State state, long address, int length) {
         var text = state.Scratch(length * 2);
         var count = 0;

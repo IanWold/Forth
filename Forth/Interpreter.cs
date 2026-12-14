@@ -703,8 +703,8 @@ public partial class Interpreter {
             return;
         }
 
-        output.EndLine();
-        output.Write($"{Theme.Paint(message, Role.Error, terminal?.Colors ?? false)}\n");
+        output.EndStandardLine();
+        output.WriteStandard($"{Theme.Paint(message, Role.Error, terminal?.Colors ?? false)}\n");
     }
 
     private string? Read(out bool interrupted) {

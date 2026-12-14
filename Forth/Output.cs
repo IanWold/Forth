@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace Forth;
@@ -48,15 +49,51 @@ public class Output(TextWriter writer, bool terminal = false) {
         MidLine,
     }
 
+    public Redirection? Redirect { get; set; }
     public bool IsConsole => Direct && original == Console.Out && !Console.IsOutputRedirected;
     public bool IsMarked => position == Position.Marked;
     public bool IsTerminal => Direct && (terminal || IsConsole && Theme.Escapes);
     public bool IsStyled => IsTerminal && Theme.Enabled;
     public string Margin => indenter is not null && target == indenter ? indenter.Margin : "";
 
-    private bool Direct => target == original || target == indenter;
+    private bool Direct => Redirect is null && (target == original || target == indenter);
+
+    public static int Columns(int code) =>
+        code is >= 0x1100 and <= 0x115F
+            or >= 0x2E80 and <= 0xA4CF and not 0x303F
+            or >= 0xAC00 and <= 0xD7A3
+            or >= 0xF900 and <= 0xFAFF
+            or >= 0xFE30 and <= 0xFE4F
+            or >= 0xFF00 and <= 0xFF60
+            or >= 0xFFE0 and <= 0xFFE6
+            or >= 0x1F300 and <= 0x1F64F
+            or >= 0x1F900 and <= 0x1F9FF
+            or >= 0x20000 and <= 0x3FFFD
+            ? 2
+            : 1;
+
+    public static int Columns(ReadOnlySpan<char> text) {
+        var columns = 0;
+
+        while (!text.IsEmpty) {
+            Rune.DecodeFromUtf16(text, out var rune, out _);
+            columns += Columns(rune.Value);
+            text = text[StringInfo.GetNextTextElementLength(text)..];
+        }
+
+        return columns;
+    }
 
     public void Write(ReadOnlySpan<char> text) {
+        if (Redirect is { } redirect) {
+            redirect.Write(text);
+            return;
+        }
+
+        WriteStandard(text);
+    }
+
+    public void WriteStandard(ReadOnlySpan<char> text) {
         if (text.IsEmpty) {
             return;
         }
@@ -66,6 +103,12 @@ public class Output(TextWriter writer, bool terminal = false) {
     }
 
     public void WriteLine(string text = "") {
+        if (Redirect is { } redirect) {
+            redirect.Write(text);
+            redirect.Write("\n");
+            return;
+        }
+
         target.WriteLine(text);
         position = Position.LineStart;
     }
@@ -124,12 +167,26 @@ public class Output(TextWriter writer, bool terminal = false) {
     }
 
     public void EndLine() {
+        if (Redirect is { } redirect) {
+            redirect.EndLine();
+            return;
+        }
+
+        EndStandardLine();
+    }
+
+    public void EndStandardLine() {
         if (position == Position.MidLine) {
-            WriteLine();
+            target.WriteLine();
+            position = Position.LineStart;
         }
     }
 
     public void MoveTo(int column, int row) {
+        if (Redirect is not null) {
+            return;
+        }
+
         if (IsConsole) {
             try {
                 Console.SetCursorPosition(column, row);
@@ -194,6 +251,10 @@ public class Output(TextWriter writer, bool terminal = false) {
     }
 
     public void Clear() {
+        if (Redirect is not null) {
+            return;
+        }
+
         if (IsConsole) {
             Console.Clear();
         }
@@ -208,5 +269,62 @@ public class Output(TextWriter writer, bool terminal = false) {
         }
 
         indenter = null;
+    }
+}
+
+public class Redirection(State state, Channel? channel = null) {
+    private readonly StringBuilder? text = channel is null ? new() : null;
+    private bool midLine;
+
+    public Error? Failure { get; private set; }
+
+    public string Text => text?.ToString() ?? "";
+
+    public void Write(ReadOnlySpan<char> chars) {
+        if (chars.IsEmpty) {
+            return;
+        }
+
+        midLine = chars[^1] != '\n';
+
+        if (text is not null) {
+            text.Append(chars);
+            return;
+        }
+
+        if (Failure is not null) {
+            return;
+        }
+
+        Span<long> codes = stackalloc long[256];
+        var count = 0;
+
+        try {
+            while (!chars.IsEmpty) {
+                Rune.DecodeFromUtf16(chars, out var rune, out var used);
+                codes[count++] = rune.Value;
+                chars = chars[used..];
+
+                if (count == codes.Length) {
+                    channel!.Write(codes);
+                    count = 0;
+                }
+            }
+
+            channel!.Write(codes[..count]);
+        }
+        catch (Interruption) {
+            Failure = Errors.Thrown(Errors.UserInterrupt);
+            state.Interrupted = true;
+        }
+        catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) {
+            Failure = new Error(Errors.FileError, $"Unable to write to the file: {exception.Message}");
+        }
+    }
+
+    public void EndLine() {
+        if (midLine) {
+            Write("\n");
+        }
     }
 }

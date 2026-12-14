@@ -99,30 +99,118 @@ T{ JOINED $FREE -> }T
 
 TESTING FORMAT
 
-: FORMAT-PI ( -- addr u ) PRECISION 3 SET-PRECISION 3.14159E0 S" %f" FORMAT ROT SET-PRECISION ;
+: FORMAT-PI ( -- addr u ) PRECISION 3 SET-PRECISION 3.14159E0 S" %g" FORMAT ROT SET-PRECISION ;
 
 T{ 3 10 S" %d of %d done" FORMAT S" 3 of 10 done" S= -> TRUE }T
 T{ S" plain" FORMAT S" plain" S= -> TRUE }T
 T{ S" " FORMAT NIP -> 0 }T
 T{ -5 S" %d" FORMAT S" -5" S= -> TRUE }T
-T{ 255 S" %x" FORMAT S" FF" S= -> TRUE }T
-T{ -1 S" %x" FORMAT S" FFFFFFFFFFFFFFFF" S= -> TRUE }T
+T{ 255 S" %x" FORMAT S" ff" S= -> TRUE }T
+T{ 255 S" %X" FORMAT S" FF" S= -> TRUE }T
+T{ -1 S" %x" FORMAT S" ffffffffffffffff" S= -> TRUE }T
 T{ 255 HEX S" %d" FORMAT DECIMAL S" 255" S= -> TRUE }T
 T{ S" Ada" S" Hi, %s!" FORMAT S" Hi, Ada!" S= -> TRUE }T
 T{ S" Ada" 36 S" %s is %d" FORMAT S" Ada is 36" S= -> TRUE }T
 T{ 1 2 3 S" %d%d%d" FORMAT S" 123" S= -> TRUE }T
-T{ 1.5E0 S" %f" FORMAT S" 1.5" S= -> TRUE }T
-T{ 1.5E0 2.25E0 S" %f %f" FORMAT S" 1.5 2.25" S= -> TRUE }T
-T{ 7 1.5E0 S" %d %f" FORMAT S" 7 1.5" S= -> TRUE }T
+T{ 1.5E0 S" %g" FORMAT S" 1.5" S= -> TRUE }T
+T{ 1.5E0 2.25E0 S" %g %g" FORMAT S" 1.5 2.25" S= -> TRUE }T
+T{ 7 1.5E0 S" %d %g" FORMAT S" 7 1.5" S= -> TRUE }T
 T{ FORMAT-PI S" 3.14" S= -> TRUE }T
 T{ S" 100%%" FORMAT S" 100%" S= -> TRUE }T
 T{ S" é" S" à%sà" FORMAT S" àéà" S= -> TRUE }T
 T{ 99 1 S" %d" FORMAT 2DROP -> 99 }T
-T{ S" %q" ' FORMAT CATCH NIP NIP -> -24 }T
+T{ S" %y" ' FORMAT CATCH NIP NIP -> -24 }T
 T{ S" 50%" ' FORMAT CATCH NIP NIP -> -24 }T
+T{ S" %5" ' FORMAT CATCH NIP NIP -> -24 }T
+T{ S" %-.2" ' FORMAT CATCH NIP NIP -> -24 }T
+T{ 1 S" %99999999999d" ' FORMAT CATCH NIP NIP NIP -> -24 }T
 T{ S" %d" ' FORMAT CATCH NIP NIP -> -4 }T
 T{ S" %f" ' FORMAT CATCH NIP NIP -> -45 }T
 T{ 0 -1 S" %s" ' FORMAT CATCH >R 2DROP 2DROP R> -> -9 }T
+
+TESTING FORMAT widths and flags
+
+T{ 42 S" [%5d]" FORMAT S" [   42]" S= -> TRUE }T
+T{ 42 S" [%-5d]" FORMAT S" [42   ]" S= -> TRUE }T
+T{ 42 S" [%05d]" FORMAT S" [00042]" S= -> TRUE }T
+T{ -42 S" [%05d]" FORMAT S" [-0042]" S= -> TRUE }T
+T{ -42 S" [%-05d]" FORMAT S" [-42  ]" S= -> TRUE }T
+T{ 12345 S" [%3d]" FORMAT S" [12345]" S= -> TRUE }T
+T{ -9223372036854775808 S" %d" FORMAT S" -9223372036854775808" S= -> TRUE }T
+T{ 7 S" [%.3d]" FORMAT S" [007]" S= -> TRUE }T
+T{ 7 S" [%05.3d]" FORMAT S" [  007]" S= -> TRUE }T
+T{ 255 S" %08x" FORMAT S" 000000ff" S= -> TRUE }T
+T{ 255 S" %-6X|" FORMAT S" FF    |" S= -> TRUE }T
+T{ 5 8 S" %b %o" FORMAT S" 101 10" S= -> TRUE }T
+T{ 5 S" %08b" FORMAT S" 00000101" S= -> TRUE }T
+T{ -1 S" %o" FORMAT S" 1777777777777777777777" S= -> TRUE }T
+T{ S" %5%" FORMAT S" %" S= -> TRUE }T
+
+TESTING FORMAT characters and strings
+
+T{ 'A' 'A' 'A' S" [%c][%3c][%-3c]" FORMAT S" [A][  A][A  ]" S= -> TRUE }T
+T{ 'A' S" [%03c]" FORMAT S" [  A]" S= -> TRUE }T
+T{ CHAR 中 S" [%3c]" FORMAT S" [ 中]" S= -> TRUE }T
+T{ -1 S" %c" FORMAT S" �" S= -> TRUE }T
+T{ S" Ada" 2DUP 2DUP S" [%5s][%-5s][%.2s]" FORMAT S" [  Ada][Ada  ][Ad]" S= -> TRUE }T
+T{ S" Ada" S" [%05s]" FORMAT S" [  Ada]" S= -> TRUE }T
+T{ S" Ada" S" [%.9s]" FORMAT S" [Ada]" S= -> TRUE }T
+T{ S" 中文" S" [%5s]" FORMAT S" [ 中文]" S= -> TRUE }T
+T{ S" 中文" S" [%-5s]" FORMAT S" [中文 ]" S= -> TRUE }T
+T{ S" 中文" S" [%2s]" FORMAT S" [中文]" S= -> TRUE }T
+T{ S" 中文!" S" [%.1s]" FORMAT S" [中]" S= -> TRUE }T
+
+TESTING FORMAT %q
+
+VARIABLE QUOTED-CODE
+
+: ROUND-TRIP ( addr u -- flag )
+    2DUP S" %q" FORMAT 1 /STRING 1-
+    S\" S\\\" " QUOTED-CODE $!  QUOTED-CODE $+!  S\" \"" QUOTED-CODE $+!
+    QUOTED-CODE $@ EVALUATE S= ;
+
+T{ S" plain" S" %q" FORMAT S\" \"plain\"" S= -> TRUE }T
+T{ S\" say \"hi\"" S" %q" FORMAT S\" \"say \\\"hi\\\"\"" S= -> TRUE }T
+T{ S\" a\nb\\c" S" %q" FORMAT S\" \"a\\nb\\\\c\"" S= -> TRUE }T
+T{ S\" \x01\x7F" S" %q" FORMAT S\" \"\\x01\\x7f\"" S= -> TRUE }T
+T{ S" é中" S" %q" FORMAT S\" \"é中\"" S= -> TRUE }T
+T{ S\" \a\b\e\f\v\z\r\t\n\\\"\x01\x7F\x9Fé中" ROUND-TRIP -> TRUE }T
+T{ S\" ab\n" S" [%8q][%-8q][%.1q]" 2>R 2DUP 2DUP 2R> FORMAT S\" [  \"ab\\n\"][\"ab\\n\"  ][\"a\"]" S= -> TRUE }T
+QUOTED-CODE $FREE
+
+TESTING FORMAT floats
+
+T{ 1.5E0 S" %f" FORMAT S" 1.500000" S= -> TRUE }T
+T{ 3.14159E0 S" %.2f" FORMAT S" 3.14" S= -> TRUE }T
+T{ 2.5E0 S" %.0f" FORMAT S" 2" S= -> TRUE }T
+T{ -1.5E0 S" [%08.2f]" FORMAT S" [-0001.50]" S= -> TRUE }T
+T{ 1.5E0 S" [%-8.2f]" FORMAT S" [1.50    ]" S= -> TRUE }T
+T{ 1.5E0 S" [%8.2f]" FORMAT S" [    1.50]" S= -> TRUE }T
+T{ 1.5E0 S" %e" FORMAT S" 1.500000e+00" S= -> TRUE }T
+T{ 12345.678E0 S" %.2e" FORMAT S" 1.23e+04" S= -> TRUE }T
+T{ -1E-300 S" %e" FORMAT S" -1.000000e-300" S= -> TRUE }T
+T{ 0E0 S" %.1e" FORMAT S" 0.0e+00" S= -> TRUE }T
+T{ 3.14159E0 S" %.2g" FORMAT S" 3.1" S= -> TRUE }T
+T{ 3.14159E0 S" %10.3g|" FORMAT S"       3.14|" S= -> TRUE }T
+T{ 1E308 10E0 F* FDUP FNEGATE S" [%6f][%06e]" FORMAT S" [   Inf][  -Inf]" S= -> TRUE }T
+
+TESTING TABULATE
+
+: TABULATED ( addr1 u1 addr2 u2 -- flag )  2SWAP TABULATE 2SWAP 2OVER S= >R DROP FREE THROW R> ;
+
+T{ S\" a\tbb\nccc\td" S\" a    bb\nccc  d" TABULATED -> TRUE }T
+T{ S\" Name\tAge\nAda\t36\nCharles\t207" S\" Name     Age\nAda       36\nCharles  207" TABULATED -> TRUE }T
+T{ S\" x\ty\na\t12%\nb\t-3.5\nc\t" S\" x     y\na   12%\nb  -3.5\nc" TABULATED -> TRUE }T
+T{ S\" k\tv\na\t1\nb\tx" S\" k  v\na  1\nb  x" TABULATED -> TRUE }T
+T{ S\" n\tv\na\t 1 \nb\t22 " S\" n   v\na   1\nb  22" TABULATED -> TRUE }T
+T{ S\" Title\na\tb\nlonger\tc\n\nx\ty" S\" Title\na       b\nlonger  c\n\nx  y" TABULATED -> TRUE }T
+T{ S\" a\tb\n" S\" a  b\n" TABULATED -> TRUE }T
+T{ S\" a\tb\tc\nd\te" S\" a  b  c\nd  e" TABULATED -> TRUE }T
+T{ S\" 中文\tx\nab\ty" S\" 中文  x\nab    y" TABULATED -> TRUE }T
+T{ S\" n\tv\na\t1e3\nb\t.5\nc\t5." S\" n    v\na  1e3\nb   .5\nc   5." TABULATED -> TRUE }T
+T{ S\" n\tv\na\t1e\nb\t-" S\" n  v\na  1e\nb  -" TABULATED -> TRUE }T
+T{ S" no tabs" S" no tabs" TABULATED -> TRUE }T
+T{ S" " TABULATE SWAP FREE -> 0 0 }T
 
 TESTING $! $@ $+! $FREE
 

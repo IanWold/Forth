@@ -36,6 +36,11 @@ T{ S" " X-SIZE -> 0 }T
 T{ CHAR A XC-WIDTH -> 1 }T
 T{ S" abc" X-WIDTH -> 3 }T
 T{ S" " X-WIDTH -> 0 }T
+T{ CHAR 中 XC-WIDTH -> 2 }T
+T{ S" 中文" X-WIDTH -> 4 }T
+T{ S" a中b" X-WIDTH -> 4 }T
+CREATE ACCENTED  'e' , $301 ,
+T{ ACCENTED 2 X-WIDTH -> 1 }T
 
 TESTING XCHAR+ XCHAR- +X/STRING X\STRING- -TRAILING-GARBAGE
 

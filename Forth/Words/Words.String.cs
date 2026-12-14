@@ -294,13 +294,14 @@ public static partial class Words {
             Leaves the number of columns that a character takes up on the screen.
 
                 'A' XC-WIDTH .  \ 1
+                CHAR 中 XC-WIDTH .  \ 2
 
-            It's always 1 in Ian's Forth, even though some characters, such as Chinese ones, are usually twice as wide.
+            Wide characters, such as Chinese, Japanese and Korean ones and many emoji, take up two columns, and every other character takes up one.
 
             See also: X-WIDTH, XC-SIZE
             """
         ] =
-            Require((s, _) => s.Push(1)),
+            Take((state, code) => state.Stack.Push(IsCharacter(code) ? Output.Columns((int)code) : 1)),
 
         ["X-WIDTH", """
             ( addr u -- n )
@@ -308,13 +309,15 @@ public static partial class Words {
             Leaves the number of columns that a string takes up on the screen.
 
                 S" Hello" X-WIDTH .  \ 5
+                S" 中文" X-WIDTH .  \ 4
 
-            It's always the number of characters in Ian's Forth, even though some characters, such as Chinese ones, are usually twice as wide.
+            Wide characters, such as Chinese, Japanese and Korean ones and many emoji, take up two columns, and an accent that combines with the letter before it takes up none.
+            FORMAT and TABULATE count columns the same way, so text with wide characters still lines up.
 
-            See also: XC-WIDTH, X-SIZE
+            See also: XC-WIDTH, X-SIZE, FORMAT
             """
         ] =
-            Require((s, length, _) => s.Push(length)),
+            Region((state, address, length) => state.Stack.Push(Output.Columns(ReadText(state, address, length)))),
 
         ["XCHAR+", """
             ( addr1 -- addr2 )
