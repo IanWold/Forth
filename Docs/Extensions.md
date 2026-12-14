@@ -51,6 +51,12 @@ Regular expressions, written the way .NET writes them, find text with `MATCH?` a
 S" 2026-12-25" S" (\d+)-(\d+)-(\d+)" S" $3/$2/$1" REPLACE-ALL TYPE  \ 25/12/2026
 ```
 
+`NOW` leaves the time as Unix time, in seconds. `S>TIME?` reads dates as ISO 8601 and HTTP headers write them, and `TIME>S` writes them with the placeholders that the `date` command uses. `UTC-OFFSET` and `ZONE-OFFSET` turn UTC into local time, and `S>DURATION?` reads durations such as `1h30m`:
+
+```forth
+S" 2026-12-14T09:30:00Z" S>TIME? DROP S" %A %-d %B" TIME>S TYPE  \ Monday 14 December
+```
+
 A vector is a list that grows as you add to it, and a table keeps a value under each string. There are words to read and write JSON and CSV, to turn bytes into base64 or hash them with SHA-256, and to make text safe to put in a web page with `>HTML`. [Text and Data](Data.md) goes through each of them.
 
 ## Networking

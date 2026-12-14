@@ -1,0 +1,673 @@
+using System.Security;
+using System.Text;
+
+namespace Forth;
+
+public static partial class Words {
+    private static readonly string[] MonthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+    private static readonly string[] DayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+    private static readonly (string Unit, long Size)[] DurationUnits = [("d", 86_400_000), ("h", 3_600_000), ("m", 60_000), ("s", 1000), ("ms", 1)];
+
+    private static WordSet DateWords() => new("Dates") {
+        ["NOW", """
+            ( -- n )
+
+            Leaves the current time as Unix time, the number of seconds since the start of 1970 in UTC.
+
+                : SINCE ( n -- n2 )  NOW SWAP - ;
+                S" 2000-01-01" S>TIME? DROP SINCE 86400 / 9000 > .  \ -1
+
+            Unix time is the same everywhere, whatever the time zone, so it's easy to store, compare and subtract.
+            TIME>S writes it as text, TIME>DATE takes it apart, and UTIME times something to the microsecond.
+
+            NOW isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TIME>S, TIME>DATE, S>TIME?, UTIME, TIME&DATE
+            """
+        ] =
+            new(state => {
+                state.Stack.Push(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                return Result.Ok;
+            }),
+
+        ["S>TIME?", """
+            ( addr u -- n flag )
+
+            Reads a date, or a date and a time, from the string, and leaves it as Unix time and -1, or 0 and 0 if the string isn't one.
+
+                S" 2026-12-14T09:30:00Z" S>TIME? . .  \ -1 1797240600
+                S" 2026-12-14" S>TIME? DROP S" " TIME>S TYPE  \ 2026-12-14T00:00:00Z
+
+            It reads dates as ISO 8601 and RFC 3339 write them, which is how JSON, logs and most APIs write them.
+            A time can end with Z for UTC, or with an offset such as +01:00 or -05:00.
+            A time with neither is taken as UTC, so a program gives the same answer on every computer.
+
+                S" 2026-12-14T10:30:00+01:00" S>TIME? DROP S" " TIME>S TYPE  \ 2026-12-14T09:30:00Z
+
+            The T between the date and the time can be a space, the seconds can be left out, and a fraction of a second is dropped.
+            It also reads the dates in HTTP and email headers, such as the Date and Last-Modified headers that HTTP-HEADER@ leaves:
+
+                S" Sun, 06 Nov 1994 08:49:37 GMT" S>TIME? DROP S" " TIME>S TYPE  \ 1994-11-06T08:49:37Z
+
+            A day that the month doesn't have, such as February 30, makes it fail, and so do spaces before or after the date, so use TRIM first if there might be some.
+
+            S>TIME? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TIME>S, DATE>TIME, S>DURATION?, S>N?, HTTP-HEADER@
+            """
+        ] =
+            Text((state, text) => {
+                var at = 0;
+
+                bool Is(char expected) {
+                    if (at < text.Length && text[at] == expected) {
+                        at++;
+                        return true;
+                    }
+
+                    return false;
+                }
+
+                bool Digits(int count, out int value) {
+                    value = 0;
+
+                    for (var end = at + count; at < end; at++) {
+                        if (at == text.Length || !char.IsAsciiDigit(text[at])) {
+                            return false;
+                        }
+
+                        value = value * 10 + text[at] - '0';
+                    }
+
+                    return true;
+                }
+
+                bool Name(string[] names, out int index) {
+                    for (index = 0; index < names.Length; index++) {
+                        if (at + 3 <= text.Length && text.AsSpan(at, 3).Equals(names[index].AsSpan(0, 3), StringComparison.OrdinalIgnoreCase)) {
+                            at += 3;
+                            return true;
+                        }
+                    }
+
+                    return false;
+                }
+
+                bool Iso(out int year, out int month, out int day, out int hour, out int minute, out int second, out int offset) {
+                    year = month = day = hour = minute = second = offset = 0;
+                    at = 0;
+
+                    if (!Digits(4, out year) || !Is('-') || !Digits(2, out month) || !Is('-') || !Digits(2, out day)) {
+                        return false;
+                    }
+
+                    if (at == text.Length) {
+                        return true;
+                    }
+
+                    if (!(Is('T') || Is('t') || Is(' ')) || !Digits(2, out hour) || !Is(':') || !Digits(2, out minute)) {
+                        return false;
+                    }
+
+                    if (Is(':')) {
+                        if (!Digits(2, out second)) {
+                            return false;
+                        }
+
+                        if (Is('.')) {
+                            var start = at;
+
+                            while (at < text.Length && char.IsAsciiDigit(text[at])) {
+                                at++;
+                            }
+
+                            if (at == start) {
+                                return false;
+                            }
+                        }
+                    }
+
+                    if (Is('Z') || Is('z') || at == text.Length) {
+                        return at == text.Length;
+                    }
+
+                    var sign = Is('-') ? -1 : Is('+') ? 1 : 0;
+
+                    if (sign == 0 || !Digits(2, out var hours) || !Is(':') || !Digits(2, out var minutes) || hours > 23 || minutes > 59) {
+                        return false;
+                    }
+
+                    offset = sign * (hours * 3600 + minutes * 60);
+
+                    return at == text.Length;
+                }
+
+                bool Http(out int year, out int month, out int day, out int hour, out int minute, out int second, out int offset) {
+                    year = month = day = hour = minute = second = offset = 0;
+                    at = 0;
+
+                    if (Name(DayNames, out _) && !(Is(',') && Is(' '))) {
+                        return false;
+                    }
+
+                    if (!Digits(1, out day)) {
+                        return false;
+                    }
+
+                    if (at < text.Length && char.IsAsciiDigit(text[at])) {
+                        day = day * 10 + text[at++] - '0';
+                    }
+
+                    if (!Is(' ') || !Name(MonthNames, out month) || !Is(' ') || !Digits(4, out year) || !Is(' ')) {
+                        return false;
+                    }
+
+                    month++;
+
+                    if (!Digits(2, out hour) || !Is(':') || !Digits(2, out minute) || !Is(':') || !Digits(2, out second) || !Is(' ')) {
+                        return false;
+                    }
+
+                    var zone = text.AsSpan(at);
+
+                    if (zone is "GMT" or "UTC") {
+                        return true;
+                    }
+
+                    var sign = Is('-') ? -1 : Is('+') ? 1 : 0;
+
+                    if (sign == 0 || !Digits(2, out var hours) || !Digits(2, out var minutes) || hours > 23 || minutes > 59) {
+                        return false;
+                    }
+
+                    offset = sign * (hours * 3600 + minutes * 60);
+
+                    return at == text.Length;
+                }
+
+                var valid = Iso(out var year, out var month, out var day, out var hour, out var minute, out var second, out var offset)
+                    || Http(out year, out month, out day, out hour, out minute, out second, out offset);
+
+                valid = valid && month is >= 1 and <= 12 && day >= 1 && day <= DaysInMonth(year, month) && hour <= 23 && minute <= 59 && second <= 59;
+
+                state.Stack.Push(valid ? DaysFromCivil(year, month, day) * 86400 + hour * 3600 + minute * 60 + second - offset : 0, Flag(valid));
+
+                return Result.Ok;
+            }),
+
+        ["TIME>S", """
+            ( n addr u -- addr2 u2 )
+
+            Writes the Unix time n as text, using the pattern in the string, and leaves the text.
+            With an empty pattern, it writes the time as ISO 8601 does, in UTC.
+
+                0 S" " TIME>S TYPE  \ 1970-01-01T00:00:00Z
+                1797240600 S" %d %B %Y" TIME>S TYPE  \ 14 December 2026
+
+            The placeholders in the pattern are the ones that C's strftime and the date command use:
+
+            - %Y for the year, and %y for its last two digits
+            - %m for the month, from 01 to 12, %B for its name, and %b for the first three letters of it
+            - %d for the day of the month, from 01 to 31, and %e for the same with a space in place of a leading 0
+            - %j for the day of the year, from 001 to 366
+            - %H for the hour, from 00 to 23, %I for the hour from 01 to 12, and %p for AM or PM
+            - %M for the minute and %S for the second
+            - %A for the name of the day, %a for the first three letters of it, %u for its number from 1 for Monday to 7 for Sunday, and %w for its number from 0 for Sunday to 6
+            - %V for the ISO 8601 week, from 01 to 53, and %G for the year that the week belongs to
+            - %F for %Y-%m-%d, %T for %H:%M:%S and %R for %H:%M
+            - %s for the Unix time itself
+            - %% for a percent sign
+
+            A - after the % leaves out a leading 0 or space, so %-d writes 6 rather than 06.
+
+                1797240600 S" %A %-d %B, %-I:%M %p" TIME>S TYPE  \ Monday 14 December, 9:30 AM
+
+            The names are in English.
+            TIME>S writes the time in UTC.
+            To write the local time instead, add UTC-OFFSET to it first, and leave Z out of the pattern:
+
+                : .LOCAL ( n -- )  DUP UTC-OFFSET +  S" %F %T" TIME>S TYPE ;
+
+            It throws exception -24 if a % in the pattern isn't followed by one of those letters.
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+
+            TIME>S isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: S>TIME?, TIME>DATE, NOW, UTC-OFFSET, FORMAT
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                var time = stateStack.Pop();
+                ReadOnlySpan<char> pattern = length == 0 ? "%Y-%m-%dT%H:%M:%SZ" : ReadText(state, address, length);
+                var days = Days(time);
+                var seconds = time - days * 86400;
+                var (year, month, day) = CivilFromDays(days);
+                var hour = (int)(seconds / 3600);
+                var minute = (int)(seconds / 60 % 60);
+                var second = (int)(seconds % 60);
+                var weekday = (int)((days % 7 + 11) % 7);
+                var text = new StringBuilder();
+                var padded = true;
+
+                void Number(long value, int width, char pad = '0') {
+                    if (value < 0) {
+                        text.Append('-');
+                        value = -value;
+                    }
+
+                    var digits = value.ToString();
+
+                    if (padded) {
+                        text.Append(pad, Math.Max(width - digits.Length, 0));
+                    }
+
+                    text.Append(digits);
+                }
+
+                for (var i = 0; i < pattern.Length; i++) {
+                    if (pattern[i] != '%') {
+                        text.Append(pattern[i]);
+                        continue;
+                    }
+
+                    padded = i + 1 >= pattern.Length || pattern[i + 1] != '-';
+
+                    if (!padded) {
+                        i++;
+                    }
+
+                    switch (++i < pattern.Length ? pattern[i] : '\0') {
+                        case 'Y':
+                            Number(year, 4);
+                            break;
+                        case 'y':
+                            Number((year % 100 + 100) % 100, 2);
+                            break;
+                        case 'm':
+                            Number(month, 2);
+                            break;
+                        case 'B':
+                            text.Append(MonthNames[month - 1]);
+                            break;
+                        case 'b':
+                            text.Append(MonthNames[month - 1], 0, 3);
+                            break;
+                        case 'd':
+                            Number(day, 2);
+                            break;
+                        case 'e':
+                            Number(day, 2, ' ');
+                            break;
+                        case 'j':
+                            Number(days - DaysFromCivil(year, 1, 1) + 1, 3);
+                            break;
+                        case 'H':
+                            Number(hour, 2);
+                            break;
+                        case 'I':
+                            Number((hour + 11) % 12 + 1, 2);
+                            break;
+                        case 'p':
+                            text.Append(hour < 12 ? "AM" : "PM");
+                            break;
+                        case 'M':
+                            Number(minute, 2);
+                            break;
+                        case 'S':
+                            Number(second, 2);
+                            break;
+                        case 'A':
+                            text.Append(DayNames[weekday]);
+                            break;
+                        case 'a':
+                            text.Append(DayNames[weekday], 0, 3);
+                            break;
+                        case 'u':
+                            Number(weekday == 0 ? 7 : weekday, 1);
+                            break;
+                        case 'w':
+                            Number(weekday, 1);
+                            break;
+                        case 'V' or 'G':
+                            var thursday = days - (weekday + 6) % 7 + 3;
+                            var weekYear = CivilFromDays(thursday).Year;
+
+                            if (pattern[i] == 'G') {
+                                Number(weekYear, 4);
+                            }
+                            else {
+                                Number((thursday - DaysFromCivil(weekYear, 1, 1)) / 7 + 1, 2);
+                            }
+
+                            break;
+                        case 'F':
+                            Number(year, 4);
+                            text.Append('-');
+                            Number(month, 2);
+                            text.Append('-');
+                            Number(day, 2);
+                            break;
+                        case 'T' or 'R':
+                            Number(hour, 2);
+                            text.Append(':');
+                            Number(minute, 2);
+
+                            if (pattern[i] == 'T') {
+                                text.Append(':');
+                                Number(second, 2);
+                            }
+
+                            break;
+                        case 's':
+                            text.Append(time);
+                            break;
+                        case '%':
+                            text.Append('%');
+                            break;
+                        default:
+                            return Errors.Argument("Requires a, A, b, B, d, e, F, G, H, I, j, m, M, p, R, s, S, T, u, V, w, y, Y or % after each % and its optional -.");
+                    }
+                }
+
+                return PushText(state, text.ToString());
+            }),
+
+        ["TIME>DATE", """
+            ( n -- sec min hour day month year )
+
+            Takes the Unix time n apart into the second, minute, hour, day, month and year, in UTC.
+            They're in the order that TIME&DATE leaves them, with the year on top.
+
+                1797240600 TIME>DATE . . . . . .  \ 2026 12 14 9 30 0
+
+            Months count from 1 for January, and hours from 0 to 23.
+            To take the local time apart, add UTC-OFFSET first, as in DUP UTC-OFFSET + TIME>DATE.
+
+            TIME>DATE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: DATE>TIME, DAY-OF-WEEK, TIME>S, TIME&DATE
+            """
+        ] =
+            Require((s, time) => {
+                var days = Days(time);
+                var seconds = time - days * 86400;
+                var (year, month, day) = CivilFromDays(days);
+
+                s.Push(seconds % 60, seconds / 60 % 60, seconds / 3600, day, month, year);
+            }),
+
+        ["DATE>TIME", """
+            ( sec min hour day month year -- n )
+
+            Leaves the Unix time of a date and time in UTC, given in the order that TIME&DATE leaves them.
+
+                0 30 9 14 12 2026 DATE>TIME .  \ 1797240600
+
+            A number outside its usual range carries over into the next part, as in Go's time.Date, so the 32nd of October is the 1st of November, and month 13 is January of the next year.
+            That makes it easy to count days from a date:
+
+                0 0 0 14 100 + 12 2026 DATE>TIME S" %F" TIME>S TYPE  \ 2027-03-24
+
+            It throws exception -11 if the time is too far from 1970 for a number to hold.
+
+            DATE>TIME isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TIME>DATE, S>TIME?, TIME&DATE
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 6) {
+                    return Errors.Underflow(6);
+                }
+
+                var year = stateStack.Pop();
+                var month = stateStack.Pop();
+                var day = stateStack.Pop();
+                var hour = stateStack.Pop();
+                var minute = stateStack.Pop();
+                var second = stateStack.Pop();
+
+                Int128 time;
+
+                try {
+                    checked {
+                        var months = month - 1;
+                        var years = months / 12 - (months % 12 < 0 ? 1 : 0);
+
+                        time = ((Int128)DaysFromCivil(year + years, months - years * 12 + 1, 1) + day - 1) * 86400 + (Int128)hour * 3600 + (Int128)minute * 60 + second;
+                    }
+                }
+                catch (OverflowException) {
+                    time = Int128.MaxValue;
+                }
+
+                if (time < long.MinValue || time > long.MaxValue) {
+                    return new Error(Errors.OutOfRange, "Requires a date and time that Unix time can hold in a cell.");
+                }
+
+                stateStack.Push((long)time);
+
+                return Result.Ok;
+            }),
+
+        ["DAY-OF-WEEK", """
+            ( n -- u )
+
+            Leaves the day of the week of the Unix time n in UTC, from 0 for Sunday to 6 for Saturday, as C and .NET number them.
+
+                1797240600 DAY-OF-WEEK .  \ 1
+
+            TIME>S's %A writes the name of the day.
+
+            DAY-OF-WEEK isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TIME>DATE, TIME>S
+            """
+        ] =
+            Require((s, time) => s.Push((Days(time) % 7 + 11) % 7)),
+
+        ["UTC-OFFSET", """
+            ( n -- n2 )
+
+            Leaves how many seconds the computer's time zone is ahead of UTC at the Unix time n, which is negative west of Greenwich.
+            Adding it to a time gives the local time, for TIME>S and TIME>DATE to write or take apart.
+
+                : .LOCAL ( n -- )  DUP UTC-OFFSET +  S" %F %R" TIME>S TYPE ;
+
+            The offset depends on the time, because of summer time: in Paris it's 3600 in winter and 7200 in summer.
+            On Linux and macOS the time zone comes from the TZ variable, if it's set, and otherwise from the system's settings.
+
+            UTC-OFFSET isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: ZONE-OFFSET, TIME>S, TIME&DATE
+            """
+        ] =
+            Require((s, time) => s.Push(ZoneOffset(TimeZoneInfo.Local, time))),
+
+        ["ZONE-OFFSET", """
+            ( n addr u -- n2 )
+
+            Leaves how many seconds the time zone named in the string is ahead of UTC at the Unix time n.
+
+                1797240600 S" Europe/Paris" ZONE-OFFSET .  \ 3600
+                1797240600 S" America/New_York" ZONE-OFFSET .  \ -18000
+
+            The names are the ones in the IANA database that Linux and macOS use, such as Europe/Paris, Asia/Tokyo and UTC.
+            On Windows, only Windows's own names work, such as Romance Standard Time for Paris.
+            It throws exception -278 if it can't find the time zone.
+
+            ZONE-OFFSET isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: UTC-OFFSET, TIME>S
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                var time = stateStack.Pop();
+                var name = ReadText(state, address, length).ToString();
+
+                try {
+                    stateStack.Push(ZoneOffset(TimeZoneInfo.FindSystemTimeZoneById(name), time));
+                }
+                catch (Exception exception) when (exception is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException or SecurityException or IOException or UnauthorizedAccessException) {
+                    return new Error(Errors.UnknownZone, $"Unable to find the time zone {name}.");
+                }
+
+                return Result.Ok;
+            }),
+
+        ["DURATION>S", """
+            ( n -- addr u )
+
+            Writes a duration of n milliseconds as text, in days, hours, minutes, seconds and milliseconds.
+
+                5400000 DURATION>S TYPE  \ 1h30m
+                90061001 DURATION>S TYPE  \ 1d1h1m1s1ms
+                1500 DURATION>S TYPE  \ 1s500ms
+
+            The largest units come first, and parts that are 0 are left out, though 0 itself is 0s.
+            S>DURATION? reads the text back.
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+
+            DURATION>S isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: S>DURATION?, MS, TIME>S
+            """
+        ] =
+            Take((state, duration) => {
+                var text = new StringBuilder(duration < 0 ? "-" : "");
+                var rest = duration < 0 ? 0UL - (ulong)duration : (ulong)duration;
+
+                foreach (var (unit, size) in DurationUnits) {
+                    if (rest >= (ulong)size) {
+                        text.Append(rest / (ulong)size).Append(unit);
+                        rest %= (ulong)size;
+                    }
+                }
+
+                return PushText(state, duration == 0 ? "0s" : text.ToString());
+            }),
+
+        ["S>DURATION?", """
+            ( addr u -- n flag )
+
+            Reads a duration from the string, and leaves it in milliseconds and -1, or 0 and 0 if the string isn't one.
+
+                S" 1h30m" S>DURATION? . .  \ -1 5400000
+                S" 250ms" S>DURATION? DROP MS
+
+            A duration is one or more numbers, each followed by its unit: d for days, h for hours, m for minutes, s for seconds and ms for milliseconds.
+            A number can have a fraction, as in 1.5h, a - in front makes the duration negative, and 0 needs no unit.
+            These are the durations that Go reads, with days added and the units below a millisecond left out.
+
+            Durations suit command-line options and settings, and they count milliseconds, as MS and HTTP-TIMEOUT do.
+            Divide one by 1000 to add it to a Unix time:
+
+                : TOMORROW ( -- n )  NOW S" 1d" S>DURATION? DROP 1000 / + ;
+
+            S>DURATION? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: DURATION>S, MS, HTTP-TIMEOUT, S>TIME?
+            """
+        ] =
+            Text((state, text) => {
+                var negative = text.StartsWith('-');
+                var at = negative || text.StartsWith('+') ? 1 : 0;
+                var valid = at < text.Length;
+                var total = Int128.Zero;
+                var limit = (Int128)long.MaxValue + 1;
+                var zero = text.AsSpan(at) is "0";
+
+                while (valid && !zero && at < text.Length) {
+                    var digits = 0;
+                    var whole = Int128.Zero;
+                    var fraction = Int128.Zero;
+                    var scale = Int128.One;
+
+                    for (; at < text.Length && char.IsAsciiDigit(text[at]); at++, digits++) {
+                        whole = Int128.Min(whole * 10 + text[at] - '0', limit);
+                    }
+
+                    if (at < text.Length && text[at] == '.') {
+                        for (at++; at < text.Length && char.IsAsciiDigit(text[at]); at++, digits++) {
+                            if (scale < 1_000_000_000_000_000_000) {
+                                fraction = fraction * 10 + text[at] - '0';
+                                scale *= 10;
+                            }
+                        }
+                    }
+
+                    var (matched, size) = ("", 0L);
+
+                    foreach (var (unit, unitSize) in DurationUnits) {
+                        if (text.AsSpan(at).StartsWith(unit) && unit.Length > matched.Length) {
+                            (matched, size) = (unit, unitSize);
+                        }
+                    }
+
+                    at += matched.Length;
+                    total += whole * size + fraction * size / scale;
+                    valid = digits > 0 && size > 0 && total <= limit;
+                }
+
+                var duration = negative ? -total : total;
+                valid = valid && duration >= long.MinValue && duration <= long.MaxValue;
+
+                state.Stack.Push(valid ? (long)duration : 0, Flag(valid));
+
+                return Result.Ok;
+            }),
+    };
+
+    private static long Days(long time) =>
+        time / 86400 - (time % 86400 < 0 ? 1 : 0);
+
+    private static long DaysFromCivil(long year, long month, long day) {
+        checked {
+            year -= month <= 2 ? 1 : 0;
+            var era = (year >= 0 ? year : year - 399) / 400;
+            var yearOfEra = year - era * 400;
+            var dayOfYear = (153 * (month > 2 ? month - 3 : month + 9) + 2) / 5 + day - 1;
+
+            return era * 146097 + yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear - 719468;
+        }
+    }
+
+    private static (long Year, int Month, int Day) CivilFromDays(long days) {
+        days += 719468;
+        var era = (days >= 0 ? days : days - 146096) / 146097;
+        var dayOfEra = days - era * 146097;
+        var yearOfEra = (dayOfEra - dayOfEra / 1460 + dayOfEra / 36524 - dayOfEra / 146096) / 365;
+        var dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100);
+        var shifted = (5 * dayOfYear + 2) / 153;
+        var month = (int)(shifted < 10 ? shifted + 3 : shifted - 9);
+
+        return (yearOfEra + era * 400 + (month <= 2 ? 1 : 0), month, (int)(dayOfYear - (153 * shifted + 2) / 5 + 1));
+    }
+
+    private static int DaysInMonth(int year, int month) =>
+        month == 2 ? (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) ? 29 : 28) : 30 + ((month + month / 8) & 1);
+
+    private static long ZoneOffset(TimeZoneInfo zone, long time) =>
+        (long)zone.GetUtcOffset(DateTimeOffset.FromUnixTimeSeconds(Math.Clamp(time, -62_135_596_800, 253_402_300_799))).TotalSeconds;
+}

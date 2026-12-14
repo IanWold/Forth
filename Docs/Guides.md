@@ -20,7 +20,7 @@ Programs that run as commands: arguments, standard input, files and folders, run
 
 ### [Text and Data](Data.md)
 
-Strings, regular expressions, lists and tables, and reading and writing JSON and CSV.
+Strings, regular expressions, lists and tables, reading and writing JSON and CSV, and dates and times.
 
 ### [Networking](Networking.md)
 

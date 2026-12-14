@@ -150,6 +150,40 @@ public partial class ScriptTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task LocalTimeComesFromTZ() {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows doesn't read TZ.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.Equal("3600 7200 2026-12-14 10:30 -1 \n", await Run("Europe/Paris"));
+        Assert.Equal("-18000 -14400 2026-12-14 04:30 -1 \n", await Run("America/New_York"));
+        Assert.Equal("19800 19800 2026-12-14 15:00 -1 \n", await Run("Asia/Kolkata"));
+        Assert.Equal("0 0 2026-12-14 09:30 -1 \n", await Run("UTC"));
+
+        async Task<string> Run(string zone) {
+            var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), [
+                "-e",
+                """
+                1797240600 UTC-OFFSET . 1782907200 UTC-OFFSET .
+                1797240600 DUP UTC-OFFSET + S" %F %R" TIME>S TYPE SPACE
+                TIME&DATE DATE>TIME NOW DUP UTC-OFFSET + - ABS 2 < . CR BYE
+                """,
+            ]) {
+                RedirectStandardOutput = true,
+            };
+
+            start.Environment["TZ"] = zone;
+
+            using var forth = Process.Start(start)!;
+            var output = await forth.StandardOutput.ReadToEndAsync(cancellation);
+
+            await forth.WaitForExitAsync(cancellation);
+
+            return output;
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task BuiltProgramRuns() {
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(nameof(BuiltProgramRuns));

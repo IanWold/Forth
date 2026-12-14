@@ -530,8 +530,9 @@ public static partial class Words {
                 : COUNTDOWN ( -- )  0 3 DO I . 1000 MS -1 +LOOP ;
 
             Other tasks take turns while MS waits, so 0 MS does the same thing as PAUSE.
+            S>DURATION? reads a duration such as 1m30s in milliseconds, ready for MS.
 
-            See also: TIME&DATE, KEY?, PAUSE
+            See also: TIME&DATE, S>DURATION?, KEY?, PAUSE
             """
         ] =
             Take((state, milliseconds) => {
@@ -547,7 +548,10 @@ public static partial class Words {
 
                 : .DATE ( -- )  TIME&DATE . . . 2DROP DROP ;
 
-            See also: MS
+            The time is the computer's local time.
+            NOW leaves the time as Unix time, in UTC, which is easier to store and compare, and TIME>S writes it as text.
+
+            See also: NOW, TIME>DATE, TIME>S, MS
             """
         ] =
             new(state => {
@@ -569,7 +573,7 @@ public static partial class Words {
 
             UTIME isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: COUNTER, TIME&DATE, MS
+            See also: COUNTER, NOW, TIME&DATE, MS
             """
         ] =
             new(state => {

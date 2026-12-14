@@ -61,6 +61,7 @@ public static class Errors {
     public const long InvalidRequest = -275;
     public const long SerialFailure = -276;
     public const long NewerVersion = -277;
+    public const long UnknownZone = -278;
 
     private static readonly string[] Standard = [
         "Aborted.",
@@ -167,6 +168,7 @@ public static class Errors {
         "Invalid request.",
         "Serial port failure.",
         "Requires a newer Ian's Forth.",
+        "Unknown time zone.",
     ];
 
     public static Error Thrown(long code) =>
