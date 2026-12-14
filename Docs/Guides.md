@@ -34,6 +34,10 @@ Printing in color, drawing on the screen, graphs, and turtle graphics.
 
 Using packages that other people wrote, getting them with `--get`, choosing their versions, and writing packages of your own.
 
+### [Testing](Testing.md)
+
+Writing tests, running files of them with `--test`, finding the definitions that they miss, testing with random inputs, and assertions.
+
 ## The Standard
 
 ### [Standard Conformance](Conformance.md)

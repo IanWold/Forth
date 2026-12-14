@@ -184,6 +184,87 @@ public partial class ScriptTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task TestOptionCountsTests() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(TestOptionCountsTests));
+
+        foreach (var (name, text) in ((string, string)[])[
+            (
+                "calc.fth",
+                """
+                : SQUARE ( n -- n*n )  DUP * ;
+                : CUBE ( n -- n*n*n )  DUP SQUARE * ;
+                : HALF ( n -- n/2 )
+                    ASSERT( DUP 2 MOD 0= )  2/ ;
+                : AVERAGE ( n1 n2 -- n3 )  + 2/ ;
+                """
+            ),
+            (
+                "pass-test.fth",
+                """
+                REQUIRE calc.fth
+                T{ 3 SQUARE -> 9 }T
+                T{ 10 HALF -> 5 }T
+                """
+            ),
+            (
+                "fail-test.fth",
+                """
+                REQUIRE calc.fth
+                : NEVER-RUN ( -- ) ;
+                T{ 2 4 AVERAGE -> 4 }T
+                T{ 2 CUBE -> 8 }T
+                """
+            ),
+            (
+                "stop-test.fth",
+                """
+                REQUIRE calc.fth
+                T{ 1 -> 1 }T
+                7 HALF
+                T{ 2 -> 2 }T
+                """
+            ),
+            (
+                "bye-test.fth",
+                """
+                T{ 1 -> 1 }T
+                3 (BYE)
+                """
+            ),
+        ]) {
+            await File.WriteAllTextAsync(Path.Combine(workspace, name), text, cancellation);
+        }
+
+        var failure = "fail-test.fth:3: INCORRECT RESULT: T{ 2 4 AVERAGE -> 4 }T\n  Actual: 3\n";
+
+        Assert.Equal(("2 tests passed.\n", "", 0), await Test("--test", "pass-test.fth"));
+        Assert.Equal(
+            ($"{failure}4 tests passed, 3 failed.\n", $"stop-test.fth:3: HALF: Assertion failed at {Path.Combine(workspace, "calc.fth")}:4.\nFile not found: missing.fth\n", 1),
+            await Test("--test", "pass-test.fth", "fail-test.fth", "stop-test.fth", "missing.fth")
+        );
+        Assert.Equal(("1 test passed, 1 failed.\n", "bye-test.fth: Exit status 3.\n", 1), await Test("--test", "bye-test.fth"));
+        Assert.Equal(("2 tests passed.\n2 of 4 definitions ran. These didn't:\ncalc.fth:2: CUBE\ncalc.fth:5: AVERAGE\n", "", 0), await Test("--test", "--cover", "pass-test.fth"));
+        Assert.Equal(($"{failure}3 tests passed, 1 failed.\nAll 4 definitions ran.\n", "", 1), await Test("--test", "--cover", "pass-test.fth", "fail-test.fth"));
+        Assert.Equal(("", "Usage: ians-forth --test FILE..., or ians-forth --test --cover FILE...\n", 1), await Test("--test", "--cover"));
+
+        async Task<(string Output, string Errors, int Status)> Test(params string[] arguments) {
+            using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), arguments) {
+                WorkingDirectory = workspace,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            })!;
+
+            var output = forth.StandardOutput.ReadToEndAsync(cancellation);
+            var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+            await forth.WaitForExitAsync(cancellation);
+
+            return (await output, await errors, forth.ExitCode);
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task BuiltProgramRuns() {
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(nameof(BuiltProgramRuns));

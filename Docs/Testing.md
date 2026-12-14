@@ -1,0 +1,175 @@
+Ian's Forth has testing built in. It has the words that the Forth standard's own tests are written with, and it can run files of tests from the command line, list the definitions that they never ran, try a property with random inputs, and check assertions inside definitions. This guide assumes you've read the [tutorial](Tutorial.md), or know some Forth already.
+
+## Writing a test
+
+A test runs some code and checks what it leaves on the stack. It starts with `T{`, then has the code, then `->`, then what the code should leave, and ends with `}T`:
+
+```forth
+: SQUARE ( n -- n*n )  DUP * ;
+T{ 3 SQUARE -> 9 }T
+T{ 0 SQUARE -> 0 }T
+```
+
+A test that passes prints nothing. One that fails prints the test and what the code actually left:
+
+```forth
+T{ -3 SQUARE -> -9 }T
+\ INCORRECT RESULT: T{ -3 SQUARE -> -9 }T
+\ Actual: 9
+```
+
+When the code leaves more or fewer items than the test expects, it prints `WRONG NUMBER OF RESULTS` instead. Either way, the stack goes back to how it was before `T{`, so the tests after it still work.
+
+Other Forths, such as Gforth, have these words in a file called `ttester.fs`, which tests load first. A file of tests that loads its own copy gets that copy's words instead, which work the same way.
+
+## Floating-point results
+
+`}T` checks the floating-point stack as well, and to begin with, the numbers have to be exactly the same. That's often too strict, since floating-point arithmetic rounds:
+
+```forth
+T{ 0.1E 0.2E F+ -> 0.3E }T
+\ INCORRECT FP RESULT: T{ 0.1E 0.2E F+ -> 0.3E }T
+\ Actual: F: 0.30000000000000004
+```
+
+`SET-NEAR` makes the tests after it allow a tiny difference, of about one part in a trillion, and `SET-EXACT` makes them strict again:
+
+```forth
+SET-NEAR
+T{ 0.1E 0.2E F+ -> 0.3E }T
+SET-EXACT
+```
+
+`REL-NEAR` and `ABS-NEAR` hold how big a difference is allowed, and `HELP SET-NEAR` explains them.
+
+## Files of tests
+
+Tests usually go in a file of their own, beside the code that they test. Save this as `calc.fth`:
+
+```forth calc.fth
+: SQUARE ( n -- n*n )  DUP * ;
+: CUBE ( n -- n*n*n )  SQUARE DUP * ;
+: AVERAGE ( n1 n2 -- n3 )  + 2/ ;
+```
+
+Then save these tests as `calc-test.fth`. `TESTING` says what the tests after it are about, and is otherwise ignored, like a comment:
+
+```forth calc-test.fth
+REQUIRE calc.fth
+
+TESTING SQUARE
+T{ 3 SQUARE -> 9 }T
+T{ -3 SQUARE -> 9 }T
+
+TESTING CUBE
+T{ 2 CUBE -> 8 }T
+```
+
+`--test` runs files of tests and counts how many passed. When a test fails, it prints the test with the file and line it's on, and leaves with exit status 1, so that a build script or a continuous integration service can tell:
+
+```console
+$ ians-forth --test calc-test.fth; echo "Exit status $?"
+calc-test.fth:8: INCORRECT RESULT: T{ 2 CUBE -> 8 }T
+  Actual: 16
+2 tests passed, 1 failed.
+Exit status 1
+```
+
+`CUBE` squares the square, rather than multiplying it by the number. Fix it in `calc.fth`:
+
+```forth calc.fth
+: SQUARE ( n -- n*n )  DUP * ;
+: CUBE ( n -- n*n*n )  DUP SQUARE * ;
+: AVERAGE ( n1 n2 -- n3 )  + 2/ ;
+```
+
+Now the tests pass:
+
+```console
+$ ians-forth --test calc-test.fth
+3 tests passed.
+```
+
+Given more than one file, `--test` runs each in a fresh Ian's Forth and adds up what they counted, so `ians-forth --test tests/*.fth` runs every file in a `tests` folder. An error that isn't caught counts as a failure too, and the files after it still run.
+
+Without `--test`, a test that fails prints the same thing, and the program goes on. `#ERRORS` counts the tests that failed, so a program that runs its own tests can check it at the end.
+
+## What the tests miss
+
+`--cover` lists the definitions that the tests never ran. The tests above never try `AVERAGE`:
+
+```console
+$ ians-forth --test --cover calc-test.fth
+3 tests passed.
+2 of 3 definitions ran. This one didn't:
+calc.fth:3: AVERAGE
+```
+
+The definitions in the files of tests aren't listed, and neither are those from packages. A definition counts as run even when some of its branches never did, so one that ran isn't always tested well, but one that never ran isn't tested at all.
+
+At the prompt, `COVERAGE` does the same while a word runs, such as one that loads the tests:
+
+```forth
+: RUN-TESTS ( -- )  S" calc-test.fth" INCLUDED ;
+' RUN-TESTS COVERAGE
+\ 2 of 3 definitions ran. This one didn't:
+\ calc.fth:3: AVERAGE
+```
+
+## Properties
+
+A test with `T{` tries one input that you chose. `FOR-ALL` tries a property with many random inputs, which finds the ones you wouldn't have thought of. It takes how many times to try, a word that makes an input, and a word that takes the input and leaves true if the property holds. This checks that the average of a number and itself is the number:
+
+```forth
+: AVERAGE ( n1 n2 -- n3 )  + 2/ ;
+: ANY-NUMBER ( -- n )  -1 1 RSHIFT CHOOSE ;
+: SAME-AVERAGE? ( n -- flag )  DUP DUP AVERAGE = ;
+42 SEED !
+100 ' ANY-NUMBER ' SAME-AVERAGE? FOR-ALL
+\ FOR-ALL FAILED: 100 ' ANY-NUMBER ' SAME-AVERAGE? FOR-ALL
+\ Run 1 of 100 failed with 6839728766377637705.
+\ Store 42 in SEED to run it first.
+```
+
+`ANY-NUMBER` picks a number up to the largest that fits in a cell, and the first one it picked is more than half of that, so adding it to itself overflows. `FOR-ALL` stops at the first input that fails, and prints the number to store in `SEED` to make that input come first, so you can try it again once you've fixed the word. Writing `AVERAGE` as `2DUP AND -ROT XOR 2/ +` gets the same result without adding the numbers, and then the property holds.
+
+An exception in either word counts as the property not holding, and `--test` counts each `FOR-ALL` as one test.
+
+## Testing what's printed
+
+`PRINTS?` runs a word and leaves true if what it printed is exactly the string you give it, so a test can check a word that prints:
+
+```forth
+: GREET ( addr u -- )  ." Hello, " TYPE ." !" ;
+T{ S" Ada" S" Hello, Ada!" ' GREET PRINTS? -> TRUE }T
+```
+
+What the word prints doesn't reach the screen. It can use the items under the string, as `GREET` uses `Ada` here.
+
+## Assertions
+
+An assertion, from Gforth, checks something that should always be true when a definition runs. The code between `ASSERT(` and `)` should leave a flag, and when the flag is false, the assertion throws an exception that says where it is. Save this as `stock.fth`:
+
+```forth stock.fth
+VARIABLE STOCK  10 STOCK !
+: TAKE ( n -- )  ASSERT( DUP STOCK @ > 0= )  NEGATE STOCK +! ;
+3 TAKE  STOCK ?
+20 TAKE
+```
+
+```console
+$ ians-forth stock.fth
+7
+stock.fth:4: TAKE: Assertion failed at stock.fth:2.
+```
+
+`ASSERT-LEVEL` says which assertions are compiled. It starts at 1, which compiles `ASSERT(`, and setting it to 0 before the definitions leaves them out, so they cost nothing when the definitions run. Without its assertion, `TAKE` lets the stock go below zero:
+
+```console
+$ ians-forth -e "0 ASSERT-LEVEL !" stock.fth -e "STOCK ?"
+7 -13
+```
+
+`ASSERT0(` is compiled even then, for checks that matter too much to leave out. `ASSERT2(` and `ASSERT3(` are only compiled when `ASSERT-LEVEL` is 2 or 3, for checks too slow to make all the time.
+
+`HELP` explains each of these words, with more examples.

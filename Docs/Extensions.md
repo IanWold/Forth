@@ -104,6 +104,19 @@ BIG 2 100 B** B.  \ 1267650600228229401496703205376
 
 `CHOOSE` picks a random number, and storing a number in `SEED` makes the random numbers the same each time, which helps when testing. `COUNTER` and `TIMER` measure how long something takes.
 
+## Testing
+
+The standard's own tests are written with `T{`, `->` and `}T`, which other Forths get by loading a file, and Ian's Forth has them built in. A test that passes prints nothing, and one that fails says what the code left:
+
+```forth
+T{ 1 2 SWAP -> 2 1 }T
+T{ 1 2 + -> 4 }T
+\ INCORRECT RESULT: T{ 1 2 + -> 4 }T
+\ Actual: 3
+```
+
+`ians-forth --test` runs files of tests and counts how many passed, and `--cover`, or `COVERAGE` at the prompt, lists the definitions that they never ran. `PRINTS?` tests a word that prints, `FOR-ALL` tests a property with random inputs, and Gforth's `ASSERT(` checks something that should always be true inside a definition. [Testing](Testing.md) shows each of them at work.
+
 ## Developer tools
 
 `~~` prints where it is and what's on the stack whenever a program gets to it, and `DBG` steps through a word one word at a time. `LOCATE` shows where a word was defined, `WHERE` lists the lines that use it, and `EDIT` opens your text editor there.

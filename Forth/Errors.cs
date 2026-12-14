@@ -62,6 +62,7 @@ public static class Errors {
     public const long SerialFailure = -276;
     public const long NewerVersion = -277;
     public const long UnknownZone = -278;
+    public const long AssertionFailed = -279;
 
     private static readonly string[] Standard = [
         "Aborted.",
@@ -169,6 +170,7 @@ public static class Errors {
         "Serial port failure.",
         "Requires a newer Ian's Forth.",
         "Unknown time zone.",
+        "Assertion failed.",
     ];
 
     public static Error Thrown(long code) =>

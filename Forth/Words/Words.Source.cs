@@ -186,14 +186,7 @@ public static partial class Words {
             See also: (
             """
         ] =
-            Immediate(state => {
-                if (state.Source.Block > 0) {
-                    state.Memory[State.In] = Math.Min((state.Memory[State.In] / Blocks.LineLength + 1) * Blocks.LineLength, state.Tokens.Length);
-                }
-                else {
-                    state.Tokens.SkipLine();
-                }
-            }),
+            Immediate(SkipLine),
 
         // Conditional compilation
         ["[IF]", """
@@ -315,5 +308,14 @@ public static partial class Words {
 
         state.Stack.Push(Flag(state.TryFind(name, out _) == defined));
         return Result.Ok;
+    }
+
+    private static void SkipLine(State state) {
+        if (state.Source.Block > 0) {
+            state.Memory[State.In] = Math.Min((state.Memory[State.In] / Blocks.LineLength + 1) * Blocks.LineLength, state.Tokens.Length);
+        }
+        else {
+            state.Tokens.SkipLine();
+        }
     }
 }

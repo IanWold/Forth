@@ -114,7 +114,8 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -276 THROW                          \ Error: THROW: Serial port failure.
 -277 THROW                          \ Error: THROW: Requires a newer Ian's Forth.
 -278 THROW                          \ Error: THROW: Unknown time zone.
--279 THROW                          \ Error: THROW: Uncaught exception -279.
+-279 THROW                          \ Error: THROW: Assertion failed.
+-280 THROW                          \ Error: THROW: Uncaught exception -280.
 QUOTED                              \ Error: QUOTED: EXECUTE: /: Division by zero.
 ENDLESS                             \ Error: ... ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: Return stack overflow.
 

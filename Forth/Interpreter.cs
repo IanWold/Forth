@@ -54,6 +54,14 @@ public partial class Interpreter {
 
     public (string Line, int Start)? Failure { get; private set; }
 
+    public (long Run, long Failed) Tests => (state.TestsRun, state.TestsFailed);
+
+    public void Cover() =>
+        state.Coverage = new Coverage(state);
+
+    public List<Covered> Covered() =>
+        state.Coverage?.Results(state) ?? [];
+
     public string Status {
         get {
             List<string> parts = [state.IsDefining ? "compiled" : "ok"];

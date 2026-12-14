@@ -564,13 +564,8 @@ public static partial class Words {
                 var tolerance = f.Pop();
                 var b = f.Pop();
                 var a = f.Pop();
-                var equal = tolerance switch {
-                    > 0 => Math.Abs(a - b) < tolerance,
-                    0 => BitConverter.DoubleToInt64Bits(a) == BitConverter.DoubleToInt64Bits(b),
-                    _ => Math.Abs(a - b) < -tolerance * (Math.Abs(a) + Math.Abs(b)),
-                };
 
-                state.Stack.Push(Flag(equal));
+                state.Stack.Push(Flag(Near(a, b, tolerance)));
                 return Result.Ok;
             }),
 
@@ -1410,4 +1405,10 @@ public static partial class Words {
         state.Memory[address] = encode(state.Floats.Pop());
         return Result.Ok;
     });
+
+    private static bool Near(double a, double b, double tolerance) => tolerance switch {
+        > 0 => Math.Abs(a - b) < tolerance,
+        0 => BitConverter.DoubleToInt64Bits(a) == BitConverter.DoubleToInt64Bits(b),
+        _ => Math.Abs(a - b) < -tolerance * (Math.Abs(a) + Math.Abs(b)),
+    };
 }

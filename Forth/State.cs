@@ -23,7 +23,11 @@ public class State {
     public const int CsvQuote = CsvSeparator + 1;
     public const int HttpTimeout = CsvQuote + 1;
     public const int Warnings = HttpTimeout + 1;
-    public const int UserArea = Warnings + 1;
+    public const int TestErrors = Warnings + 1;
+    public const int AssertLevel = TestErrors + 1;
+    public const int RelativeNear = AssertLevel + 1;
+    public const int AbsoluteNear = RelativeNear + 1;
+    public const int UserArea = AbsoluteNear + 1;
     public const int UserSize = 256;
     public const int Reserved = UserArea + UserSize;
     public const int ShallowDepth = 1000;
@@ -63,6 +67,8 @@ public class State {
         Memory[CsvQuote] = '"';
         Memory[HttpTimeout] = 100_000;
         Memory[Warnings] = -1;
+        Memory[AssertLevel] = 1;
+        Memory[RelativeNear] = BitConverter.DoubleToInt64Bits(1e-12);
         this.errors = errors;
         files[StandardInput] = new InputChannel(input);
         files[StandardOutput] = new OutputChannel(output);
@@ -110,6 +116,11 @@ public class State {
     public int Hold { get; set; } = HoldEnd;
     public int Precision { get; set; } = 15;
     public Error? Caught { get; set; }
+    public Trial? Trial { get; set; }
+    public bool ExactFloats { get; set; } = true;
+    public long TestsRun { get; set; }
+    public long TestsFailed { get; set; }
+    public Coverage? Coverage { get; set; }
     public int TokenStart { get; set; }
     public long CommandStatus { get; set; }
     public List<string> Included { get; } = [];
@@ -315,27 +326,31 @@ public class State {
             return;
         }
 
-        for (var i = Sources.Count - 1; i >= 0; i--) {
-            var location = Sources[i] switch {
-                FileSource file => $"{file.Path}:{(line > 0 ? line : file.Line)}: ",
-                BlockSource block => $"Block {block.Block}: ",
-                _ => null,
-            };
+        if (Location(line) is { } location) {
+            Output.EndStandardLine();
+            Output.Flush();
+            errors.WriteLine($"{Output.Margin}{location}: {Caution} {message}");
 
-            if (location is not null) {
-                Output.EndStandardLine();
-                Output.Flush();
-                errors.WriteLine($"{Output.Margin}{location}{Caution} {message}");
-
-                return;
-            }
-
-            if (Sources[i] is not StringSource) {
-                break;
-            }
+            return;
         }
 
         warnings.Add(message);
+    }
+
+    public string? Location(int line = 0) {
+        for (var i = Sources.Count - 1; i >= 0; i--) {
+            var location = Sources[i] switch {
+                FileSource file => $"{file.Path}:{(line > 0 ? line : file.Line)}",
+                BlockSource block => $"Block {block.Block}",
+                _ => null,
+            };
+
+            if (location is not null || Sources[i] is not StringSource) {
+                return location;
+            }
+        }
+
+        return null;
     }
 
     private string Caution => Theme.Paint("Warning:", Role.Warning, errors == Console.Error && Theme.OnErrors);
@@ -582,6 +597,7 @@ public class State {
         job.LocalTop = LocalTop;
         job.Depth = Depth;
         job.Caught = Caught;
+        job.Trial = Trial;
         job.LastMatch = LastMatch;
         job.RequestHeaders = RequestHeaders;
         job.ResponseHeaders = ResponseHeaders;
@@ -600,6 +616,7 @@ public class State {
         LocalTop = job.LocalTop;
         Depth = job.Depth;
         Caught = job.Caught;
+        Trial = job.Trial;
         LastMatch = job.LastMatch;
         RequestHeaders = job.RequestHeaders;
         ResponseHeaders = job.ResponseHeaders;

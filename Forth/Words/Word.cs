@@ -22,6 +22,11 @@ public record Word(Instruction Action, bool Immediate = false) {
         _ => Source ?? $"{Name} has no help yet.",
     };
 
+    public string Label =>
+        Name.Length > 0 || Body is null ? Name
+        : ReferenceEquals(Body.Owner, this) ? ":NONAME"
+        : $"[: in {Body.Owner.Label}";
+
     public Result Call(State state) => Action(state) switch {
         Error error => error.Within(Name),
         var result => result,
