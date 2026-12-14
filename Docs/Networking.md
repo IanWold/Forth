@@ -61,12 +61,12 @@ WEB CLOSE-SOCKET
 ```forth server.fth
 ALSO NET
 : GREET ( n -- )  S" Hello from Forth" ROT WRITE-LINE THROW ;
-' GREET 8080 SERVE
+8080 ' GREET SERVE
 ```
 
 While `ians-forth server.fth` runs, `nc localhost 8080` prints the greeting, until Ctrl+C stops the server.
 
-Other tasks get a turn while a network word waits, so a task can run a server, or wait for a page, while the rest of the program goes on.
+Other tasks get a turn while a network word waits, so a task can run a server, or wait for a page, while the rest of the program goes on. Each task has its own headers for `HTTP-HEADER` and `HTTP-HEADER@`, so tasks that make requests at the same time don't mix them up.
 
 ## Serial ports
 

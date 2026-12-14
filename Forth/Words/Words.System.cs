@@ -487,22 +487,29 @@ public static partial class Words {
             }),
 
         ["EACH-LINE", """
-            ( xt n -- )
+            ( n xt -- )
 
             Reads the rest of an open file a line at a time, and runs the word with the execution token xt on each line.
-            The word gets the line as a string, without the end of the line, so it takes ( addr u -- ).
             The number n stands for the file, and comes from OPEN-FILE or OPEN-PIPE, or is STDIN.
+            The word gets the line as a string, without the end of the line, so it takes ( addr u -- ).
 
                 S\" One\nTwo\n" S" example.txt" SPIT-FILE
                 : .LINE ( addr u -- )  TYPE ." !" SPACE ;
                 S" example.txt" R/O OPEN-FILE THROW VALUE EXAMPLE
-                ' .LINE EXAMPLE EACH-LINE  \ One! Two!
+                EXAMPLE ' .LINE EACH-LINE  \ One! Two!
+                EXAMPLE CLOSE-FILE THROW
+
+            In a definition, a quotation can be the word, right where it's used:
+
+                : .LINES ( n -- )  [: TYPE ." ?" SPACE ;] EACH-LINE ;
+                S" example.txt" R/O OPEN-FILE THROW TO EXAMPLE
+                EXAMPLE .LINES  \ One? Two?
                 EXAMPLE CLOSE-FILE THROW
 
             The word can also use what's under the string on the stack, so this counts the lines that are piped into Ian's Forth:
 
                 : COUNT-LINE ( n1 addr u -- n2 )  2DROP 1+ ;
-                : COUNT-LINES ( -- n )  0 ['] COUNT-LINE STDIN EACH-LINE ;
+                : COUNT-LINES ( -- n )  0 STDIN ['] COUNT-LINE EACH-LINE ;
 
             When you run ians-forth count.fth < notes.txt, and count.fth uses COUNT-LINES ., it prints how many lines notes.txt has.
 
@@ -521,9 +528,10 @@ public static partial class Words {
                     return Errors.Underflow(2);
                 }
 
+                var token = stateStack.Pop();
                 var id = stateStack.Pop();
 
-                if (!state.TryGetWord(stateStack.Pop(), out var visit)) {
+                if (!state.TryGetWord(token, out var visit)) {
                     return Errors.Token();
                 }
 
@@ -872,7 +880,7 @@ public static partial class Words {
             }),
 
         ["GLOB", """
-            ( xt addr u -- )
+            ( addr u xt -- )
 
             Runs the word with the execution token xt on the name of every file and folder that matches the pattern in the string.
             The word gets each name as a string, so it takes ( addr u -- ).
@@ -882,8 +890,8 @@ public static partial class Words {
                 S" Hello" S" site/posts/first.md" SPIT-FILE
                 S" Plain" S" site/style.css" SPIT-FILE
                 : .NAME ( addr u -- )  TYPE SPACE ;
-                ' .NAME S" site/*.md" GLOB  \ site/index.md
-                ' .NAME S" site/**/*.md" GLOB  \ site/index.md site/posts/first.md
+                S" site/*.md" ' .NAME GLOB  \ site/index.md
+                S" site/**/*.md" ' .NAME GLOB  \ site/index.md site/posts/first.md
 
             In the pattern, * matches any number of characters in a name and ? matches any one, as in FILENAME-MATCH.
             A ** between slashes matches any number of folders, even none, so site/**/*.md finds the .md files in site and in every folder inside it.
@@ -909,13 +917,15 @@ public static partial class Words {
                     return Errors.Underflow(3);
                 }
 
+                var token = stateStack.Pop();
+
                 if (!TryPopRegion(state, out var address, out var length)) {
                     return Errors.Range();
                 }
 
                 var pattern = ReadText(state, address, length).ToString();
 
-                if (!state.TryGetWord(stateStack.Pop(), out var visit)) {
+                if (!state.TryGetWord(token, out var visit)) {
                     return Errors.Token();
                 }
 

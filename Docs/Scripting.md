@@ -114,7 +114,7 @@ Hi
 ```forth number.fth
 VARIABLE #LINES
 : NUMBERED ( addr u -- )  1 #LINES +!  #LINES @ 3 .R SPACE TYPE CR ;
-' NUMBERED STDIN EACH-LINE
+STDIN ' NUMBERED EACH-LINE
 ```
 
 ```console
@@ -148,8 +148,18 @@ To work through a file a line at a time, open it and use `EACH-LINE`:
 ```forth
 : ITEM ( addr u -- )  ." - " TYPE CR ;
 S" shopping.txt" R/O OPEN-FILE THROW VALUE SHOPPING
-' ITEM SHOPPING EACH-LINE  \ - milk
+SHOPPING ' ITEM EACH-LINE  \ - milk
 \ - eggs
+SHOPPING CLOSE-FILE THROW
+```
+
+The word comes last, so inside a definition a quotation can take its place:
+
+```forth
+: SHOUT ( n -- )  [: ." - " TYPE ." !" CR ;] EACH-LINE ;
+S" shopping.txt" R/O OPEN-FILE THROW TO SHOPPING
+SHOPPING SHOUT  \ - milk!
+\ - eggs!
 SHOPPING CLOSE-FILE THROW
 ```
 
@@ -170,14 +180,14 @@ S" notes/2026/first.txt" FILE-EXISTS? .  \ -1
 
 ```forth
 : .NAME ( addr u -- )  TYPE SPACE ;
-' .NAME S" notes/**/*.txt" GLOB  \ notes/2026/first.txt notes/2026/second.txt
+S" notes/**/*.txt" ' .NAME GLOB  \ notes/2026/first.txt notes/2026/second.txt
 ```
 
 `SET-DIR` changes the current folder, which is where file names that don't start from the root are looked for, and `GET-DIR` leaves it:
 
 ```forth
 S" notes" SET-DIR THROW
-' .NAME S" 2026/f*" GLOB  \ 2026/first.txt
+S" 2026/f*" ' .NAME GLOB  \ 2026/first.txt
 S" .." SET-DIR THROW
 ```
 

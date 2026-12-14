@@ -17,7 +17,7 @@ public static partial class Words {
                 : .ROW ( addr1 u1 addr2 u2 2 -- )  DROP 2SWAP TYPE ." : " TYPE CR ;
                 9 TO CSV-SEPARATOR
                 S" people.tsv" R/O OPEN-FILE THROW VALUE PEOPLE
-                ' .ROW PEOPLE EACH-ROW
+                PEOPLE ' .ROW EACH-ROW
                 \ name: born
                 \ Ada: 1815
                 PEOPLE CLOSE-FILE THROW
@@ -50,16 +50,16 @@ public static partial class Words {
             new Value(State.CsvQuote),
 
         ["EACH-ROW", """
-            ( xt n -- )
+            ( n xt -- )
 
             Reads the rest of an open file as CSV, a row at a time, and runs the word with the execution token xt on each row.
-            The word gets each field of the row as a string, then the number of fields, so it takes ( addr1 u1 ... addrn un n -- ).
             The number n stands for the file, and comes from OPEN-FILE or OPEN-PIPE, or is STDIN.
+            The word gets each field of the row as a string, then the number of fields, so it takes ( addr1 u1 ... addrn un n -- ).
 
                 S\" name,born\nAda,1815\nGrace,1906\n" S" people.csv" SPIT-FILE
                 : .ROW ( addr1 u1 addr2 u2 2 -- )  DROP 2SWAP TYPE ." : " TYPE CR ;
                 S" people.csv" R/O OPEN-FILE THROW VALUE PEOPLE
-                ' .ROW PEOPLE EACH-ROW
+                PEOPLE ' .ROW EACH-ROW
                 \ name: born
                 \ Ada: 1815
                 \ Grace: 1906
@@ -69,7 +69,7 @@ public static partial class Words {
 
                 S\" \"Hopper, Grace\",\"She said \"\"debug\"\"\"\n" S" quotes.csv" SPIT-FILE
                 S" quotes.csv" R/O OPEN-FILE THROW VALUE QUOTES
-                ' .ROW QUOTES EACH-ROW  \ Hopper, Grace: She said "debug"
+                QUOTES ' .ROW EACH-ROW  \ Hopper, Grace: She said "debug"
                 QUOTES CLOSE-FILE THROW
 
             A row ends at a line break that isn't in quotes, whether it's written \n, \r\n or \r.
@@ -90,9 +90,10 @@ public static partial class Words {
                     return Errors.Underflow(2);
                 }
 
+                var token = stateStack.Pop();
                 var id = stateStack.Pop();
 
-                if (!state.TryGetWord(stateStack.Pop(), out var visit)) {
+                if (!state.TryGetWord(token, out var visit)) {
                     return Errors.Token();
                 }
 
@@ -521,47 +522,57 @@ public static partial class Words {
         ["SHA256", """
             ( addr1 u1 -- addr2 u2 )
 
-            Leaves the SHA-256 hash of the bytes in the string, as 64 hexadecimal digits in lowercase.
+            Leaves the SHA-256 hash of the bytes in the string, as a string of 32 bytes.
+            >HEX shows it as the 64 hexadecimal digits that sha256sum prints:
 
-                S" abc" SHA256 TYPE  \ ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+                S" abc" SHA256 >HEX TYPE  \ ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 
             The hash of a file is the one that sha256sum prints for it, when the file is opened with BIN:
 
                 S" abc" S" abc.txt" SPIT-FILE
-                S" abc.txt" R/O BIN OPEN-FILE THROW  DUP SLURP-FID  2DUP SHA256 TYPE  DROP FREE THROW  CLOSE-FILE THROW
+                S" abc.txt" R/O BIN OPEN-FILE THROW  DUP SLURP-FID  2DUP SHA256 >HEX TYPE  DROP FREE THROW  CLOSE-FILE THROW
                 \ ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 
-            HEX> turns the digits into the hash's 32 bytes.
+            >BASE64 shows it the way web services often want it:
+
+                S" abc" SHA256 >BASE64 TYPE  \ ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=
+
             The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text:
 
-                S" café" >UTF8 SHA256 TYPE  \ 850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e
+                S" café" >UTF8 SHA256 >HEX TYPE  \ 850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e
 
             SHA256 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: HMAC-SHA256, HEX>, >UTF8, SLURP-FID
+            See also: HMAC-SHA256, >HEX, >BASE64, >UTF8, SLURP-FID
             """
         ] =
-            Bytes((state, bytes) => PushText(state, Convert.ToHexStringLower(Sha256.Hash(bytes)))),
+            Bytes((state, bytes) => PushBytes(state, Sha256.Hash(bytes))),
 
         ["HMAC-SHA256", """
             ( addr1 u1 addr2 u2 -- addr3 u3 )
 
-            Leaves the HMAC-SHA256 of the message addr1 u1 with the key addr2 u2, as 64 hexadecimal digits in lowercase.
+            Leaves the HMAC-SHA256 of the message addr1 u1 with the key addr2 u2, as a string of 32 bytes.
             Web services use it to sign requests with a secret key that both sides know.
+            >HEX shows it as hexadecimal digits:
 
-                S" GET /orders" S" secret" HMAC-SHA256 TYPE  \ 6437ed8bb9899709b3d01886ef60e4f7acbf8a8bf5817b12a3b1df41c737a890
+                S" GET /orders" S" secret" HMAC-SHA256 >HEX TYPE  \ 6437ed8bb9899709b3d01886ef60e4f7acbf8a8bf5817b12a3b1df41c737a890
 
             Some services want the signature in base64:
 
-                S" GET /orders" S" secret" HMAC-SHA256 HEX> >BASE64 TYPE  \ ZDfti7mJlwmz0BiG72Dk96y/iov1gXsSo7HfQcc3qJA=
+                S" GET /orders" S" secret" HMAC-SHA256 >BASE64 TYPE  \ ZDfti7mJlwmz0BiG72Dk96y/iov1gXsSo7HfQcc3qJA=
+
+            Some sign in steps, with each signature as the key for the next, so the bytes can go straight back in as the key:
+
+                S" 20261214" S" secret" HMAC-SHA256  S" us-east-1" 2SWAP HMAC-SHA256 >HEX TYPE
+                \ 6bd0d883e5f6f8f3f42f0347104132fe08fffe164cca645694f3cbeccc19eca8
 
             The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 
             HMAC-SHA256 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: SHA256, HEX>, >BASE64, >UTF8
+            See also: SHA256, >HEX, >BASE64, >UTF8
             """
         ] =
             Regions((state, message, messageLength, key, keyLength) => {
@@ -593,7 +604,7 @@ public static partial class Words {
                 outer.Append(pad);
                 outer.Append(inner.Finish());
 
-                return PushText(state, Convert.ToHexStringLower(outer.Finish()));
+                return PushBytes(state, outer.Finish());
             }),
     };
 
@@ -750,6 +761,16 @@ public static partial class Words {
         state.Stack.Push(address, codes.Length);
 
         return Result.Ok;
+    }
+
+    private static Result PushBytes(State state, ReadOnlySpan<byte> bytes) {
+        var codes = new long[bytes.Length];
+
+        for (var i = 0; i < bytes.Length; i++) {
+            codes[i] = bytes[i];
+        }
+
+        return PushCodes(state, codes);
     }
 
     private static long HexDigit(long code) =>

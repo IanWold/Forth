@@ -232,6 +232,7 @@ public static partial class Words {
             The test server's /header/ pages answer with the value of the header named at the end of the URL.
             Use HTTP-HEADER once for each header, before the request.
             The request uses them all and forgets them, so the one after it has none of them.
+            Each task has its own headers, so a header never goes with another task's request.
             FORMAT fills in values, such as a token for an API:
 
                 S" secret" S" Authorization: Bearer %s" FORMAT HTTP-HEADER
@@ -269,6 +270,7 @@ public static partial class Words {
 
             Upper and lower case are the same in the name.
             When the answer has the header more than once, the values come together, with a comma and a space between them.
+            Each task reads the answer to its own last request.
             The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             HTTP-HEADER@ isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -614,21 +616,21 @@ public static partial class Words {
             }),
 
         ["SERVE", """
-            ( xt n -- )
+            ( n xt -- )
 
             Listens on port n, as CREATE-SERVER does, and runs the word with the execution token xt on each connection, one at a time.
             The word gets the connection's number, as ACCEPT-SOCKET leaves it, so it takes ( n -- ), and SERVE closes the connection when the word finishes:
 
                 : GREET ( n -- )  S" Hello from Forth" ROT WRITE-LINE THROW ;
 
-            Then ' GREET 8080 SERVE answers everything that connects to port 8080 with a line, so nc localhost 8080 prints it.
+            Then 8080 ' GREET SERVE answers everything that connects to port 8080 with a line, so nc localhost 8080 prints it.
             SERVE goes on until the word throws or Ctrl+C stops it, so this one stops after the first connection, which a task makes:
 
                 TASK VISITOR  VISITOR CONSTRUCT
                 : VISIT ( -- )  S" localhost" 8709 OPEN-SOCKET  DUP SLURP-FID  2DUP TYPE  DROP FREE THROW  CLOSE-SOCKET ;
                 : GREET-ONCE ( n -- )  GREET  1 THROW ;
                 ' VISIT VISITOR START-TASK
-                ' GREET-ONCE 8709 ' SERVE CATCH .  2DROP  100 MS  \ 1 Hello from Forth
+                8709 ' GREET-ONCE ' SERVE CATCH .  2DROP  100 MS  \ 1 Hello from Forth
 
             While SERVE waits for a connection, other tasks get a turn, so a task can run a server while the rest of the program goes on.
             It throws exception -274 if it can't listen, usually because another program already listens on the port.
@@ -644,9 +646,10 @@ public static partial class Words {
                     return Errors.Underflow(2);
                 }
 
+                var token = stateStack.Pop();
                 var port = stateStack.Pop();
 
-                if (!state.TryGetWord(stateStack.Pop(), out var visit)) {
+                if (!state.TryGetWord(token, out var visit)) {
                     return Errors.Token();
                 }
 

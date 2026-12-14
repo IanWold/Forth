@@ -8,7 +8,7 @@ VARIABLE #HOME
 : ADD-NAME ( addr u -- )
   #NAMES @ IF BL NAMES #NAMES @ CHARS + C! 1 #NAMES +! THEN
   TUCK NAMES #NAMES @ CHARS + SWAP CMOVE #NAMES +! ;
-: GLOBBED ( addr u -- addr2 u2 ) 0 #NAMES ! ['] ADD-NAME ROT ROT GLOB NAMES #NAMES @ ;
+: GLOBBED ( addr u -- addr2 u2 ) 0 #NAMES ! ['] ADD-NAME GLOB NAMES #NAMES @ ;
 : LISTED ( addr u -- addr2 u2 )
   0 #NAMES ! OPEN-DIR THROW >R
   BEGIN PAD 256 R@ READ-DIR THROW WHILE PAD SWAP ADD-NAME REPEAT DROP
@@ -119,13 +119,13 @@ T{ S" tree//src/" GLOBBED S" tree/src" S= -> TRUE }T
 T{ S" tree/missing" GLOBBED NIP S" tree/missing/*" GLOBBED NIP S" tree/a.fth/*" GLOBBED NIP -> 0 0 0 }T
 T{ S" tree/*.md" GLOBBED NIP S" " GLOBBED NIP -> 0 0 }T
 
-T{ 0 ' COUNT-NAME S" tree/**" GLOB -> 9 }T
-T{ ' FAIL-NAME S" tree/*" ' GLOB CATCH NIP NIP NIP -> 99 }T
-T{ 0 S" tree/*" ' GLOB CATCH NIP NIP NIP -> -256 }T
+T{ 0 S" tree/**" ' COUNT-NAME GLOB -> 9 }T
+T{ S" tree/*" ' FAIL-NAME ' GLOB CATCH NIP NIP NIP -> 99 }T
+T{ S" tree/*" 0 ' GLOB CATCH NIP NIP NIP -> -256 }T
 
 T{ S" tree/tmp" MAKE-DIR -> 0 }T
 T{ S" tree/tmp/1.txt" TOUCH S" tree/tmp/2.txt" TOUCH S" tree/tmp/3.txt" TOUCH -> }T
-T{ ' DELETE-NAME S" tree/tmp/*" GLOB -> }T
+T{ S" tree/tmp/*" ' DELETE-NAME GLOB -> }T
 T{ S" tree/tmp" LISTED NIP -> 0 }T
 
 TESTING DELETE-DIR

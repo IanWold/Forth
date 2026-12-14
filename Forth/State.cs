@@ -112,11 +112,12 @@ public class State {
     public Error? Caught { get; set; }
     public int TokenStart { get; set; }
     public long CommandStatus { get; set; }
-    public HashSet<string> Included { get; } = [];
+    public List<string> Included { get; } = [];
+    public HashSet<string> Loaded { get; } = [];
     public Bundle? Bundle { get; set; }
-    public Dictionary<string, string> Replacements { get; } = new(StringComparer.OrdinalIgnoreCase);
-    public List<(string Name, string Value)> RequestHeaders { get; } = [];
-    public Dictionary<string, string> ResponseHeaders { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> Replacements { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+    public List<(string Name, string Value)> RequestHeaders { get; set; } = [];
+    public Dictionary<string, string> ResponseHeaders { get; set; } = [with(StringComparer.OrdinalIgnoreCase)];
     public Scheduler Scheduler { get; }
     public Turtle Turtle { get; } = new();
     public Dictionary<string, Effect>.AlternateLookup<ReadOnlySpan<char>> Declarations { get; } = new Dictionary<string, Effect>().GetAlternateLookup<ReadOnlySpan<char>>();
@@ -563,7 +564,8 @@ public class State {
         WordLists.Count,
         [.. WordLists.Select(list => list.History.Count)],
         [.. order],
-        Current);
+        Current,
+        Included.Count);
 
     public void Save(Job job) {
         job.Stack = Stack;
@@ -577,6 +579,8 @@ public class State {
         job.Depth = Depth;
         job.Caught = Caught;
         job.LastMatch = LastMatch;
+        job.RequestHeaders = RequestHeaders;
+        job.ResponseHeaders = ResponseHeaders;
         Memory[job.Address] = Memory[Base];
     }
 
@@ -592,6 +596,8 @@ public class State {
         Depth = job.Depth;
         Caught = job.Caught;
         LastMatch = job.LastMatch;
+        RequestHeaders = job.RequestHeaders;
+        ResponseHeaders = job.ResponseHeaders;
         User = job.Address;
         Memory[Base] = Memory[job.Address];
     }
@@ -608,6 +614,7 @@ public class State {
 
         SetOrder(snapshot.Order.Where(WordLists.Contains));
         Current = WordLists.Contains(snapshot.Current) ? snapshot.Current : Forth;
+        Included.RemoveRange(snapshot.Included, Included.Count - snapshot.Included);
     }
 
     public void Reset(bool keepStacks) {
@@ -660,7 +667,7 @@ public class WordList(long id, string? name, Dictionary<string, Word> builtins) 
         words.TryGetValue(name, out word);
 }
 
-public record Snapshot(int Here, Word? Latest, int WordListCount, int[] Counts, WordList[] Order, WordList Current);
+public record Snapshot(int Here, Word? Latest, int WordListCount, int[] Counts, WordList[] Order, WordList Current, int Included);
 
 public class LoopStack {
     private Frame[] frames = new Frame[16];
