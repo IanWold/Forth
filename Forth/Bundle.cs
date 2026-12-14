@@ -77,11 +77,17 @@ public class Bundle(string main, Dictionary<string, byte[]> files) {
         }
     }
 
-    public static void Write(string executable, string program, string target) {
+    public static void Write(string executable, string program, string target, string? packages = null) {
         var name = Path.GetFileName(program);
+        var folder = Path.GetDirectoryName(Path.GetFullPath(program))!;
         Dictionary<string, byte[]> files = [];
 
-        Collect(Path.GetDirectoryName(Path.GetFullPath(program))!, "");
+        Collect(folder, "");
+
+        if (packages is not null && Directory.Exists(packages) && Path.GetRelativePath(folder, packages).StartsWith("..")) {
+            Collect(packages, $"{Packages.Folder}/");
+        }
+
         files[name] = File.ReadAllBytes(program);
 
         File.Delete(target);

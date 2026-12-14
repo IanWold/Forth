@@ -63,6 +63,14 @@ public record Reference : Word {
     public Word Target { get; }
 }
 
+public record PackageWord : Word {
+    public PackageWord(WordList list, Instruction action) : base(action) {
+        List = list;
+    }
+
+    public WordList List { get; }
+}
+
 public abstract record Data(long Address, Instruction Action) : Word(Action);
 
 public record Created(long Address) : Data(Address, state => {

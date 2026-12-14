@@ -112,7 +112,8 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -274 THROW                          \ Error: THROW: Network failure.
 -275 THROW                          \ Error: THROW: Invalid request.
 -276 THROW                          \ Error: THROW: Serial port failure.
--277 THROW                          \ Error: THROW: Uncaught exception -277.
+-277 THROW                          \ Error: THROW: Requires a newer Ian's Forth.
+-278 THROW                          \ Error: THROW: Uncaught exception -278.
 QUOTED                              \ Error: QUOTED: EXECUTE: /: Division by zero.
 ENDLESS                             \ Error: ... ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: Return stack overflow.
 

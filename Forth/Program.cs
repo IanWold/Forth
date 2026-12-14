@@ -33,14 +33,30 @@ switch (args) {
               ians-forth -n CODE                Run code on each line of standard input
               ians-forth --watch FILE ARG...    Run a program again whenever it changes
               ians-forth --build FILE -o OUT    Make OUT, a program that runs FILE
+              ians-forth --build                Make the program that project.fth names
+              ians-forth --get                  Get the packages that project.fth names
+              ians-forth --get NAME URL TAG     Get a package, for this project or for scripts outside one
               ians-forth --help WORD            Explain a word
+              ians-forth --version              Print Ian's Forth's version
             """
         );
         return 0;
+    case ["--version"]:
+        output.WriteLine(Release.Current is { } release ? $"Ian's Forth {release}" : "Ian's Forth, built without a version");
+        return 0;
     case ["--build", var file, "-o", var target]:
         return Build(file, target, output);
+    case ["--build"]:
+        return BuildProject(output);
     case ["--build", ..]:
-        ReportError(output, "Usage: ians-forth --build FILE -o OUT");
+        ReportError(output, "Usage: ians-forth --build FILE -o OUT, or ians-forth --build in a project");
+        return 1;
+    case ["--get"]:
+        return Get(null, output);
+    case ["--get", var name, var url, var tag]:
+        return Get(new Dependency(name, url, tag), output);
+    case ["--get", ..]:
+        ReportError(output, "Usage: ians-forth --get, or ians-forth --get NAME URL TAG");
         return 1;
     case ["--watch", _, ..]:
         return Watch(args[1..], output, input);
@@ -112,14 +128,57 @@ static int Build(string file, string target, Output output) {
         return 1;
     }
 
+    var folder = Path.GetDirectoryName(Path.GetFullPath(file))!;
+
     try {
-        Bundle.Write(executable, file, target);
+        Bundle.Write(executable, file, target, Path.Combine(Packages.FindProject(folder) ?? folder, Packages.Folder));
         return 0;
     }
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) {
         ReportError(output, $"Unable to build {target}: {exception.Message}");
         return 1;
     }
+}
+
+static int BuildProject(Output output) {
+    if (Packages.FindProject(Environment.CurrentDirectory) is not { } folder) {
+        ReportError(output, $"There's no {Project.FileName} here or in a folder above, so use ians-forth --build FILE -o OUT.");
+        return 1;
+    }
+
+    var (project, error) = Packages.Read(folder);
+
+    if (project is null) {
+        ReportError(output, error!);
+        return 1;
+    }
+
+    if (project.Main is not { } main) {
+        ReportError(output, $"{Path.Combine(folder, Project.FileName)} needs a MAIN line naming the program's file.");
+        return 1;
+    }
+
+    return Build(Path.Combine(folder, main), Path.Combine(folder, project.Output ?? Path.GetFileNameWithoutExtension(main)), output);
+}
+
+static int Get(Dependency? added, Output output) {
+    var folder = Packages.FindProject(Environment.CurrentDirectory) ?? (added is null ? null : Packages.UserFolder);
+
+    if (folder is null) {
+        ReportError(output, added is null
+            ? $"There's no {Project.FileName} here or in a folder above. To get a package for scripts outside a project, use ians-forth --get NAME URL TAG."
+            : "Unable to find a folder for your packages.");
+        return 1;
+    }
+
+    Directory.CreateDirectory(folder);
+
+    if (Packages.Get(folder, added, output.WriteLine, Release.Current) is string failure) {
+        ReportError(output, failure);
+        return 1;
+    }
+
+    return 0;
 }
 
 static int Watch(string[] arguments, Output output, Input input) {

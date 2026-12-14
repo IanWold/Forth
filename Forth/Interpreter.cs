@@ -22,7 +22,7 @@ public partial class Interpreter {
     private bool idling;
     private bool prompted;
 
-    public Interpreter(Output output, Input input, IEnumerable<string>? arguments = null, ITerminal? terminal = null, Action<string>? report = null, TextWriter? errors = null, Bundle? bundle = null) {
+    public Interpreter(Output output, Input input, IEnumerable<string>? arguments = null, ITerminal? terminal = null, Action<string>? report = null, TextWriter? errors = null, Bundle? bundle = null, string? version = null) {
         this.output = output;
         this.input = input;
         this.terminal = terminal;
@@ -30,7 +30,10 @@ public partial class Interpreter {
             output.EndLine();
             output.WriteLine(message);
         });
-        state = new State(output, input, arguments ?? ["ians-forth"], errors ?? Console.Error) { Bundle = bundle };
+        state = new State(output, input, arguments ?? ["ians-forth"], errors ?? Console.Error) {
+            Bundle = bundle,
+            Version = version is null ? Release.Current : Release.Parse(version, tagged: false),
+        };
         state.Scheduler.Failed = (job, error) => Report($"{job.Name}: {error.Message}");
         editor = terminal is null ? null : new LineEditor(terminal, Complete, Idle, Annotate);
         user = new UserSource(() => {
@@ -354,8 +357,13 @@ public partial class Interpreter {
         return Finish(result);
     }
 
-    public Result Include(string path) =>
-        Finish(Closed(Guard(() => Include(state, path)), $"{path}: "));
+    public Result Include(string path) {
+        if (state.Bundle is null) {
+            state.Main ??= Path.GetFullPath(path);
+        }
+
+        return Finish(Closed(Guard(() => Include(state, path)), $"{path}: "));
+    }
 
     public Result Evaluate(string code) {
         user.Enter(code);
@@ -455,22 +463,42 @@ public partial class Interpreter {
     }
 
     public static Result Include(State state, string path) {
-        if (Resolve(state, path) is not (string resolved, var bundled)) {
-            return new Error(Errors.MissingFile, $"File not found: {path}");
+        if (Resolve(state, path) is not { } found) {
+            return new Error(Errors.MissingFile, Packages.IsPackage(path) ? $"Package not found: {path}" : $"File not found: {path}");
+        }
+
+        if (found.Package is not null && Packages.Check(state, found) is not Ok and var failed) {
+            return failed;
         }
 
         Stream stream;
         try {
-            stream = bundled ? state.Bundle!.Open(resolved) : new FileStream(resolved, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            stream = found.Bundled ? state.Bundle!.Open(found.Path) : new FileStream(found.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
             return new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}");
         }
 
-        return IncludeFile(state, state.OpenFile(new StreamChannel(stream, binary: false, resolved)), resolved, bundled);
+        var id = state.OpenFile(new StreamChannel(stream, binary: false, found.Path));
+
+        return found.Package is null
+            ? IncludeFile(state, id, found.Path, found.Bundled)
+            : Packages.Load(state, () => IncludeFile(state, id, found.Path, found.Bundled));
     }
 
     public static Result IncludeFile(State state, long id, string path, bool bundled = false) {
+        var key = Key(path, bundled);
+
+        state.Loaded.Add(key);
+
+        if (!state.Included.Contains(key)) {
+            state.Included.Add(key);
+        }
+
+        return RunFile(state, id, path, bundled);
+    }
+
+    public static Result RunFile(State state, long id, string path, bool bundled = false, Func<State, Result>? interpret = null) {
         if (!state.TryGetFile(id, out var channel) || channel is not StreamChannel file) {
             return new Error(Errors.FileError, "Invalid file.");
         }
@@ -480,20 +508,12 @@ public partial class Interpreter {
             return Errors.Overflow();
         }
 
-        var key = Key(path, bundled);
-        
-        state.Loaded.Add(key);
-
-        if (!state.Included.Contains(key)) {
-            state.Included.Add(key);
-        }
-
         var source = new FileSource(id, path, file.Settle(), bundled ? Bundle.Folder(path) : null);
         state.Push(source);
 
         try {
             while (state.Refill()) {
-                var result = Interpret(state);
+                var result = (interpret ?? Interpret)(state);
                 if (result is Error { Located: false } error) {
                     return error with { Message = $"{path}:{source.Line}: {error.Message}", Located = true };
                 }
@@ -514,7 +534,7 @@ public partial class Interpreter {
         }
     }
 
-    public static (string Path, bool Bundled)? Resolve(State state, string path) {
+    public static Location? Resolve(State state, string path) {
         var bundle = state.Bundle;
 
         if (!Path.IsPathRooted(path)) {
@@ -523,11 +543,11 @@ public partial class Interpreter {
                     var relative = Path.Combine(file.Folder, path);
 
                     if (file.Bundled && bundle!.Find(relative) is string name) {
-                        return (name, true);
+                        return new(name, true);
                     }
 
                     if (!file.Bundled && File.Exists(relative)) {
-                        return (relative, false);
+                        return new(relative, false);
                     }
 
                     break;
@@ -535,11 +555,11 @@ public partial class Interpreter {
             }
 
             if (bundle?.Find(path) is string root) {
-                return (root, true);
+                return new(root, true);
             }
         }
 
-        return File.Exists(path) ? (path, false) : null;
+        return File.Exists(path) ? new(path, false) : Packages.Find(state, path);
     }
 
     public static string Key(string path, bool bundled) =>

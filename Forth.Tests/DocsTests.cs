@@ -17,6 +17,7 @@ public partial class DocsTests {
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(Path.Combine(nameof(DocsTests), Path.GetFileNameWithoutExtension(page)));
         var previous = Environment.CurrentDirectory;
+        var folder = workspace;
         var printed = new StringWriter();
         var interpreter = new Interpreter(new Output(printed), new Input(TextReader.Null), errors: printed);
 
@@ -32,6 +33,7 @@ public partial class DocsTests {
 
                 switch (block.Groups["info"].Value.Split(' ')) {
                     case [_, var file]:
+                        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(workspace, file))!);
                         await File.WriteAllTextAsync(Path.Combine(workspace, file), body, cancellation);
                         break;
 
@@ -57,6 +59,11 @@ public partial class DocsTests {
 
                     case ["console"]:
                         foreach (Match command in Command().Matches(body)) {
+                            if (command.Groups["command"].Value.Split(' ') is ["cd", var next]) {
+                                folder = Path.GetFullPath(next, folder);
+                                continue;
+                            }
+
                             Assert.Equal(Lines(command.Groups["output"].Value), await Run(command.Groups["command"].Value));
                         }
 
@@ -72,12 +79,17 @@ public partial class DocsTests {
 
         async Task<string[]> Run(string command) {
             var start = new ProcessStartInfo("sh", ["-c", $"exec 2>&1\n{command}"]) {
-                WorkingDirectory = workspace,
+                WorkingDirectory = folder,
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
             };
 
             start.Environment["PATH"] = $"{AppContext.BaseDirectory}{Path.PathSeparator}{Environment.GetEnvironmentVariable("PATH")}";
+            start.Environment["XDG_DATA_HOME"] = Path.Combine(workspace, ".home");
+            start.Environment["GIT_CONFIG_GLOBAL"] = Path.Combine(workspace, ".gitconfig");
+            start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+            start.Environment["GIT_AUTHOR_NAME"] = start.Environment["GIT_COMMITTER_NAME"] = "Ada Lovelace";
+            start.Environment["GIT_AUTHOR_EMAIL"] = start.Environment["GIT_COMMITTER_EMAIL"] = "ada@example.com";
 
             using var shell = Process.Start(start)!;
             shell.StandardInput.Close();

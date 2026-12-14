@@ -8,6 +8,10 @@ Starts at the prompt and ends with a program in a file, introducing Forth along 
 
 Builds a snake game that you steer with the arrow keys, and shows how to draw on the screen, print in color, and read keys as they're pressed.
 
+### [Writing a Package](WritePackage.md)
+
+Writes a small package, publishes it on GitHub, and uses it from another program, updating it to a new version along the way.
+
 ## Topics
 
 ### [Scripting](Scripting.md)
@@ -25,6 +29,10 @@ Fetching web pages, talking to web services, making connections and servers of y
 ### [The Terminal](Terminal.md)
 
 Printing in color, drawing on the screen, graphs, and turtle graphics.
+
+### [Packages](Packages.md)
+
+Using packages that other people wrote, getting them with `--get`, choosing their versions, and writing packages of your own.
 
 ## The Standard
 

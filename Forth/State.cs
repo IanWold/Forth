@@ -115,6 +115,10 @@ public class State {
     public List<string> Included { get; } = [];
     public HashSet<string> Loaded { get; } = [];
     public Bundle? Bundle { get; set; }
+    public string? Main { get; set; }
+    public Release? Version { get; init; } = Release.Current;
+    public Project? Project { get; set; }
+    public HashSet<string> CheckedPackages { get; } = [];
     public Dictionary<string, string> Replacements { get; } = [with(StringComparer.OrdinalIgnoreCase)];
     public List<(string Name, string Value)> RequestHeaders { get; set; } = [];
     public Dictionary<string, string> ResponseHeaders { get; set; } = [with(StringComparer.OrdinalIgnoreCase)];
@@ -641,6 +645,7 @@ public class WordList(long id, string? name, Dictionary<string, Word> builtins) 
 
     public long Id => id;
     public string Name => name ?? id.ToString();
+    public WordList? Parent { get; set; }
     public IReadOnlyList<Word> History => history;
     public IEnumerable<Word> BuiltIns => builtins.Values;
 
