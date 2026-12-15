@@ -63,6 +63,9 @@ public static class Errors {
     public const long NewerVersion = -277;
     public const long UnknownZone = -278;
     public const long AssertionFailed = -279;
+    public const long InvalidXml = -280;
+    public const long InvalidXmlPath = -281;
+    public const long XmlNotFound = -282;
 
     private static readonly string[] Standard = [
         "Aborted.",
@@ -171,6 +174,9 @@ public static class Errors {
         "Requires a newer Ian's Forth.",
         "Unknown time zone.",
         "Assertion failed.",
+        "Invalid XML.",
+        "Invalid XML path.",
+        "XML value not found.",
     ];
 
     public static Error Thrown(long code) =>

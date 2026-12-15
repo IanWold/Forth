@@ -51,6 +51,7 @@ public static partial class Words {
         StatisticWords(),
         BigWords(),
         JsonWords(),
+        XmlWords(),
         FormatWords(),
         DateWords(),
         TestingWords(),
