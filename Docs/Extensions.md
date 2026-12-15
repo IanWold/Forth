@@ -57,7 +57,7 @@ S" 2026-12-25" S" (\d+)-(\d+)-(\d+)" S" $3/$2/$1" REPLACE-ALL TYPE  \ 25/12/2026
 S" 2026-12-14T09:30:00Z" S>TIME? DROP S" %A %-d %B" TIME>S TYPE  \ Monday 14 December
 ```
 
-A vector is a list that grows as you add to it, and a table keeps a value under each string. There are words to read and write JSON and CSV, to turn bytes into base64 or hash them with SHA-256, and to make text safe to put in a web page with `>HTML`. [Text and Data](Data.md) goes through each of them.
+A vector is a list that grows as you add to it, and a table keeps a value under each string. There are words to read and write JSON and CSV, to make text safe to put in a web page with `>HTML`, and to work with bytes: base64 and base32, numbers in a file format's byte order, checksums such as `CRC32`, hashes such as `SHA256`, keys made from passwords, and secure random bytes. [Text and Data](Data.md) goes through each of them.
 
 ## Networking
 

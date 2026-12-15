@@ -1,4 +1,4 @@
-Ian's Forth has words for the text and data that programs work with: strings of any length, regular expressions, lists and tables, JSON, CSV, dates and times, and bytes. This guide goes through each of them. It assumes you've read the [tutorial](Tutorial.md), and a few of its examples use `-n` from the [scripting guide](Scripting.md) to work through what's piped into them.
+Ian's Forth has words for the text and data that programs work with: strings of any length, regular expressions, lists and tables, JSON, CSV, dates and times, and bytes, with their hashes and checksums. This guide goes through each of them. It assumes you've read the [tutorial](Tutorial.md), and a few of its examples use `-n` from the [scripting guide](Scripting.md) to work through what's piped into them.
 
 ## Strings
 
@@ -301,3 +301,101 @@ Text that only has ASCII characters is the same as its bytes, so it doesn't need
 S" GET /orders" S" secret" HMAC-SHA256 >HEX TYPE  \ 6437ed8bb9899709b3d01886ef60e4f7acbf8a8bf5817b12a3b1df41c737a890
 S" GET /orders" S" secret" HMAC-SHA256 >BASE64URL TYPE  \ ZDfti7mJlwmz0BiG72Dk96y_iov1gXsSo7HfQcc3qJA
 ```
+
+`SHA512` and `HMAC-SHA512` work the same way, with a longer hash. `SHA1` and `MD5` are broken for security, since people can make two strings with the same hash, but they're still fine for finding damaged data and for the protocols that ask for them. A WebSocket server answers each new connection with the SHA-1 of the key that the browser sent, in base64:
+
+```forth
+S" dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11" SHA1 >BASE64 TYPE  \ s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+```
+
+`>BASE32` and `BASE32>` work like the base64 words, with only capital letters and the digits 2 to 7, so that people can read the text out and type it in.
+
+## Numbers in bytes
+
+File formats and network protocols keep each number in a few bytes. `BE@` reads a number from the bytes most significant first, as most of them write it, and `LE@` reads one least significant first, as zip files and WAV sounds do. A PNG picture has its width and height in 4 bytes each, 16 bytes into the file:
+
+```forth
+S" 89504e470d0a1a0a0000000d494844520000012c000000c8" HEX> DROP VALUE PNG
+PNG 16 CHARS + 4 BE@ .  \ 300
+PNG 20 CHARS + 4 BE@ .  \ 200
+```
+
+A file opened with `BIN` has its bytes in the same form, one to a character, so `SLURP-FID` leaves bytes that these words read.
+
+The numbers come out unsigned, and `SIGN-EXTEND` makes one negative when its top bit is set. `BE!` and `LE!` write a number into bytes, ready for `WRITE-FILE`:
+
+```forth
+S" ff38" HEX> BE@ 2 SIGN-EXTEND .  \ -200
+CREATE FRAME 4 CHARS ALLOT
+1000 FRAME 4 LE!  FRAME 4 >HEX TYPE  \ e8030000
+```
+
+Protocol Buffers, WebAssembly and Go write numbers as varints, which take fewer bytes for smaller numbers. `>VARINT` writes one, and `VARINT@` reads one and leaves how many bytes it took, so you know where the next thing starts:
+
+```forth
+300 >VARINT >HEX TYPE  \ ac02
+S" ac0205" HEX> VARINT@ . .  \ 2 300
+```
+
+## Checksums
+
+A checksum is a small number worked out from some bytes, which changes when any of them are damaged. `CRC32` is the one that zip, gzip and PNG files use, and `ADLER32` is the one that zlib uses:
+
+```forth
+S" 123456789" CRC32 HEX.  \ $CBF43926
+```
+
+Devices on serial lines usually use a CRC-16, of which there are many kinds. `CRC16-MODBUS` is the one that Modbus puts at the end of each message, low byte first:
+
+```forth
+CREATE REQUEST 8 CHARS ALLOT
+S" 010300000001" HEX> REQUEST SWAP MOVE
+REQUEST 6 CRC16-MODBUS  REQUEST 6 CHARS + 2 LE!
+REQUEST 8 >HEX TYPE  \ 010300000001840a
+```
+
+`CRC16-XMODEM` is the one that XMODEM and YMODEM file transfers use.
+
+`FNV1A` is a quick hash that spreads strings evenly over its 64 bits. That suits sharing things out, such as choosing which of 8 servers keeps someone's data:
+
+```forth
+S" user-42" FNV1A 0 8 UM/MOD DROP .  \ 3
+```
+
+It's easy to make strings that have the same `FNV1A`, so use `SHA256` wherever someone might try.
+
+## Secrets
+
+`RANDOM` and `CHOOSE` are quick and repeatable, which suits games and tests, but someone who sees a few of their numbers can work out the rest. `RANDOM-BYTES` gets bytes from the operating system's secure generator instead, for anything that has to be hard to guess, such as a token in a link that resets a password:
+
+```forth
+32 RANDOM-BYTES >BASE64URL NIP .  \ 43
+```
+
+`UUID` makes a random name that nothing else will have. `UUID7` makes one that starts with the time, so they sort in the order they were made, which keeps a database's index tidy when they're its keys.
+
+A program shouldn't store passwords, but a key made from each one. `PBKDF2-SHA256` makes a key from a password and a salt, which is a few random bytes kept with the key. It takes many rounds, so that someone who gets the keys can't try passwords quickly. To check a password, make its key again and compare the keys with `DIGEST=`, which takes as long however much of them matches:
+
+```forth
+600000 CONSTANT ROUNDS
+CREATE SALT 16 CHARS ALLOT  CREATE STORED-KEY 32 CHARS ALLOT
+16 RANDOM-BYTES SALT SWAP MOVE
+S" correct horse" SALT 16 ROUNDS PBKDF2-SHA256 STORED-KEY SWAP MOVE
+: PASSWORD? ( addr u -- flag )  SALT 16 ROUNDS PBKDF2-SHA256 STORED-KEY 32 DIGEST= ;
+S" correct horse" PASSWORD? .  \ -1
+S" Correct horse" PASSWORD? .  \ 0
+```
+
+The 600,000 rounds take about a quarter of a second, which nobody signing in will notice, but which makes guessing slow.
+
+The six-digit codes that authenticator apps show for two-factor sign-in come from `HMAC-SHA1` of the time, counted in steps of 30 seconds, with a secret key that the app got in base32. This works one out:
+
+```forth
+CREATE STEP 8 CHARS ALLOT
+: TOTP ( addr u time -- n )
+    30 / STEP 8 BE!  STEP 8 2SWAP HMAC-SHA1
+    DROP DUP 19 CHARS + C@ 15 AND CHARS +  4 BE@  $7FFFFFFF AND  1000000 MOD ;
+S" GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" BASE32> 59 TOTP .  \ 287082
+```
+
+`BE!` writes the step as an 8-byte message, and the last byte of the signature says where to take 4 bytes from for the code. With `NOW` in place of 59, `TOTP` leaves the code that an app would show now.

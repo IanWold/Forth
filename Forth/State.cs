@@ -121,6 +121,8 @@ public class State {
     public long TestsRun { get; set; }
     public long TestsFailed { get; set; }
     public Coverage? Coverage { get; set; }
+    public long UuidTime { get; set; }
+    public int UuidCounter { get; set; }
     public int TokenStart { get; set; }
     public long CommandStatus { get; set; }
     public List<string> Included { get; } = [];

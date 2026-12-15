@@ -1168,6 +1168,112 @@ public static partial class Words {
             """
         ] =
             Constant(State.Seed),
+
+        ["RANDOM-BYTES", """
+            ( u -- addr u )
+
+            Leaves u random bytes from the operating system's secure random number generator.
+
+                16 RANDOM-BYTES >HEX NIP .  \ 32
+
+            Use them for anything that has to be hard to guess, such as a token, a key, or a salt for PBKDF2-SHA256.
+            RANDOM and CHOOSE are quicker, and SEED makes them repeat, which suits games and tests, but someone who sees a few of their numbers can work out the rest.
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+            It throws exception -24 if u is negative.
+
+            RANDOM-BYTES isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: RANDOM, UUID, >HEX, >BASE64URL
+            """
+        ] =
+            Take((state, count) => {
+                if (count < 0) {
+                    return Errors.Argument($"Requires a count of at least 0, not {count}.");
+                }
+
+                if (count > Memory.Limit) {
+                    return new Error(-59, $"Requires a string of at most {Memory.Limit} characters.");
+                }
+
+                var bytes = new byte[count];
+
+                return Entropy.TryFill(bytes) ? PushBytes(state, bytes) : new Error(Errors.Unsupported, "Unable to get random bytes from the operating system.");
+            }),
+
+        ["UUID", """
+            ( -- addr u )
+
+            Leaves a new random UUID, a name of 32 hexadecimal digits that no other thing will have, written in groups:
+
+                UUID NIP .  \ 36
+
+            It's version 4, which is random apart from the 4 that starts the third group.
+            Use UUID7 for names that sort in the order that they were made, such as keys in a database.
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+
+            UUID isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: UUID7, RANDOM-BYTES
+            """
+        ] =
+            new(state => {
+                Span<byte> bytes = stackalloc byte[16];
+
+                if (!Entropy.TryFill(bytes)) {
+                    return new Error(Errors.Unsupported, "Unable to get random bytes from the operating system.");
+                }
+
+                bytes[6] = (byte)(bytes[6] & 0x0F | 0x40);
+                bytes[8] = (byte)(bytes[8] & 0x3F | 0x80);
+
+                return PushText(state, new Guid(bytes, bigEndian: true).ToString());
+            }),
+
+        ["UUID7", """
+            ( -- addr u )
+
+            Leaves a new UUID of version 7, which starts with the time in milliseconds, so the names sort in the order they were made.
+            That keeps a database's index in order when they're its keys.
+            Each one sorts after the one before, even in the same millisecond:
+
+                UUID7 UUID7 COMPARE .  \ -1
+
+            The rest is random, so no other thing will have the same one.
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+
+            UUID7 isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: UUID, RANDOM-BYTES, NOW
+            """
+        ] =
+            new(state => {
+                Span<byte> bytes = stackalloc byte[16];
+
+                if (!Entropy.TryFill(bytes)) {
+                    return new Error(Errors.Unsupported, "Unable to get random bytes from the operating system.");
+                }
+
+                var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+                if (now > state.UuidTime) {
+                    state.UuidTime = now;
+                    state.UuidCounter = (bytes[6] << 8 | bytes[7]) & 0x7FF;
+                }
+                else if (++state.UuidCounter > 0xFFF) {
+                    state.UuidTime++;
+                    state.UuidCounter = 0;
+                }
+
+                for (var i = 0; i < 6; i++) {
+                    bytes[i] = (byte)(state.UuidTime >> (40 - 8 * i));
+                }
+
+                bytes[6] = (byte)(0x70 | state.UuidCounter >> 8);
+                bytes[7] = (byte)state.UuidCounter;
+                bytes[8] = (byte)(bytes[8] & 0x3F | 0x80);
+
+                return PushText(state, new Guid(bytes, bigEndian: true).ToString());
+            }),
     };
 
     private static Result Redirected(State state, Word word, Redirection to) {
