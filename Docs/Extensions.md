@@ -28,7 +28,7 @@ A program can be a command like any other. `NEXT-ARG` reads the arguments that c
 
 `S>FILE` turns a string into a file, so the words that read files read text in memory too, and `$>FILE` adds what's written to it to a string. `COPY-FID` copies the rest of one file into another, such as a download into a file. `SETENV` sets an environment variable for the commands a program runs, and `SH-QUOTE` quotes text for the shell, so a name with spaces or quotes in it can go in a command safely. Gforth's `EXCEPTION` gives a message of a program's own a number for `THROW`, and the message is what's printed when nothing catches it.
 
-The command line has more to offer too. `-e` runs code without a file, `-n` runs it on every line of standard input, `--watch` runs a program again each time you save it, and `--build` makes a program into a command of its own. The [scripting guide](Scripting.md) shows all of these at work.
+The command line has more to offer too. `-e` runs code without a file, `-n` runs it on every line of standard input, `--watch` runs a program again each time you save it, and `--build` makes a program into a command of its own. `SWITCH`, `NUMBER-OPTION`, `DURATION-OPTION` and `TEXT-OPTION` declare a program's own options, and `PARSE-OPTIONS` reads them in the style of GNU's tools and answers `--help`, so a program built that way takes options as other commands do. The [scripting guide](Scripting.md) shows all of these at work.
 
 ## Packages
 

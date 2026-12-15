@@ -144,8 +144,8 @@ public class LineEditorTests {
 
     [Fact]
     public void CompletesInTheCaseTyped() {
-        Assert.Equal("swap ", Read(new Screen().Type("sw\t\r")));
-        Assert.Equal("SWAP ", Read(new Screen().Type("Sw\t\r")));
+        Assert.Equal("swap ", Read(new Screen().Type("swa\t\r")));
+        Assert.Equal("SWAP ", Read(new Screen().Type("Swa\t\r")));
     }
 
     [Fact]
@@ -224,10 +224,10 @@ public class LineEditorTests {
 
     [Fact]
     public void TypingNarrowsTheMenu() {
-        Assert.Equal(["||> DU", "      DU<         ( ud1 ud2 -- flag )", "      DUMP        ( addr u -- )", "      DUP         ( x -- x x )", "      DURATION>S  ( n -- addr u )"], Pause(new Screen(60).Type("DU\t")).Lines);
+        Assert.Equal(["||> DU", "      DU<              ( ud1 ud2 -- flag )", "      DUMP             ( addr u -- )", "      DUP              ( x -- x x )", "      DURATION-OPTION  ( addr1 u1 n addr2 u2 \"name\" -- )", "      DURATION>S       ( n -- addr u )"], Pause(new Screen(60).Type("DU\t")).Lines);
         Assert.Equal(["||> DUM", "      DUMP  ( addr u -- )"], Pause(new Screen(60).Type("DU\tM")).Lines);
         Assert.Equal("DUMP ", Read(new Screen().Type("DU\tM\t\r")));
-        Assert.Equal(["||> DU", "      DU<         ( ud1 ud2 -- flag )", "      DUMP        ( addr u -- )", "      DUP         ( x -- x x )", "      DURATION>S  ( n -- addr u )"], Pause(new Screen(60).Type("DU\tM\b")).Lines);
+        Assert.Equal(["||> DU", "      DU<              ( ud1 ud2 -- flag )", "      DUMP             ( addr u -- )", "      DUP              ( x -- x x )", "      DURATION-OPTION  ( addr1 u1 n addr2 u2 \"name\" -- )", "      DURATION>S       ( n -- addr u )"], Pause(new Screen(60).Type("DU\tM\b")).Lines);
         Assert.Equal(["||>"], Pause(new Screen(60).Type("DU\tM\b\b\b")).Lines);
     }
 

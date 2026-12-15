@@ -554,19 +554,7 @@ public static partial class Words {
             See also: S>DURATION?, MS, TIME>S
             """
         ] =
-            Take((state, duration) => {
-                var text = new StringBuilder(duration < 0 ? "-" : "");
-                var rest = duration < 0 ? 0UL - (ulong)duration : (ulong)duration;
-
-                foreach (var (unit, size) in DurationUnits) {
-                    if (rest >= (ulong)size) {
-                        text.Append(rest / (ulong)size).Append(unit);
-                        rest %= (ulong)size;
-                    }
-                }
-
-                return PushText(state, duration == 0 ? "0s" : text.ToString());
-            }),
+            Take((state, duration) => PushText(state, FormatDuration(duration))),
 
         ["S>DURATION?", """
             ( addr u -- n flag )
@@ -591,53 +579,74 @@ public static partial class Words {
             """
         ] =
             Text((state, text) => {
-                var negative = text.StartsWith('-');
-                var at = negative || text.StartsWith('+') ? 1 : 0;
-                var valid = at < text.Length;
-                var total = Int128.Zero;
-                var limit = (Int128)long.MaxValue + 1;
-                var zero = text.AsSpan(at) is "0";
+                var valid = TryParseDuration(text, out var duration);
 
-                while (valid && !zero && at < text.Length) {
-                    var digits = 0;
-                    var whole = Int128.Zero;
-                    var fraction = Int128.Zero;
-                    var scale = Int128.One;
-
-                    for (; at < text.Length && char.IsAsciiDigit(text[at]); at++, digits++) {
-                        whole = Int128.Min(whole * 10 + text[at] - '0', limit);
-                    }
-
-                    if (at < text.Length && text[at] == '.') {
-                        for (at++; at < text.Length && char.IsAsciiDigit(text[at]); at++, digits++) {
-                            if (scale < 1_000_000_000_000_000_000) {
-                                fraction = fraction * 10 + text[at] - '0';
-                                scale *= 10;
-                            }
-                        }
-                    }
-
-                    var (matched, size) = ("", 0L);
-
-                    foreach (var (unit, unitSize) in DurationUnits) {
-                        if (text.AsSpan(at).StartsWith(unit) && unit.Length > matched.Length) {
-                            (matched, size) = (unit, unitSize);
-                        }
-                    }
-
-                    at += matched.Length;
-                    total += whole * size + fraction * size / scale;
-                    valid = digits > 0 && size > 0 && total <= limit;
-                }
-
-                var duration = negative ? -total : total;
-                valid = valid && duration >= long.MinValue && duration <= long.MaxValue;
-
-                state.Stack.Push(valid ? (long)duration : 0, Flag(valid));
+                state.Stack.Push(duration, Flag(valid));
 
                 return Result.Ok;
             }),
     };
+
+    private static string FormatDuration(long duration) {
+        var text = new StringBuilder(duration < 0 ? "-" : "");
+        var rest = duration < 0 ? 0UL - (ulong)duration : (ulong)duration;
+
+        foreach (var (unit, size) in DurationUnits) {
+            if (rest >= (ulong)size) {
+                text.Append(rest / (ulong)size).Append(unit);
+                rest %= (ulong)size;
+            }
+        }
+
+        return duration == 0 ? "0s" : text.ToString();
+    }
+
+    private static bool TryParseDuration(string text, out long duration) {
+        var negative = text.StartsWith('-');
+        var at = negative || text.StartsWith('+') ? 1 : 0;
+        var valid = at < text.Length;
+        var total = Int128.Zero;
+        var limit = (Int128)long.MaxValue + 1;
+        var zero = text.AsSpan(at) is "0";
+
+        while (valid && !zero && at < text.Length) {
+            var digits = 0;
+            var whole = Int128.Zero;
+            var fraction = Int128.Zero;
+            var scale = Int128.One;
+
+            for (; at < text.Length && char.IsAsciiDigit(text[at]); at++, digits++) {
+                whole = Int128.Min(whole * 10 + text[at] - '0', limit);
+            }
+
+            if (at < text.Length && text[at] == '.') {
+                for (at++; at < text.Length && char.IsAsciiDigit(text[at]); at++, digits++) {
+                    if (scale < 1_000_000_000_000_000_000) {
+                        fraction = fraction * 10 + text[at] - '0';
+                        scale *= 10;
+                    }
+                }
+            }
+
+            var (matched, size) = ("", 0L);
+
+            foreach (var (unit, unitSize) in DurationUnits) {
+                if (text.AsSpan(at).StartsWith(unit) && unit.Length > matched.Length) {
+                    (matched, size) = (unit, unitSize);
+                }
+            }
+
+            at += matched.Length;
+            total += whole * size + fraction * size / scale;
+            valid = digits > 0 && size > 0 && total <= limit;
+        }
+
+        var signed = negative ? -total : total;
+        valid = valid && signed >= long.MinValue && signed <= long.MaxValue;
+        duration = valid ? (long)signed : 0;
+
+        return valid;
+    }
 
     private static long Days(long time) =>
         time / 86400 - (time % 86400 < 0 ? 1 : 0);
