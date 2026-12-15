@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Forth;
 
 public static partial class Words {
@@ -48,36 +50,9 @@ public static partial class Words {
                 }
 
                 var items = state.Memory.Span(address, (int)count).ToArray();
-                var merged = new long[items.Length];
 
-                for (var width = 1; width < items.Length; width *= 2) {
-                    for (var low = 0; low < items.Length; low += 2 * width) {
-                        var middle = Math.Min(low + width, items.Length);
-                        var high = Math.Min(low + 2 * width, items.Length);
-                        var left = low;
-                        var right = middle;
-
-                        for (var index = low; index < high; index++) {
-                            if (left == middle || right == high) {
-                                merged[index] = left < middle ? items[left++] : items[right++];
-                                continue;
-                            }
-
-                            stateStack.Push(items[right], items[left]);
-
-                            if (before.Call(state) is not Ok and var result) {
-                                return result;
-                            }
-
-                            if (stateStack.Count < 1) {
-                                return Errors.Underflow(1);
-                            }
-
-                            merged[index] = stateStack.Pop() != 0 ? items[right++] : items[left++];
-                        }
-                    }
-
-                    (items, merged) = (merged, items);
+                if (MergeSort(state, ref items, before, null) is not Ok and var result) {
+                    return result;
                 }
 
                 items.CopyTo(state.Memory.Span(address, items.Length));
@@ -106,7 +81,7 @@ public static partial class Words {
 
             VECTOR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: PUSH, POP, NTH, EACH, MAP, FILTER, REDUCE, TABLE, FREE
+            See also: PUSH, FPUSH, POP, NTH, EACH, MAP, FILTER, REDUCE, TABLE, FREE
             """
         ] =
             new(state => {
@@ -131,7 +106,7 @@ public static partial class Words {
 
             PUSH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: POP, VECTOR, NTH
+            See also: POP, FPUSH, VECTOR, NTH
             """
         ] =
             new(state => {
@@ -141,27 +116,45 @@ public static partial class Words {
                 }
 
                 var vector = stateStack.Pop();
-                var value = stateStack.Pop();
-                var memory = state.Memory;
 
-                if (!TryGetVector(state, vector, out var length)) {
-                    return NotVector();
+                return PushItem(state, vector, stateStack.Pop());
+            }),
+
+        ["FPUSH", """
+            ( v -- ) ( F: r -- )
+
+            Adds the floating-point number r to the end of the vector v.
+
+                VECTOR VALUE PRICES
+                9.5E PRICES FPUSH  12.25E PRICES FPUSH
+                PRICES CELL+ PRICES @ FSUM F.  \ 21.75
+
+            A floating-point number takes up one cell in Ian's Forth, so the vector holds it as it holds any other item, and F@ reads it back:
+
+                1 PRICES NTH F@ F.  \ 12.25
+
+            That makes a vector of floating-point numbers ready for the words that take them, such as FMEAN, FSORT and PLOT-DATA.
+            Like PUSH, it throws exception -61 if the vector already has 16777215 items.
+
+            FPUSH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: PUSH, NTH, F@, FMEAN, PLOT-DATA, VECTOR
+            """
+        ] =
+            new(state => {
+                if (state.Stack.Count < 1) {
+                    return Errors.Underflow(1);
                 }
 
-                if (!memory.TryGetSize(vector, out var size)) {
-                    return new Error(Errors.InvalidAddress, "Requires a vector in memory from ALLOCATE.");
+                if (state.Floats.Count < 1) {
+                    return Errors.FloatsUnderflow(1);
                 }
 
-                if (1 + length == size) {
-                    if (size == Memory.Limit) {
-                        return new Error(-61, $"Requires a vector with fewer than {Memory.Limit - 1} items.");
-                    }
-
-                    memory.TryResize(vector, Math.Min(size * 2, Memory.Limit));
+                if (PushItem(state, state.Stack.Pop(), BitConverter.DoubleToInt64Bits(state.Floats.Peek())) is not Ok and var result) {
+                    return result;
                 }
 
-                memory[vector + 1 + length] = value;
-                memory[vector] = length + 1;
+                state.Floats.Pop();
 
                 return Result.Ok;
             }),
@@ -476,13 +469,14 @@ public static partial class Words {
             The table keeps its own copy of each key, and capitals matter, so Ada and ADA are different keys.
             EACH-KEY goes through them in the order they were first stored.
 
+            SORT-TABLE and SORT-KEYS change that order.
             The address is a handle: the table is kept outside Forth's memory, and only the words that work on tables can use it.
             FREE gives back the table and everything in it.
 
             TABLE isn't part of the Forth 2012 standard, so other Forths may not have it.
             In Gforth, TABLE makes a word list instead.
 
-            See also: TABLE!, TABLE@, HAS?, REMOVE, #KEYS, EACH-KEY, VECTOR, FREE
+            See also: TABLE!, TABLE@, HAS?, REMOVE, #KEYS, EACH-KEY, SORT-TABLE, VECTOR, FREE
             """
         ] =
             new(state => {
@@ -599,7 +593,7 @@ public static partial class Words {
         ["EACH-KEY", """
             ( t xt -- )
 
-            Runs the word with the execution token xt on each key in the table t and what's stored under it, in the order the keys were first stored.
+            Runs the word with the execution token xt on each key in the table t and what's stored under it, in the order the keys were first stored, or the order that SORT-TABLE or SORT-KEYS put them in.
             The word takes ( addr u x -- ).
 
                 TABLE VALUE AGES
@@ -612,7 +606,7 @@ public static partial class Words {
 
             EACH-KEY isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: TABLE, TABLE@, #KEYS, EACH
+            See also: TABLE, TABLE@, #KEYS, SORT-TABLE, SORT-KEYS, EACH
             """
         ] =
             new(state => {
@@ -643,7 +637,190 @@ public static partial class Words {
 
                 return Result.Ok;
             }),
+
+        ["SORT-TABLE", """
+            ( t xt -- )
+
+            Puts the keys of the table t in the order of what's stored under them, so EACH-KEY and BAR-CHART go through them in that order.
+            The word with the execution token xt compares two of those values, as SORT's does: it takes ( x1 x2 -- flag ), and leaves true if x1 goes before x2.
+
+                TABLE VALUE AGES
+                36 S" Ada" AGES TABLE!  85 S" Grace" AGES TABLE!  41 S" Alan" AGES TABLE!
+                : .AGE ( addr u n -- )  -ROT TYPE ." : " . ;
+                AGES ' < SORT-TABLE
+                AGES ' .AGE EACH-KEY  \ Ada: 36 Alan: 41 Grace: 85
+                AGES ' > SORT-TABLE
+                AGES ' .AGE EACH-KEY  \ Grace: 85 Alan: 41 Ada: 36
+
+            Keys with the same value stay in the order they were in, so SORT-KEYS first leaves the ties in alphabetical order.
+            A key stored afterwards goes at the end, as it would have before.
+            If the word throws an exception, SORT-TABLE passes it on and leaves the table as it was.
+
+            SORT-TABLE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SORT-KEYS, SORT, EACH-KEY, BAR-CHART, TABLE
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var before)) {
+                    return Errors.Token();
+                }
+
+                if (!state.Memory.TryGetHandle<Table>(stateStack.Pop(), out var table)) {
+                    return NotTable();
+                }
+
+                var entries = table.ToArray();
+                var values = new long[entries.Length];
+                var items = new long[entries.Length];
+
+                for (var i = 0; i < entries.Length; i++) {
+                    values[i] = entries[i].Value;
+                    items[i] = i;
+                }
+
+                if (MergeSort(state, ref items, before, values) is not Ok and var result) {
+                    return result;
+                }
+
+                var order = new string[items.Length];
+
+                for (var i = 0; i < items.Length; i++) {
+                    order[i] = entries[items[i]].Key;
+                }
+
+                table.Reorder(order);
+
+                return Result.Ok;
+            }),
+
+        ["SORT-KEYS", """
+            ( t -- )
+
+            Puts the keys of the table t in alphabetical order, so EACH-KEY and BAR-CHART go through them in that order.
+
+                TABLE VALUE STOCK
+                4 S" pears" STOCK TABLE!  9 S" apples" STOCK TABLE!  2 S" figs" STOCK TABLE!
+                : .KEY ( addr u n -- )  DROP TYPE SPACE ;
+                STOCK SORT-KEYS
+                STOCK ' .KEY EACH-KEY  \ apples figs pears
+
+            It compares keys as COMPARE does, by the number of each character, so capitals go before small letters, and Zoe goes before ada.
+            A key stored afterwards goes at the end, as it would have before.
+
+            SORT-KEYS isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SORT-TABLE, COMPARE, EACH-KEY, TABLE
+            """
+        ] =
+            Take((state, handle) => {
+                if (!state.Memory.TryGetHandle<Table>(handle, out var table)) {
+                    return NotTable();
+                }
+
+                var entries = table.ToArray();
+                List<int> items = [];
+                var order = new string[entries.Length];
+
+                for (var i = 0; i < entries.Length; i++) {
+                    items.Add(i);
+                }
+
+                items.Sort((x, y) => {
+                    var a = entries[x].Key.AsSpan();
+                    var b = entries[y].Key.AsSpan();
+
+                    while (!a.IsEmpty && !b.IsEmpty) {
+                        Rune.DecodeFromUtf16(a, out var first, out var firstLength);
+                        Rune.DecodeFromUtf16(b, out var second, out var secondLength);
+
+                        if (first != second) {
+                            return first.Value.CompareTo(second.Value);
+                        }
+
+                        a = a[firstLength..];
+                        b = b[secondLength..];
+                    }
+
+                    return a.Length.CompareTo(b.Length);
+                });
+
+                for (var i = 0; i < order.Length; i++) {
+                    order[i] = entries[items[i]].Key;
+                }
+
+                table.Reorder(order);
+
+                return Result.Ok;
+            }),
     };
+
+    private static Result MergeSort(State state, ref long[] items, Word before, long[]? keys) {
+        var stateStack = state.Stack;
+        var merged = new long[items.Length];
+
+        for (var width = 1; width < items.Length; width *= 2) {
+            for (var low = 0; low < items.Length; low += 2 * width) {
+                var middle = Math.Min(low + width, items.Length);
+                var high = Math.Min(low + 2 * width, items.Length);
+                var left = low;
+                var right = middle;
+
+                for (var index = low; index < high; index++) {
+                    if (left == middle || right == high) {
+                        merged[index] = left < middle ? items[left++] : items[right++];
+                        continue;
+                    }
+
+                    stateStack.Push(keys is null ? items[right] : keys[items[right]], keys is null ? items[left] : keys[items[left]]);
+
+                    if (before.Call(state) is not Ok and var result) {
+                        return result;
+                    }
+
+                    if (stateStack.Count < 1) {
+                        return Errors.Underflow(1);
+                    }
+
+                    merged[index] = stateStack.Pop() != 0 ? items[right++] : items[left++];
+                }
+            }
+
+            (items, merged) = (merged, items);
+        }
+
+        return Result.Ok;
+    }
+
+    private static Result PushItem(State state, long vector, long value) {
+        var memory = state.Memory;
+
+        if (!TryGetVector(state, vector, out var length)) {
+            return NotVector();
+        }
+
+        if (!memory.TryGetSize(vector, out var size)) {
+            return new Error(Errors.InvalidAddress, "Requires a vector in memory from ALLOCATE.");
+        }
+
+        if (1 + length == size) {
+            if (size == Memory.Limit) {
+                return new Error(-61, $"Requires a vector with fewer than {Memory.Limit - 1} items.");
+            }
+
+            memory.TryResize(vector, Math.Min(size * 2, Memory.Limit));
+        }
+
+        memory[vector + 1 + length] = value;
+        memory[vector] = length + 1;
+
+        return Result.Ok;
+    }
 
     private static bool TryGetVector(State state, long vector, out long length) {
         var memory = state.Memory;

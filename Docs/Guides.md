@@ -20,7 +20,7 @@ Programs that run as commands: arguments, standard input, files and folders, run
 
 ### [Text and Data](Data.md)
 
-Strings, regular expressions, lists and tables, reading and writing JSON and CSV, dates and times, and bytes, hashes, checksums and secrets.
+Strings, regular expressions, lists and tables, reading and writing JSON and CSV, statistics and charts of data, dates and times, bytes, hashes, checksums and secrets, and big integers.
 
 ### [Networking](Networking.md)
 
@@ -28,7 +28,7 @@ Fetching web pages, talking to web services, making connections and servers of y
 
 ### [The Terminal](Terminal.md)
 
-Printing in color, drawing on the screen, graphs, and turtle graphics.
+Printing in color, drawing on the screen, graphs and charts that can be saved as pictures, and turtle graphics.
 
 ### [Packages](Packages.md)
 

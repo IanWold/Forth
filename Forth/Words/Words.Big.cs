@@ -186,6 +186,75 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
+        ["B>BYTES", """
+            ( -- addr u ) ( B: b -- )
+
+            Leaves a big integer as bytes, the most significant first, in as few bytes as it takes.
+
+                BIG 65535 B>BYTES >HEX TYPE  \ ffff
+                BIG 2 64 B** B>BYTES NIP .  \ 9
+
+            That's how cryptography such as RSA writes big numbers, so the bytes can go to >HEX, >BASE64 or SHA256.
+            0 is a single byte of 0.
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+            It throws exception -24 if the number is negative, and leaves it where it is.
+
+            B>BYTES isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: BYTES>B, B>S, >HEX, BE@
+            """
+        ] =
+            new(state => {
+                if (state.Bigs.Count < 1) {
+                    return Errors.BigsUnderflow(1);
+                }
+
+                if (state.Bigs.Peek().Sign < 0) {
+                    return Errors.Argument("Requires a big integer that isn't negative.");
+                }
+
+                if (PushBytes(state, state.Bigs.Peek().ToByteArray(isUnsigned: true, isBigEndian: true)) is Error error) {
+                    return error;
+                }
+
+                state.Bigs.Pop();
+
+                return Result.Ok;
+            }),
+
+        ["BYTES>B", """
+            ( addr u -- ) ( B: -- b )
+
+            Reads bytes as a big integer, the most significant first, as B>BYTES writes them.
+
+                S" 0100" HEX> BYTES>B B.  \ 256
+                S" abc" SHA256 BYTES>B  BIG 1000 BMOD B.  \ 965
+
+            The second example makes a number from a hash, which is how a signature starts.
+            No bytes make 0.
+            It throws exception -12 if a character is above 255, since it isn't a byte, and exception -11 if the number would have more than 16777215 bits.
+
+            BYTES>B isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: B>BYTES, S>B?, HEX>, BE@
+            """
+        ] =
+            Region((state, address, length) => {
+                if (ReadBytes(state, address, length, out var bytes) is Error error) {
+                    return error;
+                }
+
+                var number = new BigInteger(bytes, isUnsigned: true, isBigEndian: true);
+
+                if (number.GetBitLength() > Number.MaxBigBits) {
+                    return TooBig();
+                }
+
+                state.Bigs.Push(number);
+
+                return Result.Ok;
+            }),
+
         ["B+", """
             ( B: b1 b2 -- b3 )
 
@@ -303,7 +372,7 @@ public static partial class Words {
 
             BGCD isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: BMOD, B/
+            See also: BMODINV, BPRIME?, BMOD, B/
             """
         ] =
             BigOperator(BigInteger.GreatestCommonDivisor),
@@ -371,7 +440,7 @@ public static partial class Words {
 
             B** isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: B*, BSQRT, F**
+            See also: B*, B**MOD, BSQRT, F**
             """
         ] =
             new(state => {
@@ -397,6 +466,305 @@ public static partial class Words {
                 }
 
                 return ReplaceBigs(bigs, 1, BigInteger.Pow(number, (int)power));
+            }),
+
+        ["B**MOD", """
+            ( B: b1 b2 b3 -- b4 )
+
+            Raises b1 to the power b2, modulo b3: it leaves the remainder of b1 to the power b2 divided by b3.
+
+                BIG 4 BIG 13 BIG 497 B**MOD B.  \ 445
+
+            It works out the remainder without making the whole power, so it's quick even when the numbers have hundreds of digits, as they do in cryptography.
+            The result is from 0 to one less than b3, even when b1 is negative, as with Python's pow(b1, b2, b3):
+
+                BIG -2 BIG 3 BIG 5 B**MOD B.  \ 2
+
+            It throws exception -24 if b3 isn't above 0 or b2 is negative, and leaves all three numbers where they are.
+            For a negative power, find the inverse with BMODINV first.
+
+            B**MOD isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: BMODINV, B**, BMOD
+            """
+        ] =
+            new(state => {
+                var bigs = state.Bigs;
+                if (bigs.Count < 3) {
+                    return Errors.BigsUnderflow(3);
+                }
+
+                var modulus = bigs.Peek();
+
+                if (modulus.Sign <= 0) {
+                    return Errors.Argument("Requires a modulus above 0.");
+                }
+
+                if (bigs.PeekAt(1).Sign < 0) {
+                    return Errors.Argument("Requires a power that isn't negative.");
+                }
+
+                var result = BigInteger.ModPow(bigs.PeekAt(2), bigs.PeekAt(1), modulus);
+
+                return ReplaceBigs(bigs, 3, result.Sign < 0 ? result + modulus : result);
+            }),
+
+        ["BMODINV", """
+            ( B: b1 b2 -- b3 )
+
+            Leaves the inverse of b1 modulo b2: the number from 0 to one less than b2 that leaves 1 when it's multiplied by b1 and divided by b2.
+
+                BIG 3 BIG 11 BMODINV B.  \ 4
+
+            3 times 4 is 12, which leaves 1 when it's divided by 11.
+            It's the same as Python's pow(b1, -1, b2), and RSA uses it to make a private key from a public one.
+
+            It throws exception -24 if b2 isn't above 0, or if b1 has no inverse, which happens when BGCD of the two is more than 1, and leaves both numbers where they are.
+
+            BMODINV isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: B**MOD, BGCD, BMOD
+            """
+        ] =
+            new(state => {
+                var bigs = state.Bigs;
+                if (bigs.Count < 2) {
+                    return Errors.BigsUnderflow(2);
+                }
+
+                var modulus = bigs.Peek();
+
+                if (modulus.Sign <= 0) {
+                    return Errors.Argument("Requires a modulus above 0.");
+                }
+
+                var (a, b) = (BigInteger.Remainder(bigs.PeekAt(1), modulus), modulus);
+                var (inverse, next) = (BigInteger.One, BigInteger.Zero);
+
+                if (a.Sign < 0) {
+                    a += modulus;
+                }
+
+                while (!b.IsZero) {
+                    var quotient = BigInteger.DivRem(a, b, out var remainder);
+
+                    (a, b) = (b, remainder);
+                    (inverse, next) = (next, inverse - quotient * next);
+                }
+
+                if (!a.IsOne) {
+                    return Errors.Argument("Requires numbers whose greatest common divisor is 1, since there's no inverse otherwise.");
+                }
+
+                return ReplaceBigs(bigs, 2, inverse.Sign < 0 ? inverse + modulus : inverse);
+            }),
+
+        ["BPRIME?", """
+            ( -- flag ) ( B: b -- )
+
+            Leaves true if the big integer is a prime number, which is above 1 and divided by no number but 1 and itself, or false if it isn't.
+
+                BIG 2 127 B** BIG 1 B- BPRIME? .  \ -1
+                BIG 561 BPRIME? .  \ 0
+
+            It uses the Miller-Rabin test with the first 13 primes, which is quick even for numbers with hundreds of digits.
+            It's always right for numbers below 3317044064679887385961981.
+            Above that, a number that isn't prime could pass, but only one made to fool the test, so it suits the random numbers that cryptography looks for primes among.
+
+            BPRIME? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: BGCD, B**MOD
+            """
+        ] =
+            new(state => {
+                if (state.Bigs.Count < 1) {
+                    return Errors.BigsUnderflow(1);
+                }
+
+                var number = state.Bigs.Pop();
+                ReadOnlySpan<int> bases = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41];
+                var prime = number > 1;
+
+                foreach (var divisor in bases) {
+                    if (prime && number % divisor == 0) {
+                        prime = number == divisor;
+                        state.Stack.Push(Flag(prime));
+
+                        return Result.Ok;
+                    }
+                }
+
+                var odd = number - 1;
+                var twos = 0;
+
+                while (prime && odd.IsEven) {
+                    odd >>= 1;
+                    twos++;
+                }
+
+                foreach (var witness in bases) {
+                    if (!prime) {
+                        break;
+                    }
+
+                    var x = BigInteger.ModPow(witness, odd, number);
+
+                    if (x.IsOne || x == number - 1) {
+                        continue;
+                    }
+
+                    prime = false;
+
+                    for (var square = 1; square < twos && !prime; square++) {
+                        x = x * x % number;
+                        prime = x == number - 1;
+                    }
+                }
+
+                state.Stack.Push(Flag(prime));
+
+                return Result.Ok;
+            }),
+
+        ["BAND", """
+            ( B: b1 b2 -- b3 )
+
+            Leaves the bits that are set in both of the top two big integers, as AND does for numbers on the stack.
+
+                BIG %1100 BIG %1010 BAND  2 BASE ! B. DECIMAL  \ 1000
+
+            A negative number has bits set all the way up, as in two's complement, so BIG -1 has every bit set.
+
+            BAND isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: BOR, BXOR, BINVERT, AND
+            """
+        ] =
+            BigOperator((a, b) => a & b),
+
+        ["BOR", """
+            ( B: b1 b2 -- b3 )
+
+            Leaves the bits that are set in either of the top two big integers, as OR does for numbers on the stack.
+
+                BIG %1100 BIG %1010 BOR  2 BASE ! B. DECIMAL  \ 1110
+
+            BOR isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: BAND, BXOR, OR
+            """
+        ] =
+            BigOperator((a, b) => a | b),
+
+        ["BXOR", """
+            ( B: b1 b2 -- b3 )
+
+            Leaves the bits that are set in one of the top two big integers but not the other, as XOR does for numbers on the stack.
+
+                BIG %1100 BIG %1010 BXOR  2 BASE ! B. DECIMAL  \ 110
+
+            BXOR isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: BAND, BOR, XOR
+            """
+        ] =
+            BigOperator((a, b) => a ^ b),
+
+        ["BINVERT", """
+            ( B: b1 -- b2 )
+
+            Flips every bit of a big integer, as INVERT does for a number on the stack.
+
+                BIG 5 BINVERT B.  \ -6
+
+            A negative number has bits set all the way up, as in two's complement, so the result is the same as BNEGATE and then subtracting 1.
+
+            BINVERT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: BAND, BNEGATE, INVERT
+            """
+        ] =
+            BigOperator(a => ~a),
+
+        ["BLSHIFT", """
+            ( u -- ) ( B: b1 -- b2 )
+
+            Moves the bits of a big integer u places to the left, which multiplies it by 2 to the power u.
+
+                BIG 1 100 BLSHIFT B.  \ 1267650600228229401496703205376
+
+            Unlike LSHIFT, it doesn't lose the bits that go past the top.
+            It throws exception -24 if u is negative, and exception -11 if the result would have more than 16777215 bits.
+
+            BLSHIFT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: BRSHIFT, B**, LSHIFT
+            """
+        ] =
+            new(state => {
+                if (state.Stack.Count < 1) {
+                    return Errors.Underflow(1);
+                }
+
+                var bigs = state.Bigs;
+                if (bigs.Count < 1) {
+                    return Errors.BigsUnderflow(1);
+                }
+
+                var shift = state.Stack.Pop();
+
+                if (shift < 0) {
+                    return Errors.Argument($"Requires a shift of at least 0, not {shift}.");
+                }
+
+                var number = bigs.Peek();
+
+                if (number.IsZero) {
+                    return Result.Ok;
+                }
+
+                if (number.GetBitLength() + shift > Number.MaxBigBits) {
+                    return TooBig();
+                }
+
+                return ReplaceBigs(bigs, 1, number << (int)shift);
+            }),
+
+        ["BRSHIFT", """
+            ( u -- ) ( B: b1 -- b2 )
+
+            Moves the bits of a big integer u places to the right, which divides it by 2 to the power u and rounds down.
+
+                BIG 1000 3 BRSHIFT B.  \ 125
+                BIG -7 1 BRSHIFT B.  \ -4
+
+            A negative number rounds toward negative infinity, as it does with ARSHIFT, so -7 becomes -4 where B/ would leave -3.
+            It throws exception -24 if u is negative.
+
+            BRSHIFT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: BLSHIFT, B/, ARSHIFT
+            """
+        ] =
+            new(state => {
+                if (state.Stack.Count < 1) {
+                    return Errors.Underflow(1);
+                }
+
+                var bigs = state.Bigs;
+                if (bigs.Count < 1) {
+                    return Errors.BigsUnderflow(1);
+                }
+
+                var shift = state.Stack.Pop();
+
+                if (shift < 0) {
+                    return Errors.Argument($"Requires a shift of at least 0, not {shift}.");
+                }
+
+                bigs.Push(bigs.Pop() >> (int)Math.Min(shift, int.MaxValue));
+
+                return Result.Ok;
             }),
 
         ["B=", """

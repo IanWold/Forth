@@ -48,6 +48,7 @@ public static partial class Words {
         TaskWords(),
         TextWords(),
         CollectionWords(),
+        StatisticWords(),
         BigWords(),
         JsonWords(),
         FormatWords(),

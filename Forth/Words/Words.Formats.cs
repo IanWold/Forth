@@ -1151,31 +1151,7 @@ public static partial class Words {
             """
         ] =
             Bytes((state, bytes) => {
-                var table = crc32Table;
-
-                if (table is null) {
-                    table = new uint[256];
-
-                    for (var n = 0u; n < table.Length; n++) {
-                        var entry = n;
-
-                        for (var bit = 0; bit < 8; bit++) {
-                            entry = (entry & 1) != 0 ? 0xEDB88320 ^ (entry >> 1) : entry >> 1;
-                        }
-
-                        table[n] = entry;
-                    }
-
-                    crc32Table = table;
-                }
-
-                var crc = 0xFFFFFFFFu;
-
-                foreach (var value in bytes) {
-                    crc = table[(crc ^ value) & 0xFF] ^ (crc >> 8);
-                }
-
-                state.Stack.Push(crc ^ 0xFFFFFFFFu);
+                state.Stack.Push(Checksum.Crc32(bytes));
 
                 return Result.Ok;
             }),
@@ -1267,15 +1243,7 @@ public static partial class Words {
             """
         ] =
             Bytes((state, bytes) => {
-                var low = 1u;
-                var high = 0u;
-
-                foreach (var value in bytes) {
-                    low = (low + value) % 65521;
-                    high = (high + low) % 65521;
-                }
-
-                state.Stack.Push(high << 16 | low);
+                state.Stack.Push(Checksum.Adler32(bytes));
 
                 return Result.Ok;
             }),
@@ -1311,8 +1279,6 @@ public static partial class Words {
                 return Result.Ok;
             }),
     };
-
-    private static uint[]? crc32Table;
 
     private static Word Signing(Func<Digest> make) => new(state => {
         if (state.Stack.Count < 4) {

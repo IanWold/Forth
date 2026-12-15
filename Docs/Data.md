@@ -1,4 +1,4 @@
-Ian's Forth has words for the text and data that programs work with: strings of any length, regular expressions, lists and tables, JSON, CSV, dates and times, and bytes, with their hashes and checksums. This guide goes through each of them. It assumes you've read the [tutorial](Tutorial.md), and a few of its examples use `-n` from the [scripting guide](Scripting.md) to work through what's piped into them.
+Ian's Forth has words for the text and data that programs work with: strings of any length, regular expressions, lists and tables, JSON, CSV, statistics and charts, dates and times, bytes, with their hashes and checksums, and big integers. This guide goes through each of them. It assumes you've read the [tutorial](Tutorial.md), and a few of its examples use `-n` from the [scripting guide](Scripting.md) to work through what's piped into them.
 
 ## Strings
 
@@ -243,6 +243,51 @@ When the widths aren't known ahead of time, print a tab between the cells and le
 
 Both count columns on the screen, so a Chinese character, which takes two, still lines up. The strings that `>STRING-EXECUTE` and `TABULATE` leave are in memory reserved by `ALLOCATE`, so `FREE` gives each one back.
 
+## Analysis
+
+Once a program has read its data, the statistics words sum it up and the chart words draw it. Save this as `orders.csv`:
+
+```csv orders.csv
+region,amount
+north,12.50
+south,8.00
+north,30.25
+east,4.75
+north,9.50
+south,21.00
+```
+
+`ORDER` counts the orders from each region in a table, as `SAW` counted colors, and `FPUSH` adds each amount to a vector of floating-point numbers. The heading's `amount` isn't a number, so `>FLOAT` leaves false for it, and that row is left out:
+
+```forth
+TABLE VALUE REGIONS
+VECTOR VALUE AMOUNTS
+: TALLY ( addr u -- )  2DUP REGIONS TABLE@ DROP 1+ -ROT REGIONS TABLE! ;
+: ORDER ( addr1 u1 addr2 u2 n -- )  DROP >FLOAT IF  AMOUNTS FPUSH TALLY  ELSE  2DROP  THEN ;
+S" orders.csv" R/O OPEN-FILE THROW VALUE ORDERS
+ORDERS ' ORDER EACH-ROW  ORDERS CLOSE-FILE THROW
+```
+
+`SORT-TABLE` puts a table's keys in the order of their values, with a word that compares two values as `SORT` takes, and `BAR-CHART` draws a bar for each key:
+
+```forth
+REGIONS ' > SORT-TABLE  REGIONS BAR-CHART  \ north ████████████████████████████████████████████████████ 3
+\ south ██████████████████████████████████▋ 2
+\ east  █████████████████▍ 1
+```
+
+`SORT-KEYS` puts the keys in alphabetical order instead. `SAVE-CHART` saves the chart as a PNG or SVG picture, which can go in a web page or a report, and [The Terminal](Terminal.md) has the other charts.
+
+The statistics words take floating-point numbers in cells, the way `SORT` takes cells, so they work on a vector's items. `FMEAN` is the mean, `FMEDIAN` is the middle number, and `FSTDDEV` says how far the numbers usually are from their mean:
+
+```forth
+: SALES ( -- addr n )  AMOUNTS CELL+ AMOUNTS @ ;
+SALES FMEAN  SALES FMEDIAN  SALES FSTDDEV  S" mean %.2f, median %.2f, deviation %.2f" FORMAT TYPE  \ mean 14.33, median 11.00, deviation 9.55
+SALES 90E FPERCENTILE F.  \ 25.625
+```
+
+`FPERCENTILE` leaves the number that a given percent of them are below, so 90 percent of these orders are below 25.625. `FSUM` adds them up, without the rounding errors that adding them one at a time builds up, and `FSORT` sorts them.
+
 ## Dates and times
 
 `NOW` leaves the current time as Unix time, the number of seconds since the start of 1970 in UTC. It's a single number that means the same moment everywhere, so times are easy to store, compare and subtract. `S>TIME?` reads a date written as ISO 8601, the way JSON, logs and most web services write them, and `TIME>S` writes one, as ISO 8601 when its pattern is empty:
@@ -399,3 +444,24 @@ S" GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" BASE32> 59 TOTP .  \ 287082
 ```
 
 `BE!` writes the step as an 8-byte message, and the last byte of the signature says where to take 4 bytes from for the code. With `NOW` in place of 59, `TOTP` leaves the code that an app would show now.
+
+## Big integers
+
+Big integers can have millions of digits, so they hold the numbers that cryptography works with. They have a stack of their own, and `BIG` puts the number after it there, even inside a definition. RSA, which signs and encrypts with a pair of keys, makes its public key from two primes, `P` and `Q`. `BPRIME?` checks that they're prime:
+
+```forth
+: P ( B: -- p )  BIG 18446744073709551629 ;
+: Q ( B: -- q )  BIG 36893488147419103363 ;
+P BPRIME? .  Q BPRIME? .  \ -1 -1
+```
+
+The public key is their product and 65537, so anyone can encrypt a message as a number, with `B**MOD`. The private key is the inverse of 65537 modulo the product of one less than each prime, which `BMODINV` works out. Without the primes, that takes factoring the product, which is too slow when the primes are large enough:
+
+```forth
+: ENCRYPT ( B: m -- c )  BIG 65537  P Q B*  B**MOD ;
+: DECRYPT ( B: c -- m )  BIG 65537  P BIG 1 B-  Q BIG 1 B-  B*  BMODINV  P Q B*  B**MOD ;
+S" hi!" BYTES>B ENCRYPT BDUP B.  \ 17688157007817331728407339277961230624
+DECRYPT B>BYTES TYPE  \ hi!
+```
+
+`BYTES>B` turns the message's bytes into a number, and `B>BYTES` turns the number back. Real keys come from random primes of 1,024 bits or more, which `RANDOM-BYTES`, `BYTES>B` and `BPRIME?` can find, and real messages are padded before they're encrypted, so this shows how RSA works rather than keeping secrets.

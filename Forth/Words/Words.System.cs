@@ -1125,7 +1125,7 @@ public static partial class Words {
 
             RANDOM isn't part of the Forth 2012 standard, and in Gforth it takes a number and works like CHOOSE.
 
-            See also: CHOOSE, SEED
+            See also: CHOOSE, FRANDOM, SEED
             """
         ] =
             new(state => {
@@ -1145,15 +1145,91 @@ public static partial class Words {
 
             CHOOSE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: RANDOM, SEED
+            See also: RANDOM, FRANDOM, SHUFFLE, SEED
             """
         ] =
             Take((state, limit) => state.Stack.Push((long)Math.BigMul(NextRandom(state), (ulong)limit, out _))),
 
+        ["FRANDOM", """
+            ( F: -- r )
+
+            Leaves a random floating-point number from 0 up to 1, not including 1 itself.
+
+                42 SEED !  FRANDOM F.  \ 0.741564878771823
+
+            Multiply it for a number in another range, so FRANDOM 6E F* is from 0 up to 6.
+            It comes from the same generator as RANDOM and CHOOSE, so storing a number in SEED makes it the same each time.
+
+            FRANDOM isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: FNORMAL, RANDOM, SEED
+            """
+        ] =
+            new(state => {
+                state.Floats.Push((NextRandom(state) >> 11) / 9007199254740992.0);
+                return Result.Ok;
+            }),
+
+        ["FNORMAL", """
+            ( F: -- r )
+
+            Leaves a random floating-point number from the normal distribution with a mean of 0 and a standard deviation of 1, as Go's NormFloat64 does.
+
+                42 SEED !  FNORMAL F.  \ 0.41471975043153
+
+            Most of them are near 0: about two in three are from -1 to 1, and fewer than three in a thousand are beyond -3 or 3.
+            Multiply and add to get another mean and standard deviation, such as for heights with a mean of 170 and a standard deviation of 8:
+
+                : HEIGHT ( F: -- r )  FNORMAL 8E F* 170E F+ ;
+
+            That suits simulations, and test data that looks like real measurements.
+            It comes from the same generator as RANDOM and CHOOSE, so storing a number in SEED makes it the same each time.
+
+            FNORMAL isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: FRANDOM, FSTDDEV, SEED
+            """
+        ] =
+            new(state => {
+                var radius = Math.Sqrt(-2 * Math.Log(((NextRandom(state) >> 11) + 1) / 9007199254740992.0));
+                var angle = 2 * Math.PI * ((NextRandom(state) >> 11) / 9007199254740992.0);
+
+                state.Floats.Push(radius * Math.Cos(angle));
+                
+                return Result.Ok;
+            }),
+
+        ["SHUFFLE", """
+            ( addr n -- )
+
+            Puts the n cells starting at addr in a random order, where every order is as likely as every other.
+
+                CREATE CARDS  1 , 2 , 3 , 4 , 5 ,
+                : .CARDS ( -- )  5 0 DO  CARDS I CELLS + ?  LOOP ;
+                42 SEED !  CARDS 5 SHUFFLE  .CARDS  \ 2 3 5 1 4
+
+            It works on a vector's items too, as SORT does.
+            It comes from the same generator as RANDOM and CHOOSE, so storing a number in SEED makes the order the same each time.
+
+            SHUFFLE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CHOOSE, SORT, SEED
+            """
+        ] =
+            Region((state, address, length) => {
+                var cells = state.Memory.Span(address, length);
+
+                for (var i = cells.Length - 1; i > 0; i--) {
+                    var j = (int)Math.BigMul(NextRandom(state), (ulong)(i + 1), out _);
+
+                    (cells[i], cells[j]) = (cells[j], cells[i]);
+                }
+            }),
+
         ["SEED", """
             ( -- addr )
 
-            Leaves the address of the variable that RANDOM and CHOOSE use to make random numbers.
+            Leaves the address of the variable that RANDOM, CHOOSE, FRANDOM, FNORMAL and SHUFFLE use to make random numbers.
             Store a number in it to get the same random numbers each time:
 
                 42 SEED !  100 CHOOSE .  \ 74
@@ -1164,7 +1240,7 @@ public static partial class Words {
 
             SEED isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: RANDOM, CHOOSE
+            See also: RANDOM, CHOOSE, FRANDOM, SHUFFLE
             """
         ] =
             Constant(State.Seed),
