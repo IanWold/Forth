@@ -27,7 +27,8 @@ public class State {
     public const int AssertLevel = TestErrors + 1;
     public const int RelativeNear = AssertLevel + 1;
     public const int AbsoluteNear = RelativeNear + 1;
-    public const int UserArea = AbsoluteNear + 1;
+    public const int HtmlEscape = AbsoluteNear + 1;
+    public const int UserArea = HtmlEscape + 1;
     public const int UserSize = 256;
     public const int Reserved = UserArea + UserSize;
     public const int ShallowDepth = 1000;
@@ -658,6 +659,7 @@ public class State {
         job.RequestHeaders = RequestHeaders;
         job.ResponseHeaders = ResponseHeaders;
         job.Redirect = Output.Redirect;
+        job.Escaper = Output.Escaper;
         job.CommandStatus = CommandStatus;
         Memory[job.Address] = Memory[Base];
     }
@@ -678,6 +680,7 @@ public class State {
         RequestHeaders = job.RequestHeaders;
         ResponseHeaders = job.ResponseHeaders;
         Output.Redirect = job.Redirect;
+        Output.Escaper = job.Escaper;
         CommandStatus = job.CommandStatus;
         User = job.Address;
         Memory[Base] = Memory[job.Address];

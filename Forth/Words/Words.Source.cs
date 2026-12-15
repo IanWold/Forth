@@ -147,7 +147,7 @@ public static partial class Words {
                 : SQUARE ( n -- n*n )  DUP * ;
 
             The space after ( is required, because ( is a word.
-            In a file, the comment can go on for several lines.
+            In a file, or a block of a template, the comment can go on for several lines.
 
             See also: \
             """
@@ -159,7 +159,7 @@ public static partial class Words {
                     Checker.Note(state, text);
                 }
 
-                while (!closed && state.Source is FileSource) {
+                while (!closed && state.Source is FileSource or TemplateSource) {
                     if (!state.Refill()) {
                         return new Error(Errors.EndOfFile, "Unclosed comment.");
                     }

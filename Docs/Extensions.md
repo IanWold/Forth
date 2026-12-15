@@ -49,6 +49,14 @@ SwiftForth's `PACKAGE`, `PRIVATE`, `PUBLIC` and `END-PACKAGE` keep the words tha
 S" Ada" 1815 S" [%-8s|%6d]" FORMAT TYPE  \ [Ada     |  1815]
 ```
 
+`TEMPLATE` turns text with Forth code between `{{` and `}}` into a word that prints the text, with what the code prints in its place, and `TEMPLATE-FILE` reads the text from a file. The code all goes into one definition, so a loop can start in one block and end in another:
+
+```forth
+S" {{ 4 1 DO }}<li>{{ I N>S TYPE }}</li>{{ LOOP }}" TEMPLATE EXECUTE  \ <li>1</li><li>2</li><li>3</li>
+```
+
+With `HTML-ESCAPE` set, templates escape what their code prints to suit where it lands in a web page, as Go's html/template does, and `RAW-TYPE` prints HTML that the program trusts.
+
 Regular expressions, written the way .NET writes them, find text with `MATCH?` and change it with `REPLACE-ALL`:
 
 ```forth

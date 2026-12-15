@@ -376,6 +376,52 @@ When the widths aren't known ahead of time, print a tab between the cells and le
 
 Both count columns on the screen, so a Chinese character, which takes two, still lines up. The strings that `>STRING-EXECUTE` and `TABULATE` leave are in memory reserved by `ALLOCATE`, so `FREE` gives each one back.
 
+## Templates
+
+Some reports are mostly text with a few values in it, such as a letter, a web page or a file of code that a program writes. Those are easier to write as the text they'll be, with the code that fills them in where its value goes. `TEMPLATE` turns a string like that into a word: the text prints as it is, and the code between `{{` and `}}` runs where it sits, so that what the code prints lands there. A template usually lives in a file of its own, which `TEMPLATE-FILE` reads:
+
+```text stock.txt
+In stock:
+{{ STOCK [: ( addr u n -- ) }}
+  {{ -ROT TYPE }}: {{ . }}
+{{ ;] EACH-KEY }}
+That's all.
+```
+
+```forth
+TABLE VALUE STOCK
+12 S" apples" STOCK TABLE!  3 S" pears" STOCK TABLE!
+S" stock.txt" TEMPLATE-FILE CONSTANT STOCK-REPORT
+STOCK-REPORT EXECUTE
+\ In stock:
+\ apples: 12
+\ pears: 3
+\ That's all.
+```
+
+The code in all the blocks goes into one definition, so the quotation that `EACH-KEY` runs starts in one block and ends in another, with a line of text in between. A line with nothing on it but blocks and spaces doesn't print its line break, so the lines that start and end the quotation don't leave blank lines. `EXECUTE` runs a template, `>STRING-EXECUTE` makes a string of what it prints, and `OUTFILE-EXECUTE` writes it to a file.
+
+In a web page, what the code prints has to be escaped, or a name such as `<script>` would become part of the page. Templates made while `HTML-ESCAPE` is `TRUE` escape what their code prints, while their own text prints as it is. As Go's html/template does, they follow the page as it's printed, and escape each value to suit where it lands. In text and attributes, that's what `>HTML` does. A link has to start with `http:`, `https:` or `mailto:`, or have no scheme, or it becomes `#ZgotmplZ`, Go's marker, so `javascript:` can't get in:
+
+```forth
+TRUE TO HTML-ESCAPE
+S" <a href='{{ TYPE }}'>{{ TYPE }}</a>" TEMPLATE CONSTANT LINK
+FALSE TO HTML-ESCAPE
+S" Fish & Chips" S" /menu?dish=fish&chips" LINK EXECUTE  \ <a href='/menu?dish=fish&amp;chips'>Fish &amp; Chips</a>
+S" Click me" S" javascript:alert(1)" LINK EXECUTE  \ <a href='#ZgotmplZ'>Click me</a>
+```
+
+In a script, text goes in as a JavaScript string and a number as a number, so the text can't end the script or run code of its own:
+
+```forth
+TRUE TO HTML-ESCAPE
+S" <script>const user = {{ TYPE }}, visits = {{ . }};</script>" TEMPLATE CONSTANT GREETER
+FALSE TO HTML-ESCAPE
+3 S" </script>" GREETER EXECUTE  \ <script>const user = "\u003c\/script\u003e", visits = 3;</script>
+```
+
+Styles, URLs in a query, and the names of attributes get escaping of their own, which `HTML-ESCAPE`'s help goes through. `RAW-TYPE` prints HTML that the program made and trusts, such as the page that another template made, without escaping it.
+
 ## Analysis
 
 Once a program has read its data, the statistics words sum it up and the chart words draw it. Save this as `orders.csv`:

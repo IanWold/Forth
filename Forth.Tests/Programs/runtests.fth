@@ -22,6 +22,7 @@ S" statisticstest.fth" INCLUDED
 S" jsontest.fth" INCLUDED
 S" xmltest.fth" INCLUDED
 S" formattest.fth" INCLUDED
+S" templatetest.fth" INCLUDED
 S" compresstest.fth" INCLUDED
 S" bytetest.fth" INCLUDED
 S" datetest.fth" INCLUDED

@@ -29,6 +29,7 @@ public class Job(long address, string name) {
     public List<(string Name, string Value)> RequestHeaders { get; set; } = [];
     public Dictionary<string, string> ResponseHeaders { get; set; } = [with(StringComparer.OrdinalIgnoreCase)];
     public Redirection? Redirect { get; set; }
+    public Escaper? Escaper { get; set; }
     public long CommandStatus { get; set; }
     public long Deadline { get; set; } = long.MaxValue;
 
@@ -44,8 +45,9 @@ public class Job(long address, string name) {
         Trial = null;
         LastMatch = null;
         RequestHeaders = [];
-        ResponseHeaders = new(StringComparer.OrdinalIgnoreCase);
+        ResponseHeaders = [with(StringComparer.OrdinalIgnoreCase)];
         Redirect = null;
+        Escaper = null;
         CommandStatus = 0;
         Deadline = long.MaxValue;
         Wait = Wait.None;
