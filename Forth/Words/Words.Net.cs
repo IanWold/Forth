@@ -553,8 +553,8 @@ public static partial class Words {
                         }
                     }
                 }
-                catch (Interruption) {
-                    return Errors.Thrown(Errors.UserInterrupt);
+                catch (Interruption interruption) {
+                    return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or NotSupportedException) {
                     return new Error(Errors.FileError, $"Unable to read from the connection: {exception.Message}");
@@ -607,8 +607,8 @@ public static partial class Words {
 
                     return Result.Ok;
                 }
-                catch (Interruption) {
-                    return Errors.Thrown(Errors.UserInterrupt);
+                catch (Interruption interruption) {
+                    return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or NotSupportedException) {
                     return new Error(Errors.FileError, $"Unable to write to the connection: {exception.Message}");

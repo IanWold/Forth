@@ -371,8 +371,8 @@ public static partial class Words {
                         return Result.Ok;
                     }
 
-                    if (state.Interrupted) {
-                        return Interrupt(state);
+                    if (state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
+                        return interrupted;
                     }
                 }
 

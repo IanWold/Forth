@@ -21,9 +21,9 @@ public class SocketStream(Socket socket, Scheduler scheduler) : NetworkStream(so
     }
 
     private void Await(Task task, CancellationTokenSource cancel) {
-        if (scheduler.Await(task) is not Ok) {
+        if (scheduler.Await(task) is Error error) {
             cancel.Cancel();
-            throw new Interruption();
+            throw new Interruption(error);
         }
     }
 }

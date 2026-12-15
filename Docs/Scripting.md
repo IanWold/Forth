@@ -293,6 +293,23 @@ S" Ada's notes.txt" COUNT-LINES  \ 2
 
 Without it, the shell would take the `'` in the name as the start of a quote.
 
+`RUN` runs a program without a shell, so there's nothing to quote. The program's name and its arguments go on the stack as strings, followed by how many there are, and each argument reaches the program as it is:
+
+```forth
+S" ls" S" Ada's notes.txt" 2 RUN  2DUP TYPE  DROP FREE THROW  \ Ada's notes.txt
+```
+
+Ian's Forth finds the program in the folders that `PATH` names, as a shell does. If it can't find the program or start it, `RUN` throws exception -291 with the reason, where a shell would set `$?` instead. Afterwards, `$?` leaves the program's exit status, as it does after `SYSTEM`.
+
+`RUN-WITH` hands the program a string as its standard input, so a script can pass text to a tool such as `sort` or `jq` and read the answer:
+
+```forth
+S\" pear\napple\n" S" sort" 1 RUN-WITH  2DUP TYPE  DROP FREE THROW  \ apple
+\ pear
+```
+
+What a program prints to standard error goes to the screen, as it does for the commands that `SYSTEM` runs. `RUN-ERRORS` leaves it as a second string instead, for when the errors are part of the answer, such as a compiler's messages.
+
 `OPEN-PIPE` starts a command and gives you a file to read what it prints, with `R/O`, or to write what it reads, with `W/O`. `CLOSE-PIPE` waits for the command to finish and leaves its exit status:
 
 ```forth
@@ -303,6 +320,30 @@ SORTER CLOSE-PIPE THROW .  \ apple
 \ pear
 \ 0
 ```
+
+`OPEN-PROGRAM` starts a program without a shell, and with `R/W` it gives you a file that writes to the program and reads what it prints, both at once. `CLOSE-INPUT` tells the program that its input has ended, which a program such as `tr` or `sort` waits for before it finishes:
+
+```forth
+S" tr" S" a-z" S" A-Z" 3 R/W OPEN-PROGRAM THROW VALUE SHOUTER
+S" hello" SHOUTER WRITE-LINE THROW
+SHOUTER CLOSE-INPUT
+SHOUTER SLURP-FID  2DUP TYPE  DROP FREE THROW  \ HELLO
+SHOUTER CLOSE-PIPE THROW .  \ 0
+```
+
+What the program prints is read as it comes, so a program can write as much as it likes to the file before it reads anything back.
+
+Other tasks take their turns while a command or program runs, and while reading or writing waits for one, so several tasks can run commands at once. Each task has its own `$?`.
+
+`TIMEOUT-EXECUTE` gives a word a time limit, in milliseconds. If the word is still running when the time is up, it throws exception -292 and stops the program that the word was waiting for, so a script doesn't hang on a command that never finishes:
+
+```forth
+: SLOW ( -- )  S" sleep" S" 10" 2 RUN  DROP FREE THROW ;
+: TRY-SLOW ( -- )  200 ['] SLOW TIMEOUT-EXECUTE ;
+' TRY-SLOW CATCH .  \ -292
+```
+
+The limit stops loops, `MS`, sockets, HTTP requests and the regex words too. Ctrl+C throws -28 instead, so `CATCH` can tell the two apart.
 
 ## Watching a program as you write it
 

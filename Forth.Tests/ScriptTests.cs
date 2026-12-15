@@ -149,6 +149,85 @@ public partial class ScriptTests {
         }
     }
 
+    [Theory(Timeout = 30_000)]
+    [InlineData("RUN", """S" sh" S" -c" S" echo $$ > sleeper.pid; exec sleep 30" 3 RUN""")]
+    [InlineData("SYSTEM", """S" echo $$ > sleeper.pid; exec sleep 30" SYSTEM""")]
+    [InlineData("READ-LINE", """S" sh" S" -c" S" echo $$ > sleeper.pid; exec sleep 30" 3 R/W OPEN-PROGRAM THROW PAD 80 ROT READ-LINE""")]
+    public async Task CtrlCStopsTheProgram(string word, string line) {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends Ctrl+C with kill.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace($"{nameof(CtrlCStopsTheProgram)}-{word}");
+        var recorded = Path.Combine(workspace, "sleeper.pid");
+
+        using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth")) {
+            WorkingDirectory = workspace,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        })!;
+
+        try {
+            var output = forth.StandardOutput.ReadToEndAsync(cancellation);
+            var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+            await forth.StandardInput.WriteLineAsync(line.AsMemory(), cancellation);
+            await forth.StandardInput.FlushAsync(cancellation);
+
+            while (!File.Exists(recorded) || (await File.ReadAllTextAsync(recorded, cancellation)).Trim().Length == 0) {
+                await Task.Delay(20, cancellation);
+            }
+
+            using var sleeper = Process.GetProcessById(int.Parse(await File.ReadAllTextAsync(recorded, cancellation)));
+            using var press = Process.Start("kill", ["-INT", forth.Id.ToString()]);
+
+            await press.WaitForExitAsync(cancellation);
+            await sleeper.WaitForExitAsync(cancellation);
+            await forth.StandardInput.WriteLineAsync("BYE".AsMemory(), cancellation);
+            forth.StandardInput.Close();
+            await forth.WaitForExitAsync(cancellation);
+
+            Assert.Contains($"{word}: User interrupt.", await output + await errors);
+        }
+        finally {
+            forth.Kill();
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task CtrlCIsNotATimeLimit() {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends Ctrl+C with kill.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+
+        using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth")) {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        })!;
+
+        try {
+            var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+            await forth.StandardInput.WriteLineAsync(": SPIN ( -- )  BEGIN AGAIN ;  .( Spinning) CR  STDOUT FLUSH-FILE THROW  20000 ' SPIN ' TIMEOUT-EXECUTE CATCH . 2DROP".AsMemory(), cancellation);
+            await forth.StandardInput.FlushAsync(cancellation);
+
+            Assert.Equal("Spinning", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
+
+            using var press = Process.Start("kill", ["-INT", forth.Id.ToString()]);
+
+            await press.WaitForExitAsync(cancellation);
+            await forth.StandardInput.WriteLineAsync("BYE".AsMemory(), cancellation);
+            forth.StandardInput.Close();
+
+            Assert.StartsWith("-28 ", await forth.StandardOutput.ReadToEndAsync(cancellation));
+            Assert.Empty(await errors);
+        }
+        finally {
+            forth.Kill();
+        }
+    }
+
     [Fact(Timeout = 30_000)]
     public async Task LocalTimeComesFromTZ() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows doesn't read TZ.");

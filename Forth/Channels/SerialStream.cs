@@ -101,9 +101,9 @@ public abstract class SerialStream(Scheduler scheduler) : Stream {
             while (!token.IsCancellationRequested && !Ready(writing)) { }
         });
 
-        if (scheduler.Await(ready) is not Ok) {
+        if (scheduler.Await(ready) is Error error) {
             cancel.Cancel();
-            throw new Interruption();
+            throw new Interruption(error);
         }
     }
 }

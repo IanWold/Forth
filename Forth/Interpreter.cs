@@ -40,7 +40,7 @@ public partial class Interpreter {
             var line = Read(out var interrupted);
 
             if (interrupted) {
-                state.Interrupted = true;
+                state.Press();
             }
 
             return line;
@@ -203,7 +203,7 @@ public partial class Interpreter {
         state.FlushFiles();
 
     public string? ReadLine() {
-        state.Interrupted = false;
+        state.Scheduler.Dismiss();
 
         var line = Read(out var interrupted);
 
@@ -216,11 +216,11 @@ public partial class Interpreter {
     }
 
     public bool Interrupt() {
-        if (state.Interrupted) {
+        if (state.Pressed) {
             return false;
         }
 
-        state.Interrupted = true;
+        state.Press();
         return true;
     }
 
@@ -673,8 +673,8 @@ public partial class Interpreter {
         idling = scheduler.Idle = false;
         output.Restore();
 
-        var interrupted = state.Interrupted;
-        state.Interrupted = false;
+        var interrupted = state.Pressed;
+        scheduler.Dismiss();
 
         var text = string.Join('\n', printed.ToString().Split('\n').Select(line => line.Length > 0 ? Margin + line : line));
 

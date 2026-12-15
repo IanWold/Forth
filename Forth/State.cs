@@ -55,6 +55,7 @@ public class State {
     private bool compiling;
     private bool simpleOrder = true;
     private volatile bool interrupted;
+    private volatile bool pressed;
 
     public State(Output output, Input input, IEnumerable<string> arguments, TextWriter errors) {
         Output = output;
@@ -87,7 +88,6 @@ public class State {
         Current = Forth;
         SetOrder([Forth]);
         Scheduler = new Scheduler(this);
-        Regex.CacheSize = 64;
     }
 
     public Stack<long> Stack { get; private set; } = new();
@@ -135,6 +135,8 @@ public class State {
     public Project? Project { get; set; }
     public HashSet<string> CheckedPackages { get; } = [];
     public Dictionary<string, string> Replacements { get; } = [with(StringComparer.OrdinalIgnoreCase)];
+    public Dictionary<string, object> Patterns { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, object> AnchoredPatterns { get; } = new(StringComparer.Ordinal);
     public List<(string Name, string Value)> RequestHeaders { get; set; } = [];
     public Dictionary<string, string> ResponseHeaders { get; set; } = [with(StringComparer.OrdinalIgnoreCase)];
     public Scheduler Scheduler { get; }
@@ -163,7 +165,31 @@ public class State {
     public bool Interrupted {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => interrupted;
-        set => interrupted = value;
+    }
+
+    public bool Pressed => pressed;
+
+    public void Press() {
+        pressed = true;
+        interrupted = true;
+    }
+
+    public void Wake() =>
+        interrupted = true;
+
+    public void Settle(bool expired) {
+        interrupted = false;
+        
+        Interlocked.MemoryBarrier();
+
+        if (pressed || expired) {
+            interrupted = true;
+        }
+    }
+
+    public void Dismiss(bool expired) {
+        pressed = false;
+        Settle(expired);
     }
 
     public bool IsCompiling {
@@ -590,7 +616,7 @@ public class State {
             channel.Close();
             return true;
         }
-        catch (IOException) {
+        catch (IOException exception) when (exception is not Interruption) {
             return false;
         }
     }
@@ -632,6 +658,7 @@ public class State {
         job.RequestHeaders = RequestHeaders;
         job.ResponseHeaders = ResponseHeaders;
         job.Redirect = Output.Redirect;
+        job.CommandStatus = CommandStatus;
         Memory[job.Address] = Memory[Base];
     }
 
@@ -651,6 +678,7 @@ public class State {
         RequestHeaders = job.RequestHeaders;
         ResponseHeaders = job.ResponseHeaders;
         Output.Redirect = job.Redirect;
+        CommandStatus = job.CommandStatus;
         User = job.Address;
         Memory[Base] = Memory[job.Address];
     }

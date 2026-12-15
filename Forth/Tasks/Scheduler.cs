@@ -7,6 +7,8 @@ public class Scheduler(State state) {
     private const int StackSize = 16 * 1024 * 1024;
 
     private static readonly TimeSpan Nap = TimeSpan.FromMilliseconds(10);
+    private static readonly TimeSpan Moment = TimeSpan.FromMilliseconds(1);
+    private static readonly TimeSpan Longest = TimeSpan.FromMilliseconds(int.MaxValue - 1);
 
     private readonly Dictionary<long, Job> jobs = [];
     private readonly Dictionary<long, string> names = [];
@@ -140,7 +142,7 @@ public class Scheduler(State state) {
     }
 
     public Result AwaitKey(Input input) {
-        if (ring.Count == 0 || !input.Interactive) {
+        if (ring.Count == 0 && Current.Deadline == long.MaxValue || !input.Interactive) {
             return Result.Ok;
         }
 
@@ -162,9 +164,8 @@ public class Scheduler(State state) {
 
         if (ring.Count == 0) {
             while (Task.WaitAny([task], Nap) < 0) {
-                if (state.Interrupted) {
-                    state.Interrupted = false;
-                    return Errors.Thrown(Errors.UserInterrupt);
+                if ((state.Interrupted || Expired(Operator)) && Check() is Error error) {
+                    return error;
                 }
             }
 
@@ -183,14 +184,42 @@ public class Scheduler(State state) {
         return result;
     }
 
-    public Result Interrupt() {
-        if (Idle) {
-            state.Interrupted = false;
-            return Errors.Thrown(Errors.UserInterrupt);
+    public Result Check() {
+        var me = Current;
+
+        if (state.Pressed) {
+            if (me == Operator || Idle) {
+                Dismiss();
+                return Errors.Thrown(Errors.UserInterrupt);
+            }
+
+            Switch(me, Operator);
         }
 
-        Switch(Current, Operator);
+        if (Expired(me)) {
+            return TimeLimit();
+        }
+
+        state.Settle(expired: false);
         return Result.Ok;
+    }
+
+    public void Dismiss() =>
+        state.Dismiss(Expired(Current));
+
+    public static bool Expired(Job job) =>
+        job.Deadline != long.MaxValue && Stopwatch.GetTimestamp() >= job.Deadline;
+
+    public TimeSpan? TimeLeft() {
+        var deadline = Current.Deadline;
+
+        if (deadline == long.MaxValue) {
+            return null;
+        }
+
+        var left = Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), deadline);
+
+        return left < Moment ? Moment : left > Longest ? Longest : left;
     }
 
     private Result Yield() {
@@ -215,20 +244,20 @@ public class Scheduler(State state) {
             Switch(me, next);
         }
 
-        if (me != Operator || Idle) {
-            return Result.Ok;
-        }
-
-        if (deadlocked) {
+        if (me == Operator && !Idle && deadlocked) {
             return Deadlock();
         }
 
-        if (state.Interrupted) {
-            state.Interrupted = false;
-            return Errors.Thrown(Errors.UserInterrupt);
+        if (Expired(me)) {
+            return TimeLimit();
         }
 
-        return Result.Ok;
+        if (me != Operator || Idle || !state.Pressed) {
+            return Result.Ok;
+        }
+
+        Dismiss();
+        return Errors.Thrown(Errors.UserInterrupt);
     }
 
     private Job? Next(int index) {
@@ -247,7 +276,7 @@ public class Scheduler(State state) {
     }
 
     private bool Runnable(Job job) =>
-        job == Operator && state.Interrupted || job.Wait switch {
+        job == Operator && state.Pressed || Expired(job) || job.Wait switch {
             Wait.None => true,
             Wait.Sleep => Stopwatch.GetTimestamp() >= job.Until,
             Wait.Stop => job.Awakened,
@@ -257,7 +286,7 @@ public class Scheduler(State state) {
         };
 
     private static bool Waiting(Job job) =>
-        job.Wait is Wait.Sleep or Wait.Network;
+        job.Wait is Wait.Sleep or Wait.Network || job.Deadline != long.MaxValue;
 
     private void Doze() {
         state.Output.Flush();
@@ -276,6 +305,11 @@ public class Scheduler(State state) {
         else {
             Thread.Sleep(wait);
         }
+    }
+
+    public Error TimeLimit() {
+        state.Wake();
+        return Errors.Thrown(Errors.TimeLimit);
     }
 
     private Error Deadlock() {

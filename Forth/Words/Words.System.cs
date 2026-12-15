@@ -177,14 +177,43 @@ public static partial class Words {
 
                 S" exit 3" SYSTEM $? .  \ 3
 
-            Use SH-GET instead to keep what the command prints as a string.
+            Use SH-GET instead to keep what the command prints as a string, and RUN to run a program without a shell, so that nothing needs quoting.
+            Other tasks take turns while the command runs.
 
             SYSTEM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: SH-GET, OPEN-PIPE, $?, GETENV, BYE
+            See also: SH-GET, RUN, OPEN-PIPE, $?, GETENV, BYE
             """
         ] =
-            Text(Command),
+            Text((state, command) => {
+                var start = Shell(command);
+
+                start.RedirectStandardOutput = !state.Output.IsConsole;
+
+                if (Launch(state, start, command, out var process) is Error error) {
+                    return error;
+                }
+
+                using var stream = new ProgramStream(process, state.Scheduler, reading: true, writing: false);
+
+                try {
+                    if (start.RedirectStandardOutput) {
+                        using var reader = new StreamReader(stream, leaveOpen: true);
+                        Span<char> buffer = stackalloc char[4096];
+
+                        for (var count = reader.Read(buffer); count > 0; count = reader.Read(buffer)) {
+                            state.Output.Write(buffer[..count]);
+                        }
+                    }
+
+                    state.CommandStatus = stream.Finish();
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
+
+                return Result.Ok;
+            }),
 
         ["SH-GET", """
             ( addr1 u1 -- addr2 u2 )
@@ -197,6 +226,7 @@ public static partial class Words {
             Afterwards, $? leaves the command's exit status.
             The string usually ends with a line break, because most commands print one at the end.
             What the command prints to standard error still goes to the screen.
+            Other tasks take turns while the command runs.
 
             The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it:
 
@@ -206,30 +236,10 @@ public static partial class Words {
 
             SH-GET isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: SYSTEM, $?, OPEN-PIPE, FREE
+            See also: SYSTEM, RUN, $?, OPEN-PIPE, FREE
             """
         ] =
-            Text((state, command) => {
-                Process process;
-
-                try {
-                    process = Shell(state, command, capture: true);
-                }
-                catch (Win32Exception exception) {
-                    return new Error(Errors.Unsupported, $"Unable to run a command: {exception.Message}");
-                }
-
-                using (process) {
-                    var printed = process.StandardOutput.BaseStream;
-                    var result = Slurp(state, new StreamChannel(printed, binary: false));
-
-                    printed.Dispose();
-                    process.WaitForExit();
-                    state.CommandStatus = process.ExitCode;
-
-                    return result is Ok && state.Interrupted ? Interrupt(state) : result;
-                }
-            }),
+            Text((state, command) => Collect(state, Shell(command), command, input: null, errors: false)),
 
         ["SH-QUOTE", """
             ( addr1 u1 -- addr2 u2 )
@@ -245,6 +255,7 @@ public static partial class Words {
 
             Without SH-QUOTE, the shell would print Hello and then run exit 3 as a second command.
             Text with only letters, digits and _ @ % + = : , . / - in it needs no quotes, so it's left as it is.
+            RUN needs no quoting at all, since it passes each argument to the program as it is, without a shell.
 
             On Linux and macOS, it uses single quotes, which sh doesn't look inside.
             On Windows, it uses double quotes for cmd, and throws exception -24 for text with %, !, " or a line break in it, because cmd can still read those inside quotes.
@@ -253,7 +264,7 @@ public static partial class Words {
 
             SH-QUOTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: SYSTEM, SH-GET, FORMAT
+            See also: SYSTEM, SH-GET, RUN, FORMAT
             """
         ] =
             Text((state, text) => {
@@ -277,17 +288,18 @@ public static partial class Words {
         ["$?", """
             ( -- n )
 
-            Leaves the exit status of the last command that SYSTEM or SH-GET ran.
+            Leaves the exit status of the last command or program that SYSTEM, SH-GET, RUN, RUN-WITH or RUN-ERRORS ran.
             It's usually 0 if the command worked, and some other number if it didn't.
 
                 S" exit 3" SYSTEM $? .  \ 3
 
             It leaves 0 if they haven't run anything yet.
+            Each task has its own $?, so a command that one task runs doesn't change it for another.
             CLOSE-PIPE leaves the exit status of a pipe's command itself, so it doesn't change $?.
 
             $? isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: SYSTEM, SH-GET, CLOSE-PIPE
+            See also: SYSTEM, SH-GET, RUN, CLOSE-PIPE
             """
         ] =
             new(state => {
@@ -319,13 +331,14 @@ public static partial class Words {
 
             The command runs in sh on Linux and macOS, and in cmd on Windows, as it does for SYSTEM.
             Add BIN after R/O or W/O to read or write bytes instead of text.
-            It doesn't work with R/W.
+            It doesn't work with R/W, but OPEN-PROGRAM does.
             The ior is 0 if it worked or -69 if it didn't, so you can use THROW after it.
             A command that doesn't exist still opens, because the shell starts, and then CLOSE-PIPE leaves an exit status that isn't 0.
+            Other tasks take turns while reading or writing waits for the command.
 
             OPEN-PIPE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CLOSE-PIPE, SH-GET, SYSTEM, READ-LINE, WRITE-LINE
+            See also: CLOSE-PIPE, OPEN-PROGRAM, SH-GET, SYSTEM, READ-LINE, WRITE-LINE
             """
         ] =
             new(state => {
@@ -339,24 +352,14 @@ public static partial class Words {
                     return Errors.Range();
                 }
 
-                var command = ReadText(state, address, length).ToString();
-                var access = method & ~Binary;
-
-                if (access is ReadOnly or WriteOnly) {
-                    var writing = access == WriteOnly;
-
-                    try {
-                        var process = Shell(state, command, capture: !writing || !state.Output.IsConsole, feed: writing);
-
-                        stateStack.Push(state.OpenFile(new PipeChannel(process, writing, (method & Binary) != 0, state.Output)), 0);
-                        return Result.Ok;
-                    }
-                    catch (Win32Exception) {
-                    }
+                if ((method & ~Binary) is not (ReadOnly or WriteOnly)) {
+                    stateStack.Push(0, -69);
+                    return Result.Ok;
                 }
 
-                stateStack.Push(0, -69);
-                return Result.Ok;
+                var command = ReadText(state, address, length).ToString();
+
+                return Pipe(state, Shell(command), command, method, failure: -69);
             }),
 
         ["CLOSE-PIPE", """
@@ -369,19 +372,202 @@ public static partial class Words {
                 S" exit 3" R/O OPEN-PIPE THROW CLOSE-PIPE THROW .  \ 3
 
             If you close a pipe that you're reading from before the command has finished printing, the command usually stops early.
+            It closes a program that OPEN-PROGRAM started in the same way.
 
             CLOSE-PIPE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: OPEN-PIPE, CLOSE-FILE, $?
+            See also: OPEN-PIPE, OPEN-PROGRAM, CLOSE-FILE, $?
             """
         ] =
             Take((state, id) => {
-                if (state.TryGetFile(id, out var channel) && channel is PipeChannel pipe && state.CloseFile(id)) {
-                    state.Stack.Push(pipe.Status, 0);
+                try {
+                    if (state.TryGetFile(id, out var channel) && channel is PipeChannel pipe && state.CloseFile(id)) {
+                        state.Stack.Push(pipe.Status, 0);
+                    }
+                    else {
+                        state.Stack.Push(0, -62);
+                    }
                 }
-                else {
-                    state.Stack.Push(0, -62);
+                catch (Interruption interruption) {
+                    return interruption.Error;
                 }
+
+                return Result.Ok;
+            }),
+
+        ["RUN", """
+            ( addr1 u1 ... addrn un n -- addr u )
+
+            Runs a program, waits for it to finish, and leaves what it printed as a string.
+            The first of the n strings is the program's name, and the rest are its arguments.
+
+                S" echo" S" Hello, world" 2 RUN TYPE  \ Hello, world
+
+            Unlike SH-GET, RUN doesn't go through a shell, so each argument reaches the program as it is, with any spaces, quotes or $ in it, and nothing needs quoting:
+
+                S" printf" S" [%s]\n" S" it's $HOME" 3 RUN TYPE  \ [it's $HOME]
+
+            Ian's Forth looks for the program in the folders that the PATH environment variable names, as a shell does, unless its name includes a folder, such as ./build.sh.
+            It throws exception -291 if it can't find the program or start it.
+            Afterwards, $? leaves the program's exit status, which is usually 0 if it worked.
+            What the program prints to standard error still goes to the screen, and RUN-ERRORS keeps it as a string instead.
+            Other tasks take turns while the program runs.
+
+            The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it:
+
+                S" echo" S" Hello" 2 RUN  2DUP TYPE  DROP FREE THROW  \ Hello
+
+            RUN isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: RUN-WITH, RUN-ERRORS, OPEN-PROGRAM, SH-GET, $?
+            """
+        ] =
+            new(state => PopProgram(state, 0, out var start, out var name) is Error error ? error : Collect(state, start, name, input: null, errors: false)),
+
+        ["RUN-WITH", """
+            ( addr u addr1 u1 ... addrn un n -- addr2 u2 )
+
+            Runs a program with the string addr u as its standard input, waits for it to finish, and leaves what it printed as a string.
+            The first of the n strings is the program's name, and the rest are its arguments, as for RUN.
+
+                S\" pear\napple\n" S" sort" 1 RUN-WITH TYPE  \ apple
+                \ pear
+
+            It's how a program hands text to a tool such as sort or jq and reads the answer.
+            The text goes to the program as UTF-8, as WRITE-FILE writes it.
+            Afterwards, $? leaves the program's exit status.
+            It throws exception -291 if it can't find the program or start it.
+
+            The string it leaves is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
+
+            RUN-WITH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: RUN, OPEN-PROGRAM, FREE, $?
+            """
+        ] =
+            new(state => {
+                if (PopProgram(state, 2, out var start, out var name) is Error error) {
+                    return error;
+                }
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                var input = new MemoryStream();
+
+                new StreamChannel(input, binary: false).Write(state.Memory.Span(address, length));
+
+                return Collect(state, start, name, input.ToArray(), errors: false);
+            }),
+
+        ["RUN-ERRORS", """
+            ( addr1 u1 ... addrn un n -- addr u addr2 u2 )
+
+            Runs a program as RUN does, and leaves what it printed to standard error as a second string, addr2 u2, instead of showing it.
+
+                S" sh" S" -c" S" echo Done; echo Oops >&2" 3 RUN-ERRORS
+                ." Errors: " TYPE ." Output: " TYPE  \ Errors: Oops
+                \ Output: Done
+
+            Use it when the errors are part of the answer, such as a compiler's messages, or to keep a program's progress reports off the screen.
+            Afterwards, $? leaves the program's exit status.
+            It throws exception -291 if it can't find the program or start it.
+
+            Both strings are in memory reserved by ALLOCATE, so give them back with FREE when you've finished with them.
+
+            RUN-ERRORS isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: RUN, RUN-WITH, $?
+            """
+        ] =
+            new(state => PopProgram(state, 0, out var start, out var name) is Error error ? error : Collect(state, start, name, input: null, errors: true)),
+
+        ["OPEN-PROGRAM", """
+            ( addr1 u1 ... addrn un n fam -- fileid ior )
+
+            Starts a program, and leaves a file id for talking to it while it runs.
+            The first of the n strings is the program's name, and the rest are its arguments, as for RUN.
+
+            With R/W for fam, writing to the file id writes to the program's standard input, and reading from it reads what the program prints:
+
+                S" sort" 1 R/W OPEN-PROGRAM THROW VALUE SORTER
+                S" pear" SORTER WRITE-LINE THROW
+                S" apple" SORTER WRITE-LINE THROW
+                SORTER CLOSE-INPUT
+                PAD 80 SORTER READ-LINE THROW DROP PAD SWAP TYPE  \ apple
+                SORTER CLOSE-PIPE THROW .  \ 0
+
+            CLOSE-INPUT tells the program that its input has ended, which a program such as sort waits for before it prints anything.
+            What the program prints is read as it comes, so you can write as much as you like before reading without the two waiting for each other.
+
+            With R/O, the file id only reads, and the program reads Ian's Forth's own standard input, as OPEN-PIPE's commands do.
+            With W/O, it only writes, and what the program prints goes to the screen.
+            Add BIN to read or write bytes instead of text.
+
+            When you've finished, close it with CLOSE-PIPE, which waits for the program to finish and leaves its exit status.
+            CLOSE-FILE closes it too, but doesn't leave the exit status.
+            The ior is 0 if it worked, -291 if the program can't be found or started, or -69 if fam isn't one of these.
+            Other tasks take turns while reading or writing waits for the program.
+
+            OPEN-PROGRAM isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CLOSE-INPUT, CLOSE-PIPE, RUN, OPEN-PIPE, READ-LINE, WRITE-LINE
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var method = stateStack.Pop();
+
+                if (PopProgram(state, 0, out var start, out var name) is Error error) {
+                    if (error.Code != Errors.StartFailed) {
+                        return error;
+                    }
+
+                    stateStack.Push(0, Errors.StartFailed);
+                    return Result.Ok;
+                }
+
+                if ((method & ~Binary) is not (ReadOnly or WriteOnly or ReadWrite)) {
+                    stateStack.Push(0, -69);
+                    return Result.Ok;
+                }
+
+                return Pipe(state, start, name, method, failure: Errors.StartFailed);
+            }),
+
+        ["CLOSE-INPUT", """
+            ( fileid -- )
+
+            Closes the standard input of a program that OPEN-PROGRAM started, so the program sees that its input has ended.
+
+                S" tr" S" a-z" S" A-Z" 3 R/W OPEN-PROGRAM THROW VALUE SHOUTER
+                S" hello" SHOUTER WRITE-LINE THROW
+                SHOUTER CLOSE-INPUT
+                PAD 80 SHOUTER READ-LINE THROW DROP PAD SWAP TYPE  \ HELLO
+                SHOUTER CLOSE-PIPE THROW DROP
+
+            A program that reads to the end of its input before it prints anything, such as sort, waits until then.
+            The file id still reads what the program prints, until CLOSE-PIPE closes it.
+            Closing the input again does nothing, and it throws exception -62 if fileid isn't a program's.
+
+            CLOSE-INPUT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-PROGRAM, CLOSE-PIPE, OPEN-PIPE
+            """
+        ] =
+            Take((state, id) => {
+                if (!state.TryGetFile(id, out var channel) || channel is not PipeChannel pipe) {
+                    return new Error(-62, "Requires a file id from OPEN-PROGRAM.");
+                }
+
+                pipe.CloseInput();
+
+                return Result.Ok;
             }),
 
         ["(BYE)", """
@@ -577,6 +763,60 @@ public static partial class Words {
                 return Allocated(state, printed.Text);
             }),
 
+        ["TIMEOUT-EXECUTE", """
+            ( i*x u xt -- j*x )
+
+            Runs the word with the execution token xt, and stops it with exception -292 if it hasn't finished within u milliseconds.
+
+                : SPIN ( -- )  BEGIN AGAIN ;
+                : TRY-SPIN ( -- )  50 ['] SPIN TIMEOUT-EXECUTE ;
+                ' TRY-SPIN CATCH .  \ -292
+
+            The limit stops xt wherever Ctrl+C would: each time a loop in a definition goes round, and while it waits for MS, KEY, a command, a program, a socket, an HTTP request or a serial port.
+            It stops a program that RUN or SYSTEM started too.
+            The regex words, such as MATCH?, stop when the time is up, so a pattern that would backtrack for ever stops as well.
+            Built-in words that run long without waiting, such as SORT on millions of numbers, finish first.
+
+            Ctrl+C throws -28 instead, so CATCH can tell the two apart.
+            Once the time is up, everything in xt that loops or waits throws -292, even after xt catches it, until TIMEOUT-EXECUTE finishes.
+
+            Limits nest, and the nearest one wins, so an inner limit can't give xt more time than an outer one allows.
+            Each task has its own limits.
+            The time counts while other tasks take their turns, since a limit is a deadline rather than a share of the task's own time.
+
+            TIMEOUT-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CATCH, EXECUTE, MS, HTTP-TIMEOUT, RUN
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var word)) {
+                    return Errors.Token();
+                }
+
+                var perMillisecond = Stopwatch.Frequency / 1000;
+                var limit = (long)Math.Min((ulong)stateStack.Pop(), (ulong)(long.MaxValue / 4 / perMillisecond));
+                var job = state.Scheduler.Current;
+                var previous = job.Deadline;
+
+                job.Deadline = Math.Min(previous, Stopwatch.GetTimestamp() + limit * perMillisecond);
+
+                using var timer = new Timer(static target => ((State)target!).Wake(), state, TimeSpan.FromMilliseconds(Math.Min(limit, uint.MaxValue - 1)), Timeout.InfiniteTimeSpan);
+
+                try {
+                    return word.Call(state);
+                }
+                finally {
+                    job.Deadline = previous;
+                    state.Settle(Scheduler.Expired(job));
+                }
+            }),
+
         // Whole files
         ["SLURP-FILE", """
             ( addr1 u1 -- addr2 u2 )
@@ -670,8 +910,8 @@ public static partial class Words {
                 try {
                     return Slurp(state, channel);
                 }
-                catch (Interruption) {
-                    return Errors.Thrown(Errors.UserInterrupt);
+                catch (Interruption interruption) {
+                    return interruption.Error;
                 }
                 catch (IOException exception) {
                     return new Error(Errors.FileError, $"Unable to read the file: {exception.Message}");
@@ -774,8 +1014,8 @@ public static partial class Words {
 
                     return Result.Ok;
                 }
-                catch (Interruption) {
-                    return Errors.Thrown(Errors.UserInterrupt);
+                catch (Interruption interruption) {
+                    return interruption.Error;
                 }
                 catch (IOException exception) {
                     return new Error(Errors.FileError, $"Unable to read the file: {exception.Message}");
@@ -944,8 +1184,8 @@ public static partial class Words {
 
                     stateStack.Push(0);
                 }
-                catch (Interruption) {
-                    return Errors.Thrown(Errors.UserInterrupt);
+                catch (Interruption interruption) {
+                    return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException) {
                     stateStack.Push(Errors.CopyFidFailed);
@@ -1486,13 +1726,14 @@ public static partial class Words {
                 var segments = pattern[root.Length..].Split(OperatingSystem.IsWindows() ? ['/', '\\'] : ['/'], StringSplitOptions.RemoveEmptyEntries);
                 var options = new EnumerationOptions { AttributesToSkip = 0 };
                 var found = new SortedSet<string>(StringComparer.Ordinal);
+                Result stopped = Result.Ok;
 
                 if (segments.Length > 0) {
                     Walk(root.Length > 0 ? root : ".", root, 0);
                 }
 
-                if (state.Interrupted) {
-                    return Interrupt(state);
+                if (stopped is not Ok) {
+                    return stopped;
                 }
 
                 var memory = state.Memory;
@@ -1518,7 +1759,7 @@ public static partial class Words {
                 }
 
                 void Walk(string folder, string prefix, int index) {
-                    if (state.Interrupted) {
+                    if (stopped is not Ok || state.Interrupted && (stopped = Interrupt(state)) is not Ok) {
                         return;
                     }
 
@@ -2105,49 +2346,179 @@ public static partial class Words {
         }
 
         if (to.Failure is { Code: Errors.UserInterrupt }) {
-            state.Interrupted = false;
+            state.Scheduler.Dismiss();
         }
 
         return result is Ok && to.Failure is { } failure ? failure : result;
     }
 
-    private static Result Command(State state, string command) {
-        try {
-            using var process = Shell(state, command, capture: !state.Output.IsConsole);
-
-            if (process.StartInfo.RedirectStandardOutput) {
-                Span<char> buffer = stackalloc char[4096];
-
-                for (var count = process.StandardOutput.Read(buffer); count > 0; count = process.StandardOutput.Read(buffer)) {
-                    state.Output.Write(buffer[..count]);
-                }
-            }
-
-            process.WaitForExit();
-            state.CommandStatus = process.ExitCode;
-
-            return state.Interrupted ? Interrupt(state) : Result.Ok;
-        }
-        catch (Win32Exception exception) {
-            return new Error(Errors.Unsupported, $"Unable to run a command: {exception.Message}");
-        }
-    }
-
-    private static Process Shell(State state, string command, bool capture, bool feed = false) {
-        var start = OperatingSystem.IsWindows()
+    private static ProcessStartInfo Shell(string command) =>
+        OperatingSystem.IsWindows()
             ? new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe") { Arguments = $"/c {command}" }
             : new ProcessStartInfo("/bin/sh") { ArgumentList = { "-c", command } };
 
-        start.RedirectStandardOutput = capture;
-        start.RedirectStandardInput = feed;
-
-        if (feed) {
+    private static Result Launch(State state, ProcessStartInfo start, string name, out Process process) {
+        if (start.RedirectStandardInput) {
             start.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
         }
 
         state.Output.Flush();
 
-        return Process.Start(start)!;
+        try {
+            process = Process.Start(start)!;
+            return Result.Ok;
+        }
+        catch (Win32Exception exception) {
+            process = null!;
+            return new Error(Errors.StartFailed, $"Unable to start {name}: {new Win32Exception(exception.NativeErrorCode).Message}.");
+        }
+    }
+
+    private static Result Collect(State state, ProcessStartInfo start, string name, byte[]? input, bool errors) {
+        static async Task Feed(Stream stream, byte[] bytes) {
+            try {
+                await stream.WriteAsync(bytes);
+            }
+            catch (IOException) {
+            }
+            finally {
+                stream.Dispose();
+            }
+        }
+
+        start.RedirectStandardOutput = true;
+        start.RedirectStandardInput = input is not null;
+        start.RedirectStandardError = errors;
+
+        if (Launch(state, start, name, out var process) is Error failure) {
+            return failure;
+        }
+
+        using (process) {
+            var printed = new MemoryStream();
+            var problems = new MemoryStream();
+            var finished = Task.WhenAll(
+                process.StandardOutput.BaseStream.CopyToAsync(printed),
+                errors ? process.StandardError.BaseStream.CopyToAsync(problems) : Task.CompletedTask,
+                process.WaitForExitAsync()
+            );
+
+            if (input is not null) {
+                _ = Feed(process.StandardInput.BaseStream, input);
+            }
+
+            if (state.Scheduler.Await(finished) is Error error) {
+                ProgramStream.Stop(process);
+                return error;
+            }
+
+            state.CommandStatus = process.ExitCode;
+            printed.Position = 0;
+            problems.Position = 0;
+
+            if (Slurp(state, new StreamChannel(printed, binary: false)) is Error tooLong) {
+                return tooLong;
+            }
+
+            return errors ? Slurp(state, new StreamChannel(problems, binary: false)) : Result.Ok;
+        }
+    }
+
+    private static Result Pipe(State state, ProcessStartInfo start, string name, long method, long failure) {
+        var access = method & ~Binary;
+        var reading = access != WriteOnly;
+        var writing = access != ReadOnly;
+
+        start.RedirectStandardOutput = reading || !state.Output.IsConsole;
+        start.RedirectStandardInput = writing;
+
+        if (Launch(state, start, name, out var process) is Error) {
+            state.Stack.Push(0, failure);
+            return Result.Ok;
+        }
+
+        var stream = new ProgramStream(process, state.Scheduler, reading, writing);
+
+        state.Stack.Push(state.OpenFile(new PipeChannel(stream, (method & Binary) != 0, !reading && start.RedirectStandardOutput ? state.Output : null)), 0);
+        
+        return Result.Ok;
+    }
+
+    private static Result PopProgram(State state, int below, out ProcessStartInfo start, out string name) {
+        start = null!;
+        name = "";
+
+        var stateStack = state.Stack;
+        if (stateStack.Count < 1) {
+            return Errors.Underflow(1);
+        }
+
+        var count = stateStack.Peek();
+        if (count < 1) {
+            return Errors.Argument($"Requires at least 1 string, the program's name, not {count}.");
+        }
+
+        if (count > (stateStack.Count - 1 - below) / 2) {
+            return Errors.Underflow((int)Math.Min(count * 2 + 1 + below, int.MaxValue));
+        }
+
+        stateStack.Pop();
+
+        var arguments = new string[count];
+
+        for (var i = count - 1; i >= 0; i--) {
+            if (!TryPopRegion(state, out var address, out var length)) {
+                return Errors.Range();
+            }
+
+            arguments[i] = ReadText(state, address, length).ToString();
+        }
+
+        name = arguments[0];
+
+        if (name.Length == 0) {
+            return Errors.Argument("Requires the name of a program.");
+        }
+
+        if (FindProgram(name) is not { } path) {
+            return new Error(Errors.StartFailed, $"Unable to find {name} in the folders that PATH names.");
+        }
+
+        start = new ProcessStartInfo(path);
+
+        foreach (var argument in arguments.AsSpan(1)) {
+            start.ArgumentList.Add(argument);
+        }
+
+        return Result.Ok;
+    }
+
+    private static string? FindProgram(string name) {
+        const UnixFileMode Executable = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+
+        if (name.Contains('\0')) {
+            return null;
+        }
+
+        if (name.Contains('/') || OperatingSystem.IsWindows() && name.AsSpan().IndexOfAny('\\', ':') >= 0) {
+            return Path.GetFullPath(name);
+        }
+
+        string[] extensions = OperatingSystem.IsWindows() && !Path.HasExtension(name)
+            ? (Environment.GetEnvironmentVariable("PATHEXT") ?? ".COM;.EXE;.BAT;.CMD").Split(';', StringSplitOptions.RemoveEmptyEntries)
+            : [""];
+
+        foreach (var folder in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)) {
+            foreach (var extension in extensions) {
+                var path = Path.Combine(folder, name + extension);
+
+                if (File.Exists(path) && (OperatingSystem.IsWindows() || (File.GetUnixFileMode(path) & Executable) != 0)) {
+                    return Path.GetFullPath(path);
+                }
+            }
+        }
+
+        return null;
     }
 
     private static Result Slurp(State state, Channel channel) {

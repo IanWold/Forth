@@ -1,3 +1,5 @@
 namespace Forth;
 
-public class Interruption() : IOException("Interrupted.");
+public class Interruption(Error error) : IOException(error.Message) {
+    public Error Error => error;
+}

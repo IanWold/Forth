@@ -118,6 +118,125 @@ T{ OPENED CLOSE-FILE -> 0 }T
 
 T{ S" exit 2" W/O OPEN-PIPE THROW CLOSE-PIPE -> 2 0 }T
 
+TESTING RUN RUN-WITH RUN-ERRORS
+
+200000 CHARS ALLOCATE THROW CONSTANT HUGE
+HUGE 200000 CHAR x FILL
+
+T{ S" echo" S" Hello" 2 RUN S\" Hello\n" SAME? $? -> TRUE 0 }T
+T{ S" printf" S" [%s]" S\" it's \"$HOME\" & `x`; *" 3 RUN S\" [it's \"$HOME\" & `x`; *]" SAME? -> TRUE }T
+T{ S" printf" S" [%s] [%s]" S" Wörld 😀" S" " 4 RUN S" [Wörld 😀] []" SAME? -> TRUE }T
+T{ S" printf" S" \377a" 2 RUN FIRST-CHAR -> 255 2 }T
+T{ S" sh" S" -c" S" exit 3" 3 RUN S" " SAME? $? -> TRUE 3 }T
+T{ S" seq" S" 1" S" 100000" 3 RUN SWAP FREE THROW -> 588895 }T
+T{ S\" pear\napple\n" S" sort" 1 RUN-WITH S\" apple\npear\n" SAME? $? -> TRUE 0 }T
+T{ S" Wörld 😀" S" cat" 1 RUN-WITH S" Wörld 😀" SAME? -> TRUE }T
+T{ S" " S" cat" 1 RUN-WITH S" " SAME? -> TRUE }T
+T{ HUGE 200000 S" cat" 1 RUN-WITH SWAP FREE THROW -> 200000 }T
+T{ HUGE 200000 S" true" 1 RUN-WITH S" " SAME? $? -> TRUE 0 }T
+T{ S" sh" S" -c" S" echo out; echo err >&2; exit 5" 3 RUN-ERRORS S\" err\n" SAME? >R S\" out\n" SAME? R> $? -> TRUE TRUE 5 }T
+T{ S" echo" S" quiet" 2 RUN-ERRORS S" " SAME? >R S\" quiet\n" SAME? R> -> TRUE TRUE }T
+T{ S\" S\" ians-forth-no-such-program\" 1 RUN" THROWN -> -291 }T
+T{ S\" S\" ./ians-forth-no-such-program\" 1 RUN" THROWN -> -291 }T
+T{ S\" S\" ./piped.txt\" 1 RUN" THROWN -> -291 }T
+T{ S\" S\" ians-forth-no-such-program\" 1 RUN-ERRORS" THROWN -> -291 }T
+T{ S\" S\" x\" S\" ians-forth-no-such-program\" 1 RUN-WITH" THROWN -> -291 }T
+T{ S\" S\" \" 1 RUN" THROWN -> -24 }T
+T{ S\" S\" echo\" 0 RUN" THROWN -> -24 }T
+T{ S\" S\" echo\" 2 RUN" THROWN -> -4 }T
+T{ S\" S\" echo\" 1 RUN-WITH" THROWN -> -4 }T
+
+HUGE FREE THROW
+
+TESTING OPEN-PROGRAM CLOSE-INPUT
+
+: THROUGH-CAT ( n -- n2 status )
+  S" cat" 1 R/W OPEN-PROGRAM THROW TO PIPE
+  0 ?DO  S" A line of text to send through cat" PIPE WRITE-LINE THROW  LOOP
+  PIPE CLOSE-INPUT
+  0 BEGIN  LINE 80 PIPE READ-LINE THROW  WHILE  DROP 1+  REPEAT  DROP
+  PIPE CLOSE-PIPE THROW ;
+
+T{ S" sort" 1 R/W OPEN-PROGRAM SWAP TO PIPE -> 0 }T
+T{ S" pear" PIPE WRITE-LINE S" apple" PIPE WRITE-LINE -> 0 0 }T
+T{ PIPE CLOSE-INPUT PIPE CLOSE-INPUT -> }T
+T{ S" fig" PIPE WRITE-LINE -> -76 }T
+T{ LINE 80 PIPE READ-LINE LINE 5 S" apple" S= -> 5 TRUE 0 TRUE }T
+T{ LINE 80 PIPE READ-LINE LINE 4 S" pear" S= -> 4 TRUE 0 TRUE }T
+T{ LINE 80 PIPE READ-LINE -> 0 FALSE 0 }T
+T{ PIPE CLOSE-PIPE -> 0 0 }T
+T{ PIPE CLOSE-PIPE -> 0 -62 }T
+T{ 20000 THROUGH-CAT -> 20000 0 }T
+T{ 0 THROUGH-CAT -> 0 0 }T
+
+T{ S" printf" S" one\ntwo\n" 2 R/O OPEN-PROGRAM SWAP TO PIPE -> 0 }T
+T{ LINE 80 PIPE READ-LINE -> 3 TRUE 0 }T
+T{ S" text" PIPE WRITE-LINE -> -76 }T
+T{ PIPE SLURP-FID S\" two\n" SAME? -> TRUE }T
+T{ PIPE CLOSE-FILE -> 0 }T
+
+T{ S" sh" S" -c" S" cat > program.txt" 3 W/O OPEN-PROGRAM SWAP TO PIPE -> 0 }T
+T{ S" Wörld 😀" PIPE WRITE-LINE -> 0 }T
+T{ LINE 80 PIPE READ-LINE -> 0 0 -71 }T
+T{ PIPE CLOSE-PIPE -> 0 0 }T
+T{ S" program.txt" SLURP-FILE S\" Wörld 😀\n" SAME? -> TRUE }T
+
+T{ S" cat" 1 R/W BIN OPEN-PROGRAM SWAP TO PIPE -> 0 }T
+T{ BYTE 1 PIPE WRITE-FILE PIPE CLOSE-INPUT -> 0 }T
+T{ LINE 80 PIPE READ-FILE LINE C@ -> 1 0 233 }T
+T{ PIPE CLOSE-PIPE -> 0 0 }T
+
+T{ S" sh" S" -c" S" exit 4" 3 R/W OPEN-PROGRAM THROW CLOSE-PIPE -> 4 0 }T
+T{ S" ians-forth-no-such-program" 1 R/W OPEN-PROGRAM -> 0 -291 }T
+T{ S" cat" 1 3 OPEN-PROGRAM -> 0 -69 }T
+T{ S\" S\" \" 1 R/W OPEN-PROGRAM" THROWN -> -24 }T
+T{ S\" R/W OPEN-PROGRAM" THROWN -> -4 }T
+T{ S" STDOUT CLOSE-INPUT" THROWN -> -62 }T
+T{ S" 12345 CLOSE-INPUT" THROWN -> -62 }T
+
+TESTING TIMEOUT-EXECUTE
+
+CREATE LETTERS 64 CHARS ALLOT  LETTERS 40 CHAR a FILL  CHAR ! LETTERS 40 CHARS + C!
+: SPIN ( -- )  BEGIN AGAIN ;
+: NAP ( -- )  5000 MS ;
+: LIMITED ( xt u -- code )  SWAP ['] TIMEOUT-EXECUTE CATCH DUP IF NIP NIP THEN ;
+: ELAPSED ( xt -- code ms )  UTIME DROP >R CATCH UTIME DROP R> - 1000 / ;
+: SLEEP-RUN ( -- )  S" sleep" S" 5" 2 RUN DROP FREE THROW ;
+: SLEEP-SYSTEM ( -- )  S" sleep 5" SYSTEM ;
+: SLEEP-READ ( -- )  S" sleep" S" 5" 2 R/W OPEN-PROGRAM THROW TO PIPE  LINE 80 PIPE READ-LINE ;
+: BACKTRACK ( -- flag )  LETTERS 41 S" ^(a+)+$" MATCH? ;
+: BACKTRACK-REPLACE ( -- )  LETTERS 41 S" (a+)+$" S" x" REPLACE-ALL 2DROP ;
+: MATCHED ( -- ) ;
+: BACKTRACK-EACH ( -- )  LETTERS 41 S" (a+)+$" ['] MATCHED EACH-MATCH ;
+: BACKTRACK-SPLIT ( -- )  LETTERS 41 S" (a+)+$" ['] 2DROP SPLIT-MATCHES ;
+: BACKTRACK-SCAN ( -- flag )  LETTERS 41 SCANNER >R S" (a+)+$" R@ SCAN? R> FREE THROW ;
+: FOUND ( -- flag )  S" hello" S" h(.)llo" MATCH? ;
+: INNER-LONG ( -- )  ['] SPIN 5000 LIMITED THROW ;
+: OUTER-WINS ( -- )  50 ['] INNER-LONG TIMEOUT-EXECUTE ;
+: INNER-CAUGHT ( -- code )  ['] SPIN 50 LIMITED ;
+: KEEP-SPINNING ( -- )  ['] SPIN CATCH DROP SPIN ;
+: COUNT-UP ( -- n )  0 100000 0 DO 1+ LOOP ;
+
+T{ 2 3 1000 ' + TIMEOUT-EXECUTE -> 5 }T
+T{ ' SPIN 50 LIMITED -> -292 }T
+T{ ' SPIN 0 LIMITED -> -292 }T
+T{ ' NAP 50 LIMITED -> -292 }T
+T{ ' SLEEP-RUN 50 LIMITED -> -292 }T
+T{ ' SLEEP-SYSTEM 50 LIMITED -> -292 }T
+T{ ' SLEEP-READ 50 LIMITED PIPE CLOSE-FILE -> -292 0 }T
+T{ ' BACKTRACK 100 LIMITED -> -292 }T
+T{ ' BACKTRACK-REPLACE 100 LIMITED -> -292 }T
+T{ ' BACKTRACK-EACH 100 LIMITED -> -292 }T
+T{ ' BACKTRACK-SPLIT 100 LIMITED -> -292 }T
+T{ ' BACKTRACK-SCAN 100 LIMITED -> -292 }T
+T{ 1000 ' FOUND TIMEOUT-EXECUTE 1 GROUP S" e" S= -> TRUE TRUE }T
+T{ ' OUTER-WINS ELAPSED 2000 < -> -292 TRUE }T
+T{ 5000 ' INNER-CAUGHT TIMEOUT-EXECUTE -> -292 }T
+T{ ' KEEP-SPINNING 50 LIMITED -> -292 }T
+T{ COUNT-UP -> 100000 }T
+T{ S" 1 TIMEOUT-EXECUTE" THROWN -> -4 }T
+T{ 100 -1 ' TIMEOUT-EXECUTE CATCH NIP NIP -> -256 }T
+
 TESTING SLURP-FILE SPIT-FILE SLURP-FID
 
 T{ S\" One\nTwö 😀\n" S" slurp.txt" SPIT-FILE -> }T
