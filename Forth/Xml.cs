@@ -89,23 +89,15 @@ public class Xml(XmlElement root) {
             string name;
 
             if (path[i] == '[' && i + 1 < path.Length && path[i + 1] == '"') {
-                var quoted = new StringBuilder();
-                i += 2;
+                var start = i + 2;
+                var close = path[start..].IndexOf('"');
 
-                while (i < path.Length && path[i] != '"') {
-                    if (path[i] == '\\' && i + 1 < path.Length) {
-                        i++;
-                    }
-
-                    quoted.Append(path[i++]);
-                }
-
-                if (i + 1 >= path.Length || path[i + 1] != ']' || quoted.Length == 0) {
+                if (close <= 0 || start + close + 1 >= path.Length || path[start + close + 1] != ']') {
                     return BadPath(path);
                 }
 
-                i += 2;
-                name = quoted.ToString();
+                name = path.Slice(start, close).ToString();
+                i = start + close + 2;
             }
             else {
                 if (i > 0 && path[i++] != '.') {
