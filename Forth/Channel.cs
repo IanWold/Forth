@@ -22,6 +22,9 @@ public abstract class Channel {
     public virtual long Peek() =>
         throw new NotSupportedException();
 
+    public virtual int ReadBytes(Span<byte> output) =>
+        throw new NotSupportedException();
+
     public virtual void Write(ReadOnlySpan<long> text) =>
         throw new NotSupportedException();
 
@@ -44,6 +47,8 @@ public class StreamChannel(Stream stream, bool binary, string? path = null) : Ch
     private int end;
 
     public string? Path => path;
+
+    public bool Binary => binary;
 
     public bool Buffered => start < end;
 
@@ -115,6 +120,22 @@ public class StreamChannel(Stream stream, bool binary, string? path = null) : Ch
 
     public override void Close() =>
         stream.Dispose();
+
+    public override int ReadBytes(Span<byte> output) {
+        if (start == end) {
+            return stream.Read(output);
+        }
+
+        var count = Math.Min(output.Length, end - start);
+
+        buffer.AsSpan(start, count).CopyTo(output);
+        start += count;
+
+        return count;
+    }
+
+    public void WriteBytes(ReadOnlySpan<byte> bytes) =>
+        Settle().Write(bytes);
 
     public Stream Settle() {
         if (start < end && stream.CanSeek) {
@@ -217,6 +238,57 @@ public class ServerChannel(Socket socket) : Channel {
 }
 
 public class Interruption() : IOException("Interrupted.");
+
+public class StringChannel(long[] text) : Channel {
+    private long position;
+
+    public override long Position {
+        get => position;
+        set => position = value;
+    }
+
+    public override long Length =>
+        text.Length;
+
+    public override long Read() =>
+        position < text.Length ? text[position++] : -1;
+
+    public override long Peek() =>
+        position < text.Length ? text[position] : -1;
+
+    public override int ReadBytes(Span<byte> output) {
+        var count = (int)Math.Clamp(text.Length - position, 0, output.Length);
+
+        for (var i = 0; i < count; i++) {
+            var code = text[position + i];
+
+            if (code is < 0 or > 255) {
+                throw new Corrupt($"Requires bytes from 0 to 255, not {code}.");
+            }
+
+            output[i] = (byte)code;
+        }
+
+        position += count;
+
+        return count;
+    }
+}
+
+public class AppendChannel(Func<ReadOnlySpan<long>, Result> append) : Channel {
+    public override bool CanWrite => true;
+
+    public override void Write(ReadOnlySpan<long> text) {
+        if (append(text) is Error error) {
+            throw new IOException(error.Message);
+        }
+    }
+}
+
+public class ChannelStream(Channel channel) : ReadOnlyStream(channel.Close) {
+    public override int Read(Span<byte> output) =>
+        channel.ReadBytes(output);
+}
 
 public class PipeChannel : StreamChannel {
     private readonly Process process;

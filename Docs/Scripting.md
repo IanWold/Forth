@@ -107,6 +107,16 @@ $ GREETING=Hi ians-forth -e 'S" GREETING" GETENV TYPE'
 Hi
 ```
 
+`SETENV` sets one, taking the value first and then the name, as `!` takes the value and then the address. The commands that the program runs see it too, and an empty value removes it:
+
+```forth
+S" Ada" S" GREETING_NAME" SETENV
+S" echo Hello, $GREETING_NAME" SYSTEM  \ Hello, Ada
+S" " S" GREETING_NAME" SETENV
+```
+
+`HOME-DIR` leaves the folder that's yours on the computer. `CONFIG-DIR` leaves the folder where programs keep their settings, and `CACHE-DIR` the one where they keep files that they could make again, such as downloads. They're in different places on Linux, macOS and Windows, so a program that uses them keeps its files where people expect them on each.
+
 ## Standard input and output
 
 `STDIN`, `STDOUT`, and `STDERR` stand for standard input, output, and error, and the file words work on them as if they were files. `EACH-LINE` runs a word on every line that's left in a file, so this numbers the lines that are piped into it. Save this as `number.fth`:
@@ -130,6 +140,16 @@ Messages that aren't part of a program's output belong on standard error, so the
 ```forth
 S" Something went wrong" STDERR WRITE-LINE THROW  \ Something went wrong
 ```
+
+To stop with a message of its own, a program can make an exception with `EXCEPTION`, which leaves a number for `THROW`. When nothing catches it, Ian's Forth prints the message, and a program run from the command line ends with exit status 1:
+
+```forth
+S" Requires a file name." EXCEPTION CONSTANT NO-FILE
+: FILE-ARG ( -- addr u )  NEXT-ARG DUP 0= IF NO-FILE THROW THEN ;
+' FILE-ARG CATCH NO-FILE = .  \ -1
+```
+
+`CATCH` can tell each exception apart from Forth's own, since each one has a number of its own.
 
 ## Files
 
@@ -165,6 +185,54 @@ SHOPPING CLOSE-FILE THROW
 
 The standard file words, such as `OPEN-FILE`, `READ-LINE`, and `WRITE-LINE`, work too. Files are UTF-8 text, unless they're opened with `BIN`, which reads and writes one byte at a time.
 
+`COPY-FILE` copies a file, and `COPY-FID` copies the rest of an open file into another, which could be `STDOUT`, a socket or a pipe:
+
+```forth
+S" shopping.txt" S" shopping-copy.txt" COPY-FILE THROW
+S" shopping-copy.txt" R/O OPEN-FILE THROW TO SHOPPING
+SHOPPING STDOUT COPY-FID THROW  \ milk
+\ eggs
+SHOPPING CLOSE-FILE THROW
+```
+
+`S>FILE` turns a string into a file that the file words read, so `EACH-LINE` works through text that's already in memory, such as what `SH-GET` leaves. `$>FILE` turns a variable into a file that adds whatever's written to it to the string in the variable:
+
+```forth
+VARIABLE GROCERIES
+GROCERIES $>FILE VALUE GROCERY-FILE
+S" bread" GROCERY-FILE WRITE-LINE THROW
+S" jam" GROCERY-FILE WRITE-LINE THROW
+GROCERY-FILE CLOSE-FILE THROW
+GROCERIES $@ S>FILE TO SHOPPING
+SHOPPING ' ITEM EACH-LINE  \ - bread
+\ - jam
+SHOPPING CLOSE-FILE THROW
+GROCERIES $FREE
+```
+
+`FILE-MODIFIED` leaves when a file was last changed, as Unix time that the [date words](Data.md#dates-and-times) read. `FILE-MODE` and `SET-FILE-MODE` read and change who may read, write and run a file, written in octal as `chmod` writes it, so a program can make a script that it writes runnable:
+
+```forth
+S\" #!/bin/sh\necho Hi\n" S" hi.sh" SPIT-FILE
+8 BASE !  755 S" hi.sh" SET-FILE-MODE THROW  DECIMAL
+S" ./hi.sh" SYSTEM  \ Hi
+```
+
+`TEMP-FILE` makes a new, empty file that only you can read, and leaves its name, for a file that a program only needs for a while.
+
+## Paths
+
+`BASENAME` leaves the last part of a path, and `DIRNAME` everything before it, so that the two together are the whole path. `EXTENSION` leaves the end of a name from its last dot, and `PATH-JOIN` puts two paths together with a `/` between them:
+
+```forth
+S" notes/2026/first.txt" BASENAME TYPE  \ first.txt
+S" notes/2026/first.txt" DIRNAME TYPE  \ notes/2026/
+S" notes/2026/first.txt" EXTENSION TYPE  \ .txt
+S" notes" S" 2026/first.txt" PATH-JOIN TYPE  \ notes/2026/first.txt
+```
+
+They work on the text alone, so the files don't have to exist. A name that starts with a dot, such as `.bashrc`, has no extension, and `PATH-JOIN` leaves the second path as it is if it starts from the root.
+
 ## Folders
 
 `MAKE-DIR` makes a folder, along with any folders it's in that don't exist yet. `FILE-EXISTS?` and `DIR-EXISTS?` check whether a file or folder is there:
@@ -193,6 +261,13 @@ S" .." SET-DIR THROW
 
 `OPEN-DIR`, `READ-DIR`, and `CLOSE-DIR` list a folder one name at a time, `DELETE-DIR` deletes an empty folder, and `FILENAME-MATCH` checks a name against a pattern.
 
+`DELETE-TREE` deletes a folder with everything in it, so use it with care. `TEMP-DIR` makes a new, empty folder that only you can read, which suits files that a program makes while it works and deletes afterwards:
+
+```forth
+TEMP-DIR 2DUP S" scratch.txt" PATH-JOIN  S" Working" 2SWAP SPIT-FILE
+DELETE-TREE THROW
+```
+
 ## Running other commands
 
 `SYSTEM` runs a command as if it was typed into the shell, which is `sh` on Linux and macOS and `cmd` on Windows. Afterwards, `$?` leaves the command's exit status:
@@ -207,6 +282,16 @@ S" exit 3" SYSTEM $? .  \ 3
 ```forth
 S" echo Hello" SH-GET  2DUP TYPE  DROP FREE THROW  \ Hello
 ```
+
+The shell reads characters such as `;`, `$` and quotes as part of the command, so text from outside the program, such as a file name someone typed, needs `SH-QUOTE` before `FORMAT` puts it in a command:
+
+```forth
+S\" one\ntwo\n" S" Ada's notes.txt" SPIT-FILE
+: COUNT-LINES ( addr u -- )  SH-QUOTE S" wc -l < %s" FORMAT SYSTEM ;
+S" Ada's notes.txt" COUNT-LINES  \ 2
+```
+
+Without it, the shell would take the `'` in the name as the start of a quote.
 
 `OPEN-PIPE` starts a command and gives you a file to read what it prints, with `R/O`, or to write what it reads, with `W/O`. `CLOSE-PIPE` waits for the command to finish and leaves its exit status:
 

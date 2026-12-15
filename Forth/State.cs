@@ -125,6 +125,7 @@ public class State {
     public int UuidCounter { get; set; }
     public int TokenStart { get; set; }
     public long CommandStatus { get; set; }
+    public List<string> Exceptions { get; } = [];
     public List<string> Included { get; } = [];
     public HashSet<string> Loaded { get; } = [];
     public Bundle? Bundle { get; set; }
@@ -538,6 +539,9 @@ public class State {
 
     public bool TryGetFile(long id, [MaybeNullWhen(false)] out Channel channel) =>
         files.TryGetValue(id, out channel);
+
+    public void DetachFile(long id) =>
+        files.Remove(id);
 
     public long OpenFolder(Queue<string> entries) {
         folders[nextFile] = entries;

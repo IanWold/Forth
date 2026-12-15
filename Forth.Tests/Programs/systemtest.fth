@@ -14,6 +14,28 @@ T{ S" PATH" GETENV NIP 0> -> TRUE }T
 T{ S" IANS_FORTH_NO_SUCH_VARIABLE" GETENV NIP -> 0 }T
 T{ S" " GETENV NIP -> 0 }T
 
+TESTING SETENV
+
+VARIABLE SAVED-CONFIG
+VARIABLE SAVED-CACHE
+
+T{ S" one two" S" IANS_FORTH_TEST_VARIABLE" SETENV S" IANS_FORTH_TEST_VARIABLE" GETENV S" one two" S= -> TRUE }T
+T{ S" é😀" S" IANS_FORTH_TEST_VARIABLE" SETENV S" IANS_FORTH_TEST_VARIABLE" GETENV S" é😀" S= -> TRUE }T
+T{ S" " S" IANS_FORTH_TEST_VARIABLE" SETENV S" IANS_FORTH_TEST_VARIABLE" GETENV NIP -> 0 }T
+T{ S" " S" IANS_FORTH_TEST_VARIABLE" SETENV S" IANS_FORTH_TEST_VARIABLE" GETENV NIP -> 0 }T
+T{ S\" S\" x\" S\" A=B\" SETENV" THROWN S\" S\" x\" S\" \" SETENV" THROWN -> -24 -24 }T
+
+TESTING HOME-DIR CONFIG-DIR CACHE-DIR
+
+T{ S" XDG_CONFIG_HOME" GETENV SAVED-CONFIG $! S" XDG_CACHE_HOME" GETENV SAVED-CACHE $! -> }T
+T{ HOME-DIR S" HOME" GETENV S= -> TRUE }T
+T{ S" /custom/config" S" XDG_CONFIG_HOME" SETENV CONFIG-DIR S" /custom/config" S= -> TRUE }T
+T{ S" relative/config" S" XDG_CONFIG_HOME" SETENV CONFIG-DIR HOME-DIR S" .config" PATH-JOIN S= -> TRUE }T
+T{ S" " S" XDG_CONFIG_HOME" SETENV CONFIG-DIR HOME-DIR S" .config" PATH-JOIN S= -> TRUE }T
+T{ S" /custom/cache" S" XDG_CACHE_HOME" SETENV CACHE-DIR S" /custom/cache" S= -> TRUE }T
+T{ S" " S" XDG_CACHE_HOME" SETENV CACHE-DIR HOME-DIR S" .cache" PATH-JOIN S= -> TRUE }T
+T{ SAVED-CONFIG $@ S" XDG_CONFIG_HOME" SETENV SAVED-CACHE $@ S" XDG_CACHE_HOME" SETENV SAVED-CONFIG $FREE SAVED-CACHE $FREE -> }T
+
 TESTING SYSTEM $?
 
 T{ S" exit 0" SYSTEM $? -> 0 }T
@@ -37,6 +59,17 @@ T{ S" exit 3" SH-GET S" " SAME? $? -> TRUE 3 }T
 T{ S" echo Done" SH-GET S\" Done\n" SAME? $? -> TRUE 0 }T
 T{ S" printf '\377a'" SH-GET FIRST-CHAR -> 255 2 }T
 T{ S" seq 1 100000" SH-GET SWAP FREE THROW -> 588895 }T
+
+TESTING SH-QUOTE
+
+: ECHOED ( addr u -- addr2 u2 ) SH-QUOTE S" printf %%s %s" FORMAT SH-GET ;
+
+T{ S" plain_name-1.txt" SH-QUOTE S" plain_name-1.txt" S= S" a@b%c+d=e:f,g./h" SH-QUOTE S" a@b%c+d=e:f,g./h" S= -> TRUE TRUE }T
+T{ S" " SH-QUOTE S" ''" S= S" a b" SH-QUOTE S" 'a b'" S= S" it's" SH-QUOTE S\" 'it'\\''s'" S= -> TRUE TRUE TRUE }T
+T{ S" é" SH-QUOTE S" 'é'" S= S" ''" SH-QUOTE S\" ''\\'''\\'''" S= -> TRUE TRUE }T
+T{ S\" it's $HOME; \"quoted\" & `x` \\ * \n done" ECHOED S\" it's $HOME; \"quoted\" & `x` \\ * \n done" SAME? -> TRUE }T
+T{ S" ; exit 3" ECHOED S" ; exit 3" SAME? $? -> TRUE 0 }T
+T{ S" " ECHOED S" " SAME? -> TRUE }T
 
 TESTING OPEN-PIPE CLOSE-PIPE
 

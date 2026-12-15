@@ -31,9 +31,9 @@ public static class Checksum {
         return ~crc;
     }
 
-    public static uint Adler32(ReadOnlySpan<byte> bytes) {
-        var low = 1u;
-        var high = 0u;
+    public static uint Adler32(ReadOnlySpan<byte> bytes, uint adler = 1) {
+        var low = adler & 0xFFFF;
+        var high = adler >> 16;
 
         while (!bytes.IsEmpty) {
             var chunk = bytes[..Math.Min(bytes.Length, 5552)];

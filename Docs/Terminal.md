@@ -24,6 +24,12 @@ Colors only reach a terminal. When the output goes to a file or another program,
 
 `FORM` leaves the number of rows and columns on the screen, so a program can fit what it draws to it. `CURSOR-HIDE` hides the cursor, which stops it flickering over a screen that's being redrawn, and the cursor comes back when the program ends.
 
+`ALTERNATE-SCREEN` switches to the terminal's second screen, which editors and games draw on, and `MAIN-SCREEN` switches back, with what was on the screen before still there. The prompt switches back before it prints `ok`, and so does a program when it ends, even when Ctrl+C stops it:
+
+```forth
+: GAME ( -- )  ALTERNATE-SCREEN PAGE  ." Playing..."  1000 MS  MAIN-SCREEN ;
+```
+
 To read keys as they're pressed, `EKEY?` tells whether one has been pressed without waiting for it, and `EKEY` reads it, arrow keys included. [Implementing the Game Snake](Snake.md) puts all of these together.
 
 ## Graphs

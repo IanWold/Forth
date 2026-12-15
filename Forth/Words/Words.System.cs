@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
@@ -124,6 +125,46 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
+        ["SETENV", """
+            ( addr1 u1 addr2 u2 -- )
+
+            Sets the environment variable named by the second string to the first string.
+
+                S" Ada" S" GREETING_NAME" SETENV
+                S" GREETING_NAME" GETENV TYPE  \ Ada
+                S" echo Hello, $GREETING_NAME" SYSTEM  \ Hello, Ada
+
+            It takes the value first and then the name, as ! takes the value and then the address.
+            Commands that SYSTEM, SH-GET and OPEN-PIPE run see the new value too, so a program can pass them a setting without putting it in the command, where the shell would read it.
+            On Windows, cmd writes the variable as %GREETING_NAME% instead.
+
+            An empty value removes the variable:
+
+                S" " S" GREETING_NAME" SETENV
+                S" GREETING_NAME" GETENV NIP .  \ 0
+
+            It only changes the variables of Ian's Forth and the commands it runs, not those of the shell that started it.
+            It throws exception -24 if the name is empty or has = in it.
+
+            SETENV isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: GETENV, SYSTEM, SH-GET
+            """
+        ] =
+            Regions((state, value, valueLength, address, nameLength) => {
+                var name = ReadText(state, address, nameLength).ToString();
+
+                if (name.Length == 0 || name.AsSpan().IndexOfAny('=', '\0') >= 0) {
+                    return Errors.Argument($"Requires the name of an environment variable, without = in it, not {(name.Length == 0 ? "an empty string" : name)}.");
+                }
+
+                var text = ReadText(state, value, valueLength);
+
+                Environment.SetEnvironmentVariable(name, text.IsEmpty ? null : text.ToString());
+
+                return Result.Ok;
+            }),
+
         ["SYSTEM", """
             ( addr u -- )
 
@@ -189,6 +230,37 @@ public static partial class Words {
                     return result is Ok && state.Interrupted ? Interrupt(state) : result;
                 }
             }),
+
+        ["SH-QUOTE", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Leaves the string quoted for the shell that SYSTEM, SH-GET and OPEN-PIPE run commands in, so the shell takes it as one piece of text, whatever is in it.
+
+                S" Bob's notes.txt" SH-QUOTE TYPE  \ 'Bob'\''s notes.txt'
+
+            Use it on anything a command gets from outside the program, such as a name someone typed, before FORMAT puts it in the command:
+
+                : SHOUT ( addr u -- )  SH-QUOTE S" echo %s" FORMAT SYSTEM ;
+                S" Hello; exit 3" SHOUT  \ Hello; exit 3
+
+            Without SH-QUOTE, the shell would print Hello and then run exit 3 as a second command.
+            Text with only letters, digits and _ @ % + = : , . / - in it needs no quotes, so it's left as it is.
+
+            On Linux and macOS, it uses single quotes, which sh doesn't look inside.
+            On Windows, it uses double quotes for cmd, and throws exception -24 for text with %, !, " or a line break in it, because cmd can still read those inside quotes.
+
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+
+            SH-QUOTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SYSTEM, SH-GET, FORMAT
+            """
+        ] =
+            Text((state, text) =>
+                ShellQuote(text, OperatingSystem.IsWindows()) is { } quoted
+                ? PushText(state, quoted)
+                : Errors.Argument("Requires text without %, !, \" or a line break, which cmd can't quote.")
+            ),
 
         ["$?", """
             ( -- n )
@@ -322,6 +394,32 @@ public static partial class Words {
         ] =
             Take((_, status) => new Bye((int)status)),
 
+        ["EXCEPTION", """
+            ( addr u -- n )
+
+            Leaves a new exception number for THROW, with the string as its message.
+
+                S" Requires an age of 0 or more." EXCEPTION CONSTANT BAD-AGE
+                : CHECK-AGE ( n -- n )  DUP 0< IF BAD-AGE THROW THEN ;
+                -5 ' CHECK-AGE CATCH BAD-AGE = .  \ -1
+
+            When nothing catches it, the message is what's printed, as for Forth's own exceptions, so the error above prints Requires an age of 0 or more.
+            CATCH can tell it apart from every other exception, because each one gets a number of its own.
+
+            The numbers start at -2048 and go down, as in Gforth, so they never clash with Forth's own exceptions or the positive ones a program picks itself.
+
+            EXCEPTION isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: THROW, CATCH, ABORT"
+            """
+        ] =
+            Text((state, message) => {
+                state.Exceptions.Add(message);
+                state.Stack.Push(Errors.FirstException - state.Exceptions.Count + 1);
+
+                return Result.Ok;
+            }),
+
         // Standard streams
         ["STDIN", """
             ( -- n )
@@ -393,7 +491,7 @@ public static partial class Words {
                 S" greeting.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ Hello, world
 
             Every word that prints goes to the file, such as TYPE, EMIT, CR, ., F. and .S, and so does what commands run by SYSTEM print.
-            The file can also be a pipe from OPEN-PIPE or a socket.
+            The file can also be a pipe from OPEN-PIPE, a socket, or a string from $>FILE.
             CR ends a line with a single line feed, as WRITE-LINE does.
 
             Afterwards, printing goes back to where it went before, even if the word throws an exception, so a word run by OUTFILE-EXECUTE can use OUTFILE-EXECUTE or >STRING-EXECUTE itself.
@@ -405,7 +503,7 @@ public static partial class Words {
 
             OUTFILE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: >STRING-EXECUTE, WRITE-FILE, STDOUT
+            See also: >STRING-EXECUTE, $>FILE, WRITE-FILE, STDOUT
             """
         ] =
             new(state => {
@@ -535,7 +633,7 @@ public static partial class Words {
             ( n -- addr u )
 
             Reads the rest of an open file, and leaves it as a string.
-            The number n stands for the file, and comes from OPEN-FILE or OPEN-PIPE, or is STDIN.
+            The number n stands for the file, and comes from OPEN-FILE, OPEN-PIPE or S>FILE, or is STDIN.
 
                 S" Hello" S" example.txt" SPIT-FILE
                 S" example.txt" R/O OPEN-FILE THROW VALUE EXAMPLE
@@ -575,7 +673,7 @@ public static partial class Words {
             ( n xt -- )
 
             Reads the rest of an open file a line at a time, and runs the word with the execution token xt on each line.
-            The number n stands for the file, and comes from OPEN-FILE or OPEN-PIPE, or is STDIN.
+            The number n stands for the file, and comes from OPEN-FILE, OPEN-PIPE or S>FILE, or is STDIN.
             The word gets the line as a string, without the end of the line, so it takes ( addr u -- ).
 
                 S\" One\nTwo\n" S" example.txt" SPIT-FILE
@@ -676,6 +774,172 @@ public static partial class Words {
                 finally {
                     memory.TryFree(line);
                 }
+            }),
+        ["S>FILE", """
+            ( addr u -- n )
+
+            Leaves a number n that stands for a file that reads a copy of the string, so the words that read files read the string too.
+
+                S\" name,born\nAda,1815\nGrace,1906\n" S>FILE VALUE PEOPLE
+                : .ROW ( addr1 u1 addr2 u2 2 -- )  DROP 2SWAP TYPE ." : " TYPE CR ;
+                PEOPLE ' .ROW EACH-ROW
+                \ name: born
+                \ Ada: 1815
+                \ Grace: 1906
+                PEOPLE CLOSE-FILE THROW
+
+            It works with READ-LINE, READ-FILE, EACH-LINE, EACH-ROW, SLURP-FID, COPY-FID and OPEN-GUNZIP, so they read text from HTTP-GET or SH-GET as they read a file.
+            FILE-POSITION, REPOSITION-FILE and FILE-SIZE count characters, from 0 at the start of the string.
+            It gives the characters as they are, so it reads text, and the bytes from HEX> or BASE64>, alike.
+            Writing to it fails with the usual ior, and INCLUDE-FILE throws exception -37, so use EVALUATE to run a string instead.
+            Since it reads a copy, the string can change or be given back with FREE straight away.
+            CLOSE-FILE gives back the copy.
+
+            S>FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: $>FILE, EACH-LINE, EACH-ROW, READ-LINE, CLOSE-FILE
+            """
+        ] =
+            Region((state, address, length) => {
+                state.Stack.Push(state.OpenFile(new StringChannel(state.Memory.Span(address, length).ToArray())));
+
+                return Result.Ok;
+            }),
+
+        ["$>FILE", """
+            ( $addr -- n )
+
+            Leaves a number n that stands for a file that adds what's written to it to the end of the string in the variable at $addr, as $+! does.
+
+                VARIABLE REPORT
+                REPORT $>FILE VALUE OUT
+                S" one" OUT WRITE-LINE THROW
+                S" two" OUT WRITE-LINE THROW
+                OUT CLOSE-FILE THROW
+                REPORT $@ TYPE
+                \ one
+                \ two
+
+            Words that print go into the string when OUTFILE-EXECUTE sends them there:
+
+                VARIABLE CSV-TEXT
+                : .PERSON ( addr1 u1 addr2 u2 -- )  2SWAP .QUOTED-CSV  CSV-SEPARATOR EMIT  .QUOTED-CSV CR ;
+                : .PEOPLE ( -- )  S" Hopper, Grace" S" 1906" .PERSON  S" Lovelace, Ada" S" 1815" .PERSON ;
+                CSV-TEXT $>FILE VALUE CSV
+                ' .PEOPLE CSV OUTFILE-EXECUTE  CSV CLOSE-FILE THROW
+                CSV-TEXT $@ TYPE
+                \ "Hopper, Grace","1906"
+                \ "Lovelace, Ada","1815"
+
+            It keeps the characters as they're written, so it works for text and bytes alike.
+            CLOSE-FILE leaves the string in the variable, so give it back with $FREE when you've finished with it.
+            Reading from it, or asking for its position or size, fails with the usual ior.
+
+            $>FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: S>FILE, $+!, $@, $FREE, OUTFILE-EXECUTE, WRITE-FILE
+            """
+        ] =
+            new(state => {
+                if (state.Stack.Count < 1) {
+                    return Errors.Underflow(1);
+                }
+
+                var variable = state.Stack.Pop();
+
+                if (!state.Memory.Contains(variable)) {
+                    return Errors.Address();
+                }
+
+                if (GetStringBuffer(state, variable, out _, out _) is Error error) {
+                    return error;
+                }
+
+                state.Stack.Push(state.OpenFile(new AppendChannel(text => StoreString(state, variable, text.ToArray(), append: true))));
+
+                return Result.Ok;
+            }),
+
+        ["COPY-FID", """
+            ( n1 n2 -- ior )
+
+            Copies the rest of the open file n1 into the open file n2.
+            The ior is 0 if it worked or -290 if it didn't.
+
+                S" Hello" S" example.txt" SPIT-FILE
+                S" example.txt" R/O OPEN-FILE THROW VALUE EXAMPLE
+                EXAMPLE STDOUT COPY-FID THROW  \ Hello
+                EXAMPLE CLOSE-FILE THROW
+
+            Either file can be a socket, a pipe from OPEN-PIPE, or a string from S>FILE or $>FILE, so it saves a download to a file, or sends a file down a socket, without a loop.
+            It copies characters as it reads them, so text stays text, and bytes stay as they are when both files were opened with BIN.
+            It doesn't close either file.
+
+            COPY-FID isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: COPY-FILE, SLURP-FID, S>FILE, $>FILE, STDOUT
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var target = stateStack.Pop();
+                var source = stateStack.Pop();
+
+                if (!state.TryGetFile(source, out var from) || !state.TryGetFile(target, out var to)) {
+                    stateStack.Push(Errors.CopyFidFailed);
+                    return Result.Ok;
+                }
+
+                try {
+                    if (from is StreamChannel input && to is StreamChannel output && input.Binary == output.Binary) {
+                        var bytes = new byte[1 << 16];
+
+                        for (var read = input.ReadBytes(bytes); read > 0; read = input.ReadBytes(bytes)) {
+                            output.WriteBytes(bytes.AsSpan(0, read));
+                        }
+                    }
+                    else {
+                        var codes = new long[4096];
+                        var ended = false;
+
+                        while (!ended) {
+                            var count = 0;
+
+                            while (count < codes.Length) {
+                                var code = from.Read();
+
+                                if (code < 0) {
+                                    ended = true;
+                                    break;
+                                }
+
+                                codes[count++] = code;
+
+                                if (from is StreamChannel { Buffered: false }) {
+                                    break;
+                                }
+                            }
+
+                            if (count > 0) {
+                                to.Write(codes.AsSpan(0, count));
+                            }
+                        }
+                    }
+
+                    stateStack.Push(0);
+                }
+                catch (Interruption) {
+                    return Errors.Thrown(Errors.UserInterrupt);
+                }
+                catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException) {
+                    stateStack.Push(Errors.CopyFidFailed);
+                }
+
+                return Result.Ok;
             }),
 
         // Files and folders
@@ -897,6 +1161,42 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
+        ["DELETE-TREE", """
+            ( addr u -- ior )
+
+            Deletes the folder with the name in the string, and everything in it.
+            The ior is 0 if it worked or -284 if it didn't.
+
+                S" build/pages" MAKE-DIR THROW
+                S" Done" S" build/pages/log.txt" SPIT-FILE
+                S" build" DELETE-TREE .  \ 0
+                S" build" DIR-EXISTS? .  \ 0
+
+            There's no getting the files back, so check the name first.
+            It only deletes folders, so use DELETE-FILE for a file.
+            A link to another folder is deleted, but not the files in the folder it points to.
+            If something in the folder can't be deleted, it leaves -284, and the files it had already deleted are gone.
+
+            DELETE-TREE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: DELETE-DIR, TEMP-DIR, DELETE-FILE
+            """
+        ] =
+            Text((state, name) => {
+                state.Stack.Push(Attempt(
+                    () => {
+                        if (!Directory.Exists(name)) {
+                            throw new DirectoryNotFoundException();
+                        }
+
+                        Directory.Delete(name, recursive: true);
+                    },
+                    Errors.DeleteTreeFailed
+                ));
+
+                return Result.Ok;
+            }),
+
         ["FILE-EXISTS?", """
             ( addr u -- flag )
 
@@ -936,6 +1236,162 @@ public static partial class Words {
         ] =
             Text((state, name) => {
                 state.Stack.Push(Flag(Directory.Exists(name)));
+                return Result.Ok;
+            }),
+
+        ["COPY-FILE", """
+            ( addr1 u1 addr2 u2 -- ior )
+
+            Copies the file named by the first string to a file named by the second.
+            The ior is 0 if it worked or -283 if it didn't.
+
+                S" Hello" S" original.txt" SPIT-FILE
+                S" original.txt" S" copy.txt" COPY-FILE .  \ 0
+                S" copy.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ Hello
+
+            It takes the names in the same order as RENAME-FILE.
+            If there's already a file with the second name, the copy replaces it.
+            The copy gets the same permissions as the file, as FILE-MODE gives them.
+
+            COPY-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: COPY-FID, RENAME-FILE, DELETE-FILE, FILE-MODE
+            """
+        ] =
+            Regions((state, from, fromLength, to, toLength) => {
+                var source = ReadText(state, from, fromLength).ToString();
+                var target = ReadText(state, to, toLength).ToString();
+
+                state.Stack.Push(Attempt(() => File.Copy(source, target, overwrite: true), Errors.CopyFileFailed));
+
+                return Result.Ok;
+            }),
+
+        ["FILE-MODIFIED", """
+            ( addr u -- n ior )
+
+            Leaves the time when the file with the name in the string last changed, as Unix time, which NOW leaves too.
+            The ior is 0 if it worked or -285 if it didn't.
+
+                S" Hello" S" fresh.txt" SPIT-FILE
+                NOW S" fresh.txt" FILE-MODIFIED THROW - 60 < .  \ -1
+
+            With it, a program can do its work again only when a file has changed since it last looked, as make does.
+            It works on folders too, which change when a file in them is made, deleted or renamed.
+
+            FILE-MODIFIED isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: NOW, TIME>S, FILE-STATUS
+            """
+        ] =
+            Text((state, name) => {
+                try {
+                    if (Path.Exists(name)) {
+                        state.Stack.Push(new DateTimeOffset(File.GetLastWriteTimeUtc(name)).ToUnixTimeSeconds(), 0);
+                        return Result.Ok;
+                    }
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+
+                state.Stack.Push(0, Errors.FileModifiedFailed);
+
+                return Result.Ok;
+            }),
+
+        ["FILE-MODE", """
+            ( addr u -- u2 ior )
+
+            Leaves the permissions of the file with the name in the string, as the number that chmod takes.
+            The ior is 0 if it worked or -286 if it didn't.
+
+                S" echo Hello" S" hello.sh" SPIT-FILE
+                8 BASE !  644 S" hello.sh" SET-FILE-MODE THROW
+                S" hello.sh" FILE-MODE THROW .  DECIMAL  \ 644
+
+            The number is usually written in octal, which is base 8, as there.
+            Its three digits are for the file's owner, then the owner's group, then everyone else, and each adds up 4 to read the file, 2 to write it and 1 to run it.
+            So 644 lets the owner read and write the file, and everyone else only read it.
+
+            On Windows, files only have a read-only setting, so it leaves 444 in octal for a read-only file and 666 for any other.
+
+            FILE-MODE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SET-FILE-MODE, FILE-STATUS, BASE
+            """
+        ] =
+            Text((state, name) => {
+                try {
+                    if (Path.Exists(name)) {
+                        var mode = OperatingSystem.IsWindows()
+                            ? (File.GetAttributes(name) & FileAttributes.ReadOnly) != 0 ? 0x124 : 0x1B6
+                            : (long)File.GetUnixFileMode(name);
+
+                        state.Stack.Push(mode, 0);
+                        return Result.Ok;
+                    }
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+
+                state.Stack.Push(0, Errors.FileModeFailed);
+
+                return Result.Ok;
+            }),
+
+        ["SET-FILE-MODE", """
+            ( u addr u2 -- ior )
+
+            Sets the permissions of the file named by the string to u, as chmod does.
+            The ior is 0 if it worked or -287 if it didn't.
+
+                S" echo Hello" S" hello.sh" SPIT-FILE
+                8 BASE !  755 S" hello.sh" SET-FILE-MODE .  DECIMAL  \ 0
+                S" ./hello.sh" SYSTEM  \ Hello
+
+            That turns a script a program wrote into one that can run, as 755 lets everyone read and run it, and only the owner change it.
+            FILE-MODE explains the number.
+            Only the owner of the file can change its permissions.
+            The ior is -287 if u isn't from 0 to 7777 in octal.
+
+            On Windows, files only have a read-only setting, so it makes the file read-only when u doesn't let the owner write to it, and lets anyone write to it otherwise.
+
+            SET-FILE-MODE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: FILE-MODE, SYSTEM, BASE
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                var valid = TryPopRegion(state, out var address, out var length);
+                var mode = stateStack.Pop();
+
+                if (!valid) {
+                    return Errors.Range();
+                }
+
+                var name = ReadText(state, address, length).ToString();
+
+                stateStack.Push(Attempt(
+                    () => {
+                        if (mode is < 0 or > 0xFFF || !Path.Exists(name)) {
+                            throw new IOException();
+                        }
+
+                        if (OperatingSystem.IsWindows()) {
+                            var attributes = File.GetAttributes(name);
+
+                            File.SetAttributes(name, (mode & 0x80) == 0 ? attributes | FileAttributes.ReadOnly : attributes & ~FileAttributes.ReadOnly);
+                        }
+                        else {
+                            File.SetUnixFileMode(name, (UnixFileMode)mode);
+                        }
+                    },
+                    Errors.SetFileModeFailed
+                ));
+
                 return Result.Ok;
             }),
 
@@ -1111,6 +1567,243 @@ public static partial class Words {
                     }
                 }
             }),
+
+        ["BASENAME", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Leaves the name at the end of a path, without the folders before it.
+
+                S" photos/2026/beach.jpg" BASENAME TYPE  \ beach.jpg
+                S" notes.txt" BASENAME TYPE  \ notes.txt
+
+            It leaves what comes after the last / in the string, so it's empty if the path ends with /.
+            On Windows, \ separates folders too.
+            The string is the end of the one it was given, as -TRAILING leaves part of its string, so nothing is copied.
+
+            BASENAME isn't part of the Forth 2012 standard, so other Forths may not have it.
+            It's the same as Gforth's BASENAME.
+
+            See also: DIRNAME, EXTENSION, PATH-JOIN
+            """
+        ] =
+            Region((state, address, length) => {
+                var start = LastSeparator(state.Memory.Span(address, length)) + 1;
+
+                state.Stack.Push(address + start, length - start);
+            }),
+
+        ["DIRNAME", """
+            ( addr1 u1 -- addr1 u2 )
+
+            Leaves the folders at the start of a path, up to and including the last /.
+
+                S" photos/2026/beach.jpg" DIRNAME TYPE  \ photos/2026/
+                S" notes.txt" DIRNAME NIP .  \ 0
+
+            It's empty when there's no / in the path, which means the name is in the current folder.
+            DIRNAME and BASENAME split a path in two, so the two strings together make the whole path.
+            On Windows, \ separates folders too.
+            The string is the start of the one it was given, so nothing is copied.
+
+            DIRNAME isn't part of the Forth 2012 standard, so other Forths may not have it.
+            It's the same as Gforth's DIRNAME, which keeps the / at the end too.
+
+            See also: BASENAME, PATH-JOIN, GET-DIR
+            """
+        ] =
+            Region((state, address, length) => state.Stack.Push(address, LastSeparator(state.Memory.Span(address, length)) + 1)),
+
+        ["EXTENSION", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Leaves the end of the name in a path from its last dot, such as .jpg, which usually says what kind of file it is.
+
+                S" photos/beach.jpg" EXTENSION TYPE  \ .jpg
+                S" backup.tar.gz" EXTENSION TYPE  \ .gz
+                S" README" EXTENSION NIP .  \ 0
+
+            It's empty when the name has no dot, or when its only dot is the first character, as in .gitignore.
+            A dot in the name of a folder before it doesn't count.
+            Like BASENAME, it leaves part of the string it was given, so subtracting its length leaves the path without it:
+
+                S" notes/report.md" 2DUP EXTENSION NIP - TYPE  \ notes/report
+
+            EXTENSION isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: BASENAME, DIRNAME, STRING-SUFFIX?
+            """
+        ] =
+            Region((state, address, length) => {
+                var path = state.Memory.Span(address, length);
+                var start = LastSeparator(path) + 1;
+                var dot = path[start..].LastIndexOf('.');
+
+                if (dot > 0) {
+                    state.Stack.Push(address + start + dot, length - start - dot);
+                }
+                else {
+                    state.Stack.Push(address + length, 0);
+                }
+            }),
+
+        ["PATH-JOIN", """
+            ( addr1 u1 addr2 u2 -- addr3 u3 )
+
+            Leaves the path made of the first path and then the second, with a / between them.
+
+                S" photos" S" beach.jpg" PATH-JOIN TYPE  \ photos/beach.jpg
+                S" photos/" S" 2026/beach.jpg" PATH-JOIN TYPE  \ photos/2026/beach.jpg
+
+            It only adds the / when the first path doesn't end with one already, and leaves the other path as it is when either is empty.
+            When the second path is a full path, such as /etc/hosts, it leaves the second path alone, because the first doesn't change where it leads.
+            It only puts strings together, so the files don't need to exist, and .. stays as it is.
+
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+
+            PATH-JOIN isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: DIRNAME, BASENAME, HOME-DIR, $+!
+            """
+        ] =
+            Regions((state, first, firstLength, second, secondLength) => {
+                var memory = state.Memory;
+                var start = memory.Span(first, firstLength);
+                var end = memory.Span(second, secondLength);
+
+                if (start.IsEmpty || end.IsEmpty || Path.IsPathRooted(ReadText(state, second, secondLength))) {
+                    return PushCodes(state, end.IsEmpty ? start : end);
+                }
+
+                var joined = new long[firstLength + secondLength + 1];
+                var at = firstLength;
+
+                start.CopyTo(joined);
+
+                if (!IsSeparator(start[^1])) {
+                    joined[at++] = '/';
+                }
+
+                end.CopyTo(joined.AsSpan(at));
+
+                return PushCodes(state, joined.AsSpan(0, at + secondLength));
+            }),
+
+        ["TEMP-FILE", """
+            ( -- addr u )
+
+            Makes a new empty file in the system's folder for temporary files, with a name that no other file has, and leaves its path.
+
+                TEMP-FILE 2DUP FILE-EXISTS? .  \ -1
+                DELETE-FILE THROW
+
+            Use it for a file that a program only needs while it runs, such as one to hand to a command.
+            Delete it when you've finished with it, because nothing else will.
+            On Linux and macOS, only you can read it or write to it.
+
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+            It throws exception -37 if it can't make the file.
+
+            TEMP-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TEMP-DIR, DELETE-FILE
+            """
+        ] =
+            new(state => {
+                try {
+                    return PushText(state, Path.GetTempFileName());
+                }
+                catch (IOException exception) {
+                    return new Error(Errors.FileError, $"Unable to make a temporary file: {exception.Message}");
+                }
+            }),
+
+        ["TEMP-DIR", """
+            ( -- addr u )
+
+            Makes a new empty folder in the system's folder for temporary files, with a name that nothing else there has, and leaves its path.
+
+                TEMP-DIR 2DUP DIR-EXISTS? .  \ -1
+                DELETE-TREE THROW
+
+            Use it for files that a program only needs while it runs, and delete it and everything in it with DELETE-TREE when you've finished.
+            On Linux and macOS, only you can see what's in it.
+
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+            It throws exception -37 if it can't make the folder.
+
+            TEMP-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TEMP-FILE, DELETE-TREE, PATH-JOIN
+            """
+        ] =
+            new(state => {
+                try {
+                    return PushText(state, Directory.CreateTempSubdirectory("ians-forth-").FullName);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+                    return new Error(Errors.FileError, $"Unable to make a temporary folder: {exception.Message}");
+                }
+            }),
+
+        ["HOME-DIR", """
+            ( -- addr u )
+
+            Leaves the path of your home folder, such as /home/ada on Linux, /Users/ada on macOS or C:\Users\ada on Windows.
+
+                HOME-DIR NIP 0> .  \ -1
+
+            It comes from the environment variable HOME, or USERPROFILE on Windows.
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+            It throws exception -21 if that variable isn't set.
+
+            HOME-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CONFIG-DIR, CACHE-DIR, PATH-JOIN, GETENV
+            """
+        ] =
+            new(state => UserFolder(state, "USERPROFILE")),
+
+        ["CONFIG-DIR", """
+            ( -- addr u )
+
+            Leaves the path of the folder where programs keep their settings for you, such as ~/.config on Linux, ~/Library/Application Support on macOS, or AppData\Roaming on Windows.
+
+                : SETTINGS ( -- addr u )  CONFIG-DIR S" weather/settings.json" PATH-JOIN ;
+                SETTINGS BASENAME TYPE  \ settings.json
+
+            Keep a program's files in a folder of its own in there, named after the program, and make that folder with MAKE-DIR the first time.
+            On Linux, the environment variable XDG_CONFIG_HOME can name another folder, as Go's os.UserConfigDir allows too.
+
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+            It throws exception -21 if the environment doesn't say where your home folder is.
+
+            CONFIG-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CACHE-DIR, HOME-DIR, PATH-JOIN, MAKE-DIR
+            """
+        ] =
+            new(state => UserFolder(state, "APPDATA", "XDG_CONFIG_HOME", "Library/Application Support", ".config")),
+
+        ["CACHE-DIR", """
+            ( -- addr u )
+
+            Leaves the path of the folder where programs keep files they can make again, such as downloads, so they don't have to fetch them every time.
+            It's ~/.cache on Linux, ~/Library/Caches on macOS, or AppData\Local on Windows.
+
+                CACHE-DIR NIP 0> .  \ -1
+
+            Keep a program's files in a folder of its own in there, as in CONFIG-DIR, and expect that someone might delete them to make room.
+            On Linux, the environment variable XDG_CACHE_HOME can name another folder.
+
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+            It throws exception -21 if the environment doesn't say where your home folder is.
+
+            CACHE-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CONFIG-DIR, HOME-DIR, PATH-JOIN
+            """
+        ] =
+            new(state => UserFolder(state, "LOCALAPPDATA", "XDG_CACHE_HOME", "Library/Caches", ".cache")),
 
         // Random numbers
         ["RANDOM", """
@@ -1351,6 +2044,57 @@ public static partial class Words {
                 return PushText(state, new Guid(bytes, bigEndian: true).ToString());
             }),
     };
+
+    public static string? ShellQuote(string text, bool windows) {
+        if (text.Length > 0 && !text.AsSpan().ContainsAnyExcept(windows ? WindowsSafe : UnixSafe)) {
+            return text;
+        }
+
+        if (!windows) {
+            return $"'{text.Replace("'", "'\\''")}'";
+        }
+
+        if (text.AsSpan().IndexOfAny("%!\"\n\r\0") >= 0) {
+            return null;
+        }
+
+        var trailing = text.Length - text.TrimEnd('\\').Length;
+
+        return $"\"{text}{new string('\\', trailing)}\"";
+    }
+
+    private static readonly SearchValues<char> UnixSafe = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_@%+=:,./-");
+    private static readonly SearchValues<char> WindowsSafe = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_@+=:,./-\\");
+
+    private static bool IsSeparator(long code) =>
+        code == '/' || code == '\\' && OperatingSystem.IsWindows();
+
+    private static int LastSeparator(ReadOnlySpan<long> path) {
+        for (var i = path.Length - 1; i >= 0; i--) {
+            if (IsSeparator(path[i])) {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static Result UserFolder(State state, string windows, string? xdg = null, string? mac = null, string? other = null) {
+        var named = OperatingSystem.IsWindows() ? windows : "HOME";
+        var home = Environment.GetEnvironmentVariable(named);
+
+        if (xdg is not null && !OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable(xdg) is { } set && Path.IsPathRooted(set)) {
+            return PushText(state, set);
+        }
+
+        if (string.IsNullOrEmpty(home)) {
+            return new Error(Errors.Unsupported, $"Requires the environment variable {named}.");
+        }
+
+        var under = OperatingSystem.IsWindows() ? null : OperatingSystem.IsMacOS() ? mac : other;
+
+        return PushText(state, under is null ? home : Path.Combine(home, under));
+    }
 
     private static Result Redirected(State state, Word word, Redirection to) {
         var output = state.Output;

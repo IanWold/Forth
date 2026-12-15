@@ -56,14 +56,18 @@ public class TerminalTests {
         );
 
     [Fact]
+    public void ScreenWordsBecomeEscapes() =>
+        Assert.Equal("\e[?1049hPlaying\e[?1049l", Run("ALTERNATE-SCREEN .\" Playing\" MAIN-SCREEN"));
+
+    [Fact]
     public void OutputThatIsNotATerminalStaysPlain() =>
-        Assert.Equal("Stop", Run("RED FG BOLD CURSOR-HIDE 1 1 AT-DELTAXY SAVE-CURSOR-POSITION .\" Stop\" DEFAULT-COLOR", new Output(printed)));
+        Assert.Equal("Stop", Run("RED FG BOLD CURSOR-HIDE ALTERNATE-SCREEN 1 1 AT-DELTAXY SAVE-CURSOR-POSITION .\" Stop\" MAIN-SCREEN DEFAULT-COLOR", new Output(printed)));
 
     [Fact]
     public void RedirectedOutputStaysPlain() =>
         Assert.Equal(
             "[Stop]\e[31mGo",
-            Run(": STOP ( -- )  RED FG BOLD CURSOR-HIDE 1 1 AT-DELTAXY SAVE-CURSOR-POSITION 2 2 AT-XY PAGE .\" Stop\" DEFAULT-COLOR ;  ' STOP >STRING-EXECUTE  .\" [\" TYPE .\" ]\"  RED FG .\" Go\"")
+            Run(": STOP ( -- )  RED FG BOLD CURSOR-HIDE ALTERNATE-SCREEN 1 1 AT-DELTAXY SAVE-CURSOR-POSITION 2 2 AT-XY PAGE .\" Stop\" DEFAULT-COLOR ;  ' STOP >STRING-EXECUTE  .\" [\" TYPE .\" ]\"  RED FG .\" Go\"")
         );
 
     [Fact]
@@ -102,6 +106,22 @@ public class TerminalTests {
         output.RestoreTerminal();
 
         Assert.Equal("\e[31m\e[?25l\e[0m\e[?25h", printed.ToString());
+    }
+
+    [Fact]
+    public void RestoringTheTerminalLeavesTheAlternateScreen() {
+        var output = Terminal();
+
+        Run("ALTERNATE-SCREEN CURSOR-HIDE RED FG", output);
+        output.RestoreTerminal();
+
+        Assert.Equal("\e[?1049h\e[?25l\e[31m\e[0m\e[?1049l\e[?25h", printed.ToString());
+
+        printed.GetStringBuilder().Clear();
+        Run("ALTERNATE-SCREEN MAIN-SCREEN", output);
+        output.RestoreTerminal();
+
+        Assert.Equal("\e[?1049h\e[?1049l", printed.ToString());
     }
 
     [Fact]

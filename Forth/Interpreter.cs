@@ -322,31 +322,7 @@ public partial class Interpreter {
                 return int.MaxValue;
             }
 
-            var a = typed.ToUpperInvariant();
-            var b = word.ToUpperInvariant();
-            var rows = new int[3, b.Length + 1];
-
-            for (var j = 0; j <= b.Length; j++) {
-                rows[0, j] = j;
-            }
-
-            for (var i = 1; i <= a.Length; i++) {
-                var (current, previous, before) = (i % 3, (i - 1) % 3, (i + 1) % 3);
-                rows[current, 0] = i;
-
-                for (var j = 1; j <= b.Length; j++) {
-                    var cost = a[i - 1] == b[j - 1] ? 0 : 1;
-                    var best = Math.Min(Math.Min(rows[previous, j] + 1, rows[current, j - 1] + 1), rows[previous, j - 1] + cost);
-
-                    if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) {
-                        best = Math.Min(best, rows[before, j - 2] + 1);
-                    }
-
-                    rows[current, j] = best;
-                }
-            }
-
-            return rows[a.Length % 3, b.Length];
+            return Words.EditDistance<char>(typed.ToUpperInvariant(), word.ToUpperInvariant());
         }
     }
 

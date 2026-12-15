@@ -66,6 +66,15 @@ public static class Errors {
     public const long InvalidXml = -280;
     public const long InvalidXmlPath = -281;
     public const long XmlNotFound = -282;
+    public const long CopyFileFailed = -283;
+    public const long DeleteTreeFailed = -284;
+    public const long FileModifiedFailed = -285;
+    public const long FileModeFailed = -286;
+    public const long SetFileModeFailed = -287;
+    public const long InvalidCompressed = -288;
+    public const long InvalidArchive = -289;
+    public const long CopyFidFailed = -290;
+    public const long FirstException = -2048;
 
     private static readonly string[] Standard = [
         "Aborted.",
@@ -177,6 +186,14 @@ public static class Errors {
         "Invalid XML.",
         "Invalid XML path.",
         "XML value not found.",
+        "COPY-FILE failed.",
+        "DELETE-TREE failed.",
+        "FILE-MODIFIED failed.",
+        "FILE-MODE failed.",
+        "SET-FILE-MODE failed.",
+        "Invalid compressed data.",
+        "Invalid archive.",
+        "COPY-FID failed.",
     ];
 
     public static Error Thrown(long code) =>

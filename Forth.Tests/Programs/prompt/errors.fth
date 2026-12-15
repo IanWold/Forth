@@ -118,7 +118,17 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -280 THROW                          \ Error: THROW: Invalid XML.
 -281 THROW                          \ Error: THROW: Invalid XML path.
 -282 THROW                          \ Error: THROW: XML value not found.
--283 THROW                          \ Error: THROW: Uncaught exception -283.
+-283 THROW                          \ Error: THROW: COPY-FILE failed.
+-284 THROW                          \ Error: THROW: DELETE-TREE failed.
+-285 THROW                          \ Error: THROW: FILE-MODIFIED failed.
+-286 THROW                          \ Error: THROW: FILE-MODE failed.
+-287 THROW                          \ Error: THROW: SET-FILE-MODE failed.
+-288 THROW                          \ Error: THROW: Invalid compressed data.
+-289 THROW                          \ Error: THROW: Invalid archive.
+-290 THROW                          \ Error: THROW: COPY-FID failed.
+-291 THROW                          \ Error: THROW: Uncaught exception -291.
+S" Too cold." EXCEPTION THROW       \ Error: THROW: Too cold.
+-2049 THROW                         \ Error: THROW: Uncaught exception -2049.
 QUOTED                              \ Error: QUOTED: EXECUTE: /: Division by zero.
 ENDLESS                             \ Error: ... ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: Return stack overflow.
 

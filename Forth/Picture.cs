@@ -131,25 +131,7 @@ public class Picture(int width, int height) {
             pixels.AsSpan(y * width, width).CopyTo(raw.AsSpan(y * (width + 1) + 1));
         }
 
-        var blocks = Math.Max(1, (raw.Length + 65534) / 65535);
-        var compressed = new byte[2 + raw.Length + 5 * blocks + 4];
-        compressed[0] = 0x78;
-        compressed[1] = 0x01;
-        var at = 2;
-
-        for (var block = 0; block < blocks; block++) {
-            var size = Math.Min(65535, raw.Length - block * 65535);
-
-            compressed[at] = (byte)(block == blocks - 1 ? 1 : 0);
-
-            BinaryPrimitives.WriteUInt16LittleEndian(compressed.AsSpan(at + 1), (ushort)size);
-            BinaryPrimitives.WriteUInt16LittleEndian(compressed.AsSpan(at + 3), (ushort)~size);
-            raw.AsSpan(block * 65535, size).CopyTo(compressed.AsSpan(at + 5));
-
-            at += 5 + size;
-        }
-
-        BinaryPrimitives.WriteUInt32BigEndian(compressed.AsSpan(at), Checksum.Adler32(raw));
+        var compressed = Deflate.Zlib(raw);
 
         Span<byte> header = stackalloc byte[13];
 
@@ -163,7 +145,7 @@ public class Picture(int width, int height) {
 
         signature.CopyTo(png);
 
-        at = Chunk(png, 8, "IHDR"u8, header);
+        var at = Chunk(png, 8, "IHDR"u8, header);
         at = Chunk(png, at, "IDAT"u8, compressed);
         
         Chunk(png, at, "IEND"u8, []);

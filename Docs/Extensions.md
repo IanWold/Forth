@@ -24,7 +24,9 @@ The [tutorial](Tutorial.md) shows how to start a task. `GET` and `RELEASE` keep 
 
 A program can be a command like any other. `NEXT-ARG` reads the arguments that come after it, `GETENV` reads environment variables, and the file words read and write standard input, output and error. `SYSTEM` runs another command, and `SH-GET` leaves what it printed. `OUTFILE-EXECUTE`, from Gforth, runs a word with everything that it prints going to a file, a pipe or a socket, and `>STRING-EXECUTE` leaves what it printed as a string.
 
-`SLURP-FILE` and `SPIT-FILE` read and write a whole file in one go, `EACH-LINE` works through a file a line at a time, and `GLOB` finds files with a pattern such as `src/**/*.fth`.
+`SLURP-FILE` and `SPIT-FILE` read and write a whole file in one go, `EACH-LINE` works through a file a line at a time, and `GLOB` finds files with a pattern such as `src/**/*.fth`. `COPY-FILE`, `DELETE-TREE`, `FILE-MODIFIED` and `SET-FILE-MODE` do what `cp`, `rm -r`, `stat` and `chmod` do, and `TEMP-FILE` and `TEMP-DIR` make files that only you can read. `BASENAME`, `DIRNAME`, `EXTENSION` and `PATH-JOIN` take paths apart and put them together, and `HOME-DIR`, `CONFIG-DIR` and `CACHE-DIR` leave the folders where a program keeps its files on each operating system.
+
+`S>FILE` turns a string into a file, so the words that read files read text in memory too, and `$>FILE` adds what's written to it to a string. `COPY-FID` copies the rest of one file into another, such as a download into a file. `SETENV` sets an environment variable for the commands a program runs, and `SH-QUOTE` quotes text for the shell, so a name with spaces or quotes in it can go in a command safely. Gforth's `EXCEPTION` gives a message of a program's own a number for `THROW`, and the message is what's printed when nothing catches it.
 
 The command line has more to offer too. `-e` runs code without a file, `-n` runs it on every line of standard input, `--watch` runs a program again each time you save it, and `--build` makes a program into a command of its own. The [scripting guide](Scripting.md) shows all of these at work.
 
@@ -59,7 +61,11 @@ S" 2026-12-25" S" (\d+)-(\d+)-(\d+)" S" $3/$2/$1" REPLACE-ALL TYPE  \ 25/12/2026
 S" 2026-12-14T09:30:00Z" S>TIME? DROP S" %A %-d %B" TIME>S TYPE  \ Monday 14 December
 ```
 
+`CAPSCOMPARE`, from Gforth, compares strings without minding capitals, and `EDIT-DISTANCE` counts how many letters it takes to turn one string into another, which is how Ian's Forth suggests a word when you mistype one.
+
 A vector is a list that grows as you add to it, and a table keeps a value under each string, in the order they were stored until `SORT-TABLE` or `SORT-KEYS` sorts them. There are words to read and write JSON and CSV, to read XML, to make text safe to put in a web page with `>HTML`, and to work with bytes: base64 and base32, numbers in a file format's byte order, checksums such as `CRC32`, hashes such as `SHA256`, keys made from passwords, and secure random bytes. [Text and Data](Data.md) goes through each of them.
+
+`GZIP` and `GUNZIP` compress and unpack data with a deflate of Ian's Forth's own, and `OPEN-GUNZIP` unpacks a file as it's read, so `EACH-LINE` goes through a `.gz` log a line at a time. `UNZIP-FILE` and `UNTAR-FILE` read a file out of a zip or tar archive, and since a `.xlsx` spreadsheet is a zip file of XML, the XML words can read what's in it.
 
 ## Networking
 
@@ -78,7 +84,7 @@ Sockets make TCP connections that the file words read and write, and `SERVE` run
 PASSED  \ passed
 ```
 
-Colors only reach a terminal, so output that goes to a file stays plain. Other words move the cursor around the screen and hide it, and [Implementing the Game Snake](Snake.md) puts them to work.
+Colors only reach a terminal, so output that goes to a file stays plain. Other words move the cursor around the screen and hide it, `ALTERNATE-SCREEN` draws on the terminal's second screen, as editors do, and [Implementing the Game Snake](Snake.md) puts them to work.
 
 `SPARKLINE` draws numbers as a row of bars, and `PLOT` draws a graph of a word with braille characters:
 

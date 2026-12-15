@@ -1,3 +1,6 @@
+using System.Formats.Tar;
+using System.IO.Compression;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Forth.Tests;
@@ -8,7 +11,7 @@ public partial class HelpTests : IDisposable {
 
     private const string SeeAlso = "See also: ";
 
-    private static readonly string Workspace = Suite.CreateWorkspace(nameof(HelpTests));
+    private static readonly string Workspace = Archives(Suite.CreateWorkspace(nameof(HelpTests)));
 
     private readonly string previous = Environment.CurrentDirectory;
 
@@ -24,6 +27,31 @@ public partial class HelpTests : IDisposable {
         Environment.CurrentDirectory = previous;
         GC.SuppressFinalize(this);
     }
+
+    private static string Archives(string workspace) {
+        using (var zip = ZipFile.Open(Path.Combine(workspace, "site.zip"), ZipArchiveMode.Create)) {
+            Add(zip.CreateEntry("index.html"), "<h1>Hello</h1>");
+            zip.CreateEntry("css/");
+            Add(zip.CreateEntry("css/style.css"), "body {}");
+        }
+
+        using (var tar = new TarWriter(new GZipStream(File.Create(Path.Combine(workspace, "site.tar.gz")), CompressionLevel.Optimal))) {
+            tar.WriteEntry(new PaxTarEntry(TarEntryType.Directory, "site/"));
+            Add(tar, "site/index.html", "<h1>Hello</h1>");
+            tar.WriteEntry(new PaxTarEntry(TarEntryType.Directory, "site/css/"));
+            Add(tar, "site/css/style.css", "body {}");
+        }
+
+        return workspace;
+    }
+
+    private static void Add(ZipArchiveEntry entry, string text) {
+        using var writer = new StreamWriter(entry.Open());
+        writer.Write(text);
+    }
+
+    private static void Add(TarWriter tar, string name, string text) =>
+        tar.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, name) { DataStream = new MemoryStream(Encoding.UTF8.GetBytes(text)) });
 
     [Theory]
     [MemberData(nameof(Names))]

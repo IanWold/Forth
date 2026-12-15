@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Forth.Tests;
 
-public sealed class SerialPair : IDisposable {
+public class SerialPair : IDisposable {
     private static readonly Lazy<SerialPair> Shared = new(() => {
         var pair = new SerialPair();
         Environment.SetEnvironmentVariable("TEST_SERIAL_A", pair.First);

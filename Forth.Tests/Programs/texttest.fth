@@ -55,6 +55,17 @@ T{ S" " S" " STRING-SUFFIX? -> TRUE }T
 T{ S" lo" S" hello" STRING-SUFFIX? -> FALSE }T
 T{ S" café😀" S" é😀" STRING-SUFFIX? -> TRUE }T
 
+TESTING CAPSCOMPARE EDIT-DISTANCE
+
+T{ S" Apple" S" APPLE" CAPSCOMPARE S" apple" S" Banana" CAPSCOMPARE S" Banana" S" apple" CAPSCOMPARE -> 0 -1 1 }T
+T{ S" abc" S" ABCD" CAPSCOMPARE S" ABCD" S" abc" CAPSCOMPARE S" " S" " CAPSCOMPARE -> -1 1 0 }T
+T{ S" école" S" ÉCOLE" CAPSCOMPARE S" ÿ" S" Ÿ" CAPSCOMPARE S" 😀a" S" 😀A" CAPSCOMPARE -> 0 0 0 }T
+T{ S" _" S" a" CAPSCOMPARE S" [" S" a" CAPSCOMPARE -> 1 1 }T
+T{ S" kitten" S" sitting" EDIT-DISTANCE S" teh" S" the" EDIT-DISTANCE S" same" S" same" EDIT-DISTANCE -> 3 1 0 }T
+T{ S" " S" abc" EDIT-DISTANCE S" abc" S" " EDIT-DISTANCE S" " S" " EDIT-DISTANCE -> 3 3 0 }T
+T{ S" ca" S" abc" EDIT-DISTANCE S" Cat" S" cat" EDIT-DISTANCE S" café" S" cafe" EDIT-DISTANCE -> 3 1 1 }T
+T{ S" 😀😁" S" 😁😀" EDIT-DISTANCE S" flaw" S" lawn" EDIT-DISTANCE S" abcdef" S" azced" EDIT-DISTANCE -> 1 2 3 }T
+
 TESTING TRIM
 
 T{ S"   hello  " TRIM S" hello" S= -> TRUE }T
