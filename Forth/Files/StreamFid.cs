@@ -2,7 +2,7 @@ using System.Buffers;
 
 namespace Forth;
 
-public class StreamChannel(Stream stream, bool binary, string? path = null) : Channel {
+public class StreamFid(Stream stream, bool binary, string? path = null) : Fid {
     private readonly byte[] buffer = new byte[4096];
     private int start;
     private int end;

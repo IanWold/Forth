@@ -38,7 +38,7 @@ public class State {
     private readonly List<Word> tokenWords = [];
     private readonly Dictionary<Word, int> wordTokens = [with(ReferenceEqualityComparer.Instance)];
     private readonly Dictionary<Word, long> names = [with(ReferenceEqualityComparer.Instance)];
-    private readonly Dictionary<long, Channel> files = [];
+    private readonly Dictionary<long, Fid> files = [];
     private readonly Dictionary<long, Queue<string>> folders = [];
     private readonly long[] transient = new long[8];
     private readonly List<Word> code = [];
@@ -71,9 +71,9 @@ public class State {
         Memory[AssertLevel] = 1;
         Memory[RelativeNear] = BitConverter.DoubleToInt64Bits(1e-12);
         this.errors = errors;
-        files[StandardInput] = new InputChannel(input);
-        files[StandardOutput] = new OutputChannel(output);
-        files[StandardError] = new OutputChannel(output, errors);
+        files[StandardInput] = new InputFid(input);
+        files[StandardOutput] = new OutputFid(output);
+        files[StandardError] = new OutputFid(output, errors);
         Tokens = new Tokenizer(Memory);
         Blocks = new Blocks(Memory, Path.GetFullPath("blocks.blk"));
         Forth = new WordList(1, "FORTH", Words.Dictionary);
@@ -581,13 +581,13 @@ public class State {
         LocalTop = Math.Max(LocalTop, count);
     }
 
-    public long OpenFile(Channel channel) {
-        files[nextFile] = channel;
+    public long OpenFile(Fid file) {
+        files[nextFile] = file;
         return nextFile++;
     }
 
-    public bool TryGetFile(long id, [MaybeNullWhen(false)] out Channel channel) =>
-        files.TryGetValue(id, out channel);
+    public bool TryGetFile(long id, [MaybeNullWhen(false)] out Fid file) =>
+        files.TryGetValue(id, out file);
 
     public void DetachFile(long id) =>
         files.Remove(id);
@@ -608,12 +608,12 @@ public class State {
             return files.ContainsKey(id);
         }
 
-        if (!files.Remove(id, out var channel)) {
+        if (!files.Remove(id, out var file)) {
             return false;
         }
 
         try {
-            channel.Close();
+            file.Close();
             return true;
         }
         catch (IOException exception) when (exception is not Interruption) {
@@ -622,10 +622,10 @@ public class State {
     }
 
     public void FlushFiles() {
-        foreach (var (id, channel) in files) {
+        foreach (var (id, file) in files) {
             if (id > StandardError) {
                 try {
-                    channel.Flush();
+                    file.Flush();
                 }
                 catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException) {
                 }

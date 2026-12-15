@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class PipeChannel(ProgramStream stream, bool binary, Output? echo) : StreamChannel(stream, binary) {
+public class PipeFid(ProgramStream stream, bool binary, Output? echo) : StreamFid(stream, binary) {
     public int Status { get; private set; }
 
     public void CloseInput() =>

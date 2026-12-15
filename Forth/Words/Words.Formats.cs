@@ -98,11 +98,11 @@ public static partial class Words {
                     return Errors.Token();
                 }
 
-                if (!state.TryGetFile(id, out var channel)) {
+                if (!state.TryGetFile(id, out var file)) {
                     return new Error(Errors.FileError, "Invalid file.");
                 }
 
-                return EachRow(state, channel, (buffer, ends, _) => {
+                return EachRow(state, file, (buffer, ends, _) => {
                     var start = 0L;
 
                     foreach (var end in ends) {
@@ -159,7 +159,7 @@ public static partial class Words {
                 try {
                     using var stream = new FileStream(name, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
 
-                    return EachRow(state, new StreamChannel(stream, binary: false), (buffer, ends, row) => {
+                    return EachRow(state, new StreamFid(stream, binary: false), (buffer, ends, row) => {
                         var start = 0L;
 
                         for (var field = 0; field < ends.Count; field++) {
@@ -1408,16 +1408,16 @@ public static partial class Words {
             """
         ] =
             Take((state, id) => {
-                if (!state.TryGetFile(id, out var channel)) {
+                if (!state.TryGetFile(id, out var file)) {
                     return new Error(Errors.FileError, "Invalid file.");
                 }
 
-                if (channel is not (StreamChannel or StringChannel)) {
+                if (file is not (StreamFid or StringFid)) {
                     return new Error(Errors.Unsupported, "Requires a file from OPEN-FILE, OPEN-PIPE, S>FILE or a socket.");
                 }
 
                 state.DetachFile(id);
-                state.Stack.Push(state.OpenFile(new StreamChannel(new GunzipStream(new ChannelStream(channel)), channel is StreamChannel { Binary: true })));
+                state.Stack.Push(state.OpenFile(new StreamFid(new GunzipStream(new FidStream(file)), file is StreamFid { Binary: true })));
 
                 return Result.Ok;
             }),
@@ -1746,7 +1746,7 @@ public static partial class Words {
         return Result.Ok;
     });
 
-    private static Result EachRow(State state, Channel channel, Func<long, List<long>, long, Result> visit) {
+    private static Result EachRow(State state, Fid file, Func<long, List<long>, long, Result> visit) {
         var memory = state.Memory;
         var separator = memory[State.CsvSeparator];
         var quote = memory[State.CsvQuote];
@@ -1756,10 +1756,10 @@ public static partial class Words {
         memory.TryAllocate(capacity, out var buffer);
 
         try {
-            var code = channel.Read();
+            var code = file.Read();
 
             if (code == 0xFEFF) {
-                code = channel.Read();
+                code = file.Read();
             }
 
             for (var row = 1L; code >= 0; row++) {
@@ -1770,12 +1770,12 @@ public static partial class Words {
                     var quoted = code == quote;
 
                     if (quoted) {
-                        code = channel.Read();
+                        code = file.Read();
                     }
 
                     while (code >= 0) {
                         if (quoted && code == quote) {
-                            code = channel.Read();
+                            code = file.Read();
 
                             if (code != quote) {
                                 quoted = false;
@@ -1791,7 +1791,7 @@ public static partial class Words {
                         }
 
                         memory[buffer + length++] = code;
-                        code = channel.Read();
+                        code = file.Read();
                     }
 
                     ends.Add(length);
@@ -1800,11 +1800,11 @@ public static partial class Words {
                         break;
                     }
 
-                    code = channel.Read();
+                    code = file.Read();
                 }
 
-                if (code == '\r' && channel.Peek() == '\n') {
-                    channel.Read();
+                if (code == '\r' && file.Peek() == '\n') {
+                    file.Read();
                 }
 
                 if (visit(buffer, ends, row) is not Ok and var result) {
@@ -1816,7 +1816,7 @@ public static partial class Words {
                 }
 
                 if (code >= 0) {
-                    code = channel.Read();
+                    code = file.Read();
                 }
             }
 
@@ -1838,16 +1838,16 @@ public static partial class Words {
 
     private static byte[] ToUtf8(ReadOnlySpan<long> text) {
         var stream = new MemoryStream();
-        new StreamChannel(stream, binary: false).Write(text);
+        new StreamFid(stream, binary: false).Write(text);
 
         return stream.ToArray();
     }
 
     private static List<long> FromUtf8(byte[] bytes) {
-        var channel = new StreamChannel(new MemoryStream(bytes), binary: false);
+        var file = new StreamFid(new MemoryStream(bytes), binary: false);
         var codes = new List<long>(bytes.Length);
 
-        for (var code = channel.Read(); code >= 0; code = channel.Read()) {
+        for (var code = file.Read(); code >= 0; code = file.Read()) {
             codes.Add(code);
         }
 

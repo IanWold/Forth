@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class OutputChannel(Output output, TextWriter? target = null) : Channel {
+public class OutputFid(Output output, TextWriter? target = null) : Fid {
     public override bool CanWrite => true;
 
     public override void Write(ReadOnlySpan<long> text) {

@@ -52,7 +52,7 @@ public static partial class Words {
                 var name = ReadText(state, address, length).ToString();
 
                 try {
-                    stateStack.Push(state.OpenFile(new StreamChannel(SerialStream.Open(name, (int)baud, state.Scheduler), binary: false)));
+                    stateStack.Push(state.OpenFile(new StreamFid(SerialStream.Open(name, (int)baud, state.Scheduler), binary: false)));
                 }
                 catch (IOException exception) {
                     return new Error(Errors.SerialFailure, exception.Message);

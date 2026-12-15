@@ -11,6 +11,7 @@ public class Job(long address, string name) {
     public long Until { get; set; }
     public long Mutex { get; set; }
     public Task? Pending { get; set; }
+    public Func<bool>? Ready { get; set; }
     public bool Awakened { get; set; }
     public SemaphoreSlim Turn { get; } = new(0);
     public Stack<long> Stack { get; set; } = new();
@@ -48,6 +49,7 @@ public class Job(long address, string name) {
         CommandStatus = 0;
         Deadline = long.MaxValue;
         Wait = Wait.None;
+        Ready = null;
         Awakened = false;
     }
 }

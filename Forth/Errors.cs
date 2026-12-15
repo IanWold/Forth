@@ -76,6 +76,7 @@ public static class Errors {
     public const long CopyFidFailed = -290;
     public const long StartFailed = -291;
     public const long TimeLimit = -292;
+    public const long ChannelClosed = -293;
     public const long FirstException = -2048;
 
     private static readonly string[] Standard = [
@@ -198,6 +199,7 @@ public static class Errors {
         "COPY-FID failed.",
         "Unable to start a program.",
         "Time limit reached.",
+        "Channel closed.",
     ];
 
     public static Error Thrown(long code) =>
