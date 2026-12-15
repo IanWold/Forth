@@ -922,6 +922,7 @@ public static partial class Words {
             }),
     };
 
+    [Inline]
     private static Word Bigs(int depth, Action<Stack<BigInteger>> action) => new(state => {
         if (state.Bigs.Count < depth) {
             return Errors.BigsUnderflow(depth);
@@ -932,9 +933,19 @@ public static partial class Words {
         return Result.Ok;
     });
 
-    private static Word BigOperator(Func<BigInteger, BigInteger> operation) =>
-        Bigs(1, bigs => bigs.Push(operation(bigs.Pop())));
+    [Inline]
+    private static Word BigOperator(Func<BigInteger, BigInteger> operation) => new(state => {
+        var bigs = state.Bigs;
+        if (bigs.Count < 1) {
+            return Errors.BigsUnderflow(1);
+        }
 
+        bigs.Push(operation(bigs.Pop()));
+
+        return Result.Ok;
+    });
+
+    [Inline]
     private static Word BigOperator(Func<BigInteger, BigInteger, BigInteger> operation) => new(state => {
         var bigs = state.Bigs;
         if (bigs.Count < 2) {
@@ -944,6 +955,7 @@ public static partial class Words {
         return ReplaceBigs(bigs, 2, operation(bigs.PeekAt(1), bigs.Peek()));
     });
 
+    [Inline]
     private static Word BigDividing(Func<BigInteger, BigInteger, BigInteger> operation) => new(state => {
         var bigs = state.Bigs;
         if (bigs.Count < 2) {
@@ -974,6 +986,7 @@ public static partial class Words {
     private static Error TooBig() =>
         new(Errors.OutOfRange, $"Requires a result of at most {Number.MaxBigBits} bits.");
 
+    [Inline]
     private static Word BigComparison(Func<BigInteger, BigInteger, bool> comparison) => new(state => {
         var bigs = state.Bigs;
         if (bigs.Count < 2) {

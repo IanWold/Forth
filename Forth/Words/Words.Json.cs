@@ -822,7 +822,23 @@ public static partial class Words {
             }),
     };
 
-    private static Word Document(int depth, Func<State, Json, string, Result> action) => new(state => {
+    [Inline]
+    private static Word Document(int depth, Func<State, Json, string, Result> action) => new(state =>
+        PopDocument(state, depth, out var json, out var path) is Error error ? error : action(state, json, path));
+
+    [Inline]
+    private static Word Reading(int depth, Func<State, object?, string, Result> action) => new(state => {
+        if (PopDocument(state, depth, out var json, out var path) is Error error) {
+            return error;
+        }
+
+        return json.Find(path, out var value) is Error missing ? missing : action(state, value, path);
+    });
+
+    private static Result PopDocument(State state, int depth, out Json json, out string path) {
+        json = null!;
+        path = "";
+
         if (state.Stack.Count < depth) {
             return Errors.Underflow(depth);
         }
@@ -834,15 +850,15 @@ public static partial class Words {
             return Errors.Range();
         }
 
-        if (!state.Memory.TryGetHandle<Json>(handle, out var json)) {
+        if (!state.Memory.TryGetHandle<Json>(handle, out var found)) {
             return new Error(Errors.InvalidHandle, "Requires JSON from S>JSON.");
         }
 
-        return action(state, json, ReadText(state, address, length).ToString());
-    });
+        json = found;
+        path = ReadText(state, address, length).ToString();
 
-    private static Word Reading(int depth, Func<State, object?, string, Result> action) =>
-        Document(depth, (state, json, path) => json.Find(path, out var value) is Error error ? error : action(state, value, path));
+        return Result.Ok;
+    }
 
     private static Word Quoted(JsonPart part, string after) => new(state => {
         if (state.Stack.Count < 3) {

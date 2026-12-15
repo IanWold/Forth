@@ -238,6 +238,7 @@ public static partial class Words {
             }),
     };
 
+    [Inline]
     private static Word XmlReading(int depth, Func<State, Xml, string, Result> action) => new(state => {
         if (state.Stack.Count < depth) {
             return Errors.Underflow(depth);
