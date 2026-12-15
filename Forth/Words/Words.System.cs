@@ -256,11 +256,23 @@ public static partial class Words {
             See also: SYSTEM, SH-GET, FORMAT
             """
         ] =
-            Text((state, text) =>
-                ShellQuote(text, OperatingSystem.IsWindows()) is { } quoted
-                ? PushText(state, quoted)
-                : Errors.Argument("Requires text without %, !, \" or a line break, which cmd can't quote.")
-            ),
+            Text((state, text) => {
+                var windows = OperatingSystem.IsWindows();
+
+                if (text.Length > 0 && !text.AsSpan().ContainsAnyExcept(windows ? WindowsSafe : UnixSafe)) {
+                    return PushText(state, text);
+                }
+
+                if (!windows) {
+                    return PushText(state, $"'{text.Replace("'", "'\\''")}'");
+                }
+
+                if (text.AsSpan().IndexOfAny("%!\"\n\r\0") >= 0) {
+                    return Errors.Argument("Requires text without %, !, \" or a line break, which cmd can't quote.");
+                }
+
+                return PushText(state, $"\"{text}{new string('\\', text.Length - text.TrimEnd('\\').Length)}\"");
+            }),
 
         ["$?", """
             ( -- n )
@@ -2044,24 +2056,6 @@ public static partial class Words {
                 return PushText(state, new Guid(bytes, bigEndian: true).ToString());
             }),
     };
-
-    public static string? ShellQuote(string text, bool windows) {
-        if (text.Length > 0 && !text.AsSpan().ContainsAnyExcept(windows ? WindowsSafe : UnixSafe)) {
-            return text;
-        }
-
-        if (!windows) {
-            return $"'{text.Replace("'", "'\\''")}'";
-        }
-
-        if (text.AsSpan().IndexOfAny("%!\"\n\r\0") >= 0) {
-            return null;
-        }
-
-        var trailing = text.Length - text.TrimEnd('\\').Length;
-
-        return $"\"{text}{new string('\\', trailing)}\"";
-    }
 
     private static readonly SearchValues<char> UnixSafe = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_@%+=:,./-");
     private static readonly SearchValues<char> WindowsSafe = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_@+=:,./-\\");

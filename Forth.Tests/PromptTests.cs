@@ -9,6 +9,12 @@ public partial class PromptTests {
 
     [GeneratedRegex(@"^\\ Exit code: (?<code>-?\d+)\r?$", RegexOptions.Multiline)]
     private static partial Regex ExitCode();
+
+    [GeneratedRegex(@"\\ (?<status>(?:ok|compiled)\b.*?)[ \t\r]*$", RegexOptions.Multiline)]
+    private static partial Regex Status();
+
+    [GeneratedRegex(@" (?<status>(?:ok|compiled)\b.*?)\r?$", RegexOptions.Multiline)]
+    private static partial Regex Printed();
     
     private static readonly string Folder = Path.Combine(Suite.Root, "Forth.Tests/Programs/prompt");
 
@@ -38,7 +44,14 @@ public partial class PromptTests {
 
             await forth.WaitForExitAsync(cancellation);
 
-            Assert.Empty(Suite.FindFailures(path, Result.Ok, await output));
+            var printed = await output;
+
+            Assert.Empty(Suite.FindFailures(path, Result.Ok, printed));
+
+            if (Status().Matches(typed) is { Count: > 0 } statuses) {
+                Assert.Equal(statuses.Select(match => match.Groups["status"].Value), Printed().Matches(printed).Select(match => match.Groups["status"].Value));
+            }
+
             Assert.Equal(Expected().Matches(typed).Select(match => match.Groups["message"].Value), (await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries));
             Assert.Equal(ExitCode().Match(typed) is { Success: true } code ? int.Parse(code.Groups["code"].Value) : 0, forth.ExitCode);
         }

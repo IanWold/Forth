@@ -71,144 +71,12 @@ public class TerminalTests {
         );
 
     [Fact]
-    public void DivertedOutputStaysPlain() {
-        var output = Terminal();
-        var diverted = new StringWriter();
-
-        output.Divert(diverted);
-        output.Style("31");
-        output.ShowCursor(false);
-        output.Write("Stop");
-        output.Restore();
-        output.RestoreTerminal();
-
-        Assert.Equal("Stop", diverted.ToString());
-        Assert.Equal("", printed.ToString());
-    }
-
-    [Fact]
     public void NoColorKeepsTextPlainButStillMovesTheCursor() =>
         With("NO_COLOR", "1", () => Assert.Equal("Stop\e[?25l\e[1C", Run("RED FG BOLD .\" Stop\" DEFAULT-COLOR CURSOR-HIDE 1 0 AT-DELTAXY")));
 
     [Fact]
     public void AnEmptyNoColorIsIgnored() =>
         With("NO_COLOR", "", () => Assert.Equal("\e[31m", Run("RED FG")));
-
-    [Fact]
-    public void RestoringTheTerminalEndsStylesAndShowsTheCursor() {
-        var output = Terminal();
-
-        Run("RED FG CURSOR-HIDE", output);
-        output.RestoreTerminal();
-
-        Assert.Equal("\e[31m\e[?25l\e[0m\e[?25h", printed.ToString());
-
-        output.RestoreTerminal();
-
-        Assert.Equal("\e[31m\e[?25l\e[0m\e[?25h", printed.ToString());
-    }
-
-    [Fact]
-    public void RestoringTheTerminalLeavesTheAlternateScreen() {
-        var output = Terminal();
-
-        Run("ALTERNATE-SCREEN CURSOR-HIDE RED FG", output);
-        output.RestoreTerminal();
-
-        Assert.Equal("\e[?1049h\e[?25l\e[31m\e[0m\e[?1049l\e[?25h", printed.ToString());
-
-        printed.GetStringBuilder().Clear();
-        Run("ALTERNATE-SCREEN MAIN-SCREEN", output);
-        output.RestoreTerminal();
-
-        Assert.Equal("\e[?1049h\e[?1049l", printed.ToString());
-    }
-
-    [Fact]
-    public void RestoringATidyTerminalWritesNothing() {
-        var output = Terminal();
-
-        Run("RED FG DEFAULT-COLOR CURSOR-HIDE CURSOR-SHOW", output);
-        output.RestoreTerminal();
-
-        Assert.Equal("\e[31m\e[0m\e[?25l\e[?25h", printed.ToString());
-    }
-
-    [Fact]
-    public void StylesLeaveTheLineAsItWas() {
-        var output = Terminal();
-
-        Run("CR RED FG CURSOR-HIDE", output);
-        output.EndLine();
-
-        Assert.Equal("\n\e[31m\e[?25l", printed.ToString().ReplaceLineEndings("\n"));
-    }
-
-    [Fact]
-    public void MovingTheCursorEndsTheLine() {
-        var output = Terminal();
-
-        Run("CR 1 0 AT-DELTAXY", output);
-        output.EndLine();
-
-        Assert.Equal("\n\e[1C\n", printed.ToString().ReplaceLineEndings("\n"));
-    }
-
-    [Fact]
-    public void IndentsEachLine() {
-        var output = new Output(printed);
-
-        output.Indent("    ");
-        output.Write("a\nb");
-        output.WriteLine();
-        output.Write("\rc\n\n");
-
-        Assert.Equal($"    a\n    b{Environment.NewLine}\r    c\n\n", printed.ToString());
-        Assert.Equal("    ", output.Margin);
-    }
-
-    [Fact]
-    public void MovingTheCursorStopsTheIndent() {
-        var output = Terminal();
-
-        output.Indent("    ");
-        output.Write("a\n");
-        output.Control("\e[2A", moves: true);
-        output.Write("b\n");
-
-        Assert.Equal("    a\n\e[2Ab\n", printed.ToString());
-        Assert.Equal("", output.Margin);
-    }
-
-    [Fact]
-    public void DivertedOutputIsNotIndented() {
-        var output = new Output(printed);
-        var diverted = new StringWriter();
-
-        output.Indent("    ");
-        output.Divert(diverted);
-        output.Write("a\n");
-        output.Restore();
-        output.Write("b");
-
-        Assert.Equal("a\n", diverted.ToString());
-        Assert.Equal("    b", printed.ToString());
-    }
-
-    [Fact]
-    public void FormUsesLinesAndColumnsOutsideATerminal() {
-        var interpreter = new Interpreter(new Output(printed), new Input(TextReader.Null));
-
-        With("LINES", "40", () => With("COLUMNS", "120", () => {
-            Assert.IsType<Ok>(interpreter.Interpret("FORM").Value);
-            Assert.Equal("ok <2> 40 120", interpreter.Status);
-        }));
-
-        With("LINES", null, () => With("COLUMNS", "wide", () => {
-            Assert.IsType<Ok>(interpreter.Interpret("2DROP FORM").Value);
-            Assert.Equal("ok <2> 24 80", interpreter.Status);
-        }));
-    }
 
     [Fact(Timeout = 30_000)]
     public async Task ThePromptStartsOnAClearWindow() {
@@ -253,10 +121,29 @@ public class TerminalTests {
         using var session = InTerminal("");
 
         try {
-            await session.StandardInput.WriteAsync("RED FG CURSOR-HIDE .\" hi\"\nBYE\n");
+            await session.StandardInput.WriteAsync(
+                """
+                RED FG CURSOR-HIDE ." hi"
+                ALTERNATE-SCREEN CURSOR-HIDE RED FG ." hi"
+                ALTERNATE-SCREEN MAIN-SCREEN
+                RED FG DEFAULT-COLOR CURSOR-HIDE CURSOR-SHOW
+                CR RED FG
+                CR 1 0 AT-DELTAXY
+                BYE
+
+                """
+            );
             await session.StandardInput.FlushAsync(cancellation);
 
-            Assert.Matches($@"    \e\[31m\e\[\?25lhi\e\[0m\e\[\?25h\r?\n\r{Regex.Escape(Theme.Paint("<0>", Role.Faint))}\r*\n\r\e\[J{Regex.Escape(Theme.Paint("||> ", Role.Prompt))}", await session.StandardOutput.ReadToEndAsync(cancellation));
+            var printed = await session.StandardOutput.ReadToEndAsync(cancellation);
+            var stack = Regex.Escape(Theme.Paint("<0>", Role.Faint));
+
+            Assert.Matches($@"    \e\[31m\e\[\?25lhi\e\[0m\e\[\?25h\r?\n\r{stack}\r*\n\r\e\[J{Regex.Escape(Theme.Paint("||> ", Role.Prompt))}", printed);
+            Assert.Matches($@"    \e\[\?1049h\e\[\?25l\e\[31mhi\e\[0m\e\[\?1049l\e\[\?25h\r?\n\r{stack}", printed);
+            Assert.Matches($@"    \e\[\?1049h\e\[\?1049l\r{stack}", printed);
+            Assert.Matches($@"    \e\[31m\e\[0m\e\[\?25l\e\[\?25h\r{stack}", printed);
+            Assert.Matches($@"\n    \e\[31m\e\[0m\r{stack}", printed);
+            Assert.Matches($@"\n\e\[1C\r?\n\r{stack}", printed);
         }
         finally {
             session.Kill(entireProcessTree: true);
@@ -300,6 +187,121 @@ public class TerminalTests {
         finally {
             session.Kill(entireProcessTree: true);
         }
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task ErrorsPointAtTheWord() {
+        Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
+
+        var lines = await Typed(
+            """
+            : square ( n -- n*n )  dup * ;
+            1 2 SWPA
+            VARAIBLE X
+            ' SQAURE
+            FROBNICATE
+            1 0 /
+            1 2 + + +
+            : BROKEN 1 0 / ; 3 BROKEN
+            S" 1 +" EVALUATE
+            ." Hi" CR FROB
+            1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 FROB 24 25 26 27 28 29 30
+
+            """,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(
+            [
+                "||> : square ( n -- n*n )  dup * ;",
+                "<0>",
+                "||> 1 2 SWPA",
+                "        ^^^^",
+                "    SWPA: Unable to recognize word.",
+                "    Did you mean SWAP?",
+                "<0>",
+                "||> VARAIBLE X",
+                "    ^^^^^^^^",
+                "    VARAIBLE: Unable to recognize word.",
+                "    Did you mean VARIABLE?",
+                "<0>",
+                "||> ' SQAURE",
+                "    ^",
+                "    ': Unable to recognize SQAURE.",
+                "    Did you mean square?",
+                "<0>",
+                "||> FROBNICATE",
+                "    FROBNICATE: Unable to recognize word.",
+                "<0>",
+                "||> 1 0 /",
+                "        ^",
+                "    /: Division by zero.",
+                "<0>",
+                "||> 1 2 + + +",
+                "          ^",
+                "    +: Requires 2 values on the stack.",
+                "<0>",
+                "||> : BROKEN 1 0 / ; 3 BROKEN",
+                "                       ^^^^^^",
+                "    BROKEN: /: Division by zero.",
+                "<0>",
+                "||> S\" 1 +\" EVALUATE",
+                "            ^^^^^^^^",
+                "    EVALUATE: +: Requires 2 values on the stack.",
+                "<0>",
+                "||> .\" Hi\" CR FROB",
+                "    Hi",
+                "    .\" Hi\" CR FROB",
+                "              ^^^^",
+                "    FROB: Unable to recognize word.",
+                "    Did you mean FROT?",
+                "<0>",
+                "||> 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22",
+                " 23 FROB 24 25 26 27 28 29 30",
+                "    ...16 17 18 19 20 21 22 23 FROB 24 25 26 27 28 29 30",
+                "                               ^^^^",
+                "    FROB: Unable to recognize word.",
+                "    Did you mean FROT?",
+                "<0>",
+                "||> BYE",
+                "",
+            ],
+            lines
+        );
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task OutputIsIndentedUnderTheLine() {
+        Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
+
+        var lines = await Typed(
+            """
+            1 2 . .
+            : TWO ." a" CR ." b" ;  ' TWO >STRING-EXECUTE TYPE
+            ." a" 1 0 AT-DELTAXY ." b" CR ." c"
+
+            """,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(
+            [
+                "||> 1 2 . .",
+                "    2 1",
+                "<0>",
+                "||> : TWO .\" a\" CR .\" b\" ;  ' TWO >STRING-EXECUTE TYPE",
+                "    a",
+                "    b",
+                "<0>",
+                "||> .\" a\" 1 0 AT-DELTAXY .\" b\" CR .\" c\"",
+                "    a b",
+                "c",
+                "<0>",
+                "||> BYE",
+                "",
+            ],
+            lines
+        );
     }
 
     [Theory(Timeout = 30_000)]
@@ -368,6 +370,24 @@ public class TerminalTests {
             Assert.StartsWith("-1 ┤", lines[9]);
             Assert.Equal(41, lines[..10].Max(line => line.Length));
             Assert.All(lines[10..], line => Assert.Equal("⡇", line));
+        }
+        finally {
+            session.Kill(entireProcessTree: true);
+        }
+    }
+
+    private static async Task<string[]> Typed(string lines, CancellationToken cancellation) {
+        using var session = InTerminal("", setup: "stty cols 60 rows 24; ");
+
+        try {
+            await session.StandardInput.WriteAsync($"{lines}BYE\n");
+            await session.StandardInput.FlushAsync(cancellation);
+
+            var screen = new Screen(60);
+
+            screen.Write(await session.StandardOutput.ReadToEndAsync(cancellation));
+
+            return screen.Lines;
         }
         finally {
             session.Kill(entireProcessTree: true);
