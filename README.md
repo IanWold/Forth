@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="https://raw.githubusercontent.com/IanWold/Forth/refs/heads/main/Docs/logo.svg" width="75">
+
 # Ian's Forth
 
 <a href="https://github.com/IanWold/Forth/releases"><img src="https://img.shields.io/github/v/release/ianwold/forth?include_prereleases&style=for-the-badge" /></a>

@@ -187,11 +187,12 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                         .item { padding: 0 1ch; background: #666; color: white; }
                     }
                     header { position: sticky; top: 0; z-index: 1; margin-bottom: 3rem; border-bottom: 0.1rem solid whitesmoke; background: white; }
+                    a { color: #88bc20; }
                     nav { display: flex; justify-content: space-between;
                         ul, li { margin: 0; }
                         ul { display: flex; gap: 3rem; list-style: none; }
                         a { display: block; color: #606c76; line-height: 6rem; }
-                        a:hover, a[aria-current] { color: #9b4dca; }
+                        a:hover, a[aria-current] { color: #88bc20; }
                     }
                     footer { border-top: 0.1rem solid whitesmoke;
                         p { margin: 0; color: #606c76; line-height: 6rem; }
@@ -202,7 +203,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
 
             <header>
                 <nav class="container">
-                    <a href="index.html"><img src="./logo.svg" height="18" style="margin-bottom: -3px">&nbsp;&nbsp;<strong>Ian's Forth</strong></a>
+                    <a href="index.html"><img src="./logo.svg" height="18" style="margin-bottom: -3px">&nbsp;&nbsp;Ian's Forth</a>
                     <ul>
                         <li><a {% if page == "install" %}aria-current="page" {% endif %}href="install.html">Install</a></li>
                         <li><a {% if guide %}aria-current="page" {% endif %}href="guides.html">Guides</a></li>
