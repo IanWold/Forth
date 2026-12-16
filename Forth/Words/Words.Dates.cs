@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security;
 using System.Text;
 
@@ -10,7 +11,7 @@ public static partial class Words {
 
     private static readonly (string Unit, long Size)[] DurationUnits = [("d", 86_400_000), ("h", 3_600_000), ("m", 60_000), ("s", 1000), ("ms", 1)];
 
-    private static WordSet DateWords() => new("Dates") {
+    private static WordSet DateWords() => new("Dates and times") {
         ["NOW", """
             ( -- n )
 
@@ -29,6 +30,26 @@ public static partial class Words {
         ] =
             new(state => {
                 state.Stack.Push(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                return Result.Ok;
+            }),
+
+        ["TIME&DATE", """
+            ( -- n1 n2 n3 n4 n5 n6 )
+
+            Leaves the current time and date.
+            From the top of the stack down, the numbers are the year, month, day, hour, minute and second.
+
+                : .DATE ( -- )  TIME&DATE . . . 2DROP DROP ;
+
+            The time is the computer's local time.
+            NOW leaves the time as Unix time, in UTC, which is easier to store and compare, and TIME>S writes it as text.
+
+            See also: NOW, TIME>DATE, TIME>S, MS
+            """
+        ] =
+            new(state => {
+                var now = DateTime.Now;
+                state.Stack.Push(now.Second, now.Minute, now.Hour, now.Day, now.Month, now.Year);
                 return Result.Ok;
             }),
 
@@ -585,6 +606,80 @@ public static partial class Words {
 
                 return Result.Ok;
             }),
+
+        ["MS", """
+            ( u -- )
+
+            Waits for at least u milliseconds.
+            There are 1000 milliseconds in a second.
+
+                : COUNTDOWN ( -- )  0 3 DO I . 1000 MS -1 +LOOP ;
+
+            Other tasks take turns while MS waits, so 0 MS does the same thing as PAUSE.
+            S>DURATION? reads a duration such as 1m30s in milliseconds, ready for MS.
+
+            See also: TIME&DATE, S>DURATION?, KEY?, PAUSE
+            """
+        ] =
+            Take((state, milliseconds) => {
+                state.Output.Flush();
+                return milliseconds > 0 ? state.Scheduler.Sleep(milliseconds) : state.Scheduler.Pause();
+            }),
+
+        ["UTIME", """
+            ( -- ud )
+
+            Leaves the number of microseconds since the start of 1970, as a double-cell number.
+            There are a million microseconds in a second.
+
+                : SECONDS ( -- n )  UTIME 1000000 UM/MOD NIP ;
+
+            The number fits in one cell, so UTIME DROP leaves it as an ordinary number.
+            Subtract one time from another to find out how long something took.
+
+            UTIME isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: COUNTER, NOW, TIME&DATE, MS
+            """
+        ] =
+            new(state => {
+                state.Stack.Push((DateTime.UtcNow - DateTime.UnixEpoch).Ticks / 10, 0);
+                return Result.Ok;
+            }),
+
+        ["COUNTER", """
+            ( -- n )
+
+            Leaves the number of milliseconds since some time in the past, for measuring how long something takes.
+            There are 1000 milliseconds in a second.
+
+                : BENCHMARK ( -- )  COUNTER  1000000 0 DO LOOP  TIMER ." ms" ;
+
+            The count never goes backwards, even if the computer's clock is changed, so it's better than UTIME for timing.
+
+            COUNTER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TIMER, UTIME, MS
+            """
+        ] =
+            new(state => {
+                state.Stack.Push(Stopwatch.GetTimestamp() / (Stopwatch.Frequency / 1000));
+                return Result.Ok;
+            }),
+
+        ["TIMER", """
+            ( n -- )
+
+            Prints how many milliseconds have gone by since COUNTER left n.
+
+                : BENCHMARK ( -- )  COUNTER  1000000 0 DO LOOP  TIMER ." ms" ;
+
+            TIMER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: COUNTER, UTIME, .
+            """
+        ] =
+            Take((state, start) => PrintNumber(state, Stopwatch.GetTimestamp() / (Stopwatch.Frequency / 1000) - start, unsigned: false)),
     };
 
     private static string FormatDuration(long duration) {

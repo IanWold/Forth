@@ -5,6 +5,139 @@ namespace Forth;
 public static partial class Words {
     private static WordSet StringWords() => new("Strings") {
         // Strings
+        ["S\"", """
+            ( "text" -- addr u )
+
+            Makes a string from the text that follows it, up to the next quotation mark.
+            It leaves the address of the first character and the number of characters.
+
+                S" Hello" TYPE  \ Hello
+
+            Inside a definition, the string is permanent.
+            Outside of one it's temporary: it's replaced once you've made eight more.
+            To keep it for longer, copy it somewhere else with MOVE.
+
+            See also: S\", C", TYPE, MOVE
+            """
+        ] =
+            Immediate(state => StringLiteral(state, state.Tokens.ReadUntil('"', out _))),
+
+        ["S\\\"", """
+            ( "text" -- addr u )
+
+            Makes a string, like S", from text that can contain special characters.
+            A backslash in the text means that the next character is special:
+
+            - \n is a new line
+            - \t is a tab
+            - \q or \" is a quotation mark
+            - \\ is a backslash
+            - \x followed by two hexadecimal digits is the character with that code
+            - \a is a bell
+            - \b is a backspace
+            - \e is an escape
+            - \f is a form feed
+            - \l is a line feed
+            - \m is a carriage return and a line feed
+            - \r is a carriage return
+            - \v is a vertical tab
+            - \z is a character with the code 0
+
+                S\" Say \"hello\"" TYPE  \ Say "hello"
+
+            It throws exception -259 if a backslash is followed by anything else.
+
+            See also: S", TYPE
+            """
+        ] =
+            Immediate(state => {
+                var raw = state.Tokens.ReadUntil('"', '\\', out _);
+                var text = new StringBuilder(raw.Length);
+
+                for (var i = 0; i < raw.Length; i++) {
+                    if (raw[i] != '\\') {
+                        text.Append(raw[i]);
+                        continue;
+                    }
+
+                    if (++i == raw.Length) {
+                        return new Error(Errors.InvalidEscape, "Incomplete escape.");
+                    }
+
+                    if (raw[i] == 'x') {
+                        if (i + 2 >= raw.Length || !byte.TryParse(raw.Slice(i + 1, 2), System.Globalization.NumberStyles.AllowHexSpecifier, null, out var code)) {
+                            return new Error(Errors.InvalidEscape, "\\x requires two hex digits.");
+                        }
+
+                        text.Append((char)code);
+
+                        i += 2;
+
+                        continue;
+                    }
+
+                    var escaped = raw[i] switch {
+                        'a' => "\a",
+                        'b' => "\b",
+                        'e' => "\u001b",
+                        'f' => "\f",
+                        'l' or 'n' => "\n",
+                        'm' => "\r\n",
+                        'q' or '"' => "\"",
+                        'r' => "\r",
+                        't' => "\t",
+                        'v' => "\v",
+                        'z' => "\0",
+                        '\\' => "\\",
+                        _ => null,
+                    };
+
+                    if (escaped is null) {
+                        return new Error(Errors.InvalidEscape, $"Unknown escape \\{raw[i]}.");
+                    }
+
+                    text.Append(escaped);
+                }
+
+                return StringLiteral(state, text.ToString());
+            }),
+
+        ["C\"", """
+            ( "text" -- addr )
+
+            Makes a counted string from the text that follows it, up to the next quotation mark.
+            A counted string is stored in memory as its length, followed by its characters.
+
+                C" Hello" COUNT TYPE  \ Hello
+
+            Most words that use strings want an address and a length instead, which S" leaves.
+
+            See also: S", COUNT, FIND
+            """
+        ] =
+            Immediate(state => {
+                var address = state.Memory.Here;
+
+                state.Memory.Add(0);
+                state.Memory[address] = Append(state, state.Tokens.ReadUntil('"', out _));
+
+                return Perform(state, Literal(address), Effect.Push);
+            }),
+
+        ["COUNT", """
+            ( addr1 -- addr2 u )
+
+            Turns the address of a counted string into the address of its first character and its length.
+
+                C" Hello" COUNT TYPE  \ Hello
+
+            A counted string is stored in memory as its length, followed by its characters.
+
+            See also: C", WORD, TYPE
+            """
+        ] =
+            Address((state, address) => state.Stack.Push(address + 1, state.Memory[address])),
+
         ["COMPARE", """
             ( addr1 u1 addr2 u2 -- n )
 
@@ -488,20 +621,23 @@ public static partial class Words {
             """
         ] =
             Take(Hold),
-
-        ["EKEY>XCHAR", """
-            ( x -- xchar -1 | x 0 )
-
-            Tests whether a key that was read by EKEY is a character.
-            If it is, it leaves the character and -1.
-            If it isn't, as with an arrow key, it leaves the same number and 0.
-
-                'A' EKEY>XCHAR . EMIT  \ -1 A
-                K-UP EKEY>XCHAR . DROP  \ 0
-
-            See also: EKEY, EKEY>CHAR, EKEY>FKEY
-            """
-        ] =
-            Require((s, key) => s.Push(key, Flag((key & Input.SpecialKey) == 0))),
     };
+
+    private static Result StringLiteral(State state, ReadOnlySpan<char> text) {
+        if (!state.IsCompiling) {
+            if (state.Transient(text, out var address, out var count) is Error error) {
+                return error;
+            }
+
+            state.Stack.Push(address, count);
+            return Result.Ok;
+        }
+
+        var start = state.Memory.Here;
+        var length = Append(state, text);
+
+        state.Compile(Literal(start, length), Effect.PushPair);
+
+        return Result.Ok;
+    }
 }

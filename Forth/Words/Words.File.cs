@@ -210,6 +210,196 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
+        ["FILE-EXISTS?", """
+            ( addr u -- flag )
+
+            Leaves true if there's a file with the name in the string, or false if there isn't.
+
+                S" todo.txt" FILE-EXISTS? .  \ 0
+                S" Buy milk" S" todo.txt" SPIT-FILE
+                S" todo.txt" FILE-EXISTS? .  \ -1
+
+            It leaves false for a folder, so use DIR-EXISTS? to test for a folder, or FILE-STATUS to test for either.
+
+            FILE-EXISTS? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: DIR-EXISTS?, FILE-STATUS
+            """
+        ] =
+            Text((state, name) => {
+                state.Stack.Push(Flag(File.Exists(name) || state.Bundle?.EmbeddedFile(name) is not null));
+                return Result.Ok;
+            }),
+
+        ["COPY-FILE", """
+            ( addr1 u1 addr2 u2 -- ior )
+
+            Copies the file named by the first string to a file named by the second.
+            The ior is 0 if it worked or -283 if it didn't.
+
+                S" Hello" S" original.txt" SPIT-FILE
+                S" original.txt" S" copy.txt" COPY-FILE .  \ 0
+                S" copy.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ Hello
+
+            It takes the names in the same order as RENAME-FILE.
+            If there's already a file with the second name, the copy replaces it.
+            The copy gets the same permissions as the file, as FILE-MODE gives them.
+
+            COPY-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: COPY-FID, RENAME-FILE, DELETE-FILE, FILE-MODE
+            """
+        ] =
+            Regions((state, from, fromLength, to, toLength) => {
+                var source = ReadText(state, from, fromLength).ToString();
+                var target = ReadText(state, to, toLength).ToString();
+
+                state.Stack.Push(Attempt(
+                    () => {
+                        if (state.Bundle?.EmbeddedFile(source) is string embedded) {
+                            using var input = state.Bundle.Open(embedded);
+                            using var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+
+                            input.CopyTo(output);
+                        }
+                        else {
+                            File.Copy(source, target, overwrite: true);
+                        }
+                    },
+                    Errors.CopyFileFailed
+                ));
+
+                return Result.Ok;
+            }),
+
+        ["FILE-MODIFIED", """
+            ( addr u -- n ior )
+
+            Leaves the time when the file with the name in the string last changed, as Unix time, which NOW leaves too.
+            The ior is 0 if it worked or -285 if it didn't.
+
+                S" Hello" S" fresh.txt" SPIT-FILE
+                NOW S" fresh.txt" FILE-MODIFIED THROW - 60 < .  \ -1
+
+            With it, a program can do its work again only when a file has changed since it last looked, as make does.
+            It works on folders too, which change when a file in them is made, deleted or renamed.
+
+            FILE-MODIFIED isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: NOW, TIME>S, FILE-STATUS
+            """
+        ] =
+            Text((state, name) => {
+                try {
+                    if (Path.Exists(name)) {
+                        state.Stack.Push(new DateTimeOffset(File.GetLastWriteTimeUtc(name)).ToUnixTimeSeconds(), 0);
+                        return Result.Ok;
+                    }
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+
+                state.Stack.Push(0, Errors.FileModifiedFailed);
+
+                return Result.Ok;
+            }),
+
+        ["FILE-MODE", """
+            ( addr u -- u2 ior )
+
+            Leaves the permissions of the file with the name in the string, as the number that chmod takes.
+            The ior is 0 if it worked or -286 if it didn't.
+
+                S" echo Hello" S" hello.sh" SPIT-FILE
+                8 BASE !  644 S" hello.sh" SET-FILE-MODE THROW
+                S" hello.sh" FILE-MODE THROW .  DECIMAL  \ 644
+
+            The number is usually written in octal, which is base 8, as there.
+            Its three digits are for the file's owner, then the owner's group, then everyone else, and each adds up 4 to read the file, 2 to write it and 1 to run it.
+            So 644 lets the owner read and write the file, and everyone else only read it.
+
+            On Windows, files only have a read-only setting, so it leaves 444 in octal for a read-only file and 666 for any other.
+
+            FILE-MODE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SET-FILE-MODE, FILE-STATUS, BASE
+            """
+        ] =
+            Text((state, name) => {
+                try {
+                    if (Path.Exists(name)) {
+                        var mode = OperatingSystem.IsWindows()
+                            ? (File.GetAttributes(name) & FileAttributes.ReadOnly) != 0 ? 0x124 : 0x1B6
+                            : (long)File.GetUnixFileMode(name);
+
+                        state.Stack.Push(mode, 0);
+                        return Result.Ok;
+                    }
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+
+                state.Stack.Push(0, Errors.FileModeFailed);
+
+                return Result.Ok;
+            }),
+
+        ["SET-FILE-MODE", """
+            ( u addr u2 -- ior )
+
+            Sets the permissions of the file named by the string to u, as chmod does.
+            The ior is 0 if it worked or -287 if it didn't.
+
+                S" echo Hello" S" hello.sh" SPIT-FILE
+                8 BASE !  755 S" hello.sh" SET-FILE-MODE .  DECIMAL  \ 0
+                S" ./hello.sh" SYSTEM  \ Hello
+
+            That turns a script a program wrote into one that can run, as 755 lets everyone read and run it, and only the owner change it.
+            FILE-MODE explains the number.
+            Only the owner of the file can change its permissions.
+            The ior is -287 if u isn't from 0 to 7777 in octal.
+
+            On Windows, files only have a read-only setting, so it makes the file read-only when u doesn't let the owner write to it, and lets anyone write to it otherwise.
+
+            SET-FILE-MODE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: FILE-MODE, SYSTEM, BASE
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                var valid = TryPopRegion(state, out var address, out var length);
+                var mode = stateStack.Pop();
+
+                if (!valid) {
+                    return Errors.Range();
+                }
+
+                var name = ReadText(state, address, length).ToString();
+
+                stateStack.Push(Attempt(
+                    () => {
+                        if (mode is < 0 or > 0xFFF || !Path.Exists(name)) {
+                            throw new IOException();
+                        }
+
+                        if (OperatingSystem.IsWindows()) {
+                            var attributes = File.GetAttributes(name);
+
+                            File.SetAttributes(name, (mode & 0x80) == 0 ? attributes | FileAttributes.ReadOnly : attributes & ~FileAttributes.ReadOnly);
+                        }
+                        else {
+                            File.SetUnixFileMode(name, (UnixFileMode)mode);
+                        }
+                    },
+                    Errors.SetFileModeFailed
+                ));
+
+                return Result.Ok;
+            }),
+
         ["FILE-POSITION", """
             ( n -- ud ior )
 
@@ -540,6 +730,384 @@ public static partial class Words {
                 var path = state.Tokens.Next().ToString();
                 return path.Length == 0 ? Errors.Name() : Require(state, path);
             }),
+
+        // Whole files
+        ["SLURP-FILE", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Reads the whole file with the name in the string, and leaves what's in it as a string.
+
+                S\" One\nTwo\n" S" example.txt" SPIT-FILE
+                S" example.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ One
+                \ Two
+
+            The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
+            It reads the file as UTF-8 text, as READ-FILE does when the file was opened without BIN.
+            It throws exception -38 if there's no file with that name, or -37 if it can't read it.
+
+            SLURP-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SPIT-FILE, SLURP-FID, EACH-LINE, FREE
+            """
+        ] =
+            Text((state, name) => {
+                try {
+                    using var stream = state.OpenRead(name);
+                    return Slurp(state, new StreamFid(stream, binary: false));
+                }
+                catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) {
+                    return new Error(Errors.MissingFile, $"File not found: {name}");
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException) {
+                    return new Error(Errors.FileError, $"Unable to read {name}: {exception.Message}");
+                }
+            }),
+
+        ["SPIT-FILE", """
+            ( addr1 u1 addr2 u2 -- )
+
+            Writes the first string to the file named by the second, replacing everything that was in it.
+            If there's no file with that name, it makes one.
+
+                S" Hello" S" example.txt" SPIT-FILE
+                S" example.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ Hello
+
+            It writes the string as UTF-8 text.
+            It doesn't add a line break at the end, so put one in the string with S\" if you want one.
+            It throws exception -37 if it can't write the file.
+
+            SPIT-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SLURP-FILE, WRITE-FILE, CREATE-FILE
+            """
+        ] =
+            Regions((state, text, length, address, nameLength) => {
+                var name = ReadText(state, address, nameLength).ToString();
+
+                try {
+                    using var stream = new FileStream(name, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+                    new StreamFid(stream, binary: false).Write(state.Memory.Span(text, length));
+
+                    return Result.Ok;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException) {
+                    return new Error(Errors.FileError, $"Unable to write {name}: {exception.Message}");
+                }
+            }),
+
+        ["SLURP-FID", """
+            ( n -- addr u )
+
+            Reads the rest of an open file, and leaves it as a string.
+            The number n stands for the file, and comes from OPEN-FILE, OPEN-PIPE or S>FILE, or is STDIN.
+
+                S" Hello" S" example.txt" SPIT-FILE
+                S" example.txt" R/O OPEN-FILE THROW VALUE EXAMPLE
+                EXAMPLE SLURP-FID  2DUP TYPE  DROP FREE THROW  \ Hello
+                EXAMPLE CLOSE-FILE THROW
+
+            STDIN SLURP-FID reads everything that's piped into Ian's Forth.
+            The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
+            It reads text, or bytes if the file was opened with BIN.
+            It throws exception -37 if it can't read the file.
+
+            SLURP-FID isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SLURP-FILE, EACH-LINE, STDIN, FREE
+            """
+        ] =
+            Take((state, id) => {
+                if (!state.TryGetFile(id, out var file)) {
+                    return new Error(Errors.FileError, "Invalid file.");
+                }
+
+                try {
+                    return Slurp(state, file);
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
+                catch (IOException exception) {
+                    return new Error(Errors.FileError, $"Unable to read the file: {exception.Message}");
+                }
+                catch (NotSupportedException) {
+                    return new Error(Errors.FileError, "Unable to read the file.");
+                }
+            }),
+
+        ["EACH-LINE", """
+            ( n xt -- )
+
+            Reads the rest of an open file a line at a time, and runs the word with the execution token xt on each line.
+            The number n stands for the file, and comes from OPEN-FILE, OPEN-PIPE or S>FILE, or is STDIN.
+            The word gets the line as a string, without the end of the line, so it takes ( addr u -- ).
+
+                S\" One\nTwo\n" S" example.txt" SPIT-FILE
+                : .LINE ( addr u -- )  TYPE ." !" SPACE ;
+                S" example.txt" R/O OPEN-FILE THROW VALUE EXAMPLE
+                EXAMPLE ' .LINE EACH-LINE  \ One! Two!
+                EXAMPLE CLOSE-FILE THROW
+
+            In a definition, a quotation can be the word, right where it's used:
+
+                : .LINES ( n -- )  [: TYPE ." ?" SPACE ;] EACH-LINE ;
+                S" example.txt" R/O OPEN-FILE THROW TO EXAMPLE
+                EXAMPLE .LINES  \ One? Two?
+                EXAMPLE CLOSE-FILE THROW
+
+            The word can also use what's under the string on the stack, so this counts the lines that are piped into Ian's Forth:
+
+                : COUNT-LINE ( n1 addr u -- n2 )  2DROP 1+ ;
+                : COUNT-LINES ( -- n )  0 STDIN ['] COUNT-LINE EACH-LINE ;
+
+            When you run ians-forth count.fth < notes.txt, and count.fth uses COUNT-LINES ., it prints how many lines notes.txt has.
+
+            The string only lasts until the word finishes, because EACH-LINE uses the same memory for the next line.
+            Copy it with MOVE if you need it for longer.
+            It throws exception -37 if it can't read the file.
+
+            EACH-LINE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: READ-LINE, SLURP-FID, STDIN, MOVE
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var token = stateStack.Pop();
+                var id = stateStack.Pop();
+
+                if (!state.TryGetWord(token, out var visit)) {
+                    return Errors.Token();
+                }
+
+                if (!state.TryGetFile(id, out var file)) {
+                    return new Error(Errors.FileError, "Invalid file.");
+                }
+
+                var memory = state.Memory;
+                var capacity = 256L;
+
+                memory.TryAllocate(capacity, out var line);
+
+                try {
+                    var code = file.Read();
+
+                    while (code >= 0) {
+                        var length = 0L;
+
+                        for (; code is >= 0 and not ('\n' or '\r'); code = file.Read()) {
+                            if (length == capacity && !memory.TryResize(line, capacity *= 2)) {
+                                return Errors.Thrown(-59);
+                            }
+
+                            memory[line + length++] = code;
+                        }
+
+                        if (code == '\r' && file.Peek() == '\n') {
+                            file.Read();
+                        }
+
+                        stateStack.Push(line, length);
+
+                        if (visit.Call(state) is not Ok and var result) {
+                            return result;
+                        }
+
+                        if (state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
+                            return interrupted;
+                        }
+
+                        if (code >= 0) {
+                            code = file.Read();
+                        }
+                    }
+
+                    return Result.Ok;
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
+                catch (IOException exception) {
+                    return new Error(Errors.FileError, $"Unable to read the file: {exception.Message}");
+                }
+                catch (NotSupportedException) {
+                    return new Error(Errors.FileError, "Unable to read the file.");
+                }
+                finally {
+                    memory.TryFree(line);
+                }
+            }),
+
+        ["S>FILE", """
+            ( addr u -- n )
+
+            Leaves a number n that stands for a file that reads a copy of the string, so the words that read files read the string too.
+
+                S\" name,born\nAda,1815\nGrace,1906\n" S>FILE VALUE PEOPLE
+                : .ROW ( addr1 u1 addr2 u2 2 -- )  DROP 2SWAP TYPE ." : " TYPE CR ;
+                PEOPLE ' .ROW EACH-ROW
+                \ name: born
+                \ Ada: 1815
+                \ Grace: 1906
+                PEOPLE CLOSE-FILE THROW
+
+            It works with READ-LINE, READ-FILE, EACH-LINE, EACH-ROW, SLURP-FID, COPY-FID and OPEN-GUNZIP, so they read text from HTTP-GET or SH-GET as they read a file.
+            FILE-POSITION, REPOSITION-FILE and FILE-SIZE count characters, from 0 at the start of the string.
+            It gives the characters as they are, so it reads text, and the bytes from HEX> or BASE64>, alike.
+            Writing to it fails with the usual ior, and INCLUDE-FILE throws exception -37, so use EVALUATE to run a string instead.
+            Since it reads a copy, the string can change or be given back with FREE straight away.
+            CLOSE-FILE gives back the copy.
+
+            S>FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: $>FILE, EACH-LINE, EACH-ROW, READ-LINE, CLOSE-FILE
+            """
+        ] =
+            Region((state, address, length) => {
+                state.Stack.Push(state.OpenFile(new StringFid(state.Memory.Span(address, length).ToArray())));
+
+                return Result.Ok;
+            }),
+
+        ["$>FILE", """
+            ( $addr -- n )
+
+            Leaves a number n that stands for a file that adds what's written to it to the end of the string in the variable at $addr, as $+! does.
+
+                VARIABLE REPORT
+                REPORT $>FILE VALUE OUT
+                S" one" OUT WRITE-LINE THROW
+                S" two" OUT WRITE-LINE THROW
+                OUT CLOSE-FILE THROW
+                REPORT $@ TYPE
+                \ one
+                \ two
+
+            Words that print go into the string when OUTFILE-EXECUTE sends them there:
+
+                VARIABLE CSV-TEXT
+                : .PERSON ( addr1 u1 addr2 u2 -- )  2SWAP .QUOTED-CSV  CSV-SEPARATOR EMIT  .QUOTED-CSV CR ;
+                : .PEOPLE ( -- )  S" Hopper, Grace" S" 1906" .PERSON  S" Lovelace, Ada" S" 1815" .PERSON ;
+                CSV-TEXT $>FILE VALUE CSV
+                ' .PEOPLE CSV OUTFILE-EXECUTE  CSV CLOSE-FILE THROW
+                CSV-TEXT $@ TYPE
+                \ "Hopper, Grace","1906"
+                \ "Lovelace, Ada","1815"
+
+            It keeps the characters as they're written, so it works for text and bytes alike.
+            CLOSE-FILE leaves the string in the variable, so give it back with $FREE when you've finished with it.
+            Reading from it, or asking for its position or size, fails with the usual ior.
+
+            $>FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: S>FILE, $+!, $@, $FREE, OUTFILE-EXECUTE, WRITE-FILE
+            """
+        ] =
+            new(state => {
+                if (state.Stack.Count < 1) {
+                    return Errors.Underflow(1);
+                }
+
+                var variable = state.Stack.Pop();
+
+                if (!state.Memory.Contains(variable)) {
+                    return Errors.Address();
+                }
+
+                if (GetStringBuffer(state, variable, out _, out _) is Error error) {
+                    return error;
+                }
+
+                state.Stack.Push(state.OpenFile(new AppendFid(text => StoreString(state, variable, text.ToArray(), append: true))));
+
+                return Result.Ok;
+            }),
+
+        ["COPY-FID", """
+            ( n1 n2 -- ior )
+
+            Copies the rest of the open file n1 into the open file n2.
+            The ior is 0 if it worked or -290 if it didn't.
+
+                S" Hello" S" example.txt" SPIT-FILE
+                S" example.txt" R/O OPEN-FILE THROW VALUE EXAMPLE
+                EXAMPLE STDOUT COPY-FID THROW  \ Hello
+                EXAMPLE CLOSE-FILE THROW
+
+            Either file can be a socket, a pipe from OPEN-PIPE, or a string from S>FILE or $>FILE, so it saves a download to a file, or sends a file down a socket, without a loop.
+            It copies characters as it reads them, so text stays text, and bytes stay as they are when both files were opened with BIN.
+            It doesn't close either file.
+
+            COPY-FID isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: COPY-FILE, SLURP-FID, S>FILE, $>FILE, STDOUT
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var target = stateStack.Pop();
+                var source = stateStack.Pop();
+
+                if (!state.TryGetFile(source, out var from) || !state.TryGetFile(target, out var to)) {
+                    stateStack.Push(Errors.CopyFidFailed);
+                    return Result.Ok;
+                }
+
+                try {
+                    if (from is StreamFid input && to is StreamFid output && input.Binary == output.Binary) {
+                        var bytes = new byte[1 << 16];
+
+                        for (var read = input.ReadBytes(bytes); read > 0; read = input.ReadBytes(bytes)) {
+                            output.WriteBytes(bytes.AsSpan(0, read));
+                        }
+                    }
+                    else {
+                        var codes = new long[4096];
+                        var ended = false;
+
+                        while (!ended) {
+                            var count = 0;
+
+                            while (count < codes.Length) {
+                                var code = from.Read();
+
+                                if (code < 0) {
+                                    ended = true;
+                                    break;
+                                }
+
+                                codes[count++] = code;
+
+                                if (from is StreamFid { Buffered: false }) {
+                                    break;
+                                }
+                            }
+
+                            if (count > 0) {
+                                to.Write(codes.AsSpan(0, count));
+                            }
+                        }
+                    }
+
+                    stateStack.Push(0);
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
+                catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException) {
+                    stateStack.Push(Errors.CopyFidFailed);
+                }
+
+                return Result.Ok;
+            }),
     };
 
     private static Result Require(State state, string path) =>
@@ -681,5 +1249,28 @@ public static partial class Words {
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
             return failure;
         }
+    }
+
+    private static Result Slurp(State state, Fid file) {
+        var codes = new long[4096];
+        var count = 0;
+
+        for (var code = file.Read(); code >= 0; code = file.Read()) {
+            if (count == codes.Length) {
+                if (count == Memory.Limit) {
+                    return Errors.Thrown(-59);
+                }
+
+                Array.Resize(ref codes, Math.Min(count * 2, Memory.Limit));
+            }
+
+            codes[count++] = code;
+        }
+
+        state.Memory.TryAllocate(count, out var address);
+        codes.AsSpan(0, count).CopyTo(state.Memory.Span(address, count));
+        state.Stack.Push(address, count);
+
+        return Result.Ok;
     }
 }

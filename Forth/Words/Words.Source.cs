@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Forth;
 
 public static partial class Words {
@@ -134,6 +136,176 @@ public static partial class Words {
                 }
 
                 state.Stack.Push(Flag(!restored));
+                return Result.Ok;
+            }),
+
+        // Parsing
+        ["CHAR", """
+            ( "name" -- char )
+
+            Leaves the code of the first character of the text that follows it.
+
+                CHAR A .  \ 65
+
+            Inside a definition, CHAR reads the text when the definition runs, not when you write it, so use [CHAR] there.
+
+            You can also write a character between single quotes, which works anywhere:
+
+                'A' .  \ 65
+
+            See also: [CHAR], EMIT
+            """
+        ] =
+            new(state => ReadCharacter(state, out var character) is Error error ? error : Literal(character)(state)),
+
+        ["[CHAR]", """
+            ( -- char )
+
+            Leaves the code of the first character of the text that follows it in a definition.
+
+                : STAR ( -- )  [CHAR] * EMIT ;
+                STAR  \ *
+
+            It can only be used inside a definition, and CHAR does the same thing outside of one.
+
+            See also: CHAR, EMIT
+            """
+        ] =
+            Compiling(state => {
+                if (ReadCharacter(state, out var character) is Error error) {
+                    return error;
+                }
+
+                state.Compile(Literal(character), Effect.Push);
+
+                return Result.Ok;
+            }),
+
+        ["PARSE", """
+            ( char "text" -- addr u )
+
+            Reads the text that follows, up to the next char, and leaves it as a string.
+
+                CHAR ; PARSE some text; TYPE  \ some text
+
+            Use it to make words that read text from the program.
+            This prints whatever comes before the next exclamation mark:
+
+                : SHOUT ( "text" -- )  [CHAR] ! PARSE TYPE ." !!!" ;
+                SHOUT Hello!  \ Hello!!!
+
+            The string is only there until the next line is read, so copy it if you need it for longer.
+
+            See also: PARSE-NAME, WORD, S"
+            """
+        ] =
+            Delimited((state, delimiter) => {
+                state.Tokens.ReadUntil(delimiter, out _);
+                state.Stack.Push(state.SourceAddress() + state.Tokens.RuneStart, state.Tokens.RuneLength);
+
+                return Result.Ok;
+            }),
+
+        ["PARSE-NAME", """
+            ( "name" -- addr u )
+
+            Reads the next word of text, up to a space, and leaves it as a string.
+            It skips any spaces before the word.
+
+                PARSE-NAME hello TYPE  \ hello
+
+            If there's no more text on the line, the length is 0.
+            The string is only there until the next line is read, so copy it if you need it for longer.
+
+            See also: PARSE, CHAR, INCLUDE
+            """
+        ] =
+            new(state => {
+                state.Tokens.Next();
+                state.Stack.Push(state.SourceAddress() + state.Tokens.RuneStart, state.Tokens.RuneLength);
+
+                return Result.Ok;
+            }),
+
+        ["WORD", """
+            ( char "text" -- addr )
+
+            Reads the text that follows, up to the next char, and leaves it as a counted string.
+            It skips any of that character that come before the text.
+
+                BL WORD hello COUNT TYPE  \ hello
+
+            The string is replaced the next time you use WORD.
+            It throws exception -18 if the text is longer than 255 characters.
+
+            PARSE and PARSE-NAME are usually easier to use, because most words don't want a counted string.
+
+            See also: PARSE, PARSE-NAME, COUNT
+            """
+        ] =
+            Delimited((state, delimiter) => {
+                var text = delimiter == ' ' ? state.Tokens.Next() : state.Tokens.Next(delimiter);
+
+                if (!TryPlace(state, State.ParseBuffer + 1, State.BufferSize - 1, text, out var length)) {
+                    return new Error(Errors.ParsedOverflow, "Parsed text is too long.");
+                }
+
+                state.Memory[State.ParseBuffer] = length;
+
+                if (length < State.BufferSize - 1) {
+                    state.Memory[State.ParseBuffer + length + 1] = ' ';
+                }
+
+                state.Stack.Push(State.ParseBuffer);
+
+                return Result.Ok;
+            }),
+
+        [">NUMBER", """
+            ( ud1 addr1 u1 -- ud2 addr2 u2 )
+
+            Turns the digits at the start of a string into a number.
+            It stops at the first character that isn't a digit, and leaves what's left of the string.
+
+                0 0 S" 42apples" >NUMBER TYPE  \ apples
+                D.  \ 42
+
+            The digits are added to the end of ud1, which is usually 0 to start with.
+            Both ud1 and ud2 are double-cell numbers, so they take up two items each.
+            Digits are read in the current number base.
+
+            See also: >FLOAT, BASE, EVALUATE
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 4) {
+                    return Errors.Underflow(4);
+                }
+
+                var valid = TryPopRegion(state, out var address, out var length);
+                var high = stateStack.Pop();
+                var low = stateStack.Pop();
+
+                if (!valid) {
+                    return Errors.Range();
+                }
+
+                if (!TryGetRadix(state, out var radix)) {
+                    return Errors.Radix();
+                }
+
+                var value = DoubleCell(low, high);
+                var converted = 0;
+
+                while (converted < length && Number.TryGetDigit(state.Memory[address + converted], radix, out var digit)) {
+                    value = value * (uint)radix + (uint)digit;
+                    converted++;
+                }
+
+                PushDoubleCell(stateStack, value);
+                stateStack.Push(address + converted, length - converted);
+
                 return Result.Ok;
             }),
 
@@ -317,5 +489,20 @@ public static partial class Words {
         else {
             state.Tokens.SkipLine();
         }
+    }
+
+    private static Result ReadCharacter(State state, out long character) {
+        character = 0;
+
+        var token = state.Tokens.Next();
+        if (token.IsEmpty) {
+            return new Error(Errors.EmptyName, "Requires a character.");
+        }
+
+        Rune.DecodeFromUtf16(token, out var rune, out _);
+
+        character = rune.Value;
+
+        return Result.Ok;
     }
 }

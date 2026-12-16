@@ -501,6 +501,48 @@ public static partial class Words {
         ] =
             Write(state => state.Output.ShowAlternate(false)),
 
+        ["PAGE", """
+            ( -- )
+
+            Clears the screen, and moves to the top left corner.
+
+                : START ( -- )  PAGE ." Welcome!" ;
+
+            See also: AT-XY, CR
+            """
+        ] =
+            Write(state => state.Output.Clear()),
+
+        ["AT-XY", """
+            ( n1 n2 -- )
+
+            Moves to column n1 and row n2 on the screen, so that the next thing that's printed goes there.
+            The top left corner is column 0 and row 0.
+
+                : TITLE ( -- )  PAGE 10 2 AT-XY ." Welcome!" ;
+
+            It throws exception -24 if either number is negative or far too big for a screen.
+
+            See also: PAGE, CR
+            """
+        ] =
+            new(state => {
+                if (state.Stack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var row = state.Stack.Pop();
+                var column = state.Stack.Pop();
+
+                if (column is < 0 or > short.MaxValue || row is < 0 or > short.MaxValue) {
+                    return Errors.Argument("Requires a position on the screen.");
+                }
+
+                state.Output.MoveTo((int)column, (int)row);
+
+                return Result.Ok;
+            }),
+
         ["AT-DELTAXY", """
             ( n1 n2 -- )
 
