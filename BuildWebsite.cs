@@ -28,20 +28,23 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
         }
     })
     .Use(project => {
-        var sections = Words.Sets().Select(set => {
-            var page = $"reference-{set.Heading.ToLowerInvariant().Replace(' ', '-')}";
-            var aliases = Words.Aliases
-                .Where(alias => set.Words.Any(word => word.Name == alias.Name))
-                .Select(alias => Words.Dictionary[alias.Alias]);
+        var sections = Words.Sets()
+            .Select(set => {
+                var page = $"reference-{set.Heading.ToLowerInvariant().Replace(' ', '-')}";
+                var aliases = Words.Aliases
+                    .Where(alias => set.Words.Any(word => word.Name == alias.Name))
+                    .Select(alias => Words.Dictionary[alias.Alias]);
 
-            return new Section(set.Heading, page, set.List, [
-                .. set.Words.Concat(aliases).Select(word => new Entry(
-                    word.Name,
-                    word.Help.ReplaceLineEndings("\n"),
-                    $"{page}.html#{Uri.EscapeDataString(word.Name)}"
-                )),
-            ]);
-        }).ToArray();
+                return new Section(set.Heading, page, set.List, [
+                    .. set.Words.Concat(aliases).Select(word => new Entry(
+                        word.Name,
+                        word.Help.ReplaceLineEndings("\n"),
+                        $"{page}.html#{Uri.EscapeDataString(word.Name)}"
+                    )),
+                ]);
+            })
+            .OrderBy(s => s.Heading)
+            .ToArray();
 
         var links = sections
             .SelectMany(section => section.Entries)
