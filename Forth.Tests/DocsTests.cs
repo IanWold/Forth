@@ -51,7 +51,7 @@ public partial class DocsTests {
 
                             Assert.Equal(
                                 example.Groups["output"].Captures.Select(capture => capture.Value.Trim()),
-                                printed.ToString().Trim().Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                                Suite.ExampleTime(printed.ToString()).Trim().Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
                             );
                         }
 
@@ -97,7 +97,7 @@ public partial class DocsTests {
             var output = await shell.StandardOutput.ReadToEndAsync(cancellation);
             await shell.WaitForExitAsync(cancellation);
 
-            return Lines(output);
+            return Lines(Suite.ExampleTime(output));
         }
 
         static string[] Lines(string text) =>

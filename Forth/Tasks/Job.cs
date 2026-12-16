@@ -28,6 +28,7 @@ public class Job(long address, string name) {
     public Match? LastMatch { get; set; }
     public List<(string Name, string Value)> RequestHeaders { get; set; } = [];
     public Dictionary<string, string> ResponseHeaders { get; set; } = [with(StringComparer.OrdinalIgnoreCase)];
+    public List<LogField> LogFields { get; set; } = [];
     public Redirection? Redirect { get; set; }
     public Escaper? Escaper { get; set; }
     public long CommandStatus { get; set; }
@@ -46,6 +47,7 @@ public class Job(long address, string name) {
         LastMatch = null;
         RequestHeaders = [];
         ResponseHeaders = [with(StringComparer.OrdinalIgnoreCase)];
+        LogFields = [];
         Redirect = null;
         Escaper = null;
         CommandStatus = 0;
