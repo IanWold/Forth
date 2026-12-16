@@ -1,0 +1,3 @@
+REQUIRE welcome
+ALSO WELCOME
+: WELCOMES-TWICE ( n -- n )  WELCOMES 2* ;
