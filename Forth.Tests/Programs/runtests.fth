@@ -18,6 +18,7 @@ S" numbertest.fth" INCLUDED
 S" bigtest.fth" INCLUDED
 S" jsontest.fth" INCLUDED
 S" formattest.fth" INCLUDED
+S" datetest.fth" INCLUDED
 S" nettest.fth" INCLUDED
 S" serialtest.fth" INCLUDED
 S" termtest.fth" INCLUDED

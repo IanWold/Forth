@@ -1,4 +1,4 @@
-Ian's Forth has words for the text and data that programs work with: strings of any length, regular expressions, lists and tables, JSON, CSV, and bytes. This guide goes through each of them. It assumes you've read the [tutorial](Tutorial.md), and a few of its examples use `-n` from the [scripting guide](Scripting.md) to work through what's piped into them.
+Ian's Forth has words for the text and data that programs work with: strings of any length, regular expressions, lists and tables, JSON, CSV, dates and times, and bytes. This guide goes through each of them. It assumes you've read the [tutorial](Tutorial.md), and a few of its examples use `-n` from the [scripting guide](Scripting.md) to work through what's piped into them.
 
 ## Strings
 
@@ -242,6 +242,45 @@ When the widths aren't known ahead of time, print a tab between the cells and le
 ```
 
 Both count columns on the screen, so a Chinese character, which takes two, still lines up. The strings that `>STRING-EXECUTE` and `TABULATE` leave are in memory reserved by `ALLOCATE`, so `FREE` gives each one back.
+
+## Dates and times
+
+`NOW` leaves the current time as Unix time, the number of seconds since the start of 1970 in UTC. It's a single number that means the same moment everywhere, so times are easy to store, compare and subtract. `S>TIME?` reads a date written as ISO 8601, the way JSON, logs and most web services write them, and `TIME>S` writes one, as ISO 8601 when its pattern is empty:
+
+```forth
+S" 2026-12-14T09:30:00Z" S>TIME? . .  \ -1 1797240600
+1797240600 S" " TIME>S TYPE  \ 2026-12-14T09:30:00Z
+```
+
+Like `S>N?`, `S>TIME?` leaves a flag that says whether the string was a date. It reads an offset from UTC at the end of a time, such as `+01:00`, and takes a time without one as UTC. It also reads the dates in HTTP headers, so `S" Last-Modified" HTTP-HEADER@ S>TIME?` says when a web page last changed.
+
+`TIME>S` takes the placeholders that the `date` command and C's `strftime` use, such as `%Y` for the year and `%B` for the name of the month. A `-` after the `%` leaves out a leading zero:
+
+```forth
+1797240600 S" %A %-d %B %Y, %H:%M" TIME>S TYPE  \ Monday 14 December 2026, 09:30
+```
+
+`TIME>DATE` takes a time apart into the second, minute, hour, day, month and year, in the order that `TIME&DATE` leaves them, and `DATE>TIME` puts them back together. A number past the end of its range carries over, so month 13 is January of the next year:
+
+```forth
+: NEXT-MONTH ( n -- n2 )  TIME>DATE >R 1+ R> DATE>TIME ;
+1797240600 NEXT-MONTH S" %F" TIME>S TYPE  \ 2027-01-14
+```
+
+All of these work in UTC. `UTC-OFFSET` leaves how many seconds the computer's time zone is ahead of UTC at a given time, so adding it gives the local time, and `ZONE-OFFSET` does the same for a zone that you name. The offset changes with summer time, so it depends on the time as well as the zone:
+
+```forth
+1797240600 DUP S" Asia/Tokyo" ZONE-OFFSET + S" %H:%M in Tokyo" TIME>S TYPE  \ 18:30 in Tokyo
+```
+
+Zones have names such as `Asia/Tokyo` and `Europe/Paris` on Linux and macOS, while Windows has names of its own, such as `Tokyo Standard Time`.
+
+`S>DURATION?` reads a duration such as `1h30m` or `250ms`, as Go writes them, and leaves it in milliseconds, which is what `MS` and `HTTP-TIMEOUT` take. `DURATION>S` writes one. A Unix time counts seconds, so multiply the difference between two times by 1000 to write it as a duration:
+
+```forth
+S" 1h30m" S>DURATION? . .  \ -1 5400000
+S" 2026-12-25" S>TIME? DROP  S" 2026-12-14T09:30:00Z" S>TIME? DROP  -  1000 * DURATION>S TYPE  \ 10d14h30m
+```
 
 ## Bytes, base64 and hashes
 

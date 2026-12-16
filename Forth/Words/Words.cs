@@ -51,6 +51,7 @@ public static partial class Words {
         BigWords(),
         JsonWords(),
         FormatWords(),
+        DateWords(),
         NetWords(),
         SerialWords(),
         TerminalWords(),
