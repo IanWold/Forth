@@ -1,6 +1,5 @@
 <section class="container" style="text-align: center; padding-block: 10rem">
-    <img src="./logo.svg" height="72"> 
-    <h1>Ian's Forth</h1>
+    <h1><img src="./logo.svg" height="42" style="margin-bottom: -5px;"> Ian's Forth</h1>
     <p>
         A fully <strong>standards-compliant</strong> and <strong>self-documenting</strong> Forth interpreter
         <br/>

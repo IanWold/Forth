@@ -202,7 +202,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
 
             <header>
                 <nav class="container">
-                    <a href="index.html"><img src="./logo.svg" height="24" style="margin-bottom: -8px">&nbsp;&nbsp;<strong>Ian's Forth</strong></a>
+                    <a href="index.html"><img src="./logo.svg" height="18" style="margin-bottom: -3px">&nbsp;&nbsp;<strong>Ian's Forth</strong></a>
                     <ul>
                         <li><a {% if page == "install" %}aria-current="page" {% endif %}href="install.html">Install</a></li>
                         <li><a {% if guide %}aria-current="page" {% endif %}href="guides.html">Guides</a></li>
