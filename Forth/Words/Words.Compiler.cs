@@ -77,6 +77,7 @@ public static partial class Words {
                 word.Action = Entry(definition, body);
                 word.Source = definition.Finish(state.Source, state.Tokens.End);
                 word.Body = body;
+                state.Coverage?.Define(state, word);
                 state.Definition = null;
                 state.IsCompiling = false;
 
@@ -154,6 +155,7 @@ public static partial class Words {
 
                 word.Action = Entry(quotation, body);
                 word.Body = body;
+                state.Coverage?.Define(state, word);
 
                 Checker.Check(state, quotation, body);
 

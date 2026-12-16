@@ -1,3 +1,4 @@
+S" testingtest.fth" INCLUDED
 S" tester.fth" INCLUDED
 S" extratest.fth" INCLUDED
 S" systemtest.fth" INCLUDED

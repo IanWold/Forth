@@ -33,6 +33,7 @@ public class Job(long address, string name) {
     public int LocalTop { get; set; }
     public int Depth { get; set; }
     public Error? Caught { get; set; }
+    public Trial? Trial { get; set; }
     public Match? LastMatch { get; set; }
     public List<(string Name, string Value)> RequestHeaders { get; set; } = [];
     public Dictionary<string, string> ResponseHeaders { get; set; } = [with(StringComparer.OrdinalIgnoreCase)];
@@ -47,6 +48,7 @@ public class Job(long address, string name) {
         Locals = new long[64];
         LocalBase = LocalTop = Depth = 0;
         Caught = null;
+        Trial = null;
         LastMatch = null;
         RequestHeaders = [];
         ResponseHeaders = new(StringComparer.OrdinalIgnoreCase);

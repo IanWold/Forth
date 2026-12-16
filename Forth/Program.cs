@@ -20,9 +20,11 @@ switch (args) {
     case ["--help", var name] when Words.TryGetBuiltIn(name, out var word, out _):
         output.WriteWrapped(word.Help);
         return 0;
+
     case ["--help", var name]:
         ReportError(output, Errors.Unknown(name).Message);
         return 1;
+
     case ["--help", ..]:
         output.WriteLine("""
             Usage:
@@ -32,6 +34,8 @@ switch (args) {
               ians-forth -e CODE                Run code, before, between or after files
               ians-forth -n CODE                Run code on each line of standard input
               ians-forth --watch FILE ARG...    Run a program again whenever it changes
+              ians-forth --test FILE...         Run files of tests and count how many passed
+              ians-forth --test --cover FILE... Run tests and list the definitions that they didn't run
               ians-forth --build FILE -o OUT    Make OUT, a program that runs FILE
               ians-forth --build                Make the program that project.fth names
               ians-forth --get                  Get the packages that project.fth names
@@ -41,27 +45,46 @@ switch (args) {
             """
         );
         return 0;
+
     case ["--version"]:
         output.WriteLine(Release.Current is { } release ? $"Ian's Forth {release}" : "Ian's Forth, built without a version");
         return 0;
+
     case ["--build", var file, "-o", var target]:
         return Build(file, target, output);
+
     case ["--build"]:
         return BuildProject(output);
+
     case ["--build", ..]:
         ReportError(output, "Usage: ians-forth --build FILE -o OUT, or ians-forth --build in a project");
         return 1;
+
     case ["--get"]:
         return Get(null, output);
+
     case ["--get", var name, var url, var tag]:
         return Get(new Dependency(name, url, tag), output);
+
     case ["--get", ..]:
         ReportError(output, "Usage: ians-forth --get, or ians-forth --get NAME URL TAG");
         return 1;
+
     case ["--watch", _, ..]:
         return Watch(args[1..], output, input);
+    
     case ["--watch"]:
         ReportError(output, "Usage: ians-forth --watch FILE ARG...");
+        return 1;
+    
+    case ["--test", "--cover", _, ..]:
+        return Test(args[2..], cover: true, output, input);
+    
+    case ["--test", _, ..] when args[1] != "--cover":
+        return Test(args[1..], cover: false, output, input);
+    
+    case ["--test", ..]:
+        ReportError(output, "Usage: ians-forth --test FILE..., or ians-forth --test --cover FILE...");
         return 1;
 }
 
@@ -95,12 +118,15 @@ static int Exit(Result result, Output output) {
         case Error { Code: Errors.Quit } or Ok:
             output.EndLine();
             return 0;
+
         case Bye { Status: var status }:
             output.EndLine();
             return status;
+
         case Error { Code: Errors.Abort }:
             output.EndLine();
             return 1;
+
         case Error(_, var message):
             ReportError(output, message);
             return 1;
@@ -181,6 +207,75 @@ static int Get(Dependency? added, Output output) {
     return 0;
 }
 
+static int Test(string[] files, bool cover, Output output, Input input) {
+    var passed = 0L;
+    var failed = 0L;
+    List<Covered> covered = [];
+    var places = new Dictionary<string, int>();
+
+    foreach (var file in files) {
+        var interpreter = new Interpreter(output, input, ["ians-forth", file], report: message => ReportError(output, message));
+
+        if (cover) {
+            interpreter.Cover();
+        }
+
+        var result = interpreter.Include(file);
+
+        output.RestoreTerminal();
+        interpreter.FlushFiles();
+
+        var (run, failures) = interpreter.Tests;
+        passed += run - failures;
+        failed += failures;
+
+        switch (result) {
+            case Bye { Status: not 0 and var status }:
+                ReportError(output, $"{file}: Exit status {status}.");
+                failed++;
+                break;
+
+            case Error { Code: not Errors.Quit } error:
+                if (error.Message.Length > 0) {
+                    ReportError(output, error.Message);
+                }
+
+                failed++;
+                break;
+        }
+
+        var seen = new Dictionary<string, int>();
+
+        foreach (var definition in interpreter.Covered()) {
+            var place = $"{definition.File}:{definition.Line}: {definition.Name}";
+            var key = $"{place} {seen[place] = seen.GetValueOrDefault(place) + 1}";
+
+            if (places.TryGetValue(key, out var index)) {
+                covered[index].Ran |= definition.Ran;
+            } else {
+                places[key] = covered.Count;
+                covered.Add(definition);
+            }
+        }
+    }
+
+    output.EndLine();
+    output.WriteLine((passed, failed) switch {
+        (0, 0) => "No tests ran.",
+        (1, 0) => "1 test passed.",
+        (_, 0) => $"{passed} tests passed.",
+        _ => $"{passed} {(passed == 1 ? "test" : "tests")} passed, {failed} failed.",
+    });
+
+    if (cover) {
+        foreach (var line in Coverage.Describe(covered)) {
+            output.WriteLine(line);
+        }
+    }
+
+    return failed > 0 ? 1 : 0;
+}
+
 static int Watch(string[] arguments, Output output, Input input) {
     var file = Path.GetFullPath(arguments[0]);
 
@@ -204,6 +299,7 @@ static int Watch(string[] arguments, Output output, Input input) {
                 foreach (var path in watched.Keys.ToArray()) {
                     if (Stamp(path) is var stamp && stamp != watched[path]) {
                         watched[path] = stamp;
+
                         changed.Set();
                         running?.Interrupt();
                     }
@@ -268,10 +364,13 @@ static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) 
             case Ok when terminal is null:
                 var said = interpreter.Status;
                 var end = said.IndexOf(' ') is >= 0 and var space ? space : said.Length;
+
                 output.Write($" {Theme.Paint(said[..end], Role.Faint, output.IsStyled)}{said[end..]}");
                 break;
+
             case Ok or Error { Code: Errors.Quit or Errors.Abort }:
                 break;
+
             case Error(_, var message):
                 ReportError(
                     output,
@@ -281,6 +380,7 @@ static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) 
                     terminal is not null ? Interpreter.Margin : ""
                 );
                 break;
+
             case Bye { Status: var status }:
                 output.EndLine();
                 interpreter.ReportWarnings();

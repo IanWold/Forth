@@ -18,6 +18,8 @@ public record ColonSys(Definition Definition) : Control(":");
 
 public record QuotationSys(Definition Definition, int Position) : Control("[:");
 
+public record AssertSys(string Opener, string Message) : Control(Opener);
+
 public class Definition(Word word, bool named, List<Word> code, List<int> positions, StringBuilder text, Definition? enclosing = null) {
     private Dictionary<string, int>.AlternateLookup<ReadOnlySpan<char>>? locals;
     private Source? source;

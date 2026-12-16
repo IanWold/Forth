@@ -108,7 +108,7 @@ public abstract partial class Suite {
     [GeneratedRegex("""^S" (?<file>[^"]+)"\s+INCLUDED""", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
     private static partial Regex Included();
 
-    [GeneratedRegex(@"^(INCORRECT .*RESULT|(WRONG )?NUMBER OF .*RESULTS|Error #|.*(FAILURE|DEFECT|FLAW)s +(encountered|discovered) = [1-9]).*", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^(.*?: )?(INCORRECT .*RESULT|(WRONG )?NUMBER OF .*RESULTS|FOR-ALL FAILED|Error #|.*(FAILURE|DEFECT|FLAW)s +(encountered|discovered) = [1-9]).*", RegexOptions.Multiline)]
     private static partial Regex Failed();
 
     [GeneratedRegex(@"\.(MSG)?\( (?<message>[^)]*End of [^)]*)\)")]

@@ -665,17 +665,56 @@ public static partial class Words {
                 }
 
                 foreach (var row in rows) {
-                    state.Output.WriteLine($"{calls[row].ToString(CultureInfo.InvariantCulture).PadLeft(width)}  {Duration((double)ticks[row] / Stopwatch.Frequency),7}  {Label(words[row])}");
+                    state.Output.WriteLine($"{calls[row].ToString(CultureInfo.InvariantCulture).PadLeft(width)}  {Duration((double)ticks[row] / Stopwatch.Frequency),7}  {words[row].Label}");
                 }
 
                 return outcome;
+            }),
 
-                static string Label(Word word) =>
-                    word.Name.Length > 0
-                    ? word.Name
-                    : ReferenceEquals(word.Body!.Owner, word)
-                        ? ":NONAME"
-                        : $"[: in {Label(word.Body.Owner)}";
+        ["COVERAGE", """
+            ( xt -- )
+
+            Runs a word, and then lists the definitions loaded from files that didn't run while it ran, so you can see what your tests leave out.
+
+                S\" : SQUARE ( n -- n*n )  DUP * ;\n: CUBE ( n -- n*n*n )  DUP SQUARE * ;\n" S" shapes.fth" SPIT-FILE
+                S" shapes.fth" INCLUDED
+                : TRY ( -- )  T{ 3 SQUARE -> 9 }T ;
+                ' TRY COVERAGE
+                \ 1 of 2 definitions ran. This one didn't:
+                \ shapes.fth:2: CUBE
+
+            When the word loads a file of tests, the definitions in that file aren't listed, because they're the tests themselves, and neither are the definitions from packages.
+            A quotation that didn't run is listed as [: in the word that it's in.
+            A definition counts as run even when some of its branches never did.
+            ians-forth --test --cover does the same for the files of tests that it runs.
+
+            The list is printed even when the word throws an exception, which COVERAGE then passes on.
+
+            COVERAGE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: PROFILE, T{
+            """
+        ] =
+            Resolving((state, word) => {
+                var previous = state.Coverage;
+                var coverage = state.Coverage = new Coverage(state);
+                Result outcome;
+
+                try {
+                    outcome = word.Call(state);
+                }
+                finally {
+                    coverage.Stop();
+                    state.Coverage = previous;
+                }
+
+                state.Output.EndLine();
+
+                foreach (var line in Coverage.Describe(coverage.Results(state))) {
+                    state.Output.WriteLine(line);
+                }
+
+                return outcome;
             }),
 
         ["WARNINGS", """
@@ -1583,7 +1622,7 @@ public static partial class Words {
             }),
     };
 
-    private static string Shown(string path) =>
+    internal static string Shown(string path) =>
         Path.GetRelativePath(Environment.CurrentDirectory, path) is var relative && !relative.StartsWith("..") && !Path.IsPathRooted(relative) ? relative : path;
 
     private static string Duration(double seconds) {
