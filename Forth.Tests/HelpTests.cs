@@ -53,6 +53,45 @@ public partial class HelpTests : IDisposable {
     private static void Add(TarWriter tar, string name, string text) =>
         tar.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, name) { DataStream = new MemoryStream(Encoding.UTF8.GetBytes(text)) });
 
+    [Fact]
+    public void PackageHelp() {
+        var package = Path.Combine(Suite.Root, "Forth.Tests/Programs/packages/roots/roots.fth");
+        var printed = new StringWriter();
+        var interpreter = new Interpreter(new Output(printed), new Input(TextReader.Null), errors: printed);
+        var names = Documented().Matches(File.ReadAllText(package)).Select(match => match.Groups["name"].Value).ToList();
+
+        Assert.IsType<Ok>(interpreter.Interpret($"INCLUDE {package}  ALSO ROOTS").Value);
+        Assert.Equal(["SQUARE-ROOT", "CUBE-ROOT"], names);
+
+        foreach (var name in names) {
+            printed.GetStringBuilder().Clear();
+            
+            Assert.IsType<Ok>(interpreter.Interpret($"HELP {name}").Value);
+
+            var help = printed.ToString().ReplaceLineEndings("\n");
+            var examples = Example().Matches(help);
+
+            Assert.StartsWith($"{name} ( F: r1 -- r2 )", help.Trim());
+            Assert.NotEmpty(examples);
+
+            foreach (Match example in examples) {
+                printed.GetStringBuilder().Clear();
+
+                if (interpreter.Interpret(example.Groups["code"].Value) is Error error) {
+                    Assert.Fail($"{example.Value.Trim()}: {error.Message}");
+                }
+
+                Assert.Equal(
+                    example.Groups["output"].Captures.Select(capture => capture.Value.Trim()),
+                    printed.ToString().Trim().Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                );
+            }
+        }
+    }
+
+    [GeneratedRegex(@"^: (?<name>\S+).*\n\\G", RegexOptions.Multiline)]
+    private static partial Regex Documented();
+
     [Theory]
     [MemberData(nameof(Names))]
     public void Help(string name) {

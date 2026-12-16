@@ -163,6 +163,61 @@ N
 
 You could also change the tag in `project.fth` and run `ians-forth --get` again.
 
+## Binding a C library
+
+A package can also call a C library, which is how word sets that need a lot of code, such as a database's, get into Ian's Forth. The [Calling C guide](CallingC.md) explains the words. This package binds two functions from C's math library, which Ian's Forth has already loaded, so it needs nothing installed. Save it in a folder of its own as `roots/roots.fth`:
+
+```forth roots/roots.fth
+VOCABULARY ROOTS  ALSO ROOTS DEFINITIONS
+
+PACKAGE ROOTS-C
+
+C-LIBRARY roots
+C-FUNCTION RAW-SQRT sqrt r -- r
+C-FUNCTION RAW-CBRT cbrt r -- r
+END-C-LIBRARY
+
+PUBLIC
+
+: SQUARE-ROOT ( F: r1 -- r2 )  FDUP F0< IF  -46 THROW  THEN  RAW-SQRT ;
+\G Leaves the square root of r1.
+\G It throws exception -46 if r1 is negative.
+\G
+\G     16e SQUARE-ROOT F.  \ 4.
+\G
+\G See also: CUBE-ROOT
+
+: CUBE-ROOT ( F: r1 -- r2 )  RAW-CBRT ;
+\G Leaves the cube root of r1, which can be negative.
+\G
+\G     -8e CUBE-ROOT F.  \ -2.
+\G
+\G See also: SQUARE-ROOT
+
+END-PACKAGE
+PREVIOUS DEFINITIONS
+```
+
+The words that `C-FUNCTION` defines go in the package's private word list, and the public words check their arguments before they call C. C's `sqrt` gives a value that isn't a number for a negative argument, and `SQUARE-ROOT` throws instead. Nothing checks a declaration against the C library's header, so a wrong one crashes rather than throwing, which is one more reason to keep the raw words private and test every one.
+
+Each `\G` line after a definition becomes part of its help, which `HELP` shows as it does a built-in word's, with the stack comment from the definition. Write it as the built-in words' help is written, a sentence a line, with examples indented four spaces:
+
+```forth
+INCLUDE roots/roots.fth
+ALSO ROOTS
+HELP SQUARE-ROOT
+\ SQUARE-ROOT ( F: r1 -- r2 )
+\ Leaves the square root of r1.
+\ It throws exception -46 if r1 is negative.
+\ 16e SQUARE-ROOT F.  \ 4.
+\ See also: CUBE-ROOT
+-8e CUBE-ROOT F.  \ -2.
+[DEFINED] RAW-SQRT .  \ 0
+PREVIOUS
+```
+
+The guide also covers what a package does when the library isn't on every platform: it carries a copy for the ones that lack it, in a folder named for each platform, and `--build` puts it in the programs that use the package.
+
 ## Where to go next
 
 The [packages guide](Packages.md) has the rest: how `REQUIRE` finds packages, what happens when two packages need different versions of a third, getting packages for scripts that aren't in a project, and building a program that uses packages into a command of its own.

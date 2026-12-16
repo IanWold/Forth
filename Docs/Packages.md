@@ -97,6 +97,8 @@ ALSO SHAPES .SQUARE PREVIOUS  \ A square has 4 sides
 
 New words go into a list of the package's own after `PACKAGE`, and `PUBLIC` sends the words after it to the list they went to before, `SHAPES` here. `PRIVATE` switches back again, and `END-PACKAGE` takes the package's own list away, so only `.SQUARE` can use `SIDES`.
 
+A package can call the functions of a C library, such as SQLite's, with `C-LIBRARY` and `C-FUNCTION`, and carry a copy of the library for the platforms that don't have it. The [Calling C guide](CallingC.md) explains how, and says what a package that binds a library should do.
+
 A package can have a project file of its own, with `DEPENDS` lines for the packages it uses, and `IANS-FORTH` for the oldest version of Ian's Forth it works with. `--get` reads it when it fetches the package, and `REQUIRE` stops with exception -277 when a package needs a newer Ian's Forth than the one running it. `ians-forth --version` says which one that is.
 
 ## Building a program that uses packages

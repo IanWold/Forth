@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
@@ -81,6 +82,35 @@ public class Bundle(string executable, string main, SafeFileHandle handle, Dicti
         Fill(handle, bytes, offsets[index]);
 
         return new MemoryStream(bytes, writable: false);
+    }
+
+    public string? Library(string path) {
+        if (Find(path) is not string name) {
+            return null;
+        }
+
+        var bytes = new byte[lengths[files[name]]];
+        
+        Fill(handle, bytes, offsets[files[name]]);
+
+        var folder = Path.Combine(Words.CacheFolder(), "ians-forth", "lib", Convert.ToHexStringLower(SHA256.HashData(bytes))[..16]);
+        var target = Path.Combine(folder, Path.GetFileName(name));
+
+        if (!File.Exists(target)) {
+            Directory.CreateDirectory(folder);
+
+            var temporary = $"{target}.{Environment.ProcessId}.tmp";
+            File.WriteAllBytes(temporary, bytes);
+
+            try {
+                File.Move(temporary, target, overwrite: !OperatingSystem.IsWindows());
+            }
+            catch (IOException) when (File.Exists(target)) {
+                File.Delete(temporary);
+            }
+        }
+
+        return target;
     }
 
     public static string Folder(string name) =>
@@ -248,7 +278,7 @@ public class Bundle(string executable, string main, SafeFileHandle handle, Dicti
                 if (entry is DirectoryInfo { LinkTarget: null }) {
                     Collect(entry.FullName, $"{prefix}{entry.Name}/", code);
                 }
-                else if (entry is FileInfo && (!code || entry.Extension.Equals(".fth", StringComparison.OrdinalIgnoreCase)) && !entry.FullName.Equals(output, Comparison)) {
+                else if (entry is FileInfo && (!code || entry.Extension.Equals(".fth", StringComparison.OrdinalIgnoreCase) || prefix.EndsWith($"lib/{Platform.Rid}/", StringComparison.Ordinal)) && !entry.FullName.Equals(output, Comparison)) {
                     files[$"{prefix}{entry.Name}"] = entry.FullName;
 
                     if (!code) {

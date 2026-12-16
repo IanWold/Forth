@@ -233,6 +233,44 @@ public partial class ScriptTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task CtrlCInterruptsBlockingFunction() {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends Ctrl+C with kill.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        var library = Path.Combine(Suite.Root, "Forth.Tests/Programs/clibrary.fth");
+
+        using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth")) {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        })!;
+
+        try {
+            var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+            await forth.StandardInput.WriteLineAsync($"S\" {library}\" INCLUDED  .( Waiting) CR  STDOUT FLUSH-FILE THROW  2000 ' CT-SLEEP CATCH .".AsMemory(), cancellation);
+            await forth.StandardInput.FlushAsync(cancellation);
+
+            Assert.Equal("Waiting", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
+
+            await Task.Delay(200, cancellation);
+
+            using var press = Process.Start("kill", ["-INT", forth.Id.ToString()]);
+
+            await press.WaitForExitAsync(cancellation);
+            await forth.StandardInput.WriteLineAsync("BYE".AsMemory(), cancellation);
+            
+            forth.StandardInput.Close();
+
+            Assert.StartsWith("-28 ", await forth.StandardOutput.ReadToEndAsync(cancellation));
+            Assert.Empty(await errors);
+        }
+        finally {
+            forth.Kill();
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task LocalTimeComesFromTZ() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows doesn't read TZ.");
 

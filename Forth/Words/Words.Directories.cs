@@ -671,20 +671,27 @@ public static partial class Words {
         return -1;
     }
 
-    private static Result UserFolder(State state, string windows, string? xdg = null, string? mac = null, string? other = null) {
-        var named = OperatingSystem.IsWindows() ? windows : "HOME";
-        var home = Environment.GetEnvironmentVariable(named);
+    private static Result UserFolder(State state, string windows, string? xdg = null, string? mac = null, string? other = null) =>
+        UserPath(windows, xdg, mac, other) is { } path
+        ? PushText(state, path)
+        : new Error(Errors.Unsupported, $"Requires the environment variable {(OperatingSystem.IsWindows() ? windows : "HOME")}.");
+
+    public static string CacheFolder() =>
+        UserPath("LOCALAPPDATA", "XDG_CACHE_HOME", "Library/Caches", ".cache") ?? Path.GetTempPath();
+
+    private static string? UserPath(string windows, string? xdg, string? mac, string? other) {
+        var home = Environment.GetEnvironmentVariable(OperatingSystem.IsWindows() ? windows : "HOME");
 
         if (xdg is not null && !OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable(xdg) is { } set && Path.IsPathRooted(set)) {
-            return PushText(state, set);
+            return set;
         }
 
         if (string.IsNullOrEmpty(home)) {
-            return new Error(Errors.Unsupported, $"Requires the environment variable {named}.");
+            return null;
         }
 
         var under = OperatingSystem.IsWindows() ? null : OperatingSystem.IsMacOS() ? mac : other;
 
-        return PushText(state, under is null ? home : Path.Combine(home, under));
+        return under is null ? home : Path.Combine(home, under);
     }
 }

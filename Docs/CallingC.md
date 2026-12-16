@@ -1,0 +1,262 @@
+Ian's Forth can call the functions in a C library, the shared libraries that end in `.so` on Linux, `.dylib` on macOS and `.dll` on Windows, from a Forth file, with nothing to compile. A package can then bind a library such as SQLite, and the people who use it need only Ian's Forth and the library. The words come from Gforth's C interface. This guide assumes you've read the [tutorial](Tutorial.md) and can read a little C.
+
+Its examples call C's standard library, which Ian's Forth has already loaded, so they run as they are. A few of them use functions that Linux and macOS have and Windows doesn't, and the guide says which.
+
+## Declaring a function
+
+`C-LIBRARY` starts a set of declarations, and `END-C-LIBRARY` ends it. In between, `C-FUNCTION` declares a word that calls a C function:
+
+```forth
+C-LIBRARY math
+C-FUNCTION HYPOT hypot r r -- r
+END-C-LIBRARY
+3e 4e HYPOT F.  \ 5.
+```
+
+After `C-FUNCTION` come the Forth word's name, the C function's name, the types of its arguments, two dashes, and the type of its result, all on one line. C's `double hypot(double x, double y)` takes two doubles and gives one back, and `r` is a double, which Forth keeps on the floating-point stack.
+
+The new word is an ordinary definition, so `HELP` shows what it does to the stacks:
+
+```forth
+HELP HYPOT
+\ HYPOT ( -- ) ( F: r r -- r )
+\ C-FUNCTION HYPOT hypot r r -- r
+\ Calls hypot in C.
+```
+
+C's integers have sizes, and the declaration has to give them, since nothing reads the C header. `int` is 32 bits, `int64` is 64, and `n` and `u` are as big as a pointer, which is what C's `size_t` is. An argument is cut to its type's size, as C cuts it, and a result is sign- or zero-extended by its type, so an `int` of -1 comes back as -1.
+
+`C-FUNCTION`'s help lists every type. The rest of this guide meets the ones you'll use most.
+
+## Strings
+
+`s` takes a string from the stack, and C gets a copy of it in UTF-8, ending in a zero byte as C expects. `strlen` counts the bytes in one:
+
+```forth
+C-LIBRARY text
+C-FUNCTION STRING-LENGTH strlen s -- u
+END-C-LIBRARY
+S" héllo" STRING-LENGTH .  \ 6
+```
+
+The `é` takes two bytes in UTF-8, so there are six. C mustn't keep the copy's pointer after it returns, since the copy is freed then.
+
+As a result, `s` copies the string C gives back into a temporary string, as `S"` makes outside a definition. `strerror` gives the message for an error number:
+
+```forth
+C-LIBRARY errors
+C-FUNCTION ERROR-MESSAGE strerror int -- s
+END-C-LIBRARY
+2 ERROR-MESSAGE TYPE  \ No such file or directory
+```
+
+If C gives back NULL, it leaves `0 0`, which is an empty string. For Windows' own functions, which take UTF-16, `ws` does the same in wide characters, and `b` is for bytes rather than text.
+
+## Out-parameters
+
+A C function that gives back more than one value takes pointers to where it should put the others. `*` in front of a type makes it an out-parameter: C gets the address of a place for one, and the word leaves its value after the call, before the result.
+
+`frexp` splits a double into a fraction and a power of two, giving the power through an `int *`:
+
+```forth
+C-LIBRARY floats
+C-FUNCTION SPLIT-FLOAT frexp r *int -- r
+END-C-LIBRARY
+8e SPLIT-FLOAT . F.  \ 4 0.5
+```
+
+8 is 0.5 times 2 to the 4th, so `SPLIT-FLOAT` leaves 4 on the stack and 0.5 on the floating-point stack.
+
+## Native memory and structs
+
+Memory in Ian's Forth is cells, one character to a cell, rather than the bytes C sees, so C can't use a Forth address. When it needs memory of its own, `NATIVE-ALLOCATE` allocates some, and words such as `NATIVE-L@` and `NATIVE-X!` read and write it in C's sizes: 8, 16, 32 and 64 bits for `C`, `W`, `L` and `X`, and `NATIVE@` for a pointer.
+
+`gmtime`, on Linux and macOS, takes a pointer to a time in seconds, which is 64 bits, and gives back a pointer to a struct of ints with the time's parts. `a` is an address, as a number:
+
+```forth
+C-LIBRARY clock
+C-FUNCTION UTC gmtime a -- a
+END-C-LIBRARY
+8 NATIVE-ALLOCATE THROW CONSTANT SECONDS
+1000000000 SECONDS NATIVE-X!
+SECONDS UTC CONSTANT PARTS
+```
+
+The struct starts with the seconds, minutes and hours, then the day of the month, the month counting from 0, and the year after 1900, each an int, so each is 4 bytes after the one before. `NATIVE-L@` reads 32 bits, and `L>S` makes them signed, as an int is:
+
+```forth
+: PART ( i -- n )  4 * PARTS + NATIVE-L@ L>S ;
+5 PART 1900 + .  4 PART 1+ .  3 PART .  \ 2001 9 9
+2 PART .  1 PART .  0 PART .  \ 1 46 40
+```
+
+A billion seconds after 1970 was 01:46:40 on the 9th of September, 2001. `gmtime`'s struct belongs to C, so it isn't freed, but the seconds came from `NATIVE-ALLOCATE`, so `NATIVE-FREE` gives them back:
+
+```forth
+SECONDS NATIVE-FREE .  \ 0
+```
+
+The native words throw exception -9 for an address below 65,536, so a NULL pointer, or a field of one, throws rather than crashing. Any other bad address still crashes, as it would in C.
+
+## Callbacks
+
+Some C functions take a pointer to a function that they call. `C-CALLBACK` defines a word that turns an xt into one. `qsort` sorts an array, calling a function to compare two of its items:
+
+```forth
+C-LIBRARY sorting
+C-FUNCTION SORT qsort a u u func -- void
+END-C-LIBRARY
+C-CALLBACK COMPARISON a a -- int
+```
+
+`COMPARISON` takes an xt and leaves a function pointer, which C calls with two addresses, expecting an int back. Here's a word to compare two ints, and an array of three of them in native memory:
+
+```forth
+: BY-SIZE ( a1 a2 -- n )  SWAP NATIVE-L@ L>S  SWAP NATIVE-L@ L>S  - ;
+12 NATIVE-ALLOCATE THROW CONSTANT NUMBERS
+30 NUMBERS NATIVE-L!  10 NUMBERS 4 + NATIVE-L!  20 NUMBERS 8 + NATIVE-L!
+```
+
+`qsort` takes the array, how many items it has, how big each is, and the function:
+
+```forth
+NUMBERS 3 4 ' BY-SIZE COMPARISON SORT
+NUMBERS NATIVE-L@ .  NUMBERS 4 + NATIVE-L@ .  NUMBERS 8 + NATIVE-L@ .  \ 10 20 30
+```
+
+The function pointers come from a pool that's compiled into Ian's Forth, so there are only so many. Making one for the same xt again gives the same pointer, so a word can make one each time it runs, and `MARKER` gives back the ones made since it.
+
+A `THROW` out of the xt can't pass through C, so the callback gives back 0, and the `THROW` happens when the C function returns to Forth. A callback has to come from the thread that called into C, which is where Forth is waiting. Some libraries call their callbacks from threads of their own, and Forth can't run there, so that ends the program with a message. Those libraries usually have other ways in, as audio libraries have blocking reads and writes beside the callback they run on their audio thread.
+
+## Handles
+
+Most of the pointers that a library gives back are only ever passed back to it, such as SQLite's database or C's open file. `C-HANDLE` makes a type for them, and the words that use it leave a handle where C gave a pointer, as tables and JSON values are handles:
+
+```forth
+C-LIBRARY stdio
+C-HANDLE stream
+C-FUNCTION OPEN-STREAM fopen s s -- stream
+C-FUNCTION PUT-STRING fputs s stream -- int
+C-FUNCTION CLOSE-STREAM fclose ~stream -- int
+END-C-LIBRARY
+```
+
+A word that takes a `stream` takes a handle, and passes its pointer. `~stream` does the same, and also releases the handle when the function returns, since `fclose` frees what it points to:
+
+```forth
+S" note.txt" S" w" OPEN-STREAM CONSTANT NOTE
+S" Hello" NOTE PUT-STRING DROP
+NOTE CLOSE-STREAM .  \ 0
+S" note.txt" SLURP-FILE TYPE  \ Hello
+```
+
+Passing a released handle, a handle of another type or another `C-LIBRARY`'s, or a number that was never a handle throws exception -269, rather than handing C a bad pointer:
+
+```forth
+NOTE CLOSE-STREAM  \ CLOSE-STREAM: Requires a stream from stdio.
+```
+
+Use `a` instead for the pointers that you read and write yourself with the native words, as with `gmtime`.
+
+## Errors
+
+C functions say they failed in their results, and many leave the reason in `errno`, or on Windows in `GetLastError`. Ian's Forth reads it as soon as each function returns, and `ERRNO` leaves it:
+
+```forth
+C-LIBRARY files
+C-FUNCTION OPEN-FILE-C fopen s s -- a
+END-C-LIBRARY
+S" missing.txt" S" r" OPEN-FILE-C .  \ 0
+ERRNO .  \ 2
+ERRNO ERROR-MESSAGE TYPE  \ No such file or directory
+```
+
+## Functions like printf
+
+A variadic function, such as `printf`, takes arguments that its declaration doesn't type, and C passes those differently. `va` marks where they start, and the types after it are the ones you'll pass:
+
+```forth
+C-LIBRARY printing
+C-FUNCTION FORMAT snprintf a u s va int r -- int
+END-C-LIBRARY
+32 NATIVE-ALLOCATE THROW CONSTANT BUFFER
+BUFFER 32 S" %d items at %.2f" 3 1.5e FORMAT .  \ 15
+BUFFER NATIVE>STRING TYPE  \ 3 items at 1.50
+```
+
+A declaration gives one set of types, so a function called with different ones needs a declaration for each. On Windows, `snprintf` and the rest of the `printf` family are inline functions that the C library doesn't export, but the older `msvcrt` has `sprintf`.
+
+## Functions that wait
+
+Only one task runs at a time, so a C function that waits, such as one that reads from the network, stops every task until it returns, as a word in a tight loop would. `BLOCKING` after a declaration lets the other tasks run while the function is in C. `usleep`, on Linux and macOS, waits for a number of microseconds:
+
+```forth
+C-LIBRARY clock
+C-FUNCTION NAP usleep uint -- int
+BLOCKING
+END-C-LIBRARY
+VARIABLE TICKS
+TASK TICKER  TICKER CONSTRUCT
+:NONAME ( -- )  100 0 DO  1 TICKS +!  PAUSE  LOOP ; TICKER START-TASK
+200000 NAP DROP  TICKS @ .  \ 100
+```
+
+The ticker counted to 100 while `NAP` waited. Without `BLOCKING`, it wouldn't have counted at all.
+
+Another task can then call into C while the function is still in it, so use `BLOCKING` only for libraries that allow calls from several threads at once. It isn't the default, because taking the turn back means waiting for whichever task has it to `PAUSE`, which would slow down a loop of short calls. Pressing Ctrl+C while a `BLOCKING` function waits throws exception -28 when it returns.
+
+Each task has its own thread, so a library that has to be called from the same thread every time, as some GUI toolkits do, can be used from one task only.
+
+## Libraries
+
+`ADD-LIB` names a library for the declarations after it to look in, in the order they were named, before C's standard library. A bare name such as `sqlite3` means `libsqlite3.so` on Linux, `libsqlite3.dylib` on macOS, or `sqlite3.dll` on Windows. A name with a dot or a slash is used as it is, which is how you'd name the versioned files that Linux keeps, such as `libsqlite3.so.0`.
+
+A library that isn't there is skipped, so a binding names each platform's:
+
+```forth sqlite.fth
+C-LIBRARY sqlite
+S" libsqlite3.so.0" ADD-LIB
+S" sqlite3" ADD-LIB
+S" winsqlite3" ADD-LIB
+C-HANDLE db
+C-FUNCTION SQLITE3-OPEN sqlite3_open_v2 s *db int 0 -- int
+C-FUNCTION SQLITE3-ERRMSG sqlite3_errmsg db -- s
+C-FUNCTION SQLITE3-CLOSE sqlite3_close_v2 ~db -- int
+END-C-LIBRARY
+```
+
+`C-FUNCTION` looks its function up at once, so a misspelled name stops the file from loading, with exception -295 naming the libraries it looked in. `0` passes NULL without taking anything from the stack, as `sqlite3_open_v2` takes for its last argument here. `LIB-ERROR` says why the last library that couldn't be found wasn't.
+
+A bare name is looked for in `lib/linux-x64/` beside the file that's loading, or the folder named for the platform you're on, then wherever the system looks for libraries, and on macOS in Homebrew's `/opt/homebrew/lib`, where the system doesn't look. Libraries stay loaded until the program ends, since C might still hold a callback into Forth. Loading a library again gives the one that's loaded, and loading one with the same file name from another folder throws exception -297, since two copies of the same code in one program can do harm. SQLite's own list of ways to corrupt a database includes two copies of SQLite in one program, for example.
+
+`OPEN-LIB` and `LIB-SYM` load a library and look up a function in it without declaring anything, and `C-FUNPTR` declares a word that calls the function at an address on the stack, such as one `LIB-SYM` gave or one in a struct.
+
+## Shims
+
+Some of C can't be called from a declaration. Macros don't exist once the library is compiled, structs passed by value aren't one of the types, and inline functions aren't exported. A shim is a small C file of plain functions that do those things, compiled into a library of its own:
+
+```c
+#include <sqlite3.h>
+
+int shim_sqlite_transient_text(sqlite3_stmt *statement, int column, const char *text) {
+    return sqlite3_bind_text(statement, column, text, -1, SQLITE_TRANSIENT);
+}
+```
+
+`SQLITE_TRANSIENT` is a macro, and it asks SQLite to copy the text, which an `s` argument needs, since its copy is freed when the function returns. Compile it into a library with the platform's C compiler:
+
+```sh
+cc -shared -fPIC -o lib/linux-x64/libsqlite-shim.so shim.c -lsqlite3
+```
+
+Then `S" sqlite-shim" ADD-LIB` finds it beside the file that declares it. A shim is worth writing when there's no other way, but each one has to be compiled for every platform, so try the library's own functions first.
+
+## Packages that bind a library
+
+A package that binds a library is ordinary Forth, and the [package tutorial](WritePackage.md#binding-a-c-library) writes one. Keep the words `C-FUNCTION` defines private, and make public only words that check their arguments first, as C#'s classes for SQLite sit over the raw calls. Nothing checks a declaration against the library's header, so a wrong one crashes rather than throwing, and a package should have a test for every declaration.
+
+A package carries a library only for the platforms that don't have it, in a folder for each named as Ian's Forth's own downloads are, such as `lib/linux-x64/` and `lib/win-x64/`, with the library's license beside it. `--get` fetches them with the rest of the package, and `--build` puts the running platform's into the program it builds, which writes each to your cache folder the first time it loads it.
+
+A carried library can need only system libraries or others in the same folder. Windows looks in that folder for them, but on Linux and macOS the library has to be built to look there, with `-Wl,-rpath,'$ORIGIN'` on Linux and `-Wl,-rpath,@loader_path` on macOS.
+
+A C library should belong to one package, and other packages that need it should `REQUIRE` that package rather than carrying a copy of their own, which would throw exception -297.

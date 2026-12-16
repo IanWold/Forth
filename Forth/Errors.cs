@@ -78,6 +78,9 @@ public static class Errors {
     public const long TimeLimit = -292;
     public const long ChannelClosed = -293;
     public const long MissingMethod = -294;
+    public const long MissingFunction = -295;
+    public const long NoCallbacks = -296;
+    public const long LibraryTwice = -297;
     public const long FirstException = -2048;
 
     private static readonly string[] Standard = [
@@ -202,6 +205,9 @@ public static class Errors {
         "Time limit reached.",
         "Channel closed.",
         "Missing method.",
+        "C function not found.",
+        "No callbacks left.",
+        "Library loaded twice.",
     ];
 
     public static Error Thrown(long code) =>

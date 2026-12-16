@@ -46,6 +46,10 @@ Writing tests, running files of them with `--test`, finding the definitions that
 
 Declaring words that different kinds of value each do in their own way, implementing them more than once, choosing an implementation while a program runs, and standing in for one in tests.
 
+### [Calling C](CallingC.md)
+
+Declaring the functions of a C library and calling them, strings, structs and other memory that C uses, callbacks, handles, functions that wait, and packages that bind a library.
+
 ## The Standard
 
 ### [Standard Conformance](Conformance.md)

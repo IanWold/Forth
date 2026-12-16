@@ -21,6 +21,22 @@
     <ProjectReference Include="../Forth/Forth.csproj" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <TestLibraries>Programs/lib/$(NETCoreSdkRuntimeIdentifier)</TestLibraries>
+    <TestLibrary Condition="$([MSBuild]::IsOSPlatform('Windows'))">ctest.dll</TestLibrary>
+    <TestLibrary Condition="$([MSBuild]::IsOSPlatform('OSX'))">libctest.dylib</TestLibrary>
+    <TestLibrary Condition="'$(TestLibrary)' == ''">libctest.so</TestLibrary>
+    <ShadowLibrary>$(TestLibrary.Replace('ctest', 'z'))</ShadowLibrary>
+    <CCompile Condition="$([MSBuild]::IsOSPlatform('Windows'))">clang -shared -O1 -D_CRT_SECURE_NO_WARNINGS</CCompile>
+    <CCompile Condition="'$(CCompile)' == ''">cc -shared -fPIC -O1 -pthread</CCompile>
+  </PropertyGroup>
+
+  <Target Name="BuildTestLibrary" BeforeTargets="BeforeBuild" Inputs="Programs/clib/ctest.c;Programs/clib/z.c" Outputs="$(TestLibraries)/$(TestLibrary);$(TestLibraries)/$(ShadowLibrary)">
+    <MakeDir Directories="$(TestLibraries)" />
+    <Exec Command="$(CCompile) -o $(TestLibraries)/$(TestLibrary) Programs/clib/ctest.c" />
+    <Exec Command="$(CCompile) -o $(TestLibraries)/$(ShadowLibrary) Programs/clib/z.c" />
+  </Target>
+
   <Target Name="CheckSuite" BeforeTargets="BeforeBuild" Condition="!Exists('../forth-standard-test-suite/src/runtests.fth')">
     <Error Text="The Forth test suite is missing. Run: git submodule update --init" />
   </Target>

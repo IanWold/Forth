@@ -23,3 +23,57 @@ jobs:
       run: dotnet test --no-build --verbosity normal
     - name: Build docs
       run: dotnet run BuildWebsite.cs
+
+  c-libraries:
+    name: c-libraries (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - platform: linux-x64
+          os: ubuntu-latest
+          compile: cc -shared -fPIC -O1 -pthread
+          library: lib{0}.so
+        - platform: linux-arm64
+          os: ubuntu-24.04-arm
+          compile: cc -shared -fPIC -O1 -pthread
+          library: lib{0}.so
+        - platform: win-x64
+          os: windows-latest
+          compile: clang --target=x86_64-pc-windows-msvc -shared -O1 -D_CRT_SECURE_NO_WARNINGS
+          library: '{0}.dll'
+        - platform: win-x86
+          os: windows-latest
+          compile: clang --target=i686-pc-windows-msvc -shared -O1 -D_CRT_SECURE_NO_WARNINGS
+          library: '{0}.dll'
+        - platform: win-arm64
+          os: windows-11-arm
+          compile: clang --target=aarch64-pc-windows-msvc -shared -O1 -D_CRT_SECURE_NO_WARNINGS
+          library: '{0}.dll'
+        - platform: osx-x64
+          os: macos-15-intel
+          compile: cc -shared -O1
+          library: lib{0}.dylib
+        - platform: osx-arm64
+          os: macos-latest
+          compile: cc -shared -O1
+          library: lib{0}.dylib
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 11.0.x
+    - name: Publish
+      run: dotnet publish Forth/Forth.csproj -c Release -r ${{ matrix.platform }} -o output
+    - name: Compile the test library
+      run: |
+        mkdir -p Forth.Tests/Programs/lib/${{ matrix.platform }}
+        ${{ matrix.compile }} -o Forth.Tests/Programs/lib/${{ matrix.platform }}/${{ format(matrix.library, 'ctest') }} Forth.Tests/Programs/clib/ctest.c
+        ${{ matrix.compile }} -o Forth.Tests/Programs/lib/${{ matrix.platform }}/${{ format(matrix.library, 'z') }} Forth.Tests/Programs/clib/z.c
+    - name: Test
+      run: output/ians-forth --test Forth.Tests/Programs/clibtest.fth

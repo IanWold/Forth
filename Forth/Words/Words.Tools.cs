@@ -317,6 +317,48 @@ public static partial class Words {
                 builtIn: true
             )),
 
+        ["\\G", """
+            ( "ccc<eol>" -- )
+
+            A comment whose text becomes part of the last definition's help, which HELP then shows as it does a built-in word's, with the stack comment from the definition:
+
+                : SQUARE ( n -- n*n )  DUP * ;
+                \G Multiplies n by itself.
+                \G It's the same as DUP *.
+                HELP SQUARE  \ SQUARE ( n -- n*n )
+                \ Multiplies n by itself.
+                \ It's the same as DUP *.
+
+            Use it after each word a package makes public, with one sentence a line, examples indented four spaces, and a line that starts with See also: for related words, so its words read like the built-in ones.
+            Without it, HELP shows the definition.
+
+            \G is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: HELP, \
+            """
+        ] =
+            new(state => {
+                var text = state.Tokens.ReadUntil('\n', out _).ToString();
+
+                if (state.Latest is not { } word) {
+                    return Result.Ok;
+                }
+
+                if (!word.Documented) {
+                    var effect = word.Description.Length > 0
+                        ? word.Description.Split('\n', 2)[0]
+                        : word.Source is { } source && source.IndexOf("( ", StringComparison.Ordinal) is var start and >= 0 && source.IndexOf(')', start) is var end and > 0
+                            ? source[start..(end + 1)]
+                            : "";
+
+                    word.Documented = true;
+                    word.Description = $"{effect}\n";
+                }
+
+                word.Description += $"\n{text}";
+                return Result.Ok;
+            }, Immediate: true),
+
         ["SEE", """
             ( "name" -- )
 

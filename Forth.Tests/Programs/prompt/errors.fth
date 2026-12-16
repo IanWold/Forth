@@ -130,7 +130,10 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -292 THROW                          \ Error: THROW: Time limit reached.
 -293 THROW                          \ Error: THROW: Channel closed.
 -294 THROW                          \ Error: THROW: Missing method.
--295 THROW                          \ Error: THROW: Uncaught exception -295.
+-295 THROW                          \ Error: THROW: C function not found.
+-296 THROW                          \ Error: THROW: No callbacks left.
+-297 THROW                          \ Error: THROW: Library loaded twice.
+-298 THROW                          \ Error: THROW: Uncaught exception -298.
 S" Too cold." EXCEPTION THROW       \ Error: THROW: Too cold.
 -2049 THROW                         \ Error: THROW: Uncaught exception -2049.
 QUOTED                              \ Error: QUOTED: EXECUTE: /: Division by zero.

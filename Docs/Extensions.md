@@ -42,6 +42,19 @@ A program's project file, `project.fth`, names the packages it uses with `DEPEND
 
 SwiftForth's `PACKAGE`, `PRIVATE`, `PUBLIC` and `END-PACKAGE` keep the words that only help a package's other words out of sight. The [packages guide](Packages.md) covers using and writing packages, and the [package tutorial](WritePackage.md) writes one from start to finish.
 
+## Calling C
+
+Gforth's `C-LIBRARY`, `ADD-LIB` and `C-FUNCTION` declare the functions of a C library, and the words they define call them with the stacks' values, converted by the types in the declaration:
+
+```forth
+C-LIBRARY math
+C-FUNCTION HYPOT hypot r r -- r
+END-C-LIBRARY
+3e 4e HYPOT F.  \ 5.
+```
+
+Nothing is compiled, so a package can bind a library such as SQLite in Forth, and carry a copy of it for the platforms that lack one. `C-CALLBACK` makes a function pointer that runs a Forth word, `C-HANDLE` makes a type for the pointers that C gives back, which become handles that check their type, and `BLOCKING` lets other tasks run while a function waits. `NATIVE-ALLOCATE` and the words like `NATIVE-L@` work with memory that C can use, since Forth's memory is cells. The [Calling C guide](CallingC.md) shows each of them, and `\G` documents a binding's words so that `HELP` explains them as it does the built-in ones.
+
 ## Interfaces
 
 An interface is a set of words that different kinds of value each do in their own way, as in Go. Gforth's `INTERFACE`, `SELECTOR` and `END-INTERFACE` declare one, and `BEGIN-IMPLEMENTATION`, `IMPLEMENTATION` and `END-IMPLEMENTATION` say what its words do for one kind of value:

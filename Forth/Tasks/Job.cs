@@ -33,6 +33,7 @@ public class Job(long address, string name) {
     public Mount? Mount { get; set; }
     public Escaper? Escaper { get; set; }
     public long CommandStatus { get; set; }
+    public long Errno { get; set; }
     public long Deadline { get; set; } = long.MaxValue;
 
     public void Reset() {
@@ -53,6 +54,7 @@ public class Job(long address, string name) {
         Mount = null;
         Escaper = null;
         CommandStatus = 0;
+        Errno = 0;
         Deadline = long.MaxValue;
         Wait = Wait.None;
         Ready = null;

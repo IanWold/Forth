@@ -72,6 +72,7 @@ public static partial class Words {
         HashWords(),
         CompressionWords(),
         TestingWords(),
+        CLibraryWords(),
         NetWords(),
         SerialWords(),
         PictureWords(),
