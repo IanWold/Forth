@@ -902,9 +902,9 @@ public static partial class Words {
 
             Leaves true if there's a file with the name in the string, or false if there isn't.
 
-                S" greeting.txt" FILE-EXISTS? .  \ 0
-                S" Hello" S" greeting.txt" SPIT-FILE
-                S" greeting.txt" FILE-EXISTS? .  \ -1
+                S" todo.txt" FILE-EXISTS? .  \ 0
+                S" Buy milk" S" todo.txt" SPIT-FILE
+                S" todo.txt" FILE-EXISTS? .  \ -1
 
             It leaves false for a folder, so use DIR-EXISTS? to test for a folder, or FILE-STATUS to test for either.
 

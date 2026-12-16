@@ -1,4 +1,4 @@
-Ian's Forth has words for the text and data that programs work with: strings of any length, regular expressions, lists and tables, JSON, CSV, statistics and charts, dates and times, bytes, with their hashes and checksums, and big integers. This guide goes through each of them. It assumes you've read the [tutorial](Tutorial.md), and a few of its examples use `-n` from the [scripting guide](Scripting.md) to work through what's piped into them.
+Ian's Forth has words for the text and data that programs work with: strings of any length, regular expressions, lists and tables, JSON, XML, CSV, statistics and charts, dates and times, bytes, with their hashes and checksums, and big integers. This guide goes through each of them. It assumes you've read the [tutorial](Tutorial.md), and a few of its examples use `-n` from the [scripting guide](Scripting.md) to work through what's piped into them.
 
 ## Strings
 
@@ -28,6 +28,15 @@ S" notes.txt" S" .txt" STRING-SUFFIX? .  \ -1
 ```forth
 : .PIECE ( addr u -- )  ." [" TYPE ." ] " ;
 S" red,green,blue" ',' ' .PIECE SPLIT  \ [red] [green] [blue]
+```
+
+`SCAN` leaves the rest of a string from the first place a character is, and `SKIP` skips past any of a character at the start. `LETTER?`, `SPACE?`, `UPPER?` and `LOWER?` check what kind of character something is, in any language, and `DIGIT?` leaves the value of a digit:
+
+```forth
+S" key=value" '=' SCAN 1 /STRING TYPE  \ value
+S"    indented" BL SKIP TYPE  \ indented
+CHAR é LETTER? .  \ -1
+CHAR 7 DIGIT? . .  \ -1 7
 ```
 
 The strings that `S"` makes outside a definition don't last, and neither do the ones that `FORMAT`, `N>S` and `UPPER` leave: each is replaced once you've made eight more. To keep a string, or to build one up a piece at a time, keep it in a variable. `$!` stores a copy of a string in a variable, `$+!` adds to the end of it, and `$@` gives it back:
@@ -66,6 +75,17 @@ S" ada  09:14   ok" S" \s+" ' .FIELD SPLIT-MATCHES  \ [ada] [09:14] [ok]
 ```
 
 `EACH-MATCH` runs a word on every match. Regular expressions are written the way .NET writes them, and `HELP MATCH?` lists the parts of them that you'll use most.
+
+To read text a piece at a time, as a parser does, `SCANNER` makes a scanner, which keeps a position in its text. `SCAN?` reads what a pattern matches right at the position, and moves past it:
+
+```forth
+S" width=80" SCANNER VALUE SETTING
+S" \w+" SETTING SCAN? DROP 0 GROUP TYPE  \ width
+S" =(\d+)" SETTING SCAN? DROP 1 GROUP TYPE  \ 80
+SETTING FREE THROW
+```
+
+The [parser tutorial](Parser.md) writes a calculator with one.
 
 ## Lists and tables
 
@@ -174,6 +194,71 @@ After a line break, the next value starts a new line of its own, which is how JS
 ```
 
 `JSON>S` gives the JSON text of any value in a document, and `JSON-TEXT` adds JSON text as one value, so a program can copy part of one document into another.
+
+## Reading XML
+
+The words for XML are in a word list of their own, like the ones for JSON, so put it in the search order with `ALSO XML`. Save this news feed as `feed.xml`:
+
+```xml feed.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Ada's Notes</title>
+    <item>
+      <title>On the Analytical Engine</title>
+      <link>https://example.com/engine</link>
+      <pubDate>Mon, 14 Dec 2026 09:30:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Notes &amp; Translations</title>
+      <link>https://example.com/notes</link>
+      <pubDate>Tue, 15 Dec 2026 08:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>
+```
+
+`S>XML` reads XML text and leaves a handle to the document, as `S>JSON` does:
+
+```forth
+ALSO XML
+S" feed.xml" SLURP-FILE  2DUP S>XML VALUE FEED  DROP FREE THROW
+```
+
+A path to an element is written like a path in JSON. It starts inside the outermost element, which is `rss` here, and has the name of an element after each dot, with an index in brackets, counting from 0, when there's more than one with that name. `XML$@` leaves the text of an element, with `&amp;` and the other entities turned into the characters they stand for, and `XML-COUNT` tells how many elements a path leads to:
+
+```forth
+FEED S" channel.title" XML$@ TYPE  \ Ada's Notes
+FEED S" channel.item[1].title" XML$@ TYPE  \ Notes & Translations
+FEED S" channel.item" XML-COUNT .  \ 2
+```
+
+An attribute goes at the end of a path, after `.@`, or after `@` for an attribute of the outermost element:
+
+```forth
+FEED S" @version" XML$@ TYPE  \ 2.0
+```
+
+With `FORMAT` to fill in the index, a loop can go through every item. The dates in a feed are written the way email writes them, which `S>TIME?` reads:
+
+```forth
+: .ITEMS ( -- )
+  FEED S" channel.item" XML-COUNT 0 ?DO
+    FEED I S" channel.item[%d].pubDate" FORMAT XML$@ S>TIME? DROP S" %-d %b" TIME>S TYPE ." : "
+    FEED I S" channel.item[%d].title" FORMAT XML$@ TYPE CR
+  LOOP ;
+.ITEMS  \ 14 Dec: On the Analytical Engine
+\ 15 Dec: Notes & Translations
+FEED FREE THROW
+```
+
+`XML?` checks whether there's an element or an attribute at a path, and `XML-NAME@` gives the names of the elements inside one, for documents whose names you don't know in advance. A prefix is part of a name, as in `atom:link`. The DOCTYPE is skipped, so the entities that it defines stay as they're written.
+
+There are no words that write XML, because `FORMAT` and `>HTML`, which turns `&`, `<` and the other characters that XML gives a meaning to into entities, write it as easily as any other text:
+
+```forth
+S" Fish & Chips" >HTML S" <title>%s</title>" FORMAT TYPE  \ <title>Fish &amp; Chips</title>
+```
 
 ## CSV
 

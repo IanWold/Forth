@@ -208,6 +208,115 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
+        ["LETTER?", """
+            ( xchar -- flag )
+
+            Leaves true if the character is a letter, in any language, or false if it isn't.
+
+                CHAR a LETTER? .  \ -1
+                CHAR é LETTER? .  \ -1
+                CHAR 7 LETTER? .  \ 0
+
+            It goes by Unicode's categories, so letters without capitals, such as 字, are letters too.
+            It leaves false for a number that isn't a character.
+
+            LETTER? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: UPPER?, LOWER?, SPACE?, DIGIT?
+            """
+        ] =
+            Classifies(Rune.IsLetter),
+
+        ["UPPER?", """
+            ( xchar -- flag )
+
+            Leaves true if the character is a capital letter, in any language, or false if it isn't.
+
+                CHAR A UPPER? .  \ -1
+                CHAR É UPPER? .  \ -1
+                CHAR a UPPER? .  \ 0
+
+            Letters that have no capitals, such as 字, are neither UPPER? nor LOWER?, though they're LETTER?.
+            It leaves false for a number that isn't a character.
+
+            UPPER? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: LOWER?, LETTER?, UPPER
+            """
+        ] =
+            Classifies(Rune.IsUpper),
+
+        ["LOWER?", """
+            ( xchar -- flag )
+
+            Leaves true if the character is a small letter, in any language, or false if it isn't.
+
+                CHAR a LOWER? .  \ -1
+                CHAR ß LOWER? .  \ -1
+                CHAR A LOWER? .  \ 0
+
+            Letters that have no capitals, such as 字, are neither UPPER? nor LOWER?, though they're LETTER?.
+            It leaves false for a number that isn't a character.
+
+            LOWER? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: UPPER?, LETTER?, LOWER
+            """
+        ] =
+            Classifies(Rune.IsLower),
+
+        ["SPACE?", """
+            ( xchar -- flag )
+
+            Leaves true if the character is white space, or false if it isn't.
+
+                BL SPACE? .  \ -1
+                10 SPACE? .  \ -1
+                CHAR x SPACE? .  \ 0
+
+            White space is a space, a tab, a line break, a carriage return, a vertical tab or a form feed, or one of Unicode's other spaces, such as the no-break space, $A0.
+            It leaves false for a number that isn't a character.
+
+            SPACE? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: LETTER?, DIGIT?, TRIM, SKIP
+            """
+        ] =
+            Classifies(Rune.IsWhiteSpace),
+
+        ["DIGIT?", """
+            ( char -- u true | false )
+
+            Leaves the value of the character as a digit in the number base that BASE holds, and true, or only false if it isn't one.
+
+                CHAR 7 DIGIT? . .  \ -1 7
+                CHAR x DIGIT? .  \ 0
+                HEX CHAR f DIGIT? DECIMAL . .  \ -1 15
+
+            The letters stand for the digits from 10 on, as they do in numbers, so A is 10, and a small letter is worth the same as its capital.
+            Digits from other scripts, such as ٣, aren't digits to it.
+            It throws exception -24 if BASE holds a number below 2 or above 36.
+
+            DIGIT? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: >NUMBER, S>N?, BASE, LETTER?
+            """
+        ] =
+            Take((state, character) => {
+                if (!TryGetRadix(state, out var radix)) {
+                    return Errors.Radix();
+                }
+
+                if (Number.TryGetDigit(character, radix, out var digit)) {
+                    state.Stack.Push(digit, -1);
+                }
+                else {
+                    state.Stack.Push(0);
+                }
+
+                return Result.Ok;
+            }),
+
         ["SPLIT", """
             ( addr u char xt -- )
 
@@ -263,6 +372,79 @@ public static partial class Words {
 
                     start = index + 1;
                 }
+
+                return Result.Ok;
+            }),
+
+        ["SCAN", """
+            ( addr1 u1 char -- addr2 u2 )
+
+            Leaves the rest of the string from the first place that the character is, or an empty string at its end if the character isn't in it.
+
+                S" key=value" '=' SCAN TYPE  \ =value
+                S" no equals" '=' SCAN NIP .  \ 0
+
+            The string it leaves is part of the same string, so 1 /STRING steps past the character:
+
+                S" key=value" '=' SCAN 1 /STRING TYPE  \ value
+
+            SCAN isn't part of the Forth 2012 standard, so other Forths may not have it.
+            It's the same as Gforth's SCAN, and SCANNER makes a scanner that reads text with regular expressions instead.
+
+            See also: SKIP, SEARCH, SPLIT, SCANNER
+            """
+        ] =
+            new(state => {
+                if (state.Stack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                var character = state.Stack.Pop();
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                var found = state.Memory.Span(address, length).IndexOf(character);
+                var skipped = found < 0 ? length : found;
+
+                state.Stack.Push(address + skipped, length - skipped);
+
+                return Result.Ok;
+            }),
+
+        ["SKIP", """
+            ( addr1 u1 char -- addr2 u2 )
+
+            Leaves the rest of the string from the first character that isn't char, so it skips any of them at the start.
+
+                S"    indented" BL SKIP TYPE  \ indented
+                S" 007" '0' SKIP TYPE  \ 7
+
+            It leaves an empty string at the end if every character in the string is char.
+            The string it leaves is part of the same string.
+
+            SKIP isn't part of the Forth 2012 standard, so other Forths may not have it.
+            It's the same as Gforth's SKIP.
+
+            See also: SCAN, TRIM, SPACE?
+            """
+        ] =
+            new(state => {
+                if (state.Stack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                var character = state.Stack.Pop();
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                var found = state.Memory.Span(address, length).IndexOfAnyExcept(character);
+                var skipped = found < 0 ? length : found;
+
+                state.Stack.Push(address + skipped, length - skipped);
 
                 return Result.Ok;
             }),
@@ -1104,7 +1286,243 @@ public static partial class Words {
 
                 return Result.Ok;
             }),
+
+        ["SCANNER", """
+            ( addr u -- s )
+
+            Copies the string into a scanner, and leaves its address.
+            A scanner keeps a position in its text, which starts at 0, and SCAN? reads what a regular expression matches there and moves past it:
+
+                S" width=80" SCANNER VALUE SC
+                S" \w+" SC SCAN? . 0 GROUP TYPE  \ -1 width
+                S" =" SC SCAN? .  \ -1
+                SC SCAN-REST TYPE  \ 80
+
+            So a parser can read its text one token at a time, in time that grows with the length of the text.
+            MATCH? on the rest of the text would take time that grows with the square of its length, because it copies the rest every time.
+            SCAN-POS and SCAN-SEEK read and set the position, so a parser can go back and try something else, and SCAN-LINE tells where the position is, for error messages.
+
+            The address is a handle: it holds the scanner's own copy of the text, which SCAN-REST leaves part of, and only the words that work on scanners can use it.
+            FREE gives back the scanner and its text.
+
+            SCANNER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SCAN?, SCAN-REST, SCAN-POS, SCAN-SEEK, SCAN-END?, SCAN-LINE, MATCH?, FREE
+            """
+        ] =
+            Region((state, address, length) => {
+                var text = ReadText(state, address, length).ToString();
+                var memory = state.Memory;
+
+                memory.TryAllocate(length, out var scanner);
+                memory.Span(address, length).CopyTo(memory.Span(scanner, length));
+                memory.Attach(scanner, new Scanner(text, length));
+                state.Stack.Push(scanner);
+
+                return Result.Ok;
+            }),
+
+        ["SCAN?", """
+            ( addr u s -- flag )
+
+            Leaves true if the pattern in the string matches the text of the scanner s at its position, and moves the position past the match.
+            Otherwise it leaves false, and the position stays where it was.
+
+                S" 12 + 345" SCANNER VALUE SC
+                S" \d+" SC SCAN? . SC SCAN-POS .  \ -1 2
+                S" \d+" SC SCAN? . SC SCAN-POS .  \ 0 2
+
+            The match has to start right at the position, so it never skips ahead to a match further on.
+            Like MATCH?, it remembers the match, and GROUP gives its text and the text of its captures:
+
+                S" \s*([-+*/])\s*" SC SCAN? DROP 1 GROUP TYPE  \ +
+
+            The pattern is a regular expression, written as MATCH? explains.
+            A pattern that can match nothing, such as \s*, always leaves true, and doesn't move the position if there's nothing to match.
+            A match that ends halfway through a character above U+FFFF, as . on its own can, moves past the whole character.
+            ^ only matches at the start of the text, but lookbehinds and \b see the text before the position, so \b works on the first character there.
+
+            It throws exception -268 if the pattern isn't valid, and -269 if s isn't a scanner.
+
+            SCAN? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SCANNER, GROUP, SCAN-REST, SCAN-SEEK, MATCH?
+            """
+        ] =
+            Scanning(3, (state, scanner, _) => {
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                Regex pattern;
+
+                try {
+                    pattern = Scanner.Pattern(ReadText(state, address, length).ToString());
+                }
+                catch (ArgumentException exception) {
+                    return new Error(Errors.InvalidPattern, exception.Message);
+                }
+
+                var match = pattern.Match(scanner.Text, scanner.Index);
+
+                if (match.Success) {
+                    scanner.Advance(match.Length);
+                }
+
+                state.LastMatch = match;
+                state.Stack.Push(Flag(match.Success));
+
+                return Result.Ok;
+            }),
+
+        ["SCAN-REST", """
+            ( s -- addr u )
+
+            Leaves the text of the scanner s from its position to the end.
+
+                S" key: value" SCANNER VALUE SC
+                S" \w+:\s*" SC SCAN? DROP
+                SC SCAN-REST TYPE  \ value
+
+            The string is part of the scanner's own copy of the text, so it lasts until FREE gives back the scanner.
+            It throws exception -269 if s isn't a scanner.
+
+            SCAN-REST isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SCAN?, SCAN-POS, SCANNER
+            """
+        ] =
+            Scanning(1, (state, scanner, handle) => {
+                state.Stack.Push(handle + scanner.Position, scanner.Length - scanner.Position);
+
+                return Result.Ok;
+            }),
+
+        ["SCAN-POS", """
+            ( s -- u )
+
+            Leaves the position of the scanner s: how many characters of its text it has gone past.
+
+                S" let x = 1" SCANNER VALUE SC
+                S" let\s+" SC SCAN? DROP
+                SC SCAN-POS .  \ 4
+
+            A parser that tries one way of reading the text, and then another, keeps the position from before the first, and gives it to SCAN-SEEK to go back.
+            It throws exception -269 if s isn't a scanner.
+
+            SCAN-POS isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SCAN-SEEK, SCAN-LINE, SCAN-REST
+            """
+        ] =
+            Scanning(1, (state, scanner, _) => {
+                state.Stack.Push(scanner.Position);
+
+                return Result.Ok;
+            }),
+
+        ["SCAN-SEEK", """
+            ( u s -- )
+
+            Moves the position of the scanner s to u, counted in characters from the start of its text.
+
+                S" 3.14" SCANNER VALUE SC
+                SC SCAN-POS  S" \d+\." SC SCAN? .  \ -1
+                SC SCAN-SEEK  SC SCAN-REST TYPE  \ 3.14
+
+            0 is the start, and the length of the text is the end, where SCAN-END? leaves true.
+            It throws exception -24 if u is past the end of the text, and -269 if s isn't a scanner.
+
+            SCAN-SEEK isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SCAN-POS, SCAN-END?, SCANNER
+            """
+        ] =
+            Scanning(2, (state, scanner, _) => {
+                var position = state.Stack.Pop();
+
+                if ((ulong)position > (ulong)scanner.Length) {
+                    return Errors.Argument($"Requires a position from 0 to {scanner.Length}.");
+                }
+
+                scanner.Seek(position);
+
+                return Result.Ok;
+            }),
+
+        ["SCAN-END?", """
+            ( s -- flag )
+
+            Leaves true if the scanner s has reached the end of its text, or false if there's more.
+
+                S" 42" SCANNER VALUE SC
+                SC SCAN-END? .  \ 0
+                S" \d+" SC SCAN? DROP
+                SC SCAN-END? .  \ -1
+
+            A parser checks it once it has finished, so that text it didn't understand at the end is an error rather than ignored.
+            It throws exception -269 if s isn't a scanner.
+
+            SCAN-END? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SCAN-REST, SCAN-POS, SCANNER
+            """
+        ] =
+            Scanning(1, (state, scanner, _) => {
+                state.Stack.Push(Flag(scanner.Position == scanner.Length));
+
+                return Result.Ok;
+            }),
+
+        ["SCAN-LINE", """
+            ( s -- line column )
+
+            Leaves the line and the column of the position of the scanner s, both counting from 1, for messages that say where something in the text is wrong.
+
+                S\" a = 1\nb = ?" SCANNER VALUE SC
+                S" [^?]*" SC SCAN? DROP
+                SC SCAN-LINE SWAP . .  \ 2 5
+
+            A line ends at each line feed, so lines that end with a carriage return and a line feed, as on Windows, count the same.
+            Each character counts as one column, a tab included.
+            It counts on from where it counted the last time, so it's quick to use for every token, as long as the position only moves forward.
+            It throws exception -269 if s isn't a scanner.
+
+            SCAN-LINE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SCAN-POS, SCANNER
+            """
+        ] =
+            Scanning(1, (state, scanner, _) => {
+                var (line, column) = scanner.Locate();
+
+                state.Stack.Push(line, column);
+
+                return Result.Ok;
+            }),
     };
+
+    private static Word Classifies(Func<Rune, bool> test) => new(state => {
+        if (state.Stack.Count < 1) {
+            return Errors.Underflow(1);
+        }
+
+        var code = state.Stack.Pop();
+
+        state.Stack.Push(Flag(IsCharacter(code) && test(new Rune((int)code))));
+
+        return Result.Ok;
+    });
+
+    private static Word Scanning(int depth, Func<State, Scanner, long, Result> action) => new(state => {
+        if (state.Stack.Count < depth) {
+            return Errors.Underflow(depth);
+        }
+
+        var handle = state.Stack.Pop();
+
+        return state.Memory.TryGetHandle<Scanner>(handle, out var scanner) ? action(state, scanner, handle) : new Error(Errors.InvalidHandle, "Requires a scanner from SCANNER.");
+    });
 
     private static Result StoreString(State state, bool append) {
         var stateStack = state.Stack;

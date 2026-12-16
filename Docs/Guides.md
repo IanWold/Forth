@@ -8,6 +8,10 @@ Starts at the prompt and ends with a program in a file, introducing Forth along 
 
 Builds a snake game that you steer with the arrow keys, and shows how to draw on the screen, print in color, and read keys as they're pressed.
 
+### [Writing a Parser](Parser.md)
+
+Writes a calculator for expressions such as `2 + 3 * (4 - 1)`, reading them a token at a time with a scanner, and turning a grammar into Forth words that call each other.
+
 ### [Writing a Package](WritePackage.md)
 
 Writes a small package, publishes it on GitHub, and uses it from another program, updating it to a new version along the way.
@@ -20,7 +24,7 @@ Programs that run as commands: arguments, standard input, files and folders, run
 
 ### [Text and Data](Data.md)
 
-Strings, regular expressions, lists and tables, reading and writing JSON and CSV, statistics and charts of data, dates and times, bytes, hashes, checksums and secrets, and big integers.
+Strings, regular expressions, lists and tables, reading and writing JSON and CSV, reading XML, statistics and charts of data, dates and times, bytes, hashes, checksums and secrets, and big integers.
 
 ### [Networking](Networking.md)
 
