@@ -1395,6 +1395,121 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
+        ["PACKAGE", """
+            ( "name" -- tag )
+
+            Starts a package, which is a word list for the words that only the words defined alongside them need, so their names can't clash with anyone else's.
+            New words go in the package's word list until PUBLIC, which sends them to the word list they went in before PACKAGE.
+            END-PACKAGE takes the package's word list out of the search order again, so afterwards only the public words can be found:
+
+                PACKAGE SHAPES
+                : SIDES ( -- n )  4 ;
+                PUBLIC
+                : .SQUARE ( -- )  ." A square has " SIDES . ." sides" ;
+                END-PACKAGE
+                .SQUARE  \ A square has 4 sides
+                [DEFINED] SIDES .  \ 0
+
+            PACKAGE leaves a tag that PRIVATE, PUBLIC and END-PACKAGE use, so leave it on the stack until END-PACKAGE.
+            Using PACKAGE with a package's name again opens the package again, so more words can use its private words.
+            The name on its own replaces the first word list in the search order with the package's, as a name made by VOCABULARY does, so ALSO SHAPES finds SIDES again.
+
+            PACKAGE isn't part of the Forth 2012 standard, so other Forths may not have it. It comes from SwiftForth.
+
+            See also: PRIVATE, PUBLIC, END-PACKAGE, VOCABULARY
+            """
+        ] =
+            Defining((state, name) => {
+                if (!state.TryFind(name, out var word) || word is not PackageWord { List: var list }) {
+                    var made = state.CreateWordList(name);
+
+                    state.Define(name, new PackageWord(made, s => Replace(s, made)) { Source = $"PACKAGE {name}", Effect = Effect.None });
+                    list = made;
+                }
+
+                list.Parent = state.Current;
+                state.SetOrder([list, .. state.Order]);
+                state.Current = list;
+                state.Stack.Push(list.Id);
+            }),
+
+        ["PRIVATE", """
+            ( tag -- tag )
+
+            Makes new words go in a package's own word list again after PUBLIC, so that only the words in the package can find them.
+
+                PACKAGE COUNTERS
+                PUBLIC
+                VARIABLE CLICKS
+                PRIVATE
+                : BUMP ( -- )  1 CLICKS +! ;
+                PUBLIC
+                : CLICK ( -- )  BUMP ;
+                END-PACKAGE
+                CLICK CLICK CLICKS @ .  \ 2
+
+            New words go there after PACKAGE anyway, so PRIVATE is only needed after PUBLIC.
+            It throws exception -24 if the tag isn't one that PACKAGE left.
+
+            PRIVATE isn't part of the Forth 2012 standard, so other Forths may not have it. It comes from SwiftForth.
+
+            See also: PUBLIC, PACKAGE, END-PACKAGE
+            """
+        ] =
+            Packaging(keep: true, (state, list) => state.Current = list),
+
+        ["PUBLIC", """
+            ( tag -- tag )
+
+            Makes new words in a package go in the word list they went in before PACKAGE, so they can still be found after END-PACKAGE.
+
+                PACKAGE GREETINGS
+                : NAME ( -- addr u )  S" Ada" ;
+                PUBLIC
+                : GREET ( -- )  ." Hello, " NAME TYPE ;
+                END-PACKAGE
+                GREET  \ Hello, Ada
+
+            It throws exception -24 if the tag isn't one that PACKAGE left.
+
+            PUBLIC isn't part of the Forth 2012 standard, so other Forths may not have it. It comes from SwiftForth.
+
+            See also: PRIVATE, PACKAGE, END-PACKAGE
+            """
+        ] =
+            Packaging(keep: true, (state, list) => state.Current = Parent(state, list)),
+
+        ["END-PACKAGE", """
+            ( tag -- )
+
+            Ends a package: it takes the package's word list out of the search order, and makes new words go in the word list they went in before PACKAGE.
+
+                PACKAGE TOOLS
+                : HELPER ( -- n )  42 ;
+                END-PACKAGE
+                [DEFINED] HELPER .  \ 0
+                ORDER
+                \ Search order: FORTH
+                \ Compilation: FORTH
+
+            It throws exception -24 if the tag isn't one that PACKAGE left.
+
+            END-PACKAGE isn't part of the Forth 2012 standard, so other Forths may not have it. It comes from SwiftForth.
+
+            See also: PACKAGE, PRIVATE, PUBLIC
+            """
+        ] =
+            Packaging(keep: false, (state, list) => {
+                var order = state.Order.ToList();
+
+                if (order.IndexOf(list) is >= 0 and var at) {
+                    order.RemoveAt(at);
+                }
+
+                state.SetOrder(order);
+                state.Current = Parent(state, list);
+            }),
+
         // Memory allocation
         ["ALLOCATE", """
             ( u -- addr ior )

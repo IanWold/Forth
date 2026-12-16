@@ -450,6 +450,7 @@ public static partial class Words {
                 S" example.fth" INCLUDED  \ 5
 
             If it's used in a file, it looks for the other file in the same folder first, and then in the current folder.
+            If the file isn't in either, it looks for a package, as REQUIRE does.
             It throws exception -38 if it can't find the file.
 
             See also: INCLUDE, REQUIRED, EVALUATE
@@ -470,6 +471,7 @@ public static partial class Words {
             The name ends at the next space, so use INCLUDED for a file with a space in its name.
 
             If it's used in a file, it looks for the other file in the same folder first, and then in the current folder.
+            If the file isn't in either, it looks for a package, as REQUIRE does.
             It throws exception -38 if it can't find the file.
 
             See also: INCLUDED, REQUIRE
@@ -492,6 +494,7 @@ public static partial class Words {
                 S" example.fth" REQUIRED
 
             If several files need the words in another one, they can all use REQUIRED and it will only run once.
+            It looks for packages too, as REQUIRE does.
             It throws exception -38 if it can't find the file.
 
             See also: REQUIRE, INCLUDED
@@ -512,9 +515,16 @@ public static partial class Words {
 
             If several files need the words in another one, they can all use REQUIRE and it will only run once.
             The name ends at the next space, so use REQUIRED for a file with a space in its name.
-            It throws exception -38 if it can't find the file.
 
-            See also: REQUIRED, INCLUDE
+            If it's used in a file, it looks for the other file in the same folder first, and then in the current folder.
+            If the file isn't in either, it looks for a package, which is a folder of Forth that ians-forth --get fetched.
+            A package's name, such as sqlite, loads its main file, sqlite/sqlite.fth, and a path such as sqlite/extras.fth loads another file in it.
+            It looks in the packages folder beside the program's project.fth first, and then in your own packages folder.
+            A package loads with only FORTH in the search order, new words going into FORTH, and BASE in decimal, and all three go back to how they were afterwards.
+
+            It throws exception -38 if it can't find the file, and -277 if a package needs a newer version of Ian's Forth.
+
+            See also: REQUIRED, INCLUDE, DEPENDS, PACKAGE
             """
         ] =
             new(state => {
@@ -524,7 +534,7 @@ public static partial class Words {
     };
 
     private static Result Require(State state, string path) =>
-        Interpreter.Resolve(state, path) is (var resolved, var bundled) && state.Included.Contains(Interpreter.Key(resolved, bundled))
+        Interpreter.Resolve(state, path) is { } found && state.Included.Contains(Interpreter.Key(found.Path, found.Bundled))
             ? Result.Ok
             : Interpreter.Include(state, path);
 

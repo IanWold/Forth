@@ -72,6 +72,8 @@ ians-forth -e "2 3 + ."
 
 `--watch` runs a program again whenever you save it, and `--build` turns it into a command of its own that runs without Ian's Forth installed. The [scripting guide](Docs/Scripting.md) covers these, along with files, folders, and running other commands.
 
+Programs can use packages that other people wrote: `ians-forth --get` fetches the ones a program's `project.fth` names from their git repositories, and `REQUIRE` loads them by name. The [packages guide](Docs/Packages.md) explains how, and how to write your own.
+
 ### Getting Help
 
 To make the interpreter standalone and self-documenting, you can get help for any word with `--help`:
@@ -101,7 +103,7 @@ Ian's Forth implements every word set in the 2012 standard, and `dotnet test` ru
 
 ### Beyond the Standard
 
-Ian's Forth also has words for everyday programming that the standard leaves out, such as for scripts, JSON, the web, serial ports, and colors in the terminal. [Beyond the Standard](Docs/Extensions.md) gives a tour of them, and the [guides](Docs/Guides.md) show them at work.
+Ian's Forth also has words for everyday programming that the standard leaves out, such as for scripts, packages, JSON, the web, serial ports, and colors in the terminal. [Beyond the Standard](Docs/Extensions.md) gives a tour of them, and the [guides](Docs/Guides.md) show them at work.
 
 ## Building from Source
 

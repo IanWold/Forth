@@ -28,6 +28,14 @@ A program can be a command like any other. `NEXT-ARG` reads the arguments that c
 
 The command line has more to offer too. `-e` runs code without a file, `-n` runs it on every line of standard input, `--watch` runs a program again each time you save it, and `--build` makes a program into a command of its own. The [scripting guide](Scripting.md) shows all of these at work.
 
+## Packages
+
+`REQUIRE sqlite` loads a package, which is a folder of Forth that someone else wrote, by its name. It finds the package in a `packages` folder beside the program, or in your own packages folder, and loads it with only `FORTH` in the search order, so the program's own word lists can't change what the package's code means.
+
+A program's project file, `project.fth`, names the packages it uses with `DEPENDS`, and `ians-forth --get` fetches them from their git repositories, picks one version of each, and records what it got in `project.lock`. `MAIN` and `OUTPUT` tell `--build` which program to make, and `IANS-FORTH` names the oldest Ian's Forth that a program or package works with.
+
+SwiftForth's `PACKAGE`, `PRIVATE`, `PUBLIC` and `END-PACKAGE` keep the words that only help a package's other words out of sight. The [packages guide](Packages.md) covers using and writing packages, and the [package tutorial](WritePackage.md) writes one from start to finish.
+
 ## Text and data
 
 `FORMAT` fills in the placeholders in a string, `SPLIT` breaks one into pieces, and `$!` and `$+!` keep a string of any length in a variable:

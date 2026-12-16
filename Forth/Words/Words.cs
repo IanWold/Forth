@@ -44,6 +44,7 @@ public static partial class Words {
         BlockWords(),
         StringWords(),
         SystemWords(),
+        ProjectWords(),
         TaskWords(),
         TextWords(),
         CollectionWords(),
@@ -811,6 +812,25 @@ public static partial class Words {
 
         return state.TryFind(name, out var word) || builtIn && TryGetBuiltIn(name.ToString(), out word, out _) ? use(word) : Errors.Unknown(name);
     }
+
+    private static Word Packaging(bool keep, Action<State, WordList> action) => new(state => {
+        if (state.Stack.Count < 1) {
+            return Errors.Underflow(1);
+        }
+
+        var tag = keep ? state.Stack.Peek() : state.Stack.Pop();
+
+        if (!state.TryGetWordList(tag, out var list) || list.Parent is null) {
+            return Errors.Argument("Requires a tag that PACKAGE left.");
+        }
+
+        action(state, list);
+
+        return Result.Ok;
+    });
+
+    private static WordList Parent(State state, WordList list) =>
+        state.WordLists.Contains(list.Parent!) ? list.Parent! : state.Forth;
 
     private static Result Replace(State state, WordList list) {
         if (state.Order.Count == 0) {

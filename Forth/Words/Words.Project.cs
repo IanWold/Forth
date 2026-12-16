@@ -1,0 +1,142 @@
+namespace Forth;
+
+public static partial class Words {
+    private static WordSet ProjectWords() => new("Project files", "PROJECT") {
+        ["PROJECT", """
+            ( -- )
+
+            Replaces the first word list in the search order with the PROJECT word list, which holds the words that a project file uses.
+
+                ALSO PROJECT ORDER
+                \ Search order: PROJECT FORTH
+                \ Compilation: FORTH
+
+            A project file is a file called project.fth, in the folder that holds a program and its packages folder.
+            It says which packages the program uses and where ians-forth --get finds them, which program ians-forth --build makes, and which version of Ian's Forth the program needs.
+            Ian's Forth reads it with only the PROJECT word list and the comment words, \ and (, in the search order, so it can't run any other code.
+
+            It throws exception -50 if the search order is empty.
+
+            PROJECT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: DEPENDS, MAIN, OUTPUT, IANS-FORTH, REQUIRE
+            """
+        ] =
+            new(state => Replace(state, state.WordLists.First(list => list.Name == "PROJECT"))),
+
+        ["DEPENDS", """
+            ( "name" "url" "tag" -- )
+
+            Says, in a project file, that the program uses a package, and where ians-forth --get finds it: the package's name, the git repository it comes from, and the tag of the version to use.
+
+                DEPENDS sqlite https://github.com/someone/sqlite-forth v1.2.0
+
+            The program loads the package by its name, with REQUIRE sqlite, so a name has only lowercase letters, digits and hyphens.
+            The repository's URL can start with https:// or ssh://, be an ssh address such as git@github.com:someone/sqlite-forth, or be a folder on this computer, relative to project.fth.
+            The tag is a version, such as v1.2.0 or v2.0.0-beta.1.
+
+            When packages need different versions of another package, --get uses the newest version that any of them asks for, and stops if they ask for different major versions.
+            It throws exception -24 if the name or the tag isn't one of those.
+
+            DEPENDS isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: PROJECT, IANS-FORTH, MAIN, REQUIRE
+            """
+        ] =
+            Describing(3, "a name, a URL and a tag", (project, parts) => {
+                var (name, url, tag) = (parts[0], parts[1], parts[2]);
+
+                if (!Project.IsName(name)) {
+                    return $"{name} isn't a package name, which has only lowercase letters, digits and hyphens.";
+                }
+
+                if (Release.Parse(tag, tagged: true) is null) {
+                    return $"{tag} isn't a tag such as v1.2.0.";
+                }
+
+                if (project.Dependencies.Exists(dependency => dependency.Name == name)) {
+                    return $"{name} is already named.";
+                }
+
+                project.Dependencies.Add(new(name, url, tag));
+
+                return null;
+            }),
+
+        ["MAIN", """
+            ( "file" -- )
+
+            Names, in a project file, the file that starts the program, so that ians-forth --build with no other arguments makes a program from it.
+
+                MAIN server.fth
+
+            The file's name is relative to the folder that holds project.fth.
+
+            MAIN isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OUTPUT, PROJECT, DEPENDS
+            """
+        ] =
+            Describing(1, "a file name", (project, parts) => {
+                project.Main = parts[0];
+                return null;
+            }),
+
+        ["OUTPUT", """
+            ( "name" -- )
+
+            Names, in a project file, the program that ians-forth --build makes.
+
+                OUTPUT server
+
+            The name is relative to the folder that holds project.fth.
+            Without OUTPUT, the program is named after MAIN's file, without .fth.
+
+            OUTPUT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: MAIN, PROJECT
+            """
+        ] =
+            Describing(1, "a name", (project, parts) => {
+                project.Output = parts[0];
+                return null;
+            }),
+
+        ["IANS-FORTH", """
+            ( "version" -- )
+
+            Names, in a project file, the oldest version of Ian's Forth that the program or package works with.
+
+                IANS-FORTH 0.9.0
+
+            REQUIRE throws exception -277 when it loads a package that needs a newer version than the one running, and ians-forth --get stops.
+            ians-forth --version prints the version that's running, and one built without a version counts as newer than every release.
+            It throws exception -24 if the version isn't one such as 0.9.0.
+
+            IANS-FORTH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: PROJECT, DEPENDS, REQUIRE
+            """
+        ] =
+            Describing(1, "a version", (project, parts) => {
+                project.Needs = Release.Parse(parts[0], tagged: parts[0].StartsWith('v'));
+                return project.Needs is null ? $"{parts[0]} isn't a version such as 0.9.0." : null;
+            }),
+    };
+
+    private static Word Describing(int count, string needs, Func<Project, string[], string?> describe) => new(state => {
+        var parts = new string[count];
+
+        for (var i = 0; i < count; i++) {
+            var token = state.Tokens.Next();
+
+            if (token.IsEmpty) {
+                return Errors.Argument($"Requires {needs}.");
+            }
+
+            parts[i] = token.ToString();
+        }
+
+        return describe(state.Project ??= new Project(Environment.CurrentDirectory), parts) is string problem ? Errors.Argument(problem) : Result.Ok;
+    });
+}

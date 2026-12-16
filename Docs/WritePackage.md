@@ -1,0 +1,168 @@
+This tutorial writes a package, which is a folder of Forth that other programs load by its name. It writes `roman`, a small package that prints numbers as Roman numerals, publishes it on GitHub, and then uses it from another program. It assumes you've read the [tutorial](Tutorial.md) and have [git](https://git-scm.com) installed. The [packages guide](Packages.md) explains everything here in more detail.
+
+## The package
+
+A package is a folder with the package's name, holding a file with the same name. Make a folder called `roman`, and save this in it as `roman.fth`:
+
+```forth roman/roman.fth
+VOCABULARY ROMAN  ALSO ROMAN DEFINITIONS
+
+PACKAGE ROMAN-HELPERS
+
+CREATE AMOUNTS  1000 , 900 , 500 , 400 , 100 , 90 , 50 , 40 , 10 , 9 , 5 , 4 , 1 ,
+
+: AMOUNT ( i -- n )  CELLS AMOUNTS + @ ;
+: NUMERAL ( i -- addr u )  2* S" M CMD CDC XCL XLX IXV IVI " DROP + 2 -TRAILING ;
+
+PUBLIC
+
+: .ROMAN ( n -- )
+    13 0 DO
+        BEGIN  DUP I AMOUNT >=  WHILE
+            I NUMERAL TYPE  I AMOUNT -
+        REPEAT
+    LOOP
+    DROP ;
+
+END-PACKAGE
+PREVIOUS DEFINITIONS
+```
+
+`.ROMAN` works through the amounts from the biggest down, printing each one's numeral for as long as the number is at least that big, and taking it off each time.
+
+The package keeps its words out of the way of other people's. The first line makes a word list called `ROMAN` and adds new words to it, so a program has to ask for them with `ALSO ROMAN`, and they can't clash with words of the same name in another package. `PACKAGE` goes a step further: `AMOUNTS`, `AMOUNT` and `NUMERAL` are only there to help `.ROMAN`, so they go in a word list of their own. `PUBLIC` sends the words after it back to `ROMAN`, and `END-PACKAGE` takes the helpers' word list away again, so only `.ROMAN` can still use them. The last line puts the search order back the way it was, for when the file is loaded with `INCLUDE`.
+
+Try it out by loading the file directly:
+
+```forth
+INCLUDE roman/roman.fth
+ALSO ROMAN
+1994 .ROMAN  \ MCMXCIV
+[DEFINED] NUMERAL .  \ 0
+PREVIOUS
+```
+
+## The project file
+
+A package can have a project file, called `project.fth`, beside its code. A package's project file says which version of Ian's Forth it needs, and which other packages it uses, if any. Save this as `project.fth` in the `roman` folder:
+
+```forth roman/project.fth
+\ roman prints numbers as Roman numerals
+IANS-FORTH 0.9.0
+```
+
+`IANS-FORTH` names the oldest version of Ian's Forth that the package works with. If someone with an older one loads it, `REQUIRE` stops with a message saying which version they need.
+
+## Publishing it
+
+A version of a package is a tag in its git repository. Tags are versions such as `v1.0.0`: change the last number for a fix, the middle one when you add words, and the first one when you change words in a way that could break the programs that use them. Make the folder a repository, and tag the first version:
+
+```console
+$ cd roman
+$ git init -q
+$ git add .
+$ git commit -q -m "Print numbers as Roman numerals"
+$ git tag v1.0.0
+```
+
+Then make an empty repository on GitHub, called `roman-forth`, and push the package and its tag to it:
+
+```sh
+git branch -M main
+git remote add origin https://github.com/you/roman-forth.git
+git push -u origin main --tags
+```
+
+That's all publishing takes. There's no registry: anyone who knows the repository's URL can use the package.
+
+## Using it from another program
+
+Programs that use packages live in a folder with a project file of their own. Make a folder called `years`, beside `roman`, and save this in it as `project.fth`:
+
+```forth years/project.fth
+MAIN years.fth
+DEPENDS roman ../roman v1.0.0
+```
+
+`MAIN` names the program's main file, which `ians-forth --build` makes into a command. `DEPENDS` takes the package's name, where its repository is, and the version to use. The repository here is the folder you just made, which is a handy way to try a package before you push it. Once it's on GitHub, put the URL there instead, as in `DEPENDS roman https://github.com/you/roman-forth v1.0.0`.
+
+`--get` fetches the packages that the project file names:
+
+```console
+$ cd ../years
+$ ians-forth --get
+Got roman v1.0.0
+```
+
+It puts each package in a folder called `packages`, beside `project.fth`, and writes down the exact version it got in `project.lock`. Commit both of them with the program, so the program still runs if the package's repository changes or goes away.
+
+Now save the program as `years.fth`:
+
+```forth years/years.fth
+REQUIRE roman
+ALSO ROMAN
+
+: .YEAR ( n -- )  DUP . ." is " .ROMAN CR ;
+
+2026 .YEAR
+```
+
+`REQUIRE roman` finds the package in the `packages` folder, and `ALSO ROMAN` makes its words available:
+
+```console
+$ ians-forth years.fth
+2026 is MMXXVI
+```
+
+## A new version
+
+Medieval scholars wrote zero as N, for *nulla*, which `.ROMAN` can't do yet. Change `.ROMAN` in `roman/roman.fth` so the whole file reads like this:
+
+```forth roman/roman.fth
+VOCABULARY ROMAN  ALSO ROMAN DEFINITIONS
+
+PACKAGE ROMAN-HELPERS
+
+CREATE AMOUNTS  1000 , 900 , 500 , 400 , 100 , 90 , 50 , 40 , 10 , 9 , 5 , 4 , 1 ,
+
+: AMOUNT ( i -- n )  CELLS AMOUNTS + @ ;
+: NUMERAL ( i -- addr u )  2* S" M CMD CDC XCL XLX IXV IVI " DROP + 2 -TRAILING ;
+
+PUBLIC
+
+: .ROMAN ( n -- )
+    DUP 0= IF  DROP ." N" EXIT  THEN
+    13 0 DO
+        BEGIN  DUP I AMOUNT >=  WHILE
+            I NUMERAL TYPE  I AMOUNT -
+        REPEAT
+    LOOP
+    DROP ;
+
+END-PACKAGE
+PREVIOUS DEFINITIONS
+```
+
+It's a new feature, so it's version 1.1.0. Commit it and tag it, and push the tag too if the package is on GitHub:
+
+```console
+$ cd ../roman
+$ git commit -q -a -m "Print zero as N"
+$ git tag v1.1.0
+```
+
+Programs keep using the version they asked for until they ask for a new one. `--get` with a package's name, where it comes from and a version changes the program's `DEPENDS` line and gets that version:
+
+```console
+$ cd ../years
+$ ians-forth --get roman ../roman v1.1.0
+Got roman v1.1.0
+$ ians-forth -e "REQUIRE roman  ALSO ROMAN  0 .ROMAN"
+N
+```
+
+You could also change the tag in `project.fth` and run `ians-forth --get` again.
+
+## Where to go next
+
+The [packages guide](Packages.md) has the rest: how `REQUIRE` finds packages, what happens when two packages need different versions of a third, getting packages for scripts that aren't in a project, and building a program that uses packages into a command of its own.

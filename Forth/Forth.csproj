@@ -12,10 +12,12 @@
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <InterceptorsNamespaces>$(InterceptorsNamespaces);Forth</InterceptorsNamespaces>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IansForthRelease>$(Version)</IansForthRelease>
   </PropertyGroup>
 
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="System.GC.LOHThreshold" Value="16777216" />
+    <RuntimeHostConfigurationOption Include="IansForth.Release" Value="$(IansForthRelease)" Condition="'$(IansForthRelease)' != ''" />
   </ItemGroup>
 
   <ItemGroup Condition="!$([MSBuild]::IsOSPlatform('Windows'))">

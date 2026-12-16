@@ -60,6 +60,7 @@ public static class Errors {
     public const long NetworkFailure = -274;
     public const long InvalidRequest = -275;
     public const long SerialFailure = -276;
+    public const long NewerVersion = -277;
 
     private static readonly string[] Standard = [
         "Aborted.",
@@ -165,6 +166,7 @@ public static class Errors {
         "Network failure.",
         "Invalid request.",
         "Serial port failure.",
+        "Requires a newer Ian's Forth.",
     ];
 
     public static Error Thrown(long code) =>
