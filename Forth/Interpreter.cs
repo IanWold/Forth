@@ -543,7 +543,11 @@ public partial class Interpreter {
             }
         }
 
-        return File.Exists(path) ? new(path, false) : Packages.Find(state, path);
+        return bundle?.EmbeddedFile(path) is string embedded
+            ? new(embedded, true)
+            : File.Exists(path)
+                ? new(path, false)
+                : Packages.Find(state, path);
     }
 
     public static string Key(string path, bool bundled) =>

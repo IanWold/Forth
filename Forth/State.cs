@@ -587,6 +587,11 @@ public class State {
         return nextFile++;
     }
 
+    public Stream OpenRead(string path) =>
+        Bundle?.EmbeddedFile(path) is string name
+        ? Bundle.Open(name)
+        : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+
     public bool TryGetFile(long id, [MaybeNullWhen(false)] out Fid file) =>
         files.TryGetValue(id, out file);
 

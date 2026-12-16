@@ -11,8 +11,7 @@ public class TarReader(Stream input) {
     public long Size { get; private set; }
     public bool IsFile { get; private set; }
 
-    public static Stream Open(string path) {
-        var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+    public static Stream Open(Stream file) {
         Span<byte> magic = stackalloc byte[2];
         var gzipped = file.ReadAtLeast(magic, 2, throwOnEndOfStream: false) == 2 && magic[0] == 0x1F && magic[1] == 0x8B;
 

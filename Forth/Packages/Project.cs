@@ -13,6 +13,7 @@ public class Project(string folder) {
     public string? Output { get; set; }
     public Release? Needs { get; set; }
     public List<Dependency> Dependencies { get; } = [];
+    public List<string> Embeds { get; } = [];
 
     public static bool IsName(ReadOnlySpan<char> name) {
         if (name.IsEmpty || name[0] == '-') {

@@ -12,14 +12,14 @@ public static partial class Words {
                 \ Compilation: FORTH
 
             A project file is a file called project.fth, in the folder that holds a program and its packages folder.
-            It says which packages the program uses and where ians-forth --get finds them, which program ians-forth --build makes, and which version of Ian's Forth the program needs.
+            It says which packages the program uses and where ians-forth --get finds them, which program ians-forth --build makes and which files it puts inside, and which version of Ian's Forth the program needs.
             Ian's Forth reads it with only the PROJECT word list and the comment words, \ and (, in the search order, so it can't run any other code.
 
             It throws exception -50 if the search order is empty.
 
             PROJECT isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: DEPENDS, MAIN, OUTPUT, IANS-FORTH, REQUIRE
+            See also: DEPENDS, MAIN, OUTPUT, EMBED, IANS-FORTH, REQUIRE
             """
         ] =
             new(state => Replace(state, state.WordLists.First(list => list.Name == "PROJECT"))),
@@ -74,7 +74,7 @@ public static partial class Words {
 
             MAIN isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: OUTPUT, PROJECT, DEPENDS
+            See also: OUTPUT, EMBED, PROJECT, DEPENDS
             """
         ] =
             Describing(1, "a file name", (project, parts) => {
@@ -99,6 +99,31 @@ public static partial class Words {
         ] =
             Describing(1, "a name", (project, parts) => {
                 project.Output = parts[0];
+                return null;
+            }),
+
+        ["EMBED", """
+            ( "pattern" -- )
+
+            Names, in a project file, data files that ians-forth --build puts inside the program it makes, as well as its .fth files.
+
+                EMBED templates/*.html
+                EMBED words.txt
+
+            The pattern is relative to the folder that holds MAIN's file, and works as GLOB's patterns do, so templates/** would take everything in the templates folder and the folders inside it.
+            A pattern that matches a folder takes all the files in it as well, apart from names that start with a dot.
+            A project file can have as many EMBED lines as it needs, and --embed PATTERN after ians-forth --build adds more.
+            The build stops if a pattern matches no files, or reaches outside MAIN's folder.
+
+            The program reads the files through the paths that PROGRAM-PATH gives, which lead inside the program once it's built, and to the files beside its main file before that.
+
+            EMBED isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: PROGRAM-PATH, MAIN, GLOB, PROJECT
+            """
+        ] =
+            Describing(1, "a pattern", (project, parts) => {
+                project.Embeds.Add(parts[0]);
                 return null;
             }),
 

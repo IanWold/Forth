@@ -1,15 +1,285 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 namespace Forth;
 
-public class Bundle(string main, Dictionary<string, byte[]> files) {
+public class Bundle(string executable, string main, SafeFileHandle handle, Dictionary<string, int> files, long[] offsets, int[] lengths) {
+    private const int Tail = sizeof(long) + 16;
+
+    private HashSet<string>? folders;
+
     private static ReadOnlySpan<byte> Marker => "IANSFORTHBUNDLE1"u8;
+
+    private static StringComparison Comparison =>
+        OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+
+    public string Executable => executable;
 
     public string Main => main;
 
-    public string? Find(string path) {
+    private HashSet<string> Folders {
+        get {
+            if (folders is null) {
+                folders = [];
+
+                foreach (var name in files.Keys) {
+                    for (var end = name.IndexOf('/'); end > 0; end = name.IndexOf('/', end + 1)) {
+                        folders.Add(name[..end]);
+                    }
+                }
+            }
+
+            return folders;
+        }
+    }
+
+    public string? Find(string path) =>
+        Normalize(path) is string name && files.ContainsKey(name) ? name : null;
+
+    public string? EmbeddedFile(string path) =>
+        Inside(path) is string name && files.ContainsKey(name) ? name : null;
+
+    public string? EmbeddedFolder(string path) =>
+        Inside(path) is string name && (name.Length == 0 || Folders.Contains(name)) ? name : null;
+
+    public SortedSet<string> Entries(string folder) {
+        var prefix = folder.Length == 0 ? "" : $"{folder}/";
+        var found = new SortedSet<string>(StringComparer.Ordinal);
+
+        foreach (var path in files.Keys.Concat(Folders)) {
+            if (path.StartsWith(prefix, StringComparison.Ordinal) && path.IndexOf('/', prefix.Length) < 0) {
+                found.Add(path[prefix.Length..]);
+            }
+        }
+
+        return found;
+    }
+
+    public SortedSet<string>? Glob(string pattern) {
+        if (Inside(pattern) is not string inside) {
+            return null;
+        }
+
+        var segments = inside.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var found = new SortedSet<string>(StringComparer.Ordinal);
+
+        foreach (var path in files.Keys.Concat(Folders)) {
+            if (Forth.Glob.Matches(path.Split('/'), 0, segments, 0)) {
+                found.Add($"{executable}/{path}");
+            }
+        }
+
+        return found;
+    }
+
+    public Stream Open(string name) {
+        var index = files[name];
+        var bytes = new byte[lengths[index]];
+
+        Fill(handle, bytes, offsets[index]);
+
+        return new MemoryStream(bytes, writable: false);
+    }
+
+    public static string Folder(string name) =>
+        name.LastIndexOf('/') is > 0 and var end ? name[..end] : "";
+
+    public static Bundle? Read(string? executable) {
+        if (executable is null) {
+            return null;
+        }
+
+        SafeFileHandle handle;
+
+        try {
+            handle = File.OpenHandle(executable, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+            return null;
+        }
+
+        try {
+            var size = RandomAccess.GetLength(handle);
+            Span<byte> tail = stackalloc byte[Tail];
+
+            if (size >= Tail) {
+                Fill(handle, tail, size - Tail);
+
+                var length = BinaryPrimitives.ReadInt64LittleEndian(tail);
+
+                if (tail[sizeof(long)..].SequenceEqual(Marker) && length >= 0 && length <= size - Tail) {
+                    var index = new byte[length];
+                    Fill(handle, index, size - Tail - length);
+
+                    using var reader = new BinaryReader(new MemoryStream(index), Encoding.UTF8);
+                    var name = reader.ReadString();
+                    var count = Math.Max(reader.ReadInt32(), 0);
+                    var names = new string[count];
+                    var lengths = new int[count];
+                    var offset = size - Tail - length;
+
+                    for (var i = 0; i < count; i++) {
+                        names[i] = reader.ReadString();
+                        lengths[i] = reader.ReadInt32();
+                        offset -= lengths[i];
+                    }
+
+                    if (offset >= 0) {
+                        var files = new Dictionary<string, int>(count);
+                        var offsets = new long[count];
+
+                        for (var i = 0; i < count; i++) {
+                            files[names[i]] = i;
+                            offsets[i] = offset;
+                            offset += lengths[i];
+                        }
+
+                        return new(executable, name, handle, files, offsets, lengths);
+                    }
+                }
+            }
+        }
+        catch (IOException) {
+        }
+
+        handle.Dispose();
+        return null;
+    }
+
+    public static string? Write(string executable, string program, string target, string? packages, IEnumerable<string> patterns) {
+        var name = Path.GetFileName(program);
+        var folder = Path.GetDirectoryName(Path.GetFullPath(program))!;
+        var output = Path.GetFullPath(target);
+        Dictionary<string, string> files = [];
+        var embedded = 0;
+
+        Collect(folder, "", code: true);
+
+        if (packages is not null && Directory.Exists(packages) && Path.GetRelativePath(folder, packages).StartsWith("..")) {
+            Collect(packages, $"{Packages.Folder}/", code: true);
+        }
+
+        foreach (var pattern in patterns) {
+            if (Path.IsPathRooted(pattern) || Forth.Glob.Split(pattern).Contains("..")) {
+                return $"Unable to embed {pattern}, because embedded files have to be in {name}'s folder or a folder inside it.";
+            }
+
+            var before = embedded;
+
+            foreach (var match in Forth.Glob.Find(pattern, folder, () => false)) {
+                var path = Path.Combine(folder, match);
+
+                if (Directory.Exists(path)) {
+                    Collect(path, $"{match}/", code: false);
+                }
+                else if (!path.Equals(output, Comparison)) {
+                    files[match] = path;
+                    embedded++;
+                }
+            }
+
+            if (embedded == before) {
+                return $"No files match {pattern}.";
+            }
+        }
+
+        files[name] = Path.GetFullPath(program);
+
+        File.Delete(target);
+
+        using (var stream = File.Create(target)) {
+            using (var input = File.OpenRead(executable)) {
+                input.CopyTo(stream);
+            }
+
+            var lengths = new int[files.Count];
+            var at = 0;
+
+            foreach (var (path, source) in files) {
+                var start = stream.Position;
+
+                using (var input = File.OpenRead(source)) {
+                    input.CopyTo(stream);
+                }
+
+                if (stream.Position - start > Array.MaxLength) {
+                    throw new IOException($"{path} is too big to embed.");
+                }
+
+                lengths[at++] = (int)(stream.Position - start);
+            }
+
+            var index = stream.Position;
+            using var writer = new BinaryWriter(stream, Encoding.UTF8);
+
+            writer.Write(name);
+            writer.Write(files.Count);
+            at = 0;
+
+            foreach (var path in files.Keys) {
+                writer.Write(path);
+                writer.Write(lengths[at++]);
+            }
+
+            writer.Flush();
+            writer.Write(stream.Position - index);
+            writer.Write(Marker);
+        }
+
+        if (!OperatingSystem.IsWindows()) {
+            File.SetUnixFileMode(target, File.GetUnixFileMode(executable));
+        }
+
+        if (OperatingSystem.IsMacOS()) {
+            using var codesign = Process.Start("codesign", ["--sign", "-", "--force", target]);
+            codesign?.WaitForExit();
+        }
+
+        return null;
+
+        void Collect(string folder, string prefix, bool code) {
+            foreach (var entry in new DirectoryInfo(folder).EnumerateFileSystemInfos()) {
+                if (entry.Name.StartsWith('.')) {
+                    continue;
+                }
+
+                if (entry is DirectoryInfo { LinkTarget: null }) {
+                    Collect(entry.FullName, $"{prefix}{entry.Name}/", code);
+                }
+                else if (entry is FileInfo && (!code || entry.Extension.Equals(".fth", StringComparison.OrdinalIgnoreCase)) && !entry.FullName.Equals(output, Comparison)) {
+                    files[$"{prefix}{entry.Name}"] = entry.FullName;
+
+                    if (!code) {
+                        embedded++;
+                    }
+                }
+            }
+        }
+    }
+
+    private string? Inside(string path) {
+        if (path.Length == 0 || path.Contains('\0')) {
+            return null;
+        }
+
+        var full = Path.GetFullPath(path);
+
+        if (!full.StartsWith(executable, Comparison)) {
+            return null;
+        }
+
+        if (full.Length == executable.Length) {
+            return "";
+        }
+
+        return full[executable.Length] == Path.DirectorySeparatorChar || full[executable.Length] == Path.AltDirectorySeparatorChar
+            ? Normalize(full[(executable.Length + 1)..])
+            : null;
+    }
+
+    private static string? Normalize(string path) {
         List<string> parts = [];
 
         foreach (var part in path.Split(OperatingSystem.IsWindows() ? ['/', '\\'] : ['/'])) {
@@ -29,114 +299,19 @@ public class Bundle(string main, Dictionary<string, byte[]> files) {
             }
         }
 
-        var name = string.Join('/', parts);
-        return files.ContainsKey(name) ? name : null;
+        return string.Join('/', parts);
     }
 
-    public Stream Open(string name) =>
-        new MemoryStream(files[name], writable: false);
+    private static void Fill(SafeFileHandle handle, Span<byte> buffer, long offset) {
+        while (buffer.Length > 0) {
+            var read = RandomAccess.Read(handle, buffer, offset);
 
-    public static string Folder(string name) =>
-        name.LastIndexOf('/') is > 0 and var end ? name[..end] : "";
-
-    public static Bundle? Read(string? executable) {
-        if (executable is null) {
-            return null;
-        }
-
-        try {
-            using var stream = File.OpenRead(executable);
-            Span<byte> tail = stackalloc byte[sizeof(long) + Marker.Length];
-
-            if (stream.Length < tail.Length) {
-                return null;
+            if (read == 0) {
+                throw new EndOfStreamException();
             }
 
-            stream.Seek(-tail.Length, SeekOrigin.End);
-            stream.ReadExactly(tail);
-
-            var length = BinaryPrimitives.ReadInt64LittleEndian(tail);
-            if (!tail[sizeof(long)..].SequenceEqual(Marker) || length < 0 || length > stream.Length - tail.Length) {
-                return null;
-            }
-
-            stream.Seek(-tail.Length - length, SeekOrigin.End);
-
-            using var reader = new BinaryReader(stream, Encoding.UTF8);
-            var name = reader.ReadString();
-            Dictionary<string, byte[]> files = [];
-
-            for (var count = reader.ReadInt32(); count > 0; count--) {
-                files[reader.ReadString()] = reader.ReadBytes(reader.ReadInt32());
-            }
-
-            return new(name, files);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
-            return null;
-        }
-    }
-
-    public static void Write(string executable, string program, string target, string? packages = null) {
-        var name = Path.GetFileName(program);
-        var folder = Path.GetDirectoryName(Path.GetFullPath(program))!;
-        Dictionary<string, byte[]> files = [];
-
-        Collect(folder, "");
-
-        if (packages is not null && Directory.Exists(packages) && Path.GetRelativePath(folder, packages).StartsWith("..")) {
-            Collect(packages, $"{Packages.Folder}/");
-        }
-
-        files[name] = File.ReadAllBytes(program);
-
-        File.Delete(target);
-
-        using (var output = File.Create(target)) {
-            using (var input = File.OpenRead(executable)) {
-                input.CopyTo(output);
-            }
-
-            var start = output.Position;
-
-            using var writer = new BinaryWriter(output, Encoding.UTF8);
-            
-            writer.Write(name);
-            writer.Write(files.Count);
-
-            foreach (var (path, bytes) in files) {
-                writer.Write(path);
-                writer.Write(bytes.Length);
-                writer.Write(bytes);
-            }
-
-            writer.Flush();
-            writer.Write(output.Position - start);
-            writer.Write(Marker);
-        }
-
-        if (!OperatingSystem.IsWindows()) {
-            File.SetUnixFileMode(target, File.GetUnixFileMode(executable));
-        }
-
-        if (OperatingSystem.IsMacOS()) {
-            using var codesign = Process.Start("codesign", ["--sign", "-", "--force", target]);
-            codesign?.WaitForExit();
-        }
-
-        void Collect(string folder, string prefix) {
-            foreach (var entry in new DirectoryInfo(folder).EnumerateFileSystemInfos()) {
-                if (entry.Name.StartsWith('.')) {
-                    continue;
-                }
-
-                if (entry is DirectoryInfo { LinkTarget: null }) {
-                    Collect(entry.FullName, $"{prefix}{entry.Name}/");
-                }
-                else if (entry is FileInfo && entry.Extension.Equals(".fth", StringComparison.OrdinalIgnoreCase)) {
-                    files[$"{prefix}{entry.Name}"] = File.ReadAllBytes(entry.FullName);
-                }
-            }
+            buffer = buffer[read..];
+            offset += read;
         }
     }
 }
