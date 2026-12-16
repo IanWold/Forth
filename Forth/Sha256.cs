@@ -3,9 +3,7 @@ using System.Numerics;
 
 namespace Forth;
 
-public class Sha256 {
-    public const int BlockSize = 64;
-
+public class Sha256() : Digest(64, 32) {
     private static readonly uint[] Rounds = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
         0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -18,72 +16,19 @@ public class Sha256 {
     ];
 
     private readonly uint[] hash = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
-    private readonly byte[] block = new byte[BlockSize];
     private readonly uint[] schedule = new uint[64];
-    private int filled;
-    private long length;
 
-    public static byte[] Hash(ReadOnlySpan<byte> data) {
-        var sha = new Sha256();
-        
-        sha.Append(data);
-
-        return sha.Finish();
-    }
-
-    public void Append(ReadOnlySpan<byte> data) {
-        length += data.Length;
-
-        while (!data.IsEmpty) {
-            var count = Math.Min(BlockSize - filled, data.Length);
-
-            data[..count].CopyTo(block.AsSpan(filled));
-
-            filled += count;
-            data = data[count..];
-
-            if (filled == BlockSize) {
-                Compress();
-                filled = 0;
-            }
-        }
-    }
-
-    public byte[] Finish() {
-        var bits = (ulong)length * 8;
-        block[filled++] = 0x80;
-
-        if (filled > BlockSize - 8) {
-            block.AsSpan(filled).Clear();
-            Compress();
-
-            filled = 0;
-        }
-
-        block.AsSpan(filled, BlockSize - 8 - filled).Clear();
-        BinaryPrimitives.WriteUInt64BigEndian(block.AsSpan(BlockSize - 8), bits);
-        Compress();
-
-        var digest = new byte[32];
-
-        for (var i = 0; i < hash.Length; i++) {
-            BinaryPrimitives.WriteUInt32BigEndian(digest.AsSpan(i * 4), hash[i]);
-        }
-
-        return digest;
-    }
-
-    private void Compress() {
+    protected override void Compress(ReadOnlySpan<byte> data) {
         var w = schedule;
 
         for (var i = 0; i < 16; i++) {
-            w[i] = BinaryPrimitives.ReadUInt32BigEndian(block.AsSpan(i * 4));
+            w[i] = BinaryPrimitives.ReadUInt32BigEndian(data[(i * 4)..]);
         }
 
         for (var i = 16; i < 64; i++) {
             var s0 = BitOperations.RotateRight(w[i - 15], 7) ^ BitOperations.RotateRight(w[i - 15], 18) ^ (w[i - 15] >> 3);
             var s1 = BitOperations.RotateRight(w[i - 2], 17) ^ BitOperations.RotateRight(w[i - 2], 19) ^ (w[i - 2] >> 10);
-            
+
             w[i] = w[i - 16] + s0 + w[i - 7] + s1;
         }
 
@@ -92,7 +37,7 @@ public class Sha256 {
         for (var i = 0; i < 64; i++) {
             var t1 = h + (BitOperations.RotateRight(e, 6) ^ BitOperations.RotateRight(e, 11) ^ BitOperations.RotateRight(e, 25)) + ((e & f) ^ (~e & g)) + Rounds[i] + w[i];
             var t2 = (BitOperations.RotateRight(a, 2) ^ BitOperations.RotateRight(a, 13) ^ BitOperations.RotateRight(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
-            
+
             (h, g, f, e, d, c, b, a) = (g, f, e, d + t1, c, b, a, t1 + t2);
         }
 
@@ -105,4 +50,13 @@ public class Sha256 {
         hash[6] += g;
         hash[7] += h;
     }
+
+    protected override void Write(Span<byte> digest) {
+        for (var i = 0; i < hash.Length; i++) {
+            BinaryPrimitives.WriteUInt32BigEndian(digest[(i * 4)..], hash[i]);
+        }
+    }
+
+    protected override void CopyState(Digest other) =>
+        ((Sha256)other).hash.CopyTo(hash, 0);
 }

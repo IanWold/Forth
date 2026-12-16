@@ -382,10 +382,10 @@ public static partial class Packages {
             .Order(StringComparer.Ordinal);
 
         foreach (var file in files) {
-            lines.Append(Convert.ToHexStringLower(Sha256.Hash(File.ReadAllBytes(Path.Combine(folder, file))))).Append("  ").Append(file).Append('\n');
+            lines.Append(Convert.ToHexStringLower(new Sha256().Hash(File.ReadAllBytes(Path.Combine(folder, file))))).Append("  ").Append(file).Append('\n');
         }
 
-        return Convert.ToHexStringLower(Sha256.Hash(Encoding.UTF8.GetBytes(lines.ToString())));
+        return Convert.ToHexStringLower(new Sha256().Hash(Encoding.UTF8.GetBytes(lines.ToString())));
     }
 
     private static Dictionary<string, Locked> ReadLock(string path) {
