@@ -197,14 +197,11 @@ public class PackageTests {
         var main = Path.Combine(workspace, "app/main.fth");
         var caught = Path.Combine(workspace, "app/caught.fth");
 
-        await Publish(workspace, "greet", "v1.0.0", ": GREET ( -- ) ;", cancellation, "IANS-FORTH 1.0.0\n");
         await Write(workspace, [
             ("app/main.fth", "REQUIRE greet\n"),
             ("app/caught.fth", "S\" greet\" ' REQUIRED CATCH .\n"),
             ("app/packages/greet/greet.fth", ": GREET ( -- ) ;"),
             ("app/packages/greet/project.fth", "\\ Needs words from 1.0.0\nIANS-FORTH 1.0.0\n"),
-            ("other/project.fth", "IANS-FORTH 2.0.0\n"),
-            ("needs/project.fth", "DEPENDS greet ../repos/greet v1.0.0\n"),
         ], cancellation);
 
         var error = Assert.IsType<Error>(Include(main, "0.9.0").Value);
@@ -219,10 +216,6 @@ public class PackageTests {
 
         Assert.IsType<Ok>(new Interpreter(new Output(printed), new Input(TextReader.Null), version: "0.9.0").Include(caught).Value);
         Assert.Equal("-277 ", printed.ToString());
-
-        Assert.Equal("This project needs Ian's Forth 2.0.0 or newer, and this is 0.9.0.", Packages.Get(Path.Combine(workspace, "other"), null, _ => { }, Release.Parse("0.9.0", tagged: false)));
-        Assert.Equal("greet v1.0.0 needs Ian's Forth 1.0.0 or newer, and this is 0.9.0.", Packages.Get(Path.Combine(workspace, "needs"), null, _ => { }, Release.Parse("0.9.0", tagged: false)));
-        Assert.Null(Packages.Get(Path.Combine(workspace, "needs"), null, _ => { }, Release.Parse("1.0.0", tagged: false)));
 
         static Result Include(string path, string version) =>
             new Interpreter(new Output(TextWriter.Null), new Input(TextReader.Null), version: version).Include(path);

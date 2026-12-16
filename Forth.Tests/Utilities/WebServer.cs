@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Text;
 
@@ -58,6 +59,16 @@ public static class WebServer {
                 case ["bytes"]:
                     type = "application/octet-stream";
                     body = [.. Enumerable.Range(0, 256).Select(value => (byte)value)];
+                    break;
+                case ["numbers.gz"]:
+                    type = "application/gzip";
+                    var packed = new MemoryStream();
+
+                    using (var gzip = new GZipStream(packed, CompressionLevel.Optimal)) {
+                        gzip.Write(Encoding.UTF8.GetBytes(string.Concat(Enumerable.Range(1, 1000).Select(number => $"{number}\n"))));
+                    }
+
+                    body = packed.ToArray();
                     break;
                 case ["slow"]:
                     await Task.Delay(2000);

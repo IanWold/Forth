@@ -1,44 +1,57 @@
 namespace Forth.Tests;
 
 public class LineEditorTests {
-    private static readonly string[] Names = ["2DROP", "2DUP", "DROP", "DUP", "DUPLICATE"];
+    private static Interpreter Start(Screen screen, string code = "") {
+        var interpreter = new Interpreter(new Output(screen.Writer), new Input(TextReader.Null), terminal: screen);
 
-    private static Completion Complete(string line, int cursor) {
-        var start = cursor;
-        while (start > 0 && line[start - 1] > ' ') {
-            start--;
-        }
+        Assert.IsType<Ok>(interpreter.Interpret(code).Value);
 
-        var prefix = line[start..cursor];
-        return new(start, [.. Names.Where(name => prefix.Length > 0 && name.StartsWith(prefix)).Select(name => new Candidate(name, $"( {name} )"))]);
+        return interpreter;
     }
 
-    private static string? Read(Screen screen) =>
-        new LineEditor(screen, Complete).ReadLine(out _);
+    private static string? Read(Screen screen, string code = "") =>
+        Start(screen, code).ReadLine();
 
-    private static Annotation Hinted(string line, int cursor) =>
-        new(line.Length > 2 ? [new Mark(0, 1, Role.Number), new Mark(2, line.Length, Role.Unknown)] : [], line.Length > 0 ? $"about {line}" : "");
+    private static Screen Pause(Screen screen, string code = "") {
+        Assert.Throws<InvalidOperationException>(() => Read(screen, code));
 
-    private static Screen Pause(Screen screen, Func<string, int, Annotation>? annotate = null) {
-        Assert.Throws<InvalidOperationException>(() => new LineEditor(screen, Complete, annotate: annotate).ReadLine(out _));
         return screen;
     }
+
+    private static string Paint(string text, Role role) =>
+        Theme.Paint(text, role);
 
     [Fact]
     public void ReadsALine() {
         var screen = new Screen().Type("1 2 +\r");
 
         Assert.Equal("1 2 +", Read(screen));
-        Assert.Equal(["1 2 +"], screen.Lines);
-        Assert.Equal((5, 0), (screen.Column, screen.Row));
+        Assert.Equal(["||> 1 2 +", ""], screen.Lines);
     }
+
+    [Fact]
+    public void ShowsThePromptBeforeTheLine() {
+        var screen = Pause(new Screen());
+
+        Assert.Equal(["||>"], screen.Lines);
+        Assert.Equal((4, 0), (screen.Column, screen.Row));
+
+        screen = Pause(new Screen().Type("1 2").Press(ConsoleKey.LeftArrow));
+
+        Assert.Equal(["||> 1 2"], screen.Lines);
+        Assert.Equal((6, 0), (screen.Column, screen.Row));
+    }
+
+    [Fact]
+    public void ColorsThePrompt() =>
+        Assert.Contains(Paint("||> ", Role.Prompt), Pause(new Screen()).Printed);
 
     [Fact]
     public void InsertsWhereTheCursorIs() {
         var screen = new Screen().Type("3 4 5").Press(ConsoleKey.LeftArrow).Press(ConsoleKey.LeftArrow).Press(ConsoleKey.LeftArrow).Type("9\r");
 
         Assert.Equal("3 94 5", Read(screen));
-        Assert.Equal(["3 94 5"], screen.Lines);
+        Assert.Equal(["||> 3 94 5", ""], screen.Lines);
     }
 
     [Fact]
@@ -60,7 +73,7 @@ public class LineEditorTests {
         var screen = new Screen().Type("abcd").Press(ConsoleKey.LeftArrow).Press(ConsoleKey.LeftArrow).Type("\b").Press(ConsoleKey.Delete).Type("\r");
 
         Assert.Equal("ad", Read(screen));
-        Assert.Equal(["ad"], screen.Lines);
+        Assert.Equal(["||> ad", ""], screen.Lines);
     }
 
     [Fact]
@@ -74,42 +87,49 @@ public class LineEditorTests {
     [Fact]
     public void DeletesWholeCharacters() {
         Assert.Equal("a", Read(new Screen().Type("a😀\b\r")));
-        Assert.Equal("a", Read(new Screen().Type("ae\u0301").Press(ConsoleKey.LeftArrow).Type("\u000b\r")));
+        Assert.Equal("a", Read(new Screen().Type("aé").Press(ConsoleKey.LeftArrow).Type("\u000b\r")));
+    }
+
+    [Fact]
+    public void MeasuresWideCharacters() {
+        Assert.Equal(8, Pause(new Screen().Type("ab漢")).Column);
+        Assert.Equal(7, Pause(new Screen().Type("a😀")).Column);
+        Assert.Equal(6, Pause(new Screen().Type("aé")).Column);
     }
 
     [Fact]
     public void RemembersEarlierLines() {
         var screen = new Screen();
-        var editor = new LineEditor(screen, Complete);
+        var interpreter = Start(screen);
 
         screen.Type("first\r");
-        editor.ReadLine(out _);
+        interpreter.ReadLine();
 
         screen.Type("second\r");
-        editor.ReadLine(out _);
+        interpreter.ReadLine();
 
         screen.Press(ConsoleKey.UpArrow).Press(ConsoleKey.UpArrow).Press(ConsoleKey.UpArrow).Type("\r");
-        Assert.Equal("first", editor.ReadLine(out _));
+        Assert.Equal("first", interpreter.ReadLine());
 
         screen.Type("draft").Press(ConsoleKey.UpArrow).Press(ConsoleKey.UpArrow).Press(ConsoleKey.DownArrow).Press(ConsoleKey.DownArrow).Type("\r");
-        Assert.Equal("draft", editor.ReadLine(out _));
+        Assert.Equal("draft", interpreter.ReadLine());
 
         screen.Press(ConsoleKey.UpArrow).Type("!\r");
-        Assert.Equal("draft!", editor.ReadLine(out _));
+        Assert.Equal("draft!", interpreter.ReadLine());
     }
 
     [Fact]
     public void SkipsRepeatsAndBlankLinesInHistory() {
         var screen = new Screen();
-        var editor = new LineEditor(screen, Complete);
+        var interpreter = Start(screen);
 
         foreach (var line in new[] { "one", "two", "two", "  " }) {
             screen.Type($"{line}\r");
-            editor.ReadLine(out _);
+            interpreter.ReadLine();
         }
 
         screen.Press(ConsoleKey.UpArrow).Press(ConsoleKey.UpArrow).Type("\r");
-        Assert.Equal("one", editor.ReadLine(out _));
+        Assert.Equal("one", interpreter.ReadLine());
     }
 
     [Fact]
@@ -119,23 +139,63 @@ public class LineEditorTests {
     }
 
     [Fact]
-    public void CompletesAsFarAsTheMatchesAgree() {
-        Assert.Equal("DUP", Read(new Screen().Type("DU\t\r")));
+    public void CompletesAsFarAsTheMatchesAgree() =>
+        Assert.Equal("CURSOR-", Read(new Screen().Type("CURS\t\r")));
+
+    [Fact]
+    public void CompletesInTheCaseTyped() {
+        Assert.Equal("swap ", Read(new Screen().Type("sw\t\r")));
+        Assert.Equal("SWAP ", Read(new Screen().Type("Sw\t\r")));
+    }
+
+    [Fact]
+    public void CompletesNewWordsAndLocals() {
+        Assert.Equal("SQUARE ", Read(new Screen().Type("SQUA\t\r"), ": SQUARE ( n -- n*n ) DUP * ;"));
+        Assert.Equal("width ", Read(new Screen().Type("wid\t\r"), ": AREA {: width height :}"));
+    }
+
+    [Fact]
+    public void CompletesWordsOnlyFromTheSearchOrder() {
+        Assert.Equal("S>JS", Read(new Screen().Type("S>JS\t\r")));
+        Assert.Equal("S>JSON ", Read(new Screen().Type("S>JS\t\r"), "ALSO JSON"));
+    }
+
+    [Fact]
+    public void CompletesNothingWithoutAPrefix() =>
+        Assert.Equal("1  2", Read(new Screen().Type("1 \t 2\r")));
+
+    [Fact]
+    public void CompletesFileNamesAfterInclude() {
+        var previous = Environment.CurrentDirectory;
+
+        Environment.CurrentDirectory = Suite.CreateWorkspace(nameof(CompletesFileNamesAfterInclude));
+        Directory.CreateDirectory("games");
+        File.WriteAllText("greet.fth", "");
+        File.WriteAllText(".hidden.fth", "");
+        File.WriteAllText("with space.fth", "");
+
+        try {
+            Assert.Equal(["||> INCLUDE g", "      games/", "      greet.fth"], Pause(new Screen(60).Type("INCLUDE g\t")).Lines);
+            Assert.Equal("require g", Read(new Screen().Type("require \t\r")));
+            Assert.Equal("INCLUDE .hidden.fth ", Read(new Screen().Type("INCLUDE .\t\r")));
+            Assert.Equal("INCLUDE missing/", Read(new Screen().Type("INCLUDE missing/\t\r")));
+        }
+        finally {
+            Environment.CurrentDirectory = previous;
+        }
     }
 
     [Fact]
     public void ShowsTheMatchesInAMenu() {
-        var screen = Pause(new Screen().Type("1 2D\t"));
+        var screen = Pause(new Screen(60).Type("1 2D\t"));
 
-        Assert.Equal(["1 2D", "  2DROP  ( 2DROP )", "  2DUP   ( 2DUP )"], screen.Lines);
-        Assert.Equal((4, 0), (screen.Column, screen.Row));
+        Assert.Equal(["||> 1 2D", "      2DROP  ( x1 x2 -- )", "      2DUP   ( x1 x2 -- x1 x2 x1 x2 )"], screen.Lines);
+        Assert.Equal((8, 0), (screen.Column, screen.Row));
     }
 
     [Fact]
     public void TabMovesThroughTheMenu() {
-        var screen = Pause(new Screen().Type("1 2D\t\t"));
-
-        Assert.Equal(["1 2DROP", "› 2DROP  ( 2DROP )", "  2DUP   ( 2DUP )"], screen.Lines);
+        Assert.Equal(["||> 1 2DROP", "    › 2DROP  ( x1 x2 -- )", "      2DUP   ( x1 x2 -- x1 x2 x1 x2 )"], Pause(new Screen(60).Type("1 2D\t\t")).Lines);
         Assert.Equal("1 2DROP", Read(new Screen().Type("1 2D\t\t\t\t\r\r"))!.TrimEnd());
         Assert.Equal("1 2DUP", Read(new Screen().Type("1 2D\t\t\t\r\r"))!.TrimEnd());
     }
@@ -147,19 +207,15 @@ public class LineEditorTests {
     }
 
     [Fact]
-    public void EnterTakesTheChoiceWithoutRunningTheLine() {
-        var screen = new Screen().Type("1 2D\t\t\r");
-
-        Pause(screen);
-        Assert.Equal(["1 2DROP"], screen.Lines);
-    }
+    public void EnterTakesTheChoiceWithoutRunningTheLine() =>
+        Assert.Equal(["||> 1 2DROP", "    2DROP ( x1 x2 -- )  Removes the top two items from t..."], Pause(new Screen(60).Type("1 2D\t\t\r")).Lines);
 
     [Fact]
     public void EnterWithoutAChoiceRunsTheLine() {
-        var screen = new Screen().Type("1 2D\t\r");
+        var screen = new Screen(60).Type("1 2D\t\r");
 
         Assert.Equal("1 2D", Read(screen));
-        Assert.Equal(["1 2D"], screen.Lines);
+        Assert.Equal(["||> 1 2D", ""], screen.Lines);
     }
 
     [Fact]
@@ -168,12 +224,11 @@ public class LineEditorTests {
 
     [Fact]
     public void TypingNarrowsTheMenu() {
-        var screen = Pause(new Screen().Type("DU\t\tL"));
-
-        Assert.Equal(["DUPL", "  DUPLICATE  ( DUPLICATE )"], screen.Lines);
-        Assert.Equal("DUPLICATE ", Read(new Screen().Type("DU\t\tL\t\r")));
-        Assert.Equal(["D", "  DROP       ( DROP )", "  DUP        ( DUP )", "  DUPLICATE  ( DUPLICATE )"], Pause(new Screen().Type("DU\t\t\b\b")).Lines);
-        Assert.Equal([""], Pause(new Screen().Type("DU\t\t\b\b\b")).Lines);
+        Assert.Equal(["||> DU", "      DU<         ( ud1 ud2 -- flag )", "      DUMP        ( addr u -- )", "      DUP         ( x -- x x )", "      DURATION>S  ( n -- addr u )"], Pause(new Screen(60).Type("DU\t")).Lines);
+        Assert.Equal(["||> DUM", "      DUMP  ( addr u -- )"], Pause(new Screen(60).Type("DU\tM")).Lines);
+        Assert.Equal("DUMP ", Read(new Screen().Type("DU\tM\t\r")));
+        Assert.Equal(["||> DU", "      DU<         ( ud1 ud2 -- flag )", "      DUMP        ( addr u -- )", "      DUP         ( x -- x x )", "      DURATION>S  ( n -- addr u )"], Pause(new Screen(60).Type("DU\tM\b")).Lines);
+        Assert.Equal(["||>"], Pause(new Screen(60).Type("DU\tM\b\b\b")).Lines);
     }
 
     [Fact]
@@ -182,110 +237,119 @@ public class LineEditorTests {
 
     [Fact]
     public void ScrollsALongMenu() {
-        var candidates = Enumerable.Range(1, 10).Select(number => new Candidate($"W{number}")).ToList();
-        var screen = new Screen(40, 8).Type("W\t");
-        var editor = new LineEditor(screen, (line, cursor) => new(0, candidates));
+        const string Items = ": ITEM1 ; : ITEM2 ; : ITEM3 ; : ITEM4 ; : ITEM5 ; : ITEM6 ; : ITEM7 ; : ITEM8 ; : ITEM9 ; : ITEM10 ;";
 
-        Assert.Throws<InvalidOperationException>(() => editor.ReadLine(out _));
-        Assert.Equal(["W", "  W1", "  W2", "  W3", "  W4", "  W5", "  W6", "  1-6 of 10"], screen.Lines);
-    }
-
-    [Fact]
-    public void KeepsTheChoiceInView() {
-        var candidates = Enumerable.Range(1, 10).Select(number => new Candidate($"W{number}")).ToList();
-        var screen = new Screen(40, 8).Type("W\t\t\t\t\t\t\t\t");
-
-        Assert.Throws<InvalidOperationException>(() => new LineEditor(screen, (line, cursor) => new(0, candidates)).ReadLine(out _));
-        Assert.Equal(["W7", "  W2", "  W3", "  W4", "  W5", "  W6", "› W7", "  2-7 of 10"], screen.Lines);
+        Assert.Equal(["||> ITEM", "      ITEM1", "      ITEM10", "      ITEM2", "      ITEM3", "      ITEM4", "      ITEM5", "      1-6 of 10"], Pause(new Screen(40, 8).Type("ITEM\t"), Items).Lines);
+        Assert.Equal(["||> ITEM6", "      ITEM10", "      ITEM2", "      ITEM3", "      ITEM4", "      ITEM5", "    › ITEM6", "      2-7 of 10"], Pause(new Screen(40, 8).Type("ITEM\t\t\t\t\t\t\t\t"), Items).Lines);
     }
 
     [Fact]
     public void ShowsAHintBelowTheLine() {
-        var screen = Pause(new Screen().Type("1 DUP"), Hinted);
+        var screen = Pause(new Screen(80).Type("1 2 SWAP"));
 
-        Assert.Equal(["1 DUP", "about 1 DUP"], screen.Lines);
-        Assert.Equal((5, 0), (screen.Column, screen.Row));
+        Assert.Equal(["||> 1 2 SWAP", "    SWAP ( x1 x2 -- x2 x1 )  Swaps the top two items on the stack."], screen.Lines);
+        Assert.Equal((12, 0), (screen.Column, screen.Row));
+    }
+
+    [Fact]
+    public void HintsAtTheWordByTheCursor() {
+        Assert.Equal(["||> 1 2 SWAP  3", "    SWAP ( x1 x2 -- x2 x1 )  Swaps the top two items on the stack."], Pause(new Screen(80).Type("1 2 SWAP  3").Press(ConsoleKey.LeftArrow).Press(ConsoleKey.LeftArrow)).Lines);
+        Assert.Equal(["||> DUP SWAP", "    DUP ( x -- x x )  Copies the top item on the stack."], Pause(new Screen(80).Type("DUP SWAP").Press(ConsoleKey.Home)).Lines);
+        Assert.Equal(["||> 5 SQUARE", "    SQUARE ( n -- n*n )"], Pause(new Screen(80).Type("5 SQUARE"), ": SQUARE ( n -- n*n )  DUP * ;").Lines);
+    }
+
+    [Fact]
+    public void HintsAtNothingElse() {
+        Assert.Equal(["||> 1 2"], Pause(new Screen(80).Type("1 2")).Lines);
+        Assert.Equal(["||> ( a comment )"], Pause(new Screen(80).Type("( a comment )").Press(ConsoleKey.LeftArrow)).Lines);
+        Assert.Equal(["||> BARE"], Pause(new Screen(80).Type("BARE"), ": BARE 1 ;").Lines);
+        Assert.Equal(["||> FROB"], Pause(new Screen(80).Type("FROB")).Lines);
+    }
+
+    [Fact]
+    public void HintsAtWhatIsOpen() {
+        Assert.Equal(["...", "    Inside : SQUARE IF"], Pause(new Screen(80), ": SQUARE 1 IF").Lines);
+        Assert.Equal(["... 2", "    Inside : SQUARE IF"], Pause(new Screen(80).Type("2"), ": SQUARE 1 IF").Lines);
+        Assert.Equal(["... DUP", "    DUP ( x -- x x )  Copies the top item on the stack."], Pause(new Screen(80).Type("DUP"), ": SQUARE 1 IF").Lines);
     }
 
     [Fact]
     public void ErasesTheHintWhenTheLineIsDone() {
-        var screen = new Screen().Type("1 DUP\r");
+        var screen = new Screen(80).Type("1 DUP\r");
 
-        Assert.Equal("1 DUP", new LineEditor(screen, Complete, annotate: Hinted).ReadLine(out _));
-        Assert.Equal(["1 DUP"], screen.Lines);
+        Assert.Equal("1 DUP", Read(screen));
+        Assert.Equal(["||> 1 DUP", ""], screen.Lines);
 
-        screen.Write("\r\n");
         screen.Type("2\u0003");
-        new LineEditor(screen, Complete, annotate: Hinted).ReadLine(out _);
-        Assert.Equal(["1 DUP", "2^C"], screen.Lines);
+        Read(screen);
+
+        Assert.Equal(["||> 1 DUP", "||> 2^C", ""], screen.Lines);
     }
 
     [Fact]
     public void PutsTheHintBelowAWrappedLine() {
-        var screen = Pause(new Screen(10).Type("0123456789ab").Press(ConsoleKey.Home), Hinted);
+        var screen = Pause(new Screen(20).Type("1 2 SWAP 3 4 5 6 7 8").Press(ConsoleKey.Home).Press(ConsoleKey.RightArrow, ConsoleModifiers.Control).Press(ConsoleKey.RightArrow, ConsoleModifiers.Control).Press(ConsoleKey.RightArrow, ConsoleModifiers.Control));
 
-        Assert.Equal(["0123456789", "ab", "about ..."], screen.Lines);
-        Assert.Equal((0, 0), (screen.Column, screen.Row));
+        Assert.Equal(["||> 1 2 SWAP 3 4 5 6", " 7 8", "    SWAP ( x1 x2..."], screen.Lines);
+        Assert.Equal((12, 0), (screen.Column, screen.Row));
     }
 
     [Fact]
-    public void ShowsThePromptBeforeTheLine() {
-        var screen = new Screen();
-        var editor = new LineEditor(screen, Complete) { Prompt = ("||> ", Role.Prompt) };
+    public void ColorsWhatItRecognizes() {
+        var screen = new Screen().Type("1 2.5E DUP FROB $FF\r");
 
-        Assert.Throws<InvalidOperationException>(() => editor.ReadLine(out _));
-        Assert.Equal(["||>"], screen.Lines);
-        Assert.Equal((4, 0), (screen.Column, screen.Row));
-
-        screen.Type("1 2").Press(ConsoleKey.LeftArrow);
-        Assert.Throws<InvalidOperationException>(() => editor.ReadLine(out _));
-        Assert.Equal(["||> 1 2"], screen.Lines);
-        Assert.Equal((6, 0), (screen.Column, screen.Row));
-    }
-
-    [Fact]
-    public void WrapsAfterThePrompt() {
-        var screen = new Screen(10).Type("0123456789");
-        var editor = new LineEditor(screen, Complete) { Prompt = ("||> ", Role.Prompt) };
-
-        Assert.Throws<InvalidOperationException>(() => editor.ReadLine(out _));
-        Assert.Equal(["||> 012345", "6789"], screen.Lines);
-        Assert.Equal((4, 1), (screen.Column, screen.Row));
-    }
-
-    [Fact]
-    public void PutsTheFooterUnderTheLine() {
-        var screen = new Screen().Type("1 2D\t");
-        var editor = new LineEditor(screen, Complete, annotate: Hinted) { Prompt = ("||> ", Role.Prompt) };
-
-        Assert.Throws<InvalidOperationException>(() => editor.ReadLine(out _));
-        Assert.Equal(["||> 1 2D", "      2DROP  ( 2DROP )", "      2DUP   ( 2DUP )"], screen.Lines);
-
-        screen.Type("\u0015D");
-        Assert.Throws<InvalidOperationException>(() => editor.ReadLine(out _));
-        Assert.Equal(["||> D", "    about D"], screen.Lines);
-    }
-
-    [Fact]
-    public void ColorsThePrompt() {
-        var screen = new Screen().Type("\r");
-
-        new LineEditor(screen, Complete) { Prompt = ("||> ", Role.Prompt) }.ReadLine(out _);
-        Assert.Contains(Theme.Paint("||> ", Role.Prompt), screen.Printed);
-    }
-
-    [Fact]
-    public void ColorsTheMarks() {
-        var screen = new Screen().Type("1 FROB\r");
-
-        new LineEditor(screen, Complete, annotate: Hinted).ReadLine(out _);
-        Assert.Contains($"{Theme.Paint("1", Role.Number)} \e[97;41mFROB\e[0m", screen.Printed);
-        Assert.Contains(Theme.Paint("about 1 FROB", Role.Faint), screen.Printed);
+        Read(screen);
+        Assert.Contains($"{Paint("1", Role.Number)} {Paint("2.5E", Role.Number)} DUP {Paint("FROB", Role.Unknown)} {Paint("$FF", Role.Number)}", screen.Printed);
 
         var plain = new Screen { Colors = false }.Type("1 FROB\r");
 
-        new LineEditor(plain, Complete, annotate: Hinted).ReadLine(out _);
+        Read(plain);
         Assert.DoesNotMatch(@"\e\[[\d;]*m", plain.Printed);
+    }
+
+    [Fact]
+    public void ColorsCommentsAndText() {
+        Assert.Contains(
+            $"{Paint(":", Role.Parsing)} {Paint("GREET", Role.Name)} {Paint("( -- )", Role.Comment)}  {Paint(".\"", Role.Immediate)} {Paint("Hi, you\"", Role.Text)} CR {Paint(";", Role.Immediate)} {Paint("\\ says hi", Role.Comment)}",
+            Pause(new Screen(80).Type(": GREET ( -- )  .\" Hi, you\" CR ; \\ says hi")).Printed
+        );
+        Assert.Contains($"{Paint("S\\\"", Role.Immediate)} {Paint("a\\\"b\"", Role.Text)} {Paint("X", Role.Unknown)}", Pause(new Screen(80).Type("S\\\" a\\\"b\" X ")).Printed);
+        Assert.Contains(Paint("( open", Role.Comment), Pause(new Screen(80).Type("( open")).Printed);
+    }
+
+    [Fact]
+    public void ColorsNamesThatWordsParse() {
+        Assert.Contains($"{Paint("SQUARE", Role.Name)} DUP * {Paint(";", Role.Immediate)} {Paint("5", Role.Number)} SQUARE", Pause(new Screen(80).Type(": SQUARE DUP * ; 5 SQUARE")).Printed);
+        Assert.Contains($"{Paint("'", Role.Parsing)} {Paint("DUP", Role.Name)} {Paint("CHAR", Role.Parsing)} {Paint("A", Role.Name)} {Paint("SYNONYM", Role.Parsing)} {Paint("NEW", Role.Name)} {Paint("OLD", Role.Name)} {Paint("BIG", Role.Immediate)} {Paint("123", Role.Number)}", Pause(new Screen(80).Type("' DUP CHAR A SYNONYM NEW OLD BIG 123")).Printed);
+        Assert.Contains($"{Paint("[CHAR]", Role.Immediate)} {Paint("X", Role.Name)} {Paint("[']", Role.Immediate)} {Paint("Y", Role.Name)}", Pause(new Screen(80).Type(": F [CHAR] X ['] Y ;")).Printed);
+    }
+
+    [Fact]
+    public void ColorsLocals() {
+        Assert.Contains($"{Paint("AREA", Role.Name)} {Paint("{:", Role.Immediate)} {Paint("w", Role.Name)} {Paint("h", Role.Name)} :}} w h * {Paint(";", Role.Immediate)}", Pause(new Screen(80).Type(": AREA {: w h :} w h * ;")).Printed);
+        var body = Pause(new Screen(80).Type("a b + c "), ": F {: a b :}").Printed;
+
+        Assert.DoesNotContain(Paint("a", Role.Unknown), body);
+        Assert.DoesNotContain(Paint("b", Role.Unknown), body);
+        Assert.Contains(Paint("c", Role.Unknown), body);
+    }
+
+    [Fact]
+    public void ColorsNumbersInTheBaseTheLineSets() =>
+        Assert.Contains($"HEX {Paint("FF", Role.Number)} DECIMAL {Paint("FF", Role.Unknown)}", Pause(new Screen(80).Type("HEX FF DECIMAL FF ")).Printed);
+
+    [Fact]
+    public void LeavesAWordBeingTypedUncolored() {
+        var typing = Pause(new Screen(80).Type("1 SWA")).Printed;
+
+        Assert.Contains($"{Paint("1", Role.Number)} SWA", typing);
+        Assert.DoesNotContain(Paint("SWA", Role.Unknown), typing);
+
+        var done = new Screen(80).Type("1 SWA\r");
+
+        Read(done);
+        Assert.Contains(Paint("SWA", Role.Unknown), done.Printed);
+        Assert.Contains(Paint("SWAZ", Role.Unknown), Pause(new Screen(80).Type("1 SWAZ")).Printed);
     }
 
     [Fact]
@@ -293,22 +357,20 @@ public class LineEditorTests {
         var screen = new Screen().Paste("1\tDR\r");
 
         Assert.Equal("1\tDR", Read(screen));
-        Assert.Equal(["1 DR"], screen.Lines);
+        Assert.Equal(["||> 1 DR", ""], screen.Lines);
     }
 
     [Fact]
     public void StopsAtControlC() {
         var screen = new Screen().Type("abc\u0003");
 
-        Assert.Null(new LineEditor(screen, Complete).ReadLine(out var interrupted));
-        Assert.True(interrupted);
-        Assert.Equal(["abc^C"], screen.Lines);
+        Assert.Equal("", Read(screen));
+        Assert.Equal(["||> abc^C", ""], screen.Lines);
     }
 
     [Fact]
     public void EndsAtControlD() {
-        Assert.Null(new LineEditor(new Screen().Type("\u0004"), Complete).ReadLine(out var interrupted));
-        Assert.False(interrupted);
+        Assert.Null(Read(new Screen().Type("\u0004")));
         Assert.Equal("a", Read(new Screen().Type("ab").Press(ConsoleKey.LeftArrow).Type("\u0004\r")));
     }
 
@@ -326,81 +388,30 @@ public class LineEditorTests {
         screen.Press(ConsoleKey.Home).Type("\r");
 
         Assert.Equal("012345678X9abc", Read(screen));
-        Assert.Equal(["012345678X", "9abc"], screen.Lines);
+        Assert.Equal(["||> 012345", "678X9abc", ""], screen.Lines);
+    }
+
+    [Fact]
+    public void WrapsAfterThePrompt() {
+        var screen = Pause(new Screen(10).Type("0123456789"));
+
+        Assert.Equal(["||> 012345", "6789"], screen.Lines);
         Assert.Equal((4, 1), (screen.Column, screen.Row));
     }
 
     [Fact]
     public void KeepsTheCursorAtTheEdgeOfAWrappedLine() {
-        var screen = new Screen(10).Type("0123456789").Press(ConsoleKey.LeftArrow).Press(ConsoleKey.RightArrow).Type("a").Press(ConsoleKey.Backspace).Type("\r");
+        var screen = Pause(new Screen(10).Type("012345").Press(ConsoleKey.LeftArrow).Press(ConsoleKey.RightArrow).Type("a").Press(ConsoleKey.Backspace));
 
-        Assert.Equal("0123456789", Read(screen));
-        Assert.Equal(["0123456789", ""], screen.Lines);
+        Assert.Equal(["||> 012345", ""], screen.Lines);
         Assert.Equal((0, 1), (screen.Column, screen.Row));
     }
 
     [Fact]
     public void ErasesWhatWasDeleted() {
-        var screen = new Screen(10).Type("0123456789abcdefghij").Press(ConsoleKey.Home).Type("\u000b").Press(ConsoleKey.Escape);
+        var screen = Pause(new Screen(10).Type("0123456789abcdefghij").Press(ConsoleKey.Home).Type("\u000b"));
 
-        Assert.Throws<InvalidOperationException>(() => Read(screen));
-        Assert.Equal([""], screen.Lines);
-        Assert.Equal((0, 0), (screen.Column, screen.Row));
-    }
-
-    [Fact]
-    public void PointsUnderAWord() {
-        Assert.Equal(["      ^"], LineEditor.Point("1 2 + + +", 6, 80, repeat: false));
-        Assert.Equal(["1 2 + + +", "      ^"], LineEditor.Point("1 2 + + +", 6, 80, repeat: true));
-        Assert.Equal(["    ^^^^"], LineEditor.Point("1 2 SWAP", 4, 80, repeat: false));
-        Assert.Equal(["1 2 SWAP", "    ^^^^"], LineEditor.Point("1\t2 SWAP", 4, 80, repeat: true));
-    }
-
-    [Fact]
-    public void DoesNotPointAtALoneWord() {
-        Assert.Empty(LineEditor.Point("NONSENSE", 0, 80, repeat: true));
-        Assert.Empty(LineEditor.Point("  NONSENSE  ", 2, 80, repeat: true));
-    }
-
-    [Fact]
-    public void ShortensLongLinesToPoint() {
-        var line = $"{new string('x', 50)} FOO {new string('y', 50)}";
-
-        Assert.Equal(2, LineEditor.Point(line, 51, 40, repeat: false).Length);
-
-        var (excerpt, caret) = LineEditor.Point(line, 51, 40, repeat: false) is [var first, var second] ? (first, second) : ("", "");
-
-        Assert.StartsWith("...", excerpt);
-        Assert.EndsWith("...", excerpt);
-        Assert.True(excerpt.Length < 40);
-        Assert.Equal(excerpt.IndexOf("FOO"), caret.IndexOf('^'));
-        Assert.Equal("^^^", caret.Trim());
-    }
-
-    [Fact]
-    public void ShowsWhatTasksPrintAboveTheLine() {
-        var screen = new Screen(width: 10).Paste("0123456789ab").Type("\r");
-        var printed = new Queue<string>(["tick\n", "tock"]);
-        var editor = new LineEditor(screen, Complete, () => new(printed.TryDequeue(out var text) ? text : "", Busy: printed.Count > 0, Interrupted: false));
-
-        Assert.Equal("0123456789ab", editor.ReadLine(out _));
-        Assert.Equal(["tick", "tock", "0123456789", "ab"], screen.Lines);
-    }
-
-    [Fact]
-    public void StopsWhenInterruptedWhileWaiting() {
-        var screen = new Screen().Type("x");
-        var editor = new LineEditor(screen, Complete, () => new("", Busy: true, Interrupted: true));
-
-        Assert.Null(editor.ReadLine(out var interrupted));
-        Assert.True(interrupted);
-        Assert.Equal(["^C"], screen.Lines);
-    }
-
-    [Fact]
-    public void MeasuresWideCharacters() {
-        Assert.Equal(4, LineEditor.Width("ab漢", 0, 3));
-        Assert.Equal(3, LineEditor.Width("a😀", 0, 3));
-        Assert.Equal(2, LineEditor.Width("ae\u0301", 0, 3));
+        Assert.Equal(["||>"], screen.Lines);
+        Assert.Equal((4, 0), (screen.Column, screen.Row));
     }
 }

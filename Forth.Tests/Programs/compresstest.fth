@@ -83,6 +83,27 @@ T{ S" 日" ' GZIP CATCH NIP NIP S" 日" ' GUNZIP CATCH NIP NIP -> -12 -12 }T
 T{ 1 ' GUNZIP CATCH NIP -> -4 }T
 T{ JOINED $FREE -> }T
 
+TESTING GZIP GUNZIP with the gzip command
+
+: SAVE-BYTES ( addr1 u1 addr2 u2 -- ) W/O BIN CREATE-FILE THROW >R R@ WRITE-FILE THROW R> CLOSE-FILE THROW ;
+: LOAD-BYTES ( addr u -- addr2 u2 ) R/O BIN OPEN-FILE THROW DUP SLURP-FID ROT CLOSE-FILE THROW ;
+: SAME-AS-FILE? ( addr1 u1 addr2 u2 -- flag ) LOAD-BYTES 2OVER 2OVER S= >R FREED FREED R> ;
+: GZIP-READS? ( addr u -- flag ) 2DUP S" sample.bin" SAVE-BYTES GZIP 2DUP S" sample.gz" SAVE-BYTES FREED  S" gzip -dc sample.gz | cmp -s - sample.bin" SYSTEM $? 0= ;
+: PACKED-BY-GZIP ( addr1 u1 addr2 u2 -- addr3 u3 ) 2SWAP S" sample.bin" SAVE-BYTES  S" gzip %s -c sample.bin > sample.gz" FORMAT SYSTEM  S" sample.gz" LOAD-BYTES ;
+: GUNZIPS? ( addr1 u1 addr2 u2 -- flag ) 2OVER 2SWAP PACKED-BY-GZIP 2DUP GUNZIP 2SWAP FREED SAME-FREED ;
+VARIABLE MIXED$
+: MIXED ( -- addr u ) 3000 WORDS-TEXT MIXED$ $!  50000 NOISE 2DUP MIXED$ $+! FREED  100000 65 SAME-BYTES 2DUP MIXED$ $+! FREED  3000 WORDS-TEXT MIXED$ $+!  MIXED$ $@ ;
+
+T{ S" " GZIP-READS? S" *" GZIP-READS? ALL-BYTES 256 GZIP-READS? -> TRUE TRUE TRUE }T
+T{ 20000 WORDS-TEXT GZIP-READS? MIXED GZIP-READS? -> TRUE TRUE }T
+T{ 300000 65 SAME-BYTES 2DUP GZIP-READS? -ROT FREED -> TRUE }T
+T{ 100000 NOISE 2DUP GZIP-READS? -ROT FREED -> TRUE }T
+T{ S" " S" -6" GUNZIPS? ALL-BYTES 256 S" -6" GUNZIPS? -> TRUE TRUE }T
+T{ 20000 WORDS-TEXT S" -1" GUNZIPS? 20000 WORDS-TEXT S" -9" GUNZIPS? MIXED S" -6" GUNZIPS? -> TRUE TRUE TRUE }T
+T{ 300000 65 SAME-BYTES 2DUP S" -1" GUNZIPS? -ROT FREED -> TRUE }T
+T{ 100000 NOISE 2DUP S" -9" GUNZIPS? -ROT FREED -> TRUE }T
+T{ MIXED$ $FREE S" sample.bin" DELETE-FILE S" sample.gz" DELETE-FILE -> 0 0 }T
+
 TESTING unpacking stops at ALLOCATE's limit
 
 : BOMB ( -- ) 1000000 0 SAME-BYTES 2DUP GZIP 2SWAP FREED  S" " JOINED $!  17 0 DO 2DUP JOINED $+! LOOP FREED ;
@@ -173,6 +194,10 @@ T{ S" head -c 100 site.tgz > short.tgz" SYSTEM S" short.tgz" ' ADD-NAME ' TAR-FI
 T{ S" echo new > tarred/index.html && tar rf site.tar tarred/index.html" SYSTEM $? -> 0 }T
 T{ S" tarred/index.html" S" site.tar" S\" new\n" UNTARRED? -> TRUE }T
 
+: DAMAGE ( c n addr u -- ) R/W BIN OPEN-FILE THROW >R  S>D R@ REPOSITION-FILE THROW  PAD C!  PAD 1 R@ WRITE-FILE THROW  R> CLOSE-FILE THROW ;
+T{ S" cp site.tar checksum.tar" SYSTEM $? CHAR X 10 S" checksum.tar" DAMAGE -> 0 }T
+T{ S" checksum.tar" ' ADD-NAME ' TAR-FILES CATCH NIP NIP NIP S" checksum.tar" DELETE-FILE -> -289 0 }T
+
 : FIRST-NAME ( addr u -- ) NAMES $! 1 THROW ;
 T{ S" site.tar" ' FIRST-NAME ' TAR-FILES CATCH NIP NIP NIP NAMES $@ S" tarred/index.html" S= -> 1 TRUE }T
 T{ S" site.tar" 0 ' TAR-FILES CATCH NIP NIP NIP -> -256 }T
@@ -180,3 +205,70 @@ T{ 1 2 ' TAR-FILES CATCH NIP NIP -> -4 }T
 T{ NAMES $FREE -> }T
 T{ S" tarred" DELETE-TREE -> 0 }T
 T{ S" site.tar" DELETE-FILE S" site.tgz" DELETE-FILE S" short.tar" DELETE-FILE S" shorter.tar" DELETE-FILE S" short.tgz" DELETE-FILE -> 0 0 0 0 0 }T
+
+TESTING TAR-FILES UNTAR-FILE with each format
+
+VARIABLE DEEP$
+VARIABLE LONG$
+: DEEP ( -- addr u ) S" " DEEP$ $!  20 0 DO S" folder/" DEEP$ $+! LOOP  S" deep.txt" DEEP$ $+!  DEEP$ $@ ;
+: LONG-NAME ( -- addr u ) S" " LONG$ $!  200 0 DO S" n" LONG$ $+! LOOP  S" .txt" LONG$ $+!  LONG$ $@ ;
+: LISTS? ( addr1 u1 addr2 u2 -- flag ) TAR-LISTED 2SWAP SEARCH NIP NIP ;
+: UNTARS-PLAIN? ( addr u -- flag ) 2>R  S" a.txt" 2R@ S" Hello" UNTARRED?  S" noise.bin" 2R@ UNTAR-FILE S" formats/noise.bin" SAME-AS-FILE? AND  S" link.txt" 2R> ['] UNTAR-FILE CATCH NIP NIP NIP NIP -38 = AND ;
+: UNTARS-LONG? ( addr u -- flag ) 2>R  2R@ UNTARS-PLAIN?  DEEP 2R@ S" Deep" UNTARRED? AND  LONG-NAME 2R@ LISTS? AND  LONG-NAME 2R@ S" Long" UNTARRED? AND  S" 日本.txt" 2R> S" こんにちは" >UTF8 UNTARRED? AND ;
+
+T{ S" formats" DEEP DIRNAME PATH-JOIN MAKE-DIR S" ln -s a.txt formats/link.txt" SYSTEM $? -> 0 0 }T
+T{ S" Hello" S" formats/a.txt" SPIT-FILE  S" Deep" S" formats" DEEP PATH-JOIN SPIT-FILE  S" Long" S" formats" LONG-NAME PATH-JOIN SPIT-FILE -> }T
+T{ S" こんにちは" S" formats/日本.txt" SPIT-FILE  5000 NOISE 2DUP S" formats/noise.bin" SAVE-BYTES FREED -> }T
+T{ S" cd formats && tar --format=v7 -cf ../v7.tar a.txt link.txt noise.bin" SYSTEM $? -> 0 }T
+T{ S" cd formats && tar --format=ustar -cf ../ustar.tar a.txt link.txt noise.bin folder" SYSTEM $? -> 0 }T
+T{ S" cd formats && tar --format=pax -cf ../pax.tar a.txt link.txt noise.bin folder n*.txt 日本.txt" SYSTEM $? -> 0 }T
+T{ S" cd formats && tar --format=gnu -cf ../gnu.tar a.txt link.txt noise.bin folder n*.txt 日本.txt" SYSTEM $? -> 0 }T
+T{ S" cd formats && tar --format=pax -czf ../pax.tgz a.txt link.txt noise.bin folder n*.txt 日本.txt" SYSTEM $? -> 0 }T
+T{ S" cd formats && tar --format=gnu -czf ../gnu.tgz a.txt link.txt noise.bin folder n*.txt 日本.txt" SYSTEM $? -> 0 }T
+T{ S" v7.tar" TAR-LISTED S" a.txt noise.bin " S= S" v7.tar" UNTARS-PLAIN? -> TRUE TRUE }T
+T{ S" ustar.tar" UNTARS-PLAIN? DEEP S" ustar.tar" LISTS? DEEP S" ustar.tar" S" Deep" UNTARRED? -> TRUE TRUE TRUE }T
+T{ S" pax.tar" UNTARS-LONG? S" gnu.tar" UNTARS-LONG? S" pax.tgz" UNTARS-LONG? S" gnu.tgz" UNTARS-LONG? -> TRUE TRUE TRUE TRUE }T
+T{ DEEP$ $FREE LONG$ $FREE S" formats" DELETE-TREE -> 0 }T
+T{ S" v7.tar" DELETE-FILE S" ustar.tar" DELETE-FILE S" pax.tar" DELETE-FILE S" gnu.tar" DELETE-FILE S" pax.tgz" DELETE-FILE S" gnu.tgz" DELETE-FILE -> 0 0 0 0 0 0 }T
+
+TESTING ZIP-FILES UNZIP-FILE
+
+: ZIP-LISTED ( addr u -- addr2 u2 ) S" " NAMES $! ['] ADD-NAME ZIP-FILES NAMES $@ ;
+: UNZIPPED? ( addr1 u1 addr2 u2 addr3 u3 -- flag ) 2>R UNZIP-FILE 2R> 2SWAP SAME-FREED ;
+
+T{ S" zipped/pages" MAKE-DIR -> 0 }T
+T{ S" <h1>Hello</h1>" S" zipped/index.html" SPIT-FILE  S" Kept as it is" S" zipped/stored.txt" SPIT-FILE -> }T
+T{ S" " S" zipped/empty.txt" SPIT-FILE  S" こんにちは" S" zipped/pages/日本.txt" SPIT-FILE -> }T
+T{ 3000 WORDS-TEXT S" zipped/words.txt" SPIT-FILE  100000 NOISE 2DUP S" zipped/noise.bin" SAVE-BYTES FREED -> }T
+T{ S" cd zipped && zip -qX ../site.zip index.html words.txt && zip -qX0 ../site.zip stored.txt && zip -qX ../site.zip empty.txt pages/ pages/日本.txt noise.bin" SYSTEM $? -> 0 }T
+T{ S" site.zip" ZIP-LISTED S" index.html words.txt stored.txt empty.txt pages/日本.txt noise.bin " S= -> TRUE }T
+T{ S" index.html" S" site.zip" S" <h1>Hello</h1>" UNZIPPED? S" stored.txt" S" site.zip" S" Kept as it is" UNZIPPED? -> TRUE TRUE }T
+T{ S" empty.txt" S" site.zip" S" " UNZIPPED? S" pages/日本.txt" S" site.zip" S" こんにちは" >UTF8 UNZIPPED? -> TRUE TRUE }T
+T{ S" words.txt" S" site.zip" UNZIP-FILE S" zipped/words.txt" SAME-AS-FILE? S" noise.bin" S" site.zip" UNZIP-FILE S" zipped/noise.bin" SAME-AS-FILE? -> TRUE TRUE }T
+T{ S" pages/" S" site.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -38 }T
+T{ S" nothing.txt" S" site.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -38 }T
+T{ S" index.html" S" nothing.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -38 }T
+T{ S" nothing.zip" ' ADD-NAME ' ZIP-FILES CATCH NIP NIP NIP -> -38 }T
+
+T{ S" cd zipped && zip -qXfz ../zip64.zip index.html noise.bin" SYSTEM $? -> 0 }T
+T{ S" zip64.zip" ZIP-LISTED S" index.html noise.bin " S= S" noise.bin" S" zip64.zip" UNZIP-FILE S" zipped/noise.bin" SAME-AS-FILE? -> TRUE TRUE }T
+
+T{ S" cd zipped && zip -qX -P secret ../secret.zip index.html && zip -qX -Z bzip2 ../bzip2.zip words.txt" SYSTEM $? -> 0 }T
+T{ S" index.html" S" secret.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -21 }T
+T{ S" words.txt" S" bzip2.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -21 }T
+
+T{ S" head -c 16777217 /dev/zero > zipped/zeros.bin && cd zipped && zip -qX ../bomb.zip zeros.bin" SYSTEM $? -> 0 }T
+T{ S" zeros.bin" S" bomb.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -59 }T
+
+T{ S" cd zipped && zip -qX0 ../lying.zip stored.txt && zip -qX0 ../damaged.zip stored.txt" SYSTEM $? -> 0 }T
+T{ 2 77 S" lying.zip" DAMAGE  CHAR X 40 S" damaged.zip" DAMAGE -> }T
+T{ S" stored.txt" S" lying.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -289 }T
+T{ S" stored.txt" S" damaged.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -289 }T
+T{ S" site.zip" LOAD-BYTES 2DUP 10 - S" short.zip" SAVE-BYTES FREED -> }T
+T{ S" short.zip" ' ADD-NAME ' ZIP-FILES CATCH NIP NIP NIP -> -289 }T
+T{ S" Not a zip file at all" S" text.zip" SPIT-FILE -> }T
+T{ S" text.zip" ' ADD-NAME ' ZIP-FILES CATCH NIP NIP NIP S" index.html" S" text.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -289 -289 }T
+
+T{ NAMES $FREE S" zipped" DELETE-TREE -> 0 }T
+T{ S" site.zip" DELETE-FILE S" zip64.zip" DELETE-FILE S" secret.zip" DELETE-FILE S" bzip2.zip" DELETE-FILE S" bomb.zip" DELETE-FILE -> 0 0 0 0 0 }T
+T{ S" lying.zip" DELETE-FILE S" damaged.zip" DELETE-FILE S" short.zip" DELETE-FILE S" text.zip" DELETE-FILE -> 0 0 0 0 }T

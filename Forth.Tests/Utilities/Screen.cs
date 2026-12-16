@@ -52,12 +52,15 @@ public partial class Screen(int width = 40, int height = 24) : ITerminal {
                         case "C":
                             Column = Math.Min(width - 1, Column + count);
                             break;
+                        case "H":
+                            (Row, Column) = (0, 0);
+                            break;
                         case "J":
                             Erase();
                             break;
                     }
 
-                    pending = false;
+                    pending &= match.Groups["command"].Value is "m" or "h" or "l";
                     i += match.Length - 1;
                     break;
 
@@ -125,7 +128,7 @@ public partial class Screen(int width = 40, int height = 24) : ITerminal {
         rows.RemoveRange(Row + 1, rows.Count - Row - 1);
     }
 
-    [GeneratedRegex(@"\G\e\[(?<count>[\d;]*)(?<command>[A-Za-z])")]
+    [GeneratedRegex(@"\G\e\[(?<count>[?\d;]*)(?<command>[A-Za-z])")]
     private static partial Regex Escape();
 
     private class Forwarder : TextWriter {

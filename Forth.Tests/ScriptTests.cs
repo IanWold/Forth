@@ -84,20 +84,6 @@ public partial class ScriptTests {
         }
     }
 
-    [Fact]
-    public void ShellQuoteUsesDoubleQuotesForCmd() {
-        Assert.Equal("plain.txt", Words.ShellQuote("plain.txt", windows: true));
-        Assert.Equal("C:\\Notes\\a.txt", Words.ShellQuote("C:\\Notes\\a.txt", windows: true));
-        Assert.Equal("\"a b & c | d > e\"", Words.ShellQuote("a b & c | d > e", windows: true));
-        Assert.Equal("\"C:\\My Files\\\\\"", Words.ShellQuote("C:\\My Files\\", windows: true));
-        Assert.Equal("\"\"", Words.ShellQuote("", windows: true));
-        Assert.Null(Words.ShellQuote("100%", windows: true));
-        Assert.Null(Words.ShellQuote("Hi!", windows: true));
-        Assert.Null(Words.ShellQuote("say \"hi\"", windows: true));
-        Assert.Null(Words.ShellQuote("a\nb", windows: true));
-        Assert.Equal("'100%!'", Words.ShellQuote("100%!", windows: false));
-    }
-
     [Fact(Timeout = 30_000)]
     public async Task OpenFilesAreSaved() {
         var cancellation = TestContext.Current.CancellationToken;

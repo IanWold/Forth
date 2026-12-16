@@ -81,7 +81,7 @@ public partial class Interpreter {
         }
     }
 
-    public string StackLine(bool colors) {
+    private string StackLine(bool colors) {
         var stacks = Stacks();
         var radix = Base();
 
@@ -224,7 +224,7 @@ public partial class Interpreter {
         return true;
     }
 
-    public Completion Complete(string line, int cursor) {
+    private Completion Complete(string line, int cursor) {
         var start = cursor;
         while (start > 0 && line[start - 1] > ' ') {
             start--;
@@ -268,7 +268,7 @@ public partial class Interpreter {
         ]);
     }
 
-    public Annotation Annotate(string line, int cursor) {
+    private Annotation Annotate(string line, int cursor) {
         var marks = Highlighter.Scan(state, line, cursor);
 
         if (cursor < 0) {
