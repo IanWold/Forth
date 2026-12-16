@@ -51,6 +51,7 @@ public class Output(TextWriter writer, bool terminal = false) {
     }
 
     public Redirection? Redirect { get; set; }
+    public Escaper? Escaper { get; set; }
     public bool IsConsole => Direct && original == Console.Out && !Console.IsOutputRedirected;
     public bool IsMarked => position == Position.Marked;
     public bool IsTerminal => Direct && (terminal || IsConsole && Theme.Escapes);
@@ -86,6 +87,15 @@ public class Output(TextWriter writer, bool terminal = false) {
     }
 
     public void Write(ReadOnlySpan<char> text) {
+        if (Escaper is { } escaper) {
+            escaper.Take(text);
+            return;
+        }
+
+        Send(text);
+    }
+
+    public void Send(ReadOnlySpan<char> text) {
         if (Redirect is { } redirect) {
             redirect.Write(text);
             return;
@@ -104,6 +114,13 @@ public class Output(TextWriter writer, bool terminal = false) {
     }
 
     public void WriteLine(string text = "") {
+        if (Escaper is { } escaper) {
+            escaper.Take(text);
+            escaper.Take("\n");
+            
+            return;
+        }
+
         if (Redirect is { } redirect) {
             redirect.Write(text);
             redirect.Write("\n");
@@ -168,6 +185,8 @@ public class Output(TextWriter writer, bool terminal = false) {
     }
 
     public void EndLine() {
+        Escaper?.Flush();
+
         if (Redirect is { } redirect) {
             redirect.EndLine();
             return;

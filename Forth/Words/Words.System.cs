@@ -2336,15 +2336,18 @@ public static partial class Words {
     private static Result Redirected(State state, Word word, Redirection to) {
         var output = state.Output;
         var previous = output.Redirect;
+        var escaper = output.Escaper;
         Result result;
 
         output.Redirect = to;
+        output.Escaper = null;
 
         try {
             result = word.Call(state);
         }
         finally {
             output.Redirect = previous;
+            output.Escaper = escaper;
         }
 
         if (to.Failure is { Code: Errors.UserInterrupt }) {

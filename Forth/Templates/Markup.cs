@@ -1,0 +1,28 @@
+namespace Forth;
+
+public enum Markup {
+    Text,
+    Tag,
+    AttributeName,
+    AfterName,
+    BeforeValue,
+    Attribute,
+    Url,
+    Script,
+    ScriptDoubleQuoted,
+    ScriptSingleQuoted,
+    ScriptTemplate,
+    ScriptPattern,
+    ScriptBlockComment,
+    ScriptLineComment,
+    Style,
+    StyleDoubleQuoted,
+    StyleSingleQuoted,
+    StyleDoubleQuotedUrl,
+    StyleSingleQuotedUrl,
+    StyleUrl,
+    StyleBlockComment,
+    StyleLineComment,
+    Comment,
+    Characters,
+}
