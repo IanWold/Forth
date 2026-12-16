@@ -66,6 +66,34 @@ public class Table {
         return entries;
     }
 
+    public void Reorder(string[] order) {
+        var entries = new (string Key, long Value)[slots.Count];
+        var count = 0;
+
+        foreach (var key in order) {
+            if (slots.TryGetValue(key, out var slot) && keys[slot] is not null) {
+                entries[count++] = (key, values[slot]);
+                keys[slot] = null;
+            }
+        }
+
+        for (var slot = 0; slot < keys.Count; slot++) {
+            if (keys[slot] is { } key) {
+                entries[count++] = (key, values[slot]);
+            }
+        }
+
+        slots.Clear();
+        keys.Clear();
+        values.Clear();
+
+        foreach (var (key, value) in entries) {
+            slots.Add(key, keys.Count);
+            keys.Add(key);
+            values.Add(value);
+        }
+    }
+
     private void Compact() {
         var kept = 0;
 

@@ -137,6 +137,7 @@ public class State {
     public Dictionary<string, string> ResponseHeaders { get; set; } = [with(StringComparer.OrdinalIgnoreCase)];
     public Scheduler Scheduler { get; }
     public Turtle Turtle { get; } = new();
+    public Picture? Chart { get; set; }
     public Dictionary<string, Effect>.AlternateLookup<ReadOnlySpan<char>> Declarations { get; } = new Dictionary<string, Effect>().GetAlternateLookup<ReadOnlySpan<char>>();
     public long User { get; private set; } = UserArea;
     public int UserUsed { get; set; } = 1;

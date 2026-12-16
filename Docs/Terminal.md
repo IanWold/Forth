@@ -1,4 +1,4 @@
-Ian's Forth can color what it prints, draw on any part of the screen, show numbers and words as graphs, and draw pictures with turtle graphics. This guide assumes you've read the [tutorial](Tutorial.md).
+Ian's Forth can color what it prints, draw on any part of the screen, show numbers and words as graphs and charts, and draw pictures with turtle graphics. This guide assumes you've read the [tutorial](Tutorial.md).
 
 ## Colors
 
@@ -60,6 +60,29 @@ CREATE TEMPS  12 , 15 , 19 , 23 , 21 , 16 ,
 
 The graph is made of braille characters, which have eight dots each, and the numbers on the left are the largest and smallest y. In a terminal it fills the screen, and when the output goes to a file it's 60 characters wide and 16 lines high.
 
+`PLOT-DATA` draws the same graph of numbers that a program already has, such as readings from a sensor or a column of a CSV file, from the first on the left to the last on the right. It takes floating-point numbers in cells, which `FPUSH` adds to a vector.
+
+`HISTOGRAM` shows how numbers are spread out. It shares their range into parts of the same width, and draws a bar for each part as long as the count of numbers in it. These are how many milliseconds a web server took to answer ten requests, in four parts:
+
+```forth
+VECTOR VALUE TIMES
+: TIME ( F: r -- )  TIMES FPUSH ;
+12E TIME 15E TIME 11E TIME 31E TIME 18E TIME 14E TIME 13E TIME 16E TIME 22E TIME 12E TIME
+TIMES CELL+ TIMES @ 4 HISTOGRAM
+\ 11 – 16 ██████████████████████████████████████████████████ 6
+\ 16 – 21 ████████████████▋ 2
+\ 21 – 26 ████████▍ 1
+\ 26 – 31 ████████▍ 1
+```
+
+The bars grow in eighths of a character, so small differences show. `BAR-CHART` draws the same kind of bars for the numbers in a table, with each key on the left, and [Text and Data](Data.md) charts a CSV file with it.
+
+`SAVE-CHART` saves the last chart drawn as a picture, drawn with lines and filled bars instead of characters, so it's sharper and can go in a web page or a report. It saves a PNG or an SVG, whichever the file's name ends in:
+
+```forth
+S" times.png" SAVE-CHART
+```
+
 ## Turtle graphics
 
 The `TURTLE` word list has turtle graphics, as in Logo. The turtle carries a pen around a page. `FORWARD` and `BACK` move it, `LEFT` and `RIGHT` turn it, and `PEN-UP` and `PEN-DOWN` lift and lower its pen.
@@ -73,3 +96,5 @@ ALSO TURTLE
 FLOWER  S" flower.svg" SAVE-SVG
 PREVIOUS
 ```
+
+`SAVE-PNG` saves the same drawing as a PNG, for programs that can't open an SVG. A PNG has a fixed number of pixels, so it gets blurry when it's scaled up, which an SVG doesn't.

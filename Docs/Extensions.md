@@ -57,7 +57,7 @@ S" 2026-12-25" S" (\d+)-(\d+)-(\d+)" S" $3/$2/$1" REPLACE-ALL TYPE  \ 25/12/2026
 S" 2026-12-14T09:30:00Z" S>TIME? DROP S" %A %-d %B" TIME>S TYPE  \ Monday 14 December
 ```
 
-A vector is a list that grows as you add to it, and a table keeps a value under each string. There are words to read and write JSON and CSV, to make text safe to put in a web page with `>HTML`, and to work with bytes: base64 and base32, numbers in a file format's byte order, checksums such as `CRC32`, hashes such as `SHA256`, keys made from passwords, and secure random bytes. [Text and Data](Data.md) goes through each of them.
+A vector is a list that grows as you add to it, and a table keeps a value under each string, in the order they were stored until `SORT-TABLE` or `SORT-KEYS` sorts them. There are words to read and write JSON and CSV, to make text safe to put in a web page with `>HTML`, and to work with bytes: base64 and base32, numbers in a file format's byte order, checksums such as `CRC32`, hashes such as `SHA256`, keys made from passwords, and secure random bytes. [Text and Data](Data.md) goes through each of them.
 
 ## Networking
 
@@ -85,7 +85,7 @@ CREATE TEMPS  12 , 15 , 19 , 23 , 21 , 16 ,
 TEMPS 6 SPARKLINE  \ ▁▃▅█▇▄
 ```
 
-The `TURTLE` word list has turtle graphics, as in Logo, which draw in the terminal and save pictures as SVG. [The Terminal](Terminal.md) has more about all of these.
+`PLOT-DATA`, `HISTOGRAM` and `BAR-CHART` draw charts of the numbers that a program has, and `SAVE-CHART` saves the last chart as a PNG or SVG picture. The `TURTLE` word list has turtle graphics, as in Logo, which draw in the terminal and save pictures as SVG or PNG. [The Terminal](Terminal.md) has more about all of these.
 
 ## Numbers
 
@@ -95,6 +95,8 @@ Big integers can have millions of digits. They live on a stack of their own, lik
 BIG 2 100 B** B.  \ 1267650600228229401496703205376
 ```
 
+`B**MOD`, `BMODINV` and `BPRIME?` do the arithmetic that cryptography needs, and `B>BYTES` and `BYTES>B` turn big integers into bytes and back, so they meet the hashes. [Text and Data](Data.md) encrypts a message with RSA.
+
 `HEX.`, `DEC.` and `BIN.` print a number in another base without changing `BASE`, and words such as `POPCOUNT` and `ROL` count and rotate bits:
 
 ```forth
@@ -102,7 +104,16 @@ BIG 2 100 B** B.  \ 1267650600228229401496703205376
 255 POPCOUNT .  \ 8
 ```
 
-`CHOOSE` picks a random number, and storing a number in `SEED` makes the random numbers the same each time, which helps when testing. `COUNTER` and `TIMER` measure how long something takes.
+The statistics words, `FSUM`, `FMEAN`, `FMEDIAN`, `FSTDDEV` and `FPERCENTILE`, sum up floating-point numbers in cells, such as the ones that `FPUSH` adds to a vector. `FSUM` adds them without the rounding errors that adding them one at a time builds up, as Python's `math.fsum` does:
+
+```forth
+VECTOR VALUE READINGS
+1E16 READINGS FPUSH  1E READINGS FPUSH  -1E16 READINGS FPUSH
+READINGS CELL+ READINGS @ FSUM F.  \ 1.
+1E16 1E F+ -1E16 F+ F.  \ 0.
+```
+
+`CHOOSE` picks a random number, `FRANDOM` and `FNORMAL` pick random floating-point numbers, and `SHUFFLE` puts cells in a random order. Storing a number in `SEED` makes them the same each time, which helps when testing. `COUNTER` and `TIMER` measure how long something takes.
 
 ## Testing
 
