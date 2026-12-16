@@ -69,13 +69,13 @@ public partial class ScriptTests {
             if (Output().Matches(text) is { Count: > 0 } expected) {
                 Assert.Equal(
                     expected.Select(line => line.Groups["text"].Value.TrimEnd()),
-                    printed.TrimEnd('\n').Split('\n').Select(line => line.TrimEnd())
+                    Suite.ExampleTime(printed).TrimEnd('\n').Split('\n').Select(line => line.TrimEnd())
                 );
             }
 
             Assert.Equal(
                 Error().Matches(text).Select(line => line.Groups["text"].Value),
-                (await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r'))
+                Suite.ExampleTime(await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r'))
             );
             Assert.Equal(ExitCode().Match(text) is { Success: true } code ? int.Parse(code.Groups["code"].Value) : 0, forth.ExitCode);
         }

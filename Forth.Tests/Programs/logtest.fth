@@ -1,0 +1,137 @@
+TESTING LOG-LEVEL LOG-JSON LOG-FID AT FIRST
+
+T{ LOG-LEVEL -> 1 }T
+T{ LOG-JSON -> FALSE }T
+T{ LOG-FID -> STDERR }T
+
+VARIABLE LOGGED$
+VARIABLE PLAIN$
+: STAMPED? ( addr u -- flag )
+  20 < IF DROP FALSE EXIT THEN
+  DUP 20 S>TIME? 0= IF 2DROP FALSE EXIT THEN
+  DUP NOW - ABS 5 < >R  S" " TIME>S ROT 20 S= R> AND ;
+: UNSTAMP ( addr u -- )  2DUP STAMPED? IF 21 /STRING ELSE 2DROP S" unstamped" THEN  PLAIN$ $+!  S\" \n" PLAIN$ $+! ;
+: UNSTAMPED ( addr u -- addr2 u2 )  S" " PLAIN$ $!  S>FILE DUP ['] UNSTAMP EACH-LINE CLOSE-FILE THROW  PLAIN$ $@ ;
+: LOGGED ( -- addr u )  LOGGED$ $@ UNSTAMPED  S" " LOGGED$ $! ;
+LOGGED$ $>FILE VALUE LOGGING
+LOGGING TO LOG-FID
+
+TESTING LOG-INFO LOG-DEBUG LOG-WARN LOG-ERROR
+
+T{ S" Server started" LOG-INFO LOGGED S\" INFO Server started\n" S= -> TRUE }T
+T{ S" Reading settings" LOG-DEBUG LOGGED NIP -> 0 }T
+T{ S" Disk almost full" LOG-WARN LOGGED S\" WARN Disk almost full\n" S= -> TRUE }T
+T{ S" Unable to read" LOG-ERROR LOGGED S\" ERROR Unable to read\n" S= -> TRUE }T
+T{ S" " LOG-INFO LOGGED S\" INFO\n" S= -> TRUE }T
+T{ S" one" LOG-INFO S" two" LOG-WARN LOGGED S\" INFO one\nWARN two\n" S= -> TRUE }T
+T{ S\" said \"hi\" = caf\xE9" LOG-INFO LOGGED S\" INFO said \"hi\" = caf\xE9\n" S= -> TRUE }T
+T{ S" whole" LOG-INFO LOGGED$ $@ NIP -> 32 }T
+T{ LOGGED$ $@ STAMPED? LOGGED$ $@ + 1- C@ S" " LOGGED$ $! -> TRUE 10 }T
+T{ 1 ' LOG-INFO CATCH -> 1 -4 }T
+
+TESTING LOG-LEVEL
+
+T{ 0 TO LOG-LEVEL S" a" LOG-DEBUG S" b" LOG-INFO LOGGED S\" DEBUG a\nINFO b\n" S= -> TRUE }T
+T{ 2 TO LOG-LEVEL S" a" LOG-DEBUG S" b" LOG-INFO S" c" LOG-WARN S" d" LOG-ERROR LOGGED S\" WARN c\nERROR d\n" S= -> TRUE }T
+T{ 3 TO LOG-LEVEL S" c" LOG-WARN S" d" LOG-ERROR LOGGED S\" ERROR d\n" S= -> TRUE }T
+T{ 4 TO LOG-LEVEL S" d" LOG-ERROR LOGGED NIP -> 0 }T
+T{ -5 TO LOG-LEVEL S" a" LOG-DEBUG LOGGED S\" DEBUG a\n" S= -> TRUE }T
+T{ 1 TO LOG-LEVEL LOG-LEVEL -> 1 }T
+
+TESTING LOG-FIELD LOG-FIELD#
+
+T{ 8080 S" port" LOG-FIELD# S" Server started" LOG-INFO LOGGED S\" INFO Server started port=8080\n" S= -> TRUE }T
+T{ S" Ada" S" user" LOG-FIELD 3 S" tries" LOG-FIELD# S" Signed in" LOG-INFO LOGGED S\" INFO Signed in user=Ada tries=3\n" S= -> TRUE }T
+T{ S" again" LOG-INFO LOGGED S\" INFO again\n" S= -> TRUE }T
+T{ S" v" S" k" LOG-FIELD S" hidden" LOG-DEBUG S" shown" LOG-INFO LOGGED S\" INFO shown\n" S= -> TRUE }T
+T{ S" v" S" k" LOG-FIELD S" w" S" k" LOG-FIELD S" twice" LOG-INFO LOGGED S\" INFO twice k=v k=w\n" S= -> TRUE }T
+T{ HEX FF S" n" LOG-FIELD# DECIMAL -5 S" m" LOG-FIELD# S" numbers" LOG-INFO LOGGED S\" INFO numbers n=255 m=-5\n" S= -> TRUE }T
+T{ 1 63 LSHIFT S" n" LOG-FIELD# S" least" LOG-INFO LOGGED S\" INFO least n=-9223372036854775808\n" S= -> TRUE }T
+T{ S" v" S" k" LOG-FIELD S" " LOG-INFO LOGGED S\" INFO k=v\n" S= -> TRUE }T
+T{ 1 2 ' LOG-FIELD# CATCH -> 1 2 -4 }T
+T{ 1 2 3 ' LOG-FIELD CATCH -> 1 2 3 -4 }T
+T{ S" after" LOG-INFO LOGGED S\" INFO after\n" S= -> TRUE }T
+
+TESTING LOG-FIELD QUOTING
+
+: QUOTED ( addr u -- addr2 u2 )  S" k" LOG-FIELD S" m" LOG-INFO LOGGED ;
+
+T{ S" plain" QUOTED S\" INFO m k=plain\n" S= -> TRUE }T
+T{ S" a b" QUOTED S\" INFO m k=\"a b\"\n" S= -> TRUE }T
+T{ S" " QUOTED S\" INFO m k=\"\"\n" S= -> TRUE }T
+T{ S\" x\"y" QUOTED S\" INFO m k=\"x\\\"y\"\n" S= -> TRUE }T
+T{ S" a=b" QUOTED S\" INFO m k=\"a=b\"\n" S= -> TRUE }T
+T{ S\" a\\b" QUOTED S\" INFO m k=a\\b\n" S= -> TRUE }T
+T{ S\" a \\ b" QUOTED S\" INFO m k=\"a \\\\ b\"\n" S= -> TRUE }T
+T{ S\" a\tb" QUOTED S\" INFO m k=\"a\\tb\"\n" S= -> TRUE }T
+T{ S\" a\nb" QUOTED S\" INFO m k=\"a\\nb\"\n" S= -> TRUE }T
+T{ S\" a\x01b" QUOTED S\" INFO m k=\"a\\u0001b\"\n" S= -> TRUE }T
+T{ S\" caf\xE9" QUOTED S\" INFO m k=caf\xE9\n" S= -> TRUE }T
+T{ S\" a\xA0b" QUOTED S\" INFO m k=\"a\xA0b\"\n" S= -> TRUE }T
+T{ S" v" S" two words" LOG-FIELD S" m" LOG-INFO LOGGED S\" INFO m \"two words\"=v\n" S= -> TRUE }T
+T{ S" v" S" " LOG-FIELD S" m" LOG-INFO LOGGED S\" INFO m \"\"=v\n" S= -> TRUE }T
+
+TESTING LOG-JSON
+
+ALSO JSON
+
+T{ TRUE TO LOG-JSON LOG-JSON -> TRUE }T
+8080 S" port" LOG-FIELD#  S" Ada Lovelace" S" user" LOG-FIELD  S\" said \"hi\"\tthen left" LOG-WARN
+LOGGED$ $@ S>JSON VALUE LOGGED-JSON
+
+T{ LOGGED-JSON S" " JSON-COUNT -> 5 }T
+T{ LOGGED-JSON S" time" JSON$@ STAMPED? -> TRUE }T
+T{ LOGGED-JSON S" level" JSON$@ S" WARN" S= -> TRUE }T
+T{ LOGGED-JSON S" msg" JSON$@ S\" said \"hi\"\tthen left" S= -> TRUE }T
+T{ LOGGED-JSON S" port" JSON@ -> 8080 }T
+T{ LOGGED-JSON S" port" JSON-TYPE -> JSON-NUMBER }T
+T{ LOGGED-JSON S" user" JSON$@ S" Ada Lovelace" S= -> TRUE }T
+T{ LOGGED-JSON FREE -> 0 }T
+T{ LOGGED$ $@ DROP 9 S\" {\"time\":\"" S= -> TRUE }T
+T{ LOGGED$ $@ 31 /STRING S\" \"level\":\"WARN\",\"msg\":\"said \\\"hi\\\"\\tthen left\",\"port\":8080,\"user\":\"Ada Lovelace\"}\n" S= -> TRUE }T
+T{ S" " LOGGED$ $! S" " LOG-DEBUG LOGGED$ $@ NIP -> 0 }T
+T{ -1 S" n" LOG-FIELD# S" " S" e" LOG-FIELD S" " LOG-ERROR LOGGED$ $@ 31 /STRING S\" \"level\":\"ERROR\",\"msg\":\"\",\"n\":-1,\"e\":\"\"}\n" S= -> TRUE }T
+T{ S" " LOGGED$ $! S" plain" LOG-INFO LOGGED$ $@ 31 /STRING S\" \"level\":\"INFO\",\"msg\":\"plain\"}\n" S= -> TRUE }T
+T{ S" " LOGGED$ $! 1 TO LOG-JSON S\" caf\xE9" LOG-INFO LOGGED$ $@ 31 /STRING S\" \"level\":\"INFO\",\"msg\":\"caf\xE9\"}\n" S= -> TRUE }T
+T{ FALSE TO LOG-JSON S" " LOGGED$ $! -> }T
+
+PREVIOUS
+
+TESTING LOG-FID
+
+: LOGTEST-FILE ( -- addr u )  S" logtest.log" ;
+: LOGTEST-WRITTEN ( -- addr u )  LOGTEST-FILE SLURP-FILE OVER >R UNSTAMPED R> FREE THROW ;
+
+T{ LOGTEST-FILE W/O CREATE-FILE THROW TO LOG-FID S" one" LOG-INFO S" two" LOG-WARN -> }T
+T{ LOGTEST-WRITTEN S\" INFO one\nWARN two\n" S= -> TRUE }T
+T{ LOG-FID CLOSE-FILE LOGGING TO LOG-FID -> 0 }T
+T{ LOGTEST-FILE R/O OPEN-FILE THROW TO LOG-FID S" x" ' LOG-INFO CATCH NIP NIP LOG-FID CLOSE-FILE -> -37 0 }T
+T{ S" x" ' LOG-INFO CATCH NIP NIP -> -37 }T
+T{ STDIN TO LOG-FID S" x" ' LOG-INFO CATCH NIP NIP -> -37 }T
+T{ S" x" LOG-DEBUG -> }T
+T{ S" v" S" k" LOG-FIELD S" x" ' LOG-INFO CATCH NIP NIP LOGGING TO LOG-FID S" y" LOG-INFO LOGGED S\" INFO y\n" S= -> -37 TRUE }T
+T{ LOGTEST-WRITTEN S\" INFO one\nWARN two\n" S= -> TRUE }T
+T{ LOGTEST-FILE DELETE-FILE -> 0 }T
+
+TESTING LOGGING IN TASKS
+
+TASK SCRIBE  SCRIBE CONSTRUCT
+TASK SCRIBE2  SCRIBE2 CONSTRUCT
+: SCRIBBLE ( -- )  S" scribe" S" by" LOG-FIELD  PAUSE  S" from the task" LOG-INFO ;
+: SCRIBBLES ( addr u -- )  3 1 DO  2DUP S" by" LOG-FIELD  I S" line" LOG-FIELD#  PAUSE  S" note" LOG-INFO  LOOP 2DROP ;
+: SCRIBBLES-A ( -- )  S" a" SCRIBBLES ;
+: SCRIBBLES-B ( -- )  S" b" SCRIBBLES ;
+: LEAVE-FIELD ( -- )  S" stale" S" k" LOG-FIELD ;
+: LOG-FRESH ( -- )  S" fresh" LOG-INFO ;
+
+T{ ' SCRIBBLE SCRIBE START-TASK PAUSE  S" operator" S" by" LOG-FIELD  S" from the operator" LOG-INFO  PAUSE  LOGGED S\" INFO from the operator by=operator\nINFO from the task by=scribe\n" S= -> TRUE }T
+T{ ' SCRIBBLES-A SCRIBE START-TASK ' SCRIBBLES-B SCRIBE2 START-TASK PAUSE PAUSE PAUSE PAUSE  LOGGED S\" INFO note by=a line=1\nINFO note by=b line=1\nINFO note by=a line=2\nINFO note by=b line=2\n" S= -> TRUE }T
+T{ ' LEAVE-FIELD SCRIBE START-TASK PAUSE ' LOG-FRESH SCRIBE START-TASK PAUSE  LOGGED S\" INFO fresh\n" S= -> TRUE }T
+T{ S" mine" LOG-INFO LOGGED S\" INFO mine\n" S= -> TRUE }T
+
+STDERR TO LOG-FID
+LOGGING CLOSE-FILE DROP
+LOGGED$ $FREE
+PLAIN$ $FREE
+
+CR .( End of logging tests) CR

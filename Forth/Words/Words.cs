@@ -45,6 +45,7 @@ public static partial class Words {
         StringWords(),
         SystemWords(),
         OptionWords(),
+        LoggingWords(),
         ProjectWords(),
         TaskWords(),
         TextWords(),
@@ -85,7 +86,7 @@ public static partial class Words {
             foreach (var word in set.Words) {
                 if (set.List is { } list && !list.Equals(word.Name, StringComparison.OrdinalIgnoreCase)) {
                     if (!lists.TryGetValue(list, out var words)) {
-                        lists[list] = words = new(StringComparer.OrdinalIgnoreCase);
+                        lists[list] = words = [with(StringComparer.OrdinalIgnoreCase)];
                     }
 
                     words.Add(word.Name, word);

@@ -28,7 +28,10 @@ public class State {
     public const int RelativeNear = AssertLevel + 1;
     public const int AbsoluteNear = RelativeNear + 1;
     public const int HtmlEscape = AbsoluteNear + 1;
-    public const int UserArea = HtmlEscape + 1;
+    public const int LogLevel = HtmlEscape + 1;
+    public const int LogJson = LogLevel + 1;
+    public const int LogFid = LogJson + 1;
+    public const int UserArea = LogFid + 1;
     public const int UserSize = 256;
     public const int Reserved = UserArea + UserSize;
     public const int ShallowDepth = 1000;
@@ -71,6 +74,8 @@ public class State {
         Memory[Warnings] = -1;
         Memory[AssertLevel] = 1;
         Memory[RelativeNear] = BitConverter.DoubleToInt64Bits(1e-12);
+        Memory[LogLevel] = 1;
+        Memory[LogFid] = StandardError;
         this.errors = errors;
         files[StandardInput] = new InputFid(input);
         files[StandardOutput] = new OutputFid(output);
@@ -136,10 +141,11 @@ public class State {
     public Project? Project { get; set; }
     public HashSet<string> CheckedPackages { get; } = [];
     public Dictionary<string, string> Replacements { get; } = [with(StringComparer.OrdinalIgnoreCase)];
-    public Dictionary<string, object> Patterns { get; } = new(StringComparer.Ordinal);
-    public Dictionary<string, object> AnchoredPatterns { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, object> Patterns { get; } = [with(StringComparer.Ordinal)];
+    public Dictionary<string, object> AnchoredPatterns { get; } = [with(StringComparer.Ordinal)];
     public List<(string Name, string Value)> RequestHeaders { get; set; } = [];
     public Dictionary<string, string> ResponseHeaders { get; set; } = [with(StringComparer.OrdinalIgnoreCase)];
+    public List<LogField> LogFields { get; set; } = [];
     public Scheduler Scheduler { get; }
     public Turtle Turtle { get; } = new();
     public Picture? Chart { get; set; }
@@ -663,6 +669,7 @@ public class State {
         job.LastMatch = LastMatch;
         job.RequestHeaders = RequestHeaders;
         job.ResponseHeaders = ResponseHeaders;
+        job.LogFields = LogFields;
         job.Redirect = Output.Redirect;
         job.Escaper = Output.Escaper;
         job.CommandStatus = CommandStatus;
@@ -684,6 +691,7 @@ public class State {
         LastMatch = job.LastMatch;
         RequestHeaders = job.RequestHeaders;
         ResponseHeaders = job.ResponseHeaders;
+        LogFields = job.LogFields;
         Output.Redirect = job.Redirect;
         Output.Escaper = job.Escaper;
         CommandStatus = job.CommandStatus;

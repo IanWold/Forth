@@ -441,3 +441,48 @@ $ ians-forth --build greeter.fth -o greeter
 $ ./greeter --loud Ada
 Hello, Ada!
 ```
+
+## Logging
+
+A program that runs for a while, such as a server or a nightly job, can keep a log of what it does. `LOG-INFO` writes a line on standard error with the time in UTC, the level and a message, and `LOG-DEBUG`, `LOG-WARN` and `LOG-ERROR` write lines at the other levels:
+
+```forth
+S" Backup started" LOG-INFO  \ 2026-12-14T09:30:00Z INFO Backup started
+S" Disk almost full" LOG-WARN  \ 2026-12-14T09:30:00Z WARN Disk almost full
+```
+
+`LOG-FIELD` and `LOG-FIELD#` add a value with a key to the next line, so the lines can be searched and counted later. Each takes the value first, as `!` does, and a value with spaces in it goes in quotes:
+
+```forth
+: COPIED ( addr u n -- )  S" bytes" LOG-FIELD#  S" file" LOG-FIELD  S" Copied" LOG-INFO ;
+S" notes.txt" 1024 COPIED  \ 2026-12-14T09:30:00Z INFO Copied bytes=1024 file=notes.txt
+S" to do.txt" 300 COPIED  \ 2026-12-14T09:30:00Z INFO Copied bytes=300 file="to do.txt"
+```
+
+Each task keeps its own fields until its next line, so tasks that log at the same time don't mix them up.
+
+`LOG-LEVEL` is the lowest level that's written. It's 1, for info, at first, so debug lines show up only when a program sets it to 0, such as with a `--verbose` switch. Save this as `chatty.fth`:
+
+```forth chatty.fth
+S" Write debugging lines too" S" -v --verbose" SWITCH VERBOSE
+PARSE-OPTIONS
+VERBOSE [IF] 0 TO LOG-LEVEL [THEN]
+S" Reading settings" LOG-DEBUG
+S" Started" LOG-INFO
+```
+
+```console
+$ ians-forth chatty.fth
+2026-12-14T09:30:00Z INFO Started
+$ ians-forth chatty.fth --verbose
+2026-12-14T09:30:00Z DEBUG Reading settings
+2026-12-14T09:30:00Z INFO Started
+```
+
+`LOG-JSON` writes each line as a JSON object instead, the way services that collect logs read them, and `LOG-FID` sends the lines to a file, or anywhere else a file id leads:
+
+```forth
+TRUE TO LOG-JSON
+S" notes.txt" S" file" LOG-FIELD  S" Backup finished" LOG-INFO  \ {"time":"2026-12-14T09:30:00Z","level":"INFO","msg":"Backup finished","file":"notes.txt"}
+FALSE TO LOG-JSON
+```

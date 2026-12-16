@@ -80,7 +80,7 @@ public partial class HelpTests : IDisposable {
 
             Assert.Equal(
                 example.Groups["output"].Captures.Select(capture => capture.Value.Trim()),
-                printed.ToString().Trim().Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                Suite.ExampleTime(printed.ToString()).Trim().Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             );
         }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Xunit.Sdk;
 using Xunit.v3;
@@ -62,6 +63,13 @@ public abstract partial class Suite {
         return failed;
     }
 
+    public static string ExampleTime(string output) =>
+        Time().Replace(output, time =>
+            DateTime.TryParseExact(time.Value, "yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed) && Math.Abs((parsed - DateTime.UtcNow).TotalMinutes) < 10
+            ? "2026-12-14T09:30:00Z"
+            : time.Value
+        );
+
     public static string CreateWorkspace(string name) {
         var workspace = Path.Combine(AppContext.BaseDirectory, "workspace", name);
 
@@ -113,4 +121,7 @@ public abstract partial class Suite {
 
     [GeneratedRegex(@"\.(MSG)?\( (?<message>[^)]*End of [^)]*)\)")]
     private static partial Regex Ending();
+
+    [GeneratedRegex(@"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")]
+    private static partial Regex Time();
 }
