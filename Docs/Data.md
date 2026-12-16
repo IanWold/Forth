@@ -142,6 +142,32 @@ TIMES CELL+ TIMES @ ' < SORT
 TIMES ' . EACH  \ 17 30 42
 ```
 
+`BINARY-SEARCH` finds an item in cells that are sorted already, and leaves where it is, or where it would go if it isn't there. Each comparison halves the cells it has left to look through, so a million cells take about 20. `INSERT-NTH` puts an item in a given place and moves the ones after it up, so together they keep a vector sorted as items arrive, and `REMOVE-NTH` takes an item out from anywhere:
+
+```forth
+: ADD-TIME ( n -- )  DUP >R  TIMES CELL+ TIMES @ R> ['] < BINARY-SEARCH DROP  TIMES INSERT-NTH ;
+25 ADD-TIME
+TIMES ' . EACH  \ 17 25 30 42
+0 TIMES REMOVE-NTH .  \ 17
+```
+
+`REVERSE` turns cells around, so the times go from slowest to quickest. A character takes up a cell in Ian's Forth, so it reverses strings too:
+
+```forth
+TIMES CELL+ TIMES @ REVERSE
+TIMES ' . EACH  \ 42 30 25
+```
+
+A heap is a vector kept in an order where its first item is always the one that goes first. `HEAP-PUSH` adds an item and `HEAP-POP` takes the first one off, both quickly however many items there are, which makes a priority queue. This keeps the three largest numbers it's given, by taking the smallest off whenever there are more than three:
+
+```forth
+VECTOR VALUE TOP
+: KEEP ( n -- )  TOP ['] < HEAP-PUSH  TOP @ 3 > IF  TOP ['] < HEAP-POP DROP  THEN ;
+5 KEEP  42 KEEP  7 KEEP  19 KEEP  3 KEEP  30 KEEP
+: .TOP ( -- )  BEGIN  TOP @  WHILE  TOP ['] < HEAP-POP .  REPEAT ;
+.TOP  \ 19 30 42
+```
+
 Vectors and tables are in memory reserved by `ALLOCATE`, so give them back with `FREE` when you've finished with them.
 
 ## Reading JSON

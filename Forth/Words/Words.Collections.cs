@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text;
 
 namespace Forth;
@@ -29,7 +30,7 @@ public static partial class Words {
 
             SORT isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: <, U<, COMPARE, CELLS, VECTOR
+            See also: <, U<, COMPARE, CELLS, REVERSE, BINARY-SEARCH, HEAP-PUSH, VECTOR
             """
         ] =
             new(state => {
@@ -59,6 +60,105 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
+        ["REVERSE", """
+            ( addr n -- )
+
+            Reverses the order of the n cells starting at addr, so the first one ends up last.
+
+                CREATE COUNTDOWN  1 , 2 , 3 , 4 , 5 ,
+                COUNTDOWN 5 REVERSE
+                : .COUNTDOWN ( -- )  5 0 DO  COUNTDOWN I CELLS + ?  LOOP ;
+                .COUNTDOWN  \ 5 4 3 2 1
+
+            It works on a vector's items too, as SORT does.
+            A character takes up a cell in Ian's Forth, so it reverses a string as well:
+
+                VARIABLE WORD$
+                S" stressed" WORD$ $!
+                WORD$ $@ 2DUP REVERSE TYPE  \ desserts
+
+            REVERSE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SORT, SHUFFLE, VECTOR
+            """
+        ] =
+            Region((state, address, length) => state.Memory.Span(address, length).Reverse()),
+
+        ["BINARY-SEARCH", """
+            ( addr n x xt -- u flag )
+
+            Looks for x in the n cells starting at addr, which have to be sorted already.
+            It leaves the position of x, counting from 0, and true, or the position where x would go and false.
+            The word with the execution token xt compares two cells as SORT's does: it takes ( x1 x2 -- flag ), and leaves true if x1 goes before x2.
+
+                CREATE PRIMES  2 , 3 , 5 , 7 , 11 , 13 ,
+                PRIMES 6 7 ' < BINARY-SEARCH . .  \ -1 3
+                PRIMES 6 8 ' < BINARY-SEARCH . .  \ 0 4
+
+            Each comparison halves the cells left to look through, so it finds x among a million cells with about 20 of them.
+            Use the same word that sorted the cells, so cells sorted with ' > need ' > here too.
+            If several cells are the same as x, it leaves the position of the first.
+
+            The position where x would go is where INSERT-NTH puts it to keep a vector sorted:
+
+                VECTOR VALUE SCORES
+                : ADD-SCORE ( n -- )  DUP >R  SCORES CELL+ SCORES @ R> ['] < BINARY-SEARCH DROP  SCORES INSERT-NTH ;
+                70 ADD-SCORE  95 ADD-SCORE  82 ADD-SCORE
+                SCORES ' . EACH  \ 70 82 95
+
+            BINARY-SEARCH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SORT, INSERT-NTH, HEAP-PUSH, COMPARE
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 4) {
+                    return Errors.Underflow(4);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var before)) {
+                    return Errors.Token();
+                }
+
+                var item = stateStack.Pop();
+                var count = stateStack.Pop();
+                var address = stateStack.Pop();
+                var memory = state.Memory;
+
+                if (!memory.Contains(address, count)) {
+                    return Errors.Range();
+                }
+
+                var low = 0L;
+                var high = count;
+
+                while (low < high) {
+                    var middle = low + (high - low) / 2;
+
+                    if (Precedes(state, before, memory[address + middle], item, out var earlier) is not Ok and var result) {
+                        return result;
+                    }
+
+                    if (earlier) {
+                        low = middle + 1;
+                    }
+                    else {
+                        high = middle;
+                    }
+                }
+
+                var later = true;
+
+                if (low < count && Precedes(state, before, item, memory[address + low], out later) is not Ok and var outcome) {
+                    return outcome;
+                }
+
+                stateStack.Push(low, Flag(!later));
+
+                return Result.Ok;
+            }),
+
         ["VECTOR", """
             ( -- v )
 
@@ -81,7 +181,7 @@ public static partial class Words {
 
             VECTOR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: PUSH, FPUSH, POP, NTH, EACH, MAP, FILTER, REDUCE, TABLE, FREE
+            See also: PUSH, FPUSH, POP, NTH, INSERT-NTH, REMOVE-NTH, EACH, MAP, FILTER, REDUCE, HEAP-PUSH, TABLE, FREE
             """
         ] =
             new(state => {
@@ -106,7 +206,7 @@ public static partial class Words {
 
             PUSH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: POP, FPUSH, VECTOR, NTH
+            See also: POP, FPUSH, INSERT-NTH, HEAP-PUSH, VECTOR, NTH
             """
         ] =
             new(state => {
@@ -173,7 +273,7 @@ public static partial class Words {
 
             POP isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: PUSH, VECTOR
+            See also: PUSH, REMOVE-NTH, HEAP-POP, VECTOR
             """
         ] =
             Take((state, vector) => {
@@ -206,7 +306,7 @@ public static partial class Words {
 
             NTH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: PUSH, VECTOR, @, !
+            See also: PUSH, INSERT-NTH, REMOVE-NTH, VECTOR, @, !
             """
         ] =
             new(state => {
@@ -223,10 +323,104 @@ public static partial class Words {
                 }
 
                 if ((ulong)index >= (ulong)length) {
-                    return Errors.Argument(length == 0 ? "Requires a vector with at least 1 item." : $"Requires an index from 0 to {length - 1}.");
+                    return NoItem(length);
                 }
 
                 stateStack.Push(vector + 1 + index);
+
+                return Result.Ok;
+            }),
+
+        ["INSERT-NTH", """
+            ( x n v -- )
+
+            Puts x into the vector v as item n, counting from 0, and moves the items from n on up one place to make room.
+
+                VECTOR VALUE LETTERS
+                CHAR a LETTERS PUSH  CHAR c LETTERS PUSH
+                CHAR b 1 LETTERS INSERT-NTH
+                LETTERS ' EMIT EACH  \ abc
+
+            n can be anything from 0, which puts x first, to the number of items, which puts it last as PUSH does.
+            It throws exception -24 for any other n.
+            Moving the items takes longer the more of them there are after n, so PUSH is quicker for adding to the end.
+            The vector has to be in memory reserved by ALLOCATE, as PUSH needs, so that it can grow.
+
+            INSERT-NTH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: REMOVE-NTH, NTH, PUSH, BINARY-SEARCH, VECTOR
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                var vector = stateStack.Pop();
+                var index = stateStack.Pop();
+                var item = stateStack.Pop();
+
+                if (!TryGetVector(state, vector, out var length)) {
+                    return NotVector();
+                }
+
+                if ((ulong)index > (ulong)length) {
+                    return Errors.Argument($"Requires an index from 0 to {length}.");
+                }
+
+                if (PushItem(state, vector, item) is not Ok and var result) {
+                    return result;
+                }
+
+                var items = state.Memory.Span(vector + 1 + index, (int)(length + 1 - index));
+                items[..^1].CopyTo(items[1..]);
+                items[0] = item;
+
+                return Result.Ok;
+            }),
+
+        ["REMOVE-NTH", """
+            ( n v -- x )
+
+            Takes item n, counting from 0, out of the vector v and leaves it, and moves the items after it down one place.
+
+                VECTOR VALUE LINE
+                10 LINE PUSH  20 LINE PUSH  30 LINE PUSH
+                0 LINE REMOVE-NTH .  \ 10
+                LINE ' . EACH  \ 20 30
+
+            Taking item 0 each time like that makes a queue, where PUSH adds to the back and REMOVE-NTH takes from the front.
+            It throws exception -24 if the vector has no item n, as NTH does.
+
+            REMOVE-NTH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: INSERT-NTH, POP, NTH, VECTOR
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var vector = stateStack.Pop();
+                var index = stateStack.Pop();
+
+                if (!TryGetVector(state, vector, out var length)) {
+                    return NotVector();
+                }
+
+                if ((ulong)index >= (ulong)length) {
+                    return NoItem(length);
+                }
+
+                var items = state.Memory.Span(vector + 1 + index, (int)(length - index));
+                
+                stateStack.Push(items[0]);
+                items[1..].CopyTo(items);
+                
+                state.Memory[vector] = length - 1;
 
                 return Result.Ok;
             }),
@@ -451,6 +645,160 @@ public static partial class Words {
                         return result;
                     }
                 }
+
+                return Result.Ok;
+            }),
+
+        ["HEAP-PUSH", """
+            ( x v xt -- )
+
+            Adds x to the heap in the vector v.
+            A heap keeps its items in an order that lets HEAP-POP find the first one quickly, which makes it a priority queue.
+            The word with the execution token xt compares two items as SORT's does: it takes ( x1 x2 -- flag ), and leaves true if x1 goes before x2.
+
+                VECTOR VALUE TODO
+                3 TODO ' < HEAP-PUSH  1 TODO ' < HEAP-PUSH  2 TODO ' < HEAP-PUSH
+                TODO ' < HEAP-POP .  \ 1
+                TODO ' < HEAP-POP .  \ 2
+
+            Adding an item compares it with only a few of the others, about 20 in a million, so it stays quick however big the heap gets.
+            Use the same word every time, and the same one for HEAP-POP: with ' < the smallest item comes first, and with ' > the largest.
+
+            The heap is an ordinary vector, so TODO @ leaves how many items it has, and TODO CELL+ @ is the one HEAP-POP would take next.
+            EACH goes through the items in the heap's order, which only puts the first one in its place.
+            The vector has to be in memory reserved by ALLOCATE, as PUSH needs, so that it can grow.
+            If the word throws an exception, HEAP-PUSH passes it on and leaves the vector as it was.
+
+            HEAP-PUSH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: HEAP-POP, PUSH, SORT, BINARY-SEARCH, VECTOR
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var before)) {
+                    return Errors.Token();
+                }
+
+                var vector = stateStack.Pop();
+                var item = stateStack.Pop();
+
+                if (PushItem(state, vector, item) is not Ok and var pushed) {
+                    return pushed;
+                }
+
+                var memory = state.Memory;
+                var length = memory[vector];
+                var index = length;
+
+                while (index > 1) {
+                    if (Precedes(state, before, item, memory[vector + index / 2], out var earlier) is not Ok and var result) {
+                        memory[vector] = length - 1;
+                        return result;
+                    }
+
+                    if (!earlier) {
+                        break;
+                    }
+
+                    index /= 2;
+                }
+
+                for (var slot = length; slot > index; slot /= 2) {
+                    memory[vector + slot] = memory[vector + slot / 2];
+                }
+
+                memory[vector + index] = item;
+
+                return Result.Ok;
+            }),
+
+        ["HEAP-POP", """
+            ( v xt -- x )
+
+            Takes the first item off the heap in the vector v and leaves it: the one that SORT with the same word would put first.
+            The word with the execution token xt compares two items as SORT's does, and has to be the one that HEAP-PUSH used.
+
+                VECTOR VALUE QUEUE
+                : ADD ( n -- )  QUEUE ['] < HEAP-PUSH ;
+                5 ADD  3 ADD  8 ADD  1 ADD
+                QUEUE ' < HEAP-POP .  \ 1
+
+            The items left are still a heap, so taking them all off leaves them in order:
+
+                : DRAIN ( -- )  BEGIN  QUEUE @  WHILE  QUEUE ['] < HEAP-POP .  REPEAT ;
+                DRAIN  \ 3 5 8
+
+            When two items tie, either can come first, so unlike SORT it doesn't keep them in the order they were added.
+            It throws exception -4 if the vector is empty, as POP does.
+            If the word throws an exception, HEAP-POP passes it on and leaves the vector as it was.
+
+            HEAP-POP isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: HEAP-PUSH, POP, SORT, VECTOR
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var before)) {
+                    return Errors.Token();
+                }
+
+                var vector = stateStack.Pop();
+
+                if (!TryGetVector(state, vector, out var length)) {
+                    return NotVector();
+                }
+
+                if (length == 0) {
+                    return new Error(Errors.StackUnderflow, "Requires a vector with at least 1 item.");
+                }
+
+                var memory = state.Memory;
+                var last = memory[vector + length];
+                var index = 1L;
+
+                while (2 * index < length) {
+                    var child = 2 * index;
+
+                    if (child + 1 < length) {
+                        if (Precedes(state, before, memory[vector + child + 1], memory[vector + child], out var right) is not Ok and var result) {
+                            return result;
+                        }
+
+                        if (right) {
+                            child++;
+                        }
+                    }
+
+                    if (Precedes(state, before, memory[vector + child], last, out var earlier) is not Ok and var outcome) {
+                        return outcome;
+                    }
+
+                    if (!earlier) {
+                        break;
+                    }
+
+                    index = child;
+                }
+
+                stateStack.Push(memory[vector + 1]);
+
+                for (var shift = BitOperations.Log2((ulong)index); shift > 0; shift--) {
+                    var child = index >> (shift - 1);
+                    memory[vector + child / 2] = memory[vector + child];
+                }
+
+                memory[vector + index] = last;
+                memory[vector] = length - 1;
 
                 return Result.Ok;
             }),
@@ -862,6 +1210,27 @@ public static partial class Words {
 
         return Result.Ok;
     });
+
+    private static Result Precedes(State state, Word before, long first, long second, out bool precedes) {
+        var stateStack = state.Stack;
+        precedes = false;
+        stateStack.Push(first, second);
+
+        if (before.Call(state) is not Ok and var result) {
+            return result;
+        }
+
+        if (stateStack.Count < 1) {
+            return Errors.Underflow(1);
+        }
+
+        precedes = stateStack.Pop() != 0;
+
+        return Result.Ok;
+    }
+
+    private static Error NoItem(long length) =>
+        Errors.Argument(length == 0 ? "Requires a vector with at least 1 item." : $"Requires an index from 0 to {length - 1}.");
 
     private static Error NotVector() =>
         new(Errors.InvalidAddress, "Requires a vector.");
