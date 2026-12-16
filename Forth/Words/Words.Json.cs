@@ -314,6 +314,93 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
+        ["JSON-EACH", """
+            ( j addr u xt -- )
+
+            Runs the word with the execution token xt on the path to each item of the array, or each value in the object, at the path addr u in the JSON j.
+            The word takes ( addr2 u2 -- ), and each path starts from the outside of the document, ready for the other JSON words:
+
+                S\" {\"langs\":[\"en\",\"fr\"],\"sizes\":{\"s\":1,\"m\":2}}" S>JSON VALUE DOC
+                : .PATH ( addr u -- )  TYPE SPACE ;
+                DOC S" langs" ' .PATH JSON-EACH  \ langs[0] langs[1]
+                DOC S" sizes" ' .PATH JSON-EACH  \ sizes.s sizes.m
+
+            With a quotation, it goes through an array without FORMAT or JSON-COUNT:
+
+                : .LANGS ( -- )  DOC S" langs" [: DOC -ROT JSON$@ TYPE SPACE ;] JSON-EACH ;
+                .LANGS  \ en fr
+
+            A key with a dot or a bracket in it goes in brackets and double quotes in its path, as S>JSON explains.
+            The word can also use what's under the path on the stack, as with EACH-LINE.
+            The path is temporary, like the strings S" makes outside of a definition: it's replaced once you've made eight more.
+
+            It throws exception -12 if the value is neither an array nor an object.
+            It throws -272 if there's no value at the path, and -271 if the path isn't written the way S>JSON explains.
+
+            JSON-EACH is in the JSON word list, so type ALSO JSON before using it.
+            It isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: JSON-COUNT, JSON-KEY@, S>JSON, EACH-KEY
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 4) {
+                    return Errors.Underflow(4);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var visit)) {
+                    return Errors.Token();
+                }
+
+                var valid = TryPopRegion(state, out var address, out var length);
+                var handle = stateStack.Pop();
+
+                if (!valid) {
+                    return Errors.Range();
+                }
+
+                if (!state.Memory.TryGetHandle<Json>(handle, out var json)) {
+                    return new Error(Errors.InvalidHandle, "Requires JSON from S>JSON.");
+                }
+
+                var path = ReadText(state, address, length).ToString();
+
+                if (json.Find(path, out var value) is Error missing) {
+                    return missing;
+                }
+
+                var members = value as OrderedDictionary<string, object?>;
+                var count = value is List<object?> items ? items.Count : members?.Count ?? -1;
+
+                if (count < 0) {
+                    return new Error(Errors.TypeMismatch, $"Requires {Json.Where(path)} to be an array or an object, not {Json.Describe(value)}.");
+                }
+
+                for (var i = 0; i < count; i++) {
+                    var key = members?.GetAt(i).Key;
+                    var each = key is null
+                        ? $"{path}[{i}]"
+                        : key.Length == 0 || key.AsSpan().IndexOfAny('.', '[') >= 0
+                            ? $"{path}[\"{key.Replace("\\", "\\\\").Replace("\"", "\\\"")}\"]"
+                            : path.Length == 0
+                                ? key
+                                : $"{path}.{key}";
+
+                    if (state.Transient(each, out var at, out var size) is Error full) {
+                        return full;
+                    }
+
+                    stateStack.Push(at, size);
+
+                    if (visit.Call(state) is not Ok and var result) {
+                        return result;
+                    }
+                }
+
+                return Result.Ok;
+            }),
+
         ["JSON-TYPE", """
             ( j addr u -- n )
 

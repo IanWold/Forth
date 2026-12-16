@@ -20,11 +20,11 @@ Writes a small package, publishes it on GitHub, and uses it from another program
 
 ### [Scripting](Scripting.md)
 
-Programs that run as commands: arguments, standard input, files and folders, running other commands, and building a program into a command of its own.
+Programs that run as commands: arguments, standard input, files, paths and folders, running other commands, and building a program into a command of its own.
 
 ### [Text and Data](Data.md)
 
-Strings, regular expressions, lists and tables, reading and writing JSON and CSV, reading XML, statistics and charts of data, dates and times, bytes, hashes, checksums and secrets, and big integers.
+Strings, regular expressions, lists and tables, reading and writing JSON and CSV, reading XML, statistics and charts of data, dates and times, bytes, hashes, checksums and secrets, compressed files and archives, and big integers.
 
 ### [Networking](Networking.md)
 

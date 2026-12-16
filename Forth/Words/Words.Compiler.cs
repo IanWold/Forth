@@ -1725,18 +1725,19 @@ public static partial class Words {
                 30 ' CHECK-AGE CATCH . .  \ 0 30
                 -5 ' CHECK-AGE CATCH .  \ 100
 
-            Use positive numbers for your own errors, because Forth uses negative ones.
+            Use positive numbers for your own errors, because Forth uses negative ones, or EXCEPTION for a number with a message of its own.
 
             It does nothing for 0 so that it can follow a word that leaves 0 for success, such as OPEN-FILE.
 
             If there's no CATCH, it clears the stack, prints a message and goes back to the prompt, or stops the program if it was run from a file.
 
-            See also: CATCH, ABORT, ABORT"
+            See also: CATCH, EXCEPTION, ABORT, ABORT"
             """
         ] =
             Take((state, code) => code switch {
                 0 => Result.Ok,
                 _ when state.Caught is { } caught && caught.Code == code => caught,
+                <= Errors.FirstException when Errors.FirstException - code < state.Exceptions.Count => new Error(code, state.Exceptions[(int)(Errors.FirstException - code)]),
                 _ => Errors.Thrown(code),
             }),
 

@@ -41,6 +41,7 @@ public class Output(TextWriter writer, bool terminal = false) {
     private Indenter? indenter;
     private bool styled;
     private bool hidden;
+    private bool alternate;
     private bool guarded;
 
     private enum Position {
@@ -232,15 +233,25 @@ public class Output(TextWriter writer, bool terminal = false) {
         }
     }
 
+    public void ShowAlternate(bool show) {
+        if (IsTerminal) {
+            target.Write(show ? "\e[?1049h" : "\e[?1049l");
+
+            alternate = show;
+
+            Guard();
+        }
+    }
+
     public void RestoreTerminal() {
-        if (!styled && !hidden) {
+        if (!styled && !hidden && !alternate) {
             return;
         }
 
-        original.Write($"{(styled ? "\e[0m" : "")}{(hidden ? "\e[?25h" : "")}");
+        original.Write($"{(styled ? "\e[0m" : "")}{(alternate ? "\e[?1049l" : "")}{(hidden ? "\e[?25h" : "")}");
         original.Flush();
 
-        styled = hidden = false;
+        styled = hidden = alternate = false;
     }
 
     private void Guard() {

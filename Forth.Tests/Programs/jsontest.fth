@@ -11,7 +11,7 @@ T{ JSON-WID FORTH-WORDLIST = -> FALSE }T
 T{ S" S>JSON" JSON-WID SEARCH-WORDLIST NIP -> -1 }T
 T{ S" JSON" FORTH-WORDLIST SEARCH-WORDLIST NIP -> -1 }T
 T{ S" JSON" JSON-WID SEARCH-WORDLIST -> 0 }T
-T{ 0 ' COUNT-NAME JSON-WID TRAVERSE-WORDLIST -> 25 }T
+T{ 0 ' COUNT-NAME JSON-WID TRAVERSE-WORDLIST -> 26 }T
 T{ ALSO JSON GET-ORDER PREVIOUS -> FORTH-WORDLIST JSON-WID 2 }T
 T{ ALSO JSON JSON GET-ORDER PREVIOUS -> FORTH-WORDLIST JSON-WID 2 }T
 T{ ALSO JSON [DEFINED] S>JSON PREVIOUS -> TRUE }T
@@ -24,7 +24,7 @@ T{ MARKER JSON-MARK -> }T
 T{ ALSO JSON DEFINITIONS : JSON-EXTRA 7 ; PREVIOUS DEFINITIONS -> }T
 T{ S" JSON-EXTRA" FIND-NAME -> 0 }T
 T{ ALSO JSON JSON-EXTRA PREVIOUS -> 7 }T
-T{ 0 ' COUNT-NAME JSON-WID TRAVERSE-WORDLIST -> 26 }T
+T{ 0 ' COUNT-NAME JSON-WID TRAVERSE-WORDLIST -> 27 }T
 T{ JSON-MARK S" JSON-EXTRA" JSON-WID SEARCH-WORDLIST -> 0 }T
 T{ S" S>JSON" JSON-WID SEARCH-WORDLIST NIP -> -1 }T
 
@@ -135,6 +135,29 @@ T{ JD S" " ' JSON-KEY@ CATCH NIP NIP NIP -> -4 }T
 T{ S\" [\"a\\\"b\", \"\\u0001\\u001f\", \"\\n\", \"\xE9\", 1E5, -0.0, {}, [], true]" S>JSON DUP S" " JSON>S S\" [\"a\\\"b\",\"\\u0001\\u001f\",\"\\n\",\"\xE9\",1E5,-0.0,{},[],true]" S= SWAP FREE THROW -> TRUE }T
 
 : SUM-I ( j -- n ) 0 SWAP DUP S" " JSON-COUNT 0 ?DO DUP I S" [%d].i" FORMAT JSON@ ROT + SWAP LOOP DROP ;
+
+TESTING JSON-EACH
+
+VARIABLE VISITED
+: VISIT ( addr u -- ) VISITED $+! S" |" VISITED $+! ;
+: VISITS ( j addr u -- addr2 u2 ) S" " VISITED $! ['] VISIT JSON-EACH VISITED $@ ;
+: COLLECTED ( j addr u -- i*x ) [: JP -ROT JSON@ ;] JSON-EACH ;
+
+S\" {\"k.[\\\"\\\\\":1}" S>JSON CONSTANT KJ
+
+T{ JD S" langs" VISITS S" langs[0]|langs[1]|" S= -> TRUE }T
+T{ JD S" " VISITS S" name|born|langs|ok|no|none|price|nested|" S= -> TRUE }T
+T{ JD S" nested.deep" VISITS S" nested.deep[0]|nested.deep[1]|" S= JD S" nested.deep[0]" VISITS S" nested.deep[0][0]|nested.deep[0][1]|" S= -> TRUE TRUE }T
+T{ JP S" " VISITS S\" [\"a.b\"]|q\"k|[\"\"]|x|w]|" S= -> TRUE }T
+T{ JP S\" [\"a.b\"]" VISITS S\" [\"a.b\"].c|" S= JP S\" [\"a.b\"].c" VISITS S\" [\"a.b\"].c[0]|[\"a.b\"].c[1]|" S= -> TRUE TRUE }T
+T{ KJ S" " VISITS S\" [\"k.[\\\"\\\\\"]|" S= KJ S\" [\"k.[\\\"\\\\\"]" JSON@ -> TRUE 1 }T
+T{ S" []" S>JSON DUP S" " VISITS NIP SWAP FREE S" {}" S>JSON DUP S" " VISITS NIP SWAP FREE -> 0 0 0 0 }T
+T{ JD S" name" ' VISIT ' JSON-EACH CATCH NIP NIP NIP NIP JD S" nope" ' VISIT ' JSON-EACH CATCH NIP NIP NIP NIP -> -12 -272 }T
+T{ JD S" x[" ' VISIT ' JSON-EACH CATCH NIP NIP NIP NIP 0 S" " ' VISIT ' JSON-EACH CATCH NIP NIP NIP NIP -> -271 -269 }T
+T{ JD S" langs" 0 ' JSON-EACH CATCH NIP NIP NIP NIP -> -256 }T
+T{ JD S" " ' JSON-EACH CATCH NIP NIP NIP -> -4 }T
+T{ JP S\" [\"a.b\"].c" COLLECTED -> 10 20 }T
+T{ VISITED $FREE KJ FREE -> 0 }T
 
 TESTING JSON{ }JSON JSON[ ]JSON JSON-KEY JSON$ JSON# JSONF# JSON-FLAG JSON-TEXT
 

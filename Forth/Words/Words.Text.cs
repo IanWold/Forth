@@ -117,6 +117,77 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
+        ["CAPSCOMPARE", """
+            ( addr1 u1 addr2 u2 -- n )
+
+            Compares two strings as COMPARE does, but without caring about capital and small letters.
+            It leaves 0 if they're the same, -1 if the first one comes before the second, or 1 if it comes after.
+
+                S" Apple" S" APPLE" CAPSCOMPARE .  \ 0
+                S" apple" S" Banana" CAPSCOMPARE .  \ -1
+                S" apple" S" Banana" COMPARE .  \ 1
+
+            It compares the capital of each letter, in every language, so é matches É.
+
+            CAPSCOMPARE isn't part of the Forth 2012 standard, so other Forths may not have it.
+            Gforth has it too, but only ignores the case of the letters from A to Z.
+
+            See also: COMPARE, UPPER, EDIT-DISTANCE
+            """
+        ] =
+            Regions((state, first, firstLength, second, secondLength) => {
+                static long Capital(long code) =>
+                    code < 0x80
+                    ? code is >= 'a' and <= 'z' ? code - 32 : code
+                    : IsCharacter(code) ? Rune.ToUpperInvariant(new Rune((int)code)).Value : code;
+
+                var memory = state.Memory;
+                var one = memory.Span(first, firstLength);
+                var other = memory.Span(second, secondLength);
+                var common = Math.Min(firstLength, secondLength);
+
+                for (var i = 0; i < common; i++) {
+                    var a = Capital(one[i]);
+                    var b = Capital(other[i]);
+
+                    if (a != b) {
+                        state.Stack.Push(a < b ? -1 : 1);
+                        return Result.Ok;
+                    }
+                }
+
+                state.Stack.Push(firstLength.CompareTo(secondLength));
+
+                return Result.Ok;
+            }),
+
+        ["EDIT-DISTANCE", """
+            ( addr1 u1 addr2 u2 -- n )
+
+            Leaves how many changes turn the first string into the second, where a change adds, removes or replaces a character, or swaps two that are next to each other.
+
+                S" kitten" S" sitting" EDIT-DISTANCE .  \ 3
+                S" teh" S" the" EDIT-DISTANCE .  \ 1
+                S" same" S" same" EDIT-DISTANCE .  \ 0
+
+            The prompt uses it to suggest the word you meant when you mistype one, and it suits a spell checker, or matching what someone typed to the nearest choice.
+            It's the Levenshtein distance, except that a swap is one change rather than two, which is closer to how people mistype.
+            Capital and small letters are different, so use LOWER on both strings first to ignore them.
+            Its time grows with the product of the two lengths, so it's for words and lines rather than whole files.
+
+            EDIT-DISTANCE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CAPSCOMPARE, COMPARE, LOWER
+            """
+        ] =
+            Regions((state, first, firstLength, second, secondLength) => {
+                var memory = state.Memory;
+
+                state.Stack.Push(EditDistance<long>(memory.Span(first, firstLength), memory.Span(second, secondLength)));
+
+                return Result.Ok;
+            }),
+
         ["TRIM", """
             ( addr1 u1 -- addr2 u2 )
 
@@ -160,16 +231,14 @@ public static partial class Words {
                 S" Hello, World" UPPER TYPE  \ HELLO, WORLD
 
             It changes letters from every language, such as é to É, and leaves everything else as it is.
-            To compare two strings without caring about capitals, change both of them first:
-
-                S" Yes" UPPER S" YES" COMPARE .  \ 0
+            To compare two strings without caring about capitals, use CAPSCOMPARE instead.
 
             The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
 
             UPPER isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: LOWER, COMPARE
+            See also: LOWER, CAPSCOMPARE, COMPARE
             """
         ] =
             Text((state, text) => {
@@ -1541,14 +1610,19 @@ public static partial class Words {
             return Errors.Range();
         }
 
+        return StoreString(state, variable, memory.Span(address, length).ToArray(), append);
+    }
+
+    private static Result StoreString(State state, long variable, ReadOnlySpan<long> text, bool append) {
+        var memory = state.Memory;
+
         if (GetStringBuffer(state, variable, out var buffer, out var size) is Error error) {
             return error;
         }
 
         var start = append && buffer != 0 ? memory[buffer] : 0;
-        var text = memory.Span(address, length).ToArray();
 
-        if (Reserve(state, variable, ref buffer, size, 1 + start + length) is Error full) {
+        if (Reserve(state, variable, ref buffer, size, 1 + start + text.Length) is Error full) {
             return full;
         }
 
@@ -1556,9 +1630,9 @@ public static partial class Words {
             memory.Detach(buffer);
         }
 
-        memory[buffer] = start + length;
-        
-        text.CopyTo(memory.Span(buffer + 1 + start, length));
+        memory[buffer] = start + text.Length;
+
+        text.CopyTo(memory.Span(buffer + 1 + start, text.Length));
 
         return Result.Ok;
     }
@@ -1601,5 +1675,31 @@ public static partial class Words {
             match = Match.Empty;
             return new Error(Errors.InvalidPattern, exception.Message);
         }
+    }
+
+    public static int EditDistance<T>(ReadOnlySpan<T> a, ReadOnlySpan<T> b) where T : IEquatable<T> {
+        var rows = new int[3, b.Length + 1];
+
+        for (var j = 0; j <= b.Length; j++) {
+            rows[0, j] = j;
+        }
+
+        for (var i = 1; i <= a.Length; i++) {
+            var (current, previous, before) = (i % 3, (i - 1) % 3, (i + 1) % 3);
+            rows[current, 0] = i;
+
+            for (var j = 1; j <= b.Length; j++) {
+                var cost = a[i - 1].Equals(b[j - 1]) ? 0 : 1;
+                var best = Math.Min(Math.Min(rows[previous, j] + 1, rows[current, j - 1] + 1), rows[previous, j - 1] + cost);
+
+                if (i > 1 && j > 1 && a[i - 1].Equals(b[j - 2]) && a[i - 2].Equals(b[j - 1])) {
+                    best = Math.Min(best, rows[before, j - 2] + 1);
+                }
+
+                rows[current, j] = best;
+            }
+        }
+
+        return rows[a.Length % 3, b.Length];
     }
 }

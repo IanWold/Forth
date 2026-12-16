@@ -1,4 +1,4 @@
-Ian's Forth has words for the text and data that programs work with: strings of any length, regular expressions, lists and tables, JSON, XML, CSV, statistics and charts, dates and times, bytes, with their hashes and checksums, and big integers. This guide goes through each of them. It assumes you've read the [tutorial](Tutorial.md), and a few of its examples use `-n` from the [scripting guide](Scripting.md) to work through what's piped into them.
+Ian's Forth has words for the text and data that programs work with: strings of any length, regular expressions, lists and tables, JSON, XML, CSV, statistics and charts, dates and times, bytes, with their hashes and checksums, compressed files and archives, and big integers. This guide goes through each of them. It assumes you've read the [tutorial](Tutorial.md), and a few of its examples use `-n` from the [scripting guide](Scripting.md) to work through what's piped into them.
 
 ## Strings
 
@@ -21,6 +21,13 @@ S" 18x5" S>N? . .  \ 0 0
 ```forth
 S"   Ada Lovelace  " TRIM UPPER TYPE  \ ADA LOVELACE
 S" notes.txt" S" .txt" STRING-SUFFIX? .  \ -1
+```
+
+`COMPARE` leaves 0 when two strings are the same, and -1 or 1 to say which comes first. `CAPSCOMPARE` does the same but takes no notice of capitals, which suits commands that people type:
+
+```forth
+S" Help" S" HELP" COMPARE .  \ 1
+S" Help" S" HELP" CAPSCOMPARE .  \ 0
 ```
 
 `SPLIT` runs a word on each piece of a string between a character:
@@ -106,6 +113,18 @@ SEEN ' .COUNT EACH-KEY  \ red 2 blue 1
 
 The table keeps its own copy of each string, so the strings that you store values under don't have to last, like the lines that `-n` gives.
 
+`EDIT-DISTANCE` counts the fewest letters that have to be added, removed, changed, or swapped with the one next to them to turn one string into another. That's how Ian's Forth suggests a word when you mistype one, and with a table of commands, a program can do the same:
+
+```forth
+TABLE VALUE COMMANDS
+1 S" start" COMMANDS TABLE!  2 S" stop" COMMANDS TABLE!  3 S" status" COMMANDS TABLE!
+2VARIABLE TYPED  VARIABLE BEST  VARIABLE FEWEST
+: CLOSER ( addr u n -- )
+  DROP 2DUP TYPED 2@ EDIT-DISTANCE  DUP FEWEST @ < IF FEWEST ! BEST $! ELSE DROP 2DROP THEN ;
+: SUGGEST ( addr u -- )  TYPED 2!  1000 FEWEST !  COMMANDS ['] CLOSER EACH-KEY  ." Did you mean " BEST $@ TYPE ." ?" ;
+S" stauts" SUGGEST  \ Did you mean status?
+```
+
 A vector is a list of cells that grows as you add to it. `PUSH` adds an item to the end, and `EACH` runs a word on every item. `MAP` and `FILTER` make new vectors from the items, and `REDUCE` combines them into one:
 
 ```forth
@@ -169,6 +188,16 @@ DOC FREE THROW
 ```
 
 `JSON?` checks whether there's a value at a path at all, and `JSON-TYPE` tells what kind of value it is. To read JSON that's piped into a program, use `STDIN SLURP-FID` in place of `SLURP-FILE`.
+
+`JSON-EACH` runs a word on the path to each item of an array, or each value of an object, so a loop doesn't need `FORMAT` or `JSON-COUNT`. The paths start from the outside of the document, ready for the other JSON words:
+
+```forth
+: .PATH ( addr u -- )  TYPE SPACE ;
+S\" {\"red\":3,\"green\":[1,2]}" S>JSON VALUE COUNTS
+COUNTS S" " ' .PATH JSON-EACH  \ red green
+COUNTS S" green" ' .PATH JSON-EACH  \ green[0] green[1]
+COUNTS FREE THROW
+```
 
 ## Writing JSON
 
@@ -283,6 +312,15 @@ PEOPLE CLOSE-FILE THROW
 
 A field in double quotes can hold commas and line breaks, and two double quotes in a row stand for one. The strings only last until the word finishes, so copy any that you want to keep.
 
+CSV that's already in memory, such as the body of a page that `HTTP-GET` fetched, becomes a file that `EACH-ROW` reads with `S>FILE`:
+
+```forth
+S\" item,price\nbread,2\n" S>FILE VALUE PRICES
+PRICES ' .ROW EACH-ROW  \ item: price
+\ bread: 2
+PRICES CLOSE-FILE THROW
+```
+
 To read tab-separated values, store a tab in `CSV-SEPARATOR` with `9 TO CSV-SEPARATOR`. `READ-CSV`, which Gforth has as well, is another way to read CSV: it takes a file's name, and runs a word on each field, along with the field's place in its row and the row's number.
 
 `.QUOTED-CSV` prints a field in double quotes, with each double quote in it written twice, so a program can write CSV a field at a time:
@@ -304,7 +342,17 @@ S" born.csv" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ name,born
 \ "Grace Hopper",1906
 ```
 
-Printing goes back to the screen afterwards, even if the word throws an exception. The file can be a pipe from `OPEN-PIPE` or a socket too, and `>STRING-EXECUTE` leaves what a word prints as a string instead.
+Printing goes back to the screen afterwards, even if the word throws an exception. The file can be a pipe from `OPEN-PIPE` or a socket too, and `>STRING-EXECUTE` leaves what a word prints as a string instead. `$>FILE` makes a file that adds what's written to it to the string in a variable, so the same word can add CSV to a string that the program is building, such as the body of a request:
+
+```forth
+VARIABLE BODY
+BODY $>FILE VALUE BODY-FILE
+' .PEOPLE BODY-FILE OUTFILE-EXECUTE  BODY-FILE CLOSE-FILE THROW
+BODY $@ TYPE  \ name,born
+\ "Lovelace, Ada",1815
+\ "Grace Hopper",1906
+BODY $FREE
+```
 
 ## Reports
 
@@ -493,6 +541,66 @@ S" user-42" FNV1A 0 8 UM/MOD DROP .  \ 3
 ```
 
 It's easy to make strings that have the same `FNV1A`, so use `SHA256` wherever someone might try.
+
+## Compressed files and archives
+
+`GZIP` compresses bytes in the format that the `gzip` command uses, and `GUNZIP` unpacks them, checking their CRC32 on the way. Both leave a string in memory reserved by `ALLOCATE`. Write the bytes to a file opened with `BIN`, so that they go into it as they are:
+
+```forth
+VARIABLE LOG
+: STATUS ( n -- code )  37 MOD 0= IF 500 ELSE 200 THEN ;
+: LOG-LINE ( n -- )  DUP STATUS S" GET /page/%d %d" FORMAT LOG $+!  S\" \n" LOG $+! ;
+: MAKE-LOG ( -- )  1000 0 DO  I LOG-LINE  LOOP ;
+MAKE-LOG  LOG $@ NIP .  \ 17890
+S" access.log.gz" W/O BIN CREATE-FILE THROW VALUE PACKED
+LOG $@ GZIP  DUP .  2DUP PACKED WRITE-FILE THROW  DROP FREE THROW  \ 2249
+PACKED CLOSE-FILE THROW
+S" gzip -dc access.log.gz | tail -n 1" SYSTEM  \ GET /page/999 500
+```
+
+`OPEN-GUNZIP` unpacks a file as it's read, so `EACH-LINE` goes through a compressed log without unpacking all of it into memory first. Closing the file that it leaves closes the one it reads from as well:
+
+```forth
+VARIABLE FAILURES
+: FAILED ( addr u -- )  S"  500" STRING-SUFFIX? IF 1 FAILURES +! THEN ;
+S" access.log.gz" R/O OPEN-FILE THROW OPEN-GUNZIP VALUE LOG-FILE
+LOG-FILE ' FAILED EACH-LINE  LOG-FILE CLOSE-FILE THROW
+FAILURES @ .  \ 28
+```
+
+`DEFLATE` and `INFLATE` do the same for deflate data without gzip's header, which is how zip files and PNG pictures keep it. `INFLATE` also reads the zlib format, which Python's `zlib.compress` writes.
+
+`TAR-FILES` runs a word on the name of each file in a tar file, and `UNTAR-FILE` leaves what's in one of them. A tar file compressed with gzip, such as a `.tar.gz`, works too:
+
+```forth
+S" site/css" MAKE-DIR THROW
+S" <h1>Hello</h1>" S" site/index.html" SPIT-FILE
+S" h1 { color: teal }" S" site/css/style.css" SPIT-FILE
+S" tar czf site.tar.gz site/index.html site/css/style.css" SYSTEM
+: .NAME ( addr u -- )  TYPE CR ;
+S" site.tar.gz" ' .NAME TAR-FILES  \ site/index.html
+\ site/css/style.css
+S" site/index.html" S" site.tar.gz" UNTAR-FILE  2DUP TYPE  DROP FREE THROW  \ <h1>Hello</h1>
+```
+
+`ZIP-FILES` and `UNZIP-FILE` work the same way for zip files. A spreadsheet saved as `.xlsx` is a zip file of XML, and the text in its cells is in the file `xl/sharedStrings.xml`, so this word runs a word on each piece of text in a spreadsheet:
+
+```forth
+ALSO XML
+: SHEET-STRINGS ( addr u xt -- )
+  >R  S" xl/sharedStrings.xml" 2SWAP UNZIP-FILE
+  OVER >R  UTF8> S>XML  R> FREE THROW  R>
+  {: sheet xt :}
+  sheet S" si" XML-COUNT 0 ?DO
+    sheet I S" si[%d].t" FORMAT XML$@ xt EXECUTE
+  LOOP
+  sheet FREE THROW ;
+PREVIOUS
+```
+
+`S" budget.xlsx" ' .NAME SHEET-STRINGS` would print each one on a line of its own.
+
+The words that unpack data throw an exception rather than fill memory when the result would be more than `ALLOCATE` can reserve, so a small file that unpacks to something huge does no harm.
 
 ## Secrets
 

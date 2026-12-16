@@ -151,4 +151,60 @@ T{ S" blocks.blk" FILE-EXISTS? -> FALSE }T
 T{ GO-HOME -> 0 }T
 T{ S" blocks.blk" FILE-EXISTS? -> TRUE }T
 
+TESTING BASENAME DIRNAME EXTENSION PATH-JOIN
+
+T{ S" a/b/c.txt" BASENAME S" c.txt" S= S" a/b/c.txt" DIRNAME S" a/b/" S= -> TRUE TRUE }T
+T{ S" c.txt" BASENAME S" c.txt" S= S" c.txt" DIRNAME NIP -> TRUE 0 }T
+T{ S" /c.txt" DIRNAME S" /" S= S" /c.txt" BASENAME S" c.txt" S= -> TRUE TRUE }T
+T{ S" a/b/" BASENAME NIP S" a/b/" DIRNAME S" a/b/" S= -> 0 TRUE }T
+T{ S" " BASENAME NIP S" " DIRNAME NIP S" " EXTENSION NIP -> 0 0 0 }T
+T{ S" a/b/c.txt" OVER SWAP BASENAME DROP SWAP - S" a/b/c.txt" OVER SWAP DIRNAME DROP = -> 4 CHARS TRUE }T
+T{ S" a\b" BASENAME S" a\b" S= -> TRUE }T
+T{ S" a/b/c.txt" EXTENSION S" .txt" S= S" x.tar.gz" EXTENSION S" .gz" S= S" file." EXTENSION S" ." S= -> TRUE TRUE TRUE }T
+T{ S" .bashrc" EXTENSION NIP S" README" EXTENSION NIP S" a.d/file" EXTENSION NIP S" a/.hidden" EXTENSION NIP -> 0 0 0 0 }T
+T{ S" a/..c" EXTENSION S" .c" S= S" a.d/b.e" EXTENSION S" .e" S= -> TRUE TRUE }T
+T{ S" a/b.c" 2DUP EXTENSION + ROT ROT + = S" a/b" 2DUP EXTENSION DROP ROT ROT + = -> TRUE TRUE }T
+T{ S" a" S" b" PATH-JOIN S" a/b" S= S" a/" S" b/c" PATH-JOIN S" a/b/c" S= -> TRUE TRUE }T
+T{ S" a" S" /etc/hosts" PATH-JOIN S" /etc/hosts" S= S" /" S" b" PATH-JOIN S" /b" S= -> TRUE TRUE }T
+T{ S" " S" b" PATH-JOIN S" b" S= S" a" S" " PATH-JOIN S" a" S= S" " S" " PATH-JOIN NIP -> TRUE TRUE 0 }T
+T{ S" a" S" ../b" PATH-JOIN S" a/../b" S= S" né" S" 😀" PATH-JOIN S" né/😀" S= -> TRUE TRUE }T
+T{ S" photos/2026/beach.jpg" 2DUP DIRNAME 2SWAP BASENAME PATH-JOIN S" photos/2026/beach.jpg" S= -> TRUE }T
+
+TESTING COPY-FILE FILE-MODIFIED FILE-MODE SET-FILE-MODE
+
+: SLURPED ( addr u -- addr2 u2 ) SLURP-FILE OVER >R PAD SWAP DUP >R CMOVE R> R> FREE THROW PAD SWAP ;
+
+T{ S" Original" S" copyme.txt" SPIT-FILE S" copyme.txt" S" copied.txt" COPY-FILE -> 0 }T
+T{ S" copied.txt" SLURPED S" Original" S= -> TRUE }T
+T{ S" Newer" S" copyme.txt" SPIT-FILE S" copyme.txt" S" copied.txt" COPY-FILE S" copied.txt" SLURPED S" Newer" S= -> 0 TRUE }T
+T{ S" no-such.txt" S" copied2.txt" COPY-FILE S" copied2.txt" FILE-EXISTS? -> -283 FALSE }T
+T{ S" copyme.txt" S" no-such-folder/copy.txt" COPY-FILE S" tree" S" tree-copy" COPY-FILE -> -283 -283 }T
+T{ S" copyme.txt" FILE-MODIFIED SWAP NOW - ABS 10 < -> 0 TRUE }T
+T{ S" tree" FILE-MODIFIED NIP S" no-such.txt" FILE-MODIFIED -> 0 0 -285 }T
+T{ 416 S" copyme.txt" SET-FILE-MODE S" copyme.txt" FILE-MODE -> 0 416 0 }T
+T{ 493 S" copyme.txt" SET-FILE-MODE S" copyme.txt" S" mode-copy.txt" COPY-FILE S" mode-copy.txt" FILE-MODE -> 0 0 493 0 }T
+T{ -1 S" copyme.txt" SET-FILE-MODE 4096 S" copyme.txt" SET-FILE-MODE S" copyme.txt" FILE-MODE -> -287 -287 493 0 }T
+T{ 420 S" no-such.txt" SET-FILE-MODE S" no-such.txt" FILE-MODE -> -287 0 -286 }T
+T{ S" tree" FILE-MODE NIP 0 S" tree" SET-FILE-MODE 448 S" tree" SET-FILE-MODE S" tree" FILE-MODE -> 0 0 0 448 0 }T
+T{ S\" #!/bin/sh\necho ran" S" run.sh" SPIT-FILE 448 S" run.sh" SET-FILE-MODE -> 0 }T
+T{ S" ./run.sh" SH-GET 2DUP S\" ran\n" S= ROT ROT DROP FREE -> TRUE 0 }T
+
+TESTING DELETE-TREE TEMP-FILE TEMP-DIR
+
+VARIABLE TEMP-PATH
+
+T{ S" doomed/a/b" MAKE-DIR S" doomed/a/b/file.txt" TOUCH S" doomed/top.txt" TOUCH S" kept/inside" MAKE-DIR S" kept/inside/keep.txt" TOUCH -> 0 0 }T
+T{ S" ln -s ../kept/inside doomed/link && ln -s kept linked" SYSTEM $? -> 0 }T
+T{ S" doomed" DELETE-TREE S" doomed" DIR-EXISTS? S" kept/inside/keep.txt" FILE-EXISTS? -> 0 FALSE TRUE }T
+T{ S" doomed" DELETE-TREE S" copyme.txt" DELETE-TREE S" copyme.txt" FILE-EXISTS? -> -284 -284 TRUE }T
+T{ S" linked" DELETE-TREE S" linked" FILE-STATUS NIP S" kept/inside/keep.txt" FILE-EXISTS? -> 0 -67 TRUE }T
+T{ TEMP-FILE TEMP-PATH $! TEMP-PATH $@ FILE-EXISTS? TEMP-PATH $@ FILE-MODE -> TRUE 384 0 }T
+T{ TEMP-PATH $@ SLURP-FILE SWAP FREE -> 0 0 }T
+T{ TEMP-FILE 2DUP TEMP-PATH $@ S= ROT ROT DELETE-FILE TEMP-PATH $@ DELETE-FILE -> FALSE 0 0 }T
+T{ TEMP-DIR TEMP-PATH $! TEMP-PATH $@ DIR-EXISTS? TEMP-PATH $@ FILE-MODE -> TRUE 448 0 }T
+T{ TEMP-PATH $@ S" inner/deep" PATH-JOIN MAKE-DIR TEMP-PATH $@ S" inner/deep/file.txt" PATH-JOIN TOUCH -> 0 }T
+T{ TEMP-DIR 2DUP TEMP-PATH $@ S= ROT ROT DELETE-TREE -> FALSE 0 }T
+T{ TEMP-PATH $@ DELETE-TREE TEMP-PATH $@ DIR-EXISTS? -> 0 FALSE }T
+T{ TEMP-PATH $FREE -> }T
+
 CR .( End of folder tests) CR

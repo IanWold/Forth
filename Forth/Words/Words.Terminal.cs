@@ -466,6 +466,41 @@ public static partial class Words {
         ] =
             Write(state => state.Output.ShowCursor(true)),
 
+        ["ALTERNATE-SCREEN", """
+            ( -- )
+
+            Switches the terminal to its second screen, which starts empty, so a full-screen program such as an editor or a game can draw on it without losing what was on the screen before.
+
+                ALTERNATE-SCREEN PAGE ." Playing..." MAIN-SCREEN  \ Playing...
+
+            The cursor stays where it was, so PAGE is the way to start at the top.
+            MAIN-SCREEN switches back, and the screen is as it was before, with the program's own drawing gone.
+            The prompt switches back before it prints ok, and so does a program when it ends, even when Ctrl+C stops it.
+            It does nothing when the output isn't a terminal.
+
+            ALTERNATE-SCREEN isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: MAIN-SCREEN, PAGE, CURSOR-HIDE, FORM
+            """
+        ] =
+            Write(state => state.Output.ShowAlternate(true)),
+
+        ["MAIN-SCREEN", """
+            ( -- )
+
+            Switches the terminal back to its main screen after ALTERNATE-SCREEN, which shows what was there before.
+
+                ALTERNATE-SCREEN PAGE ." Playing..." MAIN-SCREEN  \ Playing...
+
+            It does nothing when the output isn't a terminal.
+
+            MAIN-SCREEN isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: ALTERNATE-SCREEN
+            """
+        ] =
+            Write(state => state.Output.ShowAlternate(false)),
+
         ["AT-DELTAXY", """
             ( n1 n2 -- )
 
