@@ -44,6 +44,7 @@ public static partial class Words {
         BlockWords(),
         StringWords(),
         SystemWords(),
+        OptionWords(),
         ProjectWords(),
         TaskWords(),
         TextWords(),

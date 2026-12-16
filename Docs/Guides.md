@@ -20,7 +20,7 @@ Writes a small package, publishes it on GitHub, and uses it from another program
 
 ### [Scripting](Scripting.md)
 
-Programs that run as commands: arguments, standard input, files, paths and folders, running other commands, and building a program into a command of its own.
+Programs that run as commands: arguments, standard input, files, paths and folders, running other commands, and building a program into a command of its own that takes options as other commands do.
 
 ### [Text and Data](Data.md)
 

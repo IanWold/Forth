@@ -2,6 +2,7 @@ S" testingtest.fth" INCLUDED
 S" tester.fth" INCLUDED
 S" extratest.fth" INCLUDED
 S" systemtest.fth" INCLUDED
+S" optiontest.fth" INCLUDED
 S" quotationtest.fth" INCLUDED
 S" floattest.fth" INCLUDED
 S" outputtest.fth" INCLUDED

@@ -126,6 +126,7 @@ public class State {
     public int TokenStart { get; set; }
     public long CommandStatus { get; set; }
     public List<string> Exceptions { get; } = [];
+    public List<Option> Options { get; } = [];
     public List<string> Included { get; } = [];
     public HashSet<string> Loaded { get; } = [];
     public Bundle? Bundle { get; set; }
@@ -359,6 +360,15 @@ public class State {
 
     private string Caution => Theme.Paint("Warning:", Role.Warning, errors == Console.Error && Theme.OnErrors);
 
+    public void WriteErrors(List<string> lines) {
+        Output.EndStandardLine();
+        Output.Flush();
+
+        foreach (var line in lines) {
+            errors.WriteLine(line);
+        }
+    }
+
     public void ReportWarnings() {
         if (warnings.Count == 0) {
             return;
@@ -500,6 +510,19 @@ public class State {
 
     public string? Argument(long index) =>
         (ulong)index < (ulong)arguments.Count ? arguments[(int)index] : null;
+
+    public IReadOnlyList<string> Arguments => arguments;
+
+    public void ReplaceArguments(List<string> rest) {
+        if (arguments.Count == 0) {
+            return;
+        }
+
+        arguments.RemoveRange(1, arguments.Count - 1);
+        arguments.AddRange(rest);
+        
+        Memory[ArgumentCount] = arguments.Count;
+    }
 
     public string? NextArgument() {
         if (arguments.Count < 2) {
@@ -645,6 +668,7 @@ public class State {
         SetOrder(snapshot.Order.Where(WordLists.Contains));
         Current = WordLists.Contains(snapshot.Current) ? snapshot.Current : Forth;
         Included.RemoveRange(snapshot.Included, Included.Count - snapshot.Included);
+        Options.RemoveAll(option => option.Address >= snapshot.Here);
     }
 
     public void Reset(bool keepStacks) {

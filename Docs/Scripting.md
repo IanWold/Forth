@@ -98,7 +98,7 @@ Hello, Ada!
 Hello, Grace!
 ```
 
-`ARG` leaves an argument without using it up: `1 ARG` is the next one, and `0 ARG` is the name of the program, `ians-forth`. `ARGC @` is how many there are, counting `0 ARG`. When a program ends, Ian's Forth runs any arguments that are left as programs too, so use up the ones that are meant for yours.
+`ARG` leaves an argument without using it up: `1 ARG` is the next one, and `0 ARG` is the name of the program, `ians-forth`. `ARGC @` is how many there are, counting `0 ARG`. When a program ends, Ian's Forth runs any arguments that are left as programs too, so use up the ones that are meant for yours. For options such as `-v` and `--port 9000`, see the section on options at the end.
 
 `GETENV` leaves the value of an environment variable, or an empty string if there isn't one with that name:
 
@@ -331,3 +331,49 @@ The new file is a copy of `ians-forth` with the program attached to the end, so 
 Every `.fth` file in the program's folder, and in the folders inside it, is attached as well, apart from folders whose names start with a dot. `INCLUDE` and `REQUIRE` look for files among the attached ones before they look on the disk, so a program that's split across several files still works. Other files, such as data that the program reads, aren't attached.
 
 All the arguments go to the program, even ones like `--help`, and `0 ARG` is the new command's own name. On Windows, give it a name that ends in `.exe`. On macOS, `--build` signs it with `codesign`, which macOS requires before it will run it.
+
+## Options
+
+A command that other people use usually takes options as well as arguments, such as `-v` for more detail or `--port 9000`. `SWITCH`, `NUMBER-OPTION`, `DURATION-OPTION` and `TEXT-OPTION` declare them, each with what it's for, its default unless it's a switch, and its forms, and make a word that leaves the option's value. `PARSE-OPTIONS` then reads them from the arguments, and leaves the others for `NEXT-ARG`. Save this as `greeter.fth`:
+
+```forth greeter.fth
+S" Say it loudly" S" -l --loud" SWITCH LOUD
+S" How many times to say it" 1 S" -t --times" NUMBER-OPTION TIMES
+S" The greeting to use" S" Hello" S" -g --greeting" TEXT-OPTION GREETING
+PARSE-OPTIONS
+: GREET ( addr u -- )
+  TIMES 0 ?DO  GREETING TYPE ." , " 2DUP TYPE  LOUD IF ." !" ELSE ." ." THEN CR  LOOP 2DROP ;
+: GREET-ALL ( -- )  BEGIN NEXT-ARG DUP WHILE GREET REPEAT 2DROP ;
+GREET-ALL
+```
+
+```console
+$ ians-forth greeter.fth Ada --greeting=Hi --loud
+Hi, Ada!
+$ ians-forth greeter.fth -t 2 Grace
+Hello, Grace.
+Hello, Grace.
+```
+
+Options can come before, between or after the other arguments, and a value follows its option after a space or an `=`. Everything after `--` is left for `NEXT-ARG`, even if it starts with `-`. `DURATION-OPTION` reads a duration such as `30s` or `1h30m`, as `S>DURATION?` does, and leaves it in milliseconds, ready for `MS`.
+
+`--help` prints what the options are for, and leaves with exit status 0:
+
+```console
+$ ians-forth greeter.fth --help
+Options:
+  -l, --loud           Say it loudly
+  -t, --times=N        How many times to say it (default 1)
+  -g, --greeting=TEXT  The greeting to use (default Hello)
+  -h, --help           Print this help
+```
+
+An option that wasn't declared, or a value that's wrong, such as `--times many`, prints what's wrong and the same list on standard error, and leaves with exit status 2, as other commands do. `.USAGE` prints the list too, so a program that declares `-h` and `--help` itself can print a line about its other arguments first.
+
+Built with `--build`, the program is a command like any other, and its options work the same way:
+
+```console
+$ ians-forth --build greeter.fth -o greeter
+$ ./greeter --loud Ada
+Hello, Ada!
+```
