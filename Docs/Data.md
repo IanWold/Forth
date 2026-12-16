@@ -190,7 +190,7 @@ The word gets each field of the row as a string, and then the number of fields. 
 ```forth
 : .ROW ( addr1 u1 addr2 u2 n -- )  DROP 2SWAP TYPE ." : " TYPE CR ;
 S" people.csv" R/O OPEN-FILE THROW VALUE PEOPLE
-' .ROW PEOPLE EACH-ROW  \ name: born
+PEOPLE ' .ROW EACH-ROW  \ name: born
 \ Lovelace, Ada: 1815
 \ Grace Hopper: 1906
 PEOPLE CLOSE-FILE THROW
@@ -215,13 +215,14 @@ Ian's Forth keeps one character in each cell, so a string can hold text or bytes
 S" café" >UTF8 >HEX TYPE  \ 636166c3a9
 S" café" >UTF8 >BASE64 TYPE  \ Y2Fmw6k=
 S" Y2Fmw6k=" BASE64> UTF8> TYPE  \ café
-S" café" >UTF8 SHA256 TYPE  \ 850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e
+S" café" >UTF8 SHA256 >HEX TYPE  \ 850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e
 ```
 
 Text that only has ASCII characters is the same as its bytes, so it doesn't need `>UTF8`. A character above 255 isn't a byte, so these words throw an exception for it rather than guess.
 
-`SHA256` of a file opened with `BIN` gives the same hash that `sha256sum` prints for it. `>BASE64URL` writes the kind of base64 that goes in URLs and JSON Web Tokens, and `BASE64>` reads either kind. `HMAC-SHA256` signs a message with a secret key, as many web services ask you to:
+`SHA256` leaves the hash as 32 bytes, so `>HEX` shows it as the digits that `sha256sum` prints, and `SHA256` of a file opened with `BIN` gives the same hash. `>BASE64URL` writes the kind of base64 that goes in URLs and JSON Web Tokens, and `BASE64>` reads either kind. `HMAC-SHA256` signs a message with a secret key, as many web services ask you to, and leaves bytes too, so the signature can be written however the service wants it:
 
 ```forth
-S" GET /orders" S" secret" HMAC-SHA256 TYPE  \ 6437ed8bb9899709b3d01886ef60e4f7acbf8a8bf5817b12a3b1df41c737a890
+S" GET /orders" S" secret" HMAC-SHA256 >HEX TYPE  \ 6437ed8bb9899709b3d01886ef60e4f7acbf8a8bf5817b12a3b1df41c737a890
+S" GET /orders" S" secret" HMAC-SHA256 >BASE64URL TYPE  \ ZDfti7mJlwmz0BiG72Dk96y_iov1gXsSo7HfQcc3qJA
 ```

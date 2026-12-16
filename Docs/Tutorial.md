@@ -432,7 +432,7 @@ When a program is slower than you'd like, `PROFILE` runs a word and then shows h
 <0>
 ```
 
-`BENCH` runs a word many times and prints its average and fastest times, so `' SQUARES 100 BENCH` is a quick way to compare two ways of writing `SQUARES`.
+`BENCH` runs a word many times and prints its average and fastest times, so `100 ' SQUARES BENCH` is a quick way to compare two ways of writing `SQUARES`.
 
 ## Tasks
 

@@ -73,6 +73,17 @@ T{ 1 S" increment.fth" REQUIRED -> 2 }T
 T{ 1 S" increment.fth" REQUIRED -> 1 }T
 T{ 1 REQUIRE increment.fth -> 1 }T
 
+TESTING MARKER FORGETS INCLUDED FILES
+
+T{ S\" : MARKED 5 ;\n" S" marked.fth" SAVE -> }T
+MARKER BEFORE-MARKED
+T{ REQUIRE marked.fth MARKED -> 5 }T
+T{ 1 INCLUDE increment.fth -> 2 }T
+BEFORE-MARKED
+T{ [DEFINED] MARKED -> FALSE }T
+T{ REQUIRE marked.fth MARKED -> 5 }T
+T{ 1 REQUIRE increment.fth -> 1 }T
+
 TESTING ERRORS IN INCLUDED FILES
 
 T{ S\" 1 2\n1 0 /\n3 4" S" broken.fth" SAVE -> }T

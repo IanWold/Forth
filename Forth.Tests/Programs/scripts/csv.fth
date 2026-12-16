@@ -1,4 +1,4 @@
-\ Command line: ians-forth -e ':NONAME ( addr1 u1 addr2 u2 2 -- )  DROP 2SWAP TYPE ." : " TYPE CR ;  STDIN EACH-ROW'
+\ Command line: ians-forth -e 'STDIN :NONAME ( addr1 u1 addr2 u2 2 -- )  DROP 2SWAP TYPE ." : " TYPE CR ; EACH-ROW'
 \ Input: name,born
 \ Input: "Lovelace, Ada",1815
 \ Input: "Hopper,

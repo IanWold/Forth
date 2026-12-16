@@ -497,7 +497,7 @@ public class ReplTests {
         var interpreter = new Interpreter(new Output(screen.Writer), new Input(TextReader.Null), terminal: screen);
 
         Run(interpreter, "ALSO NET  TASK HOST  HOST CONSTRUCT  : GREET ( n -- )  S\" Hello\" ROT WRITE-LINE THROW  1 THROW ;");
-        Run(interpreter, ":NONAME  ['] GREET 8784 ['] SERVE CATCH DROP 2DROP ; HOST START-TASK");
+        Run(interpreter, ":NONAME  8784 ['] GREET ['] SERVE CATCH DROP 2DROP ; HOST START-TASK");
         screen.Type("\r");
 
         var reading = Task.Run(interpreter.ReadLine, cancellation);

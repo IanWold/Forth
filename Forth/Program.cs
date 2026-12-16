@@ -171,7 +171,7 @@ static int Watch(string[] arguments, Output output, Input input) {
 
         lock (gate) {
             running = null;
-            watched = interpreter.Included.Append(file).Distinct(comparer).ToDictionary(path => path, path => watched.TryGetValue(path, out var stamp) ? stamp : Stamp(path), comparer);
+            watched = interpreter.Loaded.Append(file).Distinct(comparer).ToDictionary(path => path, path => watched.TryGetValue(path, out var stamp) ? stamp : Stamp(path), comparer);
         }
 
         if (result is not Error { Code: Errors.UserInterrupt }) {

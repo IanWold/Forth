@@ -513,13 +513,13 @@ public static partial class Words {
             })),
 
         ["BENCH", """
-            ( xt n -- )
+            ( n xt -- )
 
             Runs a word n times, and then prints how long it took on average, and how long the fastest run took.
 
                 : SQUARE ( n -- n*n )  DUP * ;
                 : SQUARES ( -- )  1000 0 DO I SQUARE DROP LOOP ;
-                : SPEED ( -- )  ['] SQUARES 100 BENCH ;
+                : SPEED ( -- )  100 ['] SQUARES BENCH ;
 
             SPEED prints something like this:
 
@@ -541,9 +541,10 @@ public static partial class Words {
                     return Errors.Underflow(2);
                 }
 
+                var token = state.Stack.Pop();
                 var count = state.Stack.Pop();
 
-                if (!state.TryGetWord(state.Stack.Pop(), out var word)) {
+                if (!state.TryGetWord(token, out var word)) {
                     return Errors.Token();
                 }
 

@@ -4,7 +4,7 @@ VARIABLE GOT
 : FIELD+ ( addr u -- ) GOT $+! S" |" GOT $+! ;
 : FIELDS ( addr1 u1 ... addrn un n -- ) DUP 0= IF DROP EXIT THEN 1- -ROT 2>R RECURSE 2R> FIELD+ ;
 : ROW ( addr1 u1 ... addrn un n -- ) FIELDS S" ;" GOT $+! ;
-: ROWS-IN ( addr u fam -- addr2 u2 ) >R S" rows.csv" SPIT-FILE S" " GOT $! S" rows.csv" R> OPEN-FILE THROW ['] ROW OVER EACH-ROW CLOSE-FILE THROW GOT $@ ;
+: ROWS-IN ( addr u fam -- addr2 u2 ) >R S" rows.csv" SPIT-FILE S" " GOT $! S" rows.csv" R> OPEN-FILE THROW DUP ['] ROW EACH-ROW CLOSE-FILE THROW GOT $@ ;
 : ROWS ( addr u -- addr2 u2 ) R/O ROWS-IN ;
 
 T{ CSV-SEPARATOR CSV-QUOTE -> 44 34 }T
@@ -42,7 +42,7 @@ VARIABLE WIDE
 : COMMAS ( n -- addr u ) S" " WIDE $! 0 ?DO S" x," WIDE $+! LOOP S\" x\n" WIDE $+! WIDE $@ ;
 VARIABLE FIELD-COUNT
 : TALLY ( addr1 u1 ... addrn un n -- ) DUP FIELD-COUNT ! 0 ?DO 2DROP LOOP ;
-: TALLIED ( addr u -- n ) S" rows.csv" SPIT-FILE S" rows.csv" R/O OPEN-FILE THROW ['] TALLY OVER EACH-ROW CLOSE-FILE THROW FIELD-COUNT @ ;
+: TALLIED ( addr u -- n ) S" rows.csv" SPIT-FILE S" rows.csv" R/O OPEN-FILE THROW DUP ['] TALLY EACH-ROW CLOSE-FILE THROW FIELD-COUNT @ ;
 T{ 999 COMMAS TALLIED -> 1000 }T
 T{ 9999 COMMAS TALLIED -> 10000 }T
 
@@ -50,9 +50,9 @@ T{ 9999 COMMAS TALLIED -> 10000 }T
 T{ 10000 LONG-FIELD ROWS NIP -> 10004 }T
 
 : BOOM ( addr1 u1 ... addrn un n -- ) 99 THROW ;
-T{ S\" a\nb\n" S" rows.csv" SPIT-FILE S" rows.csv" R/O OPEN-FILE THROW DUP ' BOOM SWAP ' EACH-ROW CATCH NIP NIP SWAP CLOSE-FILE THROW -> 99 }T
-T{ ' ROW 9999 ' EACH-ROW CATCH NIP NIP -> -37 }T
-T{ 12345 STDIN ' EACH-ROW CATCH NIP NIP -> -256 }T
+T{ S\" a\nb\n" S" rows.csv" SPIT-FILE S" rows.csv" R/O OPEN-FILE THROW DUP ' BOOM ' EACH-ROW CATCH NIP NIP SWAP CLOSE-FILE THROW -> 99 }T
+T{ 9999 ' ROW ' EACH-ROW CATCH NIP NIP -> -37 }T
+T{ STDIN 12345 ' EACH-ROW CATCH NIP NIP -> -256 }T
 
 TESTING READ-CSV
 
@@ -142,23 +142,27 @@ T{ S" 日" ' >BASE64 CATCH NIP NIP S" 日" ' >BASE64URL CATCH NIP NIP -> -12 -12
 
 TESTING SHA256 HMAC-SHA256
 
-T{ S" " SHA256 S" e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" S= -> TRUE }T
-T{ S" abc" SHA256 S" ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" S= -> TRUE }T
-T{ S" abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq" SHA256 S" 248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1" S= -> TRUE }T
+T{ S" " SHA256 >HEX S" e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" S= -> TRUE }T
+T{ S" abc" SHA256 >HEX S" ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" S= -> TRUE }T
+T{ S" abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq" SHA256 >HEX S" 248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1" S= -> TRUE }T
 : MILLION-A ( -- addr u ) 1000000 ALLOCATE THROW DUP 1000000 [CHAR] a FILL 1000000 ;
-T{ MILLION-A 2DUP SHA256 S" cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0" S= -ROT DROP FREE THROW -> TRUE }T
-T{ S" café" >UTF8 SHA256 S" 850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e" S= -> TRUE }T
-T{ S" abc" SHA256 NIP -> 64 }T
+T{ MILLION-A 2DUP SHA256 >HEX S" cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0" S= -ROT DROP FREE THROW -> TRUE }T
+T{ S" café" >UTF8 SHA256 >HEX S" 850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e" S= -> TRUE }T
+T{ S" abc" SHA256 NIP -> 32 }T
+T{ S" abc" SHA256 DROP DUP C@ SWAP 31 CHARS + C@ -> 186 173 }T
+T{ S" abc" SHA256 >BASE64 S" ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=" S= -> TRUE }T
 T{ S" 日" ' SHA256 CATCH NIP NIP -> -12 }T
 
-T{ S" abc" S" abc.bin" SPIT-FILE S" abc.bin" R/O BIN OPEN-FILE THROW DUP SLURP-FID 2DUP SHA256 S" ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" S= -ROT DROP FREE THROW SWAP CLOSE-FILE THROW -> TRUE }T
+T{ S" abc" S" abc.bin" SPIT-FILE S" abc.bin" R/O BIN OPEN-FILE THROW DUP SLURP-FID 2DUP SHA256 >HEX S" ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" S= -ROT DROP FREE THROW SWAP CLOSE-FILE THROW -> TRUE }T
 
-T{ S" Hi There" S" 0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b" HEX> HMAC-SHA256 S" b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7" S= -> TRUE }T
-T{ S" what do ya want for nothing?" S" Jefe" HMAC-SHA256 S" 5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843" S= -> TRUE }T
-T{ S" Test Using Larger Than Block-Size Key - Hash Key First" S" aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" HEX> HMAC-SHA256 S" 60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54" S= -> TRUE }T
-T{ S" msg" S" kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk" HMAC-SHA256 S" d62ad25bb128e96ab6ef43464aaf2bb91b5b85f013381e9ba6be747e8d0911b2" S= -> TRUE }T
-T{ S" msg" S" kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk" HMAC-SHA256 S" c65585780e821bd312cfaa440c33cb28d6af6b323d4977ae83934834ce589e38" S= -> TRUE }T
-T{ S" " S" " HMAC-SHA256 S" b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad" S= -> TRUE }T
+T{ S" Hi There" S" 0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b" HEX> HMAC-SHA256 >HEX S" b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7" S= -> TRUE }T
+T{ S" what do ya want for nothing?" S" Jefe" HMAC-SHA256 >HEX S" 5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843" S= -> TRUE }T
+T{ S" Test Using Larger Than Block-Size Key - Hash Key First" S" aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" HEX> HMAC-SHA256 >HEX S" 60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54" S= -> TRUE }T
+T{ S" msg" S" kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk" HMAC-SHA256 >HEX S" d62ad25bb128e96ab6ef43464aaf2bb91b5b85f013381e9ba6be747e8d0911b2" S= -> TRUE }T
+T{ S" msg" S" kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk" HMAC-SHA256 >HEX S" c65585780e821bd312cfaa440c33cb28d6af6b323d4977ae83934834ce589e38" S= -> TRUE }T
+T{ S" GET /orders" S" secret" HMAC-SHA256 NIP -> 32 }T
+T{ S" 20261214" S" secret" HMAC-SHA256 S" us-east-1" 2SWAP HMAC-SHA256 >HEX S" 6bd0d883e5f6f8f3f42f0347104132fe08fffe164cca645694f3cbeccc19eca8" S= -> TRUE }T
+T{ S" " S" " HMAC-SHA256 >HEX S" b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad" S= -> TRUE }T
 T{ S" 日" S" key" ' HMAC-SHA256 CATCH >R 2DROP 2DROP R> -> -12 }T
 T{ S" msg" S" 日" ' HMAC-SHA256 CATCH >R 2DROP 2DROP R> -> -12 }T
 

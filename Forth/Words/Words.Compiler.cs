@@ -534,9 +534,17 @@ public static partial class Words {
                 START-OVER
                 [DEFINED] SQUARE .  \ 0
 
+            It forgets the files that INCLUDE and REQUIRE have loaded since as well, so REQUIRE loads them again:
+
+                S" : CUBE ( n -- n*n*n )  DUP DUP * * ;" S" cube.fth" SPIT-FILE
+                MARKER START-OVER
+                REQUIRE cube.fth
+                START-OVER
+                REQUIRE cube.fth  3 CUBE .  \ 27
+
             Use it to clear everything out before loading a new version of your program.
 
-            See also: [DEFINED], HERE
+            See also: [DEFINED], HERE, REQUIRE
             """
         ] =
             Defining((state, name) => {

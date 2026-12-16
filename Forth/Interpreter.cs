@@ -47,7 +47,7 @@ public partial class Interpreter {
 
     public bool IsDefining => state.IsDefining;
 
-    public IEnumerable<string> Included => state.Included;
+    public IEnumerable<string> Loaded => state.Loaded;
 
     public (string Line, int Start)? Failure { get; private set; }
 
@@ -480,7 +480,14 @@ public partial class Interpreter {
             return Errors.Overflow();
         }
 
-        state.Included.Add(Key(path, bundled));
+        var key = Key(path, bundled);
+        
+        state.Loaded.Add(key);
+
+        if (!state.Included.Contains(key)) {
+            state.Included.Add(key);
+        }
+
         var source = new FileSource(id, path, file.Settle(), bundled ? Bundle.Folder(path) : null);
         state.Push(source);
 

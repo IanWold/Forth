@@ -34,6 +34,8 @@ public class Job(long address, string name) {
     public int Depth { get; set; }
     public Error? Caught { get; set; }
     public Match? LastMatch { get; set; }
+    public List<(string Name, string Value)> RequestHeaders { get; set; } = [];
+    public Dictionary<string, string> ResponseHeaders { get; set; } = [with(StringComparer.OrdinalIgnoreCase)];
 
     public void Reset() {
         Stack = new();
@@ -45,6 +47,8 @@ public class Job(long address, string name) {
         LocalBase = LocalTop = Depth = 0;
         Caught = null;
         LastMatch = null;
+        RequestHeaders = [];
+        ResponseHeaders = new(StringComparer.OrdinalIgnoreCase);
         Wait = Wait.None;
         Awakened = false;
     }

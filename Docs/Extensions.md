@@ -12,6 +12,8 @@ GREET  \ Hello Hello
 
 The others are `FIND-NAME` and `FIND-NAME-IN`, which look up words, `VOCABULARY`, which makes a word list with a name, and `CS-DROP`, which helps in defining new control structures.
 
+Ian's Forth's own words that run a word take its execution token last, as `EACH-LINE`, `SORT` and `GLOB` do, so a quotation can follow the data it works on.
+
 ## Tasks
 
 Tasks run words side by side, following the multitasking proposal for the next standard. They take turns: each runs until it waits, as `MS` does, or gives the others a turn with `PAUSE`. At the prompt, tasks take their turns while Ian's Forth waits for you to type.
