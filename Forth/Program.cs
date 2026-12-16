@@ -296,7 +296,7 @@ static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) 
 }
 
 static void ReportError(Output output, string message, string[]? pointer = null, string? suggestion = null, string margin = "") {
-    output.EndLine();
+    output.EndStandardLine();
     output.Flush();
 
     var colors = Theme.OnErrors;

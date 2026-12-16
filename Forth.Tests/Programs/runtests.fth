@@ -27,4 +27,5 @@ S" checktest.fth" INCLUDED
 S" blocktest.fth" INCLUDED
 S" errortest.fth" INCLUDED
 S" limittest.fth" INCLUDED
+S" redirecttest.fth" INCLUDED
 S" packagetest.fth" INCLUDED

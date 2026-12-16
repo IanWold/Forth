@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -276,31 +277,118 @@ public static partial class Words {
             The placeholders are:
 
             - %d for a number, in decimal
-            - %x for a number, in hexadecimal
+            - %x and %X for a number in hexadecimal, with small or capital letters
+            - %b and %o for a number in binary or octal
+            - %c for a character
             - %s for a string, as addr u
-            - %f for a number from the float stack, as F. prints it
+            - %q for a string in quotation marks, with its special characters written the way S\" reads them
+            - %f for a number from the float stack, with 6 decimal places
+            - %e for a number from the float stack, in scientific notation
+            - %g for a number from the float stack, as F. prints it
             - %% for a percent sign
 
             The first placeholder takes the deepest value, so the values go on the stack in the same order as their placeholders in the string:
 
                 S" Ada" 36 S" %s is %d" FORMAT TYPE  \ Ada is 36
-                255 255 S" %d is $%x" FORMAT TYPE  \ 255 is $FF
-                1.5E0 S" %f%%" FORMAT TYPE  \ 1.5%
+                255 255 S" %d is $%X" FORMAT TYPE  \ 255 is $FF
+                1.5E0 S" %g%%" FORMAT TYPE  \ 1.5%
 
-            %d and %x ignore BASE.
-            %x treats the number as unsigned, so -1 is FFFFFFFFFFFFFFFF.
-            %f uses PRECISION, as F. does.
-            It throws exception -24 if a % in the string isn't followed by d, x, s, f or %.
+            A number between the % and the letter is a width, the fewest columns that the value takes up, with spaces in front.
+            A - before the width puts the spaces after the value instead, and a 0 before it fills a number with zeros.
+            A width never cuts a value that's wider.
+
+                42 42 42 S" [%5d] [%-5d] [%05d]" FORMAT TYPE  \ [   42] [42   ] [00042]
+
+            A . and a number after the width is the precision.
+            It's the number of decimal places for %f and %e, the number of significant digits for %g, the fewest digits for a whole number, and the most characters to keep from a string.
+
+                3.14159E0 3.14159E0 S" %.2f|%10.3e|" FORMAT TYPE  \ 3.14| 3.142e+00|
+
+            Widths count columns on the screen, as X-WIDTH does, so a Chinese character counts as two and tables still line up.
+            The placeholders work as they do in C's printf and Go's fmt.Printf.
+            %d, %x, %X, %b and %o ignore BASE.
+            %x, %X, %b and %o treat the number as unsigned, so -1 is ffffffffffffffff.
+            %g uses PRECISION unless it has a precision of its own.
+            It throws exception -24 if a % in the string isn't followed by one of those letters.
 
             The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
 
             FORMAT isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: N>S, TYPE, F., PRECISION
+            See also: N>S, TABULATE, TYPE, F., PRECISION
             """
         ] =
             new(state => {
+                static bool Placeholder(string format, ref int index, out bool left, out bool zero, out int width, out int precision) {
+                    static bool Read(string format, ref int index, out int value) {
+                        value = 0;
+
+                        for (; index < format.Length && char.IsAsciiDigit(format[index]); index++) {
+                            value = value * 10 + format[index] - '0';
+
+                            if (value > Memory.Limit) {
+                                return false;
+                            }
+                        }
+
+                        return true;
+                    }
+
+                    left = zero = false;
+                    precision = -1;
+
+                    for (; index < format.Length && format[index] is '-' or '0'; index++) {
+                        left |= format[index] == '-';
+                        zero |= format[index] == '0';
+                    }
+
+                    if (!Read(format, ref index, out width)) {
+                        return false;
+                    }
+
+                    if (index < format.Length && format[index] == '.') {
+                        index++;
+
+                        if (!Read(format, ref index, out precision)) {
+                            return false;
+                        }
+                    }
+
+                    return index < format.Length && format[index] is 'd' or 'x' or 'X' or 'b' or 'o' or 'c' or 's' or 'q' or 'f' or 'e' or 'g' or '%';
+                }
+
+                static string Quoted(ReadOnlySpan<char> text) {
+                    var quoted = new StringBuilder(text.Length + 2).Append('"');
+
+                    foreach (var rune in text.EnumerateRunes()) {
+                        var escape = rune.Value switch {
+                            '"' => "\\\"",
+                            '\\' => "\\\\",
+                            '\n' => "\\n",
+                            '\t' => "\\t",
+                            '\r' => "\\r",
+                            '\a' => "\\a",
+                            '\b' => "\\b",
+                            '\e' => "\\e",
+                            '\f' => "\\f",
+                            '\v' => "\\v",
+                            0 => "\\z",
+                            < 0x20 or >= 0x7F and < 0xA0 => $"\\x{rune.Value:x2}",
+                            _ => null,
+                        };
+
+                        if (escape is null) {
+                            quoted.Append(rune.ToString());
+                        }
+                        else {
+                            quoted.Append(escape);
+                        }
+                    }
+
+                    return quoted.Append('"').ToString();
+                }
+
                 var stateStack = state.Stack;
                 if (stateStack.Count < 2) {
                     return Errors.Underflow(2);
@@ -319,24 +407,24 @@ public static partial class Words {
                         continue;
                     }
 
-                    switch (++index < format.Length ? format[index] : '\0') {
-                        case 'd' or 'x':
-                            cellCount++;
-                            break;
+                    index++;
 
-                        case 's':
+                    if (!Placeholder(format, ref index, out _, out _, out _, out _)) {
+                        return Errors.Argument("Requires d, x, X, b, o, c, s, q, f, e, g or % after each %, with any flags, width and precision between.");
+                    }
+
+                    switch (format[index]) {
+                        case 's' or 'q':
                             cellCount += 2;
                             break;
 
-                        case 'f':
+                        case 'f' or 'e' or 'g':
                             floatCount++;
                             break;
 
-                        case '%':
+                        case not '%':
+                            cellCount++;
                             break;
-
-                        default:
-                            return Errors.Argument("Requires d, x, s, f or % after each %.");
                     }
                 }
 
@@ -369,16 +457,43 @@ public static partial class Words {
                         continue;
                     }
 
-                    switch (format[++index]) {
-                        case 'd':
-                            text.Append(Number.Format(cells[cell++], 10, digits));
+                    index++;
+                    Placeholder(format, ref index, out var left, out var zero, out var width, out var precision);
+
+                    var verb = format[index];
+                    var sign = "";
+                    string body;
+
+                    switch (verb) {
+                        case 'd' or 'x' or 'X' or 'b' or 'o':
+                            var value = cells[cell++];
+
+                            if (verb == 'd') {
+                                sign = value < 0 ? "-" : "";
+                                body = Number.Format(value, 10, digits)[sign.Length..].ToString();
+                            }
+                            else {
+                                body = Number.Format((ulong)value, negative: false, verb is 'b' ? 2 : verb is 'o' ? 8 : 16, digits).ToString();
+                            }
+
+                            if (verb == 'x') {
+                                body = body.ToLowerInvariant();
+                            }
+
+                            if (precision >= 0) {
+                                body = body.PadLeft(precision, '0');
+                                zero = false;
+                            }
+
                             break;
 
-                        case 'x':
-                            text.Append(Number.Format((ulong)cells[cell++], negative: false, 16, digits));
+                        case 'c':
+                            var code = cells[cell++];
+                            body = (IsCharacter(code) ? new Rune((int)code) : Rune.ReplacementChar).ToString();
+                            zero = false;
                             break;
 
-                        case 's':
+                        case 's' or 'q':
                             var start = cells[cell++];
                             var size = cells[cell++];
 
@@ -386,16 +501,68 @@ public static partial class Words {
                                 return Errors.Range();
                             }
 
-                            text.Append(ReadText(state, start, (int)size));
+                            var chars = ReadText(state, start, (int)size);
+
+                            if (precision >= 0) {
+                                var kept = 0;
+
+                                for (var runes = 0; runes < precision && kept < chars.Length; runes++) {
+                                    kept += char.IsSurrogatePair(chars[kept], kept + 1 < chars.Length ? chars[kept + 1] : '\0') ? 2 : 1;
+                                }
+
+                                chars = chars[..kept];
+                            }
+
+                            body = verb == 's' ? chars.ToString() : Quoted(chars);
+                            zero = false;
                             break;
 
-                        case 'f':
-                            text.Append(Number.FormatFixed(floats[real++], state.Precision));
+                        case 'f' or 'e' or 'g':
+                            var number = floats[real++];
+
+                            if (!double.IsFinite(number)) {
+                                body = Number.FormatFixed(number, state.Precision);
+                                zero = false;
+                            }
+                            else if (verb == 'f') {
+                                body = number.ToString($"F{(precision < 0 ? 6 : precision)}", CultureInfo.InvariantCulture);
+                            }
+                            else if (verb == 'e') {
+                                var scientific = number.ToString($"E{(precision < 0 ? 6 : precision)}", CultureInfo.InvariantCulture);
+                                var at = scientific.IndexOf('E');
+                                var exponent = int.Parse(scientific.AsSpan(at + 1), CultureInfo.InvariantCulture);
+
+                                body = string.Create(CultureInfo.InvariantCulture, $"{scientific.AsSpan(0, at)}e{(exponent < 0 ? '-' : '+')}{Math.Abs(exponent):00}");
+                            }
+                            else {
+                                body = Number.FormatFixed(number, precision < 0 ? state.Precision : Math.Max(precision, 1));
+                            }
+
+                            if (body.StartsWith('-')) {
+                                sign = "-";
+                                body = body[1..];
+                            }
+
                             break;
 
                         default:
                             text.Append('%');
-                            break;
+                            continue;
+                    }
+
+                    var room = width - Output.Columns(sign) - Output.Columns(body);
+
+                    if (room <= 0) {
+                        text.Append(sign).Append(body);
+                    }
+                    else if (left) {
+                        text.Append(sign).Append(body).Append(' ', room);
+                    }
+                    else if (zero) {
+                        text.Append(sign).Append('0', room).Append(body);
+                    }
+                    else {
+                        text.Append(' ', room).Append(sign).Append(body);
                     }
                 }
 
@@ -406,6 +573,159 @@ public static partial class Words {
                 stateStack.Push(result, resultLength);
 
                 return Result.Ok;
+            }),
+
+        ["TABULATE", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Lines up text in columns, and leaves the result.
+            A tab separates each cell in a line from the next, and each column is as wide as its widest cell, with two spaces between columns.
+
+                S\" Name\tBorn\nAda Lovelace\t1815\nAlan Turing\t1912" TABULATE  2DUP TYPE  DROP FREE THROW
+                \ Name          Born
+                \ Ada Lovelace  1815
+                \ Alan Turing   1912
+
+            A column lines up on the right when every cell below its first line is a number, such as 42, -3.5 or 12%, so a heading sits over its numbers.
+            Spaces at either end of a cell don't count, so cells can come from ., which prints a space after each number.
+            With >STRING-EXECUTE, it lines up anything that a word prints:
+
+                : PLANET ( addr u n -- )  >R TYPE 9 EMIT R> . CR ;
+                : PLANETS ( -- )  ." Planet" 9 EMIT ." Moons" CR  S" Earth" 1 PLANET  S" Jupiter" 95 PLANET ;
+                ' PLANETS >STRING-EXECUTE  2DUP TABULATE  2DUP TYPE  DROP FREE THROW  DROP FREE THROW
+                \ Planet   Moons
+                \ Earth        1
+                \ Jupiter     95
+
+            A line without a tab stays as it is and ends the table, so the lines after it can be a table of their own, with its own widths.
+            Widths count columns on the screen, as X-WIDTH does, so text with wide characters still lines up.
+            It works like Go's text/tabwriter.
+
+            The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
+
+            TABULATE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: >STRING-EXECUTE, FORMAT, X-WIDTH
+            """
+        ] =
+            Text((state, text) => {
+                static bool IsNumber(string cell) {
+                    var index = 0;
+                    var digits = 0;
+
+                    if (index < cell.Length && cell[index] is '-' or '+') {
+                        index++;
+                    }
+
+                    for (; index < cell.Length && char.IsAsciiDigit(cell[index]); index++) {
+                        digits++;
+                    }
+
+                    if (index < cell.Length && cell[index] == '.') {
+                        for (index++; index < cell.Length && char.IsAsciiDigit(cell[index]); index++) {
+                            digits++;
+                        }
+                    }
+
+                    if (digits == 0) {
+                        return false;
+                    }
+
+                    if (index < cell.Length && cell[index] is 'e' or 'E') {
+                        index++;
+
+                        if (index < cell.Length && cell[index] is '-' or '+') {
+                            index++;
+                        }
+
+                        var start = index;
+
+                        while (index < cell.Length && char.IsAsciiDigit(cell[index])) {
+                            index++;
+                        }
+
+                        if (index == start) {
+                            return false;
+                        }
+                    }
+
+                    if (index < cell.Length && cell[index] == '%') {
+                        index++;
+                    }
+
+                    return index == cell.Length;
+                }
+
+                var lines = text.Split('\n');
+
+                for (var first = 0; first < lines.Length;) {
+                    if (!lines[first].Contains('\t')) {
+                        first++;
+                        continue;
+                    }
+
+                    var end = first;
+                    while (end < lines.Length && lines[end].Contains('\t')) {
+                        end++;
+                    }
+
+                    var rows = new string[end - first][];
+                    var columns = 0;
+
+                    for (var row = 0; row < rows.Length; row++) {
+                        rows[row] = lines[first + row].Split('\t', StringSplitOptions.TrimEntries);
+                        columns = Math.Max(columns, rows[row].Length);
+                    }
+
+                    var widths = new int[columns];
+                    var numbers = new bool[columns];
+                    var words = new bool[columns];
+
+                    for (var row = 0; row < rows.Length; row++) {
+                        for (var column = 0; column < rows[row].Length; column++) {
+                            var cell = rows[row][column];
+
+                            widths[column] = Math.Max(widths[column], Output.Columns(cell));
+
+                            if (row > 0 && cell.Length > 0) {
+                                if (IsNumber(cell)) {
+                                    numbers[column] = true;
+                                }
+                                else {
+                                    words[column] = true;
+                                }
+                            }
+                        }
+                    }
+
+                    var line = new StringBuilder();
+
+                    for (var row = 0; row < rows.Length; row++) {
+                        line.Clear();
+
+                        for (var column = 0; column < rows[row].Length; column++) {
+                            var cell = rows[row][column];
+                            var room = widths[column] - Output.Columns(cell);
+
+                            if (column > 0) {
+                                line.Append("  ");
+                            }
+
+                            if (numbers[column] && !words[column]) {
+                                line.Append(' ', room).Append(cell);
+                            }
+                            else {
+                                line.Append(cell).Append(' ', room);
+                            }
+                        }
+
+                        lines[first + row] = line.ToString().TrimEnd(' ');
+                    }
+
+                    first = end;
+                }
+
+                return Allocated(state, string.Join('\n', lines));
             }),
 
         ["$!", """

@@ -207,6 +207,42 @@ To read tab-separated values, store a tab in `CSV-SEPARATOR` with `9 TO CSV-SEPA
 S" Lovelace, Ada" 1815 .PERSON  \ "Lovelace, Ada",1815
 ```
 
+`OUTFILE-EXECUTE` runs a word with everything that it prints going to a file instead of the screen, so the same word writes a CSV file:
+
+```forth
+: .PEOPLE ( -- )  ." name,born" CR  S" Lovelace, Ada" 1815 .PERSON  S" Grace Hopper" 1906 .PERSON ;
+S" born.csv" W/O CREATE-FILE THROW VALUE BORN
+' .PEOPLE BORN OUTFILE-EXECUTE
+BORN CLOSE-FILE THROW
+S" born.csv" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ name,born
+\ "Lovelace, Ada",1815
+\ "Grace Hopper",1906
+```
+
+Printing goes back to the screen afterwards, even if the word throws an exception. The file can be a pipe from `OPEN-PIPE` or a socket too, and `>STRING-EXECUTE` leaves what a word prints as a string instead.
+
+## Reports
+
+A number between the `%` and the letter of one of `FORMAT`'s placeholders is a width, the fewest columns that the value takes up. Values line up on the right, or on the left with a `-` in front of the width, and a `.` and a number after it is the precision, such as how many decimal places `%f` writes. That's enough to print a table a row at a time:
+
+```forth
+: .ITEM ( addr u n -- ) ( F: r -- )  S" %-8s%4d%9.2f" FORMAT TYPE CR ;
+S" Apples" 12 0.5E0 .ITEM  \ Apples    12     0.50
+S" Pears" 3 1.25E0 .ITEM  \ Pears      3     1.25
+```
+
+When the widths aren't known ahead of time, print a tab between the cells and let `TABULATE` work them out. It pads each column to its widest cell, and puts a column on the right when it holds numbers, so a heading sits over its numbers. With `>STRING-EXECUTE`, it lines up anything that a word prints:
+
+```forth
+: .FRUIT ( addr u n -- )  >R TYPE 9 EMIT R> . CR ;
+: .FRUITS ( -- )  ." Fruit" 9 EMIT ." Count" CR  S" Apples" 12 .FRUIT  S" Watermelons" 3 .FRUIT ;
+' .FRUITS >STRING-EXECUTE  2DUP TABULATE  2DUP TYPE  DROP FREE THROW  DROP FREE THROW  \ Fruit        Count
+\ Apples          12
+\ Watermelons      3
+```
+
+Both count columns on the screen, so a Chinese character, which takes two, still lines up. The strings that `>STRING-EXECUTE` and `TABULATE` leave are in memory reserved by `ALLOCATE`, so `FREE` gives each one back.
+
 ## Bytes, base64 and hashes
 
 Ian's Forth keeps one character in each cell, so a string can hold text or bytes. A file opened with `BIN` reads bytes, from 0 to 255. `>UTF8` turns text into the bytes that UTF-8 uses for it, and `UTF8>` turns them back. The words for hexadecimal, base64 and hashes work on bytes:

@@ -212,15 +212,8 @@ public partial class LineEditor(ITerminal terminal, Func<string, int, Completion
         return repeat || before.Length > 0 || after.Length > 0 ? [before + line[from..to].Replace('\t', ' ') + after, caret] : [caret];
     }
 
-    public static int Width(string text, int from, int to) {
-        var width = 0;
-
-        for (var i = from; i < to; i = Next(text, i)) {
-            width += Rune.TryGetRuneAt(text, i, out var rune) && IsWide(rune.Value) ? 2 : 1;
-        }
-
-        return width;
-    }
+    public static int Width(string text, int from, int to) =>
+        Output.Columns(text.AsSpan(from, to - from));
 
     private void Render(bool final = false) {
         var columns = terminal.Width;
@@ -479,18 +472,6 @@ public partial class LineEditor(ITerminal terminal, Func<string, int, Completion
 
         return previous;
     }
-
-    private static bool IsWide(int value) =>
-        value is >= 0x1100 and <= 0x115F
-            or >= 0x2E80 and <= 0xA4CF and not 0x303F
-            or >= 0xAC00 and <= 0xD7A3
-            or >= 0xF900 and <= 0xFAFF
-            or >= 0xFE30 and <= 0xFE4F
-            or >= 0xFF00 and <= 0xFF60
-            or >= 0xFFE0 and <= 0xFFE6
-            or >= 0x1F300 and <= 0x1F64F
-            or >= 0x1F900 and <= 0x1F9FF
-            or >= 0x20000 and <= 0x3FFFD;
 
     private string Top() =>
         Header.Length > 0 ? $"\r{Header}\r\n" : "";

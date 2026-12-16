@@ -356,11 +356,12 @@ public static partial class Words {
                 : GREET-TO ( n -- )  S" Hello" ROT WRITE-LINE THROW ;
                 STDOUT GREET-TO  \ Hello
 
+            OUTFILE-EXECUTE and >STRING-EXECUTE send what TYPE and . print somewhere else, but what's written to STDOUT still goes to standard output.
             CLOSE-FILE leaves it open.
 
             STDOUT isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: STDERR, STDIN, WRITE-LINE, TYPE
+            See also: STDERR, STDIN, WRITE-LINE, TYPE, OUTFILE-EXECUTE
             """
         ] =
             Constant(State.StandardOutput),
@@ -381,6 +382,90 @@ public static partial class Words {
             """
         ] =
             Constant(State.StandardError),
+
+        ["OUTFILE-EXECUTE", """
+            ( i*x xt fileid -- j*x )
+
+            Runs the word with the execution token xt, and sends everything that it prints to the file instead of the screen.
+
+                : GREET ( -- )  ." Hello, " ." world" CR ;
+                S" greeting.txt" W/O CREATE-FILE THROW  ' GREET OVER OUTFILE-EXECUTE  CLOSE-FILE THROW
+                S" greeting.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ Hello, world
+
+            Every word that prints goes to the file, such as TYPE, EMIT, CR, ., F. and .S, and so does what commands run by SYSTEM print.
+            The file can also be a pipe from OPEN-PIPE or a socket.
+            CR ends a line with a single line feed, as WRITE-LINE does.
+
+            Afterwards, printing goes back to where it went before, even if the word throws an exception, so a word run by OUTFILE-EXECUTE can use OUTFILE-EXECUTE or >STRING-EXECUTE itself.
+            Only the task that runs it is redirected, so other tasks keep printing to the screen.
+            Colors, styles and cursor words such as AT-XY and PAGE do nothing while printing goes to a file.
+            Error messages and warnings still go to the screen, and so does what's written to STDOUT or STDERR with WRITE-FILE.
+
+            It throws exception -37 if the file isn't open for writing, or if writing to it fails.
+
+            OUTFILE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: >STRING-EXECUTE, WRITE-FILE, STDOUT
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var id = stateStack.Pop();
+
+                if (!state.TryGetWord(stateStack.Pop(), out var word)) {
+                    return Errors.Token();
+                }
+
+                if (!state.TryGetFile(id, out var channel)) {
+                    return new Error(Errors.FileError, "Invalid file.");
+                }
+
+                if (!channel.CanWrite) {
+                    return new Error(Errors.FileError, "Requires a file that's open for writing.");
+                }
+
+                return Redirected(state, word, new Redirection(state, channel));
+            }),
+
+        [">STRING-EXECUTE", """
+            ( i*x xt -- j*x addr u )
+
+            Runs the word with the execution token xt, and leaves everything that it printed as a string instead of printing it.
+
+                : GREET ( -- )  ." Hello, " ." world" ;
+                ' GREET >STRING-EXECUTE  2DUP UPPER TYPE  DROP FREE THROW  \ HELLO, WORLD
+
+            It catches everything that OUTFILE-EXECUTE would send to a file, and works the same way afterwards and with tasks, colors and errors.
+            The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it, as in Gforth.
+            It throws exception -59 if the string would be too long.
+
+            >STRING-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OUTFILE-EXECUTE, TABULATE, FREE
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 1) {
+                    return Errors.Underflow(1);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var word)) {
+                    return Errors.Token();
+                }
+
+                var printed = new Redirection(state);
+
+                if (Redirected(state, word, printed) is not Ok and var result) {
+                    return result;
+                }
+
+                return Allocated(state, printed.Text);
+            }),
 
         // Whole files
         ["SLURP-FILE", """
@@ -1084,6 +1169,27 @@ public static partial class Words {
         ] =
             Constant(State.Seed),
     };
+
+    private static Result Redirected(State state, Word word, Redirection to) {
+        var output = state.Output;
+        var previous = output.Redirect;
+        Result result;
+
+        output.Redirect = to;
+
+        try {
+            result = word.Call(state);
+        }
+        finally {
+            output.Redirect = previous;
+        }
+
+        if (to.Failure is { Code: Errors.UserInterrupt }) {
+            state.Interrupted = false;
+        }
+
+        return result is Ok && to.Failure is { } failure ? failure : result;
+    }
 
     private static Result Command(State state, string command) {
         try {

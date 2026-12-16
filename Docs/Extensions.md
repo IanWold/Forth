@@ -22,7 +22,7 @@ The [tutorial](Tutorial.md) shows how to start a task. `GET` and `RELEASE` keep 
 
 ## Scripting
 
-A program can be a command like any other. `NEXT-ARG` reads the arguments that come after it, `GETENV` reads environment variables, and the file words read and write standard input, output and error. `SYSTEM` runs another command, and `SH-GET` leaves what it printed.
+A program can be a command like any other. `NEXT-ARG` reads the arguments that come after it, `GETENV` reads environment variables, and the file words read and write standard input, output and error. `SYSTEM` runs another command, and `SH-GET` leaves what it printed. `OUTFILE-EXECUTE`, from Gforth, runs a word with everything that it prints going to a file, a pipe or a socket, and `>STRING-EXECUTE` leaves what it printed as a string.
 
 `SLURP-FILE` and `SPIT-FILE` read and write a whole file in one go, `EACH-LINE` works through a file a line at a time, and `GLOB` finds files with a pattern such as `src/**/*.fth`.
 
@@ -38,10 +38,11 @@ SwiftForth's `PACKAGE`, `PRIVATE`, `PUBLIC` and `END-PACKAGE` keep the words tha
 
 ## Text and data
 
-`FORMAT` fills in the placeholders in a string, `SPLIT` breaks one into pieces, and `$!` and `$+!` keep a string of any length in a variable:
+`FORMAT` fills in the placeholders in a string, with widths that line values up, as C's `printf` does. `TABULATE` lines up text whose cells are split by tabs, `SPLIT` breaks a string into pieces, and `$!` and `$+!` keep a string of any length in a variable:
 
 ```forth
 3 10 S" %d of %d done" FORMAT TYPE  \ 3 of 10 done
+S" Ada" 1815 S" [%-8s|%6d]" FORMAT TYPE  \ [Ada     |  1815]
 ```
 
 Regular expressions, written the way .NET writes them, find text with `MATCH?` and change it with `REPLACE-ALL`:
@@ -50,7 +51,7 @@ Regular expressions, written the way .NET writes them, find text with `MATCH?` a
 S" 2026-12-25" S" (\d+)-(\d+)-(\d+)" S" $3/$2/$1" REPLACE-ALL TYPE  \ 25/12/2026
 ```
 
-A vector is a list that grows as you add to it, and a table keeps a value under each string. There are words to read and write JSON and CSV, and to turn bytes into base64 or hash them with SHA-256. [Text and Data](Data.md) goes through each of them.
+A vector is a list that grows as you add to it, and a table keeps a value under each string. There are words to read and write JSON and CSV, to turn bytes into base64 or hash them with SHA-256, and to make text safe to put in a web page with `>HTML`. [Text and Data](Data.md) goes through each of them.
 
 ## Networking
 

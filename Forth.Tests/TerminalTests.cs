@@ -60,6 +60,13 @@ public class TerminalTests {
         Assert.Equal("Stop", Run("RED FG BOLD CURSOR-HIDE 1 1 AT-DELTAXY SAVE-CURSOR-POSITION .\" Stop\" DEFAULT-COLOR", new Output(printed)));
 
     [Fact]
+    public void RedirectedOutputStaysPlain() =>
+        Assert.Equal(
+            "[Stop]\e[31mGo",
+            Run(": STOP ( -- )  RED FG BOLD CURSOR-HIDE 1 1 AT-DELTAXY SAVE-CURSOR-POSITION 2 2 AT-XY PAGE .\" Stop\" DEFAULT-COLOR ;  ' STOP >STRING-EXECUTE  .\" [\" TYPE .\" ]\"  RED FG .\" Go\"")
+        );
+
+    [Fact]
     public void DivertedOutputStaysPlain() {
         var output = Terminal();
         var diverted = new StringWriter();

@@ -519,6 +519,50 @@ public static partial class Words {
                 return PushCodes(state, CollectionsMarshal.AsSpan(FromUtf8([.. bytes])));
             }),
 
+        [">HTML", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Leaves a copy of the string that's safe to put in a web page, with &, <, >, " and ' written as &amp;, &lt;, &gt;, &quot; and &#39;.
+
+                S" Fish & <Chips>" >HTML TYPE  \ Fish &amp; &lt;Chips&gt;
+
+            Text that comes from someone else, such as a name typed into a form, can't then add its own tags or scripts to the page.
+            It works for XML too, and between quotation marks in an attribute.
+            Every other character stays as it is.
+
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+
+            >HTML isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: >URL, FORMAT
+            """
+        ] =
+            Region((state, address, length) => {
+                var escaped = new List<long>(length);
+
+                foreach (var code in state.Memory.Span(address, length)) {
+                    var entity = code switch {
+                        '&' => "&amp;",
+                        '<' => "&lt;",
+                        '>' => "&gt;",
+                        '"' => "&quot;",
+                        '\'' => "&#39;",
+                        _ => null,
+                    };
+
+                    if (entity is null) {
+                        escaped.Add(code);
+                        continue;
+                    }
+
+                    foreach (var character in entity) {
+                        escaped.Add(character);
+                    }
+                }
+
+                return PushCodes(state, CollectionsMarshal.AsSpan(escaped));
+            }),
+
         ["SHA256", """
             ( addr1 u1 -- addr2 u2 )
 

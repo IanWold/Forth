@@ -14,6 +14,8 @@ public abstract class Channel {
     public virtual long Length =>
         throw new NotSupportedException();
 
+    public virtual bool CanWrite => false;
+
     public virtual long Read() =>
         throw new NotSupportedException();
 
@@ -55,6 +57,9 @@ public class StreamChannel(Stream stream, bool binary, string? path = null) : Ch
 
     public override long Length =>
         stream.Length;
+
+    public override bool CanWrite =>
+        stream.CanWrite;
 
     public override long Read() {
         if (start < end && (binary || buffer[start] < 0x80)) {
@@ -255,6 +260,8 @@ public class InputChannel(Input input) : Channel {
 }
 
 public class OutputChannel(Output output, TextWriter? target = null) : Channel {
+    public override bool CanWrite => true;
+
     public override void Write(ReadOnlySpan<long> text) {
         Span<char> chars = stackalloc char[256];
         var count = 0;
@@ -282,7 +289,7 @@ public class OutputChannel(Output output, TextWriter? target = null) : Channel {
 
     private void Send(ReadOnlySpan<char> text) {
         if (target is null) {
-            output.Write(text);
+            output.WriteStandard(text);
         }
         else {
             target.Write(text);

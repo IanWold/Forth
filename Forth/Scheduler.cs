@@ -36,6 +36,7 @@ public class Job(long address, string name) {
     public Match? LastMatch { get; set; }
     public List<(string Name, string Value)> RequestHeaders { get; set; } = [];
     public Dictionary<string, string> ResponseHeaders { get; set; } = [with(StringComparer.OrdinalIgnoreCase)];
+    public Redirection? Redirect { get; set; }
 
     public void Reset() {
         Stack = new();
@@ -49,6 +50,7 @@ public class Job(long address, string name) {
         LastMatch = null;
         RequestHeaders = [];
         ResponseHeaders = new(StringComparer.OrdinalIgnoreCase);
+        Redirect = null;
         Wait = Wait.None;
         Awakened = false;
     }

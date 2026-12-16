@@ -188,3 +188,12 @@ T{ S" 100%" ' URL> CATCH NIP NIP -> -273 }T
 T{ S" %4" ' URL> CATCH NIP NIP -> -273 }T
 T{ S" %4g" ' URL> CATCH NIP NIP -> -273 }T
 T{ S" %%41" ' URL> CATCH NIP NIP -> -273 }T
+
+TESTING >HTML
+
+T{ S" Fish & <Chips>" >HTML S" Fish &amp; &lt;Chips&gt;" S= -> TRUE }T
+T{ S\" \"it's\"" >HTML S" &quot;it&#39;s&quot;" S= -> TRUE }T
+T{ S" &amp;" >HTML S" &amp;amp;" S= -> TRUE }T
+T{ S" café ☕ plain" >HTML S" café ☕ plain" S= -> TRUE }T
+T{ S" " >HTML NIP -> 0 }T
+T{ 0 -1 ' >HTML CATCH NIP NIP -> -9 }T
