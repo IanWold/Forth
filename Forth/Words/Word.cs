@@ -14,7 +14,7 @@ public record Word(Instruction Action, bool Immediate = false) {
     public int Line { get; set; }
     public Effect? Effect { get; set; }
 
-    public string Help => Description.Split('\n', 2) switch {
+    public virtual string Help => Description.Split('\n', 2) switch {
         [var effect, var text] when Source is not null => $"{Name} {effect}\n\n    {Source}\n{text}",
         [_, _] => $"{Name} {Description}",
         _ => Source ?? $"{Name} has no help yet.",

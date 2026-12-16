@@ -152,6 +152,10 @@ public class State {
     public Dictionary<string, Effect>.AlternateLookup<ReadOnlySpan<char>> Declarations { get; } = new Dictionary<string, Effect>().GetAlternateLookup<ReadOnlySpan<char>>();
     public long User { get; private set; } = UserArea;
     public int UserUsed { get; set; } = 1;
+    public List<Interface> Interfaces { get; } = [];
+    public List<Implementation> Implementations { get; } = [];
+    public Interface? Declaring { get; set; }
+    public Implementation? Implementing { get; set; }
 
     public Source Source { get; private set; } = null!;
 
@@ -270,7 +274,7 @@ public class State {
     public void Define(string name, Word word) {
         NumberNames |= Number.TryParse(name, 10, out _, out _) != NumberKind.None;
         word.Name = name;
-        Current.Add(word);
+        (Implementing is { } implementing && implementing.Claim(word) ? implementing.List : Current).Add(word);
         Latest = word;
 
         if (!ReferenceEquals(word.Body?.Owner, word)) {
@@ -652,7 +656,9 @@ public class State {
         [.. WordLists.Select(list => list.History.Count)],
         [.. order],
         Current,
-        Included.Count);
+        Included.Count,
+        Interfaces.Count,
+        Implementations.Count);
 
     public void Save(Job job) {
         job.Stack = Stack;
@@ -713,6 +719,29 @@ public class State {
         Current = WordLists.Contains(snapshot.Current) ? snapshot.Current : Forth;
         Included.RemoveRange(snapshot.Included, Included.Count - snapshot.Included);
         Options.RemoveAll(option => option.Address >= snapshot.Here);
+
+        for (var i = snapshot.Implementations; i < Implementations.Count; i++) {
+            Implementations[i].Removed = true;
+        }
+
+        for (var i = snapshot.Interfaces; i < Interfaces.Count; i++) {
+            Interfaces[i].Removed = true;
+        }
+
+        Implementations.RemoveRange(snapshot.Implementations, Implementations.Count - snapshot.Implementations);
+        Interfaces.RemoveRange(snapshot.Interfaces, Interfaces.Count - snapshot.Interfaces);
+
+        foreach (var remaining in Interfaces) {
+            remaining.Implementations.RemoveAll(implementation => implementation.Removed);
+        }
+
+        if (Declaring is { Removed: true }) {
+            Declaring = null;
+        }
+
+        if (Implementing is { Removed: true }) {
+            Implementing = null;
+        }
     }
 
     public void Reset(bool keepStacks) {

@@ -42,6 +42,10 @@ Using packages that other people wrote, getting them with `--get`, choosing thei
 
 Writing tests, running files of them with `--test`, finding the definitions that they miss, testing with random inputs, and assertions.
 
+### [Interfaces](Interfaces.md)
+
+Declaring words that different kinds of value each do in their own way, implementing them more than once, choosing an implementation while a program runs, and standing in for one in tests.
+
 ## The Standard
 
 ### [Standard Conformance](Conformance.md)

@@ -129,7 +129,8 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -291 THROW                          \ Error: THROW: Unable to start a program.
 -292 THROW                          \ Error: THROW: Time limit reached.
 -293 THROW                          \ Error: THROW: Channel closed.
--294 THROW                          \ Error: THROW: Uncaught exception -294.
+-294 THROW                          \ Error: THROW: Missing method.
+-295 THROW                          \ Error: THROW: Uncaught exception -295.
 S" Too cold." EXCEPTION THROW       \ Error: THROW: Too cold.
 -2049 THROW                         \ Error: THROW: Uncaught exception -2049.
 QUOTED                              \ Error: QUOTED: EXECUTE: /: Division by zero.
@@ -173,6 +174,30 @@ S" http://localhost:1/" HTTP-GET    \ Error: HTTP-GET: Unable to reach http://lo
 S" Accept" HTTP-HEADER              \ Error: HTTP-HEADER: Requires a header written as Name: value, not Accept.
 STDIN ACCEPT-SOCKET                 \ Error: ACCEPT-SOCKET: Requires a server from CREATE-SERVER.
 PREVIOUS
+
+INTERFACE
+SELECTOR GAUGE ( meter -- n )
+END-INTERFACE METER
+BEGIN-IMPLEMENTATION BLANK-METER
+METER IMPLEMENTATION
+END-IMPLEMENTATION                  \ Error: END-IMPLEMENTATION: BLANK-METER is missing GAUGE.
+5 BLANK-METER GAUGE                 \ Error: GAUGE: BLANK-METER is missing GAUGE.
+5 GAUGE                             \ Error: GAUGE: Requires a value of METER.
+METER IMPLEMENTATION                \ Error: IMPLEMENTATION: IMPLEMENTATION without BEGIN-IMPLEMENTATION.
+END-IMPLEMENTATION                  \ Error: END-IMPLEMENTATION: END-IMPLEMENTATION without BEGIN-IMPLEMENTATION.
+END-INTERFACE LOOSE                 \ Error: END-INTERFACE: END-INTERFACE without INTERFACE.
+SELECTOR LOOSE ( x -- )             \ Error: SELECTOR: SELECTOR without INTERFACE.
+INTERFACE
+SELECTOR BARE                       \ Error: SELECTOR: Requires a stack comment that shows the value, as in SELECTOR BARE ( value -- ).
+SELECTOR BARE ( xt -- )             \ Error: SELECTOR: Requires a stack comment that shows the value, as in SELECTOR BARE ( value -- ).
+INTERFACE                           \ Error: INTERFACE: Cannot be used inside an interface.
+BEGIN-IMPLEMENTATION INSIDE         \ Error: BEGIN-IMPLEMENTATION: Cannot be used inside an interface.
+END-INTERFACE UNFINISHED
+BEGIN-IMPLEMENTATION OPEN-METER
+5 IMPLEMENTATION                    \ Error: IMPLEMENTATION: Requires an interface.
+INTERFACE                           \ Error: INTERFACE: Cannot be used inside an implementation.
+BEGIN-IMPLEMENTATION INSIDE         \ Error: BEGIN-IMPLEMENTATION: Cannot be used inside an implementation.
+END-IMPLEMENTATION
 
 S" 1 0 /" EVALUATE                  \ Error: EVALUATE: /: Division by zero.
 INCLUDE missing.fth                 \ Error: INCLUDE: File not found: missing.fth
