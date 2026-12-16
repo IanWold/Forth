@@ -1854,6 +1854,7 @@ public static partial class Words {
         return codes;
     }
 
+    [Inline]
     private static Word Bytes(Func<State, byte[], Result> action) => new(state => {
         if (state.Stack.Count < 2) {
             return Errors.Underflow(2);

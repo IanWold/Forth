@@ -841,6 +841,7 @@ public static partial class Words {
         return true;
     }
 
+    [Inline]
     private static Word Keyed(int depth, Action<State, Table, ReadOnlySpan<char>> action) => new(state => {
         var stateStack = state.Stack;
         if (stateStack.Count < depth) {

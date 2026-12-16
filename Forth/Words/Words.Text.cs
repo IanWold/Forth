@@ -1571,6 +1571,7 @@ public static partial class Words {
             }),
     };
 
+    [Inline]
     private static Word Classifies(Func<Rune, bool> test) => new(state => {
         if (state.Stack.Count < 1) {
             return Errors.Underflow(1);
@@ -1583,6 +1584,7 @@ public static partial class Words {
         return Result.Ok;
     });
 
+    [Inline]
     private static Word Scanning(int depth, Func<State, Scanner, long, Result> action) => new(state => {
         if (state.Stack.Count < depth) {
             return Errors.Underflow(depth);

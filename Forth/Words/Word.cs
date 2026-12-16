@@ -1,7 +1,5 @@
 global using Instruction = System.Func<Forth.State, Forth.Result>;
 
-using System.Diagnostics;
-
 namespace Forth;
 
 public record Word(Instruction Action, bool Immediate = false) {
@@ -32,72 +30,3 @@ public record Word(Instruction Action, bool Immediate = false) {
         var result => result,
     };
 }
-
-public record Body(Word[] Code, int[] Positions, int End, Word Owner) {
-    public Result Run(State state) =>
-        Words.Run(Code, 0, state);
-}
-
-public enum Jump {
-    Always,
-    Unless,
-    Of,
-    QuestionDo,
-    Loop,
-    PlusLoop,
-    Leave,
-}
-
-public record Branch : Word {
-    public Branch(Jump kind, string name) : base(_ => throw new UnreachableException()) {
-        Kind = kind;
-        Name = name;
-        Effect = Effect.Jump;
-    }
-
-    public Jump Kind { get; }
-    public int Target { get; set; }
-}
-
-public record Reference : Word {
-    public Reference(Word target, Instruction action, Effect effect) : base(action) {
-        Target = target;
-        Effect = effect;
-    }
-
-    public Word Target { get; }
-}
-
-public record PackageWord : Word {
-    public PackageWord(WordList list, Instruction action) : base(action) {
-        List = list;
-    }
-
-    public WordList List { get; }
-}
-
-public abstract record Data(long Address, Instruction Action) : Word(Action);
-
-public record Created(long Address) : Data(Address, state => {
-    state.Stack.Push(Address);
-    return Result.Ok;
-});
-
-public record Value(long Address) : Data(Address, state => {
-    state.Stack.Push(state.Memory[Address]);
-    return Result.Ok;
-});
-
-public record FloatValue(long Address) : Data(Address, state => {
-    state.Floats.Push(BitConverter.Int64BitsToDouble(state.Memory[Address]));
-    return Result.Ok;
-});
-
-public record DoubleValue(long Address) : Data(Address, state => {
-    state.Stack.Push(state.Memory[Address + 1]);
-    state.Stack.Push(state.Memory[Address]);
-    return Result.Ok;
-});
-
-public record Deferred(long Address) : Data(Address, state =>
-    state.TryGetWord(state.Memory[Address], out var word) ? word.Call(state) : new Error(Errors.Unset, "Requires an action set with IS."));

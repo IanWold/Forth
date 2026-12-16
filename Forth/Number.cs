@@ -5,13 +5,6 @@ using System.Text;
 
 namespace Forth;
 
-public enum NumberKind {
-    None,
-    Cell,
-    DoubleCell,
-    Float,
-}
-
 public static class Number {
     public const int MaxLength = 129;
     public const int MaxFloatLength = 350;
