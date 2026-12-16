@@ -1,6 +1,12 @@
 namespace Forth;
 
 public record Interface : Word {
+    public static readonly Interface Reader = Declare(1, "READER", "READ-FILE ( addr u1 n -- u2 ior )");
+    public static readonly Interface Writer = Declare(2, "WRITER", "WRITE-FILE ( addr u n -- ior )", "FLUSH-FILE ( n -- ior )");
+    public static readonly Interface Closer = Declare(3, "CLOSER", "CLOSE-FILE ( n -- ior )");
+    public static readonly Interface Seeker = Declare(4, "SEEKER", "FILE-POSITION ( n -- ud ior )", "REPOSITION-FILE ( ud n -- ior )", "FILE-SIZE ( n -- ud ior )", "RESIZE-FILE ( ud n -- ior )");
+    public static readonly Interface[] BuiltIns = [Reader, Writer, Closer, Seeker];
+
     public Interface() : base((Instruction)null!) {
         Action = state => {
             state.Stack.Push(Address);
@@ -13,9 +19,14 @@ public record Interface : Word {
     public List<Selector> Selectors { get; } = [];
     public List<Implementation> Implementations { get; } = [];
     public bool Removed { get; set; }
+    public bool BuiltIn { get; private init; }
 
     public override string Help {
         get {
+            if (BuiltIn) {
+                return base.Help;
+            }
+
             var names = new List<string>();
 
             for (var i = Implementations.Count - 1; i >= 0; i--) {
@@ -45,6 +56,19 @@ public record Interface : Word {
         foreach (var selector in Selectors) {
             selector.Description = $"{selector.Comment}\n\nA selector of {name}, which runs the {selector.Name} of the implementation that made {selector.Value}.";
         }
+    }
+
+    private static Interface Declare(long number, string name, params string[] selectors) {
+        var owner = new Interface { Name = name, Address = -number << 32, BuiltIn = true };
+
+        for (var i = 0; i < selectors.Length; i++) {
+            var space = selectors[i].IndexOf(' ');
+            var comment = selectors[i][(space + 1)..];
+
+            owner.Selectors.Add(new Selector(owner, i, comment, "n", 0, true, Checker.Parse(comment) ?? Effect.Unknown) { Name = selectors[i][..space] });
+        }
+
+        return owner;
     }
 
     public static string Join(IEnumerable<string> names) => names.ToList() switch {

@@ -24,8 +24,14 @@ public class StreamFid(Stream stream, bool binary, string? path = null) : Fid {
     public override long Length =>
         stream.Length;
 
+    public override bool CanRead =>
+        stream.CanRead;
+
     public override bool CanWrite =>
         stream.CanWrite;
+
+    public override bool CanSeek =>
+        stream.CanSeek;
 
     public override long Read() {
         if (start < end && (binary || buffer[start] < 0x80)) {

@@ -368,6 +368,10 @@ public static partial class Words {
                 3 SHAPE IMPLEMENTS? .  \ 0
 
             A word can check for an interface before it uses one of its selectors, so it can do something extra for the values that have it.
+            File ids are values of READER, WRITER, CLOSER and SEEKER when they can do what those interfaces do:
+
+                STDIN READER IMPLEMENTS? .  \ -1
+                STDIN SEEKER IMPLEMENTS? .  \ 0
 
             It throws exception -269 if interface isn't an interface.
 
@@ -388,7 +392,9 @@ public static partial class Words {
                     return new Error(Errors.InvalidHandle, "Requires an interface.");
                 }
 
-                state.Stack.Push(Flag(state.Memory.TryGetHandle<Instance>(value, out var instance) && !instance.Implementation.Removed && instance.Implementation.MethodsOf(owner) is not null));
+                state.Stack.Push(Flag(state.Memory.TryGetHandle<Instance>(value, out var instance)
+                    ? !instance.Implementation.Removed && instance.Implementation.MethodsOf(owner) is not null
+                    : state.TryGetFile(value, out var file) && file.Implements(owner)));
 
                 return Result.Ok;
             }),

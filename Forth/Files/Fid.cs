@@ -11,7 +11,13 @@ public abstract class Fid {
     public virtual long Length =>
         throw new NotSupportedException();
 
+    public virtual bool CanRead => false;
+
     public virtual bool CanWrite => false;
+
+    public virtual bool CanSeek => false;
+
+    public virtual bool CanClose => true;
 
     public virtual long Read() =>
         throw new NotSupportedException();
@@ -31,6 +37,15 @@ public abstract class Fid {
     public virtual void Flush() { }
 
     public virtual void Close() { }
+
+    public bool Implements(Interface owner) =>
+        ReferenceEquals(owner, Interface.Reader)
+        ? CanRead
+        : ReferenceEquals(owner, Interface.Writer)
+            ? CanWrite
+            : ReferenceEquals(owner, Interface.Closer)
+                ? CanClose
+                : ReferenceEquals(owner, Interface.Seeker) && CanSeek;
 
     protected static Rune ToRune(long code) =>
         code is >= 0 and <= 0x10FFFF && Rune.IsValid((int)code)

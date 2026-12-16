@@ -769,7 +769,7 @@ public static partial class Words {
                 S" greeting.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ Hello, world
 
             Every word that prints goes to the file, such as TYPE, EMIT, CR, ., F. and .S, and so does what commands run by SYSTEM print.
-            The file can also be a pipe from OPEN-PIPE, a socket, or a string from $>FILE.
+            The file can also be a pipe from OPEN-PIPE, a socket, a string from $>FILE, or a file id made in Forth, a value of WRITER.
             CR ends a line with a single line feed, as WRITE-LINE does.
 
             Afterwards, printing goes back to where it went before, even if the word throws an exception, so a word run by OUTFILE-EXECUTE can use OUTFILE-EXECUTE or >STRING-EXECUTE itself.
@@ -801,7 +801,9 @@ public static partial class Words {
                 }
 
                 if (!file.CanWrite) {
-                    return new Error(Errors.FileError, "Requires a file that's open for writing.");
+                    return file is ForthFid
+                        ? new Error(Errors.InvalidHandle, "Requires a value of WRITER.")
+                        : new Error(Errors.FileError, "Requires a file that's open for writing.");
                 }
 
                 return Redirected(state, word, new Redirection(state, file));

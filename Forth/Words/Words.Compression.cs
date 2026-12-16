@@ -120,7 +120,7 @@ public static partial class Words {
                 NUMBERS ' .LINE EACH-LINE  \ 1 2 3
                 NUMBERS CLOSE-FILE THROW
 
-            The number n1 comes from OPEN-FILE, OPEN-PIPE, S>FILE or a socket, and is part of n2 afterwards, so close only n2, which closes n1 as well.
+            The number n1 comes from OPEN-FILE, OPEN-PIPE, S>FILE or a socket, or is a file id made in Forth, and is part of n2 afterwards, so close only n2, which closes n1 as well.
             The new file reads text, or bytes if n1 was opened with BIN.
             Reading it fails with the usual ior, or exception -37, if the data isn't gzip or is damaged.
             It throws exception -21 for STDIN.
@@ -135,8 +135,12 @@ public static partial class Words {
                     return new Error(Errors.FileError, "Invalid file.");
                 }
 
-                if (file is not (StreamFid or StringFid)) {
+                if (file is not (StreamFid or StringFid or ForthFid)) {
                     return new Error(Errors.Unsupported, "Requires a file from OPEN-FILE, OPEN-PIPE, S>FILE or a socket.");
+                }
+
+                if (!file.CanRead) {
+                    return new Error(Errors.InvalidHandle, "Requires a value of READER.");
                 }
 
                 state.DetachFile(id);

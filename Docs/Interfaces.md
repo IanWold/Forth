@@ -169,3 +169,7 @@ A selector throws exception -269 when it's given something that isn't a value of
 A selector whose stack comment ends in an ior is different: it leaves zeros and an ior of -269 instead, as the file words do for a file that isn't open.
 
 `HELP` on an interface shows its selectors and the implementations that have been defined, and `HELP` on a selector shows its stack comment and its interface. `MARKER` forgets interfaces and implementations along with everything else, and a value of an implementation that's been forgotten throws -269 too.
+
+## File ids are values too
+
+Ian's Forth's own file ids are values of four interfaces, `READER`, `WRITER`, `CLOSER` and `SEEKER`, whose selectors are the standard file words, such as `READ-FILE` and `WRITE-FILE`. A program can make a file id of its own by implementing them, and every word that takes a file id works on it, as [Making a file id in Forth](Scripting.md#making-a-file-id-in-forth) shows.

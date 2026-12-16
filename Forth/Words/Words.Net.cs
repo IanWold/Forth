@@ -500,7 +500,14 @@ public static partial class Words {
             See also: OPEN-SOCKET, ACCEPT-SOCKET, CLOSE-SERVER, CLOSE-FILE
             """
         ] =
-            Take((state, id) => state.CloseFile(id) ? Result.Ok : Errors.Thrown(-62)),
+            Take((state, id) => {
+                try {
+                    return state.CloseFile(id) ? Result.Ok : Errors.Thrown(-62);
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
+            }),
 
         ["READ-SOCKET", """
             ( n addr u1 -- addr u2 )
@@ -521,6 +528,7 @@ public static partial class Words {
             The connection comes first, as in Gforth.
             Gforth's READ-SOCKET gives up after a while and leaves an empty string, but this one waits until something arrives or the connection closes.
             While it waits, other tasks get a turn, and Ctrl+C stops it with exception -28.
+            The connection can also be a file id made in Forth, a value of READER, and then it reads what the value's READ-FILE gives at once.
             It throws exception -37 if it can't read from the connection.
 
             READ-SOCKET isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -538,17 +546,17 @@ public static partial class Words {
                     return Errors.Range();
                 }
 
-                if (!state.TryGetFile(stateStack.Pop(), out var file) || file is not StreamFid stream) {
+                if (!state.TryGetFile(stateStack.Pop(), out var file) || file is not (StreamFid or ForthFid)) {
                     return new Error(Errors.FileError, "Invalid file.");
                 }
 
                 var count = 0;
 
                 try {
-                    while (count < length && stream.Read() is >= 0 and var code) {
+                    while (count < length && file.Read() is >= 0 and var code) {
                         state.Memory[address + count++] = code;
 
-                        if (!stream.Buffered) {
+                        if (file is StreamFid { Buffered: false } or ForthFid { Buffered: false }) {
                             break;
                         }
                     }
@@ -578,6 +586,7 @@ public static partial class Words {
                 CALLER CLOSE-SOCKET  ANSWERER CLOSE-SOCKET  SERVER CLOSE-SERVER
 
             It sends the text as UTF-8, and doesn't add a line break, so use WRITE-LINE for a line.
+            The connection can also be a file id made in Forth, a value of WRITER, and then it runs the value's WRITE-FILE and FLUSH-FILE.
             It throws exception -37 if it can't send, as when the connection has broken.
 
             WRITE-SOCKET isn't part of the Forth 2012 standard, so other Forths may not have it.

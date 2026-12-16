@@ -44,7 +44,10 @@ public record Implementation : Word {
         interfaces = [.. interfaces, owner];
         methods = [.. methods, new Word?[owner.Selectors.Count]];
         
-        owner.Implementations.Add(this);
+        if (!owner.BuiltIn) {
+            owner.Implementations.Add(this);
+        }
+
         Describe();
     }
 

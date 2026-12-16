@@ -59,6 +59,8 @@ END-IMPLEMENTATION
 
 A word that uses `AREA` works on any shape, so a program can choose an implementation while it runs, and its tests can give it a stand-in. `IMPLEMENTS?` checks whether a value has an interface, so a word can do more for the values that can. The [interfaces guide](Interfaces.md) builds a program for a weather station that reads a board over a serial port, a simulation, or recorded readings.
 
+File ids are values of Ian's Forth's own interfaces, `READER`, `WRITER`, `CLOSER` and `SEEKER`, whose selectors are the standard file words, so a program can [make a file id](Scripting.md#making-a-file-id-in-forth) that `READ-LINE`, `EACH-LINE`, `OUTFILE-EXECUTE` and every other word that takes one works on.
+
 ## Text and data
 
 `FORMAT` fills in the placeholders in a string, with widths that line values up, as C's `printf` does. `TABULATE` lines up text whose cells are split by tabs, `SPLIT` breaks a string into pieces, and `$!` and `$+!` keep a string of any length in a variable:

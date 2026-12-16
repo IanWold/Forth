@@ -11,6 +11,10 @@ public class StringFid(long[] text) : Fid {
     public override long Length =>
         text.Length;
 
+    public override bool CanRead => true;
+
+    public override bool CanSeek => true;
+
     public override long Read() =>
         position < text.Length ? text[position++] : -1;
 

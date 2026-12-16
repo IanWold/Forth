@@ -203,7 +203,7 @@ public static partial class Words {
                 LOG-FID CLOSE-FILE THROW  STDERR TO LOG-FID
                 S" app.log" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ 2026-12-14T09:30:00Z INFO Started
 
-            It can be a file, STDOUT, a pipe, a socket, or a string from $>FILE.
+            It can be a file, STDOUT, a pipe, a socket, a string from $>FILE, or a file id made in Forth, a value of WRITER.
             Each line is written whole and flushed straight away, so a log file has every line that was written, even if the program is stopped.
             It's the same for every task.
 
@@ -273,7 +273,9 @@ public static partial class Words {
         }
 
         if (!file.CanWrite) {
-            return new Error(Errors.FileError, "Requires LOG-FID to be a file that's open for writing.");
+            return file is ForthFid
+                ? new Error(Errors.InvalidHandle, "Requires LOG-FID to be a value of WRITER.")
+                : new Error(Errors.FileError, "Requires LOG-FID to be a file that's open for writing.");
         }
 
         var text = line.ToString();

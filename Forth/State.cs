@@ -80,6 +80,11 @@ public class State {
         files[StandardInput] = new InputFid(input);
         files[StandardOutput] = new OutputFid(output);
         files[StandardError] = new OutputFid(output, errors);
+
+        foreach (var builtIn in Interface.BuiltIns) {
+            Memory.Attach(builtIn.Address, builtIn);
+        }
+
         Tokens = new Tokenizer(Memory);
         Blocks = new Blocks(Memory, Path.GetFullPath("blocks.blk"));
         Forth = new WordList(1, "FORTH", Words.Dictionary);
@@ -603,7 +608,17 @@ public class State {
         : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
 
     public bool TryGetFile(long id, [MaybeNullWhen(false)] out Fid file) =>
-        files.TryGetValue(id, out file);
+        files.TryGetValue(id, out file) || TryGetValue(id, out file);
+
+    private bool TryGetValue(long id, [MaybeNullWhen(false)] out Fid file) {
+        if (Memory.TryGetHandle<Instance>(id, out var instance)) {
+            file = instance.File ??= new ForthFid(this, instance);
+            return true;
+        }
+
+        file = null;
+        return false;
+    }
 
     public void DetachFile(long id) =>
         files.Remove(id);
@@ -624,17 +639,22 @@ public class State {
             return files.ContainsKey(id);
         }
 
-        if (!files.Remove(id, out var file)) {
-            return false;
+        if (files.Remove(id, out var file)) {
+            try {
+                file.Close();
+                return true;
+            }
+            catch (IOException exception) when (exception is not Interruption) {
+                return false;
+            }
         }
 
-        try {
+        if (TryGetFile(id, out file)) {
             file.Close();
             return true;
         }
-        catch (IOException exception) when (exception is not Interruption) {
-            return false;
-        }
+
+        return false;
     }
 
     public void FlushFiles() {

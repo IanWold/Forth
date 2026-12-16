@@ -220,6 +220,54 @@ S" ./hi.sh" SYSTEM  \ Hi
 
 `TEMP-FILE` makes a new, empty file that only you can read, and leaves its name, for a file that a program only needs for a while.
 
+## Making a file id in Forth
+
+Files, pipes, sockets and strings are all file ids because each is a value of four interfaces whose selectors are the standard file words: `READER` has `READ-FILE`, `WRITER` has `WRITE-FILE` and `FLUSH-FILE`, `CLOSER` has `CLOSE-FILE`, and `SEEKER` has `FILE-POSITION`, `REPOSITION-FILE`, `FILE-SIZE` and `RESIZE-FILE`. A program can implement them as it would any [interface](Interfaces.md), and every word that takes a file id then works on its values, from `READ-LINE` and `EACH-LINE` to `OUTFILE-EXECUTE` and `LOG-FID`.
+
+This writer sends what's written to it on to two other files, as `tee` does. Its value is made from the address of the two file ids, and each method leaves a nonzero ior if either file fails:
+
+```forth
+BEGIN-IMPLEMENTATION TEE
+  WRITER IMPLEMENTATION
+  : WRITE-FILE ( addr u pair -- ior )
+    >R  2DUP R@ @ WRITE-FILE  -ROT  R> CELL+ @ WRITE-FILE  OR ;
+  : FLUSH-FILE ( pair -- ior )  DUP @ FLUSH-FILE  SWAP CELL+ @ FLUSH-FILE  OR ;
+END-IMPLEMENTATION
+CREATE SCREEN-AND-LOG  STDOUT ,  S" run.log" W/O CREATE-FILE THROW ,
+: REPORT ( -- )  ." 3 files copied" CR ;
+' REPORT  SCREEN-AND-LOG TEE  OUTFILE-EXECUTE  \ 3 files copied
+SCREEN-AND-LOG CELL+ @ CLOSE-FILE THROW
+S" run.log" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ 3 files copied
+```
+
+Inside a method, the file word's own name still means the built-in word, since a definition can't find itself until it's finished, so `TEE`'s `WRITE-FILE` writes to the files it was given. A definition that comes after it in the implementation finds the method instead.
+
+A `READ-FILE` method stores up to u1 characters at addr and leaves how many it stored, with 0 for the end of the file. It can store fewer than u1 and more the next time, as text arriving over a network does, and the words that read lines put the pieces back together. This reader gives another file's text four characters at a time, which makes a good test for a word that reads lines:
+
+```forth
+BEGIN-IMPLEMENTATION TRICKLE
+  READER IMPLEMENTATION
+  CLOSER IMPLEMENTATION
+  : READ-FILE ( addr u1 fileid -- u2 ior )  >R 4 MIN R> READ-FILE ;
+  : CLOSE-FILE ( fileid -- ior )  CLOSE-FILE ;
+END-IMPLEMENTATION
+S\" milk\neggs\nbread\n" S>FILE TRICKLE TO SHOPPING
+SHOPPING ' ITEM EACH-LINE  \ - milk
+\ - eggs
+\ - bread
+SHOPPING CLOSE-FILE THROW
+SHOPPING FREE THROW
+```
+
+`CLOSE-FILE` runs the `CLOSE-FILE` method, which closes the string it reads, but the value lasts until `FREE` gives it back.
+
+A nonzero ior from a method comes out of `READ-FILE`, `READ-LINE` and the other words that leave an ior, and words that don't, such as `EACH-LINE` and `OUTFILE-EXECUTE`, throw it. A word given a value without the interface it needs leaves or throws -269, so `FILE-POSITION` fails on a `TRICKLE` value, which isn't a `SEEKER`. `IMPLEMENTS?` tells which interfaces a file id has, so a word can check first:
+
+```forth
+STDIN SEEKER IMPLEMENTS? .  \ 0
+S" shopping.txt" R/O OPEN-FILE THROW  DUP SEEKER IMPLEMENTS? .  CLOSE-FILE THROW  \ -1
+```
+
 ## Paths
 
 `BASENAME` leaves the last part of a path, and `DIRNAME` everything before it, so that the two together are the whole path. `EXTENSION` leaves the end of a name from its last dot, and `PATH-JOIN` puts two paths together with a `/` between them:
