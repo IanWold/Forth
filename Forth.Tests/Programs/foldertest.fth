@@ -170,6 +170,16 @@ T{ S" " S" b" PATH-JOIN S" b" S= S" a" S" " PATH-JOIN S" a" S= S" " S" " PATH-JO
 T{ S" a" S" ../b" PATH-JOIN S" a/../b" S= S" né" S" 😀" PATH-JOIN S" né/😀" S= -> TRUE TRUE }T
 T{ S" photos/2026/beach.jpg" 2DUP DIRNAME 2SWAP BASENAME PATH-JOIN S" photos/2026/beach.jpg" S= -> TRUE }T
 
+TESTING PROGRAM-PATH
+
+T{ S" foldertest.fth" PROGRAM-PATH FILE-EXISTS? -> TRUE }T
+T{ S" program-path" MAKE-DIR S" program-path" SET-DIR S" foldertest.fth" PROGRAM-PATH FILE-EXISTS? GO-HOME S" program-path" DELETE-DIR -> 0 0 TRUE 0 0 }T
+T{ S" foldertest.fth" PROGRAM-PATH BASENAME S" foldertest.fth" S= -> TRUE }T
+T{ S" scripts/../foldertest.fth" PROGRAM-PATH S" ./foldertest.fth" PROGRAM-PATH S= -> TRUE }T
+T{ S" foldertest.fth" PROGRAM-PATH 2DUP PROGRAM-PATH S= -> TRUE }T
+T{ S" " PROGRAM-PATH S" foldertest.fth" PROGRAM-PATH DIRNAME 1- S= -> TRUE }T
+T{ S\" a\zb" ' PROGRAM-PATH CATCH NIP NIP -> -24 }T
+
 TESTING COPY-FILE FILE-MODIFIED FILE-MODE SET-FILE-MODE
 
 : SLURPED ( addr u -- addr2 u2 ) SLURP-FILE OVER >R PAD SWAP DUP >R CMOVE R> R> FREE THROW PAD SWAP ;

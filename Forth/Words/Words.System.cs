@@ -840,7 +840,7 @@ public static partial class Words {
         ] =
             Text((state, name) => {
                 try {
-                    using var stream = new FileStream(name, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                    using var stream = state.OpenRead(name);
                     return Slurp(state, new StreamFid(stream, binary: false));
                 }
                 catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) {
@@ -1277,9 +1277,11 @@ public static partial class Words {
         ] =
             Text((state, name) => {
                 try {
-                    var entries = new DirectoryInfo(name).GetFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false })
-                        .Select(entry => entry.Name)
-                        .Order(StringComparer.Ordinal);
+                    IEnumerable<string> entries = state.Bundle?.EmbeddedFolder(name) is string folder
+                        ? state.Bundle.Entries(folder)
+                        : new DirectoryInfo(name).GetFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false })
+                            .Select(entry => entry.Name)
+                            .Order(StringComparer.Ordinal);
 
                     state.Stack.Push(state.OpenFolder(new Queue<string>(entries)), 0);
                 }
@@ -1468,7 +1470,7 @@ public static partial class Words {
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(Flag(File.Exists(name)));
+                state.Stack.Push(Flag(File.Exists(name) || state.Bundle?.EmbeddedFile(name) is not null));
                 return Result.Ok;
             }),
 
@@ -1489,7 +1491,7 @@ public static partial class Words {
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(Flag(Directory.Exists(name)));
+                state.Stack.Push(Flag(Directory.Exists(name) || state.Bundle?.EmbeddedFolder(name) is not null));
                 return Result.Ok;
             }),
 
@@ -1516,7 +1518,20 @@ public static partial class Words {
                 var source = ReadText(state, from, fromLength).ToString();
                 var target = ReadText(state, to, toLength).ToString();
 
-                state.Stack.Push(Attempt(() => File.Copy(source, target, overwrite: true), Errors.CopyFileFailed));
+                state.Stack.Push(Attempt(
+                    () => {
+                        if (state.Bundle?.EmbeddedFile(source) is string embedded) {
+                            using var input = state.Bundle.Open(embedded);
+                            using var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+
+                            input.CopyTo(output);
+                        }
+                        else {
+                            File.Copy(source, target, overwrite: true);
+                        }
+                    },
+                    Errors.CopyFileFailed
+                ));
 
                 return Result.Ok;
             }),
@@ -1670,7 +1685,7 @@ public static partial class Words {
             Regions((state, name, nameLength, pattern, patternLength) => {
                 var text = ReadText(state, name, nameLength).ToString();
 
-                state.Stack.Push(Flag(Matches(text, ReadText(state, pattern, patternLength))));
+                state.Stack.Push(Flag(Glob.Matches(text, ReadText(state, pattern, patternLength))));
                 return Result.Ok;
             }),
 
@@ -1724,15 +1739,8 @@ public static partial class Words {
                     return Errors.Token();
                 }
 
-                var root = Path.GetPathRoot(pattern) ?? "";
-                var segments = pattern[root.Length..].Split(OperatingSystem.IsWindows() ? ['/', '\\'] : ['/'], StringSplitOptions.RemoveEmptyEntries);
-                var options = new EnumerationOptions { AttributesToSkip = 0 };
-                var found = new SortedSet<string>(StringComparer.Ordinal);
                 Result stopped = Result.Ok;
-
-                if (segments.Length > 0) {
-                    Walk(root.Length > 0 ? root : ".", root, 0);
-                }
+                var found = state.Bundle?.Glob(pattern) ?? Glob.Find(pattern, ".", () => state.Interrupted && (stopped = Interrupt(state)) is not Ok);
 
                 if (stopped is not Ok) {
                     return stopped;
@@ -1758,68 +1766,6 @@ public static partial class Words {
                 }
                 finally {
                     memory.TryFree(buffer);
-                }
-
-                void Walk(string folder, string prefix, int index) {
-                    if (stopped is not Ok || state.Interrupted && (stopped = Interrupt(state)) is not Ok) {
-                        return;
-                    }
-
-                    var segment = segments[index];
-                    var last = index == segments.Length - 1;
-
-                    if (segment == "**") {
-                        if (!last) {
-                            Walk(folder, prefix, index + 1);
-                        }
-
-                        foreach (var entry in Entries(folder)) {
-                            if (entry.Name.StartsWith('.')) {
-                                continue;
-                            }
-
-                            if (last) {
-                                found.Add(prefix + entry.Name);
-                            }
-
-                            if (entry is DirectoryInfo && entry.LinkTarget is null) {
-                                Walk(entry.FullName, $"{prefix}{entry.Name}/", index);
-                            }
-                        }
-                    }
-                    else if (segment.AsSpan().IndexOfAny('*', '?') < 0) {
-                        var path = Path.Combine(folder, segment);
-
-                        if (last && Path.Exists(path)) {
-                            found.Add(prefix + segment);
-                        }
-                        else if (!last && Directory.Exists(path)) {
-                            Walk(path, $"{prefix}{segment}/", index + 1);
-                        }
-                    }
-                    else {
-                        foreach (var entry in Entries(folder)) {
-                            if ((entry.Name.StartsWith('.') && !segment.StartsWith('.')) || !Matches(entry.Name, segment)) {
-                                continue;
-                            }
-
-                            if (last) {
-                                found.Add(prefix + entry.Name);
-                            }
-                            else if (entry is DirectoryInfo) {
-                                Walk(entry.FullName, $"{prefix}{entry.Name}/", index + 1);
-                            }
-                        }
-                    }
-                }
-
-                FileSystemInfo[] Entries(string folder) {
-                    try {
-                        return new DirectoryInfo(folder).GetFileSystemInfos("*", options);
-                    }
-                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
-                        return [];
-                    }
                 }
             }),
 
@@ -1942,6 +1888,36 @@ public static partial class Words {
 
                 return PushCodes(state, joined.AsSpan(0, at + secondLength));
             }),
+
+        ["PROGRAM-PATH", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Turns a path relative to the program's main file into a full path that the file words read, so a program finds its data files wherever it's run from.
+
+                S" Hello" S" motd.txt" SPIT-FILE
+                S" motd.txt" PROGRAM-PATH SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ Hello
+
+            Before the program is built, the path leads to the file in the main file's folder.
+            At the prompt, or in code given with -e before any file, it's relative to the current folder instead.
+
+            In a program made by ians-forth --build, it leads to the file that EMBED or --embed put inside the program, as if the program were a folder that held its files.
+            OPEN-FILE, SLURP-FILE, TEMPLATE-FILE, INCLUDED and the other words that read files read them from there, and GLOB, OPEN-DIR and FILE-STATUS find them, so the program works the same before and after it's built.
+            They can't be changed, so OPEN-FILE with W/O or R/W leaves an ior, as do the words that write or delete files.
+
+            Paths without PROGRAM-PATH always lead to files on the disk, relative to the current folder, so a built program can still read the user's own files with the same names as the ones inside it.
+            A path that's already full, such as /etc/hosts, stays as it is.
+
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+
+            PROGRAM-PATH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: EMBED, PATH-JOIN, SLURP-FILE, GLOB
+            """
+        ] =
+            Text((state, path) => path.Contains('\0')
+                ? Errors.Argument("Requires a path without a null character.")
+                : PushText(state, Path.GetFullPath(path, state.Bundle?.Executable ?? Path.GetDirectoryName(state.Main) ?? Environment.CurrentDirectory))
+            ),
 
         ["TEMP-FILE", """
             ( -- addr u )
@@ -2547,45 +2523,6 @@ public static partial class Words {
         state.Stack.Push(address, count);
 
         return Result.Ok;
-    }
-
-    private static bool Matches(ReadOnlySpan<char> name, ReadOnlySpan<char> pattern) {
-        var n = 0;
-        var p = 0;
-        var star = -1;
-        var resume = 0;
-
-        while (n < name.Length) {
-            if (p < pattern.Length && pattern[p] == '*') {
-                star = ++p;
-                resume = n;
-            }
-            else if (p < pattern.Length && pattern[p] == '?') {
-                p++;
-                n += Width(name, n);
-            }
-            else if (p < pattern.Length && pattern[p] == name[n]) {
-                p++;
-                n++;
-            }
-            else if (star >= 0) {
-                p = star;
-                resume += Width(name, resume);
-                n = resume;
-            }
-            else {
-                return false;
-            }
-        }
-
-        while (p < pattern.Length && pattern[p] == '*') {
-            p++;
-        }
-
-        return p == pattern.Length;
-
-        static int Width(ReadOnlySpan<char> text, int index) =>
-            index + 1 < text.Length && char.IsSurrogatePair(text[index], text[index + 1]) ? 2 : 1;
     }
 
     private static ulong NextRandom(State state) {

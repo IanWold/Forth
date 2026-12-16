@@ -206,7 +206,7 @@ public static partial class Words {
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(0, File.Exists(name) || Directory.Exists(name) ? 0 : -67);
+                state.Stack.Push(0, File.Exists(name) || Directory.Exists(name) || state.Bundle?.EmbeddedFile(name) is not null || state.Bundle?.EmbeddedFolder(name) is not null ? 0 : -67);
                 return Result.Ok;
             }),
 
@@ -566,6 +566,17 @@ public static partial class Words {
 
         var name = ReadText(state, address, length).ToString();
         try {
+            if (state.Bundle?.EmbeddedFile(name) is string embedded) {
+                if (mode == FileMode.Open && access == FileAccess.Read) {
+                    stateStack.Push(state.OpenFile(new StreamFid(state.Bundle.Open(embedded), (method & Binary) != 0, Path.GetFullPath(name))), 0);
+                }
+                else {
+                    stateStack.Push(0, failure);
+                }
+
+                return Result.Ok;
+            }
+
             var stream = new FileStream(name, mode, access, FileShare.ReadWrite | FileShare.Delete);
             stateStack.Push(state.OpenFile(new StreamFid(stream, (method & Binary) != 0, stream.Name)), 0);
         }

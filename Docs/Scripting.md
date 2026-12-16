@@ -369,7 +369,30 @@ Hello, Ada!
 
 The new file is a copy of `ians-forth` with the program attached to the end, so it's about the same size, and it runs anywhere that `ians-forth` itself would.
 
-Every `.fth` file in the program's folder, and in the folders inside it, is attached as well, apart from folders whose names start with a dot. `INCLUDE` and `REQUIRE` look for files among the attached ones before they look on the disk, so a program that's split across several files still works. Other files, such as data that the program reads, aren't attached.
+Every `.fth` file in the program's folder, and in the folders inside it, is attached as well, apart from folders whose names start with a dot. `INCLUDE` and `REQUIRE` look for files among the attached ones before they look on the disk, so a program that's split across several files still works.
+
+Other files, such as templates, web pages and data that the program reads, are attached only when `--embed` names them. The program then finds them with `PROGRAM-PATH`, which turns a path relative to the program's main file into a full one. Save a banner beside a program that prints it:
+
+```text banner.txt
+Welcome aboard!
+```
+
+```forth welcome.fth
+S" banner.txt" PROGRAM-PATH SLURP-FILE  2DUP TYPE  DROP FREE THROW
+```
+
+```console
+$ ians-forth welcome.fth
+Welcome aboard!
+$ ians-forth --build welcome.fth -o welcome --embed banner.txt
+$ rm banner.txt
+$ ./welcome
+Welcome aboard!
+```
+
+Before the program is built, `PROGRAM-PATH` leads to the file beside `welcome.fth`, so the program works from any folder. Once it's built, the path leads inside the program, as if the program were a folder that held its files, and `SLURP-FILE`, `OPEN-FILE`, `TEMPLATE-FILE`, `INCLUDED`, `GLOB` and the other file words read them from there. They can't be changed, so opening one for writing leaves an ior. A path without `PROGRAM-PATH` still leads to a file on the disk, relative to the current folder, so a built program can read the user's own files even when they have the same names as the ones inside it.
+
+`--embed` takes a pattern like the ones `GLOB` takes, relative to the main file's folder, and can be given as many times as you need, as in `--embed 'templates/*.html' --embed static`. A pattern that matches a folder takes everything in it, apart from names that start with a dot. Put quotes around a pattern with `*` in it, so the shell leaves it for `--build`. If a pattern doesn't match anything, the build stops and says so. The files are attached as they are, so the program's size grows by theirs, and it reads each one only when the program opens it.
 
 All the arguments go to the program, even ones like `--help`, and `0 ARG` is the new command's own name. On Windows, give it a name that ends in `.exe`. On macOS, `--build` signs it with `codesign`, which macOS requires before it will run it.
 

@@ -1648,7 +1648,8 @@ public static partial class Words {
                 string text;
 
                 try {
-                    text = File.ReadAllText(name);
+                    using var reader = new StreamReader(state.OpenRead(name));
+                    text = reader.ReadToEnd();
                 }
                 catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) {
                     return new Error(Errors.MissingFile, $"File not found: {name}");

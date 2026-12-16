@@ -36,7 +36,7 @@ The command line has more to offer too. `-e` runs code without a file, `-n` runs
 
 `REQUIRE sqlite` loads a package, which is a folder of Forth that someone else wrote, by its name. It finds the package in a `packages` folder beside the program, or in your own packages folder, and loads it with only `FORTH` in the search order, so the program's own word lists can't change what the package's code means.
 
-A program's project file, `project.fth`, names the packages it uses with `DEPENDS`, and `ians-forth --get` fetches them from their git repositories, picks one version of each, and records what it got in `project.lock`. `MAIN` and `OUTPUT` tell `--build` which program to make, and `IANS-FORTH` names the oldest Ian's Forth that a program or package works with.
+A program's project file, `project.fth`, names the packages it uses with `DEPENDS`, and `ians-forth --get` fetches them from their git repositories, picks one version of each, and records what it got in `project.lock`. `MAIN` and `OUTPUT` tell `--build` which program to make, `EMBED` names data files to put inside it, and `IANS-FORTH` names the oldest Ian's Forth that a program or package works with. A program finds its data files with `PROGRAM-PATH`, which leads to the ones beside its main file before it's built and to the ones inside it afterwards, so it runs the same either way.
 
 SwiftForth's `PACKAGE`, `PRIVATE`, `PUBLIC` and `END-PACKAGE` keep the words that only help a package's other words out of sight. The [packages guide](Packages.md) covers using and writing packages, and the [package tutorial](WritePackage.md) writes one from start to finish.
 

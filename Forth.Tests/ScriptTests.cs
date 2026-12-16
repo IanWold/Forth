@@ -416,6 +416,117 @@ public partial class ScriptTests {
         }
     }
 
+    [Fact(Timeout = 60_000)]
+    public async Task BuiltProgramReadsEmbeddedFiles() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(BuiltProgramReadsEmbeddedFiles));
+        var app = Path.Combine(workspace, "app");
+        var elsewhere = Path.Combine(workspace, "elsewhere");
+        var forth = Path.Combine(AppContext.BaseDirectory, "ians-forth");
+
+        foreach (var (name, text) in ((string, string)[])[
+            (
+                "app/main.fth",
+                """
+                    S" data/words.txt" PROGRAM-PATH SLURP-FILE  2DUP TYPE  DROP FREE THROW
+                    S" data/words.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW
+                    S" data/notes.md" PROGRAM-PATH FILE-EXISTS? . CR
+                    S" static/.secret" PROGRAM-PATH FILE-EXISTS? . CR
+                    S" " PROGRAM-PATH NIP 1+ CONSTANT ROOT
+                    : SHOW ( addr u -- )  ROOT /STRING TYPE SPACE ;
+                    S" static/**" PROGRAM-PATH ' SHOW GLOB CR
+                    S" */*.txt" PROGRAM-PATH ' SHOW GLOB CR
+                    S" static/css" PROGRAM-PATH DIR-EXISTS? .  S" " PROGRAM-PATH DIR-EXISTS? . CR
+                    S" " PROGRAM-PATH OPEN-DIR THROW VALUE TOP
+                    PAD 80 TOP READ-DIR THROW DROP  PAD SWAP TYPE CR
+                    TOP CLOSE-DIR THROW
+                    S" static/css" PROGRAM-PATH OPEN-DIR THROW VALUE CSS
+                    PAD 80 CSS READ-DIR THROW DROP  PAD SWAP TYPE CR
+                    CSS CLOSE-DIR THROW
+                    S" data/words.txt" PROGRAM-PATH R/O BIN OPEN-FILE THROW VALUE WORDS
+                    PAD 5 WORDS READ-FILE THROW  PAD SWAP TYPE CR
+                    WORDS CLOSE-FILE THROW
+                    S" data/words.txt" PROGRAM-PATH R/O OPEN-FILE THROW TO WORDS
+                    : BRACKET ( addr u -- )  ." [" TYPE ." ]" ;
+                    WORDS ' BRACKET EACH-LINE CR
+                    WORDS CLOSE-FILE THROW
+                    S" static/index.html" PROGRAM-PATH TEMPLATE-FILE EXECUTE
+                    S" lib/extra.fth" PROGRAM-PATH INCLUDED
+                    S" data/words.txt" PROGRAM-PATH S" copy.txt" COPY-FILE .  S" copy.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW
+                    S" data/words.txt" PROGRAM-PATH R/W OPEN-FILE NIP . CR
+                    """
+            ),
+            ("app/project.fth", "MAIN main.fth\nOUTPUT reader\nEMBED data/*.txt\nEMBED static/**\n"),
+            ("app/lib/extra.fth", ".( Included) CR\n"),
+            ("app/data/words.txt", "embedded words\nsecond line\n"),
+            ("app/data/notes.md", "Not embedded\n"),
+            ("app/static/index.html", "<h1>{{ S\" Hello\" TYPE }}</h1>\n"),
+            ("app/static/css/site.css", "body {}\n"),
+            ("app/static/.secret", "Not embedded\n"),
+            ("elsewhere/data/words.txt", "folder's words\n"),
+        ]) {
+            var path = Path.Combine(workspace, name);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path, text, cancellation);
+        }
+
+        string[] read = [
+            "embedded words",
+            "second line",
+            "folder's words",
+        ];
+        string[] found = [
+            "static/css static/css/site.css static/index.html",
+            "data/words.txt",
+            "-1 -1",
+            "data",
+            "site.css",
+            "embed",
+            "[embedded words][second line]",
+            "<h1>Hello</h1>",
+            "Included",
+            "0 embedded words",
+            "second line",
+        ];
+
+        Assert.Equal((0, string.Join('\n', [.. read, "-1", "-1", .. found, "0"]), ""), await Run(elsewhere, forth, "../app/main.fth"));
+
+        Assert.Equal((0, "", ""), await Run(app, forth, "--build"));
+        Assert.Equal((0, "", ""), await Run(app, forth, "--build", "main.fth", "-o", "../elsewhere/copy", "--embed", "data/*.txt", "--embed", "static"));
+
+        Assert.Equal((1, "", "No files match nothing/*.\n"), await Run(app, forth, "--build", "main.fth", "-o", "missing", "--embed", "nothing/*"));
+        Assert.Equal((1, "", "No files match missing.txt.\n"), await Run(app, forth, "--build", "--embed", "missing.txt"));
+        Assert.Equal((1, "", "Unable to embed ../elsewhere/*, because embedded files have to be in main.fth's folder or a folder inside it.\n"), await Run(app, forth, "--build", "main.fth", "-o", "missing", "--embed", "../elsewhere/*"));
+        Assert.Equal((1, "", "Usage: ians-forth --build FILE -o OUT, or ians-forth --build in a project, with --embed PATTERN for each pattern of files to embed\n"), await Run(app, forth, "--build", "main.fth", "--embed"));
+        Assert.False(File.Exists(Path.Combine(app, "missing")));
+
+        File.Move(Path.Combine(app, "reader"), Path.Combine(elsewhere, "reader"));
+        Directory.Delete(app, recursive: true);
+
+        foreach (var name in (string[])["ians-forth.dll", "ians-forth.runtimeconfig.json", "ians-forth.deps.json"]) {
+            File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(elsewhere, name));
+        }
+
+        foreach (var program in (string[])["reader", "copy"]) {
+            Assert.Equal((0, string.Join('\n', [.. read, "0", "0", .. found, "-69"]), ""), await Run(elsewhere, Path.Combine(elsewhere, program)));
+        }
+
+        async Task<(int Status, string Output, string Errors)> Run(string folder, string program, params string[] arguments) {
+            using var process = Process.Start(new ProcessStartInfo(program, arguments) {
+                WorkingDirectory = folder,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            })!;
+
+            var printed = process.StandardOutput.ReadToEndAsync(cancellation);
+            var reported = process.StandardError.ReadToEndAsync(cancellation);
+
+            await process.WaitForExitAsync(cancellation);
+
+            return (process.ExitCode, string.Join('\n', (await printed).TrimEnd('\n').Split('\n').Select(line => line.TrimEnd())), await reported);
+        }
+    }
+
     [Fact(Timeout = 30_000)]
     public async Task WatchRunsAgain() {
         var cancellation = TestContext.Current.CancellationToken;

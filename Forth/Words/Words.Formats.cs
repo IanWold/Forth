@@ -157,7 +157,7 @@ public static partial class Words {
                 var name = ReadText(state, address, length).ToString();
 
                 try {
-                    using var stream = new FileStream(name, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                    using var stream = state.OpenRead(name);
 
                     return EachRow(state, new StreamFid(stream, binary: false), (buffer, ends, row) => {
                         var start = 0L;
@@ -1461,7 +1461,7 @@ public static partial class Words {
                 List<ZipEntry> entries;
 
                 try {
-                    using var file = new FileStream(name, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                    using var file = state.OpenRead(name);
                     entries = Zip.Entries(file);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException) {
@@ -1515,7 +1515,7 @@ public static partial class Words {
                 byte[] data;
 
                 try {
-                    using var file = new FileStream(name, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                    using var file = state.OpenRead(name);
                     ZipEntry? found = null;
 
                     foreach (var entry in Zip.Entries(file)) {
@@ -1576,7 +1576,7 @@ public static partial class Words {
                 var name = ReadText(state, address, length).ToString();
 
                 try {
-                    using var stream = TarReader.Open(name);
+                    using var stream = TarReader.Open(state.OpenRead(name));
                     var reader = new TarReader(stream);
 
                     while (reader.Next()) {
@@ -1634,7 +1634,7 @@ public static partial class Words {
                 }
 
                 try {
-                    using var stream = TarReader.Open(name);
+                    using var stream = TarReader.Open(state.OpenRead(name));
                     var reader = new TarReader(stream);
 
                     while (reader.Next()) {

@@ -28,20 +28,21 @@ switch (args) {
     case ["--help", ..]:
         output.WriteLine("""
             Usage:
-              ians-forth                        Start a prompt
-              ians-forth FILE...                Run programs
-              ians-forth FILE ARG...            Run a program that reads its arguments with NEXT-ARG
-              ians-forth -e CODE                Run code, before, between or after files
-              ians-forth -n CODE                Run code on each line of standard input
-              ians-forth --watch FILE ARG...    Run a program again whenever it changes
-              ians-forth --test FILE...         Run files of tests and count how many passed
-              ians-forth --test --cover FILE... Run tests and list the definitions that they didn't run
-              ians-forth --build FILE -o OUT    Make OUT, a program that runs FILE
-              ians-forth --build                Make the program that project.fth names
-              ians-forth --get                  Get the packages that project.fth names
-              ians-forth --get NAME URL TAG     Get a package, for this project or for scripts outside one
-              ians-forth --help WORD            Explain a word
-              ians-forth --version              Print Ian's Forth's version
+              ians-forth                          Start a prompt
+              ians-forth FILE...                  Run programs
+              ians-forth FILE ARG...              Run a program that reads its arguments with NEXT-ARG
+              ians-forth -e CODE                  Run code, before, between or after files
+              ians-forth -n CODE                  Run code on each line of standard input
+              ians-forth --watch FILE ARG...      Run a program again whenever it changes
+              ians-forth --test FILE...           Run files of tests and count how many passed
+              ians-forth --test --cover FILE...   Run tests and list the definitions that they didn't run
+              ians-forth --build FILE -o OUT      Make OUT, a program that runs FILE
+              ians-forth --build                  Make the program that project.fth names
+              ians-forth --build --embed PATTERN  With either of those, put the files that match PATTERN inside too
+              ians-forth --get                    Get the packages that project.fth names
+              ians-forth --get NAME URL TAG       Get a package, for this project or for scripts outside one
+              ians-forth --help WORD              Explain a word
+              ians-forth --version                Print Ian's Forth's version
             """
         );
         return 0;
@@ -50,15 +51,8 @@ switch (args) {
         output.WriteLine(Release.Current is { } release ? $"Ian's Forth {release}" : "Ian's Forth, built without a version");
         return 0;
 
-    case ["--build", var file, "-o", var target]:
-        return Build(file, target, output);
-
-    case ["--build"]:
-        return BuildProject(output);
-
     case ["--build", ..]:
-        ReportError(output, "Usage: ians-forth --build FILE -o OUT, or ians-forth --build in a project");
-        return 1;
+        return Build(args[1..], output);
 
     case ["--get"]:
         return Get(null, output);
@@ -135,7 +129,54 @@ static int Exit(Result result, Output output) {
     return 0;
 }
 
-static int Build(string file, string target, Output output) {
+static int Build(string[] arguments, Output output) {
+    List<string> patterns = [];
+    List<string> rest = [];
+
+    for (var i = 0; i < arguments.Length; i++) {
+        if (arguments[i] == "--embed" && i + 1 < arguments.Length) {
+            patterns.Add(arguments[++i]);
+        }
+        else {
+            rest.Add(arguments[i]);
+        }
+    }
+
+    string file;
+    string target;
+
+    if (rest is [var named, "-o", var into]) {
+        file = named;
+        target = into;
+    }
+    else if (rest is []) {
+        if (Packages.FindProject(Environment.CurrentDirectory) is not { } project) {
+            ReportError(output, $"There's no {Project.FileName} here or in a folder above, so use ians-forth --build FILE -o OUT.");
+            return 1;
+        }
+
+        var (described, error) = Packages.Read(project);
+
+        if (described is null) {
+            ReportError(output, error!);
+            return 1;
+        }
+
+        if (described.Main is not { } main) {
+            ReportError(output, $"{Path.Combine(project, Project.FileName)} needs a MAIN line naming the program's file.");
+            return 1;
+        }
+
+        file = Path.Combine(project, main);
+        target = Path.Combine(project, described.Output ?? Path.GetFileNameWithoutExtension(main));
+        
+        patterns.InsertRange(0, described.Embeds);
+    }
+    else {
+        ReportError(output, "Usage: ians-forth --build FILE -o OUT, or ians-forth --build in a project, with --embed PATTERN for each pattern of files to embed");
+        return 1;
+    }
+
     if (!File.Exists(file)) {
         ReportError(output, $"File not found: {file}");
         return 1;
@@ -157,34 +198,17 @@ static int Build(string file, string target, Output output) {
     var folder = Path.GetDirectoryName(Path.GetFullPath(file))!;
 
     try {
-        Bundle.Write(executable, file, target, Path.Combine(Packages.FindProject(folder) ?? folder, Packages.Folder));
+        if (Bundle.Write(executable, file, target, Path.Combine(Packages.FindProject(folder) ?? folder, Packages.Folder), patterns) is string problem) {
+            ReportError(output, problem);
+            return 1;
+        }
+
         return 0;
     }
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) {
         ReportError(output, $"Unable to build {target}: {exception.Message}");
         return 1;
     }
-}
-
-static int BuildProject(Output output) {
-    if (Packages.FindProject(Environment.CurrentDirectory) is not { } folder) {
-        ReportError(output, $"There's no {Project.FileName} here or in a folder above, so use ians-forth --build FILE -o OUT.");
-        return 1;
-    }
-
-    var (project, error) = Packages.Read(folder);
-
-    if (project is null) {
-        ReportError(output, error!);
-        return 1;
-    }
-
-    if (project.Main is not { } main) {
-        ReportError(output, $"{Path.Combine(folder, Project.FileName)} needs a MAIN line naming the program's file.");
-        return 1;
-    }
-
-    return Build(Path.Combine(folder, main), Path.Combine(folder, project.Output ?? Path.GetFileNameWithoutExtension(main)), output);
 }
 
 static int Get(Dependency? added, Output output) {
