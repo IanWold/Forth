@@ -1,8 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/IanWold/Forth/refs/heads/main/Docs/logo.svg" width="75">
-
-# Ian's Forth
+<h1><img src="Docs/logo.svg" height="21">&nbsp;&nbsp;Ian's Forth</h1>
 
 <a href="https://github.com/IanWold/Forth/releases"><img src="https://img.shields.io/github/v/release/ianwold/forth?include_prereleases&style=for-the-badge" /></a>
 
