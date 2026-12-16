@@ -85,6 +85,8 @@ public static partial class Words {
                 S" Hello" EXAMPLE WRITE-LINE THROW
                 EXAMPLE CLOSE-FILE THROW
 
+            Under FILE-SYSTEM-EXECUTE, it makes the file in that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
+
             See also: OPEN-FILE, CLOSE-FILE, WRITE-FILE, WRITE-LINE, THROW
             """
         ] =
@@ -107,6 +109,8 @@ public static partial class Words {
                 S" example.txt" R/O OPEN-FILE THROW TO EXAMPLE
                 PAD 80 EXAMPLE READ-LINE THROW DROP PAD SWAP TYPE  \ Hello
                 EXAMPLE CLOSE-FILE THROW
+
+            Under FILE-SYSTEM-EXECUTE, it opens the file in that file system instead of the disk, and only DISK and MEMORY-SYSTEM let it open a file with W/O or R/W.
 
             See also: CREATE-FILE, CLOSE-FILE, READ-LINE, READ-FILE, THROW
             """
@@ -154,20 +158,13 @@ public static partial class Words {
                 S" example.txt" DELETE-FILE .  \ 0
                 S" example.txt" DELETE-FILE .  \ -64
 
+            Under FILE-SYSTEM-EXECUTE, it deletes the file from that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
+
             See also: CREATE-FILE, RENAME-FILE, FILE-STATUS
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(Attempt(
-                    () => {
-                        if (!File.Exists(name)) {
-                            throw new FileNotFoundException();
-                        }
-
-                        File.Delete(name);
-                    },
-                    -64
-                ));
+                state.Stack.Push(Attempt(() => state.FileSystem.Delete(name), -64));
 
                 return Result.Ok;
             }),
@@ -184,6 +181,8 @@ public static partial class Words {
 
             It doesn't work if there's already a file with the new name.
 
+            Under FILE-SYSTEM-EXECUTE, it renames the file in that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
+
             See also: DELETE-FILE, FILE-STATUS
             """
         ] =
@@ -191,7 +190,7 @@ public static partial class Words {
                 var source = ReadText(state, from, fromLength).ToString();
                 var target = ReadText(state, to, toLength).ToString();
 
-                state.Stack.Push(Attempt(() => File.Move(source, target), -72));
+                state.Stack.Push(Attempt(() => state.FileSystem.Rename(source, target), -72));
 
                 return Result.Ok;
             }),
@@ -207,11 +206,25 @@ public static partial class Words {
             The item x is always 0 in Ian's Forth.
             Other Forths might use it for information about the file.
 
+            Under FILE-SYSTEM-EXECUTE, it looks in that file system instead of the disk.
+
             See also: FILE-EXISTS?, DIR-EXISTS?, OPEN-FILE, DELETE-FILE
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(0, File.Exists(name) || Directory.Exists(name) || state.Bundle?.EmbeddedFile(name) is not null || state.Bundle?.EmbeddedFolder(name) is not null ? 0 : -67);
+                try {
+                    state.Stack.Push(0, state.FileSystem.Status(name) == PathKind.None ? -67 : 0);
+                }
+                catch (Refusal refusal) {
+                    state.Stack.Push(0, refusal.Error.Code);
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+                    state.Stack.Push(0, -67);
+                }
+
                 return Result.Ok;
             }),
 
@@ -226,14 +239,21 @@ public static partial class Words {
 
             It leaves false for a folder, so use DIR-EXISTS? to test for a folder, or FILE-STATUS to test for either.
 
+            Under FILE-SYSTEM-EXECUTE, it looks in that file system instead of the disk.
+
             FILE-EXISTS? isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: DIR-EXISTS?, FILE-STATUS
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(Flag(File.Exists(name) || state.Bundle?.EmbeddedFile(name) is not null));
-                return Result.Ok;
+                try {
+                    state.Stack.Push(Flag(state.FileSystem.Kind(name) == PathKind.File));
+                    return Result.Ok;
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
             }),
 
         ["COPY-FILE", """
@@ -250,6 +270,8 @@ public static partial class Words {
             If there's already a file with the second name, the copy replaces it.
             The copy gets the same permissions as the file, as FILE-MODE gives them.
 
+            Under FILE-SYSTEM-EXECUTE, it copies the file within that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
+
             COPY-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: COPY-FID, RENAME-FILE, DELETE-FILE, FILE-MODE
@@ -259,20 +281,19 @@ public static partial class Words {
                 var source = ReadText(state, from, fromLength).ToString();
                 var target = ReadText(state, to, toLength).ToString();
 
-                state.Stack.Push(Attempt(
-                    () => {
-                        if (state.Bundle?.EmbeddedFile(source) is string embedded) {
-                            using var input = state.Bundle.Open(embedded);
-                            using var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
-
-                            input.CopyTo(output);
-                        }
-                        else {
-                            File.Copy(source, target, overwrite: true);
-                        }
-                    },
-                    Errors.CopyFileFailed
-                ));
+                try {
+                    state.FileSystem.Copy(source, target);
+                    state.Stack.Push(0);
+                }
+                catch (Refusal refusal) {
+                    state.Stack.Push(refusal.Error.Code);
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+                    state.Stack.Push(Errors.CopyFileFailed);
+                }
 
                 return Result.Ok;
             }),
@@ -289,6 +310,8 @@ public static partial class Words {
             With it, a program can do its work again only when a file has changed since it last looked, as make does.
             It works on folders too, which change when a file in them is made, deleted or renamed.
 
+            It leaves -285 under FILE-SYSTEM-EXECUTE with any file system but DISK.
+
             FILE-MODIFIED isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: NOW, TIME>S, FILE-STATUS
@@ -296,10 +319,8 @@ public static partial class Words {
         ] =
             Text((state, name) => {
                 try {
-                    if (Path.Exists(name)) {
-                        state.Stack.Push(new DateTimeOffset(File.GetLastWriteTimeUtc(name)).ToUnixTimeSeconds(), 0);
-                        return Result.Ok;
-                    }
+                    state.Stack.Push(state.FileSystem.Modified(name), 0);
+                    return Result.Ok;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
 
@@ -324,6 +345,8 @@ public static partial class Words {
 
             On Windows, files only have a read-only setting, so it leaves 444 in octal for a read-only file and 666 for any other.
 
+            It leaves -286 under FILE-SYSTEM-EXECUTE with any file system but DISK.
+
             FILE-MODE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SET-FILE-MODE, FILE-STATUS, BASE
@@ -331,14 +354,8 @@ public static partial class Words {
         ] =
             Text((state, name) => {
                 try {
-                    if (Path.Exists(name)) {
-                        var mode = OperatingSystem.IsWindows()
-                            ? (File.GetAttributes(name) & FileAttributes.ReadOnly) != 0 ? 0x124 : 0x1B6
-                            : (long)File.GetUnixFileMode(name);
-
-                        state.Stack.Push(mode, 0);
-                        return Result.Ok;
-                    }
+                    state.Stack.Push(state.FileSystem.Mode(name), 0);
+                    return Result.Ok;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
 
@@ -364,6 +381,8 @@ public static partial class Words {
 
             On Windows, files only have a read-only setting, so it makes the file read-only when u doesn't let the owner write to it, and lets anyone write to it otherwise.
 
+            It leaves -287 under FILE-SYSTEM-EXECUTE with any file system but DISK.
+
             SET-FILE-MODE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: FILE-MODE, SYSTEM, BASE
@@ -384,23 +403,7 @@ public static partial class Words {
 
                 var name = ReadText(state, address, length).ToString();
 
-                stateStack.Push(Attempt(
-                    () => {
-                        if (mode is < 0 or > 0xFFF || !Path.Exists(name)) {
-                            throw new IOException();
-                        }
-
-                        if (OperatingSystem.IsWindows()) {
-                            var attributes = File.GetAttributes(name);
-
-                            File.SetAttributes(name, (mode & 0x80) == 0 ? attributes | FileAttributes.ReadOnly : attributes & ~FileAttributes.ReadOnly);
-                        }
-                        else {
-                            File.SetUnixFileMode(name, (UnixFileMode)mode);
-                        }
-                    },
-                    Errors.SetFileModeFailed
-                ));
+                stateStack.Push(Attempt(() => state.FileSystem.SetMode(name, mode), Errors.SetFileModeFailed));
 
                 return Result.Ok;
             }),
@@ -671,6 +674,8 @@ public static partial class Words {
             If the file isn't in either, it looks for a package, as REQUIRE does.
             It throws exception -38 if it can't find the file.
 
+            Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk, but packages still come from the disk.
+
             See also: INCLUDE, REQUIRED, EVALUATE
             """
         ] =
@@ -691,6 +696,8 @@ public static partial class Words {
             If it's used in a file, it looks for the other file in the same folder first, and then in the current folder.
             If the file isn't in either, it looks for a package, as REQUIRE does.
             It throws exception -38 if it can't find the file.
+
+            Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk, but packages still come from the disk.
 
             See also: INCLUDED, REQUIRE
             """
@@ -714,6 +721,8 @@ public static partial class Words {
             If several files need the words in another one, they can all use REQUIRED and it will only run once.
             It looks for packages too, as REQUIRE does.
             It throws exception -38 if it can't find the file.
+
+            Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk, but packages still come from the disk.
 
             See also: REQUIRE, INCLUDED
             """
@@ -742,6 +751,8 @@ public static partial class Words {
 
             It throws exception -38 if it can't find the file, and -277 if a package needs a newer version of Ian's Forth.
 
+            Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk, but packages still come from the disk.
+
             See also: REQUIRED, INCLUDE, DEPENDS, PACKAGE
             """
         ] =
@@ -764,23 +775,14 @@ public static partial class Words {
             It reads the file as UTF-8 text, as READ-FILE does when the file was opened without BIN.
             It throws exception -38 if there's no file with that name, or -37 if it can't read it.
 
+            Under FILE-SYSTEM-EXECUTE, it reads the file from that file system instead of the disk.
+
             SLURP-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SPIT-FILE, SLURP-FID, EACH-LINE, FREE
             """
         ] =
-            Text((state, name) => {
-                try {
-                    using var stream = state.OpenRead(name);
-                    return Slurp(state, new StreamFid(stream, binary: false));
-                }
-                catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) {
-                    return new Error(Errors.MissingFile, $"File not found: {name}");
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException) {
-                    return new Error(Errors.FileError, $"Unable to read {name}: {exception.Message}");
-                }
-            }),
+            Text((state, name) => Reading(state, name, file => Slurp(state, file))),
 
         ["SPIT-FILE", """
             ( addr1 u1 addr2 u2 -- )
@@ -795,6 +797,8 @@ public static partial class Words {
             It doesn't add a line break at the end, so put one in the string with S\" if you want one.
             It throws exception -37 if it can't write the file.
 
+            Under FILE-SYSTEM-EXECUTE, it writes the file to that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
+
             SPIT-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SLURP-FILE, WRITE-FILE, CREATE-FILE
@@ -804,7 +808,7 @@ public static partial class Words {
                 var name = ReadText(state, address, nameLength).ToString();
 
                 try {
-                    using var stream = new FileStream(name, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+                    using var stream = state.FileSystem.Create(name, FileMode.Create, FileAccess.Write);
                     new StreamFid(stream, binary: false).Write(state.Memory.Span(text, length));
 
                     return Result.Ok;
@@ -1228,10 +1232,18 @@ public static partial class Words {
             Interface.Seeker,
     };
 
-    private static Result Require(State state, string path) =>
-        Interpreter.Resolve(state, path) is { } found && state.Included.Contains(Interpreter.Key(found.Path, found.Bundled))
-            ? Result.Ok
-            : Interpreter.Include(state, path);
+    private static Result Require(State state, string path) {
+        try {
+            if (Interpreter.Resolve(state, path) is { } found && state.Included.Contains(Interpreter.Key(found.Path, found.Bundled, found.FileSystem))) {
+                return Result.Ok;
+            }
+        }
+        catch (Interruption interruption) {
+            return interruption.Error;
+        }
+
+        return Interpreter.Include(state, path);
+    }
 
     private static Word Opening(FileMode mode, long failure) => new(state => {
         var stateStack = state.Stack;
@@ -1251,20 +1263,22 @@ public static partial class Words {
         }
 
         var name = ReadText(state, address, length).ToString();
+        var binary = (method & Binary) != 0;
+
         try {
-            if (state.Bundle?.EmbeddedFile(name) is string embedded) {
-                if (mode == FileMode.Open && access == FileAccess.Read) {
-                    stateStack.Push(state.OpenFile(new StreamFid(state.Bundle.Open(embedded), (method & Binary) != 0, Path.GetFullPath(name))), 0);
-                }
-                else {
-                    stateStack.Push(0, failure);
-                }
-
-                return Result.Ok;
+            if (mode == FileMode.Open && access == FileAccess.Read) {
+                stateStack.Push(state.FileSystem.Open(name, binary), 0);
             }
-
-            var stream = new FileStream(name, mode, access, FileShare.ReadWrite | FileShare.Delete);
-            stateStack.Push(state.OpenFile(new StreamFid(stream, (method & Binary) != 0, stream.Name)), 0);
+            else {
+                var stream = state.FileSystem.Create(name, mode, access);
+                stateStack.Push(state.OpenFile(new StreamFid(stream, binary, (stream as FileStream)?.Name)), 0);
+            }
+        }
+        catch (Refusal refusal) {
+            stateStack.Push(0, refusal.Error.Code);
+        }
+        catch (Interruption interruption) {
+            return interruption.Error;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
             stateStack.Push(0, failure);
@@ -1387,6 +1401,28 @@ public static partial class Words {
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
             return failure;
+        }
+    }
+
+    private static Result Reading(State state, string name, Func<Fid, Result> read) {
+        try {
+            var id = state.FileSystem.Open(name, binary: false);
+
+            try {
+                return state.TryGetFile(id, out var file) ? read(file) : new Error(Errors.FileError, "Invalid file.");
+            }
+            finally {
+                state.CloseFile(id);
+            }
+        }
+        catch (Interruption interruption) {
+            return interruption.Error;
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) {
+            return new Error(Errors.MissingFile, $"File not found: {name}");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+            return new Error(Errors.FileError, $"Unable to read {name}: {exception.Message}");
         }
     }
 

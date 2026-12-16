@@ -1,0 +1,191 @@
+namespace Forth;
+
+public abstract class FileSystem {
+    private static long made;
+
+    public long Number { get; } = Interlocked.Increment(ref made);
+
+    public abstract long Open(string path, bool binary);
+
+    public abstract Stream Read(string path);
+
+    public abstract IReadOnlyList<string> List(string folder);
+
+    public abstract PathKind Status(string path);
+
+    public virtual Stream Create(string path, FileMode mode, FileAccess access) =>
+        throw ReadOnly();
+
+    public virtual void Delete(string path) =>
+        throw ReadOnly();
+
+    public virtual void Rename(string from, string to) =>
+        throw ReadOnly();
+
+    public virtual void MakeFolder(string path) =>
+        throw ReadOnly();
+
+    public virtual void DeleteFolder(string path, bool recursive) =>
+        throw ReadOnly();
+
+    public virtual void Copy(string from, string to) {
+        using var input = Read(from);
+        using var output = Create(to, FileMode.Create, FileAccess.Write);
+
+        input.CopyTo(output);
+    }
+
+    public virtual long Modified(string path) =>
+        throw new NotSupportedException();
+
+    public virtual long Mode(string path) =>
+        throw new NotSupportedException();
+
+    public virtual void SetMode(string path, long mode) =>
+        throw new NotSupportedException();
+
+    public PathKind Kind(string path) {
+        try {
+            return Status(path);
+        }
+        catch (Exception exception) when (exception is Refusal or (IOException and not Interruption) or UnauthorizedAccessException or ArgumentException) {
+            return PathKind.None;
+        }
+    }
+
+    public virtual SortedSet<string> Glob(string pattern, Func<bool> stop) {
+        var found = new SortedSet<string>(StringComparer.Ordinal);
+        var stopped = false;
+
+        if (Clean(pattern) is not { Length: > 0 } clean) {
+            return found;
+        }
+
+        var segments = clean.Split('/');
+
+        Walk("", 0);
+
+        return found;
+
+        void Walk(string folder, int index) {
+            if (stopped || (stopped = stop())) {
+                return;
+            }
+
+            var segment = segments[index];
+            var last = index == segments.Length - 1;
+
+            if (segment == "**") {
+                if (!last) {
+                    Walk(folder, index + 1);
+                }
+
+                foreach (var name in Names(folder)) {
+                    if (name.StartsWith('.')) {
+                        continue;
+                    }
+
+                    var path = Join(folder, name);
+
+                    if (last) {
+                        found.Add(path);
+                    }
+
+                    if (Kind(path) == PathKind.Folder) {
+                        Walk(path, index);
+                    }
+                }
+            }
+            else if (segment.AsSpan().IndexOfAny('*', '?') < 0) {
+                var path = Join(folder, segment);
+                var kind = Kind(path);
+
+                if (last && kind != PathKind.None) {
+                    found.Add(path);
+                }
+                else if (!last && kind == PathKind.Folder) {
+                    Walk(path, index + 1);
+                }
+            }
+            else {
+                foreach (var name in Names(folder)) {
+                    if ((name.StartsWith('.') && !segment.StartsWith('.')) || !Forth.Glob.Matches(name, segment)) {
+                        continue;
+                    }
+
+                    var path = Join(folder, name);
+
+                    if (last) {
+                        found.Add(path);
+                    }
+                    else if (Kind(path) == PathKind.Folder) {
+                        Walk(path, index + 1);
+                    }
+                }
+            }
+        }
+
+        IReadOnlyList<string> Names(string folder) {
+            try {
+                return List(folder);
+            }
+            catch (Exception exception) when (exception is Refusal or (IOException and not Interruption) or UnauthorizedAccessException or ArgumentException) {
+                return [];
+            }
+        }
+    }
+
+    public static string? Clean(string path) {
+        if (path.StartsWith('/') || path.Contains('\0')) {
+            return null;
+        }
+
+        List<string> parts = [];
+
+        foreach (var part in path.Split('/')) {
+            switch (part) {
+                case "" or ".":
+                    break;
+                case "..":
+                    return null;
+                default:
+                    parts.Add(part);
+                    break;
+            }
+        }
+
+        return string.Join('/', parts);
+    }
+
+    public static string Inside(string path) =>
+        Clean(path) ?? throw new ArgumentException($"Requires a path inside the file system, which doesn't start with / or have .. in it, not {path}.");
+
+    public static string Join(string folder, string name) =>
+        folder.Length == 0 ? name : $"{folder}/{name}";
+
+    public static string Parent(string path) =>
+        path.LastIndexOf('/') is > 0 and var end ? path[..end] : "";
+
+    protected static IReadOnlyList<string> Children(IEnumerable<string> paths, string folder) {
+        var names = new SortedSet<string>(StringComparer.Ordinal);
+
+        foreach (var path in paths) {
+            if (path.Length > 0 && Parent(path) == folder) {
+                names.Add(path[(path.LastIndexOf('/') + 1)..]);
+            }
+        }
+
+        return [.. names];
+    }
+
+    protected static void AddFolders(HashSet<string> folders, string folder) {
+        for (var end = folder.IndexOf('/'); end > 0; end = folder.IndexOf('/', end + 1)) {
+            folders.Add(folder[..end]);
+        }
+
+        folders.Add(folder);
+    }
+
+    private static UnauthorizedAccessException ReadOnly() =>
+        new("Requires DISK or MEMORY-SYSTEM, since other file systems only read.");
+}

@@ -184,6 +184,8 @@ public static partial class Words {
             HTTP-TIMEOUT limits the whole download, so make it 0 for a file that takes longer than that.
             It throws exception -274 if it can't reach the server, -275 if the URL isn't right, and -37 if it can't write the file.
 
+            Under FILE-SYSTEM-EXECUTE, it saves the file to that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
+
             HTTP-SAVE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: HTTP-GET, HTTP-TIMEOUT, SLURP-FILE, BIN
@@ -200,10 +202,10 @@ public static partial class Words {
                 }
 
                 using (response) {
-                    FileStream stream;
+                    Stream stream;
 
                     try {
-                        stream = new FileStream(name, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+                        stream = state.FileSystem.Create(name, FileMode.Create, FileAccess.Write);
                     }
                     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException) {
                         return new Error(Errors.FileError, $"Unable to write {name}: {exception.Message}");

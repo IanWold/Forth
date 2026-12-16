@@ -85,6 +85,9 @@ public class State {
             Memory.Attach(builtIn.Address, builtIn);
         }
 
+        Disk = new DiskSystem(this);
+        Memory.Attach(DiskSystem.Address, Disk);
+
         Tokens = new Tokenizer(Memory);
         Blocks = new Blocks(Memory, Path.GetFullPath("blocks.blk"));
         Forth = new WordList(1, "FORTH", Words.Dictionary);
@@ -140,7 +143,14 @@ public class State {
     public List<Option> Options { get; } = [];
     public List<string> Included { get; } = [];
     public HashSet<string> Loaded { get; } = [];
-    public Bundle? Bundle { get; set; }
+    public DiskSystem Disk { get; }
+    public Mount? Mount { get; set; }
+    public FileSystem FileSystem => Mount?.System ?? Disk;
+
+    public Bundle? Bundle {
+        get => Disk.Bundle;
+        set => Disk.Bundle = value;
+    }
     public string? Main { get; set; }
     public Release? Version { get; init; } = Release.Current;
     public Project? Project { get; set; }
@@ -602,11 +612,6 @@ public class State {
         return nextFile++;
     }
 
-    public Stream OpenRead(string path) =>
-        Bundle?.EmbeddedFile(path) is string name
-        ? Bundle.Open(name)
-        : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-
     public bool TryGetFile(long id, [MaybeNullWhen(false)] out Fid file) =>
         files.TryGetValue(id, out file) || TryGetValue(id, out file);
 
@@ -617,6 +622,19 @@ public class State {
         }
 
         file = null;
+        return false;
+    }
+
+    public bool TryGetSystem(long value, [MaybeNullWhen(false)] out FileSystem system) {
+        if (Memory.TryGetHandle(value, out system)) {
+            return true;
+        }
+
+        if (Memory.TryGetHandle<Instance>(value, out var instance)) {
+            system = instance.System ??= new ForthSystem(this, instance);
+            return true;
+        }
+
         return false;
     }
 
@@ -697,6 +715,7 @@ public class State {
         job.ResponseHeaders = ResponseHeaders;
         job.LogFields = LogFields;
         job.Redirect = Output.Redirect;
+        job.Mount = Mount;
         job.Escaper = Output.Escaper;
         job.CommandStatus = CommandStatus;
         Memory[job.Address] = Memory[Base];
@@ -719,6 +738,7 @@ public class State {
         ResponseHeaders = job.ResponseHeaders;
         LogFields = job.LogFields;
         Output.Redirect = job.Redirect;
+        Mount = job.Mount;
         Output.Escaper = job.Escaper;
         CommandStatus = job.CommandStatus;
         User = job.Address;

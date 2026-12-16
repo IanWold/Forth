@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Forth;
 
-public class FileSource(long id, string path, Stream stream, string? folder = null) : Source {
+public class FileSource(long id, string path, Stream stream, string? folder = null, FileSystem? system = null) : Source {
     private readonly long start = stream.CanSeek ? stream.Position : 0;
     private StreamReader reader = Open(stream);
     private int line;
@@ -12,7 +12,8 @@ public class FileSource(long id, string path, Stream stream, string? folder = nu
     public string Path => path;
     public string FullPath { get; } = folder is null ? System.IO.Path.GetFullPath(path) : path;
     public string Folder { get; } = folder ?? System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path)) ?? "";
-    public bool Bundled { get; } = folder is not null;
+    public bool Bundled { get; } = folder is not null && system is null;
+    public FileSystem? FileSystem { get; } = system;
 
     public override bool Refill() {
         if (reader.ReadLine() is not string text) {

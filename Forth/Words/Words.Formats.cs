@@ -134,6 +134,8 @@ public static partial class Words {
             The string only lasts until the word finishes, so copy it with MOVE or $! if you need it for longer.
             It throws exception -38 if there's no file with that name, or -37 if it can't read it.
 
+            Under FILE-SYSTEM-EXECUTE, it reads the file from that file system instead of the disk.
+
             READ-CSV isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: EACH-ROW, CSV-SEPARATOR, CSV-QUOTE, .QUOTED-CSV
@@ -155,30 +157,20 @@ public static partial class Words {
 
                 var name = ReadText(state, address, length).ToString();
 
-                try {
-                    using var stream = state.OpenRead(name);
+                return Reading(state, name, file => EachRow(state, file, (buffer, ends, row) => {
+                    var start = 0L;
 
-                    return EachRow(state, new StreamFid(stream, binary: false), (buffer, ends, row) => {
-                        var start = 0L;
+                    for (var field = 0; field < ends.Count; field++) {
+                        stateStack.Push(buffer + start, ends[field] - start, field, row);
+                        start = ends[field];
 
-                        for (var field = 0; field < ends.Count; field++) {
-                            stateStack.Push(buffer + start, ends[field] - start, field, row);
-                            start = ends[field];
-
-                            if (visit.Call(state) is not Ok and var result) {
-                                return result;
-                            }
+                        if (visit.Call(state) is not Ok and var result) {
+                            return result;
                         }
+                    }
 
-                        return Result.Ok;
-                    });
-                }
-                catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) {
-                    return new Error(Errors.MissingFile, $"File not found: {name}");
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException) {
-                    return new Error(Errors.FileError, $"Unable to read {name}: {exception.Message}");
-                }
+                    return Result.Ok;
+                }));
             }),
 
         [".QUOTED-CSV", """"

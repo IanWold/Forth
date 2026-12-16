@@ -373,6 +373,10 @@ public static partial class Words {
                 STDIN READER IMPLEMENTS? .  \ -1
                 STDIN SEEKER IMPLEMENTS? .  \ 0
 
+            DISK and the file systems from MEMORY-SYSTEM, ZIP-SYSTEM and TAR-SYSTEM are values of FILE-SYSTEM:
+
+                DISK FILE-SYSTEM IMPLEMENTS? .  \ -1
+
             It throws exception -269 if interface isn't an interface.
 
             IMPLEMENTS? isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -394,6 +398,7 @@ public static partial class Words {
 
                 state.Stack.Push(Flag(state.Memory.TryGetHandle<Instance>(value, out var instance)
                     ? !instance.Implementation.Removed && instance.Implementation.MethodsOf(owner) is not null
+                    : state.Memory.TryGetHandle<FileSystem>(value, out _) ? ReferenceEquals(owner, Interface.FileSystem)
                     : state.TryGetFile(value, out var file) && file.Implements(owner)));
 
                 return Result.Ok;

@@ -5,7 +5,8 @@ public record Interface : Word {
     public static readonly Interface Writer = Declare(2, "WRITER", "WRITE-FILE ( addr u n -- ior )", "FLUSH-FILE ( n -- ior )");
     public static readonly Interface Closer = Declare(3, "CLOSER", "CLOSE-FILE ( n -- ior )");
     public static readonly Interface Seeker = Declare(4, "SEEKER", "FILE-POSITION ( n -- ud ior )", "REPOSITION-FILE ( ud n -- ior )", "FILE-SIZE ( n -- ud ior )", "RESIZE-FILE ( ud n -- ior )");
-    public static readonly Interface[] BuiltIns = [Reader, Writer, Closer, Seeker];
+    public static readonly Interface FileSystem = Declare(5, "FILE-SYSTEM", "FS-OPEN ( addr u fam fs -- fileid ior )", "FS-DIR ( addr u fs xt -- ior )", "FS-STATUS ( addr u fs -- flag ior )");
+    public static readonly Interface[] BuiltIns = [Reader, Writer, Closer, Seeker, FileSystem];
 
     public Interface() : base((Instruction)null!) {
         Action = state => {
@@ -64,8 +65,10 @@ public record Interface : Word {
         for (var i = 0; i < selectors.Length; i++) {
             var space = selectors[i].IndexOf(' ');
             var comment = selectors[i][(space + 1)..];
+            var taken = comment[1..comment.IndexOf("--")].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var position = taken[^1].StartsWith("xt") ? 1 : 0;
 
-            owner.Selectors.Add(new Selector(owner, i, comment, "n", 0, true, Checker.Parse(comment) ?? Effect.Unknown) { Name = selectors[i][..space] });
+            owner.Selectors.Add(new Selector(owner, i, comment, taken[^(position + 1)], position, true, Checker.Parse(comment) ?? Effect.Unknown) { Name = selectors[i][..space] });
         }
 
         return owner;

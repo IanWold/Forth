@@ -1,0 +1,109 @@
+namespace Forth;
+
+public class DiskSystem(State state) : FileSystem {
+    public static readonly long Address = -16L << 32;
+
+    public Bundle? Bundle { get; set; }
+
+    public override long Open(string path, bool binary) {
+        if (Bundle?.EmbeddedFile(path) is string embedded) {
+            return state.OpenFile(new StreamFid(Bundle.Open(embedded), binary, Path.GetFullPath(path)));
+        }
+
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+        return state.OpenFile(new StreamFid(stream, binary, stream.Name));
+    }
+
+    public override Stream Read(string path) =>
+        Bundle?.EmbeddedFile(path) is string embedded
+            ? Bundle.Open(embedded)
+            : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+
+    public override IReadOnlyList<string> List(string folder) =>
+        Bundle?.EmbeddedFolder(folder) is string embedded
+            ? [.. Bundle.Entries(embedded)]
+            : [.. new DirectoryInfo(folder).GetFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false })
+                .Select(entry => entry.Name)
+                .Order(StringComparer.Ordinal)
+            ];
+
+    public override PathKind Status(string path) =>
+        Bundle?.EmbeddedFile(path) is not null
+        ? PathKind.File
+        : Bundle?.EmbeddedFolder(path) is not null
+            ? PathKind.Folder
+            : File.Exists(path)
+                ? PathKind.File
+                : Directory.Exists(path)
+                    ? PathKind.Folder
+                    : PathKind.None;
+
+    public override SortedSet<string> Glob(string pattern, Func<bool> stop) =>
+        Bundle?.Glob(pattern) ?? Forth.Glob.Find(pattern, ".", stop);
+
+    public override Stream Create(string path, FileMode mode, FileAccess access) =>
+        Bundle?.EmbeddedFile(path) is not null
+            ? throw new UnauthorizedAccessException($"Requires a file outside the program, since files inside it can't be changed, not {path}.")
+            : new FileStream(path, mode, access, FileShare.ReadWrite | FileShare.Delete);
+
+    public override void Delete(string path) {
+        if (!File.Exists(path)) {
+            throw new FileNotFoundException();
+        }
+
+        File.Delete(path);
+    }
+
+    public override void Rename(string from, string to) =>
+        File.Move(from, to);
+
+    public override void MakeFolder(string path) =>
+        Directory.CreateDirectory(path);
+
+    public override void DeleteFolder(string path, bool recursive) {
+        if (!Directory.Exists(path)) {
+            throw new DirectoryNotFoundException();
+        }
+
+        Directory.Delete(path, recursive);
+    }
+
+    public override void Copy(string from, string to) {
+        if (Bundle?.EmbeddedFile(from) is string embedded) {
+            using var input = Bundle.Open(embedded);
+            using var output = new FileStream(to, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+
+            input.CopyTo(output);
+        }
+        else {
+            File.Copy(from, to, overwrite: true);
+        }
+    }
+
+    public override long Modified(string path) =>
+        Path.Exists(path)
+            ? new DateTimeOffset(File.GetLastWriteTimeUtc(path)).ToUnixTimeSeconds()
+            : throw new FileNotFoundException();
+
+    public override long Mode(string path) =>
+        !Path.Exists(path)
+        ? throw new FileNotFoundException()
+        : OperatingSystem.IsWindows()
+            ? (File.GetAttributes(path) & FileAttributes.ReadOnly) != 0 ? 0x124 : 0x1B6
+            : (long)File.GetUnixFileMode(path);
+
+    public override void SetMode(string path, long mode) {
+        if (mode is < 0 or > 0xFFF || !Path.Exists(path)) {
+            throw new IOException();
+        }
+
+        if (OperatingSystem.IsWindows()) {
+            var attributes = File.GetAttributes(path);
+            File.SetAttributes(path, (mode & 0x80) == 0 ? attributes | FileAttributes.ReadOnly : attributes & ~FileAttributes.ReadOnly);
+        }
+        else {
+            File.SetUnixFileMode(path, (UnixFileMode)mode);
+        }
+    }
+}
