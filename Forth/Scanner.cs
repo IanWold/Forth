@@ -1,10 +1,6 @@
-using System.Text.RegularExpressions;
-
 namespace Forth;
 
 public class Scanner(string text, long length) {
-    private static readonly Dictionary<string, object> Patterns = new(StringComparer.Ordinal);
-
     private int lineIndex;
     private long line = 1;
     private int lineStart;
@@ -13,25 +9,6 @@ public class Scanner(string text, long length) {
     public long Length { get; } = length;
     public int Index { get; private set; }
     public long Position { get; private set; }
-
-    public static Regex Pattern(string pattern) {
-        lock (Patterns) {
-            if (Patterns.TryGetValue(pattern, out var found)) {
-                return (Regex)found;
-            }
-
-            _ = new Regex(pattern);
-
-            if (Patterns.Count >= 64) {
-                Patterns.Clear();
-            }
-
-            var regex = new Regex($@"\G(?:{pattern})");
-            Patterns[pattern] = regex;
-
-            return regex;
-        }
-    }
 
     public void Advance(int length) {
         var end = Index + length;

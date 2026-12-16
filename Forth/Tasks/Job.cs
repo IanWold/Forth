@@ -28,6 +28,8 @@ public class Job(long address, string name) {
     public List<(string Name, string Value)> RequestHeaders { get; set; } = [];
     public Dictionary<string, string> ResponseHeaders { get; set; } = [with(StringComparer.OrdinalIgnoreCase)];
     public Redirection? Redirect { get; set; }
+    public long CommandStatus { get; set; }
+    public long Deadline { get; set; } = long.MaxValue;
 
     public void Reset() {
         Stack = new();
@@ -43,6 +45,8 @@ public class Job(long address, string name) {
         RequestHeaders = [];
         ResponseHeaders = new(StringComparer.OrdinalIgnoreCase);
         Redirect = null;
+        CommandStatus = 0;
+        Deadline = long.MaxValue;
         Wait = Wait.None;
         Awakened = false;
     }

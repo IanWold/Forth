@@ -74,6 +74,8 @@ public static class Errors {
     public const long InvalidCompressed = -288;
     public const long InvalidArchive = -289;
     public const long CopyFidFailed = -290;
+    public const long StartFailed = -291;
+    public const long TimeLimit = -292;
     public const long FirstException = -2048;
 
     private static readonly string[] Standard = [
@@ -194,6 +196,8 @@ public static class Errors {
         "Invalid compressed data.",
         "Invalid archive.",
         "COPY-FID failed.",
+        "Unable to start a program.",
+        "Time limit reached.",
     ];
 
     public static Error Thrown(long code) =>

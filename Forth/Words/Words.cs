@@ -232,14 +232,8 @@ public static partial class Words {
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static Result Interrupt(State state) {
-        if (!state.Scheduler.IsOperator) {
-            return state.Scheduler.Interrupt();
-        }
-
-        state.Interrupted = false;
-        return Errors.Thrown(Errors.UserInterrupt);
-    }
+    private static Result Interrupt(State state) =>
+        state.Scheduler.Check();
 
     public static Instruction Literal(long value) => state => {
         state.Stack.Push(value);

@@ -437,11 +437,22 @@ public static partial class Words {
                             ? "notepad"
                             : "vi";
 
-                return Command(state, Path.GetFileNameWithoutExtension(editor.Split(' ')[0]).ToLowerInvariant() switch {
+                var command = Path.GetFileNameWithoutExtension(editor.Split(' ')[0]).ToLowerInvariant() switch {
                     "code" or "code-insiders" or "codium" => $"{editor} -g {Quote($"{file}:{word.Line}")}",
                     "notepad" => $"{editor} {Quote(file)}",
                     _ => $"{editor} +{word.Line} {Quote(file)}",
-                });
+                };
+
+                if (Launch(state, Shell(command), editor, out var process) is Error error) {
+                    return error;
+                }
+
+                using (process) {
+                    process.WaitForExit();
+                    state.CommandStatus = process.ExitCode;
+                }
+
+                return state.Interrupted ? Interrupt(state) : Result.Ok;
             })),
 
         ["WHERE", """
@@ -566,8 +577,8 @@ public static partial class Words {
                     total += elapsed;
                     fastest = Math.Min(fastest, elapsed);
 
-                    if (state.Interrupted) {
-                        return Interrupt(state);
+                    if (state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
+                        return interrupted;
                     }
                 }
 
@@ -880,9 +891,9 @@ public static partial class Words {
             Leaves the execution token of a word, for running it.
             The word is the one with the name token nt, which is a number that TRAVERSE-WORDLIST leaves.
 
-                : RUN ( nt -- flag )  NAME>INTERPRET EXECUTE FALSE ;
+                : INVOKE ( nt -- flag )  NAME>INTERPRET EXECUTE FALSE ;
                 : HI ( -- )  ." Hello" ;
-                ' RUN FORTH-WORDLIST TRAVERSE-WORDLIST  \ Hello
+                ' INVOKE FORTH-WORDLIST TRAVERSE-WORDLIST  \ Hello
 
             See also: TRAVERSE-WORDLIST, NAME>STRING, NAME>COMPILE, EXECUTE
             """

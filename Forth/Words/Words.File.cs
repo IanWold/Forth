@@ -128,7 +128,16 @@ public static partial class Words {
             See also: OPEN-FILE, CREATE-FILE, FLUSH-FILE
             """
         ] =
-            Take((state, id) => state.Stack.Push(state.CloseFile(id) ? 0 : -62)),
+            Take((state, id) => {
+                try {
+                    state.Stack.Push(state.CloseFile(id) ? 0 : -62);
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
+
+                return Result.Ok;
+            }),
 
         ["DELETE-FILE", """
             ( addr u -- ior )
@@ -635,8 +644,8 @@ public static partial class Words {
                 stateStack.Push(0);
                 return Result.Ok;
             }
-            catch (Interruption) {
-                return Errors.Thrown(Errors.UserInterrupt);
+            catch (Interruption interruption) {
+                return interruption.Error;
             }
             catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException) {
                 while (stateStack.Count > depth) {

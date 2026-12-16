@@ -43,9 +43,12 @@ public class Redirection(State state, Channel? channel = null) {
 
             channel!.Write(codes[..count]);
         }
-        catch (Interruption) {
-            Failure = Errors.Thrown(Errors.UserInterrupt);
-            state.Interrupted = true;
+        catch (Interruption interruption) {
+            Failure = interruption.Error;
+
+            if (interruption.Error.Code == Errors.UserInterrupt) {
+                state.Press();
+            }
         }
         catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) {
             Failure = new Error(Errors.FileError, $"Unable to write to the file: {exception.Message}");

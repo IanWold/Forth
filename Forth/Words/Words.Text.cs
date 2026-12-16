@@ -1119,7 +1119,7 @@ public static partial class Words {
             Regions((state, text, textLength, pattern, patternLength) => {
                 var input = ReadText(state, text, textLength).ToString();
 
-                if (FindMatch(input, ReadText(state, pattern, patternLength).ToString(), out var match) is Error error) {
+                if (FindMatch(state, input, ReadText(state, pattern, patternLength).ToString(), out var match) is Error error) {
                     return error;
                 }
 
@@ -1204,22 +1204,27 @@ public static partial class Words {
 
                 var input = ReadText(state, text, textLength).ToString();
 
-                if (FindMatch(input, ReadText(state, pattern, patternLength).ToString(), out var match) is Error error) {
+                if (FindMatch(state, input, ReadText(state, pattern, patternLength).ToString(), out var match) is Error error) {
                     return error;
                 }
 
                 var previous = state.LastMatch;
 
-                for (; match.Success; match = match.NextMatch()) {
-                    state.LastMatch = match;
+                try {
+                    for (; match.Success; match = match.NextMatch()) {
+                        state.LastMatch = match;
 
-                    if (visit.Call(state) is not Ok and var result) {
-                        state.LastMatch = previous;
-                        return result;
+                        if (visit.Call(state) is not Ok and var result) {
+                            return result;
+                        }
                     }
                 }
-
-                state.LastMatch = previous;
+                catch (RegexMatchTimeoutException) {
+                    return state.Scheduler.TimeLimit();
+                }
+                finally {
+                    state.LastMatch = previous;
+                }
 
                 return Result.Ok;
             }),
@@ -1268,7 +1273,7 @@ public static partial class Words {
 
                 var input = ReadText(state, text, textLength).ToString();
 
-                if (FindMatch(input, ReadText(state, pattern, patternLength).ToString(), out var match) is Error error) {
+                if (FindMatch(state, input, ReadText(state, pattern, patternLength).ToString(), out var match) is Error error) {
                     return error;
                 }
 
@@ -1276,22 +1281,27 @@ public static partial class Words {
                 var cell = 0L;
                 var start = 0L;
 
-                for (; match.Success; match = match.NextMatch()) {
-                    for (; position < match.Index; position++) {
-                        cell += char.IsLowSurrogate(input[position]) ? 0 : 1;
+                try {
+                    for (; match.Success; match = match.NextMatch()) {
+                        for (; position < match.Index; position++) {
+                            cell += char.IsLowSurrogate(input[position]) ? 0 : 1;
+                        }
+
+                        stateStack.Push(text + start, cell - start);
+
+                        if (visit.Call(state) is not Ok and var result) {
+                            return result;
+                        }
+
+                        for (; position < match.Index + match.Length; position++) {
+                            cell += char.IsLowSurrogate(input[position]) ? 0 : 1;
+                        }
+
+                        start = cell;
                     }
-
-                    stateStack.Push(text + start, cell - start);
-
-                    if (visit.Call(state) is not Ok and var result) {
-                        return result;
-                    }
-
-                    for (; position < match.Index + match.Length; position++) {
-                        cell += char.IsLowSurrogate(input[position]) ? 0 : 1;
-                    }
-
-                    start = cell;
+                }
+                catch (RegexMatchTimeoutException) {
+                    return state.Scheduler.TimeLimit();
                 }
 
                 stateStack.Push(text + start, textLength - start);
@@ -1340,8 +1350,13 @@ public static partial class Words {
                 var expression = ReadText(state, pattern, patternLength).ToString();
                 string replaced;
 
+                var substitute = ReadText(state, replacement, replacementLength).ToString();
+
                 try {
-                    replaced = Regex.Replace(input, expression, ReadText(state, replacement, replacementLength).ToString());
+                    replaced = Compile(state, expression).Replace(input, substitute);
+                }
+                catch (RegexMatchTimeoutException) {
+                    return state.Scheduler.TimeLimit();
                 }
                 catch (ArgumentException exception) {
                     return new Error(Errors.InvalidPattern, exception.Message);
@@ -1423,16 +1438,17 @@ public static partial class Words {
                     return Errors.Range();
                 }
 
-                Regex pattern;
+                Match match;
 
                 try {
-                    pattern = Scanner.Pattern(ReadText(state, address, length).ToString());
+                    match = Compile(state, ReadText(state, address, length).ToString(), anchored: true).Match(scanner.Text, scanner.Index);
+                }
+                catch (RegexMatchTimeoutException) {
+                    return state.Scheduler.TimeLimit();
                 }
                 catch (ArgumentException exception) {
                     return new Error(Errors.InvalidPattern, exception.Message);
                 }
-
-                var match = pattern.Match(scanner.Text, scanner.Index);
 
                 if (match.Success) {
                     scanner.Advance(match.Length);
@@ -1668,13 +1684,38 @@ public static partial class Words {
         return new Error(Errors.InvalidAddress, "Requires a variable that holds 0 or a string from $! or $+!.");
     }
 
-    private static Result FindMatch(string input, string pattern, out Match match) {
+    private static Regex Compile(State state, string source, bool anchored = false) {
+        var patterns = anchored ? state.AnchoredPatterns : state.Patterns;
+
+        if (!patterns.TryGetValue(source, out var found)) {
+            if (anchored) {
+                _ = new Regex(source);
+            }
+
+            if (patterns.Count >= 64) {
+                patterns.Clear();
+            }
+
+            patterns[source] = found = new Pattern(anchored ? $@"\G(?:{source})" : source);
+        }
+
+        var pattern = (Pattern)found;
+        pattern.Limit = state.Scheduler.TimeLeft() ?? Regex.InfiniteMatchTimeout;
+
+        return pattern;
+    }
+
+    private static Result FindMatch(State state, string input, string pattern, out Match match) {
+        match = Match.Empty;
+
         try {
-            match = Regex.Match(input, pattern);
+            match = Compile(state, pattern).Match(input);
             return Result.Ok;
         }
+        catch (RegexMatchTimeoutException) {
+            return state.Scheduler.TimeLimit();
+        }
         catch (ArgumentException exception) {
-            match = Match.Empty;
             return new Error(Errors.InvalidPattern, exception.Message);
         }
     }
