@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Forth;
 
 public static partial class Words {
@@ -474,5 +476,329 @@ public static partial class Words {
             """
         ] =
             Address((state, address) => state.Memory[address] = 0),
+        ["CHANNEL", """
+            ( u -- ch )
+
+            Makes a channel that holds up to u items, and leaves its address.
+            A channel passes numbers or strings from one task to another, in the order they were sent:
+
+                4 CHANNEL VALUE NUMBERS
+                TASK COUNTER  COUNTER CONSTRUCT
+                : COUNTING ( -- )  4 1 DO I NUMBERS SEND LOOP  NUMBERS CLOSE-CHANNEL ;
+                ' COUNTING COUNTER START-TASK
+                : SHOW ( -- )  BEGIN NUMBERS RECEIVE WHILE . REPEAT DROP ;
+                SHOW  \ 1 2 3
+
+            SEND waits while the channel is full and RECEIVE waits while it's empty, and the other tasks take turns in the meantime.
+            With a u of 0 the channel holds nothing, so SEND waits until a task receives what it sent, and the sender knows that another task has it.
+
+            A channel carries numbers, which SEND and RECEIVE pass, or strings, which SEND$ and RECEIVE$ pass, and the first one sent decides which.
+            The address is a handle, and only the channel words can use it.
+            FREE gives back the channel.
+
+            CHANNEL isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SEND, RECEIVE, SEND$, RECEIVE$, CLOSE-CHANNEL, WAIT-CHANNELS, FREE
+            """
+        ] =
+            Take((state, capacity) => state.Stack.Push(state.Memory.Attach(new Channel((long)Math.Min((ulong)capacity, long.MaxValue))))),
+
+        ["SEND", """
+            ( x ch -- )
+
+            Sends x down the channel ch, for a task to take with RECEIVE.
+
+                2 CHANNEL VALUE JOBS
+                5 JOBS SEND  7 JOBS SEND
+                JOBS RECEIVE . .  \ -1 5
+
+            If the channel is full, SEND waits until a task receives, and the other tasks take turns in the meantime.
+            If no other task could ever receive, it throws exception -261.
+            Ctrl+C and TIMEOUT-EXECUTE stop it while it waits, and then x isn't sent.
+
+            It throws -293 if the channel is closed, or closes while SEND waits, and then x isn't sent either.
+            It throws -12 if the channel carries strings, or -269 if ch isn't a channel.
+
+            SEND isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: RECEIVE, CHANNEL, SEND$, CLOSE-CHANNEL
+            """
+        ] =
+            Channeled(2, (state, channel) => Send(state, channel, new Message(state.Stack.Pop(), null))),
+
+        ["RECEIVE", """
+            ( ch -- x flag )
+
+            Takes the next number from the channel ch, and leaves it with true.
+
+                1 CHANNEL VALUE ANSWERS
+                42 ANSWERS SEND
+                ANSWERS RECEIVE . .  \ -1 42
+
+            If the channel is empty, RECEIVE waits until a task sends a number, and the other tasks take turns in the meantime.
+            Once the channel is closed and empty, it leaves 0 and false straight away, so a loop knows when to stop:
+
+                4 CHANNEL VALUE SCORES
+                3 SCORES SEND  4 SCORES SEND  SCORES CLOSE-CHANNEL
+                : TOTAL ( ch -- n )  0 BEGIN OVER RECEIVE WHILE + REPEAT DROP NIP ;
+                SCORES TOTAL .  \ 7
+
+            If no other task could ever send, it throws exception -261.
+            Ctrl+C and TIMEOUT-EXECUTE stop it while it waits.
+            It throws -12 if the channel carries strings, or -269 if ch isn't a channel.
+
+            RECEIVE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SEND, CHANNEL, RECEIVE$, CLOSE-CHANNEL, WAIT-CHANNELS
+            """
+        ] =
+            Channeled(1, (state, channel) => Receive(state, channel, strings: false)),
+
+        ["SEND$", """
+            ( addr u ch -- )
+
+            Sends a copy of the string down the channel ch, for a task to take with RECEIVE$.
+
+                2 CHANNEL VALUE LINES
+                S" Hello" LINES SEND$
+                LINES RECEIVE$ DROP  2DUP TYPE  DROP FREE THROW  \ Hello
+
+            Since the channel has its own copy, the string can change once SEND$ is done.
+            So a task can send each line that EACH-LINE reads, even though EACH-LINE reads every line into the same buffer.
+
+            Like SEND, it waits while the channel is full, and throws exception -293 if the channel is closed.
+            It throws -12 if the channel carries numbers, or -269 if ch isn't a channel.
+
+            SEND$ isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: RECEIVE$, SEND, CHANNEL, EACH-LINE
+            """
+        ] =
+            Channeled(3, (state, channel) =>
+                TryPopRegion(state, out var address, out var length)
+                ? Send(state, channel, new Message(0, state.Memory.Span(address, length).ToArray()))
+                : Errors.Range()
+            ),
+
+        ["RECEIVE$", """
+            ( ch -- addr u flag )
+
+            Takes the next string from the channel ch, and leaves it with true.
+
+                2 CHANNEL VALUE LINES
+                S" Hello" LINES SEND$
+                LINES RECEIVE$ .  2DUP TYPE  DROP FREE THROW  \ -1 Hello
+
+            The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
+            If the channel is empty, RECEIVE$ waits until a task sends a string, and the other tasks take turns in the meantime.
+            Once the channel is closed and empty, it leaves 0 0 and false straight away, and there's nothing to FREE.
+
+            Like RECEIVE, it throws exception -261 if no other task could ever send, and Ctrl+C and TIMEOUT-EXECUTE stop it while it waits.
+            It throws -12 if the channel carries numbers, or -269 if ch isn't a channel.
+
+            RECEIVE$ isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SEND$, RECEIVE, CHANNEL, FREE
+            """
+        ] =
+            Channeled(1, (state, channel) => Receive(state, channel, strings: true)),
+
+        ["CLOSE-CHANNEL", """
+            ( ch -- )
+
+            Closes the channel ch, so that nothing more can be sent down it.
+            Tasks can still receive what's in it, and then RECEIVE and RECEIVE$ leave false, so a task that sends can tell the tasks that receive that it's done:
+
+                3 CHANNEL VALUE TODO
+                1 TODO SEND  TODO CLOSE-CHANNEL
+                TODO RECEIVE . .  \ -1 1
+                TODO RECEIVE . .  \ 0 0
+
+            A task that's waiting in SEND or SEND$ throws exception -293 when the channel closes, and what it was sending isn't sent.
+            Closing a channel twice throws -293 too, and it throws -269 if ch isn't a channel.
+            CLOSE-CHANNEL doesn't give back the channel, so use FREE once no task uses it.
+
+            CLOSE-CHANNEL isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CHANNEL, SEND, RECEIVE, FREE
+            """
+        ] =
+            Channeled(1, (_, channel) => {
+                if (channel.Closed) {
+                    return new Error(Errors.ChannelClosed, "The channel is already closed.");
+                }
+
+                channel.Close();
+
+                return Result.Ok;
+            }),
+
+        ["WAIT-CHANNELS", """
+            ( ch1 ... chn n u -- ch )
+
+            Waits up to u milliseconds until one of the n channels has something to receive, or is closed, and leaves that channel.
+            It leaves 0 if the time runs out first.
+
+                1 CHANNEL VALUE RESULTS  1 CHANNEL VALUE PROBLEMS
+                S" Disk full" PROBLEMS SEND$
+                : CHECK ( -- )
+                  RESULTS PROBLEMS 2 100 WAIT-CHANNELS CASE
+                    RESULTS OF  RESULTS RECEIVE DROP .  ENDOF
+                    PROBLEMS OF  PROBLEMS RECEIVE$ DROP  2DUP TYPE  DROP FREE THROW  ENDOF
+                    ." Nothing yet"
+                  ENDCASE ;
+                CHECK  \ Disk full
+                CHECK  \ Nothing yet
+
+            WAIT-CHANNELS doesn't take anything from the channel, so RECEIVE or RECEIVE$ takes it next.
+            They don't wait, since no other task gets a turn in between.
+            A channel counts as having something to receive while a task waits in SEND or SEND$ to send down it.
+            If more than one channel has something, it leaves the first of them in the order they're given, so put the one that matters most first.
+
+            With a u of 0 it only checks, and with -1 it waits for as long as it takes.
+            The other tasks take turns while it waits.
+            If it would wait for ever and no other task could send, it throws exception -261.
+            Ctrl+C and TIMEOUT-EXECUTE stop it while it waits.
+            It throws -24 if n is negative, or -269 if one of the channels isn't one.
+
+            WAIT-CHANNELS isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: RECEIVE, RECEIVE$, CHANNEL, TIMEOUT-EXECUTE
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var milliseconds = (ulong)stateStack.Pop();
+                var count = stateStack.Pop();
+
+                if (count < 0) {
+                    return Errors.Argument($"Requires a count of at least 0, not {count}.");
+                }
+
+                if (count > stateStack.Count) {
+                    return Errors.Underflow((int)Math.Min(count + 2, int.MaxValue));
+                }
+
+                var addresses = new long[count];
+                var channels = new Channel[count];
+
+                for (var i = count - 1; i >= 0; i--) {
+                    addresses[i] = stateStack.Pop();
+
+                    if (!state.Memory.TryGetHandle(addresses[i], out channels[i]!)) {
+                        return NotAChannel();
+                    }
+                }
+
+                var perMillisecond = Stopwatch.Frequency / 1000;
+                var until = milliseconds > (ulong)(long.MaxValue / 4 / perMillisecond) ? long.MaxValue : Stopwatch.GetTimestamp() + (long)milliseconds * perMillisecond;
+                int index;
+
+                while ((index = Array.FindIndex(channels, channel => channel.Ready)) < 0) {
+                    if (Stopwatch.GetTimestamp() >= until) {
+                        stateStack.Push(0);
+
+                        return Result.Ok;
+                    }
+
+                    if (state.Scheduler.Await(() => Array.Exists(channels, channel => channel.Ready), until) is Error error) {
+                        return error;
+                    }
+                }
+
+                stateStack.Push(addresses[index]);
+
+                return Result.Ok;
+            }),
     };
+
+    [Inline]
+    private static Word Channeled(int depth, Func<State, Channel, Result> action) => new(state => {
+        if (state.Stack.Count < depth) {
+            return Errors.Underflow(depth);
+        }
+
+        return state.Memory.TryGetHandle<Channel>(state.Stack.Pop(), out var channel) ? action(state, channel) : NotAChannel();
+    });
+
+    private static Error NotAChannel() =>
+        new(Errors.InvalidHandle, "Requires a channel from CHANNEL.");
+
+    private static Result Send(State state, Channel channel, Message message) {
+        var strings = message.Text is not null;
+
+        if (channel.Closed) {
+            return new Error(Errors.ChannelClosed, "Unable to send down a closed channel.");
+        }
+
+        if (channel.Strings is bool carried && carried != strings) {
+            return new Error(Errors.TypeMismatch, carried ? "The channel carries strings, so use SEND$." : "The channel carries numbers, so use SEND.");
+        }
+
+        channel.Strings = strings;
+
+        if (channel.Offer(message)) {
+            return Result.Ok;
+        }
+
+        while (!message.Accepted && !channel.Closed) {
+            if (state.Scheduler.Await(() => message.Accepted || channel.Closed, long.MaxValue) is Error error && !message.Accepted) {
+                channel.Withdraw(message);
+
+                return error;
+            }
+        }
+
+        if (message.Accepted) {
+            return Result.Ok;
+        }
+
+        channel.Withdraw(message);
+
+        return new Error(Errors.ChannelClosed, "The channel closed before a task received what was sent.");
+    }
+
+    private static Result Receive(State state, Channel channel, bool strings) {
+        var stateStack = state.Stack;
+
+        while (true) {
+            if (channel.Strings is bool carried && carried != strings) {
+                return new Error(Errors.TypeMismatch, carried ? "The channel carries strings, so use RECEIVE$." : "The channel carries numbers, so use RECEIVE.");
+            }
+
+            if (channel.TryTake(out var message)) {
+                if (message.Text is long[] text) {
+                    state.Memory.TryAllocate(text.Length, out var address);
+                    text.CopyTo(state.Memory.Span(address, text.Length));
+                    stateStack.Push(address, text.Length);
+                }
+                else {
+                    stateStack.Push(message.Cell);
+                }
+
+                stateStack.Push(-1);
+
+                return Result.Ok;
+            }
+
+            if (channel.Closed) {
+                if (strings) {
+                    stateStack.Push(0);
+                }
+
+                stateStack.Push(0, 0);
+
+                return Result.Ok;
+            }
+
+            if (state.Scheduler.Await(() => channel.Ready, long.MaxValue) is Error error) {
+                return error;
+            }
+        }
+    }
 }
+

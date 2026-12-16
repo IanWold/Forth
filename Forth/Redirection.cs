@@ -2,8 +2,8 @@ using System.Text;
 
 namespace Forth;
 
-public class Redirection(State state, Channel? channel = null) {
-    private readonly StringBuilder? text = channel is null ? new() : null;
+public class Redirection(State state, Fid? file = null) {
+    private readonly StringBuilder? text = file is null ? new() : null;
     private bool midLine;
 
     public Error? Failure { get; private set; }
@@ -36,12 +36,12 @@ public class Redirection(State state, Channel? channel = null) {
                 chars = chars[used..];
 
                 if (count == codes.Length) {
-                    channel!.Write(codes);
+                    file!.Write(codes);
                     count = 0;
                 }
             }
 
-            channel!.Write(codes[..count]);
+            file!.Write(codes[..count]);
         }
         catch (Interruption interruption) {
             Failure = interruption.Error;

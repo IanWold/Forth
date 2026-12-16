@@ -184,6 +184,21 @@ public class Scheduler(State state) {
         return result;
     }
 
+    public Result Await(Func<bool> ready, long until) {
+        var me = Current;
+
+        me.Ready = ready;
+        me.Until = until;
+        me.Wait = Wait.Channel;
+
+        var result = Yield();
+
+        me.Wait = Wait.None;
+        me.Ready = null;
+
+        return result;
+    }
+
     public Result Check() {
         var me = Current;
 
@@ -282,18 +297,22 @@ public class Scheduler(State state) {
             Wait.Stop => job.Awakened,
             Wait.Mutex => state.Memory[job.Mutex] == 0,
             Wait.Network => job.Pending is { IsCompleted: true },
+            Wait.Channel => job.Ready!() || Stopwatch.GetTimestamp() >= job.Until,
             _ => false,
         };
 
     private static bool Waiting(Job job) =>
-        job.Wait is Wait.Sleep or Wait.Network || job.Deadline != long.MaxValue;
+        Timed(job) || job.Wait == Wait.Network || job.Deadline != long.MaxValue;
+
+    private static bool Timed(Job job) =>
+        job.Wait == Wait.Sleep || job.Wait == Wait.Channel && job.Until != long.MaxValue;
 
     private void Doze() {
         state.Output.Flush();
 
         var jobs = ring.Append(Operator).ToList();
-        var wait = jobs.Exists(job => job.Wait == Wait.Sleep)
-            ? Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), jobs.Where(job => job.Wait == Wait.Sleep).Min(job => job.Until))
+        var wait = jobs.Exists(Timed)
+            ? Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), jobs.Where(Timed).Min(job => job.Until))
             : Nap;
         var pending = jobs.Where(job => job.Wait == Wait.Network).Select(job => job.Pending!).ToArray();
 

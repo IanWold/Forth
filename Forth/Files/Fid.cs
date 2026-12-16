@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Forth;
 
-public abstract class Channel {
+public abstract class Fid {
     public virtual long Position {
         get => throw new NotSupportedException();
         set => throw new NotSupportedException();

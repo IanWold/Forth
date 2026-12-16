@@ -194,8 +194,12 @@ public partial class ScriptTests {
         }
     }
 
-    [Fact(Timeout = 30_000)]
-    public async Task CtrlCIsNotATimeLimit() {
+    [Theory(Timeout = 30_000)]
+    [InlineData(": SPIN ( -- )  BEGIN AGAIN ;", "20000 ' SPIN ' TIMEOUT-EXECUTE")]
+    [InlineData("TASK SLEEPER  SLEEPER CONSTRUCT  :NONAME ( -- )  20000 MS ; SLEEPER START-TASK  0 CHANNEL VALUE EMPTY", "EMPTY ' RECEIVE")]
+    [InlineData("TASK SLEEPER  SLEEPER CONSTRUCT  :NONAME ( -- )  20000 MS ; SLEEPER START-TASK  0 CHANNEL VALUE EMPTY", "5 EMPTY ' SEND")]
+    [InlineData("TASK SLEEPER  SLEEPER CONSTRUCT  :NONAME ( -- )  20000 MS ; SLEEPER START-TASK  0 CHANNEL VALUE EMPTY", "EMPTY 1 -1 ' WAIT-CHANNELS")]
+    public async Task CtrlCThrowsUserInterrupt(string setup, string waiting) {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends Ctrl+C with kill.");
 
         var cancellation = TestContext.Current.CancellationToken;
@@ -209,10 +213,10 @@ public partial class ScriptTests {
         try {
             var errors = forth.StandardError.ReadToEndAsync(cancellation);
 
-            await forth.StandardInput.WriteLineAsync(": SPIN ( -- )  BEGIN AGAIN ;  .( Spinning) CR  STDOUT FLUSH-FILE THROW  20000 ' SPIN ' TIMEOUT-EXECUTE CATCH . 2DROP".AsMemory(), cancellation);
+            await forth.StandardInput.WriteLineAsync($"{setup}  .( Waiting) CR  STDOUT FLUSH-FILE THROW  {waiting} CATCH .".AsMemory(), cancellation);
             await forth.StandardInput.FlushAsync(cancellation);
 
-            Assert.Equal("Spinning", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
+            Assert.Equal("Waiting", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
 
             using var press = Process.Start("kill", ["-INT", forth.Id.ToString()]);
 

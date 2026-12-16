@@ -381,7 +381,7 @@ public static partial class Words {
         ] =
             Take((state, id) => {
                 try {
-                    if (state.TryGetFile(id, out var channel) && channel is PipeChannel pipe && state.CloseFile(id)) {
+                    if (state.TryGetFile(id, out var file) && file is PipeFid pipe && state.CloseFile(id)) {
                         state.Stack.Push(pipe.Status, 0);
                     }
                     else {
@@ -456,7 +456,7 @@ public static partial class Words {
 
                 var input = new MemoryStream();
 
-                new StreamChannel(input, binary: false).Write(state.Memory.Span(address, length));
+                new StreamFid(input, binary: false).Write(state.Memory.Span(address, length));
 
                 return Collect(state, start, name, input.ToArray(), errors: false);
             }),
@@ -561,7 +561,7 @@ public static partial class Words {
             """
         ] =
             Take((state, id) => {
-                if (!state.TryGetFile(id, out var channel) || channel is not PipeChannel pipe) {
+                if (!state.TryGetFile(id, out var file) || file is not PipeFid pipe) {
                     return new Error(-62, "Requires a file id from OPEN-PROGRAM.");
                 }
 
@@ -716,15 +716,15 @@ public static partial class Words {
                     return Errors.Token();
                 }
 
-                if (!state.TryGetFile(id, out var channel)) {
+                if (!state.TryGetFile(id, out var file)) {
                     return new Error(Errors.FileError, "Invalid file.");
                 }
 
-                if (!channel.CanWrite) {
+                if (!file.CanWrite) {
                     return new Error(Errors.FileError, "Requires a file that's open for writing.");
                 }
 
-                return Redirected(state, word, new Redirection(state, channel));
+                return Redirected(state, word, new Redirection(state, file));
             }),
 
         [">STRING-EXECUTE", """
@@ -804,9 +804,11 @@ public static partial class Words {
                 var job = state.Scheduler.Current;
                 var previous = job.Deadline;
 
-                job.Deadline = Math.Min(previous, Stopwatch.GetTimestamp() + limit * perMillisecond);
+                var deadline = Stopwatch.GetTimestamp() + limit * perMillisecond;
 
-                using var timer = new Timer(static target => ((State)target!).Wake(), state, TimeSpan.FromMilliseconds(Math.Min(limit, uint.MaxValue - 1)), Timeout.InfiniteTimeSpan);
+                job.Deadline = Math.Min(previous, deadline);
+
+                using var alarm = new Alarm(state, deadline);
 
                 try {
                     return word.Call(state);
@@ -839,7 +841,7 @@ public static partial class Words {
             Text((state, name) => {
                 try {
                     using var stream = new FileStream(name, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                    return Slurp(state, new StreamChannel(stream, binary: false));
+                    return Slurp(state, new StreamFid(stream, binary: false));
                 }
                 catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) {
                     return new Error(Errors.MissingFile, $"File not found: {name}");
@@ -872,7 +874,7 @@ public static partial class Words {
 
                 try {
                     using var stream = new FileStream(name, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
-                    new StreamChannel(stream, binary: false).Write(state.Memory.Span(text, length));
+                    new StreamFid(stream, binary: false).Write(state.Memory.Span(text, length));
 
                     return Result.Ok;
                 }
@@ -903,12 +905,12 @@ public static partial class Words {
             """
         ] =
             Take((state, id) => {
-                if (!state.TryGetFile(id, out var channel)) {
+                if (!state.TryGetFile(id, out var file)) {
                     return new Error(Errors.FileError, "Invalid file.");
                 }
 
                 try {
-                    return Slurp(state, channel);
+                    return Slurp(state, file);
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
@@ -970,7 +972,7 @@ public static partial class Words {
                     return Errors.Token();
                 }
 
-                if (!state.TryGetFile(id, out var channel)) {
+                if (!state.TryGetFile(id, out var file)) {
                     return new Error(Errors.FileError, "Invalid file.");
                 }
 
@@ -980,12 +982,12 @@ public static partial class Words {
                 memory.TryAllocate(capacity, out var line);
 
                 try {
-                    var code = channel.Read();
+                    var code = file.Read();
 
                     while (code >= 0) {
                         var length = 0L;
 
-                        for (; code is >= 0 and not ('\n' or '\r'); code = channel.Read()) {
+                        for (; code is >= 0 and not ('\n' or '\r'); code = file.Read()) {
                             if (length == capacity && !memory.TryResize(line, capacity *= 2)) {
                                 return Errors.Thrown(-59);
                             }
@@ -993,8 +995,8 @@ public static partial class Words {
                             memory[line + length++] = code;
                         }
 
-                        if (code == '\r' && channel.Peek() == '\n') {
-                            channel.Read();
+                        if (code == '\r' && file.Peek() == '\n') {
+                            file.Read();
                         }
 
                         stateStack.Push(line, length);
@@ -1008,7 +1010,7 @@ public static partial class Words {
                         }
 
                         if (code >= 0) {
-                            code = channel.Read();
+                            code = file.Read();
                         }
                     }
 
@@ -1053,7 +1055,7 @@ public static partial class Words {
             """
         ] =
             Region((state, address, length) => {
-                state.Stack.Push(state.OpenFile(new StringChannel(state.Memory.Span(address, length).ToArray())));
+                state.Stack.Push(state.OpenFile(new StringFid(state.Memory.Span(address, length).ToArray())));
 
                 return Result.Ok;
             }),
@@ -1107,7 +1109,7 @@ public static partial class Words {
                     return error;
                 }
 
-                state.Stack.Push(state.OpenFile(new AppendChannel(text => StoreString(state, variable, text.ToArray(), append: true))));
+                state.Stack.Push(state.OpenFile(new AppendFid(text => StoreString(state, variable, text.ToArray(), append: true))));
 
                 return Result.Ok;
             }),
@@ -1147,7 +1149,7 @@ public static partial class Words {
                 }
 
                 try {
-                    if (from is StreamChannel input && to is StreamChannel output && input.Binary == output.Binary) {
+                    if (from is StreamFid input && to is StreamFid output && input.Binary == output.Binary) {
                         var bytes = new byte[1 << 16];
 
                         for (var read = input.ReadBytes(bytes); read > 0; read = input.ReadBytes(bytes)) {
@@ -1171,7 +1173,7 @@ public static partial class Words {
 
                                 codes[count++] = code;
 
-                                if (from is StreamChannel { Buffered: false }) {
+                                if (from is StreamFid { Buffered: false }) {
                                     break;
                                 }
                             }
@@ -2416,11 +2418,11 @@ public static partial class Words {
             printed.Position = 0;
             problems.Position = 0;
 
-            if (Slurp(state, new StreamChannel(printed, binary: false)) is Error tooLong) {
+            if (Slurp(state, new StreamFid(printed, binary: false)) is Error tooLong) {
                 return tooLong;
             }
 
-            return errors ? Slurp(state, new StreamChannel(problems, binary: false)) : Result.Ok;
+            return errors ? Slurp(state, new StreamFid(problems, binary: false)) : Result.Ok;
         }
     }
 
@@ -2439,7 +2441,7 @@ public static partial class Words {
 
         var stream = new ProgramStream(process, state.Scheduler, reading, writing);
 
-        state.Stack.Push(state.OpenFile(new PipeChannel(stream, (method & Binary) != 0, !reading && start.RedirectStandardOutput ? state.Output : null)), 0);
+        state.Stack.Push(state.OpenFile(new PipeFid(stream, (method & Binary) != 0, !reading && start.RedirectStandardOutput ? state.Output : null)), 0);
         
         return Result.Ok;
     }
@@ -2521,11 +2523,11 @@ public static partial class Words {
         return null;
     }
 
-    private static Result Slurp(State state, Channel channel) {
+    private static Result Slurp(State state, Fid file) {
         var codes = new long[4096];
         var count = 0;
 
-        for (var code = channel.Read(); code >= 0; code = channel.Read()) {
+        for (var code = file.Read(); code >= 0; code = file.Read()) {
             if (count == codes.Length) {
                 if (count == Memory.Limit) {
                     return Errors.Thrown(-59);

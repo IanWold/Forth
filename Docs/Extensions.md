@@ -20,6 +20,8 @@ Tasks run words side by side, following the multitasking proposal for the next s
 
 The [tutorial](Tutorial.md) shows how to start a task. `GET` and `RELEASE` keep tasks from getting in each other's way, and `+USER` gives each task its own copy of a variable.
 
+Channels pass numbers and strings from one task to another, as Go's do. `CHANNEL` makes one, `SEND` and `RECEIVE` pass numbers through it, and `SEND$` and `RECEIVE$` pass copies of strings, each waiting while the channel is full or empty. `CLOSE-CHANNEL` tells the tasks that receive that nothing more is coming, and `WAIT-CHANNELS` waits, with a time limit, for whichever of several channels has something first.
+
 ## Scripting
 
 A program can be a command like any other. `NEXT-ARG` reads the arguments that come after it, `GETENV` reads environment variables, and the file words read and write standard input, output and error. `SYSTEM` runs another command, and `SH-GET` leaves what it printed. `RUN`, `RUN-WITH` and `RUN-ERRORS` run a program without a shell, so its arguments need no quoting, and `OPEN-PROGRAM` writes to a program and reads what it prints at the same time. Other tasks take their turns while a command runs, and `TIMEOUT-EXECUTE` stops a word, and the command it waits for, when its time is up. `OUTFILE-EXECUTE`, from Gforth, runs a word with everything that it prints going to a file, a pipe or a socket, and `>STRING-EXECUTE` leaves what it printed as a string.

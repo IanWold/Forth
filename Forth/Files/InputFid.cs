@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class InputChannel(Input input) : Channel {
+public class InputFid(Input input) : Fid {
     public override long Read() =>
         input.ReadCode();
 

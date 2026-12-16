@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class AppendChannel(Func<ReadOnlySpan<long>, Result> append) : Channel {
+public class AppendFid(Func<ReadOnlySpan<long>, Result> append) : Fid {
     public override bool CanWrite => true;
 
     public override void Write(ReadOnlySpan<long> text) {

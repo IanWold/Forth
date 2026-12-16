@@ -128,7 +128,8 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -290 THROW                          \ Error: THROW: COPY-FID failed.
 -291 THROW                          \ Error: THROW: Unable to start a program.
 -292 THROW                          \ Error: THROW: Time limit reached.
--293 THROW                          \ Error: THROW: Uncaught exception -293.
+-293 THROW                          \ Error: THROW: Channel closed.
+-294 THROW                          \ Error: THROW: Uncaught exception -294.
 S" Too cold." EXCEPTION THROW       \ Error: THROW: Too cold.
 -2049 THROW                         \ Error: THROW: Uncaught exception -2049.
 QUOTED                              \ Error: QUOTED: EXECUTE: /: Division by zero.

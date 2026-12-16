@@ -438,16 +438,15 @@ When a program is slower than you'd like, `PROFILE` runs a word and then shows h
 
 A task runs a word while the rest of your program carries on. Tasks take turns: each one runs until it waits, as `MS` does, or gives the others a turn with `PAUSE`, and then the next task carries on from where it left off.
 
-Making a task takes three steps. `TASK` names it, `CONSTRUCT` gets it ready, and `START-TASK` gives it a word to run:
+Making a task takes three steps. `TASK` names it and `CONSTRUCT` gets it ready:
 
 ```forth
 TASK TICKER
 TICKER CONSTRUCT
 : TICKS ( -- )  4 1 DO ." Tick " I . CR 1000 MS LOOP ;
-' TICKS TICKER START-TASK
 ```
 
-At the prompt, tasks take their turns while Ian's Forth waits for you to type. Once `TICKER` has started, it prints a line every second above the line that you're typing, and you can carry on in the meantime:
+Then `START-TASK` gives it a word to run. At the prompt, tasks take their turns while Ian's Forth waits for you to type, so once `TICKER` has started, it prints a line every second above the line that you're typing, and you can carry on in the meantime:
 
 ```
 ||> ' TICKS TICKER START-TASK
@@ -464,6 +463,28 @@ At the prompt, tasks take their turns while Ian's Forth waits for you to type. O
 A task that never waits never lets the others have a turn, so put `PAUSE` in any long loop. If a task gets stuck anyway, press Ctrl+C at the prompt to stop it.
 
 `STOP` makes a task wait until another task wakes it with `AWAKEN`. The task that runs the prompt is called `OPERATOR`, so another task can use `OPERATOR AWAKEN` to tell it that a job is done. The [reference](https://ian.wold.guru/Forth/reference.html) has the rest of the task words, such as `GET` and `RELEASE` for keeping tasks out of each other's way.
+
+Tasks pass work to each other through channels. `CHANNEL` makes one that holds as many items as you say. `SEND` puts a number in, and `RECEIVE` takes the next one out with a true flag. `RECEIVE` waits while the channel is empty and `SEND` waits while it's full, and the other tasks take turns in the meantime. `SEND$` and `RECEIVE$` pass a copy of a string, which `RECEIVE$` leaves in memory that you give back with `FREE`.
+
+Here two tasks fetch web pages at the same time. Each one takes an address from one channel, fetches the page with `HTTP-GET`, and sends the page back through another channel:
+
+```forth
+ALSO NET
+2 CHANNEL VALUE ADDRESSES
+2 CHANNEL VALUE PAGES
+: FETCH ( -- )  ADDRESSES RECEIVE$ DROP  2DUP HTTP-GET DROP  2DUP PAGES SEND$  DROP FREE THROW  DROP FREE THROW ;
+TASK FETCHER-1  FETCHER-1 CONSTRUCT  ' FETCH FETCHER-1 START-TASK
+TASK FETCHER-2  FETCHER-2 CONSTRUCT  ' FETCH FETCHER-2 START-TASK
+S" http://localhost:8765/slow" ADDRESSES SEND$
+S" http://localhost:8765/hello" ADDRESSES SEND$
+: SHOW-PAGE ( -- )  PAGES RECEIVE$ DROP  2DUP TYPE CR  DROP FREE THROW ;
+SHOW-PAGE SHOW-PAGE  \ Hello, world!
+\ Done
+```
+
+`ALSO NET` makes the networking words available. The addresses belong to a test server that Ian's Forth's tests start, as in the [networking guide](Networking.md), so put real ones in their place to try it. The page at `/slow` takes two seconds, so the page from `/hello` arrives first, although it was asked for second, because both tasks wait at the same time.
+
+`CLOSE-CHANNEL` tells the tasks that receive that nothing more is coming, and `WAIT-CHANNELS` waits, with a time limit, for whichever of several channels has something first.
 
 ## Where to go next
 

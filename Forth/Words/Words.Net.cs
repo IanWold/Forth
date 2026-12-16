@@ -386,7 +386,7 @@ public static partial class Words {
                     return error;
                 }
 
-                state.Stack.Push(state.OpenFile(new ServerChannel(server)));
+                state.Stack.Push(state.OpenFile(new ServerFid(server)));
 
                 return Result.Ok;
             }),
@@ -538,17 +538,17 @@ public static partial class Words {
                     return Errors.Range();
                 }
 
-                if (!state.TryGetFile(stateStack.Pop(), out var file) || file is not StreamChannel channel) {
+                if (!state.TryGetFile(stateStack.Pop(), out var file) || file is not StreamFid stream) {
                     return new Error(Errors.FileError, "Invalid file.");
                 }
 
                 var count = 0;
 
                 try {
-                    while (count < length && channel.Read() is >= 0 and var code) {
+                    while (count < length && stream.Read() is >= 0 and var code) {
                         state.Memory[address + count++] = code;
 
-                        if (!channel.Buffered) {
+                        if (!stream.Buffered) {
                             break;
                         }
                     }
@@ -597,13 +597,13 @@ public static partial class Words {
                     return Errors.Range();
                 }
 
-                if (!state.TryGetFile(id, out var channel)) {
+                if (!state.TryGetFile(id, out var file)) {
                     return new Error(Errors.FileError, "Invalid file.");
                 }
 
                 try {
-                    channel.Write(state.Memory.Span(address, length));
-                    channel.Flush();
+                    file.Write(state.Memory.Span(address, length));
+                    file.Flush();
 
                     return Result.Ok;
                 }
@@ -728,7 +728,7 @@ public static partial class Words {
                 return failure;
             }
 
-            if (Slurp(state, new StreamChannel(new MemoryStream(read.Result), binary: false)) is Error tooLong) {
+            if (Slurp(state, new StreamFid(new MemoryStream(read.Result), binary: false)) is Error tooLong) {
                 return tooLong;
             }
 
@@ -848,13 +848,13 @@ public static partial class Words {
 
     private static long Connected(State state, Socket socket) {
         socket.NoDelay = true;
-        return state.OpenFile(new StreamChannel(new SocketStream(socket, state.Scheduler), binary: false));
+        return state.OpenFile(new StreamFid(new SocketStream(socket, state.Scheduler), binary: false));
     }
 
     private static Result Server(State state, long id, out Socket server) {
         server = null!;
 
-        if (!state.TryGetFile(id, out var channel) || channel is not ServerChannel listener) {
+        if (!state.TryGetFile(id, out var file) || file is not ServerFid listener) {
             return new Error(Errors.InvalidHandle, "Requires a server from CREATE-SERVER.");
         }
 

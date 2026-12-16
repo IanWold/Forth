@@ -463,7 +463,7 @@ public partial class Interpreter {
             return new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}");
         }
 
-        var id = state.OpenFile(new StreamChannel(stream, binary: false, found.Path));
+        var id = state.OpenFile(new StreamFid(stream, binary: false, found.Path));
 
         return found.Package is null
             ? IncludeFile(state, id, found.Path, found.Bundled)
@@ -483,7 +483,7 @@ public partial class Interpreter {
     }
 
     public static Result RunFile(State state, long id, string path, bool bundled = false, Func<State, Result>? interpret = null) {
-        if (!state.TryGetFile(id, out var channel) || channel is not StreamChannel file) {
+        if (!state.TryGetFile(id, out var opened) || opened is not StreamFid file) {
             return new Error(Errors.FileError, "Invalid file.");
         }
 

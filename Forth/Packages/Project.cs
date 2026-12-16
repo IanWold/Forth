@@ -37,7 +37,7 @@ public class Project(string folder) {
         state.SetOrder([state.WordLists.First(list => list.Name == "PROJECT"), Comments]);
 
         try {
-            return (project, Interpreter.RunFile(state, state.OpenFile(new StreamChannel(stream, binary: false, path)), path, bundled, Interpret));
+            return (project, Interpreter.RunFile(state, state.OpenFile(new StreamFid(stream, binary: false, path)), path, bundled, Interpret));
         }
         finally {
             state.SetOrder(order);
