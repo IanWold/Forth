@@ -149,4 +149,16 @@ T{ ALSO SHAPES GET-ORDER NIP NIP FORTH-WORDLIST <> PREVIOUS -> TRUE }T
 T{ EMPTY-ORDER -> -50 }T
 T{ GET-ORDER NIP -> 1 }T
 
+TESTING \G
+
+: GT-SQUARE ( n -- n*n )  DUP * ;
+\G Multiplies n by itself.
+\G It's the same as DUP *.
+: GT-CUBE ( n -- n*n*n )  DUP DUP * * ;
+T{ HELP GT-SQUARE S" GT-SQUARE ( n -- n*n )" MENTIONS -> TRUE }T
+T{ HELP GT-SQUARE S\" Multiplies n by itself.\nIt's the same as DUP *." MENTIONS -> TRUE }T
+T{ HELP GT-SQUARE S" DUP * ;" MENTIONS -> FALSE }T
+T{ HELP GT-CUBE S" : GT-CUBE ( n -- n*n*n )  DUP DUP * * ;" MENTIONS -> TRUE }T
+T{ 5 GT-SQUARE -> 25 }T
+
 CR .( End of tools tests) CR

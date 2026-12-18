@@ -168,6 +168,12 @@ public class State {
     public long User { get; private set; } = UserArea;
     public int UserUsed { get; set; } = 1;
     public List<Interface> Interfaces { get; } = [];
+    public CLibrary? CLibrary { get; set; }
+    public CFunction? LastFunction { get; set; }
+    public Signature? LastSignature { get; set; }
+    public List<Callback> Callbacks { get; } = [];
+    public string LibraryError { get; set; } = "";
+    public long Errno { get; set; }
     public List<Implementation> Implementations { get; } = [];
     public Interface? Declaring { get; set; }
     public Implementation? Implementing { get; set; }
@@ -696,7 +702,8 @@ public class State {
         Current,
         Included.Count,
         Interfaces.Count,
-        Implementations.Count);
+        Implementations.Count,
+        Callbacks.Count);
 
     public void Save(Job job) {
         job.Stack = Stack;
@@ -718,6 +725,7 @@ public class State {
         job.Mount = Mount;
         job.Escaper = Output.Escaper;
         job.CommandStatus = CommandStatus;
+        job.Errno = Errno;
         Memory[job.Address] = Memory[Base];
     }
 
@@ -741,6 +749,7 @@ public class State {
         Mount = job.Mount;
         Output.Escaper = job.Escaper;
         CommandStatus = job.CommandStatus;
+        Errno = job.Errno;
         User = job.Address;
         Memory[Base] = Memory[job.Address];
     }
@@ -769,6 +778,12 @@ public class State {
         }
 
         Implementations.RemoveRange(snapshot.Implementations, Implementations.Count - snapshot.Implementations);
+
+        for (var i = snapshot.Callbacks; i < Callbacks.Count; i++) {
+            Callbacks[i].Removed = true;
+        }
+
+        Callbacks.RemoveRange(snapshot.Callbacks, Callbacks.Count - snapshot.Callbacks);
         Interfaces.RemoveRange(snapshot.Interfaces, Interfaces.Count - snapshot.Interfaces);
 
         foreach (var remaining in Interfaces) {

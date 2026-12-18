@@ -190,6 +190,61 @@ public class PackageTests {
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task PackagesCarryLibraries() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagesCarryLibraries)));
+        var elsewhere = Directory.CreateDirectory(Path.Combine(workspace, "elsewhere")).FullName;
+        var library = Path.Combine(Suite.Root, "Forth.Tests/Programs/lib", Platform.Rid, Platform.LibraryFile("ctest"));
+        var declaration = "C-LIBRARY {0}\nS\" ctest\" ADD-LIB\nC-FUNCTION {1} echo_int32 int -- int\nEND-C-LIBRARY\n";
+
+        await Write(
+            workspace,
+            [
+                ("app/project.fth", "MAIN main.fth\nOUTPUT hello\n"),
+                ("app/main.fth", "REQUIRE echo\n42 ECHO . CR\n"),
+                ("app/twice.fth", "REQUIRE echo\nREQUIRE copy\n"),
+                ("app/packages/echo/echo.fth", string.Format(declaration, "echo", "ECHO")),
+                ("app/packages/copy/copy.fth", string.Format(declaration, "copy", "COPY")),
+            ],
+            cancellation
+        );
+
+        foreach (var package in (string[])["echo", "copy"]) {
+            var folder = Directory.CreateDirectory(Path.Combine(workspace, "app/packages", package, "lib", Platform.Rid)).FullName;
+            File.Copy(library, Path.Combine(folder, Platform.LibraryFile("ctest")));
+        }
+
+        Assert.Equal((0, "42 \n", ""), await Run(workspace, "app", "main.fth"));
+        Assert.Equal((0, "42 \n", ""), await Run(workspace, "", "app/main.fth"));
+
+        var twice = await Run(workspace, "app", "twice.fth");
+
+        Assert.Equal(1, twice.Status);
+        Assert.Contains("copy.fth:2: ADD-LIB: Library loaded twice: ", twice.Errors);
+        Assert.Contains(Path.Combine("echo/lib", Platform.Rid, Platform.LibraryFile("ctest")), twice.Errors);
+        Assert.Contains(Path.Combine("copy/lib", Platform.Rid, Platform.LibraryFile("ctest")), twice.Errors);
+        Assert.Equal((0, "", ""), await Run(workspace, "app", "--build"));
+
+        Directory.Delete(Path.Combine(workspace, "app/packages"), recursive: true);
+
+        foreach (var name in (string[])["ians-forth.dll", "ians-forth.runtimeconfig.json", "ians-forth.deps.json"]) {
+            File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(elsewhere, name));
+        }
+
+        File.Move(Path.Combine(workspace, "app/hello"), Path.Combine(elsewhere, "hello"));
+
+        var cache = Path.Combine(workspace, "cache");
+        var both = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Run(workspace, "elsewhere", [], program: Path.Combine(elsewhere, "hello"), cache: cache)));
+
+        Assert.All(both, run => Assert.Equal((0, "42 \n", ""), run));
+        Assert.Single(Directory.GetFiles(Path.Combine(cache, "ians-forth/lib"), Platform.LibraryFile("ctest"), SearchOption.AllDirectories));
+        Assert.Equal((0, "42 \n", ""), await Run(workspace, "elsewhere", [], program: Path.Combine(elsewhere, "hello"), cache: cache));
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task NewerIansForthIsNeeded() {
         var cancellation = TestContext.Current.CancellationToken;
 
@@ -269,7 +324,7 @@ public class PackageTests {
     private static Task<(int Status, string Output, string Errors)> Run(string workspace, string folder, params string[] arguments) =>
         Run(workspace, folder, arguments, path: null);
 
-    private static async Task<(int Status, string Output, string Errors)> Run(string workspace, string folder, string[] arguments, string? path = null, string? program = null) {
+    private static async Task<(int Status, string Output, string Errors)> Run(string workspace, string folder, string[] arguments, string? path = null, string? program = null, string? cache = null) {
         var cancellation = TestContext.Current.CancellationToken;
         var start = new ProcessStartInfo(program ?? Program) {
             WorkingDirectory = Path.Combine(workspace, folder),
@@ -283,6 +338,10 @@ public class PackageTests {
         }
 
         start.Environment["XDG_DATA_HOME"] = Path.Combine(workspace, "home");
+
+        if (cache is not null) {
+            start.Environment["XDG_CACHE_HOME"] = cache;
+        }
 
         if (path is not null) {
             start.Environment["PATH"] = path;
