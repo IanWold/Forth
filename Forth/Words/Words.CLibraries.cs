@@ -211,6 +211,10 @@ public static partial class Words {
 
                 var address = library.Find(symbol);
 
+                if (address == 0 && Platform.Abi == Abi.X86) {
+                    address = library.Find($"_{symbol}@{signature.StackBytes}") is var decorated and not 0 ? decorated : library.Find($"{symbol}@{signature.StackBytes}");
+                }
+
                 if (address == 0) {
                     return new Error(Errors.MissingFunction, $"C function not found: {symbol} isn't in {library.Searched()}.");
                 }
@@ -485,6 +489,7 @@ public static partial class Words {
 
             It changes nothing elsewhere, so a package declares the same functions for every platform.
             A function with va can't use stdcall.
+            Compilers often export a stdcall function under a decorated name, such as _area@8 for area, so on 32-bit Windows C-FUNCTION looks for that name when it can't find the plain one.
 
             It throws exception -22 if there's no C declaration to mark.
 
