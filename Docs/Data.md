@@ -655,6 +655,20 @@ S" site.tar.gz" ' .NAME TAR-FILES  \ site/index.html
 S" site/index.html" S" site.tar.gz" UNTAR-FILE  2DUP TYPE  DROP FREE THROW  \ <h1>Hello</h1>
 ```
 
+`TAR-SYSTEM` reads an open tar file as a [file system](Scripting.md#file-systems), so `FILE-SYSTEM-EXECUTE` runs a word that reads files by name on what's inside it, without unpacking it to the disk. The tar file has to stay open while the file system is in use:
+
+```forth
+S" site.tar.gz" R/O BIN OPEN-FILE THROW VALUE SITE-TAR
+SITE-TAR TAR-SYSTEM VALUE SITE
+: .STYLES ( -- )  S" **/*.css" ['] .NAME GLOB ;
+SITE ' .STYLES FILE-SYSTEM-EXECUTE  \ site/css/style.css
+: .PAGE ( -- )  S" site/index.html" SLURP-FILE  2DUP TYPE  DROP FREE THROW ;
+SITE ' .PAGE FILE-SYSTEM-EXECUTE  \ <h1>Hello</h1>
+SITE FREE THROW  SITE-TAR CLOSE-FILE THROW
+```
+
+Reading a file in a tar file means reading the tar file from the start up to it, so `ZIP-SYSTEM`, which does the same for a zip file, finds each file more quickly.
+
 `ZIP-FILES` and `UNZIP-FILE` work the same way for zip files. A spreadsheet saved as `.xlsx` is a zip file of XML, and the text in its cells is in the file `xl/sharedStrings.xml`, so this word runs a word on each piece of text in a spreadsheet:
 
 ```forth

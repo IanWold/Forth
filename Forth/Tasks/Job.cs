@@ -30,6 +30,7 @@ public class Job(long address, string name) {
     public Dictionary<string, string> ResponseHeaders { get; set; } = [with(StringComparer.OrdinalIgnoreCase)];
     public List<LogField> LogFields { get; set; } = [];
     public Redirection? Redirect { get; set; }
+    public Mount? Mount { get; set; }
     public Escaper? Escaper { get; set; }
     public long CommandStatus { get; set; }
     public long Deadline { get; set; } = long.MaxValue;
@@ -49,6 +50,7 @@ public class Job(long address, string name) {
         ResponseHeaders = [with(StringComparer.OrdinalIgnoreCase)];
         LogFields = [];
         Redirect = null;
+        Mount = null;
         Escaper = null;
         CommandStatus = 0;
         Deadline = long.MaxValue;

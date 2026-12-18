@@ -447,8 +447,29 @@ public partial class Interpreter {
     }
 
     public static Result Include(State state, string path) {
-        if (Resolve(state, path) is not { } found) {
+        Location? location;
+
+        try {
+            location = Resolve(state, path);
+        }
+        catch (Interruption interruption) {
+            return interruption.Error;
+        }
+
+        if (location is not { } found) {
             return new Error(Errors.MissingFile, Packages.IsPackage(path) ? $"Package not found: {path}" : $"File not found: {path}");
+        }
+
+        if (found.FileSystem is { } system) {
+            try {
+                return IncludeFile(state, Open(state, system, found.Path), found.Path, system: system);
+            }
+            catch (Interruption interruption) {
+                return interruption.Error;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+                return new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}");
+            }
         }
 
         if (found.Package is not null && Packages.Check(state, found) is not Ok and var failed) {
@@ -470,19 +491,21 @@ public partial class Interpreter {
             : Packages.Load(state, () => IncludeFile(state, id, found.Path, found.Bundled));
     }
 
-    public static Result IncludeFile(State state, long id, string path, bool bundled = false) {
-        var key = Key(path, bundled);
+    public static Result IncludeFile(State state, long id, string path, bool bundled = false, FileSystem? system = null) {
+        var key = Key(path, bundled, system);
 
-        state.Loaded.Add(key);
+        if (system is null) {
+            state.Loaded.Add(key);
+        }
 
         if (!state.Included.Contains(key)) {
             state.Included.Add(key);
         }
 
-        return RunFile(state, id, path, bundled);
+        return RunFile(state, id, path, bundled, system: system);
     }
 
-    public static Result RunFile(State state, long id, string path, bool bundled = false, Func<State, Result>? interpret = null) {
+    public static Result RunFile(State state, long id, string path, bool bundled = false, Func<State, Result>? interpret = null, FileSystem? system = null) {
         if (!state.TryGetFile(id, out var opened) || opened is not StreamFid file) {
             return new Error(Errors.FileError, "Invalid file.");
         }
@@ -492,7 +515,7 @@ public partial class Interpreter {
             return Errors.Overflow();
         }
 
-        var source = new FileSource(id, path, file.Settle(), bundled ? Bundle.Folder(path) : null);
+        var source = new FileSource(id, path, file.Settle(), system is not null ? FileSystem.Parent(path) : bundled ? Bundle.Folder(path) : null, system);
         state.Push(source);
 
         try {
@@ -519,11 +542,15 @@ public partial class Interpreter {
     }
 
     public static Location? Resolve(State state, string path) {
+        if (state.FileSystem is not DiskSystem) {
+            return Resolve(state, state.FileSystem, path) ?? Packages.Find(state, path);
+        }
+
         var bundle = state.Bundle;
 
         if (!Path.IsPathRooted(path)) {
             for (var i = state.Sources.Count - 1; i >= 0; i--) {
-                if (state.Sources[i] is FileSource file) {
+                if (state.Sources[i] is FileSource { FileSystem: null } file) {
                     var relative = Path.Combine(file.Folder, path);
 
                     if (file.Bundled && bundle!.Find(relative) is string name) {
@@ -534,6 +561,10 @@ public partial class Interpreter {
                         return new(relative, false);
                     }
 
+                    break;
+                }
+
+                if (state.Sources[i] is FileSource) {
                     break;
                 }
             }
@@ -550,8 +581,43 @@ public partial class Interpreter {
                 : Packages.Find(state, path);
     }
 
-    public static string Key(string path, bool bundled) =>
-        bundled ? path : Path.GetFullPath(path);
+    public static string Key(string path, bool bundled, FileSystem? system = null) =>
+        system is not null ? $"{system.Number}:{path}" : bundled ? path : Path.GetFullPath(path);
+
+    private static Location? Resolve(State state, FileSystem system, string path) {
+        for (var i = state.Sources.Count - 1; i >= 0; i--) {
+            if (state.Sources[i] is FileSource file) {
+                if (ReferenceEquals(file.FileSystem, system) && FileSystem.Clean(FileSystem.Join(file.Folder, path)) is string relative && system.Kind(relative) == PathKind.File) {
+                    return new(relative, false, FileSystem: system);
+                }
+
+                break;
+            }
+        }
+
+        return FileSystem.Clean(path) is string clean && system.Kind(clean) == PathKind.File ? new(clean, false, FileSystem: system) : null;
+    }
+
+    private static long Open(State state, FileSystem system, string path) {
+        var id = system.Open(path, binary: false);
+
+        if (state.TryGetFile(id, out var file) && file is StreamFid) {
+            return id;
+        }
+
+        var text = new StringBuilder();
+
+        try {
+            for (var code = file!.Read(); code >= 0; code = file.Read()) {
+                text.Append(code is >= 0 and <= 0x10FFFF && Rune.IsValid((int)code) ? new Rune((int)code) : Rune.ReplacementChar);
+            }
+        }
+        finally {
+            state.CloseFile(id);
+        }
+
+        return state.OpenFile(new StreamFid(new MemoryStream(Encoding.UTF8.GetBytes(text.ToString()), writable: false), binary: false, path));
+    }
 
     private static Result Execute(State state, ReadOnlySpan<char> token) {
         if (state.IsCompiling && state.Definition!.TryGetLocal(token, out var local)) {

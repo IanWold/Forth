@@ -75,6 +75,8 @@ public static partial class Words {
             It reads all the names when it opens the folder, so READ-DIR doesn't see files made after that.
             The names are sorted by the numbers of their characters, so B.txt comes before a.txt.
 
+            Under FILE-SYSTEM-EXECUTE, it reads the folder from that file system instead of the disk.
+
             OPEN-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: READ-DIR, CLOSE-DIR, GLOB
@@ -82,13 +84,13 @@ public static partial class Words {
         ] =
             Text((state, name) => {
                 try {
-                    IEnumerable<string> entries = state.Bundle?.EmbeddedFolder(name) is string folder
-                        ? state.Bundle.Entries(folder)
-                        : new DirectoryInfo(name).GetFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false })
-                            .Select(entry => entry.Name)
-                            .Order(StringComparer.Ordinal);
-
-                    state.Stack.Push(state.OpenFolder(new Queue<string>(entries)), 0);
+                    state.Stack.Push(state.OpenFolder(new Queue<string>(state.FileSystem.List(name))), 0);
+                }
+                catch (Refusal refusal) {
+                    state.Stack.Push(0, refusal.Error.Code);
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
                     state.Stack.Push(0, Errors.OpenDirFailed);
@@ -178,6 +180,8 @@ public static partial class Words {
 
             The ior is also 0 if the folder is already there, but it's -266 if there's a file with that name.
 
+            Under FILE-SYSTEM-EXECUTE, it makes the folder in that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
+
             MAKE-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
             Gforth's MKDIR-PARENTS does the same, but also takes the folder's permissions.
 
@@ -185,7 +189,7 @@ public static partial class Words {
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(Attempt(() => Directory.CreateDirectory(name), Errors.MakeDirFailed));
+                state.Stack.Push(Attempt(() => state.FileSystem.MakeFolder(name), Errors.MakeDirFailed));
                 return Result.Ok;
             }),
 
@@ -202,22 +206,15 @@ public static partial class Words {
             It only deletes a folder that's empty, so a wrong name can't delete a whole tree of files.
             Delete what's in it first with DELETE-FILE and DELETE-DIR.
 
+            Under FILE-SYSTEM-EXECUTE, it deletes the folder from that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
+
             DELETE-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: MAKE-DIR, DELETE-FILE, GLOB
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(Attempt(
-                    () => {
-                        if (!Directory.Exists(name)) {
-                            throw new DirectoryNotFoundException();
-                        }
-
-                        Directory.Delete(name);
-                    },
-                    Errors.DeleteDirFailed
-                ));
+                state.Stack.Push(Attempt(() => state.FileSystem.DeleteFolder(name, recursive: false), Errors.DeleteDirFailed));
 
                 return Result.Ok;
             }),
@@ -238,22 +235,15 @@ public static partial class Words {
             A link to another folder is deleted, but not the files in the folder it points to.
             If something in the folder can't be deleted, it leaves -284, and the files it had already deleted are gone.
 
+            Under FILE-SYSTEM-EXECUTE, it deletes the folder from that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
+
             DELETE-TREE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: DELETE-DIR, TEMP-DIR, DELETE-FILE
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(Attempt(
-                    () => {
-                        if (!Directory.Exists(name)) {
-                            throw new DirectoryNotFoundException();
-                        }
-
-                        Directory.Delete(name, recursive: true);
-                    },
-                    Errors.DeleteTreeFailed
-                ));
+                state.Stack.Push(Attempt(() => state.FileSystem.DeleteFolder(name, recursive: true), Errors.DeleteTreeFailed));
 
                 return Result.Ok;
             }),
@@ -269,14 +259,21 @@ public static partial class Words {
 
             It leaves false for a file, so use FILE-EXISTS? to test for a file, or FILE-STATUS to test for either.
 
+            Under FILE-SYSTEM-EXECUTE, it looks in that file system instead of the disk.
+
             DIR-EXISTS? isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: FILE-EXISTS?, FILE-STATUS, MAKE-DIR
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(Flag(Directory.Exists(name) || state.Bundle?.EmbeddedFolder(name) is not null));
-                return Result.Ok;
+                try {
+                    state.Stack.Push(Flag(state.FileSystem.Kind(name) == PathKind.Folder));
+                    return Result.Ok;
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
             }),
 
         ["FILENAME-MATCH", """
@@ -331,6 +328,8 @@ public static partial class Words {
             The word can also use what's under the string on the stack, as with EACH-LINE.
             The string only lasts until the word finishes, because GLOB uses the same memory for the next name.
 
+            Under FILE-SYSTEM-EXECUTE, it finds the names in that file system instead of the disk.
+
             GLOB isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: FILENAME-MATCH, OPEN-DIR, EACH-LINE
@@ -355,7 +354,14 @@ public static partial class Words {
                 }
 
                 Result stopped = Result.Ok;
-                var found = state.Bundle?.Glob(pattern) ?? Glob.Find(pattern, ".", () => state.Interrupted && (stopped = Interrupt(state)) is not Ok);
+                SortedSet<string> found;
+
+                try {
+                    found = state.FileSystem.Glob(pattern, () => state.Interrupted && (stopped = Interrupt(state)) is not Ok);
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
 
                 if (stopped is not Ok) {
                     return stopped;

@@ -9,13 +9,13 @@ public class ForthFid(State state, Instance instance) : Fid {
 
     public bool Buffered => start < end;
 
-    public override bool CanRead => Methods(Interface.Reader) is not null;
+    public override bool CanRead => instance.Methods(Interface.Reader) is not null;
 
-    public override bool CanWrite => Methods(Interface.Writer) is not null;
+    public override bool CanWrite => instance.Methods(Interface.Writer) is not null;
 
-    public override bool CanSeek => Methods(Interface.Seeker) is not null;
+    public override bool CanSeek => instance.Methods(Interface.Seeker) is not null;
 
-    public override bool CanClose => Methods(Interface.Closer) is not null;
+    public override bool CanClose => instance.Methods(Interface.Closer) is not null;
 
     public override long Position {
         get {
@@ -91,9 +91,6 @@ public class ForthFid(State state, Instance instance) : Fid {
         Call(Interface.Closer, 0, 0);
     }
 
-    private Word?[]? Methods(Interface owner) =>
-        instance.Implementation.Removed ? null : instance.Implementation.MethodsOf(owner);
-
     private bool Fill() {
         var memory = state.Memory;
         memory.TryAllocate(Chunk, out var address);
@@ -140,46 +137,6 @@ public class ForthFid(State state, Instance instance) : Fid {
         return high == 0 && low >= 0 ? low : throw new IOException("The position is too large.");
     }
 
-    private void Call(Interface owner, int index, int results, params ReadOnlySpan<long> arguments) {
-        var implementation = instance.Implementation;
-
-        if (Methods(owner) is not { } methods) {
-            throw new Refusal(new Error(Errors.InvalidHandle, $"Requires a value of {owner.Name}."));
-        }
-
-        var name = owner.Selectors[index].Name;
-
-        if (methods[index] is not { } method) {
-            throw new Interruption(new Error(Errors.MissingMethod, $"{implementation.Name} is missing {name}."));
-        }
-
-        var stack = state.Stack;
-
-        foreach (var argument in arguments) {
-            stack.Push(argument);
-        }
-
-        stack.Push(instance.Value);
-
-        switch (method.Call(state)) {
-            case Error error:
-                throw new Interruption(error);
-            case Bye:
-                throw new Interruption(new Error(Errors.Unsupported, $"Cannot use BYE in {name} in {implementation.Name}."));
-        }
-
-        if (stack.Count < results + 1) {
-            throw new Interruption(Errors.Underflow(results + 1));
-        }
-
-        var ior = stack.Pop();
-
-        if (ior != 0) {
-            for (var i = 0; i < results; i++) {
-                stack.Pop();
-            }
-
-            throw new Refusal(Errors.Thrown(ior));
-        }
-    }
+    private void Call(Interface owner, int index, int results, params ReadOnlySpan<long> arguments) =>
+        instance.Call(state, owner, index, results, arguments);
 }

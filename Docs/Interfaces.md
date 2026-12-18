@@ -173,3 +173,5 @@ A selector whose stack comment ends in an ior is different: it leaves zeros and 
 ## File ids are values too
 
 Ian's Forth's own file ids are values of four interfaces, `READER`, `WRITER`, `CLOSER` and `SEEKER`, whose selectors are the standard file words, such as `READ-FILE` and `WRITE-FILE`. A program can make a file id of its own by implementing them, and every word that takes a file id works on it, as [Making a file id in Forth](Scripting.md#making-a-file-id-in-forth) shows.
+
+File systems are values of another, `FILE-SYSTEM`, whose selectors `FS-OPEN`, `FS-DIR` and `FS-STATUS` open, list and look up files. `FILE-SYSTEM-EXECUTE` runs a word with one in place of the disk, so a file system made in Forth is where `OPEN-FILE`, `SLURP-FILE`, `GLOB` and the other words that read files by name look, as [File systems](Scripting.md#file-systems) shows.

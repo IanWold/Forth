@@ -10,6 +10,7 @@ public class TarReader(Stream input) {
     public string Name { get; private set; } = "";
     public long Size { get; private set; }
     public bool IsFile { get; private set; }
+    public bool IsFolder { get; private set; }
 
     public static Stream Open(Stream file) {
         Span<byte> magic = stackalloc byte[2];
@@ -95,6 +96,7 @@ public class TarReader(Stream input) {
             Name = name;
             Size = size;
             IsFile = type is '0' or '\0' or '7';
+            IsFolder = type == '5';
 
             return true;
         }

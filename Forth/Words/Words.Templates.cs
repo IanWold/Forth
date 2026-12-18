@@ -57,26 +57,27 @@ public static partial class Words {
             An error in the code says the file's name and the line, as it would for INCLUDE.
             It throws exception -38 if the file isn't there, -37 if it can't be read, and -22 for the same mistakes as TEMPLATE.
 
+            Under FILE-SYSTEM-EXECUTE, it reads the file from that file system instead of the disk.
+
             TEMPLATE-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: TEMPLATE, HTML-ESCAPE, SLURP-FILE
             """
         ] =
             Text((state, name) => {
-                string text;
+                var text = new StringBuilder();
 
-                try {
-                    using var reader = new StreamReader(state.OpenRead(name));
-                    text = reader.ReadToEnd();
-                }
-                catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) {
-                    return new Error(Errors.MissingFile, $"File not found: {name}");
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException) {
-                    return new Error(Errors.FileError, $"Unable to read {name}: {exception.Message}");
-                }
+                var read = Reading(state, name, file => {
+                    for (var code = file.Read(); code >= 0; code = file.Read()) {
+                        if (code != 0xFEFF || text.Length > 0) {
+                            text.Append(IsCharacter(code) ? new Rune((int)code) : Rune.ReplacementChar);
+                        }
+                    }
 
-                return Template(state, text, name);
+                    return Result.Ok;
+                });
+
+                return read is Ok ? Template(state, text.ToString(), name) : read;
             }),
 
         ["HTML-ESCAPE", """

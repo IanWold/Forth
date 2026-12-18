@@ -48,6 +48,7 @@ public static partial class Words {
         ToolWords(),
         FileWords(),
         DirectoryWords(),
+        FileSystemWords(),
         BlockWords(),
         KeyboardWords(),
         TerminalWords(),

@@ -144,7 +144,15 @@ public static partial class Words {
                 }
 
                 state.DetachFile(id);
-                state.Stack.Push(state.OpenFile(new StreamFid(new GunzipStream(new FidStream(file)), file is StreamFid { Binary: true })));
+                state.Stack.Push(state.OpenFile(
+                    new StreamFid(
+                        new GunzipStream(new FidStream(file, () => {
+                            if (file.CanClose) {
+                                file.Close();
+                            }
+                        })),
+                        file is StreamFid { Binary: true }
+                )));
 
                 return Result.Ok;
             }),
@@ -164,6 +172,8 @@ public static partial class Words {
             Names of files in folders have / between the parts, as zip files keep them, and folders aren't listed on their own.
             The name only lasts a short while, so copy it with MOVE or $! if you need it for longer.
             It throws exception -38 if there's no zip file with that name, -289 if it isn't a zip file or is damaged, or -37 if it can't read it.
+
+            Under FILE-SYSTEM-EXECUTE, it reads the zip file from that file system instead of the disk, and ZIP-SYSTEM makes a zip file a file system of its own.
 
             ZIP-FILES isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -188,7 +198,7 @@ public static partial class Words {
                 List<ZipEntry> entries;
 
                 try {
-                    using var file = state.OpenRead(name);
+                    using var file = state.FileSystem.Read(name);
                     entries = Zip.Entries(file);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException) {
@@ -231,6 +241,8 @@ public static partial class Words {
             It reads files that are stored as they are or compressed with deflate, which is what zip programs make, and checks their CRC32.
             It throws exception -38 if there's no zip file or no file in it with that name, -289 if it isn't a zip file or is damaged, -21 if the file is encrypted or compressed some other way, -59 if it's bigger than ALLOCATE can reserve, or -37 if it can't read it.
 
+            Under FILE-SYSTEM-EXECUTE, it reads the zip file from that file system instead of the disk, and ZIP-SYSTEM makes a zip file a file system of its own.
+
             UNZIP-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ZIP-FILES, UNTAR-FILE, INFLATE, UTF8>, FREE
@@ -242,7 +254,7 @@ public static partial class Words {
                 byte[] data;
 
                 try {
-                    using var file = state.OpenRead(name);
+                    using var file = state.FileSystem.Read(name);
                     ZipEntry? found = null;
 
                     foreach (var entry in Zip.Entries(file)) {
@@ -281,6 +293,8 @@ public static partial class Words {
             The name only lasts a short while, so copy it with MOVE or $! if you need it for longer.
             It throws exception -38 if there's no tar file with that name, -289 if it isn't a tar file or is damaged, or -37 if it can't read it.
 
+            Under FILE-SYSTEM-EXECUTE, it reads the tar file from that file system instead of the disk, and TAR-SYSTEM makes a tar file a file system of its own.
+
             TAR-FILES isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: UNTAR-FILE, ZIP-FILES
@@ -303,7 +317,7 @@ public static partial class Words {
                 var name = ReadText(state, address, length).ToString();
 
                 try {
-                    using var stream = TarReader.Open(state.OpenRead(name));
+                    using var stream = TarReader.Open(state.FileSystem.Read(name));
                     var reader = new TarReader(stream);
 
                     while (reader.Next()) {
@@ -346,6 +360,8 @@ public static partial class Words {
             The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
             It throws exception -38 if there's no tar file or no file in it with that name, -289 if it isn't a tar file or is damaged, -59 if the file is bigger than ALLOCATE can reserve, or -37 if it can't read it.
 
+            Under FILE-SYSTEM-EXECUTE, it reads the tar file from that file system instead of the disk, and TAR-SYSTEM makes a tar file a file system of its own.
+
             UNTAR-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: TAR-FILES, UNZIP-FILE, UTF8>, FREE
@@ -361,7 +377,7 @@ public static partial class Words {
                 }
 
                 try {
-                    using var stream = TarReader.Open(state.OpenRead(name));
+                    using var stream = TarReader.Open(state.FileSystem.Read(name));
                     var reader = new TarReader(stream);
 
                     while (reader.Next()) {
@@ -435,6 +451,7 @@ public static partial class Words {
 
     private static Error ArchiveError(string name, Exception exception) =>
         exception switch {
+            Interruption interruption => interruption.Error,
             FileNotFoundException or DirectoryNotFoundException => new Error(Errors.MissingFile, $"File not found: {name}"),
             Corrupt or EndOfStreamException => new Error(Errors.InvalidArchive, exception.Message),
             NotSupportedException => new Error(Errors.Unsupported, exception.Message),

@@ -316,6 +316,49 @@ TEMP-DIR 2DUP S" scratch.txt" PATH-JOIN  S" Working" 2SWAP SPIT-FILE
 DELETE-TREE THROW
 ```
 
+## File systems
+
+The words that read files by name, from `OPEN-FILE` and `SLURP-FILE` to `GLOB` and `INCLUDED`, read them from the disk. `FILE-SYSTEM-EXECUTE` runs a word with another file system in its place, so the same word reads files in memory, in a zip or tar file, or somewhere a program decides for itself.
+
+`MEMORY-SYSTEM` makes a file system that keeps its files in memory. A test can put in it the files that a word reads, and run the word there, without touching the disk:
+
+```forth
+: LIST-SHOPPING ( -- )  S" shopping.txt" R/O OPEN-FILE THROW  DUP ['] ITEM EACH-LINE  CLOSE-FILE THROW ;
+MEMORY-SYSTEM VALUE TEST-FILES
+: SETUP ( -- )  S\" apples\npears\n" S" shopping.txt" SPIT-FILE ;
+TEST-FILES ' SETUP FILE-SYSTEM-EXECUTE
+TEST-FILES ' LIST-SHOPPING FILE-SYSTEM-EXECUTE  \ - apples
+\ - pears
+LIST-SHOPPING  \ - milk
+\ - eggs
+```
+
+`SPIT-FILE`, `MAKE-DIR`, `DELETE-FILE` and the other words that change files change a memory file system's files as they would the disk's, so the test can look at what the word wrote too. Its files last until `FREE` gives it back.
+
+Afterwards, the words go back to the file system they used before, even if the word throws an exception. Only the task that runs `FILE-SYSTEM-EXECUTE` changes file systems, and `DISK` leaves the disk, so a word can still reach it with another `FILE-SYSTEM-EXECUTE`. `ZIP-SYSTEM` and `TAR-SYSTEM` read an open zip or tar file as a file system, as [Compressed files and archives](Data.md#compressed-files-and-archives) shows.
+
+A file system is a value of the [interface](Interfaces.md) `FILE-SYSTEM`, whose selectors are `FS-OPEN`, `FS-DIR` and `FS-STATUS`, so a program can make one of its own. This one shows only the `notes` folder, with paths inside it, by passing each path on to the disk with `notes/` in front of it:
+
+```forth
+: IN-NOTES ( addr u -- addr2 u2 )  S" notes/%s" FORMAT ;
+BEGIN-IMPLEMENTATION NOTES-ONLY
+  FILE-SYSTEM IMPLEMENTATION
+  : FS-OPEN ( addr u fam fs -- fileid ior )  DROP >R IN-NOTES R> DISK FS-OPEN ;
+  : FS-DIR ( addr u fs xt -- ior )  NIP >R IN-NOTES DISK R> FS-DIR ;
+  : FS-STATUS ( addr u fs -- flag ior )  DROP IN-NOTES DISK FS-STATUS ;
+END-IMPLEMENTATION
+0 NOTES-ONLY VALUE NOTES-VIEW
+: .TEXT ( -- )  S" **/*.txt" ['] .NAME GLOB ;
+NOTES-VIEW ' .TEXT FILE-SYSTEM-EXECUTE  \ 2026/first.txt 2026/second.txt
+```
+
+Each method gets a path with `/` between folders and `.` for the top folder, and never one that starts with `/` or has `..` in it, so a word can't use it to reach a file outside `notes`. A file system made in Forth only reads, so the words that change files leave their ior or throw, and a word given `NOTES-VIEW` can't change the notes either:
+
+```forth
+: TIDY ( -- ior )  S" 2026/first.txt" DELETE-FILE ;
+NOTES-VIEW ' TIDY FILE-SYSTEM-EXECUTE .  \ -64
+```
+
 ## Running other commands
 
 `SYSTEM` runs a command as if it was typed into the shell, which is `sh` on Linux and macOS and `cmd` on Windows. Afterwards, `$?` leaves the command's exit status:
