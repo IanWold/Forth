@@ -80,6 +80,11 @@ public class State {
         files[StandardInput] = new InputFid(input);
         files[StandardOutput] = new OutputFid(output);
         files[StandardError] = new OutputFid(output, errors);
+
+        foreach (var builtIn in Interface.BuiltIns) {
+            Memory.Attach(builtIn.Address, builtIn);
+        }
+
         Tokens = new Tokenizer(Memory);
         Blocks = new Blocks(Memory, Path.GetFullPath("blocks.blk"));
         Forth = new WordList(1, "FORTH", Words.Dictionary);
@@ -152,6 +157,10 @@ public class State {
     public Dictionary<string, Effect>.AlternateLookup<ReadOnlySpan<char>> Declarations { get; } = new Dictionary<string, Effect>().GetAlternateLookup<ReadOnlySpan<char>>();
     public long User { get; private set; } = UserArea;
     public int UserUsed { get; set; } = 1;
+    public List<Interface> Interfaces { get; } = [];
+    public List<Implementation> Implementations { get; } = [];
+    public Interface? Declaring { get; set; }
+    public Implementation? Implementing { get; set; }
 
     public Source Source { get; private set; } = null!;
 
@@ -270,7 +279,7 @@ public class State {
     public void Define(string name, Word word) {
         NumberNames |= Number.TryParse(name, 10, out _, out _) != NumberKind.None;
         word.Name = name;
-        Current.Add(word);
+        (Implementing is { } implementing && implementing.Claim(word) ? implementing.List : Current).Add(word);
         Latest = word;
 
         if (!ReferenceEquals(word.Body?.Owner, word)) {
@@ -599,7 +608,17 @@ public class State {
         : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
 
     public bool TryGetFile(long id, [MaybeNullWhen(false)] out Fid file) =>
-        files.TryGetValue(id, out file);
+        files.TryGetValue(id, out file) || TryGetValue(id, out file);
+
+    private bool TryGetValue(long id, [MaybeNullWhen(false)] out Fid file) {
+        if (Memory.TryGetHandle<Instance>(id, out var instance)) {
+            file = instance.File ??= new ForthFid(this, instance);
+            return true;
+        }
+
+        file = null;
+        return false;
+    }
 
     public void DetachFile(long id) =>
         files.Remove(id);
@@ -620,17 +639,22 @@ public class State {
             return files.ContainsKey(id);
         }
 
-        if (!files.Remove(id, out var file)) {
-            return false;
+        if (files.Remove(id, out var file)) {
+            try {
+                file.Close();
+                return true;
+            }
+            catch (IOException exception) when (exception is not Interruption) {
+                return false;
+            }
         }
 
-        try {
+        if (TryGetFile(id, out file)) {
             file.Close();
             return true;
         }
-        catch (IOException exception) when (exception is not Interruption) {
-            return false;
-        }
+
+        return false;
     }
 
     public void FlushFiles() {
@@ -652,7 +676,9 @@ public class State {
         [.. WordLists.Select(list => list.History.Count)],
         [.. order],
         Current,
-        Included.Count);
+        Included.Count,
+        Interfaces.Count,
+        Implementations.Count);
 
     public void Save(Job job) {
         job.Stack = Stack;
@@ -713,6 +739,29 @@ public class State {
         Current = WordLists.Contains(snapshot.Current) ? snapshot.Current : Forth;
         Included.RemoveRange(snapshot.Included, Included.Count - snapshot.Included);
         Options.RemoveAll(option => option.Address >= snapshot.Here);
+
+        for (var i = snapshot.Implementations; i < Implementations.Count; i++) {
+            Implementations[i].Removed = true;
+        }
+
+        for (var i = snapshot.Interfaces; i < Interfaces.Count; i++) {
+            Interfaces[i].Removed = true;
+        }
+
+        Implementations.RemoveRange(snapshot.Implementations, Implementations.Count - snapshot.Implementations);
+        Interfaces.RemoveRange(snapshot.Interfaces, Interfaces.Count - snapshot.Interfaces);
+
+        foreach (var remaining in Interfaces) {
+            remaining.Implementations.RemoveAll(implementation => implementation.Removed);
+        }
+
+        if (Declaring is { Removed: true }) {
+            Declaring = null;
+        }
+
+        if (Implementing is { Removed: true }) {
+            Implementing = null;
+        }
     }
 
     public void Reset(bool keepStacks) {

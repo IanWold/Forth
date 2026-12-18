@@ -43,6 +43,7 @@ public static partial class Words {
         DoubleWords(),
         FloatWords(),
         StructureWords(),
+        InterfaceWords(),
         WordListWords(),
         ToolWords(),
         FileWords(),

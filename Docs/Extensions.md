@@ -42,6 +42,25 @@ A program's project file, `project.fth`, names the packages it uses with `DEPEND
 
 SwiftForth's `PACKAGE`, `PRIVATE`, `PUBLIC` and `END-PACKAGE` keep the words that only help a package's other words out of sight. The [packages guide](Packages.md) covers using and writing packages, and the [package tutorial](WritePackage.md) writes one from start to finish.
 
+## Interfaces
+
+An interface is a set of words that different kinds of value each do in their own way, as in Go. Gforth's `INTERFACE`, `SELECTOR` and `END-INTERFACE` declare one, and `BEGIN-IMPLEMENTATION`, `IMPLEMENTATION` and `END-IMPLEMENTATION` say what its words do for one kind of value:
+
+```forth
+INTERFACE
+  SELECTOR AREA ( shape -- n )
+END-INTERFACE SHAPE
+BEGIN-IMPLEMENTATION SQUARE
+  SHAPE IMPLEMENTATION
+  : AREA ( side -- n )  DUP * ;
+END-IMPLEMENTATION
+3 SQUARE AREA .  \ 9
+```
+
+A word that uses `AREA` works on any shape, so a program can choose an implementation while it runs, and its tests can give it a stand-in. `IMPLEMENTS?` checks whether a value has an interface, so a word can do more for the values that can. The [interfaces guide](Interfaces.md) builds a program for a weather station that reads a board over a serial port, a simulation, or recorded readings.
+
+File ids are values of Ian's Forth's own interfaces, `READER`, `WRITER`, `CLOSER` and `SEEKER`, whose selectors are the standard file words, so a program can [make a file id](Scripting.md#making-a-file-id-in-forth) that `READ-LINE`, `EACH-LINE`, `OUTFILE-EXECUTE` and every other word that takes one works on.
+
 ## Text and data
 
 `FORMAT` fills in the placeholders in a string, with widths that line values up, as C's `printf` does. `TABULATE` lines up text whose cells are split by tabs, `SPLIT` breaks a string into pieces, and `$!` and `$+!` keep a string of any length in a variable:

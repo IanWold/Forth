@@ -77,6 +77,7 @@ public static class Errors {
     public const long StartFailed = -291;
     public const long TimeLimit = -292;
     public const long ChannelClosed = -293;
+    public const long MissingMethod = -294;
     public const long FirstException = -2048;
 
     private static readonly string[] Standard = [
@@ -200,6 +201,7 @@ public static class Errors {
         "Unable to start a program.",
         "Time limit reached.",
         "Channel closed.",
+        "Missing method.",
     ];
 
     public static Error Thrown(long code) =>

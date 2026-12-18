@@ -125,12 +125,17 @@ public static partial class Words {
 
             What you write to a file might not be saved until you close it.
 
-            See also: OPEN-FILE, CREATE-FILE, FLUSH-FILE
+            It's the selector of CLOSER, so it also closes a file id made in Forth.
+
+            See also: OPEN-FILE, CREATE-FILE, FLUSH-FILE, CLOSER
             """
         ] =
             Take((state, id) => {
                 try {
                     state.Stack.Push(state.CloseFile(id) ? 0 : -62);
+                }
+                catch (Refusal refusal) {
+                    state.Stack.Push(refusal.Error.Code);
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
@@ -412,7 +417,9 @@ public static partial class Words {
                 EXAMPLE FILE-POSITION THROW D.  \ 5
                 EXAMPLE CLOSE-FILE THROW
 
-            See also: REPOSITION-FILE, FILE-SIZE
+            It's a selector of SEEKER, so it also works on a file id made in Forth.
+
+            See also: REPOSITION-FILE, FILE-SIZE, SEEKER
             """
         ] =
             WithFile(-65, (state, file) => PushDoubleCell(state.Stack, (UInt128)file.Position), 2),
@@ -429,7 +436,9 @@ public static partial class Words {
                 EXAMPLE FILE-SIZE THROW D.  \ 5
                 EXAMPLE CLOSE-FILE THROW
 
-            See also: RESIZE-FILE, FILE-POSITION
+            It's a selector of SEEKER, so it also works on a file id made in Forth.
+
+            See also: RESIZE-FILE, FILE-POSITION, SEEKER
             """
         ] =
             WithFile(-66, (state, file) => PushDoubleCell(state.Stack, (UInt128)file.Length), 2),
@@ -447,7 +456,9 @@ public static partial class Words {
 
             Closing the file does this too, so you only need FLUSH-FILE if you keep it open.
 
-            See also: CLOSE-FILE, WRITE-FILE
+            It's a selector of WRITER, so it also works on a file id made in Forth.
+
+            See also: CLOSE-FILE, WRITE-FILE, WRITER
             """
         ] =
             WithFile(-68, (_, file) => file.Flush(), 0),
@@ -467,7 +478,9 @@ public static partial class Words {
                 PAD 80 EXAMPLE READ-FILE THROW PAD SWAP TYPE  \ Hello
                 EXAMPLE CLOSE-FILE THROW
 
-            See also: FILE-POSITION, FILE-SIZE
+            It's a selector of SEEKER, so it also works on a file id made in Forth.
+
+            See also: FILE-POSITION, FILE-SIZE, SEEKER
             """
         ] =
             Positioning(-73, (file, position) => file.Position = position),
@@ -487,7 +500,9 @@ public static partial class Words {
 
             If the new size is smaller, the end of the file is lost.
 
-            See also: FILE-SIZE, REPOSITION-FILE
+            It's a selector of SEEKER, so it also works on a file id made in Forth.
+
+            See also: FILE-SIZE, REPOSITION-FILE, SEEKER
             """
         ] =
             Positioning(-74, (file, size) => file.Resize(size)),
@@ -505,7 +520,9 @@ public static partial class Words {
                 PAD 80 EXAMPLE READ-FILE THROW PAD SWAP TYPE  \ Hello
                 EXAMPLE CLOSE-FILE THROW
 
-            See also: READ-LINE, OPEN-FILE, WRITE-FILE
+            It's the selector of READER, so it also reads a file id made in Forth.
+
+            See also: READ-LINE, OPEN-FILE, WRITE-FILE, READER
             """
         ] =
             Transferring(
@@ -591,7 +608,9 @@ public static partial class Words {
 
             Use WRITE-LINE instead to end the line after the string.
 
-            See also: WRITE-LINE, CREATE-FILE, READ-FILE
+            It's a selector of WRITER, so it also writes to a file id made in Forth.
+
+            See also: WRITE-LINE, CREATE-FILE, READ-FILE, WRITER
             """
         ] =
             Transferring(-75, (state, file, address, length) => file.Write(state.Memory.Span(address, length)), 0),
@@ -1086,7 +1105,7 @@ public static partial class Words {
 
                                 codes[count++] = code;
 
-                                if (from is StreamFid { Buffered: false }) {
+                                if (from is StreamFid { Buffered: false } or ForthFid { Buffered: false }) {
                                     break;
                                 }
                             }
@@ -1099,6 +1118,9 @@ public static partial class Words {
 
                     stateStack.Push(0);
                 }
+                catch (Refusal refusal) {
+                    stateStack.Push(refusal.Error.Code);
+                }
                 catch (Interruption interruption) {
                     return interruption.Error;
                 }
@@ -1108,6 +1130,102 @@ public static partial class Words {
 
                 return Result.Ok;
             }),
+
+        ["READER", """
+            ( -- interface )
+
+            An interface for reading, with READ-FILE as its selector.
+            Every file id that can be read is a value of READER, and so is a value of an implementation of READER in Forth, which READ-LINE, EACH-LINE, SLURP-FID and the other words that read files then read too.
+
+            This one reads another file and gives its text in capitals:
+
+                BEGIN-IMPLEMENTATION SHOUTING
+                  READER IMPLEMENTATION
+                  : READ-FILE ( addr u1 fileid -- u2 ior )
+                    {: addr u1 file :}  addr u1 file READ-FILE  OVER addr SWAP UPPER  addr SWAP MOVE ;
+                END-IMPLEMENTATION
+                S" quiet, please" S>FILE SHOUTING  SLURP-FID TYPE  \ QUIET, PLEASE
+
+            The method stores up to u1 characters at addr, and leaves how many it stored, with 0 for the end of the file.
+            It can store fewer than u1 and more the next time, so it suits text that arrives in pieces.
+            The words that read the value ask for a few thousand characters at a time, and keep what they don't use yet for the next read.
+            A nonzero ior from the method comes out of READ-FILE and READ-LINE as their ior, and words without one, such as EACH-LINE, throw it.
+
+            READER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: READ-FILE, WRITER, CLOSER, SEEKER, IMPLEMENTATION
+            """
+        ] =
+            Interface.Reader,
+
+        ["WRITER", """
+            ( -- interface )
+
+            An interface for writing, with WRITE-FILE and FLUSH-FILE as its selectors.
+            Every file id that can be written to is a value of WRITER, and so is a value of an implementation of WRITER in Forth, which WRITE-LINE, OUTFILE-EXECUTE, LOG-FID and the other words that write to files then write to too.
+
+            This one writes to another file in capitals:
+
+                BEGIN-IMPLEMENTATION LOUD
+                  WRITER IMPLEMENTATION
+                  : WRITE-FILE ( addr u fileid -- ior )  >R UPPER R> WRITE-FILE ;
+                  : FLUSH-FILE ( fileid -- ior )  FLUSH-FILE ;
+                END-IMPLEMENTATION
+                : GREET ( -- )  ." Hello, world" CR ;
+                ' GREET  STDOUT LOUD  OUTFILE-EXECUTE  \ HELLO, WORLD
+
+            The WRITE-FILE method writes the u characters at addr, and leaves an ior.
+            A nonzero ior from either method comes out of WRITE-FILE, WRITE-LINE and FLUSH-FILE as their ior, and words without one, such as OUTFILE-EXECUTE, throw it.
+
+            WRITER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: WRITE-FILE, FLUSH-FILE, READER, CLOSER, OUTFILE-EXECUTE
+            """
+        ] =
+            Interface.Writer,
+
+        ["CLOSER", """
+            ( -- interface )
+
+            An interface for closing, with CLOSE-FILE as its selector.
+            Every file id is a value of CLOSER, and so is a value of an implementation of CLOSER in Forth, which CLOSE-FILE then closes:
+
+                BEGIN-IMPLEMENTATION NOISY
+                  CLOSER IMPLEMENTATION
+                  : CLOSE-FILE ( fileid -- ior )  ." Closing "  CLOSE-FILE ;
+                END-IMPLEMENTATION
+                S" Hello" S>FILE NOISY  CLOSE-FILE .  \ Closing 0
+
+            Closing the file from OPEN-GUNZIP closes the file it reads if that's a CLOSER.
+            CLOSE-FILE doesn't give back the value, so FREE it once it's closed.
+
+            CLOSER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CLOSE-FILE, READER, WRITER, SEEKER, FREE
+            """
+        ] =
+            Interface.Closer,
+
+        ["SEEKER", """
+            ( -- interface )
+
+            An interface for moving around in a file, with FILE-POSITION, REPOSITION-FILE, FILE-SIZE and RESIZE-FILE as its selectors.
+            Files from OPEN-FILE and strings from S>FILE are values of SEEKER, but pipes, sockets and STDIN aren't, so a word can check before it moves:
+
+                : REWIND ( fileid -- )
+                  DUP SEEKER IMPLEMENTS? IF  0. ROT REPOSITION-FILE THROW  ELSE  DROP  THEN ;
+                S" Hello" S>FILE VALUE GREETING
+                GREETING SLURP-FID TYPE  GREETING REWIND  GREETING SLURP-FID TYPE  \ HelloHello
+
+            A value of an implementation of SEEKER in Forth is one too.
+            The words that read it keep what they've read ahead, so FILE-POSITION leaves where the next read starts, and REPOSITION-FILE and writing drop what was read ahead.
+
+            SEEKER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: FILE-POSITION, REPOSITION-FILE, FILE-SIZE, RESIZE-FILE, READER, IMPLEMENTS?
+            """
+        ] =
+            Interface.Seeker,
     };
 
     private static Result Require(State state, string path) =>
@@ -1161,11 +1279,19 @@ public static partial class Words {
             return Errors.Underflow(1);
         }
 
+        var ior = failure;
+
         if (state.TryGetFile(state.Stack.Pop(), out var file)) {
             try {
                 action(state, file);
                 state.Stack.Push(0);
                 return Result.Ok;
+            }
+            catch (Refusal refusal) {
+                ior = refusal.Error.Code;
+            }
+            catch (Interruption interruption) {
+                return interruption.Error;
             }
             catch (Exception exception) when (exception is IOException or NotSupportedException) {
             }
@@ -1175,7 +1301,7 @@ public static partial class Words {
             state.Stack.Push(0);
         }
 
-        state.Stack.Push(failure);
+        state.Stack.Push(ior);
         return Result.Ok;
     });
 
@@ -1190,16 +1316,24 @@ public static partial class Words {
         var high = stateStack.Pop();
         var position = DoubleCell(stateStack.Pop(), high);
 
-        stateStack.Push(Attempt(
-            () => {
-                if (!state.TryGetFile(id, out var file) || position > long.MaxValue) {
-                    throw new IOException();
-                }
+        if (!state.TryGetFile(id, out var file) || position > long.MaxValue) {
+            stateStack.Push(failure);
+            return Result.Ok;
+        }
 
-                action(file, (long)position);
-            },
-            failure
-        ));
+        try {
+            action(file, (long)position);
+            stateStack.Push(0);
+        }
+        catch (Refusal refusal) {
+            stateStack.Push(refusal.Error.Code);
+        }
+        catch (Interruption interruption) {
+            return interruption.Error;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+            stateStack.Push(failure);
+        }
 
         return Result.Ok;
     });
@@ -1216,6 +1350,8 @@ public static partial class Words {
             return Errors.Range();
         }
 
+        var ior = failure;
+
         if (state.TryGetFile(id, out var file)) {
             var depth = stateStack.Count;
             try {
@@ -1223,13 +1359,16 @@ public static partial class Words {
                 stateStack.Push(0);
                 return Result.Ok;
             }
+            catch (Refusal refusal) {
+                ior = refusal.Error.Code;
+            }
             catch (Interruption interruption) {
                 return interruption.Error;
             }
-            catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException) {
-                while (stateStack.Count > depth) {
-                    stateStack.Pop();
-                }
+            catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException) { }
+
+            while (stateStack.Count > depth) {
+                stateStack.Pop();
             }
         }
 
@@ -1237,7 +1376,7 @@ public static partial class Words {
             stateStack.Push(0);
         }
 
-        stateStack.Push(failure);
+        stateStack.Push(ior);
         return Result.Ok;
     });
 
