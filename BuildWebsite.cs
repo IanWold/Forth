@@ -18,6 +18,7 @@ var stack = new Regex(@"\S+");
 
 new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutput")
     .AddInput("Docs", "./")
+    .AddOutput("Forth/icon.ico", "./")
     .Use(project => {
         foreach (var file in project.InputFiles.Where(f => f.Name.Contains("logo", StringComparison.InvariantCultureIgnoreCase))) {
             project.AddOutput(file);
@@ -113,7 +114,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
 
         state.SetOrder(state.WordLists);
 
-        foreach (var file in project.OutputFiles) {
+        foreach (var file in project.OutputFiles.Where(file => file.FilePath.EndsWith(".html"))) {
             names.Clear();
             file.Contents = Encoding.UTF8.GetBytes(block.Replace(file.Text, match => {
                 var lines = WebUtility.HtmlDecode(match.Groups["code"].Value).Split('\n');
@@ -167,6 +168,8 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 <meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
                 <title>Ian's Forth</title>
+                <link rel="icon" href="icon.ico" sizes="32x32">
+                <link rel="icon" href="logo.svg" type="image/svg+xml">
                 <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300italic,700,700italic&amp;display=swap">
                 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300..700&amp;display=swap">
                 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/normalize.css@8.0.1/normalize.min.css">
