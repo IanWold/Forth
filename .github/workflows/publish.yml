@@ -33,7 +33,7 @@ jobs:
       matrix:
         include:
         - platform: linux-x64
-          os: ubuntu-latest
+          os: ubuntu-24.04
         - platform: linux-arm64
           os: ubuntu-24.04-arm
         - platform: win-x64
@@ -54,6 +54,15 @@ jobs:
         dotnet-version: 11.0.x
     - name: Publish
       run: dotnet publish Forth/Forth.csproj -c Release -r ${{ matrix.platform }} -o output -p:Version=${{ needs.version.outputs.version }} -p:CopyOutputSymbolsToPublishDirectory=false
+    - name: Check glibc requirement
+      if: startsWith(matrix.platform, 'linux-')
+      run: |
+        needed=$(objdump -T output/ians-forth | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+        echo "ians-forth needs $needed"
+        if [ "$(printf '%s\n' "$needed" GLIBC_2.34 | sort -V | tail -1)" != GLIBC_2.34 ]; then
+          echo "::error::ians-forth needs $needed, newer than GLIBC_2.34"
+          exit 1
+        fi
     - name: Upload artifact
       uses: actions/upload-artifact@v7
       with:

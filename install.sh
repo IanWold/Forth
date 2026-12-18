@@ -40,7 +40,9 @@ main() {
   curl -fsSL "$url" -o "$temp/ians-forth.tar.gz" || fail "could not download Ian's Forth"
   tar -xzf "$temp/ians-forth.tar.gz" -C "$temp"
 
-  "$temp/$name/ians-forth" </dev/null >/dev/null 2>&1 || fail "the $os-$arch build of Ian's Forth does not run on this system"
+  if ! error="$("$temp/$name/ians-forth" </dev/null 2>&1 >/dev/null)"; then
+    fail "the $os-$arch build of Ian's Forth does not run on this system${error:+: $error}"
+  fi
 
   mv -f "$temp/$name/ians-forth" "$dir/ians-forth"
   echo "Installed $dir/ians-forth"
