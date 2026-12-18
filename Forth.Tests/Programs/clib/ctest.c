@@ -77,7 +77,7 @@ EXPORT int64_t small_args(int64_t a1, int64_t a2, int64_t a3, int64_t a4, int64_
 
 struct record {
     int8_t tiny;
-    uint8_t small;
+    uint8_t unsigned8;
     int16_t shorty;
     int32_t number;
     int64_t big;
@@ -90,7 +90,7 @@ struct record {
 EXPORT size_t record_field(int32_t field) {
     switch (field) {
         case 0: return offsetof(struct record, tiny);
-        case 1: return offsetof(struct record, small);
+        case 1: return offsetof(struct record, unsigned8);
         case 2: return offsetof(struct record, shorty);
         case 3: return offsetof(struct record, number);
         case 4: return offsetof(struct record, big);
@@ -104,7 +104,7 @@ EXPORT size_t record_field(int32_t field) {
 
 EXPORT void fill_record(struct record *r) {
     r->tiny = -5;
-    r->small = 200;
+    r->unsigned8 = 200;
     r->shorty = -300;
     r->number = -70000;
     r->big = -5000000000LL;
@@ -115,7 +115,7 @@ EXPORT void fill_record(struct record *r) {
 }
 
 EXPORT int32_t check_record(const struct record *r) {
-    return r->tiny == -7 && r->small == 250 && r->shorty == -1000 && r->number == -123456 && r->big == 9000000000LL && r->ratio == 0.75f && r->precise == 0.125 && r->self == r && strcmp(r->name, "ok") == 0;
+    return r->tiny == -7 && r->unsigned8 == 250 && r->shorty == -1000 && r->number == -123456 && r->big == 9000000000LL && r->ratio == 0.75f && r->precise == 0.125 && r->self == r && strcmp(r->name, "ok") == 0;
 }
 
 EXPORT int64_t call_int(int64_t (*f)(int64_t), int64_t v) { return f(v); }
