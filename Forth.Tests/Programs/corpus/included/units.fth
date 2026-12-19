@@ -1,0 +1,4 @@
+[UNDEFINED] UNITS-LOADED [IF] VARIABLE UNITS-LOADED [THEN]
+1 UNITS-LOADED +!
+: KM>MI ( km -- mi )  5 8 */ ;
+: MM>IN ( mm -- in )  10 * 254 / ;
