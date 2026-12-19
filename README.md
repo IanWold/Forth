@@ -117,3 +117,7 @@ dotnet test
 ```
 
 The website is built with [Metalsharp](https://github.com/IanWold/Metalsharp) from the pages in [Docs](Docs) and the descriptions in the interpreter's own dictionaries. `dotnet run BuildWebsite.cs` writes it to `WebsiteOutput`.
+
+## Contributing
+
+To report a bug, propose a word, or make a change, read [Contributing](CONTRIBUTING.md). It also covers the C compiler that the tests need, and how a change is tested.
