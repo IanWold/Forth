@@ -1,0 +1,93 @@
+# Contributing
+
+If you would like to contribute to Ian's Forth, please do! This document should get you up-to-speed, along with the [Design Principles](Docs/Design.md) document.
+
+Feel free to open an issue or a pull request. A fix can go straight to a pull request, but a new word or word set, or a change to what a word does, should start as a proposal. A proposal is an issue that answers the questions in Design Principles' [Adding a word](Docs/Design.md#adding-a-word), and the proposal template asks them for you. Short answers are fine, and the answers can change as the proposal is discussed. Agreeing on it before writing the code saves you from writing a word that doesn't go in, or that goes in with another name or stack effect.
+
+## Issues
+
+There are templates for three kinds of issue: a bug, where Ian's Forth does something its help, a guide or the standard says it shouldn't; a problem with the docs, where a page or a word's help is wrong, out of date, unclear or missing something; and a proposal for a word or a word set.
+
+The most useful bug report is the smallest program that shows the problem, with what it printed, what you expected, the output of `ians-forth --version`, and your operating system. A question is welcome as an issue too, since the repository doesn't have Discussions, and a question the docs should have answered is a problem with the docs.
+
+## Building and testing
+
+You'll need the [.NET 11 SDK](https://dotnet.microsoft.com/download), git, and a C compiler: `cc` on Linux and macOS, or `clang` on Windows. The C compiler builds a small library that the tests call through the C interface. The standard's test suite is a git submodule, so clone with `--recurse-submodules`:
+
+```sh
+git clone --recurse-submodules https://github.com/IanWold/Forth.git
+cd Forth
+```
+
+If you've already cloned without it, `git submodule update --init` fetches the suite.
+
+These build Ian's Forth, start its prompt, run every test, and build the site:
+
+```sh
+dotnet build
+dotnet run --project Forth
+dotnet test
+dotnet run BuildWebsite.cs
+```
+
+Anything after `--` goes to `ians-forth` itself, so `dotnet run --project Forth -- --help dup` shows DUP's help, and `dotnet run --project Forth -- program.fth` runs a program.
+
+`dotnet run BuildWebsite.cs` writes the site to WebsiteOutput, from the pages in Docs and the help of every word.
+
+A release of Ian's Forth is one binary, built with Native AOT for each platform. Building one needs the [Native AOT prerequisites](https://learn.microsoft.com/dotnet/core/deploying/native-aot/#prerequisites) for your system, and takes longer than an ordinary build:
+
+```sh
+dotnet publish Forth/Forth.csproj -c Release -r linux-x64 -o output
+```
+
+Put your own platform in place of linux-x64, such as osx-arm64 or win-x64.
+
+## Where things are
+
+The interpreter is in [Forth](Forth), in feature folders such as Files, Compiler, Packages, Prompt, Tasks and Words. Each word set is a file in Forth/Words, named for its topic, as Words.Stack.cs and Words.Json.cs are, and each word is an entry in its dictionary.
+
+Forth.Generators is a source generator. A helper marked `[Inline]` has its body copied into each word that calls it, so the word runs without a delegate call. Mark a helper `[Inline]` when it builds a run-time word from one lambda that captures nothing. A lambda that does capture gets warning FORTH001, and the word falls back to the plain helper.
+
+[Docs](Docs) holds the site's pages, as Markdown, and Forth.Tests holds the tests.
+
+## Making a change
+
+### Help
+
+A word's help is the key of its dictionary entry, and it's used by HELP, `ians-forth --help` and the site's reference. Its first line is the word's stack effect, which the checker uses, so it's a contract rather than a comment. Then come a description, examples indented four spaces, and a `See also:` line that names related words. DUP's help, in Forth/Words/Words.Stack.cs, is a good one to copy:
+
+```
+( x -- x x )
+
+Copies the top item on the stack.
+
+    5 DUP .S  \ <2> 5 5
+
+Most words remove the items they use, so copy an item first if you'll need it again.
+This squares a number by multiplying it by a copy of itself:
+
+    : SQUARE ( n -- n*n )  DUP * ;
+    7 SQUARE .  \ 49
+
+See also: ?DUP, OVER, 2DUP
+```
+
+### Examples check their own output
+
+An example line is code, two spaces, a backslash, and what the code prints, as in `7 SQUARE .  \ 49`. The tests run every example in every word's help and on every page in Docs, and compare what it prints, so an example that's wrong fails the tests.
+
+On a page in Docs, a `forth` block runs this way, and a `console` block runs each `$` command in a shell and compares what it prints. A block with a file name after its language, as in `forth calc.fth`, saves the file for the blocks after it to use. Any other block isn't run.
+
+### Tests
+
+Ian's Forth is tested only through Forth programs, the prompt and the binary, never with C# unit tests of the interpreter's classes, so the tests keep working when the code under them changes shape.
+
+Test a word with `T{ ... -> ... }T` in the program for its word set in Forth.
+
+A word is done when its contract, its help, its examples and its tests agree.
+
+### Docs
+
+The docs are prose with small, tested examples, rather than lists of words, since the reference lists every word and a guide shows what you can do with them.
+
+The docs for a change go in the same pull request as the change: its help, and the guide that shows it.
