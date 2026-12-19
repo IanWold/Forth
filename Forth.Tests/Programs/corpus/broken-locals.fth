@@ -1,0 +1,10 @@
+\ Error: broken-locals.fth:9: MIDPOINT: Unable to recognize word.
+\ Exit code: 1
+TESTING locals closed with } instead of :}, which hides the next definition
+
+: SPREAD ( low high -- n )  {: low high -- n }  high low - ;
+: MIDPOINT ( low high -- n )  {: low high :}  low high + 2/ ;
+T{ 2 8 SPREAD -> 5 }T
+: WIDEST ( low high -- n n )
+    2DUP SPREAD -ROT MIDPOINT ;
+.( INCORRECT RESULT: ran after MIDPOINT went missing) CR
