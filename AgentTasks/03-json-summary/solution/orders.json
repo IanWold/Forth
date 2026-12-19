@@ -1,0 +1,18 @@
+{
+  "shop": "Second Chapter Books",
+  "orders": [
+    {
+      "id": "A-1001",
+      "items": [
+        { "title": "The Lighthouse Keeper's Cat", "quantity": 1, "price": 1299 },
+        { "title": "Knots for Sailors", "quantity": 2, "price": 850 }
+      ]
+    },
+    {
+      "id": "A-1002",
+      "items": [
+        { "title": "A Field Guide to Moss", "quantity": 3, "price": 1475 }
+      ]
+    }
+  ]
+}

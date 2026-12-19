@@ -1,0 +1,14 @@
+REQUIRE ../receipt.fth
+
+: TUNE-UP ( -- )  NEW-RECEIPT  45 LABOUR  650 2 ITEM  850 1 ITEM ;
+
+TESTING lines
+T{ 850 1 LINE -> 850 }T
+T{ 650 2 LINE -> 1300 }T
+T{ 400 3 LINE -> 1080 }T
+T{ 1000 5 LINE -> 4500 }T
+
+TESTING receipts
+T{ TUNE-UP SUBTOTAL @ TAX TOTAL -> 6650 532 7182 }T
+T{ NEW-RECEIPT  400 3 ITEM  2 LABOUR  SUBTOTAL @ -> 1280 }T
+T{ TUNE-UP S\" Subtotal     66.50\nTax           5.32\nTotal        71.82\n" ' .RECEIPT PRINTS? -> TRUE }T

@@ -1,0 +1,10 @@
+S" Corrupt photo" EXCEPTION CONSTANT CORRUPT
+
+: THUMBNAIL ( n -- )
+  100 MS
+  DUP 13 = IF  CORRUPT THROW  THEN
+  ." Made thumbnail " 0 .R CR ;
+
+: THUMBNAILS ( -- )  21 1 DO  I THUMBNAIL  LOOP ;
+
+THUMBNAILS

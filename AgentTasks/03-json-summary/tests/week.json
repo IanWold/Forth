@@ -1,0 +1,28 @@
+{
+  "shop": "Second Chapter Books",
+  "week": "2026-W50",
+  "orders": [
+    {
+      "id": "B-2001",
+      "items": [
+        { "title": "Tide Tables for Beginners", "quantity": 2, "price": 1299 },
+        { "price": 850, "title": "Knots for Sailors", "quantity": 1 }
+      ]
+    },
+    {
+      "id": "B-2002",
+      "gift": true,
+      "items": [
+        { "title": "A Field Guide to Moss", "quantity": 4, "price": 425 }
+      ]
+    },
+    {
+      "id": "B-2003",
+      "items": [
+        { "title": "The Lighthouse Keeper's Cat", "quantity": 1, "price": 2995 },
+        { "title": "Soup for Every Season", "quantity": 1, "price": 1250 },
+        { "title": "Small Boats, Big Rivers", "quantity": 1, "price": 999 }
+      ]
+    }
+  ]
+}

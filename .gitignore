@@ -91,6 +91,7 @@ StyleCopReport.xml
 *.tmp_proj
 *_wpftmp.csproj
 *.log
+!AgentTasks/**/*.log
 *.tlog
 *.vspscc
 *.vssscc
@@ -203,6 +204,7 @@ PublishScripts/
 !**/[Pp]ackages/build/
 !Forth.Tests/Programs/packages/*
 !Forth/Packages/*
+!AgentTasks/**/packages/*
 # Uncomment if necessary however generally it will be regenerated when needed
 #!**/[Pp]ackages/repositories.config
 # NuGet v3's project.json files produces more ignorable files
