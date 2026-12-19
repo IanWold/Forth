@@ -166,11 +166,11 @@ public static partial class Words {
             }),
 
         ["ENVIRONMENT?", """
-            ( addr u -- 0 | ... -1 )
+            ( addr u -- false | i*x true )
 
             Looks up a fact about Ian's Forth.
-            If it knows about what the string asks for, it leaves the answer and -1.
-            If it doesn't, it only leaves 0.
+            If it knows about what the string asks for, it leaves the answer and true.
+            If it doesn't, it only leaves false.
 
                 S" MAX-N" ENVIRONMENT? . .  \ -1 9223372036854775807
 
@@ -375,11 +375,11 @@ public static partial class Words {
             }),
 
         ["OPEN-PIPE", """
-            ( addr u n1 -- n2 ior )
+            ( addr u fam -- fileid ior )
 
-            Starts a command, and leaves a number n2 that stands for a pipe to it, which the file words can use like a file.
+            Starts a command, and leaves a file id, fileid, for a pipe to it, which the file words can use like a file.
 
-            With R/O for n1, reading from the pipe reads what the command prints:
+            With R/O for fam, reading from the pipe reads what the command prints:
 
                 S" echo Hello" R/O OPEN-PIPE THROW VALUE GREETING
                 PAD 80 GREETING READ-LINE THROW DROP PAD SWAP TYPE  \ Hello
@@ -430,9 +430,9 @@ public static partial class Words {
             }),
 
         ["CLOSE-PIPE", """
-            ( n1 -- n2 ior )
+            ( fileid -- n ior )
 
-            Closes a pipe that OPEN-PIPE opened, waits for its command to finish, and leaves the command's exit status n2.
+            Closes a pipe that OPEN-PIPE opened, waits for its command to finish, and leaves the command's exit status n.
             The exit status is usually 0 if the command worked, and some other number if it didn't.
             The ior is 0 if it worked or -62 if it didn't.
 
@@ -700,7 +700,7 @@ public static partial class Words {
 
         // Standard streams
         ["STDIN", """
-            ( -- n )
+            ( -- fileid )
 
             Leaves the number that stands for standard input, so the file words can read from it as if it were a file.
             Standard input is whatever is piped into Ian's Forth, or the keyboard if nothing is.
@@ -720,7 +720,7 @@ public static partial class Words {
             Constant(State.StandardInput),
 
         ["STDOUT", """
-            ( -- n )
+            ( -- fileid )
 
             Leaves the number that stands for standard output, so the file words can write to it as if it were a file.
             Standard output is the screen, unless the output of Ian's Forth is piped somewhere else.
@@ -743,7 +743,7 @@ public static partial class Words {
             Constant(State.StandardOutput),
 
         ["STDERR", """
-            ( -- n )
+            ( -- fileid )
 
             Leaves the number that stands for standard error, which is where a program reports problems.
             It's shown on the screen like standard output, but stays separate when standard output is piped into a file or another program.

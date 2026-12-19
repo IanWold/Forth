@@ -7,7 +7,6 @@ public static class Checker {
         FloatValue => Effect.PushFloat,
         Deferred => Effect.Unknown,
         { Description.Length: 0 } => Effect.Unknown,
-        { Name: "EXECUTE" or "CATCH" or "PROFILE" or "EVALUATE" or "INCLUDE" or "INCLUDED" or "INCLUDE-FILE" or "REQUIRE" or "REQUIRED" or "LOAD" or "THRU" } => Effect.Unknown,
         { Name: "ABORT" or "QUIT" or "BYE" or "(BYE)" } => Effect.Ends,
         { Name: "THROW" } => Effect.Throws,
         { Description: var description } => Parse(description.IndexOf('\n') is var end and >= 0 ? description.AsSpan(0, end) : description) ?? Effect.Unknown,
@@ -56,7 +55,7 @@ public static class Checker {
             definition.Made = entry < 0 ? Effect.Unknown : Effect.Push.Then(Infer(body.Code, entry));
         }
 
-        if (declared is null || !inferred.Known) {
+        if (declared is null || !inferred.Known || declared.Otherwise is not null) {
             word.Effect = declared ?? inferred;
             return;
         }
@@ -105,6 +104,8 @@ public static class Checker {
         var lowest = 0;
         var lowestFloats = 0;
         var reachable = true;
+        var failed = int.MinValue;
+        var failedFloats = 0;
 
         depths.Fill(int.MinValue);
 
@@ -143,6 +144,14 @@ public static class Checker {
 
                 var target = branch.Target;
                 var jumped = branch.Kind == Jump.Of ? depth + 1 : depth;
+                var jumpedFloats = floats;
+
+                if (failed != int.MinValue) {
+                    jumped = failed - 1;
+                    jumpedFloats = failedFloats;
+                    failed = int.MinValue;
+                    lowest = Math.Min(lowest, jumped);
+                }
 
                 if (depths[2 * target] == int.MinValue) {
                     if (target <= i) {
@@ -150,9 +159,9 @@ public static class Checker {
                     }
 
                     depths[2 * target] = jumped;
-                    depths[2 * target + 1] = floats;
+                    depths[2 * target + 1] = jumpedFloats;
                 }
-                else if (depths[2 * target] != jumped || depths[2 * target + 1] != floats) {
+                else if (depths[2 * target] != jumped || depths[2 * target + 1] != jumpedFloats) {
                     return Effect.Unknown;
                 }
 
@@ -169,6 +178,15 @@ public static class Checker {
                 continue;
             }
 
+            if (effect.Otherwise is { } otherwise) {
+                if (i + 1 == length || code[i + 1] is not Branch { Kind: Jump.Unless } || depths[2 * (i + 1)] != int.MinValue) {
+                    return Effect.Unknown;
+                }
+
+                failed = depth - otherwise.Takes + otherwise.Leaves;
+                failedFloats = floats - otherwise.FloatsTaken + otherwise.FloatsLeft;
+            }
+
             depth -= effect.Takes;
             floats -= effect.FloatsTaken;
             lowest = Math.Min(lowest, depth);
@@ -181,8 +199,14 @@ public static class Checker {
     }
 
     public static Effect? Parse(ReadOnlySpan<char> text) {
-        Span<int> counts = stackalloc int[4];
-        Span<int> found = stackalloc int[4];
+        const int Most = 8;
+        Span<int> takes = stackalloc int[2];
+        Span<int> leaves = stackalloc int[2 * Most];
+        Span<int> alternatives = [1, 1];
+        Span<bool> zero = stackalloc bool[Most];
+        Span<int> groupTakes = stackalloc int[2];
+        Span<int> groupLeaves = stackalloc int[2 * Most];
+        Span<bool> groupZero = stackalloc bool[Most];
         var declared = 0;
 
         while (text.IndexOf('(') is var start and >= 0) {
@@ -196,120 +220,140 @@ public static class Checker {
             var group = text[..end];
             text = text[(end + 1)..];
 
-            var dashes = Dashes(group);
-            if (dashes == -1) {
+            var dashes = 0;
+            var scan = group;
+
+            while (Token(ref scan) is { IsEmpty: false } token) {
+                dashes += token is "--" ? 1 : 0;
+            }
+
+            if (dashes == 0) {
                 continue;
             }
 
-            var rest = group;
-            var first = Token(ref rest);
-            var initial = first is [_, ':'] ? Stack(first[0]) : 0;
-            var mentioned = 0;
-
-            found.Clear();
-
-            if (dashes < 0 || !Side(group[..dashes], initial, found[..2], ref mentioned) || !Side(group[(dashes + 2)..], initial, found[2..], ref mentioned)) {
+            if (dashes > 1) {
                 return null;
             }
 
-            for (var stack = 0; stack < 2; stack++) {
-                if ((mentioned & ~declared & 1 << stack) != 0) {
-                    counts[2 * stack] = found[stack];
-                    counts[2 * stack + 1] = found[2 + stack];
-                    declared |= 1 << stack;
-                }
-            }
-        }
-
-        return declared switch {
-            0 => null,
-            1 => new(counts[0], counts[1]),
-            _ => new(counts[0], counts[1], counts[2], counts[3], floats: true),
-        };
-
-        static int Stack(char letter) => char.ToUpperInvariant(letter) switch {
-            'S' => 0,
-            'F' => 1,
-            _ => -1,
-        };
-
-        static int Dashes(ReadOnlySpan<char> group) {
-            var found = -1;
-
-            for (var i = group.IndexOf("--"); i >= 0;) {
-                var end = i + 2;
-
-                if ((i == 0 || group[i - 1] == ' ') && (end == group.Length || group[end] == ' ')) {
-                    if (found >= 0) {
-                        return -2;
-                    }
-
-                    found = i;
-                }
-
-                var next = group[end..].IndexOf("--");
-                i = next < 0 ? -1 : end + next;
-            }
-
-            return found;
-        }
-
-        static bool Side(ReadOnlySpan<char> side, int initial, Span<int> found, ref int mentioned) {
-            Span<int> alternative = [-1, -1];
+            var rest = group;
+            var initial = Token(ref group) is [var letter, ':'] ? Stack(letter) : 0;
             var stack = initial;
+            var mentioned = 1 << initial;
+            var results = false;
+            var alternative = 0;
 
-            if (initial >= 0) {
-                mentioned |= 1 << initial;
-            }
+            groupTakes.Clear();
+            groupLeaves.Clear();
+            groupZero.Clear();
 
-            while (Token(ref side) is { IsEmpty: false } token) {
+            while (Token(ref rest) is { IsEmpty: false } token) {
+                if (token is "--") {
+                    results = true;
+                    stack = initial;
+                    continue;
+                }
+
                 if (token is [_, ':']) {
                     stack = Stack(token[0]);
-
-                    if (stack >= 0) {
-                        mentioned |= 1 << stack;
-                    }
-
+                    mentioned |= 1 << stack;
                     continue;
                 }
 
                 if (token is "|") {
-                    if (!Agree(found, alternative)) {
-                        return false;
+                    if (!results || ++alternative == Most) {
+                        return Effect.Unknown;
                     }
 
-                    found.CopyTo(alternative);
-                    found.Clear();
-
                     stack = initial;
-
                     continue;
                 }
 
                 if (token[0] == '"') {
-                    while (token is not [_, .., '"'] && !side.IsEmpty) {
-                        token = Token(ref side);
+                    while (token is not [_, .., '"'] && !rest.IsEmpty) {
+                        token = Token(ref rest);
                     }
 
                     continue;
                 }
 
-                if (stack < 0) {
+                if (token.Contains("..", StringComparison.Ordinal) || token is ['i' or 'j' or 'k' or 'I' or 'J' or 'K', '*', 'x' or 'X']) {
+                    return Effect.Unknown;
+                }
+
+                if (stack > 1) {
                     continue;
                 }
 
-                if (token.Contains("..", StringComparison.Ordinal) || token is ['i' or 'j' or 'k' or 'I' or 'J' or 'K', '*', 'x' or 'X']) {
-                    return false;
-                }
+                var cells = stack == 0 ? Kinds.Cells(token) : 1;
 
-                found[stack] += stack == 0 && Double(token) ? 2 : 1;
+                if (!results) {
+                    groupTakes[stack] += cells;
+                }
+                else {
+                    groupLeaves[2 * alternative + stack] += cells;
+
+                    if (stack == 0) {
+                        groupZero[alternative] = token is "0" || token.Equals("false", StringComparison.OrdinalIgnoreCase);
+                    }
+                }
             }
 
-            return Agree(found, alternative);
+            for (var each = 0; each < 2; each++) {
+                if ((mentioned & ~declared & 1 << each) == 0) {
+                    continue;
+                }
 
-            static bool Agree(Span<int> found, Span<int> alternative) =>
-                alternative[0] < 0 || alternative[0] == found[0] && alternative[1] == found[1];
+                takes[each] = groupTakes[each];
+                alternatives[each] = alternative + 1;
+
+                for (var i = 0; i <= alternative; i++) {
+                    leaves[2 * i + each] = groupLeaves[2 * i + each];
+
+                    if (each == 0) {
+                        zero[i] = groupZero[i];
+                    }
+                }
+
+                declared |= 1 << each;
+            }
+
+            declared |= mentioned & 4;
         }
+
+        if (declared == 0) {
+            return null;
+        }
+
+        if (alternatives[0] > 1 && alternatives[1] > 1 && alternatives[0] != alternatives[1]) {
+            return Effect.Unknown;
+        }
+
+        var floats = (declared & 2) != 0;
+        Effect? succeeded = null;
+        Effect? failed = null;
+
+        for (var i = 0; i < Math.Max(alternatives[0], alternatives[1]); i++) {
+            var cells = leaves[2 * (alternatives[0] > 1 ? i : 0)];
+            var reals = leaves[2 * (alternatives[1] > 1 ? i : 0) + 1];
+            ref var effect = ref (alternatives[0] > 1 && zero[i] ? ref failed : ref succeeded);
+
+            if (effect is null) {
+                effect = new(takes[0], cells, takes[1], reals, floats);
+            }
+            else if (effect.Leaves != cells || effect.FloatsLeft != reals) {
+                return Effect.Unknown;
+            }
+        }
+
+        return succeeded is null ? failed
+            : failed is null || failed.Leaves == succeeded.Leaves && failed.FloatsLeft == succeeded.FloatsLeft ? succeeded
+            : new(takes[0], succeeded.Leaves, takes[1], succeeded.FloatsLeft, floats, failed);
+
+        static int Stack(char letter) => char.ToUpperInvariant(letter) switch {
+            'S' => 0,
+            'F' => 1,
+            _ => 2,
+        };
 
         static ReadOnlySpan<char> Token(ref ReadOnlySpan<char> text) {
             text = text.TrimStart(' ');
@@ -320,16 +364,6 @@ public static class Checker {
             text = end < 0 ? [] : text[end..];
 
             return token;
-        }
-
-        static bool Double(ReadOnlySpan<char> token) {
-            token = token.TrimEnd('\'');
-
-            if (token is ['u' or 'U' or 'x' or 'X', 'd' or 'D', ..]) {
-                token = token[1..];
-            }
-
-            return token is ['d' or 'D', .. var digits] && !digits.ContainsAnyExceptInRange('0', '9');
         }
     }
 }

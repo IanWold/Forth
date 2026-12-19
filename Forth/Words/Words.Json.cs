@@ -38,7 +38,7 @@ public static partial class Words {
             new(state => Replace(state, state.WordLists.First(list => list.Name == "JSON"))),
 
         ["S>JSON", """
-            ( addr u -- j )
+            ( addr u -- json )
 
             Reads the JSON text in the string, and leaves a handle to what it read.
             The words that read JSON take the handle and a path to the value they read:
@@ -80,9 +80,9 @@ public static partial class Words {
             }),
 
         ["JSON@", """
-            ( j addr u -- n )
+            ( json addr u -- n )
 
-            Leaves the number at the path addr u in the JSON j, or -1 for true and 0 for false.
+            Leaves the number at the path addr u in the JSON, or -1 for true and 0 for false.
 
                 S\" {\"size\":12,\"done\":true}" S>JSON VALUE DOC
                 DOC S" size" JSON@ .  \ 12
@@ -143,9 +143,9 @@ public static partial class Words {
             }),
 
         ["JSONF@", """
-            ( j addr u -- ) ( F: -- r )
+            ( json addr u -- ) ( F: -- r )
 
-            Puts the number at the path addr u in the JSON j on the float stack.
+            Puts the number at the path addr u in the JSON on the float stack.
 
                 S\" {\"price\":2.5}" S>JSON VALUE DOC
                 DOC S" price" JSONF@ F.  \ 2.5
@@ -169,9 +169,9 @@ public static partial class Words {
             }),
 
         ["JSON$@", """
-            ( j addr u -- addr2 u2 )
+            ( json addr u -- addr2 u2 )
 
-            Leaves the string at the path addr u in the JSON j.
+            Leaves the string at the path addr u in the JSON.
 
                 S\" {\"city\":\"Paris\"}" S>JSON VALUE DOC
                 DOC S" city" JSON$@ TYPE  \ Paris
@@ -203,9 +203,9 @@ public static partial class Words {
             }),
 
         ["JSON?", """
-            ( j addr u -- flag )
+            ( json addr u -- flag )
 
-            Leaves true if the JSON j has a value at the path addr u, or false if it doesn't.
+            Leaves true if the JSON has a value at the path addr u, or false if it doesn't.
 
                 S\" {\"name\":\"Ada\",\"email\":null}" S>JSON VALUE DOC
                 DOC S" email" JSON? .  \ -1
@@ -233,9 +233,9 @@ public static partial class Words {
             }),
 
         ["JSON-COUNT", """
-            ( j addr u -- n )
+            ( json addr u -- u2 )
 
-            Leaves how many items the array at the path addr u in the JSON j holds, or how many keys the object there has.
+            Leaves how many items the array at the path addr u in the JSON holds, or how many keys the object there has.
 
                 S\" {\"langs\":[\"en\",\"fr\",\"de\"]}" S>JSON VALUE DOC
                 DOC S" langs" JSON-COUNT .  \ 3
@@ -266,9 +266,9 @@ public static partial class Words {
             }),
 
         ["JSON-KEY@", """
-            ( n j addr u -- addr2 u2 )
+            ( n json addr u -- addr2 u2 )
 
-            Leaves key n of the object at the path addr u in the JSON j, counting from 0 in the order the keys were written.
+            Leaves key n of the object at the path addr u in the JSON, counting from 0 in the order the keys were written.
 
                 S\" {\"red\":1,\"green\":2}" S>JSON VALUE DOC
                 1 DOC S" " JSON-KEY@ TYPE  \ green
@@ -315,9 +315,9 @@ public static partial class Words {
             }),
 
         ["JSON-EACH", """
-            ( j addr u xt -- )
+            ( json addr u xt -- )
 
-            Runs the word with the execution token xt on the path to each item of the array, or each value in the object, at the path addr u in the JSON j.
+            Runs the word with the execution token xt on the path to each item of the array, or each value in the object, at the path addr u in the JSON.
             The word takes ( addr2 u2 -- ), and each path starts from the outside of the document, ready for the other JSON words:
 
                 S\" {\"langs\":[\"en\",\"fr\"],\"sizes\":{\"s\":1,\"m\":2}}" S>JSON VALUE DOC
@@ -402,9 +402,9 @@ public static partial class Words {
             }),
 
         ["JSON-TYPE", """
-            ( j addr u -- n )
+            ( json addr u -- n )
 
-            Leaves a number for the kind of value at the path addr u in the JSON j: JSON-NULL, JSON-BOOLEAN, JSON-NUMBER, JSON-STRING, JSON-ARRAY or JSON-OBJECT.
+            Leaves a number for the kind of value at the path addr u in the JSON: JSON-NULL, JSON-BOOLEAN, JSON-NUMBER, JSON-STRING, JSON-ARRAY or JSON-OBJECT.
 
                 S\" {\"id\":7,\"tags\":[]}" S>JSON VALUE DOC
                 DOC S" id" JSON-TYPE JSON-NUMBER = .  \ -1
@@ -530,9 +530,9 @@ public static partial class Words {
             Constant(6),
 
         ["JSON>S", """
-            ( j addr u -- addr2 u2 )
+            ( json addr u -- addr2 u2 )
 
-            Leaves the value at the path addr u in the JSON j as JSON text, without spaces or line breaks.
+            Leaves the value at the path addr u in the JSON as JSON text, without spaces or line breaks.
 
                 S\" { \"point\": { \"x\": 1, \"y\": 2 } }" S>JSON VALUE DOC
                 DOC S" point" JSON>S TYPE  \ {"x":1,"y":2}

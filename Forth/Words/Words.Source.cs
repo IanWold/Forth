@@ -39,13 +39,13 @@ public static partial class Words {
             Constant(State.In),
 
         ["SOURCE-ID", """
-            ( -- n )
+            ( -- 0 | -1 | fileid )
 
             Leaves a number that says where the text that Ian's Forth is reading comes from:
 
             - 0 is the prompt, or a block
             - -1 is a string that's being run by EVALUATE
-            - any other number is a file
+            - any other number is the file id of a file
 
                 SOURCE-ID .  \ 0
                 S" SOURCE-ID ." EVALUATE  \ -1
@@ -59,7 +59,7 @@ public static partial class Words {
             }),
 
         ["EVALUATE", """
-            ( addr u -- )
+            ( i*x addr u -- j*x )
 
             Runs a string as if you had typed it.
             The code in the string can take items from the stack and leave others.

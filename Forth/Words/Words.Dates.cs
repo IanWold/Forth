@@ -405,9 +405,9 @@ public static partial class Words {
             }),
 
         ["TIME>DATE", """
-            ( n -- sec min hour day month year )
+            ( n1 -- n2 n3 n4 n5 n6 n7 )
 
-            Takes the Unix time n apart into the second, minute, hour, day, month and year, in UTC.
+            Takes the Unix time n1 apart into the second n2, minute n3, hour n4, day n5, month n6 and year n7, in UTC.
             They're in the order that TIME&DATE leaves them, with the year on top.
 
                 1797240600 TIME>DATE . . . . . .  \ 2026 12 14 9 30 0
@@ -429,9 +429,9 @@ public static partial class Words {
             }),
 
         ["DATE>TIME", """
-            ( sec min hour day month year -- n )
+            ( n1 n2 n3 n4 n5 n6 -- n7 )
 
-            Leaves the Unix time of a date and time in UTC, given in the order that TIME&DATE leaves them.
+            Leaves the Unix time n7 of a date and time in UTC, given as the second n1, minute n2, hour n3, day n4, month n5 and year n6, the order that TIME&DATE leaves them in.
 
                 0 30 9 14 12 2026 DATE>TIME .  \ 1797240600
 

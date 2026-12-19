@@ -126,7 +126,7 @@ public static partial class Words {
             }),
 
         ["B>S", """
-            ( B: b -- ) ( -- addr u )
+            ( -- addr u ) ( B: b -- )
 
             Leaves a big integer as a string, written in the current number base.
 

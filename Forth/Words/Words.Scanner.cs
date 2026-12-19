@@ -5,7 +5,7 @@ namespace Forth;
 public static partial class Words {
     private static WordSet ScannerWords() => new("Scanner") {
         ["SCANNER", """
-            ( addr u -- s )
+            ( addr u -- scanner )
 
             Copies the string into a scanner, and leaves its address.
             A scanner keeps a position in its text, which starts at 0, and SCAN? reads what a regular expression matches there and moves past it:
@@ -40,9 +40,9 @@ public static partial class Words {
             }),
 
         ["SCAN?", """
-            ( addr u s -- flag )
+            ( addr u scanner -- flag )
 
-            Leaves true if the pattern in the string matches the text of the scanner s at its position, and moves the position past the match.
+            Leaves true if the pattern in the string matches the text of the scanner at its position, and moves the position past the match.
             Otherwise it leaves false, and the position stays where it was.
 
                 S" 12 + 345" SCANNER VALUE SC
@@ -59,7 +59,7 @@ public static partial class Words {
             A match that ends halfway through a character above U+FFFF, as . on its own can, moves past the whole character.
             ^ only matches at the start of the text, but lookbehinds and \b see the text before the position, so \b works on the first character there.
 
-            It throws exception -268 if the pattern isn't valid, and -269 if s isn't a scanner.
+            It throws exception -268 if the pattern isn't valid, and -269 if it isn't given a scanner.
 
             SCAN? isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -94,16 +94,16 @@ public static partial class Words {
             }),
 
         ["SCAN-REST", """
-            ( s -- addr u )
+            ( scanner -- addr u )
 
-            Leaves the text of the scanner s from its position to the end.
+            Leaves the text of the scanner from its position to the end.
 
                 S" key: value" SCANNER VALUE SC
                 S" \w+:\s*" SC SCAN? DROP
                 SC SCAN-REST TYPE  \ value
 
             The string is part of the scanner's own copy of the text, so it lasts until FREE gives back the scanner.
-            It throws exception -269 if s isn't a scanner.
+            It throws exception -269 if it isn't given a scanner.
 
             SCAN-REST isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -117,16 +117,16 @@ public static partial class Words {
             }),
 
         ["SCAN-POS", """
-            ( s -- u )
+            ( scanner -- u )
 
-            Leaves the position of the scanner s: how many characters of its text it has gone past.
+            Leaves the position of the scanner: how many characters of its text it has gone past.
 
                 S" let x = 1" SCANNER VALUE SC
                 S" let\s+" SC SCAN? DROP
                 SC SCAN-POS .  \ 4
 
             A parser that tries one way of reading the text, and then another, keeps the position from before the first, and gives it to SCAN-SEEK to go back.
-            It throws exception -269 if s isn't a scanner.
+            It throws exception -269 if it isn't given a scanner.
 
             SCAN-POS isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -140,16 +140,16 @@ public static partial class Words {
             }),
 
         ["SCAN-SEEK", """
-            ( u s -- )
+            ( u scanner -- )
 
-            Moves the position of the scanner s to u, counted in characters from the start of its text.
+            Moves the position of the scanner to u, counted in characters from the start of its text.
 
                 S" 3.14" SCANNER VALUE SC
                 SC SCAN-POS  S" \d+\." SC SCAN? .  \ -1
                 SC SCAN-SEEK  SC SCAN-REST TYPE  \ 3.14
 
             0 is the start, and the length of the text is the end, where SCAN-END? leaves true.
-            It throws exception -24 if u is past the end of the text, and -269 if s isn't a scanner.
+            It throws exception -24 if u is past the end of the text, and -269 if it isn't given a scanner.
 
             SCAN-SEEK isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -169,9 +169,9 @@ public static partial class Words {
             }),
 
         ["SCAN-END?", """
-            ( s -- flag )
+            ( scanner -- flag )
 
-            Leaves true if the scanner s has reached the end of its text, or false if there's more.
+            Leaves true if the scanner has reached the end of its text, or false if there's more.
 
                 S" 42" SCANNER VALUE SC
                 SC SCAN-END? .  \ 0
@@ -179,7 +179,7 @@ public static partial class Words {
                 SC SCAN-END? .  \ -1
 
             A parser checks it once it has finished, so that text it didn't understand at the end is an error rather than ignored.
-            It throws exception -269 if s isn't a scanner.
+            It throws exception -269 if it isn't given a scanner.
 
             SCAN-END? isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -193,9 +193,9 @@ public static partial class Words {
             }),
 
         ["SCAN-LINE", """
-            ( s -- line column )
+            ( scanner -- u1 u2 )
 
-            Leaves the line and the column of the position of the scanner s, both counting from 1, for messages that say where something in the text is wrong.
+            Leaves the line u1 and the column u2 of the position of the scanner, both counting from 1, for messages that say where something in the text is wrong.
 
                 S\" a = 1\nb = ?" SCANNER VALUE SC
                 S" [^?]*" SC SCAN? DROP
@@ -204,7 +204,7 @@ public static partial class Words {
             A line ends at each line feed, so lines that end with a carriage return and a line feed, as on Windows, count the same.
             Each character counts as one column, a tab included.
             It counts on from where it counted the last time, so it's quick to use for every token, as long as the position only moves forward.
-            It throws exception -269 if s isn't a scanner.
+            It throws exception -269 if it isn't given a scanner.
 
             SCAN-LINE isn't part of the Forth 2012 standard, so other Forths may not have it.
 

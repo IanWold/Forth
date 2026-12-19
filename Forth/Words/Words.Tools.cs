@@ -258,19 +258,25 @@ public static partial class Words {
             On the left of the dashes are the items it takes, and on the right are the items it leaves.
             The top of the stack is the last item on each side, so ( x1 x2 -- x2 x1 ) swaps the top two items.
             An item in quotes, like "name" above, isn't on the stack: it's text that you type after the word.
-            Items after F: are on the floating-point stack, and items after R: are on the return stack.
+            Items after F: are on the floating-point stack, items after B: are on the big-integer stack, and items after R: are on the return stack.
 
-            The letters show what kind of item each one is:
+            Each item is named for the kind of item it is, with a digit after it when there's more than one of that kind:
 
-            - x is any item.
-            - n is a number, and u is a number that's never negative.
+            - x is any item, and xd is any two.
+            - n is a number, and u and +n are numbers that are never negative.
             - d and ud are double-cell numbers, which take up two items each.
-            - r is a floating-point number.
-            - char is the code of a character.
-            - flag is -1 for true or 0 for false.
+            - r is a floating-point number, and b is a big integer.
+            - char is the code of a character, and xchar is the code of any Unicode character.
+            - flag is -1 for true or 0 for false, and true and false are flags that are always one or the other.
             - addr is an address in memory, and a string is an addr with its length u.
-            - xt is an execution token, which is a number that stands for a word.
+            - a-addr is an aligned address, $addr is the address of a string variable, and a is a native address from the C interface.
+            - xt is an execution token, which is a number that stands for a word, and nt is a name token.
             - ior is 0 if something worked, or an exception number if it didn't.
+            - fileid stands for an open file, and fam says how to open one.
+            - The rest stand for what their names say: wid is a word list, dirid is a folder from OPEN-DIR, fs is a file system, and the others are a server, an interface, a value of an implementation, a vector, a table, a channel, a scanner, JSON, XML, a C library or a color.
+
+            Some words leave different items depending on whether they worked, and | separates the choices, as in DIGIT?'s ( char -- u true | false ).
+            The items i*x and j*x stand for any number of items, as in EXECUTE's ( i*x xt -- j*x ), since what it does depends on the word it runs.
 
             In the examples, the text after \ shows what gets printed.
 
@@ -631,7 +637,7 @@ public static partial class Words {
             }),
 
         ["PROFILE", """
-            ( xt -- )
+            ( i*x xt -- j*x )
 
             Runs a word, and then shows how many times each word that you defined was used while it ran, and how long it took.
 
@@ -725,7 +731,7 @@ public static partial class Words {
             }),
 
         ["COVERAGE", """
-            ( xt -- )
+            ( i*x xt -- j*x )
 
             Runs a word, and then lists the definitions loaded from files that didn't run while it ran, so you can see what your tests leave out.
 
@@ -788,10 +794,16 @@ public static partial class Words {
             It finds out what a built-in word does from the first line of its help, and what your words do from their stack comments.
             A stack comment is any comment with -- in it that comes before the definition's code.
             A definition without one is taken to do what its code does, so the words that use it are checked too.
-            Items named d or ud, such as d1, count as two, like the double-cell numbers in HELP's list.
+            Items named d, ud or xd, such as d1, count as two, like the double-cell numbers in HELP's list.
             Items after F: count on the floating-point stack, and a comment without F: can also list them with the other items, as Gforth's comments do.
+            Items after B: or R: are on other stacks, which aren't counted.
 
-            A definition isn't checked when what it does depends on what's on the stack, as with EXECUTE, PICK and ?DUP, or when its IF and ELSE, its loops or its EXITs leave different numbers of items.
+            A definition isn't checked when what it does depends on what's on the stack, as with EXECUTE and PICK, or when its IF and ELSE, its loops or its EXITs leave different numbers of items.
+            A word that leaves different items depending on whether it worked, such as ?DUP or DIGIT?, is checked when an IF, WHILE or UNTIL tests what it left straight away:
+
+                : SKIP-DIGITS ( addr -- )  BEGIN DUP C@ DIGIT? WHILE DROP 1+ REPEAT ;
+                \ Warning: SKIP-DIGITS says ( addr -- ) but leaves 1 item.
+
             To leave out a definition that you know doesn't match its comment, turn warnings off while you define it:
 
                 0 WARNINGS !

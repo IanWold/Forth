@@ -200,11 +200,11 @@ public static partial class Words {
             }),
 
         [">FLOAT", """
-            ( addr u -- flag ) ( F: -- r | )
+            ( addr u -- true | false ) ( F: -- r | )
 
             Turns a string into a floating-point number.
-            If the string is a number, it leaves the number and -1.
-            If it isn't, it only leaves 0.
+            If the string is a number, it leaves true, and the number on the floating-point stack.
+            If it isn't, it only leaves false.
 
                 S" 1.5" >FLOAT . F.  \ -1 1.5
                 S" abc" >FLOAT .  \ 0

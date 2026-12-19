@@ -193,7 +193,7 @@ public static partial class Words {
             new Value(State.LogJson),
 
         ["LOG-FID", """
-            ( -- n )
+            ( -- fileid )
 
             Leaves the number that stands for the file that log lines go to.
             It's STDERR at first, so they don't mix with what a program prints, and it's a VALUE, so TO changes it:

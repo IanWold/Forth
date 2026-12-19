@@ -7,7 +7,7 @@ namespace Forth;
 public static partial class Words {
     private static WordSet FormatWords() => new("Data formats") {
         ["CSV-SEPARATOR", """
-            ( -- c )
+            ( -- char )
 
             Leaves the character that separates the fields in a row of CSV, which EACH-ROW and READ-CSV read.
             It's a comma at first, and it's a VALUE, so TO changes it.
@@ -33,7 +33,7 @@ public static partial class Words {
             new Value(State.CsvSeparator),
 
         ["CSV-QUOTE", """
-            ( -- c )
+            ( -- char )
 
             Leaves the character that goes around a field of CSV that has the separator, a line break or the quote itself in it.
             It's a double quote at first, and it's a VALUE, so TO changes it, for EACH-ROW, READ-CSV and .QUOTED-CSV.
@@ -50,10 +50,10 @@ public static partial class Words {
             new Value(State.CsvQuote),
 
         ["EACH-ROW", """
-            ( n xt -- )
+            ( fileid xt -- )
 
             Reads the rest of an open file as CSV, a row at a time, and runs the word with the execution token xt on each row.
-            The number n stands for the file, and comes from OPEN-FILE, OPEN-PIPE or S>FILE, or is STDIN.
+            The file id fileid comes from OPEN-FILE, OPEN-PIPE or S>FILE, or is STDIN.
             The word gets each field of the row as a string, then the number of fields, so it takes ( addr1 u1 ... addrn un n -- ).
 
                 S\" name,born\nAda,1815\nGrace,1906\n" S" people.csv" SPIT-FILE

@@ -123,11 +123,11 @@ public static partial class Words {
                 : new Error(Errors.EndOfFile, "End of input.")),
 
         ["EKEY>CHAR", """
-            ( x -- char -1 | x 0 )
+            ( x -- x false | char true )
 
             Tests whether a key that was read by EKEY is a character.
-            If it is, it leaves the character and -1.
-            If it isn't, as with an arrow key, it leaves the same number and 0.
+            If it is, it leaves the character and true.
+            If it isn't, as with an arrow key, it leaves the same number and false.
 
                 'A' EKEY>CHAR . EMIT  \ -1 A
                 K-UP EKEY>CHAR . DROP  \ 0
@@ -138,11 +138,11 @@ public static partial class Words {
             Require((s, key) => s.Push(key, Flag((key & Input.SpecialKey) == 0))),
 
         ["EKEY>FKEY", """
-            ( x -- n -1 | x 0 )
+            ( x -- u flag )
 
             Tests whether a key that was read by EKEY is a special one, such as an arrow key.
-            If it is, it leaves the number of the key and -1.
-            If it isn't, it leaves the same number and 0.
+            If it is, it leaves the number u of the key and true.
+            If it isn't, it leaves the same number and false.
 
             Compare the number with the words that start with K- to find out which key it was:
 
@@ -157,11 +157,11 @@ public static partial class Words {
             Require((s, key) => s.Push(key, Flag((key & Input.SpecialKey) != 0))),
 
         ["EKEY>XCHAR", """
-            ( x -- xchar -1 | x 0 )
+            ( x -- xchar true | x false )
 
             Tests whether a key that was read by EKEY is a character.
-            If it is, it leaves the character and -1.
-            If it isn't, as with an arrow key, it leaves the same number and 0.
+            If it is, it leaves the character and true.
+            If it isn't, as with an arrow key, it leaves the same number and false.
 
                 'A' EKEY>XCHAR . EMIT  \ -1 A
                 K-UP EKEY>XCHAR . DROP  \ 0
@@ -172,7 +172,7 @@ public static partial class Words {
             Require((s, key) => s.Push(key, Flag((key & Input.SpecialKey) == 0))),
 
         ["K-LEFT", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the left arrow key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -186,7 +186,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.LeftArrow),
 
         ["K-RIGHT", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the right arrow key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -200,7 +200,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.RightArrow),
 
         ["K-UP", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the up arrow key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -214,7 +214,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.UpArrow),
 
         ["K-DOWN", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the down arrow key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -228,7 +228,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.DownArrow),
 
         ["K-HOME", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the Home key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -242,7 +242,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.Home),
 
         ["K-END", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the End key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -256,7 +256,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.End),
 
         ["K-PRIOR", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the Page Up key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -270,7 +270,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.PageUp),
 
         ["K-NEXT", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the Page Down key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -284,7 +284,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.PageDown),
 
         ["K-INSERT", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the Insert key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -298,7 +298,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.Insert),
 
         ["K-DELETE", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the Delete key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -312,7 +312,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.Delete),
 
         ["K-F1", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the F1 key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -326,7 +326,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.F1),
 
         ["K-F2", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the F2 key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -340,7 +340,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.F2),
 
         ["K-F3", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the F3 key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -354,7 +354,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.F3),
 
         ["K-F4", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the F4 key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -368,7 +368,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.F4),
 
         ["K-F5", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the F5 key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -382,7 +382,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.F5),
 
         ["K-F6", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the F6 key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -396,7 +396,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.F6),
 
         ["K-F7", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the F7 key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -410,7 +410,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.F7),
 
         ["K-F8", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the F8 key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -424,7 +424,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.F8),
 
         ["K-F9", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the F9 key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -438,7 +438,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.F9),
 
         ["K-F10", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the F10 key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -452,7 +452,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.F10),
 
         ["K-F11", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the F11 key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -466,7 +466,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.F11),
 
         ["K-F12", """
-            ( -- n )
+            ( -- u )
 
             Leaves the number that stands for the F12 key.
             Compare it with the number that EKEY>FKEY leaves, to find out whether that key was pressed.
@@ -480,7 +480,7 @@ public static partial class Words {
             Constant(Input.SpecialKey | (long)ConsoleKey.F12),
 
         ["K-SHIFT-MASK", """
-            ( -- n )
+            ( -- u )
 
             Leaves the bit that's included in the number that EKEY>FKEY leaves, if Shift was held down when the key was pressed.
 
@@ -496,7 +496,7 @@ public static partial class Words {
             Constant(Input.ShiftMask),
 
         ["K-CTRL-MASK", """
-            ( -- n )
+            ( -- u )
 
             Leaves the bit that's included in the number that EKEY>FKEY leaves, if Ctrl was held down when the key was pressed.
 
@@ -512,7 +512,7 @@ public static partial class Words {
             Constant(Input.ControlMask),
 
         ["K-ALT-MASK", """
-            ( -- n )
+            ( -- u )
 
             Leaves the bit that's included in the number that EKEY>FKEY leaves, if Alt was held down when the key was pressed.
 

@@ -5,9 +5,9 @@ namespace Forth;
 public static partial class Words {
     private static WordSet StatisticWords() => new("Statistics") {
         ["FSUM", """
-            ( addr n -- ) ( F: -- r )
+            ( addr u -- ) ( F: -- r )
 
-            Adds up the n floating-point numbers in the cells starting at addr.
+            Adds up the u floating-point numbers in the cells starting at addr.
 
                 VECTOR VALUE PRICES
                 0.1E PRICES FPUSH  0.2E PRICES FPUSH  0.3E PRICES FPUSH
@@ -32,16 +32,16 @@ public static partial class Words {
                 state.Floats.Push(Sum(MemoryMarshal.Cast<long, double>(state.Memory.Span(address, length))))),
 
         ["FMEAN", """
-            ( addr n -- ) ( F: -- r )
+            ( addr u -- ) ( F: -- r )
 
-            Leaves the mean of the n floating-point numbers in the cells starting at addr, which is their sum divided by n.
+            Leaves the mean of the u floating-point numbers in the cells starting at addr, which is their sum divided by u.
 
                 VECTOR VALUE TIMES
                 2.5E TIMES FPUSH  3.5E TIMES FPUSH  4.5E TIMES FPUSH
                 TIMES CELL+ TIMES @ FMEAN F.  \ 3.5
 
             It adds them up as FSUM does, so it's the same as Python's statistics.fmean.
-            It throws exception -24 if n is 0, since nothing has no mean.
+            It throws exception -24 if u is 0, since nothing has no mean.
 
             FMEAN isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -59,9 +59,9 @@ public static partial class Words {
             }),
 
         ["FMEDIAN", """
-            ( addr n -- ) ( F: -- r )
+            ( addr u -- ) ( F: -- r )
 
-            Leaves the median of the n floating-point numbers in the cells starting at addr: the middle one once they're sorted, or halfway between the middle two when n is even.
+            Leaves the median of the u floating-point numbers in the cells starting at addr: the middle one once they're sorted, or halfway between the middle two when u is even.
 
                 VECTOR VALUE TIMES
                 3E TIMES FPUSH  1E TIMES FPUSH  100E TIMES FPUSH  2E TIMES FPUSH
@@ -72,7 +72,7 @@ public static partial class Words {
             It's the same as 50E FPERCENTILE, and as Python's statistics.median.
             It sorts a copy of the numbers, so they stay in their order, and it leaves NaN if any of them is NaN.
 
-            It throws exception -24 if n is 0.
+            It throws exception -24 if u is 0.
 
             FMEDIAN isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -90,22 +90,22 @@ public static partial class Words {
             }),
 
         ["FSTDDEV", """
-            ( addr n -- ) ( F: -- r )
+            ( addr u -- ) ( F: -- r )
 
-            Leaves the standard deviation of the n floating-point numbers in the cells starting at addr, which says how far they usually are from their mean.
+            Leaves the standard deviation of the u floating-point numbers in the cells starting at addr, which says how far they usually are from their mean.
 
                 VECTOR VALUE SCORES
                 : SCORE ( F: r -- )  SCORES FPUSH ;
                 2E SCORE 4E SCORE 4E SCORE 4E SCORE 5E SCORE 5E SCORE 7E SCORE 9E SCORE
                 SCORES CELL+ SCORES @ FSTDDEV F.  \ 2.1380899352994
 
-            It's the sample standard deviation, which divides by n - 1, as STDEV does in spreadsheets and statistics.stdev in Python.
+            It's the sample standard deviation, which divides by u - 1, as STDEV does in spreadsheets and statistics.stdev in Python.
             That suits numbers that are a sample of something larger, such as the times of a few runs of a program.
-            For the population standard deviation, which divides by n, multiply by the square root of (n - 1) / n:
+            For the population standard deviation, which divides by u, multiply by the square root of (u - 1) / u:
 
                 SCORES CELL+ SCORES @ FSTDDEV  7E 8E F/ FSQRT F*  F.  \ 2.
 
-            It throws exception -24 if n is less than 2.
+            It throws exception -24 if u is less than 2.
 
             FSTDDEV isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -154,9 +154,9 @@ public static partial class Words {
             }),
 
         ["FPERCENTILE", """
-            ( addr n -- ) ( F: r1 -- r2 )
+            ( addr u -- ) ( F: r1 -- r2 )
 
-            Leaves the r1th percentile of the n floating-point numbers in the cells starting at addr: the number that r1 percent of them are below, for r1 from 0 to 100.
+            Leaves the r1th percentile of the u floating-point numbers in the cells starting at addr: the number that r1 percent of them are below, for r1 from 0 to 100.
 
                 VECTOR VALUE TIMES
                 : TIME ( F: r -- )  TIMES FPUSH ;
@@ -168,7 +168,7 @@ public static partial class Words {
             That example falls 60% of the way from 120 to 300.
             It sorts a copy of the numbers, so they stay in their order, and it leaves NaN if any of them is NaN.
 
-            It throws exception -24 if n is 0, or if r1 is below 0, above 100, or NaN.
+            It throws exception -24 if u is 0, or if r1 is below 0, above 100, or NaN.
 
             FPERCENTILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -202,9 +202,9 @@ public static partial class Words {
             }),
 
         ["FSORT", """
-            ( addr n -- )
+            ( addr u -- )
 
-            Sorts the n floating-point numbers in the cells starting at addr, from the smallest to the largest.
+            Sorts the u floating-point numbers in the cells starting at addr, from the smallest to the largest.
 
                 VECTOR VALUE PRICES
                 : PRICE ( F: r -- )  PRICES FPUSH ;

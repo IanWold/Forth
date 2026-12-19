@@ -133,7 +133,7 @@ public static partial class Words {
             }),
 
         ["LOAD", """
-            ( u -- )
+            ( i*x u -- j*x )
 
             Runs the code in block u.
 
@@ -149,7 +149,7 @@ public static partial class Words {
             Take(Load),
 
         ["THRU", """
-            ( u1 u2 -- )
+            ( i*x u1 u2 -- j*x )
 
             Runs the code in each block from u1 to u2, including both.
 

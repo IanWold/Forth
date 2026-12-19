@@ -172,10 +172,10 @@ public static partial class Words {
             }),
 
         ["SEARCH-WORDLIST", """
-            ( addr u wid -- xt n | 0 )
+            ( addr u wid -- 0 | xt 1 | xt -1 )
 
             Looks for the word whose name is in the string, in one word list.
-            If it's there, it leaves the word's execution token, and n is 1 if the word is immediate or -1 if it isn't.
+            If it's there, it leaves the word's execution token, and 1 if the word is immediate or -1 if it isn't.
             If it isn't there, it only leaves 0.
 
                 5 S" DUP" FORTH-WORDLIST SEARCH-WORDLIST DROP EXECUTE .S  \ <2> 5 5
@@ -393,7 +393,7 @@ public static partial class Words {
             }),
 
         ["PACKAGE", """
-            ( "name" -- tag )
+            ( "name" -- wid )
 
             Starts a package, which is a word list for the words that only the words defined alongside them need, so their names can't clash with anyone else's.
             New words go in the package's word list until PUBLIC, which sends them to the word list they went in before PACKAGE.
@@ -407,7 +407,7 @@ public static partial class Words {
                 .SQUARE  \ A square has 4 sides
                 [DEFINED] SIDES .  \ 0
 
-            PACKAGE leaves a tag that PRIVATE, PUBLIC and END-PACKAGE use, so leave it on the stack until END-PACKAGE.
+            PACKAGE leaves the package's word list, wid, which PRIVATE, PUBLIC and END-PACKAGE use, so leave it on the stack until END-PACKAGE.
             Using PACKAGE with a package's name again opens the package again, so more words can use its private words.
             The name on its own replaces the first word list in the search order with the package's, as a name made by VOCABULARY does, so ALSO SHAPES finds SIDES again.
 
@@ -431,7 +431,7 @@ public static partial class Words {
             }),
 
         ["PRIVATE", """
-            ( tag -- tag )
+            ( wid -- wid )
 
             Makes new words go in a package's own word list again after PUBLIC, so that only the words in the package can find them.
 
@@ -446,7 +446,7 @@ public static partial class Words {
                 CLICK CLICK CLICKS @ .  \ 2
 
             New words go there after PACKAGE anyway, so PRIVATE is only needed after PUBLIC.
-            It throws exception -24 if the tag isn't one that PACKAGE left.
+            It throws exception -24 if wid isn't one that PACKAGE left.
 
             PRIVATE isn't part of the Forth 2012 standard, so other Forths may not have it. It comes from SwiftForth.
 
@@ -456,7 +456,7 @@ public static partial class Words {
             Packaging(keep: true, (state, list) => state.Current = list),
 
         ["PUBLIC", """
-            ( tag -- tag )
+            ( wid -- wid )
 
             Makes new words in a package go in the word list they went in before PACKAGE, so they can still be found after END-PACKAGE.
 
@@ -467,7 +467,7 @@ public static partial class Words {
                 END-PACKAGE
                 GREET  \ Hello, Ada
 
-            It throws exception -24 if the tag isn't one that PACKAGE left.
+            It throws exception -24 if wid isn't one that PACKAGE left.
 
             PUBLIC isn't part of the Forth 2012 standard, so other Forths may not have it. It comes from SwiftForth.
 
@@ -477,7 +477,7 @@ public static partial class Words {
             Packaging(keep: true, (state, list) => state.Current = Parent(state, list)),
 
         ["END-PACKAGE", """
-            ( tag -- )
+            ( wid -- )
 
             Ends a package: it takes the package's word list out of the search order, and makes new words go in the word list they went in before PACKAGE.
 
@@ -489,7 +489,7 @@ public static partial class Words {
                 \ Search order: FORTH
                 \ Compilation: FORTH
 
-            It throws exception -24 if the tag isn't one that PACKAGE left.
+            It throws exception -24 if wid isn't one that PACKAGE left.
 
             END-PACKAGE isn't part of the Forth 2012 standard, so other Forths may not have it. It comes from SwiftForth.
 

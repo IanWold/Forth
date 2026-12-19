@@ -143,6 +143,47 @@ A declaration is different.
 The first line of a built-in word's help, a selector's comment, and the types in a C function's declaration are contracts.
 They're written in a defined notation, and the interpreter acts on them and checks them.
 
+A contract lists the items a word takes, then `--`, then the items it leaves, with the top of the stack last on each side.
+Each item is a kind, or a kind followed by a digit, such as `u1` or `xt2`, when a word takes or leaves more than one of a kind.
+Any other name is a plain cell.
+Your own comments can use any names, but a built-in word's help uses only kinds, so the same thing always has the same name.
+
+Most kinds are the standard's.
+A cell that could be anything is `x`, and two cells that could be anything are `xd`.
+A signed number is `n`, a number that's never negative is `+n`, and an unsigned number, such as a count or a length, is `u`.
+A double-cell number takes two cells, and it's `d` if it's signed or `ud` if it isn't.
+A flag, which is true or false, is `flag`, and a flag that's always true or always false is `true` or `false`.
+An `ior` is 0 if something worked, or an exception number if it didn't.
+An execution token is `xt`, a name token is `nt`, and a word list is `wid`.
+A file id, which reads or writes a stream of bytes, is `fileid`, and how to open a file, from R/O, W/O or R/W, is `fam`.
+A connection over the network, a pipe and a serial port are all file ids, since they're streams of bytes.
+
+Memory and text have kinds from the standard too.
+An address is `addr`, an aligned address is `a-addr`, and a string is `addr u`.
+A character is `char`, and a Unicode character, which can take more than one byte in memory, is `xchar`.
+Gforth adds `$addr`, the address of a string variable, and the C interface adds `a`, a native address outside Forth's memory.
+A task is the `a-addr` that TASK makes, as in the proposal that the task words follow.
+
+The rest are Ian's Forth's own, and most of them are handles for things the interpreter keeps.
+A folder that OPEN-DIR opened is a `dirid`, a file system is an `fs`, and a server from CREATE-SERVER is a `server`.
+A `vector`, a `table`, a `channel` and a `scanner` are what VECTOR, TABLE, CHANNEL and SCANNER make.
+JSON read by S>JSON is `json`, and XML read by S>XML is `xml`.
+An `interface` is an interface, and a `value` is a value of an implementation of one.
+A C library from OPEN-LIB is a `lib`, and a color for the terminal is a `color`.
+
+Items on other stacks go in a group of their own after the data stack's.
+A floating-point number is `r`, in a group after `F:`, as in `( addr -- ) ( F: -- r )`.
+A big integer is `b`, in a group after `B:`, and items on the return stack go in a group after `R:`.
+An item in quotes, such as `"name"`, isn't on any stack: it's text that the word reads after it.
+
+A borrowed word whose results depend on whether it succeeded writes them as the standard does, as alternatives separated by `|` that the item on top tells apart, as in DIGIT?'s `( char -- u true | false )` and ?DUP's `( x -- 0 | x x )`.
+When the difference is on another stack, the alternatives line up, as in >FLOAT's `( addr u -- true | false ) ( F: -- r | )`.
+An IF, WHILE or UNTIL just after one of these words tests the item on top, and the checker follows each alternative from there.
+Ian's Forth's own words always leave the same number of items, as the shape of a word above says.
+
+An effect that can't be known from the word alone is written with `i*x` and `j*x`, which stand for any number of items, as in EXECUTE's `( i*x xt -- j*x )`, and the checker doesn't check a definition that uses one.
+Neither does it check one that uses a word whose items are counted by a number on the stack, written as a sequence such as GET-ORDER's `( -- widn ... wid1 n )`.
+
 ## State has an owner
 
 State that two tasks could need different values of at the same time belongs to the task, and the rest belongs to the interpreter.
@@ -231,7 +272,7 @@ Before a word or a facility goes in, it should answer these questions:
 ## Where Ian's Forth doesn't follow these yet
 
 These principles are how Ian's Forth will work by version 1.0, and the work towards it shortens this list:
-- Stack comments in help use different names for the same thing, such as `n` and `fileid` for a file id, and a few results whose depth depends on success are written two ways.
+- A selector finds its value by the names in its comment rather than by their kinds, and nothing checks as a program runs that a method leaves what its selector says.
 - Some words that open or close things throw where they should leave an ior, as OPEN-SOCKET and CLOSE-SOCKET do, and a few names don't follow the rules above.
 - The JSON and XML getters take the thing they work on deepest rather than on top.
 - Some words leave memory to free and others leave a short-lived string, with no rule for which, and short-lived strings are shared between tasks.

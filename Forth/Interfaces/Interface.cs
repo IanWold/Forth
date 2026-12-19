@@ -1,10 +1,10 @@
 namespace Forth;
 
 public record Interface : Word {
-    public static readonly Interface Reader = Declare(1, "READER", "READ-FILE ( addr u1 n -- u2 ior )");
-    public static readonly Interface Writer = Declare(2, "WRITER", "WRITE-FILE ( addr u n -- ior )", "FLUSH-FILE ( n -- ior )");
-    public static readonly Interface Closer = Declare(3, "CLOSER", "CLOSE-FILE ( n -- ior )");
-    public static readonly Interface Seeker = Declare(4, "SEEKER", "FILE-POSITION ( n -- ud ior )", "REPOSITION-FILE ( ud n -- ior )", "FILE-SIZE ( n -- ud ior )", "RESIZE-FILE ( ud n -- ior )");
+    public static readonly Interface Reader = Declare(1, "READER", "READ-FILE ( addr u1 fileid -- u2 ior )");
+    public static readonly Interface Writer = Declare(2, "WRITER", "WRITE-FILE ( addr u fileid -- ior )", "FLUSH-FILE ( fileid -- ior )");
+    public static readonly Interface Closer = Declare(3, "CLOSER", "CLOSE-FILE ( fileid -- ior )");
+    public static readonly Interface Seeker = Declare(4, "SEEKER", "FILE-POSITION ( fileid -- ud ior )", "REPOSITION-FILE ( ud fileid -- ior )", "FILE-SIZE ( fileid -- ud ior )", "RESIZE-FILE ( ud fileid -- ior )");
     public static readonly Interface FileSystem = Declare(5, "FILE-SYSTEM", "FS-OPEN ( addr u fam fs -- fileid ior )", "FS-DIR ( addr u fs xt -- ior )", "FS-STATUS ( addr u fs -- flag ior )");
     public static readonly Interface[] BuiltIns = [Reader, Writer, Closer, Seeker, FileSystem];
 
