@@ -159,6 +159,7 @@ Cancelling a task is an exception, so its cleanup runs.
 ## Packages load the same everywhere
 
 The same Ian's Forth, project file, lock file and package contents give the same definitions, whatever the program did before it loaded them.
+A package compiles against the built-in words and the packages it requires, not against what the program has defined, and its words go in a word list of its own, so a clash between two packages is a warning rather than a quiet change of meaning.
 
 A package is code you trust, as a library is in any language.
 Loading one isn't a sandbox.
@@ -236,5 +237,5 @@ These principles are how Ian's Forth will work by version 1.0, and the work towa
 - The JSON and XML getters take the thing they work on deepest rather than on top.
 - Some words leave memory to free and others leave a short-lived string, with no rule for which, and short-lived strings are shared between tasks.
 - Nothing waits for a task to end, stops one from outside, or passes on its failure.
-- A program's definitions can change how a package compiles, and packages' words can shadow each other.
+- REQUIRE can find a package outside the project, or a file of the same name in its place, and nothing checks a package's files against project.lock.
 - Every word is written in C#, and every word set is in the binary whatever its layer.

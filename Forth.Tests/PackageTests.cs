@@ -276,6 +276,115 @@ public class PackageTests {
             new Interpreter(new Output(TextWriter.Null), new Input(TextReader.Null), version: version).Include(path);
     }
 
+    [Fact(Timeout = 60_000)]
+    public async Task PackagesClashVisibly() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagesClashVisibly)));
+
+        await Write(workspace, [
+            ("app/project.fth", "\\ Two packages that both define DISTANCE\n"),
+            ("app/packages/metric/metric.fth", "PACKAGE UNITS\n: METRES ( -- n )  1000 ;\n: METRIC-ONLY ( -- ) ;\nPUBLIC\n: DISTANCE ( n -- m )  METRES * ;\nEND-PACKAGE\n"),
+            ("app/packages/imperial/imperial.fth", "PACKAGE UNITS\n: METRES ( -- n )  1609 ;\nPUBLIC\n: DISTANCE ( n -- m )  METRES * ;\n: SAW-METRIC? ( -- flag )  [DEFINED] METRIC-ONLY LITERAL ;\nEND-PACKAGE\n"),
+            ("app/packages/quiet/quiet.fth", ": EMIT ( char -- )  DROP ;\n: HUSH ( -- )  [CHAR] ! EMIT ;\n"),
+            ("app/main.fth", "REQUIRE metric\n2 DISTANCE . CR\nREQUIRE imperial\n2 DISTANCE . SAW-METRIC? . CR\nREQUIRE quiet\nHUSH CHAR ! EMIT CR\n: DISTANCE ( n -- m ) ;\n2 DISTANCE . CR\nORDER\n"),
+        ], cancellation);
+
+        Assert.Equal(
+            (
+                0,
+                "2000 \n3218 0 \n!\n2 \nSearch order: FORTH quiet imperial metric\nCompilation: FORTH\n",
+                "main.fth:3: Warning: UNITS in imperial hides UNITS in metric.\nmain.fth:3: Warning: DISTANCE in imperial hides DISTANCE in metric.\nmain.fth:5: Warning: EMIT in quiet is hidden by EMIT in FORTH.\n"
+            ),
+            await Run(workspace, "app", "main.fth")
+        );
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task PackagesLeaveTheStackEmpty() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagesLeaveTheStackEmpty)));
+
+        await Write(workspace, [
+            ("app/project.fth", "\\ A package that forgot its END-PACKAGE\n"),
+            ("app/packages/unfinished/unfinished.fth", "PACKAGE UNFINISHED-HELPERS\n: HELPER ( -- ) ;\n"),
+            ("app/packages/careful/careful.fth", "DEPTH CONSTANT CAREFUL-DEPTH\n"),
+            ("app/main.fth", "1 2 3 REQUIRE careful CAREFUL-DEPTH . .S CR\nREQUIRE unfinished\n"),
+        ], cancellation);
+
+        Assert.Equal(
+            (1, "0 <3> 1 2 3 \n", "main.fth:2: REQUIRE: unfinished left 1 item on the stack, but a package has to leave it empty. Check that each PACKAGE has its END-PACKAGE.\n"),
+            await Run(workspace, "app", "main.fth")
+        );
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task PackagesReadTheirOwnFiles() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagesReadTheirOwnFiles)));
+        var elsewhere = Directory.CreateDirectory(Path.Combine(workspace, "elsewhere")).FullName;
+
+        await Write(workspace, [
+            ("app/project.fth", "MAIN main.fth\nOUTPUT weather\n"),
+            ("app/main.fth", "REQUIRE forecast\nTODAY SLURP-FILE TYPE\n"),
+            ("app/forecast.txt", "INCORRECT RESULT: the program's file\n"),
+            ("app/packages/forecast/forecast.fth", ": TODAY ( -- addr u )  S\" forecast.txt\" PACKAGE-PATH ;\n"),
+            ("app/packages/forecast/forecast.txt", "Sunny\n"),
+            ("app/packages/forecast/project.fth", "EMBED forecast.txt\n"),
+            ("broken/project.fth", "MAIN main.fth\n"),
+            ("broken/main.fth", "REQUIRE forecast\n"),
+            ("broken/packages/forecast/forecast.fth", "\n"),
+            ("broken/packages/forecast/project.fth", "EMBED missing.txt\n"),
+        ], cancellation);
+
+        Assert.Equal((0, "Sunny\n", ""), await Run(workspace, "", "app/main.fth"));
+        Assert.Equal((1, "", "PACKAGE-PATH: Only valid in a package's files, while REQUIRE loads them. A program finds its own files with PROGRAM-PATH.\n"), await Run(workspace, "app", "-e", "S\" forecast.txt\" PACKAGE-PATH", "main.fth"));
+        Assert.Equal((0, "", ""), await Run(workspace, "app", "--build"));
+        Assert.Equal((1, "", "No files match missing.txt in the package forecast.\n"), await Run(workspace, "broken", "--build"));
+
+        Directory.Delete(Path.Combine(workspace, "app/packages"), recursive: true);
+
+        foreach (var name in (string[])["ians-forth.dll", "ians-forth.runtimeconfig.json", "ians-forth.deps.json"]) {
+            File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(elsewhere, name));
+        }
+
+        File.Move(Path.Combine(workspace, "app/weather"), Path.Combine(elsewhere, "weather"));
+
+        Assert.Equal((0, "Sunny\n", ""), await Run(workspace, "elsewhere", [], program: Path.Combine(elsewhere, "weather")));
+    }
+
+    [Fact(Timeout = 120_000)]
+    public async Task MinorVersionsBreakBeforeOne() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(MinorVersionsBreakBeforeOne)));
+
+        await Publish(workspace, "units", "v0.1.0", """: UNITS ( -- )  ." units 0.1.0" CR ;""", cancellation);
+        await Publish(workspace, "units", "v0.1.1", """: UNITS ( -- )  ." units 0.1.1" CR ;""", cancellation);
+        await Publish(workspace, "units", "v0.2.0", """: UNITS ( -- )  ." units 0.2.0" CR ;""", cancellation);
+        await Publish(workspace, "gauge", "v1.0.0", "REQUIRE units\n: GAUGE ( -- )  UNITS ;", cancellation, "DEPENDS units ../units v0.1.0\n");
+        await Write(workspace, [
+            ("patches/project.fth", "DEPENDS gauge ../repos/gauge v1.0.0\nDEPENDS units ../repos/units v0.1.1\n"),
+            ("patches/main.fth", "REQUIRE gauge\nGAUGE\n"),
+            ("minors/project.fth", "DEPENDS gauge ../repos/gauge v1.0.0\nDEPENDS units ../repos/units v0.2.0\n"),
+        ], cancellation);
+
+        Assert.Equal((0, "Got gauge v1.0.0\nGot units v0.1.1\n", ""), await Run(workspace, "patches", "--get"));
+        Assert.Equal((0, "units 0.1.1\n", ""), await Run(workspace, "patches", "main.fth"));
+        Assert.Equal((1, "", "project.fth needs units v0.2.0, but gauge v1.0.0 needs units v0.1.0, which has a different minor version, and before 1.0 that can break programs as a new major version can.\n"), await Run(workspace, "minors", "--get"));
+        Assert.False(Directory.Exists(Path.Combine(workspace, "minors/packages")));
+    }
+
     private static async Task Write(string workspace, (string Name, string Text)[] files, CancellationToken cancellation) {
         foreach (var (name, text) in files) {
             var path = Path.Combine(workspace, name);

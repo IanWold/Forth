@@ -532,13 +532,68 @@ public static partial class Words {
 
             PROGRAM-PATH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: EMBED, PATH-JOIN, SLURP-FILE, GLOB
+            See also: EMBED, PATH-JOIN, SLURP-FILE, GLOB, PACKAGE-PATH
             """
         ] =
             Text((state, path) => path.Contains('\0')
                 ? Errors.Argument("Requires a path without a null character.")
                 : PushText(state, Path.GetFullPath(path, state.Bundle?.Executable ?? Path.GetDirectoryName(state.Main) ?? Environment.CurrentDirectory))
             ),
+
+        ["PACKAGE-PATH", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Turns a path relative to a package's folder into a full path that the file words read, so a package finds its own data files wherever the program that uses it is.
+
+                S" packages/motd" MAKE-DIR THROW
+                S" Hello" S" packages/motd/motd.txt" SPIT-FILE
+                S\" : MOTD ( -- addr u )  S\q motd.txt\q PACKAGE-PATH ;" S" packages/motd/motd.fth" SPIT-FILE
+                REQUIRE motd  MOTD SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ Hello
+
+            It's for a package's own files, as PROGRAM-PATH is for a program's.
+            Used while REQUIRE loads a package, it leads to that package's folder.
+            In a definition, it leads to the folder of the package that the definition is in, whenever the definition runs, so the program can call it later.
+
+            In a program made by ians-forth --build, it leads inside the program, to the files that EMBED in the package's own project.fth put there, and the words that read files read them from there.
+            A path that's already full, such as /etc/hosts, stays as it is.
+
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+            It throws exception -21 outside a package's files, where PROGRAM-PATH is the one to use.
+
+            PACKAGE-PATH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: PROGRAM-PATH, REQUIRE, EMBED, SLURP-FILE
+            """
+        ] =
+            Immediate(state => {
+                if (state.PackageFolder is not { } folder) {
+                    return new Error(Errors.Unsupported, "Only valid in a package's files, while REQUIRE loads them. A program finds its own files with PROGRAM-PATH.");
+                }
+
+                if (!state.IsCompiling) {
+                    return Joined(state, folder);
+                }
+
+                state.Compile(running => Joined(running, folder), new Effect(2, 2));
+
+                return Result.Ok;
+
+                static Result Joined(State state, string folder) {
+                    if (state.Stack.Count < 2) {
+                        return Errors.Underflow(2);
+                    }
+
+                    if (!TryPopRegion(state, out var address, out var length)) {
+                        return Errors.Range();
+                    }
+
+                    var path = ReadText(state, address, length).ToString();
+
+                    return path.Contains('\0')
+                        ? Errors.Argument("Requires a path without a null character.")
+                        : PushText(state, Path.GetFullPath(path, folder));
+                }
+            }),
 
         ["TEMP-FILE", """
             ( -- addr u )

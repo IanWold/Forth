@@ -1,0 +1,2 @@
+5 CONSTANT STURDY-FIVE
+: STURDY-DOUBLE ( n -- 2n )  DUP + ;

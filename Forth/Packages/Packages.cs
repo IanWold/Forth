@@ -109,25 +109,91 @@ public static partial class Packages {
         return Result.Ok;
     }
 
-    public static Result Load(State state, Func<Result> include) {
+    public static Result Load(State state, Location found, Func<Result> include) {
+        var root = found.Package!;
+        var name = Path.GetFileName(root);
+        var list = List(state, root, create: true)!;
         var order = state.Order.ToArray();
         var current = state.Current;
         var radix = state.Memory[State.Base];
+        var stack = state.Stack;
+        var (declaring, implementing) = (state.Declaring, state.Implementing);
+        var folder = state.PackageFolder;
+        var builtIns = state.WordLists.Take(state.BuiltInLists).ToArray();
+        var seals = builtIns.Select(builtIn => builtIn.Seal(builtIn.History.Count)).ToArray();
 
-        state.SetOrder([state.Forth]);
+        state.SetOrder([list, state.Forth]);
 
-        state.Current = state.Forth;
+        state.Current = list;
         state.Memory[State.Base] = 10;
+        state.Stack = new();
+        state.Declaring = null;
+        state.Implementing = null;
+        state.PackageFolder = found.Bundled ? Path.Combine(state.Bundle!.Executable, root) : root;
+
+        Result result;
 
         try {
-            return include();
+            result = include();
+
+            if (result is Ok && state.Stack.Count is > 0 and var left) {
+                result = new Error(Errors.ControlMismatch, $"{name} left {left} {(left == 1 ? "item" : "items")} on the stack, but a package has to leave it empty. Check that each PACKAGE has its END-PACKAGE.");
+            }
         }
         finally {
+            for (var i = 0; i < builtIns.Length; i++) {
+                builtIns[i].Seal(seals[i]);
+            }
+
             state.SetOrder(order.Where(state.WordLists.Contains));
 
             state.Current = state.WordLists.Contains(current) ? current : state.Forth;
             state.Memory[State.Base] = radix;
+            state.Stack = stack;
+            state.Declaring = declaring;
+            state.Implementing = implementing;
+            state.PackageFolder = folder;
         }
+
+        return result is Ok ? Use(state, found) : result;
+    }
+
+    public static Result Use(State state, Location found) {
+        if (List(state, found.Package!, create: false) is not { } list || state.Order.Contains(list)) {
+            return Result.Ok;
+        }
+
+        List<WordList> order = [.. state.Order];
+        var at = order.IndexOf(state.Forth) is >= 0 and var forth ? forth + 1 : order.Count;
+
+        order.Insert(at, list);
+        state.SetOrder(order);
+
+        foreach (var word in state.Contents(list).Reverse()) {
+            if (order.Take(at).FirstOrDefault(other => other.TryGet(word.Name, out _)) is { } above) {
+                state.Warn($"{word.Name} in {list.Name} is hidden by {word.Name} in {above.Name}.");
+            }
+            else if (order.Skip(at + 1).FirstOrDefault(other => other.TryGet(word.Name, out _)) is { } below) {
+                state.Warn($"{word.Name} in {list.Name} hides {word.Name} in {below.Name}.");
+            }
+        }
+
+        return Result.Ok;
+    }
+
+    private static WordList? List(State state, string root, bool create) {
+        if (state.PackageLists.TryGetValue(root, out var list) && state.WordLists.Contains(list)) {
+            return list;
+        }
+
+        if (!create) {
+            return null;
+        }
+
+        list = state.CreateWordList(Path.GetFileName(root));
+        state.PackageLists[root] = list;
+
+        return list;
     }
 
     public static (Project? Project, string? Error) Read(string folder) {
@@ -213,6 +279,10 @@ public static partial class Packages {
                 if (chosen.TryGetValue(name, out var previous)) {
                     if (previous.Release.Major != release.Major) {
                         return $"{previous.By} needs {name} {previous.Tag}, but {by} needs {name} {dependency.Tag}, which has a different major version.";
+                    }
+
+                    if (release.Major == 0 && previous.Release.Minor != release.Minor) {
+                        return $"{previous.By} needs {name} {previous.Tag}, but {by} needs {name} {dependency.Tag}, which has a different minor version, and before 1.0 that can break programs as a new major version can.";
                     }
 
                     if (release.CompareTo(previous.Release) <= 0) {

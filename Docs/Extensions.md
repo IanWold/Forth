@@ -36,7 +36,7 @@ The command line has more to offer too. `-e` runs code without a file, `-n` runs
 
 ## Packages
 
-`REQUIRE sqlite` loads a package, which is a folder of Forth that someone else wrote, by its name. It finds the package in a `packages` folder beside the program, or in your own packages folder, and loads it with only `FORTH` in the search order, so the program's own word lists can't change what the package's code means.
+`REQUIRE sqlite` loads a package, which is a folder of Forth that someone else wrote, by its name. It finds the package in a `packages` folder beside the program, or in your own packages folder, and loads it against the built-in words, so nothing the program has defined can change what the package's code means. The package's words go in a word list named for it, which `REQUIRE` adds to the search order, and `PACKAGE-PATH` finds the package's own files.
 
 A program's project file, `project.fth`, names the packages it uses with `DEPENDS`, and `ians-forth --get` fetches them from their git repositories, picks one version of each, and records what it got in `project.lock`. `MAIN` and `OUTPUT` tell `--build` which program to make, `EMBED` names data files to put inside it, and `IANS-FORTH` names the oldest Ian's Forth that a program or package works with. A program finds its data files with `PROGRAM-PATH`, which leads to the ones beside its main file before it's built and to the ones inside it afterwards, so it runs the same either way.
 

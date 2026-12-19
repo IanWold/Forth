@@ -192,26 +192,26 @@ public class Bundle(string executable, string main, SafeFileHandle handle, Dicti
         }
 
         foreach (var pattern in patterns) {
-            if (Path.IsPathRooted(pattern) || Forth.Glob.Split(pattern).Contains("..")) {
-                return $"Unable to embed {pattern}, because embedded files have to be in {name}'s folder or a folder inside it.";
+            if (Embed(folder, "", name, "", pattern) is string problem) {
+                return problem;
             }
+        }
 
-            var before = embedded;
+        if (packages is not null && Directory.Exists(packages)) {
+            foreach (var package in Directory.EnumerateDirectories(packages).Order(StringComparer.Ordinal)) {
+                var (project, unreadable) = Packages.Read(package);
 
-            foreach (var match in Forth.Glob.Find(pattern, folder, () => false)) {
-                var path = Path.Combine(folder, match);
-
-                if (Directory.Exists(path)) {
-                    Collect(path, $"{match}/", code: false);
+                if (project is null) {
+                    return unreadable;
                 }
-                else if (!path.Equals(output, Comparison)) {
-                    files[match] = path;
-                    embedded++;
-                }
-            }
 
-            if (embedded == before) {
-                return $"No files match {pattern}.";
+                var title = Path.GetFileName(package);
+
+                foreach (var pattern in project.Embeds) {
+                    if (Embed(package, $"{Packages.Folder}/{title}/", title, $" in the package {title}", pattern) is string problem) {
+                        return problem;
+                    }
+                }
             }
         }
 
@@ -268,6 +268,28 @@ public class Bundle(string executable, string main, SafeFileHandle handle, Dicti
         }
 
         return null;
+
+        string? Embed(string root, string prefix, string owner, string where, string pattern) {
+            if (Path.IsPathRooted(pattern) || Forth.Glob.Split(pattern).Contains("..")) {
+                return $"Unable to embed {pattern}{where}, because embedded files have to be in {owner}'s folder or a folder inside it.";
+            }
+
+            var before = embedded;
+
+            foreach (var match in Forth.Glob.Find(pattern, root, () => false)) {
+                var path = Path.Combine(root, match);
+
+                if (Directory.Exists(path)) {
+                    Collect(path, $"{prefix}{match}/", code: false);
+                }
+                else if (!path.Equals(output, Comparison)) {
+                    files[$"{prefix}{match}"] = path;
+                    embedded++;
+                }
+            }
+
+            return embedded == before ? $"No files match {pattern}{where}." : null;
+        }
 
         void Collect(string folder, string prefix, bool code) {
             foreach (var entry in new DirectoryInfo(folder).EnumerateFileSystemInfos()) {

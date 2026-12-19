@@ -5,8 +5,6 @@ This tutorial writes a package, which is a folder of Forth that other programs l
 A package is a folder with the package's name, holding a file with the same name. Make a folder called `roman`, and save this in it as `roman.fth`:
 
 ```forth roman/roman.fth
-VOCABULARY ROMAN  ALSO ROMAN DEFINITIONS
-
 PACKAGE ROMAN-HELPERS
 
 CREATE AMOUNTS  1000 , 900 , 500 , 400 , 100 , 90 , 50 , 40 , 10 , 9 , 5 , 4 , 1 ,
@@ -25,21 +23,18 @@ PUBLIC
     DROP ;
 
 END-PACKAGE
-PREVIOUS DEFINITIONS
 ```
 
 `.ROMAN` works through the amounts from the biggest down, printing each one's numeral for as long as the number is at least that big, and taking it off each time.
 
-The package keeps its words out of the way of other people's. The first line makes a word list called `ROMAN` and adds new words to it, so a program has to ask for them with `ALSO ROMAN`, and they can't clash with words of the same name in another package. `PACKAGE` goes a step further: `AMOUNTS`, `AMOUNT` and `NUMERAL` are only there to help `.ROMAN`, so they go in a word list of their own. `PUBLIC` sends the words after it back to `ROMAN`, and `END-PACKAGE` takes the helpers' word list away again, so only `.ROMAN` can still use them. The last line puts the search order back the way it was, for when the file is loaded with `INCLUDE`.
+When a program loads the package with `REQUIRE`, its words go in a word list called `roman`, so they can't clash with words of the same name in another package without a warning. `PACKAGE` keeps some of them out of the way of the program too: `AMOUNTS`, `AMOUNT` and `NUMERAL` are only there to help `.ROMAN`, so they go in a word list of their own. `PUBLIC` sends the words after it back to the package's word list, and `END-PACKAGE` takes the helpers' word list away again, so only `.ROMAN` can still use them.
 
-Try it out by loading the file directly:
+Try it out by loading the file directly with `INCLUDE`, which loads it as an ordinary file, so `.ROMAN` goes in with your own words:
 
 ```forth
 INCLUDE roman/roman.fth
-ALSO ROMAN
 1994 .ROMAN  \ MCMXCIV
 [DEFINED] NUMERAL .  \ 0
-PREVIOUS
 ```
 
 ## The project file
@@ -100,14 +95,13 @@ Now save the program as `years.fth`:
 
 ```forth years/years.fth
 REQUIRE roman
-ALSO ROMAN
 
 : .YEAR ( n -- )  DUP . ." is " .ROMAN CR ;
 
 2026 .YEAR
 ```
 
-`REQUIRE roman` finds the package in the `packages` folder, and `ALSO ROMAN` makes its words available:
+`REQUIRE roman` finds the package in the `packages` folder, loads it, and puts its word list in the search order, so `.ROMAN` is there for `.YEAR` to use:
 
 ```console
 $ ians-forth years.fth
@@ -119,8 +113,6 @@ $ ians-forth years.fth
 Medieval scholars wrote zero as N, for *nulla*, which `.ROMAN` can't do yet. Change `.ROMAN` in `roman/roman.fth` so the whole file reads like this:
 
 ```forth roman/roman.fth
-VOCABULARY ROMAN  ALSO ROMAN DEFINITIONS
-
 PACKAGE ROMAN-HELPERS
 
 CREATE AMOUNTS  1000 , 900 , 500 , 400 , 100 , 90 , 50 , 40 , 10 , 9 , 5 , 4 , 1 ,
@@ -140,7 +132,6 @@ PUBLIC
     DROP ;
 
 END-PACKAGE
-PREVIOUS DEFINITIONS
 ```
 
 It's a new feature, so it's version 1.1.0. Commit it and tag it, and push the tag too if the package is on GitHub:
@@ -157,7 +148,7 @@ Programs keep using the version they asked for until they ask for a new one. `--
 $ cd ../years
 $ ians-forth --get roman ../roman v1.1.0
 Got roman v1.1.0
-$ ians-forth -e "REQUIRE roman  ALSO ROMAN  0 .ROMAN"
+$ ians-forth -e "REQUIRE roman  0 .ROMAN"
 N
 ```
 
@@ -168,8 +159,6 @@ You could also change the tag in `project.fth` and run `ians-forth --get` again.
 A package can also call a C library, which is how word sets that need a lot of code, such as a database's, get into Ian's Forth. The [Calling C guide](CallingC.md) explains the words. This package binds two functions from C's math library, which Ian's Forth has already loaded, so it needs nothing installed. Save it in a folder of its own as `roots/roots.fth`:
 
 ```forth roots/roots.fth
-VOCABULARY ROOTS  ALSO ROOTS DEFINITIONS
-
 PACKAGE ROOTS-C
 
 C-LIBRARY roots
@@ -195,7 +184,6 @@ PUBLIC
 \G See also: SQUARE-ROOT
 
 END-PACKAGE
-PREVIOUS DEFINITIONS
 ```
 
 The words that `C-FUNCTION` defines go in the package's private word list, and the public words check their arguments before they call C. C's `sqrt` gives a value that isn't a number for a negative argument, and `SQUARE-ROOT` throws instead. Nothing checks a declaration against the C library's header, so a wrong one crashes rather than throwing, which is one more reason to keep the raw words private and test every one.
@@ -204,7 +192,6 @@ Each `\G` line after a definition becomes part of its help, which `HELP` shows a
 
 ```forth
 INCLUDE roots/roots.fth
-ALSO ROOTS
 HELP SQUARE-ROOT
 \ SQUARE-ROOT ( F: r1 -- r2 )
 \ Leaves the square root of r1.
@@ -213,7 +200,6 @@ HELP SQUARE-ROOT
 \ See also: CUBE-ROOT
 -8e CUBE-ROOT F.  \ -2.
 [DEFINED] RAW-SQRT .  \ 0
-PREVIOUS
 ```
 
 The guide also covers what a package does when the library isn't on every platform: it carries a copy for the ones that lack it, in a folder named for each platform, and `--build` puts it in the programs that use the package.
