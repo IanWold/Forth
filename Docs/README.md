@@ -1,13 +1,13 @@
 <section class="container" style="text-align: center; padding-block: 10rem">
     <h1><img src="./logo.svg" width="42" style="margin-bottom: -5px;"> Ian's Forth</h1>
     <p>
-        A fully <strong>standards-compliant</strong> and <strong>self-documenting</strong> Forth interpreter
+        A modern, general-purpose Forth for everyday programming
         <br/>
         <small>v0.9.0</small>
     </p>
 </section>
 
-Ian's Forth is an interpreter for the Forth Programming Language, compliant with the [2012 Forth Standard](https://forth-standard.org/standard/index) and verified directly against the [standard's test suite](https://github.com/Forth-Standard/forth-standard-test-suite). It has full support for local variables, exceptions, files, blocks, Unicode text, 64-bit integers, and uses a separate stack for floating-point numbers.
+Ian's Forth combines standard Forth with practical facilities for concurrency, modularity, scripting, and application development. Underneath, it's compliant with the [2012 Forth Standard](https://forth-standard.org/standard/index) and verified directly against the [standard's test suite](https://github.com/Forth-Standard/forth-standard-test-suite), and every word explains itself, with help whose examples are tested. [Design Principles](Design.md) says what it's for and how its words are designed.
 
 ```forth
 : SQUARE ( n -- n*n )  DUP * ;

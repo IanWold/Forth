@@ -4,7 +4,7 @@
 
 <a href="https://github.com/IanWold/Forth/releases"><img src="https://img.shields.io/github/v/release/ianwold/forth?include_prereleases&style=for-the-badge" /></a>
 
-A fully **standards-compliant** and **self-documenting** [Forth](https://en.wikipedia.org/wiki/Forth_(programming_language)) interpreter
+A modern, general-purpose [Forth](https://en.wikipedia.org/wiki/Forth_(programming_language)) for everyday programming
 
 [Guides](Docs/Guides.md) • [Reference](https://ian.wold.guru/Forth/reference.html) • [Download](https://github.com/IanWold/Forth/releases)
 
@@ -12,7 +12,7 @@ A fully **standards-compliant** and **self-documenting** [Forth](https://en.wiki
 
 ---
 
-An interpreter for the Forth Programming Language, compliant with the [2012 Forth Standard](https://forth-standard.org/standard/index) and verified directly against the [standard's test suite](https://github.com/Forth-Standard/forth-standard-test-suite). It has full support for local variables, exceptions, files, blocks, Unicode text, 64-bit integers, and uses a separate stack for floating-point numbers.
+Ian's Forth combines standard Forth with practical facilities for concurrency, modularity, scripting, and application development. Underneath, it's compliant with the [2012 Forth Standard](https://forth-standard.org/standard/index) and verified directly against the [standard's test suite](https://github.com/Forth-Standard/forth-standard-test-suite), and every word explains itself, with help whose examples are tested. [Design Principles](Docs/Design.md) says what it's for and how its words are designed.
 
 ```forth
 : SQUARE ( n -- n*n )  DUP * ;

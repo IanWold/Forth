@@ -52,6 +52,10 @@ Declaring the functions of a C library and calling them, strings, structs and ot
 
 ## The Standard
 
+### [Design Principles](Design.md)
+
+What Ian's Forth is for and what it isn't, how its words are shaped, named and fail, and what a version number promises.
+
 ### [Standard Conformance](Conformance.md)
 
 What Ian's Forth has from the standard, how that's tested, and the choices the standard leaves to each system.

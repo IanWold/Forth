@@ -1,0 +1,240 @@
+Ian's Forth is a modern, general-purpose Forth for everyday programming.
+This page sets out the principles that decide what goes into it and how its words behave, so that whether and how something is added doesn't depend on the day.
+It's written for two readers: a programmer deciding whether Ian's Forth suits their work, and whoever adds a word to it.
+Most of it describes how Ian's Forth already works, and the last section lists the places where it doesn't yet.
+
+## What it's for
+
+Ian's Forth is for Forth programmers who want modern tools, and for anyone who wants an interactive, extensible language for practical work.
+That work is command-line tools and automation, talking to hardware, text and data, small network services, little languages, and teaching.
+
+It aims to stay recognizably Forth, and to make real programs easy to write, test, debug and ship.
+It tries to get far with few ideas.
+It tries to be predictable in its stack effects, its errors, its resources, how its tasks take turns, and its dependencies.
+
+## Complete applications
+
+You should be able to write a complete, useful application with only what comes with Ian's Forth, and reach for someone else's package mainly when you work in a specialized domain.
+So what most applications need ships with it, whether it's built in, written in Forth or a first-party package.
+That covers files and data formats, the network, tasks, a database, testing, and building a program into a command.
+
+## What it isn't
+
+Ian's Forth isn't a statically typed language or an object system.
+Its tasks take turns rather than running preemptively or on several cores.
+It isn't a framework, a central package registry, or every library rewritten in Forth.
+
+Go's standard library is the model for what a standard library covers, and for how its parts share a few abstractions, but it isn't a list of packages to copy.
+GUI toolkits, scientific computing and specialized protocols are left to packages.
+
+Ian's Forth never changes standard Forth to make an extension easier, and it doesn't add features before the ones it has are shown to work together.
+
+## Standard Forth underneath
+
+Every standard program runs unchanged, and the standard's test suite passes on every commit.
+An extension never changes what a standard word does.
+
+A new word takes its name from the next standard if it has one, then from Gforth, then from SwiftForth, and gets a new name only after that.
+A borrowed word keeps its stack effect, even where that breaks a rule further down this page.
+That's why START-TASK takes its xt below the task, OUTFILE-EXECUTE takes its xt below the file id, and READ-SOCKET takes the socket first, as Gforth has them.
+
+## A few ideas that multiply
+
+A new facility builds on the ideas Ian's Forth already has:
+- a stream of bytes is a file id;
+- a tree of files is a file system;
+- a choice of behavior is an interface;
+- code to run later is an xt;
+- a namespace is a word list;
+- concurrent work is tasks and channels.
+
+Each facility says which of these it builds on, and which existing words then work with it.
+A string read as a file, for example, works with every word that reads files:
+
+```forth
+: SHOW-LINES ( addr u -- )
+  S>FILE DUP [: TYPE ." ! " ;] EACH-LINE CLOSE-FILE DROP ;
+S\" red\ngreen" SHOW-LINES  \ red! green!
+```
+
+A new idea needs a case that none of these fit.
+
+## Explicit over generic
+
+One word for each kind of thing beats one word that does different things with what it's given.
+EACH-LINE, EACH-KEY and EACH-ROW are three words rather than one EACH, since a reader and the checker can then see what each one takes.
+
+## Interactive throughout
+
+Everything works at the prompt as it does in a file.
+Words can be redefined, looked at, explained and tried one at a time.
+A new facility keeps it that way, with no build step, and no state that only a whole program can set up.
+
+## Simple things stay simple
+
+A short script stays short.
+Streaming and fine control are there for the programs that need them, beside the words that read a whole file or string at once.
+Optional settings have defaults, rather than taking an argument on every call.
+
+## The shape of a word
+
+A word's inputs go data first, then the thing the word works on, then an xt.
+The thing it works on goes on top, below any xt, as it does for the standard's file words and `!`, so a quotation comes last and reads like a block, as in SHOW-LINES above.
+
+Strings are addr u, and binary data is a string of bytes.
+
+A word that can fail says so with its last result, a flag or an ior, and leaves the same number of items whether it fails or not.
+
+## How words fail
+
+How a word fails depends on what went wrong.
+
+The outside world can fail at any time, whether it's files, sockets, programs or devices.
+A word that reaches it leaves an ior, as the standard's file words do, and a word that opens or closes something works like OPEN-FILE and CLOSE-FILE:
+
+```forth
+S" missing.txt" R/O OPEN-FILE NIP 0<> .  \ -1
+```
+
+Something that may simply not be there, such as a key, a match or a date in a string, gives a flag:
+
+```forth
+S" tomorrow" S>TIME? . .  \ 0 0
+```
+
+A mistake in the program, such as a wrong handle or an argument out of range, throws.
+
+A convenience word built over one that leaves an ior throws the ior, so a short script doesn't have to check every step:
+
+```forth
+S" missing.txt" SLURP-FILE  \ SLURP-FILE: File not found: missing.txt
+```
+
+## Names
+
+Prefixes and suffixes mean the same thing everywhere:
+- a word ending in `?` leaves a flag;
+- `>` converts, as in `>UTF8`;
+- `-EXECUTE` runs an xt with something set up around it, as in OUTFILE-EXECUTE;
+- `EACH-` runs an xt once for each item;
+- a leading `F` or `B` works on the float or big-integer stack;
+- a leading `$` is a string variable;
+- a family's prefix, such as `JSON-`, marks a word list of its own;
+- a noun, such as VECTOR or CHANNEL, makes one.
+
+## Who owns what
+
+A word that leaves something to release says what releases it, in one standard sentence of its help.
+Everything else lives as long as what it came from, or is short-lived in a way the word's help names.
+
+A word that throws releases what it took, and a word that sets something up around an xt releases it on the way out, even when the xt throws.
+Strings cross from one task to another as copies.
+
+## Comments and contracts
+
+A stack comment on your definition documents it.
+The checker warns when the comment disagrees with the code, but nothing else acts on it:
+
+```forth
+: TWICE ( n -- n )  DUP ;  \ Warning: TWICE says ( n -- n ) but leaves 2 items.
+```
+
+A declaration is different.
+The first line of a built-in word's help, a selector's comment, and the types in a C function's declaration are contracts.
+They're written in a defined notation, and the interpreter acts on them and checks them.
+
+## State has an owner
+
+State that two tasks could need different values of at the same time belongs to the task, and the rest belongs to the interpreter.
+Only what the system keeps per process belongs to the process: the terminal, the working directory and the environment variables, which all tasks share.
+
+## Tasks take turns
+
+Tasks are cooperative, so nothing else runs between two PAUSEs, and memory they share needs no locks there.
+A word that can wait says so in its help, and that's where other tasks run, and where cancelling a task takes effect.
+
+A task belongs to the word that started it, and its failure reaches whoever waits for it.
+Cancelling a task is an exception, so its cleanup runs.
+
+## Packages load the same everywhere
+
+The same Ian's Forth, project file, lock file and package contents give the same definitions, whatever the program did before it loaded them.
+
+A package is code you trust, as a library is in any language.
+Loading one isn't a sandbox.
+
+## Layers
+
+Every word set belongs to one of four layers, which say what a program can count on.
+
+The **core language** is the standard's word sets, with quotations, interfaces and tasks: Stack, Arithmetic, Memory, Output, Compiler, Input source, Strings, Double-cell numbers, Floating point, Structures, Interfaces, Word lists, Tools, Files, Blocks, Keyboard and Tasks.
+
+The **standard library** is what most applications need beyond the language.
+Its sets are Directories and paths, File systems, Terminal, System, Options, Logging, Project files, Text, Regular expressions, Scanner, Collections, Statistics, Random numbers, Dates and times, JSON, Data formats, Hashes and checksums, Compression and archives, Testing, C libraries, Networking and Serial ports.
+
+The **official packages** ship with Ian's Forth for work that fewer programs do: Turtle graphics, Pictures, Big integers, XML and Templates.
+The common statistics words stay in the standard library, and anything more advanced would be a package.
+
+**Everyone else's packages** are for specialized domains, such as a binding for one web service's API or one instrument's protocol.
+
+All but the last layer ship in the one binary.
+Since everyone else's packages are for specialized domains, a facility that most applications need belongs in one of the first three.
+A database is one, which is why SQLite will come as a first-party package.
+
+A word is written in C# when it reaches something Forth can't, when it's measured to be hot, or when it's part of the core language.
+Otherwise it's a candidate for being written in Forth, which shows that Ian's Forth's abstractions are enough to build real libraries with.
+
+## Tools read, you run
+
+The editor's language server, the formatter, the site's highlighter and `ians-forth --get` read a program without running any of it.
+Running code is always something you ask for.
+
+## Everything explains itself
+
+Every word has help, with examples that the tests run, and HELP, `ians-forth --help` and the [reference](https://ian.wold.guru/Forth/reference.html) show the same text.
+An error says what went wrong and what to do about it, and warnings catch likely mistakes.
+Every feature has a guide whose examples run too.
+
+A word is done when its contract, its help, its examples and its tests agree.
+
+## One binary, plain C#, measured
+
+Ian's Forth is one file, with nothing else to install.
+It's built with Native AOT from straightforward C#, with few dependencies.
+It's tested only through Forth programs, the prompt and the binary.
+
+Every change is measured for size and speed, and nothing is optimized without a measurement that says it's worth it.
+
+## Compatibility
+
+Before version 1.0, a change that breaks programs is allowed when it makes the language more consistent.
+The release notes list each one, with what to write instead.
+
+From 1.0, the core language and the standard library follow [semantic versioning](https://semver.org).
+A word's name, stack effect and meaning hold within a major version.
+A word on its way out warns for one minor version before it goes.
+
+A program or package says which version it needs with IANS-FORTH in its project file, and REQUIRE stops with an error when the running Ian's Forth is older.
+
+## Adding a word
+
+Before a word or a facility goes in, it should answer these questions:
+- What problem does it solve for a program?
+- What do the standard, Gforth and Ian's Forth already have for it?
+- Why won't composing existing words, or a package, do?
+- Which layer is it in? That follows from whether most applications need it, or it serves a specialized domain.
+- What's its stack effect, who owns what it leaves, how does it fail, and does it wait?
+- What are its limits, how does it behave on each operating system, and does it work on text or on bytes?
+- What are its help, its guide and its tests?
+- What's an example of it working with another facility?
+
+## Where Ian's Forth doesn't follow these yet
+
+These principles are how Ian's Forth will work by version 1.0, and the work towards it shortens this list:
+- Stack comments in help use different names for the same thing, such as `n` and `fileid` for a file id, and a few results whose depth depends on success are written two ways.
+- Some words that open or close things throw where they should leave an ior, as OPEN-SOCKET and CLOSE-SOCKET do, and a few names don't follow the rules above.
+- The JSON and XML getters take the thing they work on deepest rather than on top.
+- Some words leave memory to free and others leave a short-lived string, with no rule for which, and short-lived strings are shared between tasks.
+- Nothing waits for a task to end, stops one from outside, or passes on its failure.
+- A program's definitions can change how a package compiles, and packages' words can shadow each other.
+- Every word is written in C#, and every word set is in the binary whatever its layer.

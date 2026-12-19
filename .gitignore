@@ -401,3 +401,6 @@ FodyWeavers.xsd
 *.sln.iml
 # Test libraries built from Forth.Tests/Programs/clib
 Forth.Tests/Programs/lib/
+
+work/
+.claude/worktrees/

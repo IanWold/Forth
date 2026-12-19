@@ -1,4 +1,4 @@
-Ian's Forth has words for everyday programming that the [Forth 2012 standard](Conformance.md) leaves out. Where another Forth, such as Gforth, already had a word for something, Ian's Forth uses its name, and a few of the words come from the next version of the standard. This page is a tour of them. `HELP` explains any of them at the prompt, and the [reference](https://ian.wold.guru/Forth/reference.html) has them all.
+Ian's Forth combines standard Forth with practical facilities for concurrency, modularity, scripting and application development, and this page is a tour of the words it adds to the [Forth 2012 standard](Conformance.md). Where another Forth, such as Gforth, already had a word for something, Ian's Forth uses its name, and a few of the words come from the next version of the standard. [Design Principles](Design.md) explains how they're chosen and shaped. `HELP` explains any of them at the prompt, and the [reference](https://ian.wold.guru/Forth/reference.html) has them all.
 
 ## From the next standard
 
