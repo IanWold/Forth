@@ -2,7 +2,7 @@ A package is a folder of Forth that someone else wrote, which a program loads by
 
 ## Using packages
 
-A program that uses packages lives in a folder with a project file, called `project.fth`. It's Forth, so it can have comments, but it can only use the project words: `DEPENDS`, `MAIN`, `OUTPUT` and `IANS-FORTH`.
+A program that uses packages lives in a folder with a project file, called `project.fth`. It's Forth, so it can have comments, but it can only use the project words: `DEPENDS`, `MAIN`, `OUTPUT`, `EMBED` and `IANS-FORTH`.
 
 ```forth project.fth
 \ A server that keeps its data in SQLite
@@ -16,26 +16,23 @@ Each `DEPENDS` line names a package, the git repository it comes from, and the t
 
 `--get` also writes `project.lock`, which records the commit that each tag gave and a SHA-256 hash of the package's files. Commit the `packages` folder and `project.lock` along with the program. Then the program still runs, and builds, if a package's repository changes or disappears, and the code that people read is the code that runs.
 
-A program loads a package with `REQUIRE` and its name. Most packages keep their words in a word list named after the package, so use `ALSO` to find them:
+A program loads a package with `REQUIRE` and its name. A package's words go in a word list named for the package, which `REQUIRE` adds to the search order, so the program can use them straight away:
 
 ```forth packages/hello/hello.fth
-VOCABULARY HELLO  ALSO HELLO DEFINITIONS
 : GREET ( -- )  ." Hello from a package" ;
-PREVIOUS DEFINITIONS
 ```
 
 ```forth packages/hello/shout.fth
 REQUIRE hello
-ALSO HELLO
 : SHOUT ( -- )  GREET ." !" ;
 ```
 
 ```forth
 REQUIRE hello
-ALSO HELLO GREET PREVIOUS  \ Hello from a package
+GREET  \ Hello from a package
 ```
 
-`REQUIRE hello` loads `hello/hello.fth`, and a name with a slash loads another file in the package:
+`REQUIRE hello` loads `hello/hello.fth`, and a name with a slash loads another file in the package, whose words go in the same word list:
 
 ```forth
 REQUIRE hello/shout.fth
@@ -43,6 +40,28 @@ SHOUT  \ Hello from a package!
 ```
 
 `REQUIRE` loads each file only once, however many files ask for it, so packages can `REQUIRE` the packages they use without loading them twice.
+
+The package's word list goes just after `FORTH`, so the words that the program defines come first, and a package loaded later comes before one loaded earlier:
+
+```forth
+ORDER
+\ Search order: FORTH hello
+\ Compilation: FORTH
+```
+
+When a package has a word with the same name as a word in another word list in the search order, one of them hides the other, and `REQUIRE` warns about it, so two packages can't quietly change what a word means:
+
+```forth packages/loud/loud.fth
+: GREET ( -- )  ." HELLO FROM ANOTHER PACKAGE" ;
+```
+
+```forth
+REQUIRE loud
+\ Warning: GREET in loud hides GREET in hello.
+GREET  \ HELLO FROM ANOTHER PACKAGE
+```
+
+Loading a package runs its code, and that code can do anything that the program can, such as read and write files, run commands and use the network. A package is code you trust, as a library is in any language, so know where a package comes from before you use it, and read what changed before you upgrade it.
 
 ## Where REQUIRE looks
 
@@ -66,9 +85,9 @@ Inside a project, `--get` with a package's name, its repository and a version ad
 
 ## Versions
 
-A package's versions are the tags in its repository, and each is a semantic version such as `v1.2.0`: the last number goes up for fixes, the middle one for new words, and the first one for changes that could break the programs that use the package.
+A package's versions are the tags in its repository, and each is a semantic version such as `v1.2.0`: the last number goes up for fixes, the middle one for new words, and the first one for changes that could break the programs that use the package. Before 1.0, a package is still settling, and as semantic versioning has it, the middle number goes up for changes that could break programs, as in `v0.3.0`.
 
-A program has one copy of each package. When packages ask for different versions of another package, `--get` uses the newest version that any of them asks for, which keeps working for the ones that asked for older ones as long as the first number is the same. When they ask for versions with different first numbers, `--get` stops with a message naming both, because no one version can work for them.
+A program has one copy of each package. When packages ask for different versions of another package, `--get` uses the newest version that any of them asks for, which keeps working for the ones that asked for older ones as long as the first number is the same, or the first two before 1.0. When they ask for versions that differ there, `--get` stops with a message naming both, because no one version can work for them.
 
 To upgrade a package, change its tag in the project file and run `--get` again. When a project file stops naming a package, `--get` takes it out of the `packages` folder.
 
@@ -80,27 +99,44 @@ The repository can be an `https://` or `ssh://` URL, an ssh address such as `git
 
 A package is a git repository with the package's code at its top, and one package to a repository. The main file has the package's name, as in `sqlite.fth`, and the program can load any other file in it by its path, as in `REQUIRE sqlite/extras.fth`. A package's name has only lowercase letters, digits and hyphens, so that it's the same on every computer, including ones whose folders ignore case.
 
-`REQUIRE` loads a package with only `FORTH` in the search order, with new words going into `FORTH`, and in decimal, and puts all three back the way they were afterwards. So a program's own word lists, an `ALSO JSON`, or a `HEX` before the `REQUIRE` don't change what the package's code means. Words that a program defines in `FORTH` itself before the `REQUIRE` can still get in the way, so programs should load their packages first.
+A package compiles against the words that Ian's Forth starts with, so nothing a program does before `REQUIRE` changes what the package's code means. While it loads, `FORTH` has only the built-in words, and not the ones the program has defined since. The search order has the package's own word list, where its new words go, then `FORTH`, then the word lists of the packages that it `REQUIRE`s itself. `BASE` is decimal, the stack is empty, and no interface or implementation is open, and all of those go back to how they were afterwards. A package has to leave the stack empty too, so `REQUIRE` stops with exception -22 if it leaves anything there, which usually means a `PACKAGE` without its `END-PACKAGE`.
 
-A package should keep its words in a word list named after the package, so they can't clash with anyone else's, and keep the words that only help the others out of sight with `PACKAGE`, `PRIVATE` and `PUBLIC`:
+A package's words are in a word list of their own already, so all it has to do is keep out of sight the words that only help the others, with `PACKAGE`, `PRIVATE` and `PUBLIC`:
 
 ```forth
-VOCABULARY SHAPES  ALSO SHAPES DEFINITIONS
 PACKAGE SHAPES-HELPERS
 : SIDES ( -- n )  4 ;
 PUBLIC
 : .SQUARE ( -- )  ." A square has " SIDES . ." sides" ;
 END-PACKAGE
-PREVIOUS DEFINITIONS
-ALSO SHAPES .SQUARE PREVIOUS  \ A square has 4 sides
+.SQUARE  \ A square has 4 sides
 ```
 
-New words go into a list of the package's own after `PACKAGE`, and `PUBLIC` sends the words after it to the list they went to before, `SHAPES` here. `PRIVATE` switches back again, and `END-PACKAGE` takes the package's own list away, so only `.SQUARE` can use `SIDES`.
+New words go into a list of the package's own after `PACKAGE`, and `PUBLIC` sends the words after it to the list they went to before, which is the package's word list when `REQUIRE` loads it. `PRIVATE` switches back again, and `END-PACKAGE` takes the package's own list away, so only `.SQUARE` can use `SIDES`.
+
+A package finds its own files, such as the data it reads, with `PACKAGE-PATH`, which turns a path relative to the package's folder into a full one, as `PROGRAM-PATH` does for a program. In a definition, it leads to the package's folder whenever the definition runs, so the program can call it later:
+
+```forth packages/forecast/forecast.fth
+: TODAY ( -- addr u )  S" forecast.txt" PACKAGE-PATH ;
+```
+
+```text packages/forecast/forecast.txt
+Sunny
+```
+
+```forth
+REQUIRE forecast
+TODAY SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ Sunny
+```
 
 A package can call the functions of a C library, such as SQLite's, with `C-LIBRARY` and `C-FUNCTION`, and carry a copy of the library for the platforms that don't have it. The [Calling C guide](CallingC.md) explains how, and says what a package that binds a library should do.
 
-A package can have a project file of its own, with `DEPENDS` lines for the packages it uses, and `IANS-FORTH` for the oldest version of Ian's Forth it works with. `--get` reads it when it fetches the package, and `REQUIRE` stops with exception -277 when a package needs a newer Ian's Forth than the one running it. `ians-forth --version` says which one that is.
+A package can have a project file of its own, with `DEPENDS` lines for the packages it uses, and `IANS-FORTH` for the oldest version of Ian's Forth it works with. `--get` reads it when it fetches the package, and `REQUIRE` stops with exception -277 when a package needs a newer Ian's Forth than the one running it. `ians-forth --version` says which one that is. Its `EMBED` lines name the files that a program built with the package carries for it, relative to the package's folder:
+
+```forth packages/forecast/project.fth
+EMBED forecast.txt
+```
 
 ## Building a program that uses packages
 
-In a folder with a project file, `ians-forth --build` with nothing after it makes the program that `MAIN` names into a command called `OUTPUT`, or named after the main file without `OUTPUT`. Like any built program, it carries every `.fth` file in the main file's folder, and its `packages` folder too, so it runs on a computer that doesn't have them. Each `EMBED` line in the project file names more files for it to carry, such as `EMBED templates/*.html`, as `--embed` does on the command line, and the program reads them with `PROGRAM-PATH`, as the [scripting guide](Scripting.md) explains. A built program only looks for packages among the ones it carries, so packages from your own packages folder have to be fetched into the project first.
+In a folder with a project file, `ians-forth --build` with nothing after it makes the program that `MAIN` names into a command called `OUTPUT`, or named after the main file without `OUTPUT`. Like any built program, it carries every `.fth` file in the main file's folder, and its `packages` folder too, so it runs on a computer that doesn't have them. Each `EMBED` line in the project file names more files for it to carry, such as `EMBED templates/*.html`, as `--embed` does on the command line, and the program reads them with `PROGRAM-PATH`, as the [scripting guide](Scripting.md) explains. It carries the files that each package's own `EMBED` lines name as well, which the package reads with `PACKAGE-PATH`. A built program only looks for packages among the ones it carries, so packages from your own packages folder have to be fetched into the project first.

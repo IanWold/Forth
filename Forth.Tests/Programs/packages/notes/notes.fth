@@ -1,0 +1,2 @@
+S" notes.txt" PACKAGE-PATH SLURP-FILE  2CONSTANT NOTES-AT-LOAD
+: NOTES-FILE ( -- addr u )  S" notes.txt" PACKAGE-PATH ;

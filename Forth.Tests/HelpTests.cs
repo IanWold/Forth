@@ -60,7 +60,7 @@ public partial class HelpTests : IDisposable {
         var interpreter = new Interpreter(new Output(printed), new Input(TextReader.Null), errors: printed);
         var names = Documented().Matches(File.ReadAllText(package)).Select(match => match.Groups["name"].Value).ToList();
 
-        Assert.IsType<Ok>(interpreter.Interpret($"INCLUDE {package}  ALSO ROOTS").Value);
+        Assert.IsType<Ok>(interpreter.Interpret($"INCLUDE {package}").Value);
         Assert.Equal(["SQUARE-ROOT", "CUBE-ROOT"], names);
 
         foreach (var name in names) {

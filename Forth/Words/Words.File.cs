@@ -747,13 +747,17 @@ public static partial class Words {
             If the file isn't in either, it looks for a package, which is a folder of Forth that ians-forth --get fetched.
             A package's name, such as sqlite, loads its main file, sqlite/sqlite.fth, and a path such as sqlite/extras.fth loads another file in it.
             It looks in the packages folder beside the program's project.fth first, and then in your own packages folder.
-            A package loads with only FORTH in the search order, new words going into FORTH, and BASE in decimal, and all three go back to how they were afterwards.
 
-            It throws exception -38 if it can't find the file, and -277 if a package needs a newer version of Ian's Forth.
+            A package compiles against the built-in words, so nothing the program defined before REQUIRE changes what its code means.
+            While it loads, FORTH has only the words Ian's Forth starts with, BASE is decimal, the stack is empty, and no interface or implementation is open, and all of those go back to how they were afterwards.
+            Its words go in a word list named for the package, which REQUIRE adds to the search order just after FORTH, so the program's own words come first.
+            It warns about each word of the package's that has the same name as a word in another word list in the search order, since one of them hides the other.
+
+            It throws exception -38 if it can't find the file, -277 if a package needs a newer version of Ian's Forth, and -22 if a package leaves anything on the stack.
 
             Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk, but packages still come from the disk.
 
-            See also: REQUIRED, INCLUDE, DEPENDS, PACKAGE
+            See also: REQUIRED, INCLUDE, DEPENDS, PACKAGE, PACKAGE-PATH
             """
         ] =
             new(state => {
@@ -1235,7 +1239,7 @@ public static partial class Words {
     private static Result Require(State state, string path) {
         try {
             if (Interpreter.Resolve(state, path) is { } found && state.Included.Contains(Interpreter.Key(found.Path, found.Bundled, found.FileSystem))) {
-                return Result.Ok;
+                return found.Package is null ? Result.Ok : Packages.Use(state, found);
             }
         }
         catch (Interruption interruption) {

@@ -488,7 +488,7 @@ public partial class Interpreter {
 
         return found.Package is null
             ? IncludeFile(state, id, found.Path, found.Bundled)
-            : Packages.Load(state, () => IncludeFile(state, id, found.Path, found.Bundled));
+            : Packages.Load(state, found, () => IncludeFile(state, id, found.Path, found.Bundled));
     }
 
     public static Result IncludeFile(State state, long id, string path, bool bundled = false, FileSystem? system = null) {

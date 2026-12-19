@@ -35,7 +35,7 @@ public static partial class Words {
             The repository's URL can start with https:// or ssh://, be an ssh address such as git@github.com:someone/sqlite-forth, or be a folder on this computer, relative to project.fth.
             The tag is a version, such as v1.2.0 or v2.0.0-beta.1.
 
-            When packages need different versions of another package, --get uses the newest version that any of them asks for, and stops if they ask for different major versions.
+            When packages need different versions of another package, --get uses the newest version that any of them asks for, and stops if they ask for different major versions, or for different minor versions before 1.0.
             It throws exception -24 if the name or the tag isn't one of those.
 
             DEPENDS isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -117,9 +117,11 @@ public static partial class Words {
 
             The program reads the files through the paths that PROGRAM-PATH gives, which lead inside the program once it's built, and to the files beside its main file before that.
 
+            A package's own project.fth can have EMBED lines too, with patterns relative to the package's folder, and --build puts those files inside every program that carries the package, where PACKAGE-PATH finds them.
+
             EMBED isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: PROGRAM-PATH, MAIN, GLOB, PROJECT
+            See also: PROGRAM-PATH, PACKAGE-PATH, MAIN, GLOB, PROJECT
             """
         ] =
             Describing(1, "a pattern", (project, parts) => {

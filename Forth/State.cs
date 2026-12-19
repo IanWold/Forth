@@ -99,12 +99,13 @@ public class State {
             }
         }
 
+        BuiltInLists = WordLists.Count;
         Current = Forth;
         SetOrder([Forth]);
         Scheduler = new Scheduler(this);
     }
 
-    public Stack<long> Stack { get; private set; } = new();
+    public Stack<long> Stack { get; set; } = new();
     public Stack<long> ReturnStack { get; private set; } = new();
     public Stack<double> Floats { get; private set; } = new();
     public Stack<BigInteger> Bigs { get; private set; } = new();
@@ -155,6 +156,9 @@ public class State {
     public Release? Version { get; init; } = Release.Current;
     public Project? Project { get; set; }
     public HashSet<string> CheckedPackages { get; } = [];
+    public Dictionary<string, WordList> PackageLists { get; } = [];
+    public int BuiltInLists { get; }
+    public string? PackageFolder { get; set; }
     public Dictionary<string, string> Replacements { get; } = [with(StringComparer.OrdinalIgnoreCase)];
     public Dictionary<string, object> Patterns { get; } = [with(StringComparer.Ordinal)];
     public Dictionary<string, object> AnchoredPatterns { get; } = [with(StringComparer.Ordinal)];
@@ -259,7 +263,7 @@ public class State {
 
     public IEnumerable<Word> Contents(WordList list, bool hidden = false) {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (var i = list.History.Count - 1; i >= 0; i--) {
+        for (var i = list.History.Count - 1; i >= list.Hidden; i--) {
             var word = list.History[i];
             if (hidden || seen.Add(word.Name)) {
                 yield return word;
