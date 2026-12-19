@@ -21,6 +21,8 @@ jobs:
       run: dotnet build --no-restore
     - name: Test
       run: dotnet test --no-build --verbosity normal
+    - name: Build examples
+      run: for project in Examples/*/project.fth; do (cd "$(dirname "$project")" && dotnet run --project ../../Forth --no-build -- --build) || exit 1; done
     - name: Build docs
       run: dotnet run BuildWebsite.cs
 
