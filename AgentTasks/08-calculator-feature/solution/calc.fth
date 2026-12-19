@@ -1,0 +1,57 @@
+0 VALUE SRC
+TABLE VALUE VARIABLES
+VARIABLE TARGET
+
+: SKIP-SPACE ( -- )  S" \s*" SRC SCAN? DROP ;
+: NUMBER? ( -- n true | false )  SKIP-SPACE S" \d+" SRC SCAN? DUP IF 0 GROUP S>N? DROP SWAP THEN ;
+: NAME? ( -- flag )  SKIP-SPACE S" [a-z]\w*" SRC SCAN? ;
+: SYMBOL? ( addr u -- flag )  SKIP-SPACE SRC SCAN? ;
+: OPERATOR? ( addr u -- char true | false )  SYMBOL? DUP IF 0 GROUP DROP C@ SWAP THEN ;
+: FAIL ( addr u -- )  ." Expected " TYPE ."  at column " SRC SCAN-LINE NIP . 1 THROW ;
+
+DEFER EXPRESSION ( -- n )
+
+: FACTOR ( -- n )
+  NUMBER? IF EXIT THEN
+  NAME? IF  0 GROUP VARIABLES TABLE@ DROP  EXIT THEN
+  S" -" SYMBOL? IF  RECURSE NEGATE  EXIT THEN
+  S" \(" SYMBOL? IF
+    EXPRESSION  S" \)" SYMBOL? 0= IF S" )" FAIL THEN  EXIT
+  THEN
+  S" a number or (" FAIL ;
+
+: RAISE ( n1 n2 -- n3 )  1 SWAP 0 ?DO  OVER *  LOOP  NIP ;
+
+: POWER ( -- n )
+  FACTOR
+  S" \^" SYMBOL? IF  RECURSE RAISE  THEN ;
+
+: TERM ( -- n )
+  POWER
+  BEGIN  S" [*/]" OPERATOR?  WHILE
+    POWER  SWAP [CHAR] * = IF * ELSE / THEN
+  REPEAT ;
+
+:NONAME ( -- n )
+  TERM
+  BEGIN  S" [-+]" OPERATOR?  WHILE
+    TERM  SWAP [CHAR] + = IF + ELSE - THEN
+  REPEAT ; IS EXPRESSION
+
+: STATEMENT ( -- n )
+  SRC SCAN-POS
+  NAME? IF
+    0 GROUP TARGET $!
+    S" =" SYMBOL? IF  DROP EXPRESSION  DUP TARGET $@ VARIABLES TABLE!  EXIT  THEN
+  THEN
+  SRC SCAN-SEEK  EXPRESSION ;
+
+: CALCULATE ( -- n )  STATEMENT  SKIP-SPACE SRC SCAN-END? 0= IF S" an operator" FAIL THEN ;
+
+: CALC ( addr u -- )
+  SCANNER TO SRC
+  ['] CALCULATE CATCH  SRC FREE THROW
+  DUP 1 = IF DROP ELSE THROW . THEN ;
+
+: CALC-LINE ( addr u -- )  CALC CR ;
+STDIN ' CALC-LINE EACH-LINE

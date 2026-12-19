@@ -1,0 +1,15 @@
+REQUIRE ../timer.fth
+
+TESTING HMS
+T{ 0 HMS -> 0 0 0 }T
+T{ 59 HMS -> 0 0 59 }T
+T{ 60 HMS -> 0 1 0 }T
+T{ 3599 HMS -> 0 59 59 }T
+T{ 3600 HMS -> 1 0 0 }T
+T{ 3725 HMS -> 1 2 5 }T
+T{ 90061 HMS -> 25 1 1 }T
+
+TESTING .TIME
+T{ 3725 S" 1:02:05" ' .TIME PRINTS? -> TRUE }T
+T{ 59 S" 0:00:59" ' .TIME PRINTS? -> TRUE }T
+T{ 36000 S" 10:00:00" ' .TIME PRINTS? -> TRUE }T
