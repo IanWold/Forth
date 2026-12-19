@@ -1,0 +1,44 @@
+# Weather station
+
+This program reads the humidity from a weather station every so often and logs each reading. The station is a board with a humidity sensor that the program reads over a serial port, or a simulated station when there's no board, so it runs on any computer. It's the station from the [Interfaces guide](../../Docs/Interfaces.md) grown into a program.
+
+## Running it
+
+From this folder, `ians-forth weather.fth` runs it with the simulated station until you stop it, and `--count` stops it after that many readings:
+
+```console
+$ ians-forth weather.fth --count 3
+2026-12-14T09:30:00Z INFO Reading humidity=52
+2026-12-14T09:30:01Z INFO Reading humidity=59
+2026-12-14T09:30:02Z INFO Reading humidity=66
+2026-12-14T09:30:02Z INFO Stopped readings=3
+```
+
+The log goes to standard error, as Ian's Forth's logs do. `--every` sets the time between readings, such as `--every 5m`, and `--help` lists the options.
+
+`--port` names the serial port of a real station, such as `--port /dev/ttyACM0`, and `--baud` its speed, which is 9600 unless you say otherwise. The board answers each line that says `humidity` with a line holding the humidity in percent, as the board in the Interfaces guide does.
+
+## How it works
+
+`station.fth` declares the `STATION` interface, whose `HUMIDITY` reads the humidity, and implements it twice: `SIMULATED-STATION` makes up readings from a seed, and `SERIAL-STATION` asks the board. `CONNECT` chooses between them.
+
+`sampler.fth` reads the station in a task of its own, which sends each reading down a channel. `WATCH` starts the task, and then takes the readings from the channel and logs them, until the task closes the channel once it's taken as many as it was asked for. When the station fails, the task closes the channel too, and `WATCH` throws the station's error.
+
+`weather.fth` is the program itself: it declares the options, reads them, and runs `WATCH`.
+
+## Testing it
+
+```sh
+ians-forth --test tests/*.fth
+```
+
+The tests use the simulated station, a stand-in for the board's serial port, and a station that fails partway through, so they don't need a board.
+
+## Building it
+
+`ians-forth --build` makes the program into a command called `weather`, which runs without Ian's Forth installed:
+
+```console
+$ ians-forth --build
+$ ./weather --port /dev/ttyACM0
+```
