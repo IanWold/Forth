@@ -1,0 +1,16 @@
+\ Sizes: 1000 10000
+
+VARIABLE WAITING
+VARIABLE FINISHED
+0 VALUE TASKS
+
+: SLEEPER ( -- )  1 WAITING +!  STOP  1 FINISHED +! ;
+: NTH ( i -- addr )  /TASK * TASKS + ;
+: START ( i -- )  DUP NTH CONSTRUCT  ['] SLEEPER SWAP NTH START-TASK ;
+: WAKE ( n -- )  0 ?DO  I NTH AWAKEN  LOOP ;
+: BENCHMARK ( n -- )
+  HERE TO TASKS  DUP /TASK * ALLOT
+  DUP 0 ?DO  I START  LOOP  PAUSE
+  WAITING @ OVER <> ABORT" Not every task started"
+  DUP WAKE  PAUSE
+  FINISHED @ <> ABORT" Not every task finished" ;

@@ -1,0 +1,16 @@
+\ Sizes: 1000 1000000
+
+CREATE BUFFER 200 CHARS ALLOT
+0 VALUE LINES
+
+: READING ( n -- addr u )  DUP 7 MOD  OVER 30 MOD 40 +  S" Reading %d from station %d: humidity %d%%" FORMAT ;
+: SETUP ( n -- )
+  S" lines.txt" W/O CREATE-FILE THROW TO LINES
+  0 ?DO  I READING LINES WRITE-LINE THROW  LOOP
+  LINES CLOSE-FILE THROW ;
+: LINE? ( -- flag )  BUFFER 200 LINES READ-LINE THROW NIP ;
+: COUNT-LINES ( -- n )  0  BEGIN LINE? WHILE 1+ REPEAT ;
+: BENCHMARK ( n -- )
+  S" lines.txt" R/O OPEN-FILE THROW TO LINES
+  COUNT-LINES  LINES CLOSE-FILE THROW
+  <> ABORT" Wrong count of lines" ;

@@ -1,0 +1,12 @@
+\ Sizes: 1000
+
+VARIABLE FINISHED
+0 VALUE TASKS
+
+: WORKER ( -- )  1 FINISHED +! ;
+: NTH ( i -- addr )  /TASK * TASKS + ;
+: START ( i -- )  DUP NTH CONSTRUCT  ['] WORKER SWAP NTH START-TASK ;
+: BENCHMARK ( n -- )
+  HERE TO TASKS  DUP /TASK * ALLOT
+  DUP 0 ?DO  I START  LOOP  PAUSE
+  FINISHED @ <> ABORT" Not every task ran" ;
