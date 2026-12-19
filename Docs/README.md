@@ -3,7 +3,7 @@
     <p>
         A fully <strong>standards-compliant</strong> and <strong>self-documenting</strong> Forth interpreter
         <br/>
-        <small>v0.9.0</small>
+        <small>v0.11.0</small>
     </p>
 </section>
 
