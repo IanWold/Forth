@@ -361,10 +361,10 @@ public static partial class Words {
             }),
 
         ["ATOMIC-CAS", """
-            ( x-expected x-desired a-addr -- x-prev )
+            ( x1 x2 a-addr -- x3 )
 
-            Stores x-desired at a-addr, but only if the number there is x-expected.
-            It leaves x-prev, the number that was there before, so it stored x-desired if x-prev is x-expected.
+            Stores x2 at a-addr, but only if the number there is x1.
+            It leaves x3, the number that was there before, so it stored x2 if x3 is x1.
 
                 VARIABLE SLOT  5 SLOT !
                 5 9 SLOT ATOMIC-CAS .  \ 5
@@ -477,7 +477,7 @@ public static partial class Words {
         ] =
             Address((state, address) => state.Memory[address] = 0),
         ["CHANNEL", """
-            ( u -- ch )
+            ( u -- channel )
 
             Makes a channel that holds up to u items, and leaves its address.
             A channel passes numbers or strings from one task to another, in the order they were sent:
@@ -504,9 +504,9 @@ public static partial class Words {
             Take((state, capacity) => state.Stack.Push(state.Memory.Attach(new Channel((long)Math.Min((ulong)capacity, long.MaxValue))))),
 
         ["SEND", """
-            ( x ch -- )
+            ( x channel -- )
 
-            Sends x down the channel ch, for a task to take with RECEIVE.
+            Sends x down the channel, for a task to take with RECEIVE.
 
                 2 CHANNEL VALUE JOBS
                 5 JOBS SEND  7 JOBS SEND
@@ -517,7 +517,7 @@ public static partial class Words {
             Ctrl+C and TIMEOUT-EXECUTE stop it while it waits, and then x isn't sent.
 
             It throws -293 if the channel is closed, or closes while SEND waits, and then x isn't sent either.
-            It throws -12 if the channel carries strings, or -269 if ch isn't a channel.
+            It throws -12 if the channel carries strings, or -269 if it isn't given a channel.
 
             SEND isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -527,9 +527,9 @@ public static partial class Words {
             Channeled(2, (state, channel) => Send(state, channel, new Message(state.Stack.Pop(), null))),
 
         ["RECEIVE", """
-            ( ch -- x flag )
+            ( channel -- x flag )
 
-            Takes the next number from the channel ch, and leaves it with true.
+            Takes the next number from the channel, and leaves it with true.
 
                 1 CHANNEL VALUE ANSWERS
                 42 ANSWERS SEND
@@ -545,7 +545,7 @@ public static partial class Words {
 
             If no other task could ever send, it throws exception -261.
             Ctrl+C and TIMEOUT-EXECUTE stop it while it waits.
-            It throws -12 if the channel carries strings, or -269 if ch isn't a channel.
+            It throws -12 if the channel carries strings, or -269 if it isn't given a channel.
 
             RECEIVE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -555,9 +555,9 @@ public static partial class Words {
             Channeled(1, (state, channel) => Receive(state, channel, strings: false)),
 
         ["SEND$", """
-            ( addr u ch -- )
+            ( addr u channel -- )
 
-            Sends a copy of the string down the channel ch, for a task to take with RECEIVE$.
+            Sends a copy of the string down the channel, for a task to take with RECEIVE$.
 
                 2 CHANNEL VALUE LINES
                 S" Hello" LINES SEND$
@@ -567,7 +567,7 @@ public static partial class Words {
             So a task can send each line that EACH-LINE reads, even though EACH-LINE reads every line into the same buffer.
 
             Like SEND, it waits while the channel is full, and throws exception -293 if the channel is closed.
-            It throws -12 if the channel carries numbers, or -269 if ch isn't a channel.
+            It throws -12 if the channel carries numbers, or -269 if it isn't given a channel.
 
             SEND$ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -581,9 +581,9 @@ public static partial class Words {
             ),
 
         ["RECEIVE$", """
-            ( ch -- addr u flag )
+            ( channel -- addr u flag )
 
-            Takes the next string from the channel ch, and leaves it with true.
+            Takes the next string from the channel, and leaves it with true.
 
                 2 CHANNEL VALUE LINES
                 S" Hello" LINES SEND$
@@ -594,7 +594,7 @@ public static partial class Words {
             Once the channel is closed and empty, it leaves 0 0 and false straight away, and there's nothing to FREE.
 
             Like RECEIVE, it throws exception -261 if no other task could ever send, and Ctrl+C and TIMEOUT-EXECUTE stop it while it waits.
-            It throws -12 if the channel carries numbers, or -269 if ch isn't a channel.
+            It throws -12 if the channel carries numbers, or -269 if it isn't given a channel.
 
             RECEIVE$ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -604,9 +604,9 @@ public static partial class Words {
             Channeled(1, (state, channel) => Receive(state, channel, strings: true)),
 
         ["CLOSE-CHANNEL", """
-            ( ch -- )
+            ( channel -- )
 
-            Closes the channel ch, so that nothing more can be sent down it.
+            Closes the channel, so that nothing more can be sent down it.
             Tasks can still receive what's in it, and then RECEIVE and RECEIVE$ leave false, so a task that sends can tell the tasks that receive that it's done:
 
                 3 CHANNEL VALUE TODO
@@ -615,7 +615,7 @@ public static partial class Words {
                 TODO RECEIVE . .  \ 0 0
 
             A task that's waiting in SEND or SEND$ throws exception -293 when the channel closes, and what it was sending isn't sent.
-            Closing a channel twice throws -293 too, and it throws -269 if ch isn't a channel.
+            Closing a channel twice throws -293 too, and it throws -269 if it isn't given a channel.
             CLOSE-CHANNEL doesn't give back the channel, so use FREE once no task uses it.
 
             CLOSE-CHANNEL isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -634,7 +634,7 @@ public static partial class Words {
             }),
 
         ["WAIT-CHANNELS", """
-            ( ch1 ... chn n u -- ch )
+            ( channel1 ... channeln n u -- channel )
 
             Waits up to u milliseconds until one of the n channels has something to receive, or is closed, and leaves that channel.
             It leaves 0 if the time runs out first.

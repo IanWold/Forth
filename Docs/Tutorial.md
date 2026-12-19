@@ -124,7 +124,7 @@ Every word built into Ian's Forth comes with its own explanation, so you never h
 <0>
 ```
 
-The first line is the word's stack effect, written as above. The letters say what kind of item each one is, like `n` for a number or `addr` for an address, and `HELP HELP` lists them all. Every example in these explanations is run by Ian's Forth's tests, so they show what really gets printed.
+The first line is the word's stack effect, written as above. The names say what kind of item each one is, like `n` for a number or `addr` for an address, and `HELP HELP` lists them all. Built-in words always give the same kind of item the same name, and [Design Principles](Design.md) has the whole notation. Every example in these explanations is run by Ian's Forth's tests, so they show what really gets printed.
 
 You can get the same explanation from the command line:
 

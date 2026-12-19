@@ -89,9 +89,9 @@ public static partial class Words {
             }),
 
         ["PLOT-DATA", """
-            ( addr n -- )
+            ( addr u -- )
 
-            Draws a line graph of the n floating-point numbers in the cells starting at addr, from the first on the left to the last on the right.
+            Draws a line graph of the u floating-point numbers in the cells starting at addr, from the first on the left to the last on the right.
 
                 VECTOR VALUE TEMPS
                 12E TEMPS FPUSH  15E TEMPS FPUSH  19E TEMPS FPUSH  23E TEMPS FPUSH  21E TEMPS FPUSH  16E TEMPS FPUSH
@@ -133,9 +133,9 @@ public static partial class Words {
             }),
 
         ["HISTOGRAM", """
-            ( addr n u -- )
+            ( addr u1 u2 -- )
 
-            Shares the range of the n floating-point numbers in the cells starting at addr into u parts of the same width, and draws a bar for each part as long as the count of numbers in it.
+            Shares the range of the u1 floating-point numbers in the cells starting at addr into u2 parts of the same width, and draws a bar for each part as long as the count of numbers in it.
 
                 VECTOR VALUE TIMES
                 : TIME ( F: r -- )  TIMES FPUSH ;
@@ -153,7 +153,7 @@ public static partial class Words {
             Numbers that aren't finite, such as NaN, aren't counted.
             SAVE-CHART saves the chart as a picture.
 
-            It throws exception -24 if u is 0 or more than 1000, or if none of the numbers is finite.
+            It throws exception -24 if u2 is 0 or more than 1000, or if none of the numbers is finite.
 
             HISTOGRAM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -249,9 +249,9 @@ public static partial class Words {
             }),
 
         ["BAR-CHART", """
-            ( t -- )
+            ( table -- )
 
-            Draws a bar for each key in the table t, as long as the number stored under it, with the key on the left and the number after the bar.
+            Draws a bar for each key in the table, as long as the number stored under it, with the key on the left and the number after the bar.
 
                 TABLE VALUE FRUIT
                 12 S" apples" FRUIT TABLE!  3 S" pears" FRUIT TABLE!  7 S" plums" FRUIT TABLE!
@@ -345,9 +345,9 @@ public static partial class Words {
             }),
 
         ["SPARKLINE", """
-            ( addr n -- )
+            ( addr u -- )
 
-            Prints the n numbers in the cells starting at addr as a row of bars, one for each number, from ▁ for the smallest to █ for the largest.
+            Prints the u numbers in the cells starting at addr as a row of bars, one for each number, from ▁ for the smallest to █ for the largest.
 
                 CREATE SALES  3 , 5 , 9 , 4 , 12 , 7 ,
                 SALES 6 SPARKLINE  \ ▁▃▆▂█▄

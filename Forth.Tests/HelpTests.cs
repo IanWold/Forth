@@ -92,6 +92,52 @@ public partial class HelpTests : IDisposable {
     [GeneratedRegex(@"^: (?<name>\S+).*\n\\G", RegexOptions.Multiline)]
     private static partial Regex Documented();
 
+    [GeneratedRegex(@"\((?<items>[^)]*)\)")]
+    private static partial Regex Group();
+
+    [GeneratedRegex("^(?<kind>.+?)(n|u|u-1)$")]
+    private static partial Regex CountedItem();
+
+    [GeneratedRegex("`(?<code>[^`\n]+)`")]
+    private static partial Regex CodeSpan();
+
+    private static void Contract(string line) {
+        var counted = line.Contains(" ... ");
+        var others = false;
+
+        Assert.True(Checker.Parse(line) is not null, $"{line} isn't a stack effect.");
+
+        foreach (Match group in Group().Matches(line)) {
+            var items = group.Groups["items"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+            Assert.True(items.Count(item => item is "--") == 1, $"{line} needs one -- in each group.");
+            Assert.False(others && items[0] is not ("F:" or "B:" or "R:"), $"{line} needs the data stack's group first.");
+
+            others = items[0] is "F:" or "B:" or "R:";
+
+            for (var i = 0; i < items.Length; i++) {
+                var item = items[i];
+                var stack = i == 0 && others;
+                var notation = item is "--" or "|" or "..." or "i*x" or "j*x" || item is ['"', .., '"'] || long.TryParse(item, out _);
+                var kind = Kinds.All.Contains(item.TrimEnd("0123456789".ToCharArray()))
+                    || counted && CountedItem().Match(item) is { Success: true } match && Kinds.All.Contains(match.Groups["kind"].Value);
+
+                Assert.True(stack || notation || kind, $"{item} in {line} isn't a kind.");
+            }
+        }
+    }
+
+    [Fact]
+    public void DesignListsTheKinds() {
+        var design = File.ReadAllText(Path.Combine(Suite.Root, "Docs/Design.md"));
+        var start = design.IndexOf("## Comments and contracts");
+        var section = design[start..design.IndexOf("\n## ", start)];
+        var spans = CodeSpan().Matches(section).Select(span => span.Groups["code"].Value).ToHashSet();
+
+        Assert.All(Kinds.All, kind => Assert.Contains(kind, spans));
+        Assert.All(spans.Where(span => !span.Contains(' ') && !span.StartsWith('"')), span => Assert.True(span is "--" or "|" or "i*x" or "j*x" or "F:" or "B:" or "R:" || Kinds.Of(span) is not null, $"{span} isn't a kind."));
+    }
+
     [Theory]
     [MemberData(nameof(Names))]
     public void Help(string name) {
@@ -103,6 +149,7 @@ public partial class HelpTests : IDisposable {
         var interpreter = new Interpreter(output, new Input(TextReader.Null), errors: printed);
 
         Assert.StartsWith("( ", description);
+        Contract(description.Split('\n')[0]);
 
         if (list != "FORTH") {
             Assert.IsType<Ok>(interpreter.Interpret($"ALSO {list}").Value);

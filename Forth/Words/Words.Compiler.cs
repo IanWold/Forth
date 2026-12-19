@@ -605,7 +605,7 @@ public static partial class Words {
             })),
 
         ["EXECUTE", """
-            ( xt -- )
+            ( i*x xt -- j*x )
 
             Runs the word with the given execution token.
             The word can take items from the stack and leave others, as it usually would.
@@ -1666,7 +1666,7 @@ public static partial class Words {
 
         // Exceptions
         ["CATCH", """
-            ( xt -- 0 | n )
+            ( i*x xt -- j*x 0 | i*x n )
 
             Runs a word, and stops any error in it from stopping the rest of your program.
             It leaves 0 if the word finished, or the exception number if it didn't.

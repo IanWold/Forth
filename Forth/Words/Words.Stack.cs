@@ -331,7 +331,7 @@ public static partial class Words {
             Do(s => s.Push(s.Count)),
 
         ["CLEAR", """
-            ( ... -- )
+            ( i*x -- )
 
             Removes every item from the stack.
 

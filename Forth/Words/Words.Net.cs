@@ -305,9 +305,9 @@ public static partial class Words {
             new Value(State.HttpTimeout),
 
         ["OPEN-SOCKET", """
-            ( addr u n1 -- n2 )
+            ( addr u n -- fileid )
 
-            Connects over TCP to port n1 of the computer named in the string, and leaves a number n2 that stands for the connection.
+            Connects over TCP to port n of the computer named in the string, and leaves a file id, fileid, that stands for the connection.
             The file words use it like a file: READ-LINE, READ-FILE and EACH-LINE read what the other end sends, and WRITE-LINE and WRITE-FILE send to it.
 
                 8701 CREATE-SERVER VALUE SERVER
@@ -321,7 +321,7 @@ public static partial class Words {
             What goes over the connection is UTF-8 text, as in a file opened without BIN.
             CLOSE-SOCKET closes the connection when you've finished with it.
             While it waits for the other end, other tasks get a turn, and Ctrl+C stops it with exception -28, as it does READ-LINE and the other words that read.
-            It throws exception -274 if it can't connect, as when nothing listens on the port, and -24 if n1 isn't from 1 to 65535.
+            It throws exception -274 if it can't connect, as when nothing listens on the port, and -24 if n isn't from 1 to 65535.
 
             OPEN-SOCKET isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -360,9 +360,9 @@ public static partial class Words {
             }),
 
         ["CREATE-SERVER", """
-            ( n1 -- n2 )
+            ( n -- server )
 
-            Listens for TCP connections on port n1 of this computer, and leaves a number n2 that stands for the server.
+            Listens for TCP connections on port n of this computer, and leaves server, a number that stands for it.
             ACCEPT-SOCKET waits for a connection to it:
 
                 8702 CREATE-SERVER VALUE SERVER
@@ -376,7 +376,7 @@ public static partial class Words {
             The server listens on every network the computer is on, for IPv4 and IPv6, so other computers can connect to it too.
             Ports below 1024 usually need an administrator.
             In Gforth, a server doesn't listen until LISTEN, so Gforth programs use LISTEN after CREATE-SERVER, which works here too.
-            It throws exception -274 if it can't listen, usually because another program already listens on the port, and -24 if n1 isn't from 1 to 65535.
+            It throws exception -274 if it can't listen, usually because another program already listens on the port, and -24 if n isn't from 1 to 65535.
 
             CREATE-SERVER isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -394,9 +394,9 @@ public static partial class Words {
             }),
 
         ["LISTEN", """
-            ( n1 n2 -- )
+            ( server n -- )
 
-            Sets how many connections the server n1 can hold for ACCEPT-SOCKET to take, to n2.
+            Sets how many connections the server can hold for ACCEPT-SOCKET to take, to n.
 
                 8703 CREATE-SERVER VALUE SERVER
                 SERVER 10 LISTEN
@@ -404,8 +404,8 @@ public static partial class Words {
 
             CREATE-SERVER already listens, with as many as the system allows, so a program only needs LISTEN to hold fewer.
             Gforth's servers don't listen until LISTEN, so Gforth programs use it after CREATE-SERVER.
-            The system can round n2 up or down.
-            It throws exception -269 if n1 isn't a server from CREATE-SERVER.
+            The system can round n up or down.
+            It throws exception -269 if server isn't one from CREATE-SERVER.
 
             LISTEN isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -430,9 +430,9 @@ public static partial class Words {
             }),
 
         ["ACCEPT-SOCKET", """
-            ( n1 -- n2 )
+            ( server -- fileid )
 
-            Waits for a connection to the server n1, and leaves a number n2 that stands for the connection.
+            Waits for a connection to the server, and leaves a file id, fileid, that stands for the connection.
             The file words use it like a file, as they do a connection from OPEN-SOCKET:
 
                 8704 CREATE-SERVER VALUE SERVER
@@ -445,7 +445,7 @@ public static partial class Words {
             CLOSE-SOCKET closes the connection when you've finished with it.
             SERVE takes connections one after another, and runs a word on each.
             While it waits, other tasks get a turn, and Ctrl+C stops it with exception -28.
-            It throws exception -269 if n1 isn't a server from CREATE-SERVER.
+            It throws exception -269 if server isn't one from CREATE-SERVER.
 
             ACCEPT-SOCKET isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -467,14 +467,14 @@ public static partial class Words {
             }),
 
         ["CLOSE-SERVER", """
-            ( n -- )
+            ( server -- )
 
-            Stops the server n listening, so nothing more can connect to it.
+            Stops the server listening, so nothing more can connect to it.
             Connections that ACCEPT-SOCKET has already taken stay open.
 
                 8705 CREATE-SERVER CLOSE-SERVER
 
-            It throws exception -269 if n isn't a server from CREATE-SERVER.
+            It throws exception -269 if server isn't one from CREATE-SERVER.
 
             CLOSE-SERVER isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -484,9 +484,9 @@ public static partial class Words {
             Take((state, id) => Server(state, id, out _) is Error error ? error : state.CloseFile(id) ? Result.Ok : Errors.Thrown(-62)),
 
         ["CLOSE-SOCKET", """
-            ( n -- )
+            ( fileid -- )
 
-            Closes the connection n from OPEN-SOCKET or ACCEPT-SOCKET, as CLOSE-FILE THROW does, and the other end then reads the end of the file.
+            Closes the connection fileid from OPEN-SOCKET or ACCEPT-SOCKET, as CLOSE-FILE THROW does, and the other end then reads the end of the file.
 
                 8706 CREATE-SERVER VALUE SERVER
                 S" localhost" 8706 OPEN-SOCKET VALUE CALLER
@@ -495,7 +495,7 @@ public static partial class Words {
                 PAD 80 ANSWERER READ-LINE THROW . .  \ 0 0
                 ANSWERER CLOSE-SOCKET  SERVER CLOSE-SERVER
 
-            It throws exception -62 if n isn't open.
+            It throws exception -62 if fileid isn't open.
 
             CLOSE-SOCKET isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -512,9 +512,9 @@ public static partial class Words {
             }),
 
         ["READ-SOCKET", """
-            ( n addr u1 -- addr u2 )
+            ( fileid addr u1 -- addr u2 )
 
-            Waits until there's something to read from the connection n, then reads what has arrived, up to u1 characters, into memory at addr, and leaves it as a string.
+            Waits until there's something to read from the connection fileid, then reads what has arrived, up to u1 characters, into memory at addr, and leaves it as a string.
             The string is empty when the other end has closed the connection.
 
                 8707 CREATE-SERVER VALUE SERVER
@@ -576,9 +576,9 @@ public static partial class Words {
             }),
 
         ["WRITE-SOCKET", """
-            ( addr u n -- )
+            ( addr u fileid -- )
 
-            Sends the string over the connection n, as WRITE-FILE THROW does.
+            Sends the string over the connection fileid, as WRITE-FILE THROW does.
 
                 8708 CREATE-SERVER VALUE SERVER
                 S" localhost" 8708 OPEN-SOCKET VALUE CALLER
@@ -630,9 +630,9 @@ public static partial class Words {
             ( n xt -- )
 
             Listens on port n, as CREATE-SERVER does, and runs the word with the execution token xt on each connection, one at a time.
-            The word gets the connection's number, as ACCEPT-SOCKET leaves it, so it takes ( n -- ), and SERVE closes the connection when the word finishes:
+            The word gets the connection's file id, as ACCEPT-SOCKET leaves it, so it takes ( fileid -- ), and SERVE closes the connection when the word finishes:
 
-                : GREET ( n -- )  S" Hello from Forth" ROT WRITE-LINE THROW ;
+                : GREET ( fileid -- )  S" Hello from Forth" ROT WRITE-LINE THROW ;
 
             Then 8080 ' GREET SERVE answers everything that connects to port 8080 with a line, so nc localhost 8080 prints it.
             SERVE goes on until the word throws or Ctrl+C stops it, so this one stops after the first connection, which a task makes:

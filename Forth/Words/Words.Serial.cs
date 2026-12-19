@@ -3,9 +3,9 @@ namespace Forth;
 public static partial class Words {
     private static WordSet SerialWords() => new("Serial ports") {
         ["OPEN-SERIAL", """
-            ( addr u n1 -- n2 )
+            ( addr u n -- fileid )
 
-            Opens the serial port named in the string at a speed of n1 baud, and leaves a number n2 that stands for the port.
+            Opens the serial port named in the string at a speed of n baud, and leaves a file id, fileid, that stands for the port.
             The file words use it like a file: READ-LINE and READ-FILE read what the device at the other end sends, and WRITE-LINE and WRITE-FILE send to it.
 
             This defines a word that asks a board for its version and prints the answer:
@@ -24,7 +24,7 @@ public static partial class Words {
 
             While a word waits for the device, other tasks get a turn, and Ctrl+C stops it with exception -28.
             CLOSE-FILE closes the port when you've finished with it.
-            It throws exception -276 if it can't open the port, as when the port isn't there, another program is using it, or you aren't allowed to use it, and -24 if n1 is below 1.
+            It throws exception -276 if it can't open the port, as when the port isn't there, another program is using it, or you aren't allowed to use it, and -24 if n is below 1.
             On Linux, you usually need to be in the dialout group to use serial ports.
 
             OPEN-SERIAL isn't part of the Forth 2012 standard, so other Forths may not have it.

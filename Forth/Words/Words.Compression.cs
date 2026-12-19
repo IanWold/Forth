@@ -110,9 +110,9 @@ public static partial class Words {
             }),
 
         ["OPEN-GUNZIP", """
-            ( n1 -- n2 )
+            ( fileid1 -- fileid2 )
 
-            Leaves a file that unpacks the gzip data in the open file n1 as it's read, so EACH-LINE and READ-LINE go through a .gz file without unpacking it all into memory first.
+            Leaves a file fileid2 that unpacks the gzip data in the open file fileid1 as it's read, so EACH-LINE and READ-LINE go through a .gz file without unpacking it all into memory first.
 
                 S" seq 3 | gzip > numbers.gz" SYSTEM
                 S" numbers.gz" R/O OPEN-FILE THROW OPEN-GUNZIP VALUE NUMBERS
@@ -120,8 +120,8 @@ public static partial class Words {
                 NUMBERS ' .LINE EACH-LINE  \ 1 2 3
                 NUMBERS CLOSE-FILE THROW
 
-            The number n1 comes from OPEN-FILE, OPEN-PIPE, S>FILE or a socket, or is a file id made in Forth, and is part of n2 afterwards, so close only n2, which closes n1 as well.
-            The new file reads text, or bytes if n1 was opened with BIN.
+            The file id fileid1 comes from OPEN-FILE, OPEN-PIPE, S>FILE or a socket, or is a file id made in Forth, and is part of fileid2 afterwards, so close only fileid2, which closes fileid1 as well.
+            The new file reads text, or bytes if fileid1 was opened with BIN.
             Reading it fails with the usual ior, or exception -37, if the data isn't gzip or is damaged.
             It throws exception -21 for STDIN.
 

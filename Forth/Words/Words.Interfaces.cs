@@ -334,7 +334,7 @@ public static partial class Words {
                     var said = selector.Effect!;
                     var has = Checker.EffectOf(method);
 
-                    if (!said.Known || !has.Known) {
+                    if (!said.Known || !has.Known || said.Otherwise is not null || has.Otherwise is not null) {
                         continue;
                     }
 

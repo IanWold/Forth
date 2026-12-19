@@ -6,9 +6,9 @@ namespace Forth;
 public static partial class Words {
     private static WordSet CollectionWords() => new("Collections") {
         ["SORT", """
-            ( addr n xt -- )
+            ( addr u xt -- )
 
-            Sorts the n cells starting at addr.
+            Sorts the u cells starting at addr.
             The word with the execution token xt compares two of them: it takes ( x1 x2 -- flag ), and leaves true if x1 goes before x2.
 
                 CREATE NUMBERS  5 , 3 , 9 , 1 , 7 ,
@@ -61,9 +61,9 @@ public static partial class Words {
             }),
 
         ["REVERSE", """
-            ( addr n -- )
+            ( addr u -- )
 
-            Reverses the order of the n cells starting at addr, so the first one ends up last.
+            Reverses the order of the u cells starting at addr, so the first one ends up last.
 
                 CREATE COUNTDOWN  1 , 2 , 3 , 4 , 5 ,
                 COUNTDOWN 5 REVERSE
@@ -85,10 +85,10 @@ public static partial class Words {
             Region((state, address, length) => state.Memory.Span(address, length).Reverse()),
 
         ["BINARY-SEARCH", """
-            ( addr n x xt -- u flag )
+            ( addr u1 x xt -- u2 flag )
 
-            Looks for x in the n cells starting at addr, which have to be sorted already.
-            It leaves the position of x, counting from 0, and true, or the position where x would go and false.
+            Looks for x in the u1 cells starting at addr, which have to be sorted already.
+            It leaves the position u2 of x, counting from 0, and true, or the position where x would go and false.
             The word with the execution token xt compares two cells as SORT's does: it takes ( x1 x2 -- flag ), and leaves true if x1 goes before x2.
 
                 CREATE PRIMES  2 , 3 , 5 , 7 , 11 , 13 ,
@@ -160,7 +160,7 @@ public static partial class Words {
             }),
 
         ["VECTOR", """
-            ( -- v )
+            ( -- vector )
 
             Makes an empty vector, a list of cells that grows as you add to it, and leaves its address.
             PUSH adds an item to the end, and POP takes the last one off.
@@ -192,9 +192,9 @@ public static partial class Words {
             }),
 
         ["PUSH", """
-            ( x v -- )
+            ( x vector -- )
 
-            Adds x to the end of the vector v.
+            Adds x to the end of the vector.
 
                 VECTOR VALUE PRIMES
                 2 PRIMES PUSH  3 PRIMES PUSH  5 PRIMES PUSH
@@ -221,9 +221,9 @@ public static partial class Words {
             }),
 
         ["FPUSH", """
-            ( v -- ) ( F: r -- )
+            ( vector -- ) ( F: r -- )
 
-            Adds the floating-point number r to the end of the vector v.
+            Adds the floating-point number r to the end of the vector.
 
                 VECTOR VALUE PRICES
                 9.5E PRICES FPUSH  12.25E PRICES FPUSH
@@ -260,9 +260,9 @@ public static partial class Words {
             }),
 
         ["POP", """
-            ( v -- x )
+            ( vector -- x )
 
-            Takes the last item off the end of the vector v and leaves it.
+            Takes the last item off the end of the vector and leaves it.
 
                 VECTOR VALUE PILE
                 1 PILE PUSH  2 PILE PUSH
@@ -292,9 +292,9 @@ public static partial class Words {
             }),
 
         ["NTH", """
-            ( n v -- addr )
+            ( n vector -- addr )
 
-            Leaves the address of item n of the vector v, counting from 0, so you can read it with @ or change it with !.
+            Leaves the address of item n of the vector, counting from 0, so you can read it with @ or change it with !.
 
                 VECTOR VALUE DAYS
                 31 DAYS PUSH  28 DAYS PUSH  31 DAYS PUSH
@@ -332,9 +332,9 @@ public static partial class Words {
             }),
 
         ["INSERT-NTH", """
-            ( x n v -- )
+            ( x n vector -- )
 
-            Puts x into the vector v as item n, counting from 0, and moves the items from n on up one place to make room.
+            Puts x into the vector as item n, counting from 0, and moves the items from n on up one place to make room.
 
                 VECTOR VALUE LETTERS
                 CHAR a LETTERS PUSH  CHAR c LETTERS PUSH
@@ -381,9 +381,9 @@ public static partial class Words {
             }),
 
         ["REMOVE-NTH", """
-            ( n v -- x )
+            ( n vector -- x )
 
-            Takes item n, counting from 0, out of the vector v and leaves it, and moves the items after it down one place.
+            Takes item n, counting from 0, out of the vector and leaves it, and moves the items after it down one place.
 
                 VECTOR VALUE LINE
                 10 LINE PUSH  20 LINE PUSH  30 LINE PUSH
@@ -426,9 +426,9 @@ public static partial class Words {
             }),
 
         ["EACH", """
-            ( v xt -- )
+            ( vector xt -- )
 
-            Runs the word with the execution token xt on each item of the vector v, from the first to the last.
+            Runs the word with the execution token xt on each item of the vector, from the first to the last.
             The word takes ( x -- ).
 
                 VECTOR VALUE SIZES
@@ -476,9 +476,9 @@ public static partial class Words {
             }),
 
         ["MAP", """
-            ( v1 xt -- v2 )
+            ( vector1 xt -- vector2 )
 
-            Makes a new vector of the results of running the word with the execution token xt on each item of v1.
+            Makes a new vector of the results of running the word with the execution token xt on each item of vector1.
             The word takes ( x -- y ).
 
                 VECTOR VALUE PRICES
@@ -487,8 +487,8 @@ public static partial class Words {
                 PRICES ' DOUBLE MAP VALUE DOUBLED
                 DOUBLED ' . EACH  \ 20 50
 
-            v1 stays as it was.
-            v2 is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
+            vector1 stays as it was.
+            vector2 is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
             If the word throws an exception, MAP gives back the new vector's memory and passes the exception on.
 
             MAP isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -537,9 +537,9 @@ public static partial class Words {
             }),
 
         ["FILTER", """
-            ( v1 xt -- v2 )
+            ( vector1 xt -- vector2 )
 
-            Makes a new vector of the items of v1 that the word with the execution token xt picks, in the same order.
+            Makes a new vector of the items of vector1 that the word with the execution token xt picks, in the same order.
             The word takes ( x -- flag ), and leaves true for the items to keep.
 
                 VECTOR VALUE AGES
@@ -548,8 +548,8 @@ public static partial class Words {
                 AGES ' ADULT? FILTER VALUE ADULTS
                 ADULTS ' . EACH  \ 34 56
 
-            v1 stays as it was.
-            v2 is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
+            vector1 stays as it was.
+            vector2 is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
             If the word throws an exception, FILTER gives back the new vector's memory and passes the exception on.
 
             FILTER isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -603,9 +603,9 @@ public static partial class Words {
             }),
 
         ["REDUCE", """
-            ( v x1 xt -- x2 )
+            ( vector x1 xt -- x2 )
 
-            Combines the items of the vector v into one value, starting from x1.
+            Combines the items of the vector into one value, starting from x1.
             The word with the execution token xt takes ( x1 x -- x2 ): the result so far and the next item, and it leaves the new result.
 
                 VECTOR VALUE SCORES
@@ -650,9 +650,9 @@ public static partial class Words {
             }),
 
         ["HEAP-PUSH", """
-            ( x v xt -- )
+            ( x vector xt -- )
 
-            Adds x to the heap in the vector v.
+            Adds x to the heap in the vector.
             A heap keeps its items in an order that lets HEAP-POP find the first one quickly, which makes it a priority queue.
             The word with the execution token xt compares two items as SORT's does: it takes ( x1 x2 -- flag ), and leaves true if x1 goes before x2.
 
@@ -718,9 +718,9 @@ public static partial class Words {
             }),
 
         ["HEAP-POP", """
-            ( v xt -- x )
+            ( vector xt -- x )
 
-            Takes the first item off the heap in the vector v and leaves it: the one that SORT with the same word would put first.
+            Takes the first item off the heap in the vector and leaves it: the one that SORT with the same word would put first.
             The word with the execution token xt compares two items as SORT's does, and has to be the one that HEAP-PUSH used.
 
                 VECTOR VALUE QUEUE
@@ -804,7 +804,7 @@ public static partial class Words {
             }),
 
         ["TABLE", """
-            ( -- t )
+            ( -- table )
 
             Makes an empty table, which keeps a value under each string you give it, and leaves its address.
 
@@ -834,9 +834,9 @@ public static partial class Words {
             }),
 
         ["TABLE!", """
-            ( x addr u t -- )
+            ( x addr u table -- )
 
-            Stores x under the key addr u in the table t, in place of what was stored under it before.
+            Stores x under the key addr u in the table, in place of what was stored under it before.
 
                 TABLE VALUE COLORS
                 $FF0000 S" red" COLORS TABLE!
@@ -853,9 +853,9 @@ public static partial class Words {
             Keyed(4, (state, table, key) => table.Set(key, state.Stack.Pop())),
 
         ["TABLE@", """
-            ( addr u t -- x flag )
+            ( addr u table -- x flag )
 
-            Leaves what's stored under the key addr u in the table t and true, or 0 and false if the table doesn't have that key.
+            Leaves what's stored under the key addr u in the table and true, or 0 and false if the table doesn't have that key.
 
                 TABLE VALUE STOCK
                 12 S" apples" STOCK TABLE!
@@ -880,9 +880,9 @@ public static partial class Words {
             }),
 
         ["HAS?", """
-            ( addr u t -- flag )
+            ( addr u table -- flag )
 
-            Leaves true if the table t has the key addr u, or false if it doesn't.
+            Leaves true if the table has the key addr u, or false if it doesn't.
 
                 TABLE VALUE SEEN
                 1 S" ada" SEEN TABLE!
@@ -897,9 +897,9 @@ public static partial class Words {
             Keyed(3, (state, table, key) => state.Stack.Push(Flag(table.ContainsKey(key)))),
 
         ["REMOVE", """
-            ( addr u t -- )
+            ( addr u table -- )
 
-            Removes the key addr u, and what's stored under it, from the table t.
+            Removes the key addr u, and what's stored under it, from the table.
             It does nothing if the table doesn't have that key.
 
                 TABLE VALUE CHORES
@@ -915,9 +915,9 @@ public static partial class Words {
             Keyed(3, (state, table, key) => table.Remove(key)),
 
         ["#KEYS", """
-            ( t -- n )
+            ( table -- u )
 
-            Leaves the number of keys in the table t.
+            Leaves the number of keys in the table.
 
                 TABLE VALUE AGES
                 36 S" Ada" AGES TABLE!  85 S" Grace" AGES TABLE!
@@ -939,9 +939,9 @@ public static partial class Words {
             }),
 
         ["EACH-KEY", """
-            ( t xt -- )
+            ( table xt -- )
 
-            Runs the word with the execution token xt on each key in the table t and what's stored under it, in the order the keys were first stored, or the order that SORT-TABLE or SORT-KEYS put them in.
+            Runs the word with the execution token xt on each key in the table and what's stored under it, in the order the keys were first stored, or the order that SORT-TABLE or SORT-KEYS put them in.
             The word takes ( addr u x -- ).
 
                 TABLE VALUE AGES
@@ -987,9 +987,9 @@ public static partial class Words {
             }),
 
         ["SORT-TABLE", """
-            ( t xt -- )
+            ( table xt -- )
 
-            Puts the keys of the table t in the order of what's stored under them, so EACH-KEY and BAR-CHART go through them in that order.
+            Puts the keys of the table in the order of what's stored under them, so EACH-KEY and BAR-CHART go through them in that order.
             The word with the execution token xt compares two of those values, as SORT's does: it takes ( x1 x2 -- flag ), and leaves true if x1 goes before x2.
 
                 TABLE VALUE AGES
@@ -1048,9 +1048,9 @@ public static partial class Words {
             }),
 
         ["SORT-KEYS", """
-            ( t -- )
+            ( table -- )
 
-            Puts the keys of the table t in alphabetical order, so EACH-KEY and BAR-CHART go through them in that order.
+            Puts the keys of the table in alphabetical order, so EACH-KEY and BAR-CHART go through them in that order.
 
                 TABLE VALUE STOCK
                 4 S" pears" STOCK TABLE!  9 S" apples" STOCK TABLE!  2 S" figs" STOCK TABLE!

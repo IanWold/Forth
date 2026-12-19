@@ -86,6 +86,22 @@ T{ SYNONYM CHK-EXEC EXECUTE : CHK-SYNONYM ( xt -- )  CHK-EXEC 1 ; S" " PRINTS ->
 T{ SYNONYM CHK-DUP DUP : CHK-COPY ( n -- )  CHK-DUP ; S" CHK-COPY says ( n -- ) but leaves 2 items." MENTIONS -> TRUE }T
 T{ : CHK-THEN ( -- )  POSTPONE THEN ; IMMEDIATE S" " PRINTS -> TRUE }T
 T{ : CHK-POSTPONE ( -- )  POSTPONE DUP 1 ; S" CHK-POSTPONE says ( -- ) but leaves 1 item." MENTIONS -> TRUE }T
+T{ : CHK-EVALUATE ( addr u -- )  EVALUATE 1 ; S" " PRINTS -> TRUE }T
+T{ : CHK-BIG ( B: b -- b b )  BDUP 1 ; S" CHK-BIG says ( B: b -- b b ) but leaves 1 item." MENTIONS -> TRUE }T
+T{ : CHK-BIGGER ( n -- n )  BDUP ; S" " PRINTS -> TRUE }T
+
+TESTING results that depend on success
+
+T{ : CHK-REPORT ( n -- )  ?DUP IF . THEN ; S" " PRINTS -> TRUE }T
+T{ : CHK-DIGIT ( char -- u )  DIGIT? IF ELSE 0 THEN ; S" " PRINTS -> TRUE }T
+T{ : CHK-NODIGIT ( char -- )  DIGIT? IF ELSE 0 THEN ; S" CHK-NODIGIT says ( char -- ) but leaves 1 item." MENTIONS -> TRUE }T
+T{ : CHK-SKIP ( addr -- addr )  BEGIN DUP C@ DIGIT? WHILE DROP 1+ REPEAT ; S" " PRINTS -> TRUE }T
+T{ : CHK-SKIPS ( addr -- )  BEGIN DUP C@ DIGIT? WHILE DROP 1+ REPEAT ; S" CHK-SKIPS says ( addr -- ) but leaves 1 item." MENTIONS -> TRUE }T
+T{ : CHK-READ ( addr u -- ) ( F: -- r )  >FLOAT IF ELSE 0E THEN ; S" " PRINTS -> TRUE }T
+T{ : CHK-UNREAD ( addr u -- ) ( F: -- )  >FLOAT IF ELSE 0E THEN ; S" CHK-UNREAD says ( addr u -- ) ( F: -- ) but leaves 1 item on the floating-point stack." MENTIONS -> TRUE }T
+T{ : CHK-FOUND ( addr u -- n )  FORTH-WORDLIST SEARCH-WORDLIST IF DROP THEN ; S" CHK-FOUND says ( addr u -- n ) but leaves no items." MENTIONS -> TRUE }T
+T{ : CHK-UNTESTED ( x -- )  ?DUP DROP ; S" " PRINTS -> TRUE }T
+T{ : CHK-UNTIL-ZERO ( x -- )  BEGIN ?DUP UNTIL ; S" " PRINTS -> TRUE }T
 
 TESTING what compiled code does
 

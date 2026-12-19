@@ -25,7 +25,7 @@ public static partial class Words {
             new(state => Replace(state, state.WordLists.First(list => list.Name == "XML"))),
 
         ["S>XML", """
-            ( addr u -- x )
+            ( addr u -- xml )
 
             Reads the XML text in the string, and leaves a handle to what it read.
             The words that read XML take the handle and a path to an element or an attribute:
@@ -74,9 +74,9 @@ public static partial class Words {
             }),
 
         ["XML$@", """
-            ( x addr u -- addr2 u2 )
+            ( xml addr u -- addr2 u2 )
 
-            Leaves the text of the element, or the value of the attribute, at the path addr u in the XML x.
+            Leaves the text of the element, or the value of the attribute, at the path addr u in the XML.
 
                 S" <p>Hello, <b>world</b>!</p>" S>XML VALUE DOC
                 DOC S" " XML$@ TYPE  \ Hello, world!
@@ -110,9 +110,9 @@ public static partial class Words {
             }),
 
         ["XML?", """
-            ( x addr u -- flag )
+            ( xml addr u -- flag )
 
-            Leaves true if the XML x has an element or an attribute at the path addr u, or false if it doesn't.
+            Leaves true if the XML has an element or an attribute at the path addr u, or false if it doesn't.
 
                 S" <user><name>Ada</name><email/></user>" S>XML VALUE DOC
                 DOC S" email" XML? .  \ -1
@@ -141,9 +141,9 @@ public static partial class Words {
             }),
 
         ["XML-COUNT", """
-            ( x addr u -- n )
+            ( xml addr u -- u2 )
 
-            Leaves how many elements the path addr u leads to in the XML x: every element with the name that the path ends with, unless an index picks one of them.
+            Leaves how many elements the path addr u leads to in the XML: every element with the name that the path ends with, unless an index picks one of them.
 
                 S" <cart><item>pen</item><item>ink</item><note/></cart>" S>XML VALUE DOC
                 DOC S" item" XML-COUNT .  \ 2
@@ -177,9 +177,9 @@ public static partial class Words {
             }),
 
         ["XML-NAME@", """
-            ( n x addr u -- addr2 u2 )
+            ( n xml addr u -- addr2 u2 )
 
-            Leaves the name of element n inside the element at the path addr u in the XML x, counting from 0 in the order they're written.
+            Leaves the name of element n inside the element at the path addr u in the XML, counting from 0 in the order they're written.
 
                 S" <point><x>3</x><y>4</y></point>" S>XML VALUE DOC
                 1 DOC S" " XML-NAME@ TYPE  \ y

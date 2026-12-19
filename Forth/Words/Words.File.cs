@@ -9,7 +9,7 @@ public static partial class Words {
     private static WordSet FileWords() => new("Files") {
         // File access
         ["R/O", """
-            ( -- n )
+            ( -- fam )
 
             Leaves the number that tells OPEN-FILE to open a file for reading only.
 
@@ -21,7 +21,7 @@ public static partial class Words {
             Constant(ReadOnly),
 
         ["W/O", """
-            ( -- n )
+            ( -- fam )
 
             Leaves the number that tells OPEN-FILE or CREATE-FILE to open a file for writing only.
 
@@ -35,7 +35,7 @@ public static partial class Words {
             Constant(WriteOnly),
 
         ["R/W", """
-            ( -- n )
+            ( -- fam )
 
             Leaves the number that tells OPEN-FILE or CREATE-FILE to open a file for both reading and writing.
 
@@ -49,7 +49,7 @@ public static partial class Words {
             Constant(ReadWrite),
 
         ["BIN", """
-            ( n1 -- n2 )
+            ( fam1 -- fam2 )
 
             Goes after R/O, W/O or R/W to open a file as bytes instead of text.
 
@@ -72,13 +72,13 @@ public static partial class Words {
             Operator(a => a | Binary),
 
         ["CREATE-FILE", """
-            ( addr u n1 -- n2 ior )
+            ( addr u fam -- fileid ior )
 
             Makes a new file with the name in the string, and opens it.
             If there's already a file with that name, everything in it is deleted.
 
-            The number n1 says what you want to do with the file, and comes from R/O, W/O or R/W.
-            It leaves a number n2 that stands for the file, to use with the other file words.
+            The access method fam says what you want to do with the file, and comes from R/O, W/O or R/W.
+            It leaves a file id, fileid, that stands for the file, to use with the other file words.
             The ior is 0 if it worked or -63 if it didn't, so you can use THROW after it.
 
                 S" example.txt" W/O CREATE-FILE THROW VALUE EXAMPLE
@@ -93,12 +93,12 @@ public static partial class Words {
             Opening(FileMode.Create, -63),
 
         ["OPEN-FILE", """
-            ( addr u n1 -- n2 ior )
+            ( addr u fam -- fileid ior )
 
             Opens the file with the name in the string.
 
-            The number n1 says what you want to do with the file, and comes from R/O, W/O or R/W.
-            It leaves a number n2 that stands for the file, to use with the other file words.
+            The access method fam says what you want to do with the file, and comes from R/O, W/O or R/W.
+            It leaves a file id, fileid, that stands for the file, to use with the other file words.
             The ior is 0 if it worked or -69 if it didn't, so you can use THROW after it.
 
             This makes a file, then opens it and prints its first line:
@@ -118,7 +118,7 @@ public static partial class Words {
             Opening(FileMode.Open, -69),
 
         ["CLOSE-FILE", """
-            ( n -- ior )
+            ( fileid -- ior )
 
             Closes a file that was opened by OPEN-FILE or CREATE-FILE.
             The ior is 0 if it worked or -62 if it didn't.
@@ -409,7 +409,7 @@ public static partial class Words {
             }),
 
         ["FILE-POSITION", """
-            ( n -- ud ior )
+            ( fileid -- ud ior )
 
             Leaves the position in a file where the next read or write will be.
             It's a double-cell number of bytes from the start of the file.
@@ -428,7 +428,7 @@ public static partial class Words {
             WithFile(-65, (state, file) => PushDoubleCell(state.Stack, (UInt128)file.Position), 2),
 
         ["FILE-SIZE", """
-            ( n -- ud ior )
+            ( fileid -- ud ior )
 
             Leaves the size of a file.
             It's a double-cell number of bytes.
@@ -447,7 +447,7 @@ public static partial class Words {
             WithFile(-66, (state, file) => PushDoubleCell(state.Stack, (UInt128)file.Length), 2),
 
         ["FLUSH-FILE", """
-            ( n -- ior )
+            ( fileid -- ior )
 
             Saves anything that's been written to a file but hasn't been saved yet.
             The ior is 0 if it worked or -68 if it didn't.
@@ -467,7 +467,7 @@ public static partial class Words {
             WithFile(-68, (_, file) => file.Flush(), 0),
 
         ["REPOSITION-FILE", """
-            ( ud n -- ior )
+            ( ud fileid -- ior )
 
             Sets the position in a file where the next read or write will be.
             The position ud is a double-cell number of bytes from the start of the file.
@@ -489,7 +489,7 @@ public static partial class Words {
             Positioning(-73, (file, position) => file.Position = position),
 
         ["RESIZE-FILE", """
-            ( ud n -- ior )
+            ( ud fileid -- ior )
 
             Changes the size of a file.
             The size ud is a double-cell number of bytes.
@@ -511,7 +511,7 @@ public static partial class Words {
             Positioning(-74, (file, size) => file.Resize(size)),
 
         ["READ-FILE", """
-            ( addr u1 n -- u2 ior )
+            ( addr u1 fileid -- u2 ior )
 
             Reads up to u1 characters from a file, and stores them in memory at addr.
             The number u2 is how many it read, which is less than u1 if it reached the end of the file.
@@ -542,7 +542,7 @@ public static partial class Words {
             ),
 
         ["READ-LINE", """
-            ( addr u1 n -- u2 flag ior )
+            ( addr u1 fileid -- u2 flag ior )
 
             Reads a line from a file, and stores it in memory at addr.
 
@@ -600,7 +600,7 @@ public static partial class Words {
             ),
 
         ["WRITE-FILE", """
-            ( addr u n -- ior )
+            ( addr u fileid -- ior )
 
             Writes a string to a file.
             The ior is 0 if it worked or -75 if it didn't.
@@ -619,7 +619,7 @@ public static partial class Words {
             Transferring(-75, (state, file, address, length) => file.Write(state.Memory.Span(address, length)), 0),
 
         ["WRITE-LINE", """
-            ( addr u n -- ior )
+            ( addr u fileid -- ior )
 
             Writes a string to a file, and then ends the line.
             The ior is 0 if it worked or -76 if it didn't.
@@ -641,7 +641,7 @@ public static partial class Words {
             ),
 
         ["INCLUDE-FILE", """
-            ( n -- )
+            ( i*x fileid -- j*x )
 
             Runs the rest of a file that's already open as a Forth program, and then closes it.
 
@@ -661,7 +661,7 @@ public static partial class Words {
                     : new Error(Errors.FileError, "Invalid file.")),
 
         ["INCLUDED", """
-            ( addr u -- )
+            ( i*x addr u -- j*x )
 
             Runs the Forth program in the file with the name in the string.
 
@@ -682,7 +682,7 @@ public static partial class Words {
             Text(Interpreter.Include),
 
         ["INCLUDE", """
-            ( "name" -- )
+            ( i*x "name" -- j*x )
 
             Runs the Forth program in the file whose name follows it.
 
@@ -708,7 +708,7 @@ public static partial class Words {
             }),
 
         ["REQUIRED", """
-            ( addr u -- )
+            ( i*x addr u -- i*x )
 
             Runs the Forth program in the file with the name in the string, unless it's already been run.
 
@@ -730,7 +730,7 @@ public static partial class Words {
             Text(Require),
 
         ["REQUIRE", """
-            ( "name" -- )
+            ( i*x "name" -- i*x )
 
             Runs the Forth program in the file whose name follows it, unless it's already been run.
 
@@ -819,10 +819,10 @@ public static partial class Words {
             }),
 
         ["SLURP-FID", """
-            ( n -- addr u )
+            ( fileid -- addr u )
 
             Reads the rest of an open file, and leaves it as a string.
-            The number n stands for the file, and comes from OPEN-FILE, OPEN-PIPE or S>FILE, or is STDIN.
+            The file id fileid comes from OPEN-FILE, OPEN-PIPE or S>FILE, or is STDIN.
 
                 S" Hello" S" example.txt" SPIT-FILE
                 S" example.txt" R/O OPEN-FILE THROW VALUE EXAMPLE
@@ -859,10 +859,10 @@ public static partial class Words {
             }),
 
         ["EACH-LINE", """
-            ( n xt -- )
+            ( fileid xt -- )
 
             Reads the rest of an open file a line at a time, and runs the word with the execution token xt on each line.
-            The number n stands for the file, and comes from OPEN-FILE, OPEN-PIPE or S>FILE, or is STDIN.
+            The file id fileid comes from OPEN-FILE, OPEN-PIPE or S>FILE, or is STDIN.
             The word gets the line as a string, without the end of the line, so it takes ( addr u -- ).
 
                 S\" One\nTwo\n" S" example.txt" SPIT-FILE
@@ -966,9 +966,9 @@ public static partial class Words {
             }),
 
         ["S>FILE", """
-            ( addr u -- n )
+            ( addr u -- fileid )
 
-            Leaves a number n that stands for a file that reads a copy of the string, so the words that read files read the string too.
+            Leaves a file id, fileid, for a file that reads a copy of the string, so the words that read files read the string too.
 
                 S\" name,born\nAda,1815\nGrace,1906\n" S>FILE VALUE PEOPLE
                 : .ROW ( addr1 u1 addr2 u2 2 -- )  DROP 2SWAP TYPE ." : " TYPE CR ;
@@ -997,9 +997,9 @@ public static partial class Words {
             }),
 
         ["$>FILE", """
-            ( $addr -- n )
+            ( $addr -- fileid )
 
-            Leaves a number n that stands for a file that adds what's written to it to the end of the string in the variable at $addr, as $+! does.
+            Leaves a file id, fileid, for a file that adds what's written to it to the end of the string in the variable at $addr, as $+! does.
 
                 VARIABLE REPORT
                 REPORT $>FILE VALUE OUT
@@ -1051,9 +1051,9 @@ public static partial class Words {
             }),
 
         ["COPY-FID", """
-            ( n1 n2 -- ior )
+            ( fileid1 fileid2 -- ior )
 
-            Copies the rest of the open file n1 into the open file n2.
+            Copies the rest of the open file fileid1 into the open file fileid2.
             The ior is 0 if it worked or -290 if it didn't.
 
                 S" Hello" S" example.txt" SPIT-FILE

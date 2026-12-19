@@ -89,9 +89,9 @@ public static partial class Words {
             }),
 
         ["SHUFFLE", """
-            ( addr n -- )
+            ( addr u -- )
 
-            Puts the n cells starting at addr in a random order, where every order is as likely as every other.
+            Puts the u cells starting at addr in a random order, where every order is as likely as every other.
 
                 CREATE CARDS  1 , 2 , 3 , 4 , 5 ,
                 : .CARDS ( -- )  5 0 DO  CARDS I CELLS + ?  LOOP ;

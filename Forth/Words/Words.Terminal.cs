@@ -215,9 +215,9 @@ public static partial class Words {
             }),
 
         ["RGB", """
-            ( r g b -- color )
+            ( u1 u2 u3 -- color )
 
-            Leaves the color with red r, green g and blue b, each from 0 to 255, for FG and BG.
+            Leaves the color with red u1, green u2 and blue u3, each from 0 to 255, for FG and BG.
 
                 255 165 0 RGB FG ." Orange" DEFAULT-COLOR  \ Orange
                 0 0 0 RGB BG  255 255 255 RGB FG ." Ink" DEFAULT-COLOR  \ Ink
@@ -401,9 +401,9 @@ public static partial class Words {
             Style("0"),
 
         ["FORM", """
-            ( -- rows cols )
+            ( -- u1 u2 )
 
-            Leaves the number of rows and columns the terminal shows.
+            Leaves the number of rows u1 and columns u2 the terminal shows.
 
                 FORM NIP 0> .  \ -1
 

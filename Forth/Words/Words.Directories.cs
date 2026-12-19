@@ -59,10 +59,10 @@ public static partial class Words {
             }),
 
         ["OPEN-DIR", """
-            ( addr u -- n ior )
+            ( addr u -- dirid ior )
 
             Opens the folder with the name in the string, so READ-DIR can read the names of the files and folders in it.
-            The number n stands for the folder until CLOSE-DIR closes it.
+            The folder id dirid stands for the folder until CLOSE-DIR closes it.
             The ior is 0 if it worked or -263 if it didn't.
 
                 S" letters" MAKE-DIR THROW
@@ -100,9 +100,9 @@ public static partial class Words {
             }),
 
         ["READ-DIR", """
-            ( addr u1 n -- u2 flag ior )
+            ( addr u1 dirid -- u2 flag ior )
 
-            Reads the name of the next file or folder in the folder that n stands for, which came from OPEN-DIR.
+            Reads the name of the next file or folder in the folder that dirid stands for, which came from OPEN-DIR.
             It puts the name in the buffer at addr, which has room for u1 characters, and leaves its length u2 and true.
             When there are no more names, it leaves 0 and false.
             The ior is 0 if it worked or -264 if it didn't.
@@ -110,7 +110,7 @@ public static partial class Words {
                 S" fruit" MAKE-DIR THROW
                 S" fruit/apples" MAKE-DIR THROW
                 S" Ripe" S" fruit/pear.txt" SPIT-FILE
-                : .NAMES ( n -- )  BEGIN  PAD 256 2 PICK READ-DIR THROW  WHILE  PAD SWAP TYPE SPACE  REPEAT  2DROP ;
+                : .NAMES ( dirid -- )  BEGIN  PAD 256 2 PICK READ-DIR THROW  WHILE  PAD SWAP TYPE SPACE  REPEAT  2DROP ;
                 S" fruit" OPEN-DIR THROW  DUP .NAMES  \ apples pear.txt
                 CLOSE-DIR THROW
 
@@ -153,9 +153,9 @@ public static partial class Words {
             }),
 
         ["CLOSE-DIR", """
-            ( n -- ior )
+            ( dirid -- ior )
 
-            Closes the folder that n stands for, which came from OPEN-DIR.
+            Closes the folder that dirid stands for, which came from OPEN-DIR.
             The ior is 0 if it worked or -265 if it didn't.
 
                 S" boxes" MAKE-DIR THROW
