@@ -66,7 +66,7 @@ public record Interface : Word {
             var space = selectors[i].IndexOf(' ');
             var comment = selectors[i][(space + 1)..];
             var taken = comment[1..comment.IndexOf("--")].Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var position = taken[^1].StartsWith("xt") ? 1 : 0;
+            var position = Kinds.Of(taken[^1]) is "xt" ? 1 : 0;
 
             owner.Selectors.Add(new Selector(owner, i, comment, taken[^(position + 1)], position, true, Checker.Parse(comment) ?? Effect.Unknown) { Name = selectors[i][..space] });
         }

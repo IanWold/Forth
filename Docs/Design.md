@@ -184,6 +184,16 @@ Ian's Forth's own words always leave the same number of items, as the shape of a
 An effect that can't be known from the word alone is written with `i*x` and `j*x`, which stand for any number of items, as in EXECUTE's `( i*x xt -- j*x )`, and the checker doesn't check a definition that uses one.
 Neither does it check one that uses a word whose items are counted by a number on the stack, written as a sequence such as GET-ORDER's `( -- widn ... wid1 n )`.
 
+A selector's comment is a contract too, and only its kinds carry meaning.
+The selector's value is the last item before the dashes, unless that item is an `xt`, such as `xt` or `xt2`, and then the value is the item below it.
+So a selector's comment can call its value station or sensor and nothing changes, while a name such as action is a plain cell.
+When the last item after the dashes is an `ior`, the selector leaves an ior rather than throwing when it isn't given a value of its interface.
+END-IMPLEMENTATION throws when a method takes or leaves a different number of items from what its selector says, as far as the checker can tell, and each selector checks as it runs that its method left what the contract says.
+
+Interfaces are for what Go's are for, but they differ from Go's in two ways.
+An implementation says which interfaces it implements, with IMPLEMENTATION, rather than implementing every interface whose selectors it happens to define.
+And Ian's Forth checks them as a program loads and runs, at END-IMPLEMENTATION and in each selector, where Go checks them when it compiles, before a program runs.
+
 ## State has an owner
 
 State that two tasks could need different values of at the same time belongs to the task, and the rest belongs to the interpreter.
@@ -273,7 +283,6 @@ Before a word or a facility goes in, it should answer these questions:
 ## Where Ian's Forth doesn't follow these yet
 
 These principles are how Ian's Forth will work by version 1.0, and the work towards it shortens this list:
-- A selector finds its value by the names in its comment rather than by their kinds, and nothing checks as a program runs that a method leaves what its selector says.
 - Some words that open or close things throw where they should leave an ior, as OPEN-SOCKET and CLOSE-SOCKET do, and a few names don't follow the rules above.
 - The JSON and XML getters take the thing they work on deepest rather than on top.
 - Some words leave memory to free and others leave a short-lived string, with no rule for which, and short-lived strings are shared between tasks.

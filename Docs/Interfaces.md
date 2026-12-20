@@ -1,4 +1,6 @@
-An interface is a set of words that different kinds of value can each do in their own way. A program written with an interface's words works with any of them, so it can choose one while it runs, and its tests can give it a stand-in. This is how Go's interfaces work, and Ian's Forth's words for them come from Gforth's objects.fs, without the classes that go with them there. This guide assumes you've read the [tutorial](Tutorial.md), or know some Forth already.
+An interface is a set of words that different kinds of value can each do in their own way. A program written with an interface's words works with any of them, so it can choose one while it runs, and its tests can give it a stand-in. Ian's Forth's words for them come from Gforth's objects.fs, without the classes that go with them there. This guide assumes you've read the [tutorial](Tutorial.md), or know some Forth already.
+
+If you know Go, these interfaces are for the same things as Go's, with two differences. An implementation says which interfaces it implements, rather than implementing every interface whose words it happens to have. And Ian's Forth checks an implementation as the program loads, and each call as the program runs, where Go checks them when it compiles, before the program runs.
 
 The guide builds a program for a weather station: a board with a humidity sensor, which the program reads over a serial port. The same program can run on a laptop with a simulated station instead, and its tests use readings recorded earlier.
 
@@ -15,7 +17,9 @@ END-INTERFACE STATION
 
 An interface's words are called selectors. `HUMIDITY` leaves the humidity, in percent, and `EACH-READING` runs `xt` on each reading that the station has taken, oldest first.
 
-A selector has to have a stack comment, because the comment says where the value goes. The value is the top item, as in `HUMIDITY`, unless the last item before the dashes is an xt. Then the value is the item below it, as in `EACH-READING`, so the xt goes last, as it does in `EACH-LINE` and the other words of Ian's Forth that run one.
+A selector has to have a stack comment, because the comment is a contract. It says where the value goes, and how many items the selector takes and leaves.
+
+Only the kinds of the items in the comment matter, not their names, so `station` could be `sensor` and nothing would change. The kinds are names such as `n`, `addr`, `xt` and `ior`, and [Design Principles](Design.md#comments-and-contracts) lists them all. The value is the last item before the dashes, as in `HUMIDITY`, unless that item is an xt, such as `xt` or `xt2`. Then the value is the item below it, as in `EACH-READING`, so the xt goes last, as it does in `EACH-LINE` and the other words of Ian's Forth that run one. A name that isn't a kind is a plain cell, so in `( station action -- )`, the value would be the top item, where `action` is.
 
 ## Implementing it
 
@@ -149,16 +153,44 @@ WEATHER REPORT  \ Now 50 peak 66
 
 ## When something's wrong
 
-An implementation has to define every selector of the interfaces it implements, and `END-IMPLEMENTATION` names any that it doesn't. While `WARNINGS` is on, it also warns about a method whose stack comment doesn't match its selector's:
+An implementation has to define every selector of the interfaces it implements, and `END-IMPLEMENTATION` names any that it doesn't:
+
+```forth
+BEGIN-IMPLEMENTATION HALF-STATION
+  STATION IMPLEMENTATION
+  : HUMIDITY ( n -- n ) ;
+END-IMPLEMENTATION
+\ END-IMPLEMENTATION: HALF-STATION is missing EACH-READING.
+```
+
+Each method has to keep its selector's contract, too. `END-IMPLEMENTATION` throws exception -298 for a method that takes or leaves a different number of items from what its selector says. It tells what a method does from the method's own stack comment, or from its code when it has none:
 
 ```forth
 BEGIN-IMPLEMENTATION BROKEN-STATION
   STATION IMPLEMENTATION
   : HUMIDITY ( n -- n n )  DUP ;
+  : EACH-READING ( n xt -- )  2DROP ;
 END-IMPLEMENTATION
-\ Warning: HUMIDITY in BROKEN-STATION takes 1 item and leaves 2, but its selector says ( station -- n ).
-\ END-IMPLEMENTATION: BROKEN-STATION is missing EACH-READING.
+\ END-IMPLEMENTATION: HUMIDITY in BROKEN-STATION takes 1 item and leaves 2, but its selector says ( station -- n ).
 ```
+
+It can't always tell, as when a method runs an xt, so each selector also checks what its method left every time it runs. This station asks a word for its humidity, so a test can give it any word, and the second word leaves one item too many:
+
+```forth
+BEGIN-IMPLEMENTATION ASKING-STATION
+  STATION IMPLEMENTATION
+  : HUMIDITY ( xt -- n )  EXECUTE ;
+  : EACH-READING ( xt1 xt2 -- )  SWAP EXECUTE SWAP EXECUTE ;
+END-IMPLEMENTATION
+
+: DAMP ( -- n )  85 ;
+: TWO-READINGS ( -- n n )  85 90 ;
+' DAMP ASKING-STATION HUMIDITY .  \ 85
+' TWO-READINGS ASKING-STATION HUMIDITY
+\ HUMIDITY: HUMIDITY in ASKING-STATION left 1 more item than its selector ( station -- n ) says.
+```
+
+The selector throws -298 with a message that names the method, so the mistake is found where it was made, rather than wherever the extra item gets in the way. A selector whose comment has `i*x` or `j*x` doesn't say how many items its method leaves, so it doesn't check.
 
 A selector throws exception -269 when it's given something that isn't a value of its interface, such as a number, a value of another interface, or a value that's been given back with `FREE`:
 

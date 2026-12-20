@@ -57,7 +57,7 @@ Nothing is compiled, so a package can bind a library such as SQLite in Forth, an
 
 ## Interfaces
 
-An interface is a set of words that different kinds of value each do in their own way, as in Go. Gforth's `INTERFACE`, `SELECTOR` and `END-INTERFACE` declare one, and `BEGIN-IMPLEMENTATION`, `IMPLEMENTATION` and `END-IMPLEMENTATION` say what its words do for one kind of value:
+An interface is a set of words that different kinds of value each do in their own way. They're for what Go's interfaces are for, but an implementation names the interfaces it implements rather than matching them by shape, and Ian's Forth checks them as a program loads and runs rather than when it compiles. Gforth's `INTERFACE`, `SELECTOR` and `END-INTERFACE` declare one, and `BEGIN-IMPLEMENTATION`, `IMPLEMENTATION` and `END-IMPLEMENTATION` say what its words do for one kind of value:
 
 ```forth
 INTERFACE

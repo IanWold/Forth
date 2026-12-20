@@ -133,7 +133,8 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -295 THROW                          \ Error: THROW: C function not found.
 -296 THROW                          \ Error: THROW: No callbacks left.
 -297 THROW                          \ Error: THROW: Library loaded twice.
--298 THROW                          \ Error: THROW: Uncaught exception -298.
+-298 THROW                          \ Error: THROW: Method disagrees with its selector.
+-299 THROW                          \ Error: THROW: Uncaught exception -299.
 S" Too cold." EXCEPTION THROW       \ Error: THROW: Too cold.
 -2049 THROW                         \ Error: THROW: Uncaught exception -2049.
 QUOTED                              \ Error: QUOTED: EXECUTE: /: Division by zero.
@@ -186,6 +187,11 @@ METER IMPLEMENTATION
 END-IMPLEMENTATION                  \ Error: END-IMPLEMENTATION: BLANK-METER is missing GAUGE.
 5 BLANK-METER GAUGE                 \ Error: GAUGE: BLANK-METER is missing GAUGE.
 5 GAUGE                             \ Error: GAUGE: Requires a value of METER.
+BEGIN-IMPLEMENTATION LOUD-METER
+METER IMPLEMENTATION
+: GAUGE ( n -- n n )  DUP ;
+END-IMPLEMENTATION                  \ Error: END-IMPLEMENTATION: GAUGE in LOUD-METER takes 1 item and leaves 2, but its selector says ( meter -- n ).
+5 LOUD-METER GAUGE                  \ Error: GAUGE: GAUGE in LOUD-METER left 1 more item than its selector ( meter -- n ) says.
 METER IMPLEMENTATION                \ Error: IMPLEMENTATION: IMPLEMENTATION without BEGIN-IMPLEMENTATION.
 END-IMPLEMENTATION                  \ Error: END-IMPLEMENTATION: END-IMPLEMENTATION without BEGIN-IMPLEMENTATION.
 END-INTERFACE LOOSE                 \ Error: END-INTERFACE: END-INTERFACE without INTERFACE.

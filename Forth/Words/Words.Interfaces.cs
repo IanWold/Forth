@@ -55,18 +55,22 @@ public static partial class Words {
             ( "name" -- )
 
             Declares a selector, which is a word of the interface between INTERFACE and END-INTERFACE.
-            Its stack comment has to follow the name, since it says where the value goes and what the selector does to the stack:
+            Its stack comment has to follow the name, since it's a contract that says where the value goes and what the selector does to the stack:
 
                 INTERFACE
                   SELECTOR AREA ( shape -- n )
                   SELECTOR EACH-CORNER ( shape xt -- )
                 END-INTERFACE SHAPE
 
-            The value is the top item, or the item below it when the last item before the dashes is an xt, so the xt goes last as it does in EACH-LINE.
+            Only the kinds of the items in the comment matter, not their names, so a name such as shape or action is a plain cell.
+            The value is the last item before the dashes, unless that item is an xt, such as xt or xt2, and then the value is the item below it, so the xt goes last as it does in EACH-LINE.
             The selector runs the word of the same name that the value's implementation defined, with the implementation's own item in place of the value.
 
             It throws exception -269 if what's in the value's place isn't a value of the interface.
             When the last item after the dashes is an ior, it leaves zeros and an ior of -269 instead, as the file words do for a file that isn't open.
+
+            It throws exception -298 if the method leaves more or fewer items than the comment says, and the message names the method.
+            A comment with i*x or j*x doesn't say how many, so a selector with one doesn't check.
 
             The stack comment is what the stack-effect checker uses for the words that use the selector, as it uses the comments of other words.
 
@@ -112,7 +116,7 @@ public static partial class Words {
 
                 var taken = Cells(tokens[..dashes]);
                 var left = Cells(tokens[(dashes + 1)..]);
-                var position = taken is [.., var last] && last.StartsWith("xt", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+                var position = taken is [.., var last] && Kinds.Of(last) is "xt" ? 1 : 0;
 
                 if (taken.Count <= position) {
                     return missing;
@@ -120,7 +124,7 @@ public static partial class Words {
 
                 var comment = $"( {string.Join(' ', tokens)} )";
                 var effect = Checker.Parse(comment) ?? Effect.Unknown;
-                var ior = left is [.., "ior" or "IOR"] && effect.Known && effect.Leaves > 0;
+                var ior = left is [.., var result] && Kinds.Of(result) is "ior" && effect.Known && effect.Leaves > 0;
                 var selector = new Selector(owner, owner.Selectors.Count, comment, taken[^(position + 1)], position, ior, effect) {
                     Description = $"{comment}\n\nA selector.",
                 };
@@ -302,18 +306,27 @@ public static partial class Words {
             It throws exception -294 if the implementation doesn't define every selector of its interfaces, and the message names the ones it's missing.
             A selector whose method is missing throws -294 too.
 
-            While WARNINGS is on, it warns about a method that takes or leaves a different number of items from what its selector's stack comment says.
+            It throws exception -298 if a method takes or leaves a different number of items from what its selector's stack comment says, and the message names the method.
+            The stack-effect checker tells what a method does from its own stack comment, or from its code when it has none.
+            Each selector also checks what its method leaves whenever it runs, which catches what the checker can't tell, as for a method that uses EXECUTE.
 
             It throws exception -22 without BEGIN-IMPLEMENTATION.
 
             END-IMPLEMENTATION isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: BEGIN-IMPLEMENTATION, IMPLEMENTATION, WARNINGS
+            See also: BEGIN-IMPLEMENTATION, IMPLEMENTATION, SELECTOR
             """
         ] =
             new(state => {
-                static string Counts(int takes, int leaves) =>
-                    $"takes {(takes == 1 ? "1 item" : $"{takes} items")} and leaves {(leaves == 0 ? "none" : leaves)}";
+                static bool Agrees(int saysTakes, int saysLeaves, int takes, int leaves) =>
+                    takes <= saysTakes && leaves - takes == saysLeaves - saysTakes;
+
+                static string Counts(int saysTakes, int takes, int leaves) {
+                    var taken = Math.Max(takes, saysTakes);
+                    var left = taken - takes + leaves;
+
+                    return $"takes {(taken == 1 ? "1 item" : $"{taken} items")} and leaves {(left == 0 ? "none" : left)}";
+                }
 
                 if (state.Implementing is not { } implementing) {
                     return Errors.Mismatch("END-IMPLEMENTATION without BEGIN-IMPLEMENTATION.");
@@ -324,6 +337,7 @@ public static partial class Words {
                 implementing.Finish();
 
                 var missing = new List<string>();
+                Error? disagreement = null;
 
                 foreach (var (selector, method) in implementing.Methods()) {
                     if (method is null) {
@@ -334,22 +348,23 @@ public static partial class Words {
                     var said = selector.Effect!;
                     var has = Checker.EffectOf(method);
 
-                    if (!said.Known || !has.Known || said.Otherwise is not null || has.Otherwise is not null) {
+                    if (disagreement is not null || !said.Known || !has.Known || said.Otherwise is not null || has.Otherwise is not null) {
                         continue;
                     }
 
                     var agree = said.Floats || has.Floats
-                        ? said.Takes == has.Takes && said.Leaves == has.Leaves && said.FloatsTaken == has.FloatsTaken && said.FloatsLeft == has.FloatsLeft
-                        : said.Takes + said.FloatsTaken == has.Takes + has.FloatsTaken && said.Leaves + said.FloatsLeft == has.Leaves + has.FloatsLeft;
+                        ? Agrees(said.Takes, said.Leaves, has.Takes, has.Leaves) && Agrees(said.FloatsTaken, said.FloatsLeft, has.FloatsTaken, has.FloatsLeft)
+                        : Agrees(said.Takes + said.FloatsTaken, said.Leaves + said.FloatsLeft, has.Takes + has.FloatsTaken, has.Leaves + has.FloatsLeft);
 
                     if (!agree) {
-                        var floats = has.FloatsTaken + has.FloatsLeft > 0 ? $", and {Counts(has.FloatsTaken, has.FloatsLeft)} on the floating-point stack" : "";
+                        var floats = has.FloatsTaken + has.FloatsLeft > 0 ? $", and {Counts(said.FloatsTaken, has.FloatsTaken, has.FloatsLeft)} on the floating-point stack" : "";
 
-                        state.Warn($"{method.Name} in {implementing.Name} {Counts(has.Takes, has.Leaves)}{floats}, but its selector says {selector.Comment}.", method.Line);
+                        disagreement = new Error(Errors.MethodMismatch, $"{method.Name} in {implementing.Name} {Counts(said.Takes, has.Takes, has.Leaves)}{floats}, but its selector says {selector.Comment}.");
                     }
                 }
 
-                return missing.Count == 0 ? Result.Ok : new Error(Errors.MissingMethod, $"{implementing.Name} is missing {Interface.Join(missing)}.");
+                return missing.Count > 0 ? new Error(Errors.MissingMethod, $"{implementing.Name} is missing {Interface.Join(missing)}.")
+                    : disagreement ?? Result.Ok;
             }),
 
         ["IMPLEMENTS?", """

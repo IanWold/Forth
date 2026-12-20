@@ -14,14 +14,16 @@ public class Instance(Implementation implementation, long value) {
             throw new Refusal(new Error(Errors.InvalidHandle, $"Requires a value of {owner.Name}."));
         }
 
-        var name = owner.Selectors[index].Name;
+        var selector = owner.Selectors[index];
+        var name = selector.Name;
 
         if (methods[index] is not { } method) {
             throw new Interruption(new Error(Errors.MissingMethod, $"{Implementation.Name} is missing {name}."));
         }
 
         var stack = state.Stack;
-        var below = arguments.Length - owner.Selectors[index].Position;
+        var depth = stack.Count;
+        var below = arguments.Length - selector.Position;
 
         foreach (var argument in arguments[..below]) {
             stack.Push(argument);
@@ -40,8 +42,8 @@ public class Instance(Implementation implementation, long value) {
                 throw new Interruption(new Error(Errors.Unsupported, $"Cannot use BYE in {name} in {Implementation.Name}."));
         }
 
-        if (stack.Count < results + 1) {
-            throw new Interruption(Errors.Underflow(results + 1));
+        if (stack.Count != depth + results + 1) {
+            throw new Interruption(selector.Disagree(Implementation, method, stack.Count - depth - results - 1, ""));
         }
 
         var ior = stack.Pop();

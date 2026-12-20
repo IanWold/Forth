@@ -81,6 +81,7 @@ public static class Errors {
     public const long MissingFunction = -295;
     public const long NoCallbacks = -296;
     public const long LibraryTwice = -297;
+    public const long MethodMismatch = -298;
     public const long FirstException = -2048;
 
     private static readonly string[] Standard = [
@@ -208,6 +209,7 @@ public static class Errors {
         "C function not found.",
         "No callbacks left.",
         "Library loaded twice.",
+        "Method disagrees with its selector.",
     ];
 
     public static Error Thrown(long code) =>

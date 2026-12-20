@@ -1,7 +1,16 @@
 namespace Forth;
 
 public record Selector : Word {
+    private readonly bool checks;
+    private readonly bool floats;
+    private readonly int change;
+    private readonly int failedChange;
+    private readonly int floatsChange;
+    private readonly int failedFloatsChange;
+
     public Selector(Interface owner, int index, string comment, string value, int position, bool ior, Effect effect) : base((Instruction)null!) {
+        var failed = effect.Otherwise ?? effect;
+
         Interface = owner;
         Index = index;
         Comment = comment;
@@ -10,6 +19,12 @@ public record Selector : Word {
         Ior = ior;
         Effect = effect;
         Action = Dispatch;
+        checks = effect.Known;
+        floats = effect.Floats;
+        change = effect.Leaves - effect.Takes;
+        failedChange = failed.Leaves - failed.Takes;
+        floatsChange = effect.FloatsLeft - effect.FloatsTaken;
+        failedFloatsChange = failed.FloatsLeft - failed.FloatsTaken;
     }
 
     public Interface Interface { get; }
@@ -40,8 +55,33 @@ public record Selector : Word {
 
         slot = instance.Value;
 
-        return method.Action(state);
+        if (!checks) {
+            return method.Action(state);
+        }
+
+        var depth = stack.Count;
+        var floatsDepth = state.Floats.Count;
+        var result = method.Action(state);
+
+        if (!ReferenceEquals(result.Value, Ok.Instance)) {
+            return result;
+        }
+
+        var changed = stack.Count - depth;
+
+        if (changed != change && changed != failedChange) {
+            return Disagree(instance.Implementation, method, changed - change, "");
+        }
+
+        if (floats && state.Floats.Count - floatsDepth is var floatsChanged && floatsChanged != floatsChange && floatsChanged != failedFloatsChange) {
+            return Disagree(instance.Implementation, method, floatsChanged - floatsChange, " on the floating-point stack");
+        }
+
+        return result;
     }
+
+    public Error Disagree(Implementation implementation, Word method, int extra, string where) =>
+        new(Errors.MethodMismatch, $"{method.Name} in {implementation.Name} left {Math.Abs(extra)} {(extra > 0 ? "more" : "fewer")} {(Math.Abs(extra) == 1 ? "item" : "items")}{where} than its selector {Comment} says.");
 
     private Result Refuse(State state) {
         if (!Ior) {
