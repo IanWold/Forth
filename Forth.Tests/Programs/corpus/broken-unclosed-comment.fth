@@ -10,3 +10,5 @@ T{ 4 8 MEAN -> 6 }T
 : SPREAD  - ABS ;
 T{ 3 9 SPREAD -> 6 }T
 : LARGEST  MAX MAX ;
+
+\ Check: broken-unclosed-comment.fth:8:1: error: (: Unclosed comment. [-39]

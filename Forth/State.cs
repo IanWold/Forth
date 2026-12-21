@@ -158,6 +158,7 @@ public class State {
     public int UserUsed { get; set; } = 1;
     public List<Interface> Interfaces { get; } = [];
     public List<Implementation> Implementations { get; } = [];
+    public Action<string, string, string, int, int>? Warned { get; set; }
 
     public Source Source { get; private set; } = null!;
 
@@ -385,6 +386,11 @@ public class State {
 
     public void Warn(string message, string name, int line = 0, int column = 0) {
         if (Memory[Warnings] == 0) {
+            return;
+        }
+
+        if (Warned is { } warned && Reading() is ({ } file, var at)) {
+            warned(message, name, file.FullPath, line > 0 ? line : file.Line, column > 0 ? column : at);
             return;
         }
 

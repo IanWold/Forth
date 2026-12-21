@@ -1,0 +1,3 @@
+\ Command line: ians-forth --check
+\ Error: Usage: ians-forth --check FILE...
+\ Exit code: 1

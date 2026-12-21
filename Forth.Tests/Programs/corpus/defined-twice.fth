@@ -94,3 +94,6 @@ T{ UNIT S" cm" COMPARE -> 0 }T
 T{ DEPTH FDEPTH -> 0 0 }T
 
 CR .( End of defined twice corpus) CR
+
+\ Check: defined-twice.fth:48:1: warning: . replaces a built-in word. [redefined]
+\ Check: defined-twice.fth:49:1: warning: EMIT replaces a built-in word. [redefined]

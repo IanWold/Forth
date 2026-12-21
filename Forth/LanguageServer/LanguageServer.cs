@@ -1,0 +1,583 @@
+using System.Globalization;
+using System.Text;
+
+namespace Forth;
+
+public class LanguageServer(Stream input, Stream output) {
+    private static readonly string[] TokenTypes = ["keyword", "function", "type", "number", "string", "comment"];
+    private static readonly string[] TokenModifiers = ["declaration", "defaultLibrary"];
+
+    private readonly Dictionary<string, (string Uri, string[] Lines)> open = [];
+    private readonly Dictionary<string, Analysis> analyses = [];
+    private bool shutdown;
+
+    public static int Serve() {
+        using var input = Console.OpenStandardInput();
+        using var output = Console.OpenStandardOutput();
+
+        return new LanguageServer(input, output).Run();
+    }
+
+    public static int Check(string[] files) {
+        if (files.Length == 0) {
+            Write(Theme.Paint("Usage: ians-forth --check FILE...", Role.Error, Theme.OnErrors));
+            return 1;
+        }
+
+        HashSet<string> seen = [];
+        var failed = false;
+
+        foreach (var file in files) {
+            if (!File.Exists(file)) {
+                Write(Theme.Paint($"File not found: {file}", Role.Error, Theme.OnErrors));
+                failed = true;
+                continue;
+            }
+
+            var analysis = new Reader(Disk).Read(file);
+            var order = analysis.Documents.Keys.ToList();
+
+            foreach (var diagnostic in analysis.Diagnostics.Where(diagnostic => !analysis.Documents[diagnostic.File].Package).OrderBy(diagnostic => order.IndexOf(diagnostic.File)).ThenBy(diagnostic => diagnostic.Line).ThenBy(diagnostic => diagnostic.Start)) {
+                var place = $"{Words.Shown(diagnostic.File)}:{diagnostic.Line + 1}:{diagnostic.Start + 1}";
+                var (kind, role) = diagnostic.Severity switch {
+                    Severity.Error => ("error", Role.Error),
+                    Severity.Warning => ("warning", Role.Warning),
+                    _ => ("note", Role.Faint),
+                };
+                var line = $"{place}: {kind}: {diagnostic.Message} [{diagnostic.Code}]";
+
+                if (!seen.Add(line)) {
+                    continue;
+                }
+
+                failed |= diagnostic.Severity == Severity.Error;
+                Write(diagnostic.Severity == Severity.Error ? Theme.Paint(line, role, Theme.OnErrors) : $"{place}: {Theme.Paint($"{kind}:", role, Theme.OnErrors)} {diagnostic.Message} [{diagnostic.Code}]");
+            }
+        }
+
+        return failed ? 1 : 0;
+
+        static void Write(string line) =>
+            Console.Error.WriteLine(line);
+    }
+
+    public int Run() {
+        while (Receive() is { } message) {
+            var method = Get(message, "method") as string;
+            var parameters = Get(message, "params");
+            var asked = message is OrderedDictionary<string, object?> members && members.ContainsKey("id");
+            var id = Get(message, "id");
+
+            if (method == "exit") {
+                return shutdown ? 0 : 1;
+            }
+
+            object? result;
+
+            try {
+                result = Handle(method ?? "", parameters, out var known);
+
+                if (!known) {
+                    if (asked) {
+                        Send(Of(("jsonrpc", "2.0"), ("id", id), ("error", Of(("code", Number(-32601)), ("message", $"Unknown method {method}.")))));
+                    }
+
+                    continue;
+                }
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException) {
+                if (asked) {
+                    Send(Of(("jsonrpc", "2.0"), ("id", id), ("error", Of(("code", Number(-32603)), ("message", exception.Message)))));
+                }
+
+                continue;
+            }
+
+            if (asked) {
+                Send(Of(("jsonrpc", "2.0"), ("id", id), ("result", result)));
+            }
+        }
+
+        return shutdown ? 0 : 1;
+    }
+
+    private object? Handle(string method, object? parameters, out bool known) {
+        known = true;
+
+        switch (method) {
+            case "initialize":
+                return Of(
+                    ("capabilities", Of(
+                        ("positionEncoding", "utf-16"),
+                        ("textDocumentSync", Of(("openClose", true), ("change", Number(1)))),
+                        ("hoverProvider", true),
+                        ("completionProvider", Of(("resolveProvider", false))),
+                        ("definitionProvider", true),
+                        ("referencesProvider", true),
+                        ("documentSymbolProvider", true),
+                        ("semanticTokensProvider", Of(
+                            ("legend", Of(("tokenTypes", List(TokenTypes)), ("tokenModifiers", List(TokenModifiers)))),
+                            ("full", true)
+                        ))
+                    )),
+                    ("serverInfo", Of(("name", "ians-forth"), ("version", Release.Current?.ToString() ?? "")))
+                );
+
+            case "initialized" or "$/setTrace" or "$/cancelRequest" or "textDocument/didSave" or "workspace/didChangeConfiguration" or "workspace/didChangeWatchedFiles":
+                return null;
+
+            case "shutdown":
+                shutdown = true;
+                return null;
+
+            case "textDocument/didOpen":
+                Opened(Get(Get(parameters, "textDocument"), "uri") as string, Get(Get(parameters, "textDocument"), "text") as string);
+                return null;
+
+            case "textDocument/didChange":
+                Opened(Get(Get(parameters, "textDocument"), "uri") as string, Get(Get(parameters, "contentChanges") is List<object?> { Count: > 0 } changes ? changes[^1] : null, "text") as string);
+                return null;
+
+            case "textDocument/didClose":
+                if (Get(Get(parameters, "textDocument"), "uri") is string closed) {
+                    var path = PathOf(closed);
+
+                    open.Remove(path);
+                    analyses.Remove(path);
+                    Send(Of(("jsonrpc", "2.0"), ("method", "textDocument/publishDiagnostics"), ("params", Of(("uri", closed), ("diagnostics", new List<object?>())))));
+                }
+
+                return null;
+
+            case "textDocument/hover":
+                return Hover(parameters);
+
+            case "textDocument/completion":
+                return Complete(parameters);
+
+            case "textDocument/definition":
+                return Definition(parameters);
+
+            case "textDocument/references":
+                return References(parameters);
+
+            case "textDocument/documentSymbol":
+                return Symbols(parameters);
+
+            case "textDocument/semanticTokens/full":
+                return Tokens(parameters);
+
+            default:
+                known = false;
+                return null;
+        }
+    }
+
+    private void Opened(string? uri, string? text) {
+        if (uri is null || text is null) {
+            return;
+        }
+
+        var path = PathOf(uri);
+
+        open[path] = (uri, Reader.Split(text));
+
+        var analysis = Analyze(path);
+        List<object?> diagnostics = [..
+            analysis.Diagnostics.Where(diagnostic => diagnostic.File == path).Select(diagnostic => Of(
+                ("range", Range(diagnostic.Line, diagnostic.Start, diagnostic.Line, diagnostic.End)),
+                ("severity", Number((int)diagnostic.Severity)),
+                ("code", long.TryParse(diagnostic.Code, CultureInfo.InvariantCulture, out var code) ? Number(code) : diagnostic.Code),
+                ("source", "ians-forth"),
+                ("message", diagnostic.Message)
+            ))
+        ];
+
+        Send(Of(("jsonrpc", "2.0"), ("method", "textDocument/publishDiagnostics"), ("params", Of(("uri", uri), ("diagnostics", diagnostics)))));
+    }
+
+    private Analysis Analyze(string path) {
+        var analysis = new Reader(file => open.TryGetValue(file, out var document) ? document.Lines : Disk(file)).Read(path);
+
+        analyses[path] = analysis;
+
+        return analysis;
+    }
+
+    private (Analysis Analysis, Document Document, string Path, int Line, int Character)? Find(object? parameters) {
+        if (Get(Get(parameters, "textDocument"), "uri") is not string uri) {
+            return null;
+        }
+
+        var path = PathOf(uri);
+        var analysis = analyses.TryGetValue(path, out var known) ? known : Analyze(path);
+
+        if (!analysis.Documents.TryGetValue(path, out var document)) {
+            return null;
+        }
+
+        var position = Get(parameters, "position");
+
+        return (analysis, document, path, Integer(Get(position, "line")), Integer(Get(position, "character")));
+    }
+
+    private static Use? UseAt(Document document, int line, int character) {
+        if (line < 0 || line >= document.Uses.Length) {
+            return null;
+        }
+
+        var uses = document.Uses[line];
+
+        return uses.FirstOrDefault(use => use.Start <= character && character < use.End) ?? uses.FirstOrDefault(use => use.End == character);
+    }
+
+    private object? Hover(object? parameters) {
+        if (Find(parameters) is not var (analysis, document, _, line, character) || UseAt(document, line, character) is not { } use) {
+            return null;
+        }
+
+        return Of(
+            ("contents", Of(("kind", "markdown"), ("value", Describe(analysis, use.Word)))),
+            ("range", Range(use.Line, use.Start, use.Line, use.End))
+        );
+    }
+
+    private static string Describe(Analysis analysis, Word word) {
+        var builder = new StringBuilder();
+
+        if (!analysis.Defined.TryGetValue(word, out var symbol)) {
+            var parts = word.Description.Split('\n', 2);
+
+            builder.Append("```forth\n").Append($"{word.Name} {parts[0].Trim()}".TrimEnd()).Append("\n```\n");
+
+            if (parts.Length > 1) {
+                builder.Append('\n').Append(Markdown(parts[1].Trim('\n'))).Append('\n');
+            }
+
+            if (Words.TryGetBuiltIn(word.Name, out _, out var list) && Words.Reference(word.Name, list) is var (heading, page)) {
+                builder.Append($"\n[{Escape(heading)} reference]({page})\n");
+            }
+
+            return builder.ToString();
+        }
+
+        var effect = symbol.Comment ?? Highlighter.Effect(word);
+
+        builder.Append("```forth\n").Append($"{symbol.Definer} {symbol.Name} {effect}".TrimEnd()).Append("\n```\n");
+
+        if (analysis.Documents.TryGetValue(symbol.File, out var document)) {
+            List<string> above = [];
+
+            for (var i = symbol.Line - 1; i >= 0 && document.Lines[i].TrimStart() is var comment && (comment == "\\" || comment.StartsWith("\\ ", StringComparison.Ordinal)); i--) {
+                above.Insert(0, comment[1..].Trim());
+            }
+
+            if (above.Count > 0) {
+                builder.Append('\n').Append(Markdown(string.Join('\n', above))).Append('\n');
+            }
+        }
+
+        if (word.Documented && word.Description.Split('\n', 2) is [_, var help]) {
+            builder.Append('\n').Append(Markdown(help.Trim('\n'))).Append('\n');
+        }
+
+        if (word.Verdict is { Sentence: var sentence }) {
+            builder.Append('\n').Append(Escape(sentence)).Append('\n');
+        }
+
+        builder.Append($"\n{Escape($"{Words.Shown(symbol.File)}:{symbol.Line + 1}")}\n");
+
+        return builder.ToString();
+    }
+
+    private object? Complete(object? parameters) {
+        if (Find(parameters) is not var (analysis, document, _, line, character) || line >= document.Lines.Length) {
+            return new List<object?>();
+        }
+
+        var text = document.Lines[line];
+        var end = Math.Min(character, text.Length);
+        var start = end;
+
+        while (start > 0 && text[start - 1] > ' ') {
+            start--;
+        }
+
+        var prefix = text[start..end];
+        var lower = prefix.Any(char.IsLower) && !prefix.Any(char.IsUpper);
+        var state = analysis.State;
+        var order = document.Orders[line] ?? [.. state.Order];
+        var tick = document.Ticks[line];
+        var range = Range(line, start, line, end);
+        HashSet<string> seen = [with(StringComparer.OrdinalIgnoreCase)];
+        List<object?> items = [];
+
+        foreach (var list in order) {
+            if (!state.WordLists.Contains(list)) {
+                continue;
+            }
+
+            foreach (var word in state.Contents(list)) {
+                if (!word.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || word.Name.Length == 0) {
+                    continue;
+                }
+
+                if (analysis.Defined.TryGetValue(word, out var symbol) && symbol.Tick > tick || !seen.Add(word.Name)) {
+                    continue;
+                }
+
+                var name = lower ? word.Name.ToLowerInvariant() : word.Name;
+                var effect = symbol?.Comment ?? Highlighter.Effect(word);
+
+                items.Add(Of(
+                    ("label", name),
+                    ("kind", Number(Kind(word))),
+                    ("detail", effect),
+                    ("textEdit", Of(("range", range), ("newText", name)))
+                ));
+            }
+        }
+
+        return Of(("isIncomplete", false), ("items", items));
+
+        static int Kind(Word word) => word switch {
+            Value or FloatValue or DoubleValue or Created => 6,
+            PackageWord => 9,
+            Interface => 8,
+            { Source: { } source } when source.StartsWith("VOCABULARY ", StringComparison.Ordinal) => 9,
+            { Immediate: true } => 14,
+            _ => 3,
+        };
+    }
+
+    private OrderedDictionary<string, object?>? Definition(object? parameters) {
+        if (Find(parameters) is not var (analysis, document, _, line, character) || UseAt(document, line, character) is not { } use || !analysis.Defined.TryGetValue(use.Word, out var symbol)) {
+            return null;
+        }
+
+        return Location(symbol.File, symbol.Line, symbol.Start, symbol.End);
+    }
+
+    private List<object?>? References(object? parameters) {
+        if (Find(parameters) is not var (analysis, document, _, line, character) || UseAt(document, line, character) is not { } use) {
+            return [];
+        }
+
+        var declarations = Get(Get(parameters, "context"), "includeDeclaration") is not false;
+        List<object?> locations = [];
+
+        foreach (var (file, other) in analysis.Documents) {
+            foreach (var uses in other.Uses) {
+                foreach (var found in uses) {
+                    if (ReferenceEquals(found.Word, use.Word) && (declarations || !found.Declares)) {
+                        locations.Add(Location(file, found.Line, found.Start, found.End));
+                    }
+                }
+            }
+        }
+
+        return locations;
+    }
+
+    private List<object?>? Symbols(object? parameters) {
+        if (Get(Get(parameters, "textDocument"), "uri") is not string uri) {
+            return [];
+        }
+
+        var path = PathOf(uri);
+        var analysis = analyses.TryGetValue(path, out var known) ? known : Analyze(path);
+
+        return [.. analysis.Symbols.Where(symbol => symbol.File == path).OrderBy(symbol => symbol.Line).ThenBy(symbol => symbol.Start).Select(symbol => Of(
+            ("name", symbol.Name),
+            ("detail", symbol.Comment ?? (symbol.Word is { } word ? Highlighter.Effect(word) : "")),
+            ("kind", Number(symbol.Definer.ToUpperInvariant() switch {
+                "VARIABLE" or "2VARIABLE" or "FVARIABLE" or "VALUE" or "2VALUE" or "FVALUE" or "CREATE" or "BUFFER:" or "+USER" or "TASK" => 13,
+                "CONSTANT" or "2CONSTANT" or "FCONSTANT" or "MARKER" => 14,
+                "+FIELD" or "FIELD:" or "CFIELD:" or "FFIELD:" or "SFFIELD:" or "DFFIELD:" => 8,
+                "BEGIN-STRUCTURE" => 23,
+                "VOCABULARY" or "PACKAGE" => 3,
+                "END-INTERFACE" => 11,
+                "SELECTOR" => 6,
+                "BEGIN-IMPLEMENTATION" => 5,
+                _ => 12,
+            })),
+            ("range", Range(symbol.Line, Math.Min(symbol.Opened, symbol.Start), symbol.LastLine, symbol.LastLine == symbol.Line ? Math.Max(symbol.LastEnd, symbol.End) : symbol.LastEnd)),
+            ("selectionRange", Range(symbol.Line, symbol.Start, symbol.Line, symbol.End))
+        ))];
+    }
+
+    private OrderedDictionary<string, object?>? Tokens(object? parameters) {
+        if (Get(Get(parameters, "textDocument"), "uri") is not string uri) {
+            return null;
+        }
+
+        var path = PathOf(uri);
+        var analysis = analyses.TryGetValue(path, out var known) ? known : Analyze(path);
+        List<object?> data = [];
+
+        if (!analysis.Documents.TryGetValue(path, out var document)) {
+            return Of(("data", data));
+        }
+
+        var previousLine = 0;
+        var previousStart = 0;
+
+        for (var line = 0; line < document.Marks.Length; line++) {
+            foreach (var mark in document.Marks[line].OrderBy(mark => mark.Start)) {
+                var type = mark.Role switch {
+                    Role.Immediate => 0,
+                    Role.Parsing => 1,
+                    Role.Name => 2,
+                    Role.Number => 3,
+                    Role.Text => 4,
+                    Role.Comment => 5,
+                    _ => -1,
+                };
+
+                if (type < 0) {
+                    continue;
+                }
+
+                var modifiers = (mark.Word is { } word && Highlighter.IsBuiltIn(word) ? 2 : 0)
+                    | (document.Uses[line].Any(use => use.Declares && use.Start == mark.Start) ? 1 : 0);
+
+                data.Add(Number(line - previousLine));
+                data.Add(Number(line == previousLine ? mark.Start - previousStart : mark.Start));
+                data.Add(Number(mark.End - mark.Start));
+                data.Add(Number(type));
+                data.Add(Number(modifiers));
+
+                previousLine = line;
+                previousStart = mark.Start;
+            }
+        }
+
+        return Of(("data", data));
+    }
+
+    private OrderedDictionary<string, object?> Location(string path, int line, int start, int end) =>
+        Of(("uri", open.TryGetValue(path, out var document) ? document.Uri : new Uri(path).AbsoluteUri), ("range", Range(line, start, line, end)));
+
+    private static OrderedDictionary<string, object?> Range(int line, int start, int lastLine, int end) =>
+        Of(("start", Of(("line", Number(line)), ("character", Number(start)))), ("end", Of(("line", Number(lastLine)), ("character", Number(end)))));
+
+    private static string PathOf(string uri) =>
+        Uri.TryCreate(uri, UriKind.Absolute, out var parsed) && parsed.IsFile ? Path.GetFullPath(parsed.LocalPath) : Path.GetFullPath(Uri.EscapeDataString(uri));
+
+    private static string[]? Disk(string path) {
+        try {
+            return File.Exists(path) ? Reader.Split(File.ReadAllText(path)) : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+            return null;
+        }
+    }
+
+    private static string Markdown(string text) =>
+        string.Join('\n', text.Split('\n').Select(line => line.StartsWith("    ", StringComparison.Ordinal) ? line : Escape(line)));
+
+    private static string Escape(string text) {
+        var builder = new StringBuilder(text.Length);
+
+        foreach (var c in text) {
+            if (c is '\\' or '`' or '*' or '_' or '[' or ']' or '<' or '>' or '#' or '|' or '~' or '&') {
+                builder.Append('\\');
+            }
+
+            builder.Append(c);
+        }
+
+        return builder.ToString();
+    }
+
+    private object? Receive() {
+        var length = -1;
+
+        while (true) {
+            var header = Header();
+
+            if (header is null) {
+                return null;
+            }
+
+            if (header.Length == 0) {
+                break;
+            }
+
+            if (header.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase) && int.TryParse(header.AsSpan(15).Trim(), CultureInfo.InvariantCulture, out var parsed)) {
+                length = parsed;
+            }
+        }
+
+        if (length < 0) {
+            return new OrderedDictionary<string, object?>();
+        }
+
+        var body = new byte[length];
+        var read = 0;
+
+        while (read < length) {
+            var count = input.Read(body, read, length - read);
+
+            if (count <= 0) {
+                return null;
+            }
+
+            read += count;
+        }
+
+        return Json.Parse(Encoding.UTF8.GetString(body), out var message) is Ok ? message : new OrderedDictionary<string, object?>();
+    }
+
+    private string? Header() {
+        var bytes = new List<byte>();
+
+        while (true) {
+            var next = input.ReadByte();
+
+            if (next < 0) {
+                return null;
+            }
+
+            if (next == '\n') {
+                return Encoding.ASCII.GetString(bytes.ToArray()).TrimEnd('\r');
+            }
+
+            bytes.Add((byte)next);
+        }
+    }
+
+    private void Send(object message) {
+        var builder = new StringBuilder();
+
+        Json.TryWrite(builder, message);
+
+        var body = Encoding.UTF8.GetBytes(builder.ToString());
+
+        output.Write(Encoding.ASCII.GetBytes($"Content-Length: {body.Length}\r\n\r\n"));
+        output.Write(body);
+        output.Flush();
+    }
+
+    private static object? Get(object? value, string key) =>
+        value is OrderedDictionary<string, object?> members && members.TryGetValue(key, out var member) ? member : null;
+
+    private static int Integer(object? value) =>
+        value is JsonNumber { Text: var text } && int.TryParse(text, CultureInfo.InvariantCulture, out var number) ? number : 0;
+
+    private static JsonNumber Number(long value) =>
+        new(value.ToString(CultureInfo.InvariantCulture));
+
+    private static List<object?> List(IEnumerable<string> items) =>
+        [.. items];
+
+    private static OrderedDictionary<string, object?> Of(params (string Key, object? Value)[] members) {
+        var dictionary = new OrderedDictionary<string, object?>();
+
+        foreach (var (key, value) in members) {
+            dictionary.Add(key, value);
+        }
+
+        return dictionary;
+    }
+}

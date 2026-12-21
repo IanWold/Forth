@@ -118,11 +118,12 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             names.Clear();
             file.Contents = Encoding.UTF8.GetBytes(block.Replace(file.Text, match => {
                 var lines = WebUtility.HtmlDecode(match.Groups["code"].Value).Split('\n');
+                var reading = new Reading(names) { Lines = match.Groups["language"].Value == "forth" };
                 var html = match.Groups["language"].Value switch {
-                    "forth" => lines.Select(Painted),
+                    "forth" => lines.Select(line => Painted(line, reading)),
                     "" when lines[0].StartsWith("||>") => lines.Select(line => line switch {
-                        ['|', '|', '>', .. var code] => Span("||>", Role.Prompt) + Painted(code),
-                        ['.', '.', '.', .. var code] => Span("...", Role.Faint) + Painted(code),
+                        ['|', '|', '>', .. var code] => Span("||>", Role.Prompt) + Painted(code, reading),
+                        ['.', '.', '.', .. var code] => Span("...", Role.Faint) + Painted(code, reading),
                         ['<', ..] => stack.Replace(line, item => Span(item.Value, item.Value is ['<', ..] or [_, ':'] or "..." or "hex" or "base" ? Role.Faint : Role.Item)),
                         _ => WebUtility.HtmlEncode(line),
                     }),
@@ -133,11 +134,11 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             }));
         }
 
-        string Painted(string line) {
+        string Painted(string line, Reading reading) {
             var html = new StringBuilder();
             var at = 0;
 
-            foreach (var mark in Highlighter.Scan(state, line, names: names).Where(mark => mark.Role is not (Role.Plain or Role.Unknown))) {
+            foreach (var mark in Highlighter.Scan(state, line, reading).Where(mark => mark.Role is not (Role.Plain or Role.Unknown))) {
                 html.Append(WebUtility.HtmlEncode(line[at..mark.Start])).Append(Span(line[mark.Start..mark.End], mark.Role));
                 at = mark.End;
             }

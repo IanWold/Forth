@@ -7,3 +7,5 @@ T{ HOURLY -> 4 }T
 
 : DAILY-TOTAL ( -- n )
     HOURLY 24 *
+
+\ Check: broken-definition.fth:8:1: error: Unclosed definition of DAILY-TOTAL. [-22]

@@ -11,3 +11,5 @@ T{ 0 DRY? -> TRUE }T
     ;
 : LABEL ( mm -- addr u )  CLASSIFY 2 = IF S" heavy" ELSE S" light" THEN ;
 .( INCORRECT RESULT: ran after the unclosed IF) CR
+
+\ Check: broken-control.fth:11:5: error: ;: Unclosed ELSE. [-22]

@@ -9,3 +9,6 @@ T{ S" Sunny" ' SUNNY PRINTS? -> TRUE }T
 : FORECAST ( -- )  ." Rain later" ;
 : BRIEFING ( -- )  GREET FORECAST ;
 .( INCORRECT RESULT: ran after the unclosed string) CR
+
+\ Check: broken-string.fth:9:3: error: FORECAST: Unable to recognize word. [-13]
+\ Check: broken-string.fth:10:26: error: FORECAST: Unable to recognize word. [-13]

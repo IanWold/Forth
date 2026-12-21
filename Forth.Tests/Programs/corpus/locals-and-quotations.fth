@@ -107,3 +107,5 @@ T{ 5 TRIPLE -> 15 }T
 T{ DEPTH FDEPTH -> 0 0 }T
 
 CR .( End of locals and quotations corpus) CR
+
+\ Check: locals-and-quotations.fth:105:6: note: TRIPLE: Unable to recognize word. [-13]

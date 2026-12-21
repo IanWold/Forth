@@ -90,3 +90,15 @@ T{ 0 ANEMOMETER SUMMARY 0 RAIN-GAUGE SUMMARY -> 16 8 }T
 T{ DEPTH FDEPTH -> 0 0 }T
 
 CR .( End of defining words corpus) CR
+
+\ Check: defining-words.fth:8:4: note: THERMOMETER: Unable to recognize word. [-13]
+\ Check: defining-words.fth:8:16: note: BAROMETER: Unable to recognize word. [-13]
+\ Check: defining-words.fth:14:4: note: NORTH: Unable to recognize word. [-13]
+\ Check: defining-words.fth:14:10: note: EAST: Unable to recognize word. [-13]
+\ Check: defining-words.fth:14:15: note: SOUTH: Unable to recognize word. [-13]
+\ Check: defining-words.fth:14:21: note: WEST: Unable to recognize word. [-13]
+\ Check: defining-words.fth:27:4: note: AIR-LOW: Unable to recognize word. [-13]
+\ Check: defining-words.fth:27:12: note: AIR-HIGH: Unable to recognize word. [-13]
+\ Check: defining-words.fth:27:21: note: HUMIDITY-HIGH: Unable to recognize word. [-13]
+\ Check: defining-words.fth:34:7: note: CELSIUS-ABS: Unable to recognize word. [-13]
+\ Check: defining-words.fth:40:26: note: FREEZING: Unable to recognize word. [-13]
