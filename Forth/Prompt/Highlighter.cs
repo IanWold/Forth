@@ -16,7 +16,7 @@ public static partial class Highlighter {
         while (Next(line, ref index) is (int start, int end)) {
             var token = line[start..end];
 
-            if (names.Contains(token) || state.Definition?.TryGetLocal(token, out _) == true) {
+            if (names.Contains(token) || state.Compiler.Definition?.TryGetLocal(token, out _) == true) {
                 marks.Add(new(start, end, Role.Plain));
                 continue;
             }
@@ -175,5 +175,5 @@ public static partial class Highlighter {
 
     private static bool Begins(State state, string prefix, HashSet<string> names) =>
         state.Order.Any(list => state.Contents(list).Any(word => word.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
-        || names.Concat(state.Definition?.Locals ?? []).Any(name => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+        || names.Concat(state.Compiler.Definition?.Locals ?? []).Any(name => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 }

@@ -1,7 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Forth;
@@ -45,9 +44,6 @@ public class State {
     private readonly Dictionary<long, Fid> files = [];
     private readonly Dictionary<long, Queue<string>> folders = [];
     private readonly long[] transient = new long[8];
-    private readonly List<Word> code = [];
-    private readonly List<int> positions = [];
-    private readonly StringBuilder text = new();
     private readonly List<string> arguments;
     private readonly Dictionary<string, (long Address, long Length)> permanent = [];
     private char[] scratch = new char[256];
@@ -100,7 +96,7 @@ public class State {
         }
 
         BuiltInLists = WordLists.Count;
-        Current = Forth;
+        Compiler = new Compiler(Forth);
         SetOrder([Forth]);
         Scheduler = new Scheduler(this);
     }
@@ -118,24 +114,16 @@ public class State {
     public int Depth { get; set; }
     public int LocalBase { get; set; }
     public int LocalTop { get; set; }
-    public List<Control> Control { get; } = [];
-    public Definition? Definition { get; set; }
     public Match? LastMatch { get; set; }
     public WordList Forth { get; }
     public List<WordList> WordLists { get; } = [];
     public IReadOnlyList<WordList> Order => order;
-    public WordList Current { get; set; }
     public Output Output { get; }
     public Input Input { get; }
-    public Word? Latest { get; private set; }
     public int Hold { get; set; } = HoldEnd;
     public int Precision { get; set; } = 15;
     public Error? Caught { get; set; }
-    public Trial? Trial { get; set; }
     public bool ExactFloats { get; set; } = true;
-    public long TestsRun { get; set; }
-    public long TestsFailed { get; set; }
-    public Coverage? Coverage { get; set; }
     public long UuidTime { get; set; }
     public int UuidCounter { get; set; }
     public int TokenStart { get; set; }
@@ -168,21 +156,15 @@ public class State {
     public Dictionary<string, string> ResponseHeaders { get; set; } = [with(StringComparer.OrdinalIgnoreCase)];
     public List<LogField> LogFields { get; set; } = [];
     public Scheduler Scheduler { get; }
-    public Turtle Turtle { get; } = new();
-    public Picture? Chart { get; set; }
-    public Dictionary<string, Effect>.AlternateLookup<ReadOnlySpan<char>> Declarations { get; } = new Dictionary<string, Effect>().GetAlternateLookup<ReadOnlySpan<char>>();
+    public Compiler Compiler { get; }
+    public Testing Testing { get; } = new();
+    public CInterface Native { get; } = new();
+    public Graphics Graphics { get; } = new();
     public long User { get; private set; } = UserArea;
     public int UserUsed { get; set; } = 1;
     public List<Interface> Interfaces { get; } = [];
-    public CLibrary? CLibrary { get; set; }
-    public CFunction? LastFunction { get; set; }
-    public Signature? LastSignature { get; set; }
-    public List<Callback> Callbacks { get; } = [];
-    public string LibraryError { get; set; } = "";
     public long Errno { get; set; }
     public List<Implementation> Implementations { get; } = [];
-    public Interface? Declaring { get; set; }
-    public Implementation? Implementing { get; set; }
 
     public Source Source { get; private set; } = null!;
 
@@ -197,8 +179,6 @@ public class State {
             return value is >= 2 and <= 36 ? (int)value : 0;
         }
     }
-
-    public bool IsDefining => Definition is not null;
 
     public bool Interrupted {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -301,8 +281,8 @@ public class State {
     public void Define(string name, Word word) {
         NumberNames |= Number.TryParse(name, 10, out _, out _) != NumberKind.None;
         word.Name = name;
-        (Implementing is { } implementing && implementing.Claim(word) ? implementing.List : Current).Add(word);
-        Latest = word;
+        (Compiler.Implementing is { } implementing && implementing.Claim(word) ? implementing.List : Compiler.Current).Add(word);
+        Compiler.Latest = word;
 
         if (!ReferenceEquals(word.Body?.Owner, word)) {
             Place(word);
@@ -368,24 +348,16 @@ public class State {
     }
 
     public Definition Begin(Word word, bool named) {
-        code.Clear();
-        positions.Clear();
-        text.Clear();
-
-        if (named) {
-            text.Append(": ");
-        }
-
         Place(word);
 
-        return Definition = new Definition(word, named, code, positions, text);
+        return Compiler.Begin(word, named);
     }
 
     public void Compile(Instruction instruction, Effect effect) =>
         Compile(new Word(instruction) { Effect = effect });
 
     public void Compile(Word word) {
-        var definition = Definition!;
+        var definition = Compiler.Definition!;
         definition.Code.Add(word);
         definition.Positions.Add(definition.Locate(Source, TokenStart));
     }
@@ -486,7 +458,7 @@ public class State {
     public void Reload() {
         Caught = null;
         Tokens.Reset(Source);
-        Definition?.Continue(Source);
+        Compiler.Definition?.Continue(Source);
     }
 
     public long SourceAddress() {
@@ -701,15 +673,15 @@ public class State {
 
     public Snapshot Snapshot() => new(
         Memory.Here,
-        Latest,
+        Compiler.Latest,
         WordLists.Count,
         [.. WordLists.Select(list => list.History.Count)],
         [.. order],
-        Current,
+        Compiler.Current,
         Included.Count,
         Interfaces.Count,
         Implementations.Count,
-        Callbacks.Count);
+        Native.Callbacks.Count);
 
     public void Save(Job job) {
         job.Stack = Stack;
@@ -722,7 +694,7 @@ public class State {
         job.LocalTop = LocalTop;
         job.Depth = Depth;
         job.Caught = Caught;
-        job.Trial = Trial;
+        job.Trial = Testing.Trial;
         job.LastMatch = LastMatch;
         job.RequestHeaders = RequestHeaders;
         job.ResponseHeaders = ResponseHeaders;
@@ -746,7 +718,7 @@ public class State {
         LocalTop = job.LocalTop;
         Depth = job.Depth;
         Caught = job.Caught;
-        Trial = job.Trial;
+        Testing.Trial = job.Trial;
         LastMatch = job.LastMatch;
         RequestHeaders = job.RequestHeaders;
         ResponseHeaders = job.ResponseHeaders;
@@ -763,7 +735,7 @@ public class State {
     public void Restore(Snapshot snapshot) {
         Scheduler.Forget(snapshot.Here);
         Memory.Restore(snapshot.Here);
-        Latest = snapshot.Latest;
+        Compiler.Latest = snapshot.Latest;
         WordLists.RemoveRange(snapshot.WordListCount, WordLists.Count - snapshot.WordListCount);
 
         for (var i = 0; i < WordLists.Count; i++) {
@@ -771,7 +743,7 @@ public class State {
         }
 
         SetOrder(snapshot.Order.Where(WordLists.Contains));
-        Current = WordLists.Contains(snapshot.Current) ? snapshot.Current : Forth;
+        Compiler.Current = WordLists.Contains(snapshot.Current) ? snapshot.Current : Forth;
         Included.RemoveRange(snapshot.Included, Included.Count - snapshot.Included);
         Options.RemoveAll(option => option.Address >= snapshot.Here);
 
@@ -785,23 +757,23 @@ public class State {
 
         Implementations.RemoveRange(snapshot.Implementations, Implementations.Count - snapshot.Implementations);
 
-        for (var i = snapshot.Callbacks; i < Callbacks.Count; i++) {
-            Callbacks[i].Removed = true;
+        for (var i = snapshot.Callbacks; i < Native.Callbacks.Count; i++) {
+            Native.Callbacks[i].Removed = true;
         }
 
-        Callbacks.RemoveRange(snapshot.Callbacks, Callbacks.Count - snapshot.Callbacks);
+        Native.Callbacks.RemoveRange(snapshot.Callbacks, Native.Callbacks.Count - snapshot.Callbacks);
         Interfaces.RemoveRange(snapshot.Interfaces, Interfaces.Count - snapshot.Interfaces);
 
         foreach (var remaining in Interfaces) {
             remaining.Implementations.RemoveAll(implementation => implementation.Removed);
         }
 
-        if (Declaring is { Removed: true }) {
-            Declaring = null;
+        if (Compiler.Declaring is { Removed: true }) {
+            Compiler.Declaring = null;
         }
 
-        if (Implementing is { Removed: true }) {
-            Implementing = null;
+        if (Compiler.Implementing is { Removed: true }) {
+            Compiler.Implementing = null;
         }
     }
 
@@ -816,8 +788,8 @@ public class State {
         Loops.Count = 0;
         Depth = 0;
         LocalBase = LocalTop = 0;
-        Control.Clear();
-        Definition = null;
+        Compiler.Control.Clear();
+        Compiler.Definition = null;
         IsCompiling = false;
     }
 }

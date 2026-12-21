@@ -22,7 +22,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                if (state.IsDefining) {
+                if (state.Compiler.IsDefining) {
                     return new Error(Errors.CompilerNesting, "Cannot be used inside a definition.");
                 }
 
@@ -48,7 +48,7 @@ public static partial class Words {
             """
         ] =
             new(state =>
-                state.IsDefining ? new Error(Errors.CompilerNesting, "Cannot be used inside a definition.") : Begin(state, "")),
+                state.Compiler.IsDefining ? new Error(Errors.CompilerNesting, "Cannot be used inside a definition.") : Begin(state, "")),
 
         [";", """
             ( -- )
@@ -64,12 +64,12 @@ public static partial class Words {
             """
         ] =
             Compiling(state => {
-                var definition = state.Definition!;
-                if (state.Control is not [.., ColonSys colon] || colon.Definition != definition) {
+                var definition = state.Compiler.Definition!;
+                if (state.Compiler.Control is not [.., ColonSys colon] || colon.Definition != definition) {
                     return Unclosed(state);
                 }
 
-                state.Control.RemoveAt(state.Control.Count - 1);
+                state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
 
                 var body = definition.Seal(definition.Locate(state.Source, state.TokenStart));
                 var word = definition.Word;
@@ -77,8 +77,8 @@ public static partial class Words {
                 word.Action = Entry(definition, body);
                 word.Source = definition.Finish(state.Source, state.Tokens.End);
                 word.Body = body;
-                state.Coverage?.Define(state, word);
-                state.Definition = null;
+                state.Testing.Coverage?.Define(state, word);
+                state.Compiler.Definition = null;
                 state.IsCompiling = false;
 
                 Checker.Check(state, definition, body);
@@ -118,12 +118,12 @@ public static partial class Words {
             """
         ] =
             Compiling(state => {
-                var enclosing = state.Definition!;
+                var enclosing = state.Compiler.Definition!;
                 var word = new Word(_ => new Error(Errors.Unsupported, "Definition is not finished."));
                 var quotation = new Definition(word, named: false, [], [], enclosing.Text, enclosing);
 
-                state.Control.Add(new QuotationSys(quotation, enclosing.Locate(state.Source, state.TokenStart)));
-                state.Definition = quotation;
+                state.Compiler.Control.Add(new QuotationSys(quotation, enclosing.Locate(state.Source, state.TokenStart)));
+                state.Compiler.Definition = quotation;
             }),
 
         [";]", """
@@ -143,25 +143,25 @@ public static partial class Words {
             """
         ] =
             Compiling(state => {
-                var quotation = state.Definition!;
-                if (state.Control is not [.., QuotationSys opened] || opened.Definition != quotation) {
+                var quotation = state.Compiler.Definition!;
+                if (state.Compiler.Control is not [.., QuotationSys opened] || opened.Definition != quotation) {
                     return quotation.Enclosing is null ? Errors.Mismatch(";] without [:.") : Unclosed(state);
                 }
 
-                state.Control.RemoveAt(state.Control.Count - 1);
+                state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
 
                 var body = quotation.Seal(quotation.Locate(state.Source, state.TokenStart));
                 var word = quotation.Word;
 
                 word.Action = Entry(quotation, body);
                 word.Body = body;
-                state.Coverage?.Define(state, word);
+                state.Testing.Coverage?.Define(state, word);
 
                 Checker.Check(state, quotation, body);
 
-                state.Definition = quotation.Enclosing;
+                state.Compiler.Definition = quotation.Enclosing;
                 state.Compile(Literal(state.ExecutionToken(word)), Effect.Push);
-                state.Definition!.Positions[^1] = opened.Position;
+                state.Compiler.Definition!.Positions[^1] = opened.Position;
 
                 return Result.Ok;
             }),
@@ -256,7 +256,7 @@ public static partial class Words {
                     return Errors.Name();
                 }
 
-                if (state.IsCompiling && state.Definition!.TryGetLocal(name, out var index)) {
+                if (state.IsCompiling && state.Compiler.Definition!.TryGetLocal(name, out var index)) {
                     state.Compile(
                         state => {
                             if (state.Stack.Count < 1) {
@@ -479,8 +479,8 @@ public static partial class Words {
             """
         ] =
             Compiling(state => {
-                var definition = state.Definition!;
-                if (state.Control is not [.., ColonSys]) {
+                var definition = state.Compiler.Definition!;
+                if (state.Compiler.Control is not [.., ColonSys]) {
                     return Unclosed(state);
                 }
 
@@ -490,7 +490,7 @@ public static partial class Words {
 
                 state.Compile(
                     state => {
-                        if (state.Latest is not Created created) {
+                        if (state.Compiler.Latest is not Created created) {
                             return new Error(Errors.NotCreated, "Requires a word made with CREATE.");
                         }
 
@@ -725,7 +725,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                if (state.Latest is not { } latest) {
+                if (state.Compiler.Latest is not { } latest) {
                     return new Error(Errors.NoDefinition, "Requires a definition.");
                 }
 
@@ -780,7 +780,7 @@ public static partial class Words {
             """
         ] =
             Immediate(state => {
-                if (!state.IsDefining) {
+                if (!state.Compiler.IsDefining) {
                     return Errors.Mismatch("] without [.");
                 }
 
@@ -874,7 +874,7 @@ public static partial class Words {
             See also: :, EXIT
             """
         ] =
-            Compiling(state => state.Compile(state.Definition!.Word)),
+            Compiling(state => state.Compile(state.Compiler.Definition!.Word)),
 
         // Control flow
         ["IF", """
@@ -926,14 +926,14 @@ public static partial class Words {
             """
         ] =
             Compiling(state => {
-                if (state.Control is not [.., Orig orig]) {
+                if (state.Compiler.Control is not [.., Orig orig]) {
                     return Errors.Mismatch("ELSE without IF.");
                 }
 
-                state.Control.RemoveAt(state.Control.Count - 1);
+                state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
                 Forward(state, "ELSE", new Branch(Jump.Always, "ELSE"));
 
-                orig.Branch.Target = state.Definition!.Here;
+                orig.Branch.Target = state.Compiler.Definition!.Here;
 
                 return Result.Ok;
             }),
@@ -954,13 +954,13 @@ public static partial class Words {
             """
         ] =
             Compiling(state => {
-                if (state.Control is not [.., Orig orig]) {
+                if (state.Compiler.Control is not [.., Orig orig]) {
                     return Errors.Mismatch("THEN without IF.");
                 }
 
-                state.Control.RemoveAt(state.Control.Count - 1);
+                state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
 
-                orig.Branch.Target = state.Definition!.Here;
+                orig.Branch.Target = state.Compiler.Definition!.Here;
 
                 return Result.Ok;
             }),
@@ -983,7 +983,7 @@ public static partial class Words {
             See also: UNTIL, WHILE, AGAIN, DO
             """
         ] =
-            Compiling(state => state.Control.Add(new Dest("BEGIN", state.Definition!.Here))),
+            Compiling(state => state.Compiler.Control.Add(new Dest("BEGIN", state.Compiler.Definition!.Here))),
 
         ["UNTIL", """
             ( flag -- )
@@ -1034,14 +1034,14 @@ public static partial class Words {
             """
         ] =
             Compiling(state => {
-                if (state.Control is not [.., Dest dest]) {
+                if (state.Compiler.Control is not [.., Dest dest]) {
                     return Errors.Mismatch("WHILE without BEGIN.");
                 }
 
                 var branch = new Branch(Jump.Unless, "WHILE");
 
                 state.Compile(branch);
-                state.Control.Insert(state.Control.Count - 1, new Orig("WHILE", branch));
+                state.Compiler.Control.Insert(state.Compiler.Control.Count - 1, new Orig("WHILE", branch));
 
                 return Result.Ok;
             }),
@@ -1060,18 +1060,18 @@ public static partial class Words {
             """
         ] =
             Compiling(state => {
-                if (state.Control is not [.., Orig orig, Dest dest]) {
+                if (state.Compiler.Control is not [.., Orig orig, Dest dest]) {
                     return Errors.Mismatch("REPEAT without WHILE.");
                 }
 
-                state.Control.RemoveRange(state.Control.Count - 2, 2);
+                state.Compiler.Control.RemoveRange(state.Compiler.Control.Count - 2, 2);
 
                 state.Compile(new Branch(Jump.Always, "REPEAT")
                 {
                     Target = dest.Target
                 });
 
-                orig.Branch.Target = state.Definition!.Here;
+                orig.Branch.Target = state.Compiler.Definition!.Here;
 
                 return Result.Ok;
             }),
@@ -1094,7 +1094,7 @@ public static partial class Words {
             """
         ] =
             Compiling(state => {
-                state.Definition!.UsesLoops = true;
+                state.Compiler.Definition!.UsesLoops = true;
                 state.Compile(
                     state => {
                         var stateStack = state.Stack;
@@ -1111,7 +1111,7 @@ public static partial class Words {
                     Effect.PopPair
                 );
 
-                state.Control.Add(new DoSys(state.Definition!.Here, []));
+                state.Compiler.Control.Add(new DoSys(state.Compiler.Definition!.Here, []));
             }),
 
         ["?DO", """
@@ -1130,9 +1130,9 @@ public static partial class Words {
         ] =
             Compiling(state => {
                 var skip = new Branch(Jump.QuestionDo, "?DO");
-                state.Definition!.UsesLoops = true;
+                state.Compiler.Definition!.UsesLoops = true;
                 state.Compile(skip);
-                state.Control.Add(new DoSys(state.Definition!.Here, [skip]));
+                state.Compiler.Control.Add(new DoSys(state.Compiler.Definition!.Here, [skip]));
             }),
 
         ["LOOP", """
@@ -1188,7 +1188,7 @@ public static partial class Words {
             """
         ] =
             InLoop(1, state => {
-                var loop = state.Control.OfType<DoSys>().Last();
+                var loop = state.Compiler.Control.OfType<DoSys>().Last();
                 var exit = new Branch(Jump.Leave, "LEAVE");
 
                 loop.Exits.Add(exit);
@@ -1295,7 +1295,7 @@ public static partial class Words {
             See also: OF, ENDOF, ENDCASE, IF
             """
         ] =
-            Compiling(state => state.Control.Add(new CaseSys([]))),
+            Compiling(state => state.Compiler.Control.Add(new CaseSys([]))),
 
         ["OF", """
             ( x1 x2 -- | x1 )
@@ -1320,14 +1320,14 @@ public static partial class Words {
             """
         ] =
             Compiling(state => {
-                if (state.Control is not [.., CaseSys]) {
+                if (state.Compiler.Control is not [.., CaseSys]) {
                     return Errors.Mismatch("OF without CASE.");
                 }
 
                 var next = new Branch(Jump.Of, "OF");
 
                 state.Compile(next);
-                state.Control.Add(new OfSys(next));
+                state.Compiler.Control.Add(new OfSys(next));
 
                 return Result.Ok;
             }),
@@ -1351,18 +1351,18 @@ public static partial class Words {
             """
         ] =
             Compiling(state => {
-                if (state.Control is not [.., CaseSys selection, OfSys of]) {
+                if (state.Compiler.Control is not [.., CaseSys selection, OfSys of]) {
                     return Errors.Mismatch("ENDOF without OF.");
                 }
 
-                state.Control.RemoveAt(state.Control.Count - 1);
+                state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
 
                 var exit = new Branch(Jump.Always, "ENDOF");
 
                 state.Compile(exit);
                 selection.Exits.Add(exit);
 
-                of.Branch.Target = state.Definition!.Here;
+                of.Branch.Target = state.Compiler.Definition!.Here;
 
                 return Result.Ok;
             }),
@@ -1390,11 +1390,11 @@ public static partial class Words {
             """
         ] =
             Compiling(state => {
-                if (state.Control is not [.., CaseSys selection]) {
+                if (state.Compiler.Control is not [.., CaseSys selection]) {
                     return Errors.Mismatch("ENDCASE without CASE.");
                 }
 
-                state.Control.RemoveAt(state.Control.Count - 1);
+                state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
                 state.Compile(
                     state => {
                         if (state.Stack.Count < 1) {
@@ -1407,7 +1407,7 @@ public static partial class Words {
                     Effect.Pop
                 );
 
-                Resolve(selection.Exits, state.Definition!.Here);
+                Resolve(selection.Exits, state.Compiler.Definition!.Here);
 
                 return Result.Ok;
             }),
@@ -1427,7 +1427,7 @@ public static partial class Words {
             See also: UNLOOP, LEAVE, ;
             """
         ] =
-            Compiling(state => state.Compile(state.Definition!.Exit)),
+            Compiling(state => state.Compile(state.Compiler.Definition!.Exit)),
 
         ["CS-PICK", """
             ( u -- )
@@ -1448,15 +1448,15 @@ public static partial class Words {
             """
         ] =
             Take((state, n) => {
-                if (!state.IsDefining) {
+                if (!state.Compiler.IsDefining) {
                     return new Error(Errors.CompileOnly, "Only valid inside a definition.");
                 }
 
-                if (n < 0 || n >= state.Control.Count || state.Control[^(int)(n + 1)] is not (Orig or Dest)) {
+                if (n < 0 || n >= state.Compiler.Control.Count || state.Compiler.Control[^(int)(n + 1)] is not (Orig or Dest)) {
                     return Errors.Mismatch("Requires an IF, AHEAD, WHILE or BEGIN.");
                 }
 
-                state.Control.Add(state.Control[^(int)(n + 1)]);
+                state.Compiler.Control.Add(state.Compiler.Control[^(int)(n + 1)]);
 
                 return Result.Ok;
             }),
@@ -1480,19 +1480,19 @@ public static partial class Words {
             """
         ] =
             Take((state, n) => {
-                if (!state.IsDefining) {
+                if (!state.Compiler.IsDefining) {
                     return new Error(Errors.CompileOnly, "Only valid inside a definition.");
                 }
 
-                if (n < 0 || n >= state.Control.Count || state.Control[^(int)(n + 1)..].Any(entry => entry is not (Orig or Dest))) {
+                if (n < 0 || n >= state.Compiler.Control.Count || state.Compiler.Control[^(int)(n + 1)..].Any(entry => entry is not (Orig or Dest))) {
                     return Errors.Mismatch("Requires IFs, AHEADs, WHILEs or BEGINs.");
                 }
 
-                var index = state.Control.Count - 1 - (int)n;
-                var entry = state.Control[index];
+                var index = state.Compiler.Control.Count - 1 - (int)n;
+                var entry = state.Compiler.Control[index];
 
-                state.Control.RemoveAt(index);
-                state.Control.Add(entry);
+                state.Compiler.Control.RemoveAt(index);
+                state.Compiler.Control.Add(entry);
 
                 return Result.Ok;
             }),
@@ -1519,15 +1519,15 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                if (!state.IsDefining) {
+                if (!state.Compiler.IsDefining) {
                     return new Error(Errors.CompileOnly, "Only valid inside a definition.");
                 }
 
-                if (state.Control is not [.., Orig or Dest]) {
+                if (state.Compiler.Control is not [.., Orig or Dest]) {
                     return Errors.Mismatch("Requires an IF, AHEAD, WHILE or BEGIN.");
                 }
 
-                state.Control.RemoveAt(state.Control.Count - 1);
+                state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
 
                 return Result.Ok;
             }),
@@ -1647,11 +1647,11 @@ public static partial class Words {
             """
         ] =
             Region((state, address, length) => {
-                if (!state.IsDefining) {
+                if (!state.Compiler.IsDefining) {
                     return new Error(Errors.CompileOnly, "Only valid inside a definition.");
                 }
 
-                var pending = state.Definition!.Pending;
+                var pending = state.Compiler.Definition!.Pending;
 
                 if (length > 0) {
                     pending.Add(ReadText(state, address, length).ToString());
@@ -1810,8 +1810,8 @@ public static partial class Words {
 
         definition.Record(state.Source, state.Tokens.Line, state.Tokens.Start);
 
-        state.Control.Clear();
-        state.Control.Add(new ColonSys(definition));
+        state.Compiler.Control.Clear();
+        state.Compiler.Control.Add(new ColonSys(definition));
 
         state.IsCompiling = true;
 
@@ -1819,13 +1819,13 @@ public static partial class Words {
     }
 
     private static Result Unclosed(State state) =>
-        Errors.Mismatch($"Unclosed {state.Control.LastOrDefault()?.Opener ?? "definition"}.");
+        Errors.Mismatch($"Unclosed {state.Compiler.Control.LastOrDefault()?.Opener ?? "definition"}.");
 
     private static Word Accessing<T>(string kind, Func<long, Instruction> access, Effect effect) where T : Data => Immediate(state =>
         Find(state, word => word is T data ? Perform(state, word, access(data.Address), effect) : new Error(Errors.InvalidName, $"{word.Name} is not a {kind}.")));
 
     private static Result CompileCall(State state, Word word) {
-        if (!state.IsDefining) {
+        if (!state.Compiler.IsDefining) {
             return new Error(Errors.CompileOnly, "Only valid inside a definition.");
         }
 
@@ -1835,34 +1835,34 @@ public static partial class Words {
 
     private static Result Forward(State state, string opener, Branch branch) {
         state.Compile(branch);
-        state.Control.Add(new Orig(opener, branch));
+        state.Compiler.Control.Add(new Orig(opener, branch));
 
         return Result.Ok;
     }
 
     private static Word Backward(string closer, Jump jump) => Compiling(state => {
-        if (state.Control is not [.., Dest dest]) {
+        if (state.Compiler.Control is not [.., Dest dest]) {
             return Errors.Mismatch($"{closer} without BEGIN.");
         }
 
-        state.Control.RemoveAt(state.Control.Count - 1);
+        state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
         state.Compile(new Branch(jump, closer) { Target = dest.Target });
 
         return Result.Ok;
     });
 
     private static Word Looping(string closer, Jump jump) => Compiling(state => {
-        if (state.Control is not [.., DoSys block]) {
+        if (state.Compiler.Control is not [.., DoSys block]) {
             return Errors.Mismatch($"{closer} without DO.");
         }
 
-        state.Control.RemoveAt(state.Control.Count - 1);
+        state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
         state.Compile(new Branch(jump, closer)
         {
             Target = block.Body
         });
 
-        Resolve(block.Exits, state.Definition!.Here);
+        Resolve(block.Exits, state.Compiler.Definition!.Here);
 
         return Result.Ok;
     });
@@ -1870,8 +1870,8 @@ public static partial class Words {
     private static Word InLoop(int depth, Func<State, Word> compile) => Compiling(state => {
         var loops = 0;
 
-        for (var i = state.Control.Count - 1; i >= 0 && state.Control[i] is not QuotationSys; i--) {
-            if (state.Control[i] is DoSys) {
+        for (var i = state.Compiler.Control.Count - 1; i >= 0 && state.Compiler.Control[i] is not QuotationSys; i--) {
+            if (state.Compiler.Control[i] is DoSys) {
                 loops++;
             }
         }
@@ -1892,7 +1892,7 @@ public static partial class Words {
     }
 
     private static void Declare(State state, List<string> names, int initialized, bool lastOnTop) {
-        var definition = state.Definition!;
+        var definition = state.Compiler.Definition!;
         var first = definition.LocalCount;
         var count = names.Count;
 

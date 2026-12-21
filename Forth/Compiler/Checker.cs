@@ -13,7 +13,7 @@ public static class Checker {
     };
 
     public static void Note(State state, ReadOnlySpan<char> text) {
-        if (!state.IsCompiling || state.Definition is not { Here: 0 } definition || text.IndexOf("--") < 0) {
+        if (!state.IsCompiling || state.Compiler.Definition is not { Here: 0 } definition || text.IndexOf("--") < 0) {
             return;
         }
 
@@ -39,9 +39,9 @@ public static class Checker {
         Effect? declared = null;
 
         if (!comment.IsEmpty) {
-            if (!state.Declarations.TryGetValue(comment, out var parsed)) {
+            if (!state.Compiler.Declarations.TryGetValue(comment, out var parsed)) {
                 parsed = Parse(comment) ?? Effect.Unknown;
-                state.Declarations.TryAdd(comment, parsed);
+                state.Compiler.Declarations.TryAdd(comment, parsed);
             }
 
             declared = parsed == Effect.Unknown ? null : parsed;

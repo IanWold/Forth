@@ -325,7 +325,7 @@ public static partial class Words {
             """
         ] =
             Text((state, name) => {
-                if (state.Chart is not { } chart) {
+                if (state.Graphics.Chart is not { } chart) {
                     return Errors.Argument("Requires a chart, so draw one first with PLOT, PLOT-DATA, HISTOGRAM or BAR-CHART.");
                 }
 
@@ -446,7 +446,7 @@ public static partial class Words {
             See also: BACK, RIGHT, LEFT, PEN-UP, DRAW, TURTLE
             """
         ] =
-            Take((state, distance) => state.Turtle.Move(distance)),
+            Take((state, distance) => state.Graphics.Turtle.Move(distance)),
 
         ["BACK", """
             ( n -- )
@@ -460,7 +460,7 @@ public static partial class Words {
             See also: FORWARD, HOME, TURTLE
             """
         ] =
-            Take((state, distance) => state.Turtle.Move(-(double)distance)),
+            Take((state, distance) => state.Graphics.Turtle.Move(-(double)distance)),
 
         ["LEFT", """
             ( n -- )
@@ -477,7 +477,7 @@ public static partial class Words {
             See also: RIGHT, FORWARD, HOME, TURTLE
             """
         ] =
-            Take((state, degrees) => state.Turtle.Turn(-(degrees % 360))),
+            Take((state, degrees) => state.Graphics.Turtle.Turn(-(degrees % 360))),
 
         ["RIGHT", """
             ( n -- )
@@ -494,7 +494,7 @@ public static partial class Words {
             See also: LEFT, FORWARD, HOME, TURTLE
             """
         ] =
-            Take((state, degrees) => state.Turtle.Turn(degrees)),
+            Take((state, degrees) => state.Graphics.Turtle.Turn(degrees)),
 
         ["PEN-UP", """
             ( -- )
@@ -509,7 +509,7 @@ public static partial class Words {
             See also: PEN-DOWN, FORWARD, TURTLE
             """
         ] =
-            Write(state => state.Turtle.PenDown = false),
+            Write(state => state.Graphics.Turtle.PenDown = false),
 
         ["PEN-DOWN", """
             ( -- )
@@ -525,7 +525,7 @@ public static partial class Words {
             See also: PEN-UP, FORWARD, TURTLE
             """
         ] =
-            Write(state => state.Turtle.PenDown = true),
+            Write(state => state.Graphics.Turtle.PenDown = true),
 
         ["HOME", """
             ( -- )
@@ -544,7 +544,7 @@ public static partial class Words {
             See also: ERASE-DRAWING, PEN-UP, TURTLE
             """
         ] =
-            Write(state => state.Turtle.Home()),
+            Write(state => state.Graphics.Turtle.Home()),
 
         ["DRAW", """
             ( -- )
@@ -582,7 +582,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                var turtle = state.Turtle;
+                var turtle = state.Graphics.Turtle;
 
                 if (turtle.Lines.Count == 0) {
                     return Result.Ok;
@@ -643,7 +643,7 @@ public static partial class Words {
                     (Math.Round(value, 2) + 0.0).ToString("0.##", CultureInfo.InvariantCulture);
 
                 var name = ReadText(state, address, length).ToString();
-                var turtle = state.Turtle;
+                var turtle = state.Graphics.Turtle;
                 var (left, bottom, right, top) = turtle.Bounds();
                 var (x, y, width, height) = (Number(left - 2), Number(-top - 2), Number(right - left + 4), Number(top - bottom + 4));
                 var svg = new StringBuilder();
@@ -700,7 +700,7 @@ public static partial class Words {
             """
         ] =
             Text((state, name) => {
-                var turtle = state.Turtle;
+                var turtle = state.Graphics.Turtle;
                 var (left, bottom, right, top) = turtle.Bounds();
 
                 if ((right - left + 4) * (top - bottom + 4) > Picture.MaxPixels) {
@@ -728,7 +728,7 @@ public static partial class Words {
             See also: HOME, DRAW, TURTLE
             """
         ] =
-            Write(state => state.Turtle.Erase()),
+            Write(state => state.Graphics.Turtle.Erase()),
     };
 
     private static Result Plot(State state, ReadOnlySpan<double> values, int columns, int rows, string empty) {
@@ -839,7 +839,7 @@ public static partial class Words {
             }
         }
 
-        state.Chart = picture;
+        state.Graphics.Chart = picture;
 
         return Result.Ok;
 
@@ -886,7 +886,7 @@ public static partial class Words {
             picture.Text(barLeft + length + 8, top + 21, numbers[i]);
         }
 
-        state.Chart = picture;
+        state.Graphics.Chart = picture;
     }
 
     private static Result SavePicture(string name, ReadOnlySpan<byte> bytes) {

@@ -27,7 +27,7 @@ public static unsafe partial class Callbacks {
                 }
 
                 pool[index] = callback;
-                callback.State.Callbacks.Add(callback);
+                callback.State.Native.Callbacks.Add(callback);
             }
 
             return Platform.Abi switch {
