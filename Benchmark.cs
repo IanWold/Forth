@@ -53,7 +53,7 @@ var forths = new List<Forth>();
 Console.CancelKeyPress += (_, _) => Clean(temporary);
 
 try {
-    var programs = Directory.GetFiles("Benchmarks", "*.fth").Order().Select(Benchmark.Read).ToList();
+    var programs = Benchmark.ReadAll("Benchmarks");
     var rows = Rows(programs).Where(row => names.Count == 0 || names.Exists(name => row.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase))).ToList();
 
     if (rows.Count == 0) {
@@ -68,9 +68,10 @@ try {
 
     Console.Error.WriteLine("Building the working tree");
     var tree = Publish(Environment.CurrentDirectory, "tree");
+    var current = new Suite(work, tree, programs);
 
     if (against is null) {
-        forths.Add(new("ians-forth", tree, Kind.Ians));
+        forths.Add(new("ians-forth", tree, Kind.Ians, current));
     }
     else {
         var commit = Capture("git", "rev-parse", "--verify", "--quiet", $"{against}^{{commit}}");
@@ -81,7 +82,9 @@ try {
         }
 
         Console.Error.WriteLine($"Building {against}");
-        var other = Publish(Extract(commit, "other"), "other");
+        var source = Extract(commit, "other");
+        var other = Publish(source, "other");
+        var earlier = new Suite(Directory.CreateDirectory(Path.Combine(temporary.FullName, "work-other")).FullName, other, Benchmark.ReadAll(Path.Combine(source, "Benchmarks")));
 
         Console.Error.WriteLine($"Building {against} with a layout change");
         var layout = Extract(commit, "layout");
@@ -96,21 +99,22 @@ try {
             """
         );
 
-        forths.Add(new("working tree", tree, Kind.Ians));
-        forths.Add(new(against, other, Kind.Ians));
-        forths.Add(new($"{against} + layout", Publish(layout, "layout"), Kind.Ians));
+        forths.Add(new("working tree", tree, Kind.Ians, current));
+        forths.Add(new(against, other, Kind.Ians, earlier));
+        forths.Add(new($"{against} + layout", Publish(layout, "layout"), Kind.Ians, earlier));
         notes.Add($"Against: {against} ({commit[..7]}), and {against} + layout, which is {against} with one harmless change that moves its code, a module initializer that reads an environment variable");
+        notes.Add($"{against} runs the benchmarks as they were at {against}, and a benchmark that {against} doesn't have is new");
     }
 
     if (against is null && Find("gforth-fast") is { } gforth) {
         var (_, output, errors, _) = Execute(new(gforth, ["--version"]), work);
 
-        forths.Add(new("gforth-fast", gforth, Kind.Gforth));
+        forths.Add(new("gforth-fast", gforth, Kind.Gforth, current));
         notes.Add($"Gforth: {Message(output, errors)}, at {gforth}");
     }
 
     if (against is null && Find("pforth") is { } pforth) {
-        forths.Add(new("pforth", pforth, Kind.Pforth));
+        forths.Add(new("pforth", pforth, Kind.Pforth, current));
         notes.Add($"pForth: {pforth}");
     }
 
@@ -193,15 +197,19 @@ try {
 
     foreach (var row in rows) {
         var label = row.Size is { } shown ? $"{row.Name} {shown:N0}" : row.Name;
-        var results = forths.Select(forth => new Result(row.Command(forth))).ToList();
+        var results = forths.Select(forth => new Result(row.Command(forth), forth.Suite.Folder)).ToList();
 
         Console.Error.WriteLine($"Running {label}");
 
-        if (row.Setup is { } setup) {
-            var (status, output, errors, _) = Execute(new(tree, [setup.Source, "-e", $"{row.Size} SETUP"]), work);
+        foreach (var suite in forths.Select(forth => forth.Suite).Distinct()) {
+            if (suite.Programs.GetValueOrDefault(row.Name) is not { HasSetup: true } setup) {
+                continue;
+            }
+
+            var (status, output, errors, _) = Execute(new(suite.Setup, [setup.Source, "-e", $"{row.Size} SETUP"]), suite.Folder);
 
             if (status != 0) {
-                foreach (var result in results) {
+                foreach (var (_, result) in forths.Zip(results).Where(pair => pair.First.Suite == suite)) {
                     result.Failure = $"SETUP: {Message(output, errors)}";
                 }
             }
@@ -210,7 +218,7 @@ try {
         foreach (var result in results.Where(result => result.Command is not null && result.Failure is null)) {
             var peak = Path.Combine(temporary.FullName, "peak.txt");
             var command = memory ? new Command("/usr/bin/time", ["-f", "%M", "-o", peak, result.Command!.Program, .. result.Command.Arguments], result.Command.Input) : result.Command!;
-            var (status, output, errors, milliseconds) = Execute(Pinned(command, core), work);
+            var (status, output, errors, milliseconds) = Execute(Pinned(command, core), result.Folder);
 
             if (status != 0) {
                 result.Failure = Message(output, errors);
@@ -229,7 +237,7 @@ try {
 
         for (var run = 0; run < runs; run++) {
             foreach (var result in results.Where(result => result.Command is not null && result.Failure is null && !result.Once)) {
-                var (status, output, errors, milliseconds) = Execute(Pinned(result.Command!, core), work);
+                var (status, output, errors, milliseconds) = Execute(Pinned(result.Command!, core), result.Folder);
 
                 if (status != 0) {
                     result.Failure = Message(output, errors);
@@ -246,6 +254,9 @@ try {
             if (result.Failure is { } failure) {
                 cells.AddRange(["failed", "", ""]);
                 failures.Add($"{label} on {forth.Name}: {failure}");
+            }
+            else if (row.Size is not null && !forth.Suite.Programs.ContainsKey(row.Name)) {
+                cells.AddRange(["new", "", ""]);
             }
             else if (result.Times.Count == 0) {
                 cells.AddRange(["", "", ""]);
@@ -325,31 +336,31 @@ string Driver(Benchmark program, long size) {
     return path;
 }
 
-IEnumerable<Row> Rows(List<Benchmark> programs) {
-    yield return new("startup prompt", null, null, forth => forth.Kind switch {
+IEnumerable<Row> Rows(Dictionary<string, Benchmark> programs) {
+    yield return new("startup prompt", null, forth => forth.Kind switch {
         Kind.Ians => new(forth.Path, [], "BYE\n"),
         Kind.Gforth => new(forth.Path, [], "bye\n"),
         Kind.Pforth => new(forth.Path, ["-q"], "bye\n"),
         _ => null,
     });
 
-    yield return new("startup -e", null, null, forth => forth.Kind switch {
+    yield return new("startup -e", null, forth => forth.Kind switch {
         Kind.Ians => new(forth.Path, ["-e", "BYE"]),
         Kind.Gforth => new(forth.Path, ["-e", "bye"]),
         _ => null,
     });
 
-    yield return new("startup built", null, null, forth => forth.Kind switch {
+    yield return new("startup built", null, forth => forth.Kind switch {
         Kind.Ians => new(Built(forth), []),
         _ => null,
     });
 
-    foreach (var program in programs) {
+    foreach (var program in programs.Values) {
         long[] sizes = fixedSize is { } given ? [given] : quick ? [program.Sizes.Min()] : program.Sizes;
 
         foreach (var size in sizes) {
-            yield return new(program.Name, size, program.HasSetup ? program : null, forth => forth.Kind switch {
-                Kind.Ians => new(forth.Path, [program.Source, "-e", $"{size} BENCHMARK"]),
+            yield return new(program.Name, size, forth => forth.Kind switch {
+                Kind.Ians => forth.Suite.Programs.GetValueOrDefault(program.Name) is { } own ? new(forth.Path, [own.Source, "-e", $"{size} BENCHMARK"]) : null,
                 Kind.Gforth when program.Forths.Contains("gforth-fast") => new(forth.Path, [program.Source, "-e", $"{size} BENCHMARK bye"]),
                 Kind.Pforth when program.Forths.Contains("pforth") => new(forth.Path, program.PforthDictionary is { } code
                     ? ["-q", $"-d{Dictionary(forth, code)}", Driver(program, size)]
@@ -459,15 +470,20 @@ static string Change(Result result, Result baseline) =>
 
 enum Kind { Ians, Gforth, Pforth }
 
-record Forth(string Name, string Path, Kind Kind);
+record Suite(string Folder, string Setup, Dictionary<string, Benchmark> Programs);
+
+record Forth(string Name, string Path, Kind Kind, Suite Suite);
 
 record Command(string Program, IEnumerable<string> Arguments, string Input = "");
 
 record Run(int Status, string Output, string Errors, double Milliseconds);
 
-record Row(string Name, long? Size, Benchmark? Setup, Func<Forth, Command?> Command);
+record Row(string Name, long? Size, Func<Forth, Command?> Command);
 
 record Benchmark(string Name, string Source, long[] Sizes, string[] Forths, bool HasSetup, string? PforthDictionary) {
+    public static Dictionary<string, Benchmark> ReadAll(string folder) =>
+        Directory.Exists(folder) ? Directory.GetFiles(folder, "*.fth").Order().Select(Read).ToDictionary(program => program.Name) : [];
+
     public static Benchmark Read(string path) {
         var text = File.ReadAllText(path);
         var sizes = Regex.Match(text, @"^\\ Sizes:(.*)$", RegexOptions.Multiline).Groups[1].Value;
@@ -485,8 +501,9 @@ record Benchmark(string Name, string Source, long[] Sizes, string[] Forths, bool
     }
 }
 
-class Result(Command? command) {
+class Result(Command? command, string folder) {
     public Command? Command { get; } = command;
+    public string Folder { get; } = folder;
     public List<double> Times { get; } = [];
     public double? Peak { get; set; }
     public bool Once { get; set; }
