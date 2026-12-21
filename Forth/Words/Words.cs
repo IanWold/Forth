@@ -92,6 +92,20 @@ public static partial class Words {
         return false;
     }
 
+    public static (string Heading, string Page)? Reference(string name, string list) {
+        var original = Aliases.FirstOrDefault(alias => alias.Alias.Equals(name, StringComparison.OrdinalIgnoreCase)).Name ?? name;
+
+        foreach (var set in Sets()) {
+            foreach (var word in set.Words) {
+                if (word.Name.Equals(original, StringComparison.OrdinalIgnoreCase) && (set.List is { } named && !named.Equals(word.Name, StringComparison.OrdinalIgnoreCase) ? named : "FORTH").Equals(list, StringComparison.OrdinalIgnoreCase)) {
+                    return (set.Heading, $"https://ian.wold.guru/Forth/reference-{set.Heading.ToLowerInvariant().Replace(' ', '-')}.html#{Uri.EscapeDataString(name)}");
+                }
+            }
+        }
+
+        return null;
+    }
+
     private static Dictionary<string, Dictionary<string, Word>> Combine(WordSet[] sets) {
         var forth = new Dictionary<string, Word>(512, StringComparer.OrdinalIgnoreCase);
         var lists = new Dictionary<string, Dictionary<string, Word>>(StringComparer.OrdinalIgnoreCase) { ["FORTH"] = forth };
@@ -130,12 +144,29 @@ public static partial class Words {
 
             if (!ReferenceEquals(result.Value, Ok.Instance)) {
                 state.Depth--;
-                return result is Error error ? error.Within(word.Name) : result;
+                return Failed(result, code, word, ip);
             }
         }
 
         state.Depth--;
         return Result.Ok;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static Result Failed(Result result, Word[] code, Word word, int ip) {
+        if (result is not Error error) {
+            return result;
+        }
+
+        if (word is Branch) {
+            for (var i = 0; i < code.Length; i++) {
+                if (ReferenceEquals(code[i], word)) {
+                    return error.Within(code, i);
+                }
+            }
+        }
+
+        return error.Within(code, ip - 1);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

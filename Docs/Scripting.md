@@ -27,7 +27,7 @@ $ ./hello.fth
 Hello from a script
 ```
 
-When a program gets to the end, Ian's Forth leaves with exit status 0, which tells the shell that it worked. When an error isn't caught, it prints the error on standard error with the file and line it happened on, and leaves with exit status 1. Save this as `oops.fth`:
+When a program gets to the end, Ian's Forth leaves with exit status 0, which tells the shell that it worked. When an error isn't caught, it prints the error on standard error with the file, line and column it happened on, and leaves with exit status 1. Save this as `oops.fth`:
 
 ```forth oops.fth
 .( Starting) CR
@@ -38,9 +38,11 @@ When a program gets to the end, Ian's Forth leaves with exit status 0, which tel
 ```console
 $ ians-forth oops.fth; echo "Exit status $?"
 Starting
-oops.fth:2: /: Division by zero.
+oops.fth:2:5: error: /: Division by zero. [-10]
 Exit status 1
 ```
+
+The number in brackets is the error's code, the one `CATCH` would leave. Editors such as VS Code and CI systems such as GitHub Actions read this form, so they can mark the line. When the error happens inside words defined in files, a line under it for each word says where that word was when the error passed through it, and [Finding mistakes](Tutorial.md#finding-mistakes) goes through reading them.
 
 To choose the exit status yourself, use `(BYE)`, as in `3 (BYE)`.
 

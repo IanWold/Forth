@@ -1,6 +1,6 @@
-\ Error: broken-unclosed-comment.fth:12: (: Unclosed comment.
+\ Error: broken-unclosed-comment.fth:8:1: error: (: Unclosed comment. [-39]
 \ Exit code: 1
-TESTING a comment that's never closed, which runs to the end of the file
+TESTING a comment that's never closed, which runs to the end of the file and is an error where it opened
 
 : MEAN ( n1 n2 -- n3 )  + 2/ ;
 T{ 4 8 MEAN -> 6 }T

@@ -7,6 +7,8 @@ public class Definition(Word word, bool named, List<Word> code, List<int> positi
     private Source? source;
     private int start;
     private int origin;
+    private int first = Body.Unmapped;
+    private int column;
 
     public Word Word { get; } = word;
     public bool Named { get; } = named;
@@ -26,6 +28,11 @@ public class Definition(Word word, bool named, List<Word> code, List<int> positi
     public Effect Made { get; set; } = Effect.Unknown;
     public List<string> Pending { get; } = [];
     public int Here => Code.Count;
+    public int Origin => Enclosing?.Origin ?? first;
+    public int Column {
+        get => Enclosing?.Column ?? column;
+        set => column = value;
+    }
     public IEnumerable<string> Locals => locals?.Dictionary.Keys ?? Enumerable.Empty<string>();
 
     public bool TryGetLocal(ReadOnlySpan<char> name, out int index) {
@@ -46,9 +53,16 @@ public class Definition(Word word, bool named, List<Word> code, List<int> positi
     }
 
     public void Record(Source source, ReadOnlySpan<char> line, int from) {
+        var opening = this.source is null;
+
         this.source = source;
         start = Text.Length;
         origin = start - from;
+
+        if (opening && source is FileSource) {
+            first = origin;
+        }
+
         Text.Append(line[Math.Min(from, line.Length)..]);
     }
 
@@ -76,6 +90,6 @@ public class Definition(Word word, bool named, List<Word> code, List<int> positi
     public Body Seal(int end) {
         Exit.Target = Code.Count;
         Compiled = [.. Code];
-        return new Body(Compiled, [.. Positions], end, Owner);
+        return new Body(Compiled, [.. Positions], end, Owner, Origin);
     }
 }

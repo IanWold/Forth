@@ -85,7 +85,7 @@ public static class Checker {
         };
 
         word.Verdict = new(VerdictKind.Disagreed, $"Its stack comment says {sentence}.");
-        state.Warn($"{label} says {string.Join(' ', comment.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))} but {warning}.", definition.Owner.Line);
+        state.Warn($"{label} says {string.Join(' ', comment.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))} but {warning}.", "stack-comment", definition.Owner.Line, definition.Column);
 
         static string Name(Word word) =>
             word.Name.Length > 0 ? word.Name : ":NONAME";

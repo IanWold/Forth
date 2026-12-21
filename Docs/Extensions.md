@@ -48,9 +48,9 @@ Gforth's `C-LIBRARY`, `ADD-LIB` and `C-FUNCTION` declare the functions of a C li
 
 ```forth
 C-LIBRARY math
-C-FUNCTION HYPOT hypot r r -- r
+C-FUNCTION HYPOTENUSE hypot r r -- r
 END-C-LIBRARY
-3e 4e HYPOT F.  \ 5.
+3e 4e HYPOTENUSE F.  \ 5.
 ```
 
 Nothing is compiled, so a package can bind a library such as SQLite in Forth, and carry a copy of it for the platforms that lack one. `C-CALLBACK` makes a function pointer that runs a Forth word, `C-HANDLE` makes a type for the pointers that C gives back, which become handles that check their type, and `BLOCKING` lets other tasks run while a function waits. `NATIVE-ALLOCATE` and the words like `NATIVE-L@` work with memory that C can use, since Forth's memory is cells. The [Calling C guide](CallingC.md) shows each of them, and `\G` documents a binding's words so that `HELP` explains them as it does the built-in ones.

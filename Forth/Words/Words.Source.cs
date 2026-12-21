@@ -325,6 +325,8 @@ public static partial class Words {
             """
         ] =
             Immediate(state => {
+                var line = state.Source.Line;
+                var column = state.TokenStart + 1;
                 var text = state.Tokens.ReadUntil(')', out var closed);
 
                 if (closed) {
@@ -333,7 +335,7 @@ public static partial class Words {
 
                 while (!closed && state.Source is FileSource or TemplateSource) {
                     if (!state.Refill()) {
-                        return new Error(Errors.EndOfFile, "Unclosed comment.");
+                        return new Error(Errors.EndOfFile, "Unclosed comment.") { Opened = (line, column) };
                     }
 
                     state.Tokens.ReadUntil(')', out closed);
@@ -374,6 +376,7 @@ public static partial class Words {
                 7 SQUARE .  \ 49
 
             The code can be several lines long, and can contain other [IF]s.
+            In a file, an [IF] that skips to the end of the file without finding its [ELSE] or [THEN] is an error, at the line where the [IF] is.
 
             See also: [ELSE], [THEN], [DEFINED], [UNDEFINED], IF
             """
@@ -445,12 +448,16 @@ public static partial class Words {
 
     private static Result Skip(State state, bool toElse) {
         var depth = 0;
+        var line = state.Source.Line;
+        var column = state.TokenStart + 1;
 
         while (true) {
             var token = state.Tokens.Next();
             if (token.IsEmpty) {
                 if (!state.Refill()) {
-                    return Result.Ok;
+                    return state.Source is FileSource
+                        ? new Error(Errors.Conditional, $"Unclosed {(toElse ? "[IF]" : "[ELSE]")}.") { Opened = (line, column) }
+                        : Result.Ok;
                 }
 
                 continue;

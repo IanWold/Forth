@@ -20,7 +20,7 @@ T{ -3 SQUARE -> -9 }T
 
 When the code leaves more or fewer items than the test expects, it prints `WRONG NUMBER OF RESULTS` instead. Either way, the stack goes back to how it was before `T{`, so the tests after it still work.
 
-Other Forths, such as Gforth, have these words in a file called `ttester.fs`, which tests load first. A file of tests that loads its own copy gets that copy's words instead, which work the same way.
+Other Forths, such as Gforth, have these words in a file called `ttester.fs`, which tests load first. A file of tests that loads its own copy gets that copy's words instead, which work the same way. Loading it warns that each of its words replaces a built-in word, so put `0 WARNINGS !` before it and `-1 WARNINGS !` after it to load it quietly.
 
 ## Floating-point results
 
@@ -65,11 +65,11 @@ TESTING CUBE
 T{ 2 CUBE -> 8 }T
 ```
 
-`--test` runs files of tests and counts how many passed. When a test fails, it prints the test with the file and line it's on, and leaves with exit status 1, so that a build script or a continuous integration service can tell:
+`--test` runs files of tests and counts how many passed. When a test fails, it prints the test with the file, line and column where it starts, and leaves with exit status 1, so that a build script or a continuous integration service can tell:
 
 ```console
 $ ians-forth --test calc-test.fth; echo "Exit status $?"
-calc-test.fth:8: INCORRECT RESULT: T{ 2 CUBE -> 8 }T
+calc-test.fth:8:1: error: INCORRECT RESULT: T{ 2 CUBE -> 8 }T
   Actual: 16
 2 tests passed, 1 failed.
 Exit status 1
@@ -160,7 +160,8 @@ VARIABLE STOCK  10 STOCK !
 ```console
 $ ians-forth stock.fth
 7
-stock.fth:4: TAKE: Assertion failed at stock.fth:2.
+stock.fth:4:4: error: Assertion failed at stock.fth:2. [-279]
+  at TAKE (stock.fth:2:43)
 ```
 
 `ASSERT-LEVEL` says which assertions are compiled. It starts at 1, which compiles `ASSERT(`, and setting it to 0 before the definitions leaves them out, so they cost nothing when the definitions run. Without its assertion, `TAKE` lets the stock go below zero:

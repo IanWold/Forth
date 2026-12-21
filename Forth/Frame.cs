@@ -1,0 +1,49 @@
+namespace Forth;
+
+public record Frame(string Name, Word? Word, Word[]? Code, int Index, Frame? Inner) {
+    public Body? Body { get; init; }
+    public int Count { get; init; } = 1;
+    public int Depth { get; } = (Inner?.Depth ?? 0) + 1;
+
+    public bool Repeats(Word[] code, int index) =>
+        ReferenceEquals(Code, code) && Index == index;
+
+    public string Called =>
+        Word is { } word ? $"at {Name}{Defined(word)}"
+        : Words.TryGetBuiltIn(Name, out _, out _) ? $"at {Name} (built in)"
+        : $"at {Name}";
+
+    public string? Calling =>
+        Body is not { Owner: var owner } body ? null
+        : Place is { } place ? $"at {(ReferenceEquals(owner.Body, body) ? owner.Label : $"[: in {owner.Label}")} ({place})"
+        : $"at {(ReferenceEquals(owner.Body, body) ? owner.Label : $"[: in {owner.Label}")}";
+
+    public bool FromFile =>
+        Body is { Owner.File: not null };
+
+    private string? Place {
+        get {
+            if (Body is not { Owner: { File: { } file } owner } body) {
+                return null;
+            }
+
+            var position = Index < body.Positions.Length ? body.Positions[Index] : -1;
+            var text = owner.Source ?? "";
+
+            if (position < 0 || position > text.Length || body.Origin == Body.Unmapped) {
+                return $"{Words.Shown(file)}:{owner.Line}";
+            }
+
+            var before = text.AsSpan(0, position);
+            var lines = before.Count('\n');
+            var column = lines == 0 ? position - body.Origin : position - before.LastIndexOf('\n') - 1;
+
+            return $"{Words.Shown(file)}:{owner.Line + lines}:{column + 1}";
+        }
+    }
+
+    private static string Defined(Word word) =>
+        Words.TryGetBuiltIn(word.Name, out var builtIn, out _) && ReferenceEquals(builtIn, word) ? " (built in)"
+        : word.File is { } file ? $" ({Words.Shown(file)}:{word.Line})"
+        : "";
+}

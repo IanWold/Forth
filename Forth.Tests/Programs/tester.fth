@@ -1,4 +1,6 @@
+0 WARNINGS !
 S" ../../forth-standard-test-suite/src/ttester.fs" INCLUDED
+-1 WARNINGS !
 
 :NONAME CR ERROR1 ; ERROR-XT !
 

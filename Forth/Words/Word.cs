@@ -45,7 +45,7 @@ public record Word(Instruction Action, bool Immediate = false) {
         : $"[: in {Body.Owner.Label}";
 
     public Result Call(State state) => Action(state) switch {
-        Error error => error.Within(Name),
+        Error error => error.Within(this),
         var result => result,
     };
 }

@@ -278,15 +278,39 @@ public class State {
 
     public bool NumberNames { get; private set; }
 
-    public void Define(string name, Word word) {
+    public void Define(string name, Word word, int column = 0) {
         NumberNames |= Number.TryParse(name, 10, out _, out _) != NumberKind.None;
         word.Name = name;
-        (Compiler.Implementing is { } implementing && implementing.Claim(word) ? implementing.List : Compiler.Current).Add(word);
-        Compiler.Latest = word;
+
+        var list = Compiler.Implementing is { } implementing && implementing.Claim(word) ? implementing.List : Compiler.Current;
 
         if (!ReferenceEquals(word.Body?.Owner, word)) {
             Place(word);
         }
+
+        if (list == Compiler.Current && Memory[Warnings] != 0 && list.TryGet(name, out var replaced)) {
+            Redefined(list, word, replaced, column);
+        }
+
+        list.Add(word);
+        Compiler.Latest = word;
+    }
+
+    private void Redefined(WordList list, Word word, Word replaced, int column) {
+        var builtIn = list.HasBuiltIn(word.Name);
+
+        if (!builtIn && Memory[Warnings] > -2) {
+            return;
+        }
+
+        var line = word.File is null ? 0 : word.Line;
+        var message = list.HasBuiltIn(replaced)
+            ? $"{word.Name} replaces a built-in word."
+            : replaced.File is { } file
+                ? $"{word.Name} replaces the definition at {Words.Shown(file)}:{replaced.Line}."
+                : $"{word.Name} replaces an earlier definition.";
+
+        Warn(message, "redefined", line, column);
     }
 
     public void Place(Word word) {
@@ -362,39 +386,56 @@ public class State {
         definition.Positions.Add(definition.Locate(Source, TokenStart));
     }
 
-    public void Warn(string message, int line = 0) {
+    public void Warn(string message, string name, int line = 0, int column = 0) {
         if (Memory[Warnings] == 0) {
             return;
         }
 
-        if (Location(line) is { } location) {
-            Output.EndStandardLine();
-            Output.Flush();
-            errors.WriteLine($"{Output.Margin}{location}: {Caution} {message}");
-
+        if (Location(line, column) is not { } location) {
+            warnings.Add(message);
             return;
         }
 
-        warnings.Add(message);
+        Output.EndStandardLine();
+        Output.Flush();
+        errors.WriteLine(Reading() is null
+            ? $"{Output.Margin}{location}: {Caution("Warning:")} {message}"
+            : $"{Output.Margin}{location}: {Caution("warning:")} {message} [{name}]");
     }
 
-    public string? Location(int line = 0) {
-        for (var i = Sources.Count - 1; i >= 0; i--) {
-            var location = Sources[i] switch {
-                FileSource file => $"{file.Path}:{(line > 0 ? line : file.Line)}",
-                BlockSource block => $"Block {block.Block}",
-                _ => null,
-            };
+    public string? Location(int line = 0, int column = 0) {
+        if (Reading() is { } reading) {
+            return $"{Words.Shown(reading.File.FullPath)}:{(line > 0 ? line : reading.File.Line)}{(column < 0 ? "" : $":{(column > 0 ? column : reading.Column)}")}";
+        }
 
-            if (location is not null || Sources[i] is not StringSource) {
-                return location;
+        for (var i = Sources.Count - 1; i >= 0; i--) {
+            if (Sources[i] is BlockSource block) {
+                return $"Block {block.Block}";
+            }
+
+            if (Sources[i] is not StringSource) {
+                return null;
             }
         }
 
         return null;
     }
 
-    private string Caution => Theme.Paint("Warning:", Role.Warning, errors == Console.Error && Theme.OnErrors);
+    public (FileSource File, int Column)? Reading() {
+        for (var i = Sources.Count - 1; i >= 0; i--) {
+            if (Sources[i] is FileSource file) {
+                return (file, (i == Sources.Count - 1 ? TokenStart : file.TokenStart) + 1);
+            }
+
+            if (Sources[i] is not StringSource) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    private string Caution(string text) => Theme.Paint(text, Role.Warning, errors == Console.Error && Theme.OnErrors);
 
     public void WriteErrors(List<string> lines) {
         Output.EndStandardLine();
@@ -414,7 +455,7 @@ public class State {
         Output.Flush();
 
         foreach (var warning in warnings) {
-            errors.WriteLine($"{Output.Margin}{Caution} {warning}");
+            errors.WriteLine($"{Output.Margin}{Caution("Warning:")} {warning}");
         }
 
         warnings.Clear();

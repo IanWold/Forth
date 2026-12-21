@@ -8,9 +8,9 @@ Its examples call C's standard library, which Ian's Forth has already loaded, so
 
 ```forth
 C-LIBRARY math
-C-FUNCTION HYPOT hypot r r -- r
+C-FUNCTION HYPOTENUSE hypot r r -- r
 END-C-LIBRARY
-3e 4e HYPOT F.  \ 5.
+3e 4e HYPOTENUSE F.  \ 5.
 ```
 
 After `C-FUNCTION` come the Forth word's name, the C function's name, the types of its arguments, two dashes, and the type of its result, all on one line. C's `double hypot(double x, double y)` takes two doubles and gives one back, and `r` is a double, which Forth keeps on the floating-point stack.
@@ -18,9 +18,9 @@ After `C-FUNCTION` come the Forth word's name, the C function's name, the types 
 The new word is an ordinary definition, so `HELP` shows what it does to the stacks:
 
 ```forth
-HELP HYPOT
-\ HYPOT ( -- ) ( F: r r -- r )
-\ C-FUNCTION HYPOT hypot r r -- r
+HELP HYPOTENUSE
+\ HYPOTENUSE ( -- ) ( F: r r -- r )
+\ C-FUNCTION HYPOTENUSE hypot r r -- r
 \ Calls hypot in C.
 ```
 
@@ -104,7 +104,7 @@ Some C functions take a pointer to a function that they call. `C-CALLBACK` defin
 
 ```forth
 C-LIBRARY sorting
-C-FUNCTION SORT qsort a u u func -- void
+C-FUNCTION QSORT qsort a u u func -- void
 END-C-LIBRARY
 C-CALLBACK COMPARISON a a -- int
 ```
@@ -120,7 +120,7 @@ C-CALLBACK COMPARISON a a -- int
 `qsort` takes the array, how many items it has, how big each is, and the function:
 
 ```forth
-NUMBERS 3 4 ' BY-SIZE COMPARISON SORT
+NUMBERS 3 4 ' BY-SIZE COMPARISON QSORT
 NUMBERS NATIVE-L@ .  NUMBERS 4 + NATIVE-L@ .  NUMBERS 8 + NATIVE-L@ .  \ 10 20 30
 ```
 
@@ -177,11 +177,11 @@ A variadic function, such as `printf`, takes arguments that its declaration does
 
 ```forth
 C-LIBRARY printing
-C-FUNCTION FORMAT snprintf a u s va int r -- int
+C-FUNCTION SNPRINTF snprintf a u s va int r -- int
 END-C-LIBRARY
-32 NATIVE-ALLOCATE THROW CONSTANT BUFFER
-BUFFER 32 S" %d items at %.2f" 3 1.5e FORMAT .  \ 15
-BUFFER NATIVE>STRING TYPE  \ 3 items at 1.50
+32 NATIVE-ALLOCATE THROW CONSTANT SCRATCH
+SCRATCH 32 S" %d items at %.2f" 3 1.5e SNPRINTF .  \ 15
+SCRATCH NATIVE>STRING TYPE  \ 3 items at 1.50
 ```
 
 A declaration gives one set of types, so a function called with different ones needs a declaration for each. On Windows, `snprintf` and the rest of the `printf` family are inline functions that the C library doesn't export, but the older `msvcrt` has `sprintf`.

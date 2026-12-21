@@ -483,9 +483,9 @@ public static partial class Words {
             A channel passes numbers or strings from one task to another, in the order they were sent:
 
                 4 CHANNEL VALUE NUMBERS
-                TASK COUNTER  COUNTER CONSTRUCT
+                TASK TALLY  TALLY CONSTRUCT
                 : COUNTING ( -- )  4 1 DO I NUMBERS SEND LOOP  NUMBERS CLOSE-CHANNEL ;
-                ' COUNTING COUNTER START-TASK
+                ' COUNTING TALLY START-TASK
                 : SHOW ( -- )  BEGIN NUMBERS RECEIVE WHILE . REPEAT DROP ;
                 SHOW  \ 1 2 3
 

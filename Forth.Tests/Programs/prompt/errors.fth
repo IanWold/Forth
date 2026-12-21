@@ -210,7 +210,15 @@ END-IMPLEMENTATION
 
 S" 1 0 /" EVALUATE                  \ Error: EVALUATE: /: Division by zero.
 INCLUDE missing.fth                 \ Error: INCLUDE: File not found: missing.fth
-INCLUDE ../broken.fth               \ Error: ../broken.fth:2: /: Division by zero.
+INCLUDE included/broken.fth         \ Error: included/broken.fth:2:5: error: /: Division by zero. [-10]
+INCLUDE included/words.fth
+5 SHARE                             \ Error: SHARE: PORTION: /: Division by zero.
+                                    \ Error:   at PORTION (included/words.fth:1:25)
+                                    \ Error:   at SHARE (included/words.fth:2:21)
+: SHARES ( -- n )  5 SHARE ;
+SHARES                              \ Error: SHARES: SHARE: PORTION: /: Division by zero.
+                                    \ Error:   at PORTION (included/words.fth:1:25)
+                                    \ Error:   at SHARE (included/words.fth:2:21)
 
 S" 1 0 /" 10 BLOCK SWAP MOVE
 10 LOAD                             \ Error: Block 10: /: Division by zero.

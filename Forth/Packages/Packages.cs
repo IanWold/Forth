@@ -345,10 +345,10 @@ public static partial class Packages {
 
         foreach (var word in state.Contents(list).Reverse()) {
             if (order.Take(at).FirstOrDefault(other => other.TryGet(word.Name, out _)) is { } above) {
-                state.Warn($"{word.Name} in {list.Name} is hidden by {word.Name} in {above.Name}.");
+                state.Warn($"{word.Name} in {list.Name} is hidden by {word.Name} in {above.Name}.", "hidden-word");
             }
             else if (order.Skip(at + 1).FirstOrDefault(other => other.TryGet(word.Name, out _)) is { } below) {
-                state.Warn($"{word.Name} in {list.Name} hides {word.Name} in {below.Name}.");
+                state.Warn($"{word.Name} in {list.Name} hides {word.Name} in {below.Name}.", "hidden-word");
             }
         }
 

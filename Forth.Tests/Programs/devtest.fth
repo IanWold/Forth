@@ -28,8 +28,8 @@ T{ LOCATE DEV-SCORE S\" devprogram.fth:1\nVARIABLE DEV-SCORE  \\ points so far\n
 T{ LOCATE DEV-PRICE S\" devprogram.fth:10\n100 VALUE DEV-PRICE\n" PRINTS -> TRUE }T
 T{ LOCATE DEV-SAME S\" devprogram.fth:15\nSYNONYM DEV-SAME DEV-CUBE\n" PRINTS -> TRUE }T
 T{ LOCATE DEV-EVALUATED S\" devprogram.fth:19\nS\" : DEV-EVALUATED ( -- )  DEV-SCORE @ DROP ;\" EVALUATE\n" PRINTS -> TRUE }T
-T{ LOCATE DUP S\" DUP is built in.\n" PRINTS -> TRUE }T
-T{ ." x" LOCATE DUP S\" x\nDUP is built in.\n" PRINTS -> TRUE }T
+T{ LOCATE DUP S\" DUP is built in, in the Stack word set.\nhttps://ian.wold.guru/Forth/reference-stack.html#DUP\n" PRINTS -> TRUE }T
+T{ ." x" LOCATE DUP S\" x\nDUP is built in, in the Stack word set.\nhttps://ian.wold.guru/Forth/reference-stack.html#DUP\n" PRINTS -> TRUE }T
 T{ S" LOCATE DEV-MISSING" ' EVALUATE CATCH NIP NIP -> -13 }T
 
 T{ WHERE DEV-SQUARE S\" devprogram.fth:4: : DEV-CUBE ( n -- n*n*n )  DUP DEV-SQUARE * ;\ndevprogram.fth:5: : DEV-FOURTH ( n -- n )  DEV-SQUARE DEV-SQUARE ;\ndevprogram.fth:6: : DEV-TICKED ( -- xt )  ['] DEV-SQUARE ;\ndevprogram.fth:7: : DEV-QUOTED ( n -- n )  [: DEV-SQUARE ;] EXECUTE ;\ndevprogram.fth:8: :NONAME ( n -- n )  DEV-SQUARE ;\ndevprogram.fth:9: : DEV-POSTPONED ( -- )  POSTPONE DEV-SQUARE ;\ndevprogram.fth:16: : DEV-SQUARES ( -- )  10 0 DO I DEV-SQUARE DROP LOOP ;\n" PRINTS -> TRUE }T

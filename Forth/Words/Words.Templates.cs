@@ -174,15 +174,17 @@ public static partial class Words {
         }
 
         if (result is Error { Located: false } error && (source.Line > 0 || path is not null)) {
-            result = source.Line == 0
-                ? error with { Message = $"{path}: {error.Message}", Located = true }
+            var line = error.Opened?.Line ?? source.Line;
+
+            result = line == 0
+                ? error.Flatten($"{path}: ") with { Located = true }
                 : path is null
-                    ? error with { Message = $"Line {source.Line} of the template: {error.Message}" }
-                    : error with { Message = $"{path}:{source.Line}: {error.Message}", Located = true };
+                    ? error.Flatten($"Line {line} of the template: ") with { Opened = null }
+                    : error.At($"{Words.Shown(Path.GetFullPath(path))}:{line}", included: false);
         }
 
         if (result is Ok && Dictionary[";"].Action(state) is not Ok and var unclosed) {
-            result = path is null || unclosed is not Error { Located: false } open ? unclosed : open with { Message = $"{path}: {open.Message}", Located = true };
+            result = path is null || unclosed is not Error { Located: false } open ? unclosed : open.Flatten($"{path}: ") with { Located = true };
         }
 
         if (result is not Ok) {

@@ -50,6 +50,8 @@ public class Project(string folder) {
             var tokens = state.Tokens;
 
             for (var token = tokens.Next(); !token.IsEmpty; token = tokens.Next()) {
+                state.TokenStart = tokens.Start;
+
                 var result = state.TryFind(token, out var word) ? word.Action(state) : new Error(Errors.Undefined, "Only project words can be used here.");
 
                 if (result is not Ok) {

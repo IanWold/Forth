@@ -125,8 +125,8 @@ static int Exit(Result result, Output output) {
             output.EndLine();
             return 1;
 
-        case Error(_, var message):
-            ReportError(output, message);
+        case Error error:
+            ReportError(output, Describe(error));
             return 1;
     }
 
@@ -294,8 +294,8 @@ static int Test(string[] files, bool cover, Output output, Input input) {
                 break;
 
             case Error { Code: not Errors.Quit } error:
-                if (error.Message.Length > 0) {
-                    ReportError(output, error.Message);
+                if (error.Text.Length > 0) {
+                    ReportError(output, Describe(error));
                 }
 
                 failed++;
@@ -429,10 +429,10 @@ static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) 
             case Ok or Error { Code: Errors.Quit or Errors.Abort }:
                 break;
 
-            case Error(_, var message):
+            case Error error:
                 ReportError(
                     output,
-                    message,
+                    Describe(error),
                     terminal is not null && interpreter.Failure is { } failure ? LineEditor.Point(failure.Line, failure.Start, terminal.Width - Interpreter.Margin.Length, repeat: !output.IsMarked) : [],
                     terminal is not null ? interpreter.Suggest(result) : null,
                     terminal is not null ? Interpreter.Margin : ""
@@ -453,19 +453,27 @@ static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) 
     return 0;
 }
 
+static string Describe(Error error) =>
+    string.Join('\n', error.Lines());
+
 static void ReportError(Output output, string message, string[]? pointer = null, string? suggestion = null, string margin = "") {
     output.EndStandardLine();
     output.Flush();
 
     var colors = Theme.OnErrors;
+    var lines = message.Split('\n');
     pointer ??= [];
 
     foreach (var line in pointer.SkipLast(1)) {
         Console.Error.WriteLine($"{margin}{Theme.Paint(line, Role.Faint, colors)}");
     }
 
-    foreach (var line in pointer.TakeLast(1).Append(message)) {
+    foreach (var line in pointer.TakeLast(1).Append(lines[0])) {
         Console.Error.WriteLine($"{margin}{Theme.Paint(line, Role.Error, colors)}");
+    }
+
+    foreach (var line in lines.Skip(1)) {
+        Console.Error.WriteLine($"{margin}{line}");
     }
 
     if (suggestion is not null) {

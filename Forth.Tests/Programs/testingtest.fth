@@ -26,7 +26,7 @@ TESTING failures, which these tests run in EVALUATE and capture
 
 S" T{ 1 2 + -> 4 }T" EVALUATED
 T{ S\" : INCORRECT RESULT: T{ 1 2 + -> 4 }T\n  Actual: 3\n" PRINTED? -> TRUE }T
-T{ S" testingtest.fth:27: INCORRECT RESULT: T{ 1 2 + -> 4 }T" PRINTED? -> TRUE }T
+T{ S" testingtest.fth:27:22: error: INCORRECT RESULT: T{ 1 2 + -> 4 }T" PRINTED? -> TRUE }T
 T{ DEPTH FDEPTH #ERRORS @ -> 0 0 1 }T
 
 S" 1 T{ 2 -> 3 }T DROP" EVALUATED
@@ -70,7 +70,7 @@ T{ S\" Actual: 10\n" PRINTED? -> TRUE }T
 
 S\" T{ 1\n2 -> 1 3 }T\n" S" multiline-test.fth" SPIT-FILE
 S" multiline-test.fth" ' INCLUDED OUTPUT-OF
-T{ PRINTED S\" multiline-test.fth:2: INCORRECT RESULT: 2 -> 1 3 }T\n  Actual: 1 2\n" SAME? -> TRUE }T
+T{ PRINTED S\" multiline-test.fth:2:1: error: INCORRECT RESULT: 2 -> 1 3 }T\n  Actual: 1 2\n" SAME? -> TRUE }T
 
 : FAILS-INSIDE ( -- )  T{ 1 -> 2 }T ;
 ' FAILS-INSIDE OUTPUT-OF
@@ -160,7 +160,7 @@ T{ #ERRORS @ -> 23 }T
 
 42 TO SEED
 S" 100 ' TWO-NUMBERS ' SMALL FOR-ALL" EVALUATED
-T{ S\" testingtest.fth:162: FOR-ALL FAILED: 100 ' TWO-NUMBERS ' SMALL FOR-ALL\n  Run 14 of 100 failed with 741 785.\n  Set SEED to 1270680123050334796 to run it first.\n" PRINTED? -> TRUE }T
+T{ S\" testingtest.fth:162:39: error: FOR-ALL FAILED: 100 ' TWO-NUMBERS ' SMALL FOR-ALL\n  Run 14 of 100 failed with 741 785.\n  Set SEED to 1270680123050334796 to run it first.\n" PRINTED? -> TRUE }T
 T{ DEPTH #ERRORS @ -> 0 24 }T
 1270680123050334796 TO SEED
 S" 100 ' TWO-NUMBERS ' SMALL FOR-ALL" EVALUATED
