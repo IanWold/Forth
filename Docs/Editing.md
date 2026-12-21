@@ -1,0 +1,102 @@
+Ian's Forth has a language server built in, so an editor can give you what the prompt does: colors, the help for the word under the cursor, completion, and warnings as you type. `ians-forth --lsp` runs it, and any editor that speaks the Language Server Protocol can use it. This guide sets it up in VS Code, Neovim and Helix, and then checks programs in CI with `ians-forth --check`, which reports the same problems without an editor.
+
+The language server needs Ian's Forth 0.12.0 or later. It reads your files without running any of them, following `INCLUDE`, `REQUIRE` and the project's packages, so opening a folder never runs its code, and running a program is always something you ask for.
+
+## What the server does
+
+As you type, it marks words it doesn't know, control structures such as `IF` without a `THEN`, comments and strings that aren't closed, and stack comments that disagree with their code, with the same messages that running the program would give. Hovering over a word shows its help if it's built in, or its stack comment and the comments above it if your program defines it. Completion offers the words in scope with their stack effects, including the ones your files define, and you can go to a word's definition, find everywhere it's used, and see a file's definitions in an outline.
+
+It colors words as the prompt does: immediate words such as `IF` and `;`, words that read the name after them such as `:` and `VARIABLE`, the names they read, and numbers, strings and comments, each in a color of their own.
+
+The server finds definitions by reading for the defining words it knows, such as `:`, `CREATE`, `VARIABLE` and `VALUE`. A word made by a defining word of your program's own, or by `EVALUATE`, is unknown to it, since finding it would mean running the program, so in a program that has such words, an unknown word is a hint rather than an error.
+
+## VS Code
+
+Install the Ian's Forth extension from the Visual Studio Marketplace, or from Open VSX for editors such as VSCodium, by searching for Ian's Forth in the Extensions view. Each release also has the extension as a `.vsix` file, which the Extensions view's menu installs with Install from VSIX. Its id is `IanWold.ians-forth`, so this installs it from the command line too:
+
+```sh
+code --install-extension IanWold.ians-forth
+```
+
+The extension opens files ending in `.fth`, `.4th` and `.forth` as Forth, and starts the server when you open one. It runs `ians-forth` from your PATH, and if it isn't there, or is older than 0.12.0, it says so and offers to open the [install page](Install.md). The `iansForth.path` setting gives it another `ians-forth` to use.
+
+VS Code opens `.fs` files as F#, so the extension leaves them alone. To open them as Forth in one project, add this to the project's `.vscode/settings.json`:
+
+```json
+{
+  "files.associations": {
+    "*.fs": "forth"
+  }
+}
+```
+
+The extension's commands are in the Command Palette under Ian's Forth. Run File runs the file you're editing, Run Tests in File runs it with `--test`, and Build Project runs `--build` for the project the file is in, each in the terminal, where the file names and line numbers in an error are links to the place. Send Selection to Prompt, or Shift+Enter, sends the lines you've selected to a prompt in the terminal, starting one the first time, so you can try a definition as you write it.
+
+In VS Code's Monokai theme, the colors are the prompt's, and other themes use their own colors for the same kinds of word.
+
+## Neovim
+
+Neovim 0.11 and later can start a language server without a plugin. Put this in your `init.lua`:
+
+```lua
+vim.filetype.add({ extension = { forth = "forth" } })
+
+vim.lsp.config("ians_forth", {
+  cmd = { "ians-forth", "--lsp" },
+  filetypes = { "forth" },
+  root_markers = { "project.fth", ".git" },
+})
+
+vim.lsp.enable("ians_forth")
+```
+
+Neovim already opens `.fth` and `.4th` files as Forth, and the first line adds `.forth`. It decides whether a `.fs` file is Forth or F# by what's in it.
+
+The server starts when you open a Forth file, and its warnings appear as diagnostics. `K` shows the help for the word under the cursor, Ctrl+] goes to its definition, `grr` finds every use of it, and Ctrl+X Ctrl+O completes a word. Neovim colors words with the server's colors too, through the highlight groups such as `@lsp.type.keyword` that your color scheme sets.
+
+## Helix
+
+Helix knows Forth files already, and this in your `languages.toml` has it use Ian's Forth's server for them:
+
+```toml
+[language-server.ians-forth]
+command = "ians-forth"
+args = ["--lsp"]
+
+[[language]]
+name = "forth"
+language-servers = ["ians-forth"]
+roots = ["project.fth"]
+```
+
+`hx --health forth` checks that Helix can find `ians-forth`. Helix colors Forth with its own grammar, and gets the rest from the server: diagnostics, help on hover with Space k, completion, going to a definition with g d, and finding uses with g r.
+
+## Checking programs in CI
+
+`ians-forth --check` reports what the server would, for the files you name and the files they include, without running anything. It prints each problem with the file, line and column it's on, and exits with status 1 if one of them is an error, so it can stop a CI job, while warnings are printed but don't fail it. Save this as `station.fth`:
+
+```forth station.fth
+: CELSIUS ( f -- c )  32 - 5 9 */ ;
+: AVERAGE ( t1 t2 -- t )  + 2 ;
+```
+
+```console
+$ ians-forth --check station.fth; echo "Exit status $?"
+station.fth:2:1: warning: AVERAGE says ( t1 t2 -- t ) but leaves 2 items. [stack-comment]
+Exit status 0
+```
+
+The [scripting guide](Scripting.md) has an example with an error. In GitHub Actions, a job can install Ian's Forth with the install script and then check a program, along with running its tests:
+
+```yaml
+- name: Install Ian's Forth
+  run: |
+    curl -fsSL https://github.com/IanWold/Forth/releases/latest/download/install.sh | sh
+    echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+- name: Check
+  run: ians-forth --check station.fth
+- name: Test
+  run: ians-forth --test station-tests.fth
+```
+
+A coding agent that works in a shell rather than an editor can run `--check` in the same way, to find its mistakes before it runs anything.

@@ -1,0 +1,178 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Forth",
+  "scopeName": "source.forth",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#testing" },
+    { "include": "#strings" },
+    { "include": "#definition" },
+    { "include": "#locals" },
+    { "include": "#immediate-names" },
+    { "include": "#big" },
+    { "include": "#parsing-names" },
+    { "include": "#keywords" },
+    { "include": "#numbers" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "match": "(?i)(?<!\\S)(\\\\G)(?!\\S)(.*)$",
+          "captures": {
+            "1": { "name": "keyword.control.forth" },
+            "2": { "name": "comment.line.documentation.forth" }
+          }
+        },
+        {
+          "match": "(?<!\\S)\\\\(?!\\S).*$",
+          "name": "comment.line.backslash.forth"
+        },
+        {
+          "begin": "(?<!\\S)\\((?!\\S)",
+          "end": "\\)",
+          "name": "comment.block.forth"
+        }
+      ]
+    },
+    "testing": {
+      "match": "(?i)(?<!\\S)TESTING(?!\\S)(.*)$",
+      "captures": {
+        "1": { "name": "comment.line.forth" }
+      }
+    },
+    "strings": {
+      "patterns": [
+        {
+          "match": "(?i)(?<!\\S)(S\\\\\")\\s((?:[^\"\\\\]|\\\\.)*\"?)",
+          "captures": {
+            "1": { "name": "keyword.control.forth" },
+            "2": { "name": "string.quoted.other.forth" }
+          }
+        },
+        {
+          "match": "(?i)(?<!\\S)(S\"|\\.\"|C\"|ABORT\")\\s([^\"]*\"?)",
+          "captures": {
+            "1": { "name": "keyword.control.forth" },
+            "2": { "name": "string.quoted.other.forth" }
+          }
+        },
+        {
+          "match": "(?<!\\S)(\\.\\()\\s([^)]*\\)?)",
+          "captures": {
+            "1": { "name": "keyword.control.forth" },
+            "2": { "name": "string.quoted.other.forth" }
+          }
+        }
+      ]
+    },
+    "definition": {
+      "begin": "(?i)(?<!\\S)(?:(:)(?:\\s+(\\S+))?|:NONAME)(?!\\S)",
+      "beginCaptures": {
+        "1": { "name": "entity.name.function.forth" },
+        "2": { "name": "support.type.name.forth support.constant.name.forth" }
+      },
+      "end": "(?<!\\S)(;)(?!\\S)",
+      "endCaptures": {
+        "1": { "name": "keyword.control.forth" }
+      },
+      "patterns": [
+        { "include": "#comments" },
+        { "include": "#strings" },
+        { "include": "#locals" },
+        { "include": "#immediate-names" },
+        { "include": "#big" },
+        { "include": "#parsing" },
+        { "include": "#keywords" },
+        { "include": "#numbers" }
+      ]
+    },
+    "locals": {
+      "patterns": [
+        {
+          "begin": "(?<!\\S)(\\{:)(?!\\S)",
+          "beginCaptures": {
+            "1": { "name": "keyword.control.forth" }
+          },
+          "end": "(?<!\\S):\\}(?!\\S)",
+          "patterns": [
+            { "include": "#local-names" }
+          ]
+        },
+        {
+          "begin": "(?i)(?<!\\S)(LOCALS\\|)(?!\\S)",
+          "beginCaptures": {
+            "1": { "name": "keyword.control.forth" }
+          },
+          "end": "(?<!\\S)\\|(?!\\S)",
+          "patterns": [
+            { "include": "#local-names" }
+          ]
+        }
+      ]
+    },
+    "local-names": {
+      "patterns": [
+        {
+          "match": "(?<!\\S)(?:--|\\|)(?!\\S)"
+        },
+        {
+          "match": "(?<!\\S)\\S+",
+          "name": "support.type.name.forth support.constant.name.forth"
+        }
+      ]
+    },
+    "immediate-names": {
+      "match": "(?i)(?<!\\S)(TO|IS|ACTION-OF|POSTPONE|\\['\\]|\\[CHAR\\]|\\[COMPILE\\]|\\[DEFINED\\]|\\[UNDEFINED\\])(?:\\s+(\\S+))?(?!\\S)",
+      "captures": {
+        "1": { "name": "keyword.control.forth" },
+        "2": { "name": "support.type.name.forth support.constant.name.forth" }
+      }
+    },
+    "big": {
+      "match": "(?i)(?<!\\S)(BIG)(?:\\s+(\\S+))?(?!\\S)",
+      "captures": {
+        "1": { "name": "keyword.control.forth" },
+        "2": { "name": "constant.numeric.forth" }
+      }
+    },
+    "parsing-names": {
+      "patterns": [
+        {
+          "match": "(?i)(?<!\\S)(C-CALLBACK|C-FUNCTION|C-FUNPTR)((?:\\s+\\S+)*)",
+          "captures": {
+            "1": { "name": "entity.name.function.forth" },
+            "2": { "name": "support.type.name.forth support.constant.name.forth" }
+          }
+        },
+        {
+          "match": "(?i)(?<!\\S)(SYNONYM|C-VALUE|C-VARIABLE)(?:\\s+(\\S+))?(?:\\s+(\\S+))?(?!\\S)",
+          "captures": {
+            "1": { "name": "entity.name.function.forth" },
+            "2": { "name": "support.type.name.forth support.constant.name.forth" },
+            "3": { "name": "support.type.name.forth support.constant.name.forth" }
+          }
+        },
+        {
+          "match": "(?i)(?<!\\S)('|\\+FIELD|\\+USER|2CONSTANT|2VALUE|2VARIABLE|BEGIN-IMPLEMENTATION|BEGIN-STRUCTURE|BUFFER:|C-HANDLE|C-LIBRARY|CFIELD:|CHAR|CONSTANT|CREATE|DBG|DEFER|DFFIELD:|DURATION-OPTION|EDIT|END-INTERFACE|FCONSTANT|FFIELD:|FIELD:|FVALUE|FVARIABLE|HELP|INCLUDE|LOCATE|MARKER|NUMBER-OPTION|PACKAGE|PARSE-NAME|REQUIRE|SEE|SELECTOR|SFFIELD:|SWITCH|TASK|TEXT-OPTION|VALUE|VARIABLE|VOCABULARY|WHERE)(?:\\s+(\\S+))?(?!\\S)",
+          "captures": {
+            "1": { "name": "entity.name.function.forth" },
+            "2": { "name": "support.type.name.forth support.constant.name.forth" }
+          }
+        }
+      ]
+    },
+    "parsing": {
+      "match": "(?i)(?<!\\S)(?:'|\\+FIELD|\\+USER|2CONSTANT|2VALUE|2VARIABLE|BEGIN-IMPLEMENTATION|BEGIN-STRUCTURE|BUFFER:|C-CALLBACK|C-FUNCTION|C-FUNPTR|C-HANDLE|C-LIBRARY|C-VALUE|C-VARIABLE|CFIELD:|CHAR|CONSTANT|CREATE|DBG|DEFER|DFFIELD:|DURATION-OPTION|EDIT|END-INTERFACE|FCONSTANT|FFIELD:|FIELD:|FVALUE|FVARIABLE|HELP|INCLUDE|LOCATE|MARKER|NUMBER-OPTION|PACKAGE|PARSE-NAME|REQUIRE|SEE|SELECTOR|SFFIELD:|SWITCH|SYNONYM|TASK|TEXT-OPTION|VALUE|VARIABLE|VOCABULARY|WHERE)(?!\\S)",
+      "name": "entity.name.function.forth"
+    },
+    "keywords": {
+      "match": "(?i)(?<!\\S)(?:\\)|\\+LOOP|2LITERAL|;|;\\]|\\?DO|AGAIN|AHEAD|ASSERT[0-3]?\\(|BEGIN|CASE|DO|DOES>|ELSE|ENDCASE|ENDOF|EXIT|FLITERAL|I|IF|J|LEAVE|LITERAL|LOOP|OF|PACKAGE-PATH|RECURSE|REPEAT|SLITERAL|THEN|UNLOOP|UNTIL|WHILE|\\[|\\[:|\\[ELSE\\]|\\[IF\\]|\\[THEN\\]|\\]|~~)(?!\\S)",
+      "name": "keyword.control.forth"
+    },
+    "numbers": {
+      "match": "(?<!\\S)(?:'[^\\s]'|#-?[0-9][0-9.]*|\\$-?[0-9A-Fa-f][0-9A-Fa-f.]*|%-?[01][01.]*|[+-]?[0-9]+(?:\\.[0-9]*)?[Ee][+-]?[0-9]*|-?[0-9][0-9.]*)(?!\\S)",
+      "name": "constant.numeric.forth"
+    }
+  }
+}
