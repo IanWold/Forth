@@ -280,10 +280,15 @@ public static partial class Words {
 
             In the examples, the text after \ shows what gets printed.
 
-            For a word that you've defined, HELP shows the definition:
+            For a word that you've defined, HELP shows the definition, and what the stack-effect checker found when it compared the stack comment with the code:
 
                 : SQUARE ( n -- n*n )  DUP * ;
-                HELP SQUARE  \ : SQUARE ( n -- n*n )  DUP * ;
+                HELP SQUARE
+                \ : SQUARE ( n -- n*n )  DUP * ;
+                \ Its stack comment agrees with its code.
+
+            The checker only counts the items that a word takes and leaves, so agreeing doesn't prove that the word is right.
+            When it can't count them, as for a word that uses EXECUTE, HELP says the stack comment couldn't be checked.
 
             You can also get help from the command line, as in ians-forth --help dup.
             Put quotes around names that contain characters like > and *, which mean something else there.
@@ -309,7 +314,7 @@ public static partial class Words {
                         first = false;
 
                         if (!described) {
-                            return word.Source is null ? line : paint(line);
+                            return word.Source is null || word.Verdict is { } verdict && verdict.Sentence.Contains(line) ? line : paint(line);
                         }
 
                         return heading ? Theme.Paint(line, Role.Heading)
@@ -334,6 +339,7 @@ public static partial class Words {
                 HELP SQUARE  \ SQUARE ( n -- n*n )
                 \ Multiplies n by itself.
                 \ It's the same as DUP *.
+                \ Its stack comment agrees with its code.
 
             Use it after each word a package makes public, with one sentence a line, examples indented four spaces, and a line that starts with See also: for related words, so its words read like the built-in ones.
             Without it, HELP shows the definition.

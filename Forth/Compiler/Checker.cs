@@ -57,8 +57,11 @@ public static class Checker {
 
         if (declared is null || !inferred.Known || declared.Otherwise is not null) {
             word.Effect = declared ?? inferred;
+            word.Verdict = comment.IsEmpty ? Verdict.Uncommented : Verdict.Unchecked;
             return;
         }
+
+        word.Verdict = Verdict.Agreed;
 
         if (!declared.Floats && (inferred.FloatsTaken > 0 || inferred.FloatsLeft > 0) && Problem(declared.Takes, declared.Leaves, inferred.Takes + inferred.FloatsTaken, inferred.Leaves + inferred.FloatsLeft, "") is null) {
             word.Effect = inferred;
@@ -74,19 +77,32 @@ public static class Checker {
 
         var label = definition.Enclosing is null ? Name(word) : $"The quotation in {Name(definition.Owner)}";
 
-        state.Warn($"{label} says {string.Join(' ', comment.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))} but {(cells is null ? reals : reals is null ? cells : $"{cells}, and {reals}")}.", definition.Owner.Line);
+        var (warning, sentence) = (cells, reals) switch {
+            ({ } data, { } floats) => ($"{data.Warning}, and {floats.Warning}", $"{data.Sentence}, and says {floats.Sentence}"),
+            ({ } data, null) => data,
+            (null, { } floats) => floats,
+            _ => ("", ""),
+        };
+
+        word.Verdict = new(VerdictKind.Disagreed, $"Its stack comment says {sentence}.");
+        state.Warn($"{label} says {string.Join(' ', comment.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))} but {warning}.", definition.Owner.Line);
 
         static string Name(Word word) =>
             word.Name.Length > 0 ? word.Name : ":NONAME";
 
-        static string? Problem(int saysTakes, int saysLeaves, int takes, int leaves, string where) {
+        static (string Warning, string Sentence)? Problem(int saysTakes, int saysLeaves, int takes, int leaves, string where) {
             if (takes > saysTakes) {
-                return $"takes {Items(takes)} and leaves {(leaves == 0 ? "none" : leaves)}{where}";
+                return (
+                    $"takes {Items(takes)} and leaves {Count(leaves)}{where}",
+                    leaves == saysLeaves
+                        ? $"it takes {Items(saysTakes)}{where}, but its code takes {Count(takes)}"
+                        : $"it takes {Items(saysTakes)} and leaves {Count(saysLeaves)}{where}, but its code takes {Count(takes)} and leaves {Count(leaves)}"
+                );
             }
 
             var left = saysTakes - takes + leaves;
 
-            return left == saysLeaves ? null : $"leaves {Items(left)}{where}";
+            return left == saysLeaves ? null : ($"leaves {Items(left)}{where}", $"it leaves {Items(saysLeaves)}{where}, but its code leaves {Count(left)}");
         }
 
         static string Items(int count) => count switch {
@@ -94,6 +110,9 @@ public static class Checker {
             1 => "1 item",
             _ => $"{count} items",
         };
+
+        static string Count(int count) =>
+            count == 0 ? "none" : $"{count}";
     }
 
     public static Effect Infer(Word[] code, int start) {
