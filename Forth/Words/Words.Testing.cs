@@ -31,12 +31,12 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                if (state.Job.Trial is { Source: FileSource source } open && ReferenceEquals(source, state.Source)) {
-                    state.Job.Trial = null;
+                if (state.Testing.Trial is { Source: FileSource source } open && ReferenceEquals(source, state.Source)) {
+                    state.Testing.Trial = null;
                     return Errors.Mismatch("Unclosed T{.") with { Opened = (open.Number, open.Start + 1) };
                 }
 
-                state.Job.Trial = new Trial(state.Stack.Count, state.Floats.Count, state.Source, state.Source.Text, state.TokenStart, state.Source.Line);
+                state.Testing.Trial = new Trial(state.Stack.Count, state.Floats.Count, state.Source, state.Source.Text, state.TokenStart, state.Source.Line);
 
                 return Result.Ok;
             }),
