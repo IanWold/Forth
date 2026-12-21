@@ -26,6 +26,54 @@ jobs:
     - name: Build docs
       run: dotnet run BuildWebsite.cs
 
+  vscode:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Editors/vscode
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 11.0.x
+    - name: Setup Node
+      uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: Editors/vscode/package-lock.json
+    - name: Install
+      run: npm ci
+    - name: Lint
+      run: npm run lint
+    - name: Build
+      run: npm run compile
+    - name: Package
+      run: npx vsce package --out ians-forth.vsix
+    - name: Upload extension
+      uses: actions/upload-artifact@v7
+      with:
+        name: vscode-extension
+        path: Editors/vscode/ians-forth.vsix
+        if-no-files-found: error
+    - name: Build ians-forth
+      working-directory: .
+      run: dotnet build Forth --configuration Release
+    - name: Download VS Code
+      run: |
+        curl -fsSL https://update.code.visualstudio.com/latest/linux-x64/stable -o "$RUNNER_TEMP/vscode.tar.gz"
+        mkdir "$RUNNER_TEMP/vscode"
+        tar -xzf "$RUNNER_TEMP/vscode.tar.gz" -C "$RUNNER_TEMP/vscode" --strip-components=1
+    - name: Test in VS Code
+      env:
+        VSCODE_EXECUTABLE: ${{ runner.temp }}/vscode/code
+        EXTENSION_PATH: ${{ runner.temp }}/vsix/extension
+        IANS_FORTH: ${{ github.workspace }}/Forth/bin/Release/net11.0/ians-forth
+      run: |
+        unzip -q ians-forth.vsix -d "$RUNNER_TEMP/vsix"
+        npm test -- --ozone-platform=headless
+
   c-libraries:
     name: c-libraries (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}

@@ -46,6 +46,10 @@ Using packages that other people wrote, getting them with `--get`, choosing thei
 
 Writing tests, running files of them with `--test`, finding the definitions that they miss, testing with random inputs, and assertions.
 
+### [Editing Ian's Forth](Editing.md)
+
+Setting up VS Code, Neovim and Helix with Ian's Forth's language server, for colors, help on hover, completion and warnings as you type, and checking programs in CI with `--check`.
+
 ### [Interfaces](Interfaces.md)
 
 Declaring words that different kinds of value each do in their own way, implementing them more than once, choosing an implementation while a program runs, and standing in for one in tests.

@@ -1,0 +1,211 @@
+{
+  "name": "ians-forth",
+  "displayName": "Ian's Forth",
+  "description": "Ian's Forth in VS Code: colors, errors and warnings as you type, help on hover, completion, going to a definition, and commands to run programs and tests.",
+  "version": "0.0.0",
+  "publisher": "IanWold",
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "homepage": "https://ian.wold.guru/Forth/editing.html",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/IanWold/Forth.git",
+    "directory": "Editors/vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/IanWold/Forth/issues"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "keywords": [
+    "forth",
+    "ians-forth"
+  ],
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "main": "./out/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "The language server reads files without running them, so it works in Restricted Mode, but the workspace can't change which ians-forth it uses.",
+      "restrictedConfigurations": [
+        "iansForth.path"
+      ]
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "forth",
+        "aliases": [
+          "Forth"
+        ],
+        "extensions": [
+          ".fth",
+          ".4th",
+          ".forth"
+        ],
+        "firstLine": "^#!.*\\bians-forth\\b",
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "forth",
+        "scopeName": "source.forth",
+        "path": "./syntaxes/forth.tmLanguage.json"
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "forth",
+        "scopes": {
+          "keyword": [
+            "keyword.control.forth"
+          ],
+          "function": [
+            "entity.name.function.forth"
+          ],
+          "function.defaultLibrary": [
+            "entity.name.function.forth"
+          ],
+          "type": [
+            "support.constant.name.forth",
+            "support.type.name.forth"
+          ],
+          "type.defaultLibrary": [
+            "support.constant.name.forth",
+            "support.type.name.forth"
+          ],
+          "number": [
+            "constant.numeric.forth"
+          ],
+          "string": [
+            "string.quoted.other.forth"
+          ],
+          "comment": [
+            "comment.line.forth"
+          ]
+        }
+      }
+    ],
+    "configurationDefaults": {
+      "[forth]": {
+        "editor.semanticHighlighting.enabled": true,
+        "editor.wordSeparators": ""
+      }
+    },
+    "configuration": {
+      "title": "Ian's Forth",
+      "properties": {
+        "iansForth.path": {
+          "type": "string",
+          "default": "ians-forth",
+          "scope": "machine-overridable",
+          "markdownDescription": "The `ians-forth` command, or the full path to it. It runs the language server, your programs, their tests and the prompt, and needs to be Ian's Forth 0.12.0 or later."
+        },
+        "iansForth.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "scope": "window",
+          "description": "Shows the messages between VS Code and the language server in the Ian's Forth output, for reporting a problem with it."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "iansForth.runFile",
+        "title": "Run File",
+        "category": "Ian's Forth",
+        "icon": "$(play)"
+      },
+      {
+        "command": "iansForth.testFile",
+        "title": "Run Tests in File",
+        "category": "Ian's Forth",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "iansForth.buildProject",
+        "title": "Build Project",
+        "category": "Ian's Forth"
+      },
+      {
+        "command": "iansForth.sendSelection",
+        "title": "Send Selection to Prompt",
+        "category": "Ian's Forth"
+      },
+      {
+        "command": "iansForth.restartServer",
+        "title": "Restart Language Server",
+        "category": "Ian's Forth"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "iansForth.runFile",
+          "when": "editorLangId == forth"
+        },
+        {
+          "command": "iansForth.testFile",
+          "when": "editorLangId == forth"
+        },
+        {
+          "command": "iansForth.sendSelection",
+          "when": "editorLangId == forth"
+        }
+      ],
+      "editor/title/run": [
+        {
+          "command": "iansForth.runFile",
+          "when": "resourceLangId == forth",
+          "group": "navigation@0"
+        },
+        {
+          "command": "iansForth.testFile",
+          "when": "resourceLangId == forth",
+          "group": "navigation@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "iansForth.sendSelection",
+          "when": "editorLangId == forth",
+          "group": "z_commands"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "iansForth.sendSelection",
+        "key": "shift+enter",
+        "when": "editorTextFocus && editorLangId == forth && !findInputFocussed && !replaceInputFocussed"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p .",
+    "lint": "tsc -p . --noEmit --noUnusedLocals --noUnusedParameters --noImplicitReturns --noFallthroughCasesInSwitch --noImplicitOverride --noPropertyAccessFromIndexSignature",
+    "test": "node out/test/run.js"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^12.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "@types/vscode": "1.91.0",
+    "@vscode/vsce": "^4.1.1",
+    "typescript": "^7.1.2"
+  }
+}

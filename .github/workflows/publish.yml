@@ -70,8 +70,35 @@ jobs:
         path: output
         if-no-files-found: error
 
+  extension:
+    needs: version
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Editors/vscode
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup Node
+      uses: actions/setup-node@v7
+      with:
+        node-version: 22
+    - name: Install
+      run: npm ci
+    - name: Set version from release tag
+      run: npm version "$VERSION" --no-git-tag-version
+    - name: Package
+      run: npx vsce package --out "ians-forth-$VERSION.vsix"
+    - name: Upload artifact
+      uses: actions/upload-artifact@v7
+      with:
+        name: vscode-extension
+        path: Editors/vscode/ians-forth-${{ needs.version.outputs.version }}.vsix
+        if-no-files-found: error
+
   release:
-    needs: build
+    needs: [build, extension]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -93,11 +120,12 @@ jobs:
             *) tar -czf "$dir.tar.gz" "$dir" ;;
           esac
         done
+        mv vscode-extension/*.vsix .
     - name: Write checksums
       working-directory: artifacts
       run: |
         cp ../install.sh ../install.ps1 .
-        sha256sum install.sh install.ps1 *.tar.gz *.zip > SHA256SUMS
+        sha256sum install.sh install.ps1 *.tar.gz *.zip *.vsix > SHA256SUMS
     - name: Attest
       uses: actions/attest@v4
       with:
@@ -107,10 +135,46 @@ jobs:
           artifacts/SHA256SUMS
           artifacts/*.tar.gz
           artifacts/*.zip
+          artifacts/*.vsix
           artifacts/ians-forth-*/ians-forth
           artifacts/ians-forth-*/ians-forth.exe
     - name: Upload to release
       env:
         GH_TOKEN: ${{ github.token }}
         TAG: ${{ github.event.release.tag_name }}
-      run: gh release upload "$TAG" artifacts/install.sh artifacts/install.ps1 artifacts/*.tar.gz artifacts/*.zip artifacts/SHA256SUMS --clobber
+      run: gh release upload "$TAG" artifacts/install.sh artifacts/install.ps1 artifacts/*.tar.gz artifacts/*.zip artifacts/*.vsix artifacts/SHA256SUMS --clobber
+
+  marketplaces:
+    needs: [version, release]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      HAS_VSCE_PAT: ${{ secrets.VSCE_PAT != '' }}
+      HAS_OVSX_PAT: ${{ secrets.OVSX_PAT != '' }}
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup Node
+      uses: actions/setup-node@v7
+      with:
+        node-version: 22
+    - name: Download extension
+      uses: actions/download-artifact@v8
+      with:
+        name: vscode-extension
+        path: Editors/vscode
+    - name: Install
+      if: env.HAS_VSCE_PAT == 'true' && !contains(env.VERSION, '-')
+      working-directory: Editors/vscode
+      run: npm ci
+    - name: Publish to the Visual Studio Marketplace
+      if: env.HAS_VSCE_PAT == 'true' && !contains(env.VERSION, '-')
+      working-directory: Editors/vscode
+      env:
+        VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      run: npx vsce publish --packagePath "ians-forth-$VERSION.vsix"
+    - name: Publish to Open VSX
+      if: env.HAS_OVSX_PAT == 'true' && !contains(env.VERSION, '-')
+      env:
+        OVSX_PAT: ${{ secrets.OVSX_PAT }}
+      run: |
+        curl --fail-with-body -sS -X POST -H "Authorization: Bearer $OVSX_PAT" -H "Content-Type: application/octet-stream" --data-binary "@Editors/vscode/ians-forth-$VERSION.vsix" https://open-vsx.org/api/-/publish

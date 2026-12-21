@@ -50,6 +50,8 @@ Forth.Generators is a source generator. A helper marked `[Inline]` has its body 
 
 [Docs](Docs) holds the site's pages, as Markdown, and Forth.Tests holds the tests.
 
+[Editors/vscode](Editors/vscode) is the VS Code extension, written in TypeScript, which starts `ians-forth --lsp` and adds commands to run programs and tests. With [Node.js](https://nodejs.org) 22, `npm ci` and `npm run compile` in that folder build it, `npx vsce package` makes a `.vsix` that VS Code's Install from VSIX installs, and `npm test` runs its tests in VS Code, with `VSCODE_EXECUTABLE` set to the VS Code program and `IANS_FORTH` to the `ians-forth` to test, as the `vscode` job in .github/workflows/build.yml does.
+
 ## Making a change
 
 ### Help
