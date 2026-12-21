@@ -540,8 +540,8 @@ public partial class Interpreter {
                 }
             }
 
-            if (state.Testing.Trial is { } trial && ReferenceEquals(trial.Source, source)) {
-                state.Testing.Trial = null;
+            if (state.Job.Trial is { } trial && ReferenceEquals(trial.Source, source)) {
+                state.Job.Trial = null;
                 return Errors.Mismatch("Unclosed T{.").At($"{Words.Shown(source.FullPath)}:{trial.Number}:{trial.Start + 1}");
             }
 
