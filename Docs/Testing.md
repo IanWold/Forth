@@ -124,14 +124,14 @@ A test with `T{` tries one input that you chose. `FOR-ALL` tries a property with
 : AVERAGE ( n1 n2 -- n3 )  + 2/ ;
 : ANY-NUMBER ( -- n )  -1 1 RSHIFT CHOOSE ;
 : SAME-AVERAGE? ( n -- flag )  DUP DUP AVERAGE = ;
-42 SEED !
+42 TO SEED
 100 ' ANY-NUMBER ' SAME-AVERAGE? FOR-ALL
 \ FOR-ALL FAILED: 100 ' ANY-NUMBER ' SAME-AVERAGE? FOR-ALL
 \ Run 1 of 100 failed with 6839728766377637705.
-\ Store 42 in SEED to run it first.
+\ Set SEED to 42 to run it first.
 ```
 
-`ANY-NUMBER` picks a number up to the largest that fits in a cell, and the first one it picked is more than half of that, so adding it to itself overflows. `FOR-ALL` stops at the first input that fails, and prints the number to store in `SEED` to make that input come first, so you can try it again once you've fixed the word. Writing `AVERAGE` as `2DUP AND -ROT XOR 2/ +` gets the same result without adding the numbers, and then the property holds.
+`ANY-NUMBER` picks a number up to the largest that fits in a cell, and the first one it picked is more than half of that, so adding it to itself overflows. `FOR-ALL` stops at the first input that fails, and prints what to set `SEED` to for that input to come first, so you can try it again once you've fixed the word. Writing `AVERAGE` as `2DUP AND -ROT XOR 2/ +` gets the same result without adding the numbers, and then the property holds.
 
 An exception in either word counts as the property not holding, and `--test` counts each `FOR-ALL` as one test.
 

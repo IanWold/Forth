@@ -161,11 +161,11 @@ T{ 123456 ' OPEN-GUNZIP CATCH NIP -> -37 }T
 T{ ' OPEN-GUNZIP CATCH -> -4 }T
 T{ S" numbers.gz" DELETE-FILE S" cafe.gz" DELETE-FILE S" broken.gz" DELETE-FILE S" headed.gz" DELETE-FILE -> 0 0 0 0 }T
 
-TESTING TAR-FILES UNTAR-FILE
+TESTING EACH-TAR-FILE UNTAR-FILE
 
 VARIABLE NAMES
 : ADD-NAME ( addr u -- ) NAMES $+! S"  " NAMES $+! ;
-: TAR-LISTED ( addr u -- addr2 u2 ) S" " NAMES $! ['] ADD-NAME TAR-FILES NAMES $@ ;
+: TAR-LISTED ( addr u -- addr2 u2 ) S" " NAMES $! ['] ADD-NAME EACH-TAR-FILE NAMES $@ ;
 : UNTARRED? ( addr1 u1 addr2 u2 addr3 u3 -- flag ) 2>R UNTAR-FILE 2R> 2SWAP SAME-FREED ;
 
 T{ S" tarred/css" MAKE-DIR S" tarred/empty" MAKE-DIR -> 0 0 }T
@@ -184,29 +184,29 @@ T{ S" css/style.css" S" site.tgz" S" body {}" UNTARRED? -> TRUE }T
 T{ S" tarred/link.html" S" site.tar" ' UNTAR-FILE CATCH NIP NIP NIP NIP -> -38 }T
 T{ S" tarred/empty" S" site.tar" ' UNTAR-FILE CATCH NIP NIP NIP NIP -> -38 }T
 T{ S" index.html" S" missing.tar" ' UNTAR-FILE CATCH NIP NIP NIP NIP -> -38 }T
-T{ S" missing.tar" ' ADD-NAME ' TAR-FILES CATCH NIP NIP NIP -> -38 }T
+T{ S" missing.tar" ' ADD-NAME ' EACH-TAR-FILE CATCH NIP NIP NIP -> -38 }T
 
 T{ S" tarred/index.html" S" tarred/index.html" ' UNTAR-FILE CATCH NIP NIP NIP NIP -> -289 }T
 T{ S" head -c 1000 site.tar > short.tar && head -c 300 site.tar > shorter.tar" SYSTEM $? -> 0 }T
 T{ S" tarred/nothing.txt" S" short.tar" ' UNTAR-FILE CATCH NIP NIP NIP NIP -> -289 }T
-T{ S" shorter.tar" ' ADD-NAME ' TAR-FILES CATCH NIP NIP NIP -> -289 }T
-T{ S" head -c 100 site.tgz > short.tgz" SYSTEM S" short.tgz" ' ADD-NAME ' TAR-FILES CATCH NIP NIP NIP -> -289 }T
+T{ S" shorter.tar" ' ADD-NAME ' EACH-TAR-FILE CATCH NIP NIP NIP -> -289 }T
+T{ S" head -c 100 site.tgz > short.tgz" SYSTEM S" short.tgz" ' ADD-NAME ' EACH-TAR-FILE CATCH NIP NIP NIP -> -289 }T
 T{ S" echo new > tarred/index.html && tar rf site.tar tarred/index.html" SYSTEM $? -> 0 }T
 T{ S" tarred/index.html" S" site.tar" S\" new\n" UNTARRED? -> TRUE }T
 
 : DAMAGE ( c n addr u -- ) R/W BIN OPEN-FILE THROW >R  S>D R@ REPOSITION-FILE THROW  PAD C!  PAD 1 R@ WRITE-FILE THROW  R> CLOSE-FILE THROW ;
 T{ S" cp site.tar checksum.tar" SYSTEM $? CHAR X 10 S" checksum.tar" DAMAGE -> 0 }T
-T{ S" checksum.tar" ' ADD-NAME ' TAR-FILES CATCH NIP NIP NIP S" checksum.tar" DELETE-FILE -> -289 0 }T
+T{ S" checksum.tar" ' ADD-NAME ' EACH-TAR-FILE CATCH NIP NIP NIP S" checksum.tar" DELETE-FILE -> -289 0 }T
 
 : FIRST-NAME ( addr u -- ) NAMES $! 1 THROW ;
-T{ S" site.tar" ' FIRST-NAME ' TAR-FILES CATCH NIP NIP NIP NAMES $@ S" tarred/index.html" S= -> 1 TRUE }T
-T{ S" site.tar" 0 ' TAR-FILES CATCH NIP NIP NIP -> -256 }T
-T{ 1 2 ' TAR-FILES CATCH NIP NIP -> -4 }T
+T{ S" site.tar" ' FIRST-NAME ' EACH-TAR-FILE CATCH NIP NIP NIP NAMES $@ S" tarred/index.html" S= -> 1 TRUE }T
+T{ S" site.tar" 0 ' EACH-TAR-FILE CATCH NIP NIP NIP -> -256 }T
+T{ 1 2 ' EACH-TAR-FILE CATCH NIP NIP -> -4 }T
 T{ NAMES $FREE -> }T
 T{ S" tarred" DELETE-TREE -> 0 }T
 T{ S" site.tar" DELETE-FILE S" site.tgz" DELETE-FILE S" short.tar" DELETE-FILE S" shorter.tar" DELETE-FILE S" short.tgz" DELETE-FILE -> 0 0 0 0 0 }T
 
-TESTING TAR-FILES UNTAR-FILE with each format
+TESTING EACH-TAR-FILE UNTAR-FILE with each format
 
 VARIABLE DEEP$
 VARIABLE LONG$
@@ -231,9 +231,9 @@ T{ S" pax.tar" UNTARS-LONG? S" gnu.tar" UNTARS-LONG? S" pax.tgz" UNTARS-LONG? S"
 T{ DEEP$ $FREE LONG$ $FREE S" formats" DELETE-TREE -> 0 }T
 T{ S" v7.tar" DELETE-FILE S" ustar.tar" DELETE-FILE S" pax.tar" DELETE-FILE S" gnu.tar" DELETE-FILE S" pax.tgz" DELETE-FILE S" gnu.tgz" DELETE-FILE -> 0 0 0 0 0 0 }T
 
-TESTING ZIP-FILES UNZIP-FILE
+TESTING EACH-ZIP-FILE UNZIP-FILE
 
-: ZIP-LISTED ( addr u -- addr2 u2 ) S" " NAMES $! ['] ADD-NAME ZIP-FILES NAMES $@ ;
+: ZIP-LISTED ( addr u -- addr2 u2 ) S" " NAMES $! ['] ADD-NAME EACH-ZIP-FILE NAMES $@ ;
 : UNZIPPED? ( addr1 u1 addr2 u2 addr3 u3 -- flag ) 2>R UNZIP-FILE 2R> 2SWAP SAME-FREED ;
 
 T{ S" zipped/pages" MAKE-DIR -> 0 }T
@@ -248,7 +248,7 @@ T{ S" words.txt" S" site.zip" UNZIP-FILE S" zipped/words.txt" SAME-AS-FILE? S" n
 T{ S" pages/" S" site.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -38 }T
 T{ S" nothing.txt" S" site.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -38 }T
 T{ S" index.html" S" nothing.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -38 }T
-T{ S" nothing.zip" ' ADD-NAME ' ZIP-FILES CATCH NIP NIP NIP -> -38 }T
+T{ S" nothing.zip" ' ADD-NAME ' EACH-ZIP-FILE CATCH NIP NIP NIP -> -38 }T
 
 T{ S" cd zipped && zip -qXfz ../zip64.zip index.html noise.bin" SYSTEM $? -> 0 }T
 T{ S" zip64.zip" ZIP-LISTED S" index.html noise.bin " S= S" noise.bin" S" zip64.zip" UNZIP-FILE S" zipped/noise.bin" SAME-AS-FILE? -> TRUE TRUE }T
@@ -265,9 +265,9 @@ T{ 2 77 S" lying.zip" DAMAGE  CHAR X 40 S" damaged.zip" DAMAGE -> }T
 T{ S" stored.txt" S" lying.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -289 }T
 T{ S" stored.txt" S" damaged.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -289 }T
 T{ S" site.zip" LOAD-BYTES 2DUP 10 - S" short.zip" SAVE-BYTES FREED -> }T
-T{ S" short.zip" ' ADD-NAME ' ZIP-FILES CATCH NIP NIP NIP -> -289 }T
+T{ S" short.zip" ' ADD-NAME ' EACH-ZIP-FILE CATCH NIP NIP NIP -> -289 }T
 T{ S" Not a zip file at all" S" text.zip" SPIT-FILE -> }T
-T{ S" text.zip" ' ADD-NAME ' ZIP-FILES CATCH NIP NIP NIP S" index.html" S" text.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -289 -289 }T
+T{ S" text.zip" ' ADD-NAME ' EACH-ZIP-FILE CATCH NIP NIP NIP S" index.html" S" text.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -289 -289 }T
 
 T{ NAMES $FREE S" zipped" DELETE-TREE -> 0 }T
 T{ S" site.zip" DELETE-FILE S" zip64.zip" DELETE-FILE S" secret.zip" DELETE-FILE S" bzip2.zip" DELETE-FILE S" bomb.zip" DELETE-FILE -> 0 0 0 0 0 }T

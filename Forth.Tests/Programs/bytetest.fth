@@ -191,17 +191,17 @@ T{ S" pw" S" 日" 1 ' PBKDF2-SHA256 CATCH >R 2DROP 2DROP DROP R> -> -12 }T
 T{ S" pw" 0 -1 1 ' PBKDF2-SHA256 CATCH >R 2DROP 2DROP DROP R> -> -9 }T
 T{ S" pw" 1 ' PBKDF2-SHA256 CATCH >R 2DROP DROP R> -> -4 }T
 
-TESTING DIGEST=
+TESTING DIGEST?
 
-T{ S" abc" S" abc" DIGEST= -> TRUE }T
-T{ S" abc" S" abd" DIGEST= -> FALSE }T
-T{ S" abc" S" xbc" DIGEST= -> FALSE }T
-T{ S" abc" S" abcd" DIGEST= -> FALSE }T
-T{ S" " S" " DIGEST= -> TRUE }T
-T{ S" msg" S" key" HMAC-SHA256 S" msg" S" key" HMAC-SHA256 DIGEST= -> TRUE }T
-T{ S" msg" S" key" HMAC-SHA256 S" msg" S" kez" HMAC-SHA256 DIGEST= -> FALSE }T
-T{ S" 日本" S" 日本" DIGEST= -> TRUE }T
-T{ S" abc" 0 -1 ' DIGEST= CATCH >R 2DROP 2DROP R> -> -9 }T
+T{ S" abc" S" abc" DIGEST? -> TRUE }T
+T{ S" abc" S" abd" DIGEST? -> FALSE }T
+T{ S" abc" S" xbc" DIGEST? -> FALSE }T
+T{ S" abc" S" abcd" DIGEST? -> FALSE }T
+T{ S" " S" " DIGEST? -> TRUE }T
+T{ S" msg" S" key" HMAC-SHA256 S" msg" S" key" HMAC-SHA256 DIGEST? -> TRUE }T
+T{ S" msg" S" key" HMAC-SHA256 S" msg" S" kez" HMAC-SHA256 DIGEST? -> FALSE }T
+T{ S" 日本" S" 日本" DIGEST? -> TRUE }T
+T{ S" abc" 0 -1 ' DIGEST? CATCH >R 2DROP 2DROP R> -> -9 }T
 
 TESTING CRC32 CRC16-MODBUS CRC16-XMODEM ADLER32 FNV1A
 

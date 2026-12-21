@@ -118,7 +118,7 @@ public static partial class Words {
 
             ZIP-SYSTEM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: TAR-SYSTEM, ZIP-FILES, UNZIP-FILE, FILE-SYSTEM-EXECUTE, FS-OPEN
+            See also: TAR-SYSTEM, EACH-ZIP-FILE, UNZIP-FILE, FILE-SYSTEM-EXECUTE, FS-OPEN
             """
         ] =
             Take((state, id) => Archive(state, id, "zip file", file => new ZipSystem(state, id, file))),
@@ -143,7 +143,7 @@ public static partial class Words {
 
             TAR-SYSTEM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: ZIP-SYSTEM, TAR-FILES, UNTAR-FILE, FILE-SYSTEM-EXECUTE, FS-DIR
+            See also: ZIP-SYSTEM, EACH-TAR-FILE, UNTAR-FILE, FILE-SYSTEM-EXECUTE, FS-DIR
             """
         ] =
             Take((state, id) => Archive(state, id, "tar file", file => new TarSystem(state, id, file))),

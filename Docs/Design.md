@@ -122,6 +122,8 @@ Prefixes and suffixes mean the same thing everywhere:
 - a family's prefix, such as `JSON-`, marks a word list of its own;
 - a noun, such as VECTOR or CHANNEL, makes one.
 
+`S` means a string in N>S and B>S, but a single cell in the standard's D>S and F>S, whose names can't change.
+
 ## Who owns what
 
 A word that leaves something to release says what releases it, in one standard sentence of its help.
@@ -295,8 +297,7 @@ Before a word or a facility goes in, it should answer these questions:
 ## Where Ian's Forth doesn't follow these yet
 
 These principles are how Ian's Forth will work by version 1.0, and the work towards it shortens this list:
-- Some words that open or close things throw where they should leave an ior, as OPEN-SOCKET and CLOSE-SOCKET do, and a few names don't follow the rules above.
-- The JSON and XML getters take the thing they work on deepest rather than on top.
+- Some words that open or close things throw where they should leave an ior, as OPEN-SOCKET and CLOSE-SOCKET do.
 - Some words leave memory to free and others leave a short-lived string, with no rule for which, and short-lived strings are shared between tasks.
 - Nothing waits for a task to end, stops one from outside, or passes on its failure.
 - REQUIRE can find a package outside the project, or a file of the same name in its place, and nothing checks a package's files against project.lock.

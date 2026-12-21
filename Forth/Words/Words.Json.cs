@@ -41,11 +41,11 @@ public static partial class Words {
             ( addr u -- json )
 
             Reads the JSON text in the string, and leaves a handle to what it read.
-            The words that read JSON take the handle and a path to the value they read:
+            The words that read JSON take a path to the value they read, and the handle on top of it:
 
                 S\" {\"name\":\"Ada\",\"langs\":[\"en\",\"fr\"]}" S>JSON VALUE DOC
-                DOC S" name" JSON$@ TYPE  \ Ada
-                DOC S" langs[1]" JSON$@ TYPE  \ fr
+                S" name" DOC JSON$@ TYPE  \ Ada
+                S" langs[1]" DOC JSON$@ TYPE  \ fr
 
             A path goes from the outside in.
             A key in an object comes after a dot, except at the start of the path, and an index in an array goes in brackets, counting from 0.
@@ -54,7 +54,7 @@ public static partial class Words {
 
             FORMAT can put an index in a path, to go through an array:
 
-                : .LANGS ( -- )  DOC S" langs" JSON-COUNT 0 ?DO  DOC I S" langs[%d]" FORMAT JSON$@ TYPE SPACE  LOOP ;
+                : .LANGS ( -- )  S" langs" DOC JSON-COUNT 0 ?DO  I S" langs[%d]" FORMAT DOC JSON$@ TYPE SPACE  LOOP ;
                 .LANGS  \ en fr
 
             The handle works like a table's: the JSON is kept outside Forth's memory, and FREE gives it back.
@@ -80,13 +80,13 @@ public static partial class Words {
             }),
 
         ["JSON@", """
-            ( json addr u -- n )
+            ( addr u json -- n )
 
             Leaves the number at the path addr u in the JSON, or -1 for true and 0 for false.
 
                 S\" {\"size\":12,\"done\":true}" S>JSON VALUE DOC
-                DOC S" size" JSON@ .  \ 12
-                DOC S" done" JSON@ .  \ -1
+                S" size" DOC JSON@ .  \ 12
+                S" done" DOC JSON@ .  \ -1
 
             A number written with a fraction or an exponent works if it's a whole number, so 1e3 gives 1000.
             It throws exception -12 if the value is a string, an array, an object, null, or a number with a fraction, which JSONF@ reads.
@@ -143,12 +143,12 @@ public static partial class Words {
             }),
 
         ["JSONF@", """
-            ( json addr u -- ) ( F: -- r )
+            ( addr u json -- ) ( F: -- r )
 
             Puts the number at the path addr u in the JSON on the float stack.
 
                 S\" {\"price\":2.5}" S>JSON VALUE DOC
-                DOC S" price" JSONF@ F.  \ 2.5
+                S" price" DOC JSONF@ F.  \ 2.5
 
             It throws exception -12 if the value isn't a number, -272 if there's no value at the path, and -271 if the path isn't written the way S>JSON explains.
 
@@ -169,12 +169,12 @@ public static partial class Words {
             }),
 
         ["JSON$@", """
-            ( json addr u -- addr2 u2 )
+            ( addr u json -- addr2 u2 )
 
             Leaves the string at the path addr u in the JSON.
 
                 S\" {\"city\":\"Paris\"}" S>JSON VALUE DOC
-                DOC S" city" JSON$@ TYPE  \ Paris
+                S" city" DOC JSON$@ TYPE  \ Paris
 
             Escapes in the JSON, such as \n and \u00e9, are already turned into the characters they stand for.
             The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
@@ -203,13 +203,13 @@ public static partial class Words {
             }),
 
         ["JSON?", """
-            ( json addr u -- flag )
+            ( addr u json -- flag )
 
             Leaves true if the JSON has a value at the path addr u, or false if it doesn't.
 
                 S\" {\"name\":\"Ada\",\"email\":null}" S>JSON VALUE DOC
-                DOC S" email" JSON? .  \ -1
-                DOC S" phone" JSON? .  \ 0
+                S" email" DOC JSON? .  \ -1
+                S" phone" DOC JSON? .  \ 0
 
             A value of null is there, so JSON? leaves true for it, and JSON-TYPE tells it apart.
             It throws exception -271 if the path isn't written the way S>JSON explains.
@@ -233,13 +233,13 @@ public static partial class Words {
             }),
 
         ["JSON-COUNT", """
-            ( json addr u -- u2 )
+            ( addr u json -- u2 )
 
             Leaves how many items the array at the path addr u in the JSON holds, or how many keys the object there has.
 
                 S\" {\"langs\":[\"en\",\"fr\",\"de\"]}" S>JSON VALUE DOC
-                DOC S" langs" JSON-COUNT .  \ 3
-                DOC S" " JSON-COUNT .  \ 1
+                S" langs" DOC JSON-COUNT .  \ 3
+                S" " DOC JSON-COUNT .  \ 1
 
             It throws exception -12 if the value is neither an array nor an object.
             It throws -272 if there's no value at the path, and -271 if the path isn't written the way S>JSON explains.
@@ -266,17 +266,17 @@ public static partial class Words {
             }),
 
         ["JSON-KEY@", """
-            ( n json addr u -- addr2 u2 )
+            ( n addr u json -- addr2 u2 )
 
             Leaves key n of the object at the path addr u in the JSON, counting from 0 in the order the keys were written.
 
                 S\" {\"red\":1,\"green\":2}" S>JSON VALUE DOC
-                1 DOC S" " JSON-KEY@ TYPE  \ green
+                1 S" " DOC JSON-KEY@ TYPE  \ green
 
             With JSON-COUNT, it goes through an object whose keys you don't know.
             For an object at the top, each key is also the path to its value:
 
-                : .PAIRS ( -- )  DOC S" " JSON-COUNT 0 ?DO  I DOC S" " JSON-KEY@ 2DUP TYPE ." =" DOC -ROT JSON@ . LOOP ;
+                : .PAIRS ( -- )  S" " DOC JSON-COUNT 0 ?DO  I S" " DOC JSON-KEY@ 2DUP TYPE ." =" DOC JSON@ . LOOP ;
                 .PAIRS  \ red=1 green=2
 
             The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
@@ -314,20 +314,20 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
-        ["JSON-EACH", """
-            ( json addr u xt -- )
+        ["EACH-JSON", """
+            ( addr u json xt -- )
 
             Runs the word with the execution token xt on the path to each item of the array, or each value in the object, at the path addr u in the JSON.
             The word takes ( addr2 u2 -- ), and each path starts from the outside of the document, ready for the other JSON words:
 
                 S\" {\"langs\":[\"en\",\"fr\"],\"sizes\":{\"s\":1,\"m\":2}}" S>JSON VALUE DOC
                 : .PATH ( addr u -- )  TYPE SPACE ;
-                DOC S" langs" ' .PATH JSON-EACH  \ langs[0] langs[1]
-                DOC S" sizes" ' .PATH JSON-EACH  \ sizes.s sizes.m
+                S" langs" DOC ' .PATH EACH-JSON  \ langs[0] langs[1]
+                S" sizes" DOC ' .PATH EACH-JSON  \ sizes.s sizes.m
 
             With a quotation, it goes through an array without FORMAT or JSON-COUNT:
 
-                : .LANGS ( -- )  DOC S" langs" [: DOC -ROT JSON$@ TYPE SPACE ;] JSON-EACH ;
+                : .LANGS ( -- )  S" langs" DOC [: DOC JSON$@ TYPE SPACE ;] EACH-JSON ;
                 .LANGS  \ en fr
 
             A key with a dot or a bracket in it goes in brackets and double quotes in its path, as S>JSON explains.
@@ -337,7 +337,7 @@ public static partial class Words {
             It throws exception -12 if the value is neither an array nor an object.
             It throws -272 if there's no value at the path, and -271 if the path isn't written the way S>JSON explains.
 
-            JSON-EACH is in the JSON word list, so type ALSO JSON before using it.
+            EACH-JSON is in the JSON word list, so type ALSO JSON before using it.
             It isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: JSON-COUNT, JSON-KEY@, S>JSON, EACH-KEY
@@ -353,15 +353,15 @@ public static partial class Words {
                     return Errors.Token();
                 }
 
-                var valid = TryPopRegion(state, out var address, out var length);
                 var handle = stateStack.Pop();
-
-                if (!valid) {
-                    return Errors.Range();
-                }
+                var valid = TryPopRegion(state, out var address, out var length);
 
                 if (!state.Memory.TryGetHandle<Json>(handle, out var json)) {
                     return new Error(Errors.InvalidHandle, "Requires JSON from S>JSON.");
+                }
+
+                if (!valid) {
+                    return Errors.Range();
                 }
 
                 var path = ReadText(state, address, length).ToString();
@@ -402,16 +402,16 @@ public static partial class Words {
             }),
 
         ["JSON-TYPE", """
-            ( json addr u -- n )
+            ( addr u json -- n )
 
             Leaves a number for the kind of value at the path addr u in the JSON: JSON-NULL, JSON-BOOLEAN, JSON-NUMBER, JSON-STRING, JSON-ARRAY or JSON-OBJECT.
 
                 S\" {\"id\":7,\"tags\":[]}" S>JSON VALUE DOC
-                DOC S" id" JSON-TYPE JSON-NUMBER = .  \ -1
+                S" id" DOC JSON-TYPE JSON-NUMBER = .  \ -1
 
             CASE can choose what to do for each kind:
 
-                : KIND ( addr u -- )  DOC -ROT JSON-TYPE CASE  JSON-NUMBER OF ." a number" ENDOF  JSON-ARRAY OF ." an array" ENDOF  ." something else"  ENDCASE ;
+                : KIND ( addr u -- )  DOC JSON-TYPE CASE  JSON-NUMBER OF ." a number" ENDOF  JSON-ARRAY OF ." an array" ENDOF  ." something else"  ENDCASE ;
                 S" tags" KIND  \ an array
 
             It throws exception -272 if there's no value at the path, and -271 if the path isn't written the way S>JSON explains.
@@ -440,7 +440,7 @@ public static partial class Words {
 
             Leaves the number that JSON-TYPE gives for null, which is 1.
 
-                S" [null]" S>JSON S" [0]" JSON-TYPE JSON-NULL = .  \ -1
+                S" [0]" S" [null]" S>JSON JSON-TYPE JSON-NULL = .  \ -1
 
             JSON-NULL is in the JSON word list, so type ALSO JSON before using it.
             It isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -455,7 +455,7 @@ public static partial class Words {
 
             Leaves the number that JSON-TYPE gives for true and false, which is 2.
 
-                S" [false]" S>JSON S" [0]" JSON-TYPE JSON-BOOLEAN = .  \ -1
+                S" [0]" S" [false]" S>JSON JSON-TYPE JSON-BOOLEAN = .  \ -1
 
             JSON@ reads true as -1 and false as 0.
 
@@ -472,7 +472,7 @@ public static partial class Words {
 
             Leaves the number that JSON-TYPE gives for a number, which is 3.
 
-                S" [4.5]" S>JSON S" [0]" JSON-TYPE JSON-NUMBER = .  \ -1
+                S" [0]" S" [4.5]" S>JSON JSON-TYPE JSON-NUMBER = .  \ -1
 
             JSON@ reads whole numbers, and JSONF@ reads any number.
 
@@ -489,7 +489,7 @@ public static partial class Words {
 
             Leaves the number that JSON-TYPE gives for a string, which is 4.
 
-                S\" [\"hi\"]" S>JSON S" [0]" JSON-TYPE JSON-STRING = .  \ -1
+                S" [0]" S\" [\"hi\"]" S>JSON JSON-TYPE JSON-STRING = .  \ -1
 
             JSON-STRING is in the JSON word list, so type ALSO JSON before using it.
             It isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -504,7 +504,7 @@ public static partial class Words {
 
             Leaves the number that JSON-TYPE gives for an array, which is 5.
 
-                S" [[]]" S>JSON S" [0]" JSON-TYPE JSON-ARRAY = .  \ -1
+                S" [0]" S" [[]]" S>JSON JSON-TYPE JSON-ARRAY = .  \ -1
 
             JSON-ARRAY is in the JSON word list, so type ALSO JSON before using it.
             It isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -519,7 +519,7 @@ public static partial class Words {
 
             Leaves the number that JSON-TYPE gives for an object, which is 6.
 
-                S" [{}]" S>JSON S" [0]" JSON-TYPE JSON-OBJECT = .  \ -1
+                S" [0]" S" [{}]" S>JSON JSON-TYPE JSON-OBJECT = .  \ -1
 
             JSON-OBJECT is in the JSON word list, so type ALSO JSON before using it.
             It isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -530,16 +530,16 @@ public static partial class Words {
             Constant(6),
 
         ["JSON>S", """
-            ( json addr u -- addr2 u2 )
+            ( addr u json -- addr2 u2 )
 
             Leaves the value at the path addr u in the JSON as JSON text, without spaces or line breaks.
 
                 S\" { \"point\": { \"x\": 1, \"y\": 2 } }" S>JSON VALUE DOC
-                DOC S" point" JSON>S TYPE  \ {"x":1,"y":2}
+                S" point" DOC JSON>S TYPE  \ {"x":1,"y":2}
 
             Numbers keep the text they had, so a number too big for JSON@ comes out whole, ready for S>B?:
 
-                S" [123456789012345678901234567890]" S>JSON S" [0]" JSON>S TYPE  \ 123456789012345678901234567890
+                S" [0]" S" [123456789012345678901234567890]" S>JSON JSON>S TYPE  \ 123456789012345678901234567890
 
             JSON-TEXT adds the text to JSON that you're writing.
             The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
@@ -843,15 +843,15 @@ public static partial class Words {
             return Errors.Underflow(depth);
         }
 
-        var valid = TryPopRegion(state, out var address, out var length);
         var handle = state.Stack.Pop();
-
-        if (!valid) {
-            return Errors.Range();
-        }
+        var valid = TryPopRegion(state, out var address, out var length);
 
         if (!state.Memory.TryGetHandle<Json>(handle, out var found)) {
             return new Error(Errors.InvalidHandle, "Requires JSON from S>JSON.");
+        }
+
+        if (!valid) {
+            return Errors.Range();
         }
 
         json = found;

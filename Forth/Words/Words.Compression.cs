@@ -157,7 +157,7 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ZIP-FILES", """
+        ["EACH-ZIP-FILE", """
             ( addr u xt -- )
 
             Runs the word with the execution token xt on the name of each file in the zip file named by the string.
@@ -165,7 +165,7 @@ public static partial class Words {
             If site.zip holds a web page and its style sheet:
 
                 : .NAME ( addr u -- )  TYPE CR ;
-                S" site.zip" ' .NAME ZIP-FILES
+                S" site.zip" ' .NAME EACH-ZIP-FILE
                 \ index.html
                 \ css/style.css
 
@@ -175,9 +175,9 @@ public static partial class Words {
 
             Under FILE-SYSTEM-EXECUTE, it reads the zip file from that file system instead of the disk, and ZIP-SYSTEM makes a zip file a file system of its own.
 
-            ZIP-FILES isn't part of the Forth 2012 standard, so other Forths may not have it.
+            EACH-ZIP-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: UNZIP-FILE, TAR-FILES
+            See also: UNZIP-FILE, EACH-TAR-FILE
             """
         ] =
             new(state => {
@@ -234,7 +234,7 @@ public static partial class Words {
 
                 S" index.html" S" site.zip" UNZIP-FILE  2DUP TYPE  DROP FREE THROW  \ <h1>Hello</h1>
 
-            Name a file in a folder with / between the parts, as ZIP-FILES gives it, such as css/style.css.
+            Name a file in a folder with / between the parts, as EACH-ZIP-FILE gives it, such as css/style.css.
             It leaves the bytes as they are, so use UTF8> on them if they're text with letters outside ASCII.
             A .xlsx spreadsheet or a .docx document is a zip file of XML, so UNZIP-FILE and the XML words read them.
             The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
@@ -245,7 +245,7 @@ public static partial class Words {
 
             UNZIP-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: ZIP-FILES, UNTAR-FILE, INFLATE, UTF8>, FREE
+            See also: EACH-ZIP-FILE, UNTAR-FILE, INFLATE, UTF8>, FREE
             """
         ] =
             Regions((state, address, length, zipAddress, zipLength) => {
@@ -276,7 +276,7 @@ public static partial class Words {
                 return PushAllocated(state, data);
             }),
 
-        ["TAR-FILES", """
+        ["EACH-TAR-FILE", """
             ( addr u xt -- )
 
             Runs the word with the execution token xt on the name of each file in the tar file named by the string.
@@ -284,7 +284,7 @@ public static partial class Words {
             If site.tar.gz holds a web page and its style sheet:
 
                 : .NAME ( addr u -- )  TYPE CR ;
-                S" site.tar.gz" ' .NAME TAR-FILES
+                S" site.tar.gz" ' .NAME EACH-TAR-FILE
                 \ site/index.html
                 \ site/css/style.css
 
@@ -295,9 +295,9 @@ public static partial class Words {
 
             Under FILE-SYSTEM-EXECUTE, it reads the tar file from that file system instead of the disk, and TAR-SYSTEM makes a tar file a file system of its own.
 
-            TAR-FILES isn't part of the Forth 2012 standard, so other Forths may not have it.
+            EACH-TAR-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: UNTAR-FILE, ZIP-FILES
+            See also: UNTAR-FILE, EACH-ZIP-FILE
             """
         ] =
             new(state => {
@@ -354,7 +354,7 @@ public static partial class Words {
                 S" site/index.html" S" site.tar.gz" UNTAR-FILE  2DUP TYPE  DROP FREE THROW  \ <h1>Hello</h1>
 
             It reads a tar file compressed with gzip, such as a .tar.gz or .tgz file, as well as one that isn't.
-            Name a file in a folder with / between the parts, as TAR-FILES gives it.
+            Name a file in a folder with / between the parts, as EACH-TAR-FILE gives it.
             If the tar file holds more than one file with the name, it leaves the last, as tar does when it unpacks them all.
             It leaves the bytes as they are, so use UTF8> on them if they're text with letters outside ASCII.
             The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
@@ -364,7 +364,7 @@ public static partial class Words {
 
             UNTAR-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: TAR-FILES, UNZIP-FILE, UTF8>, FREE
+            See also: EACH-TAR-FILE, UNZIP-FILE, UTF8>, FREE
             """
         ] =
             Regions((state, address, length, tarAddress, tarLength) => {

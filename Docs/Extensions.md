@@ -117,7 +117,7 @@ A vector is a list that grows as you add to it, and a table keeps a value under 
 
 Sockets make TCP connections that the file words read and write, and `SERVE` runs a word on every connection to a port, so a server only takes a few lines. These words are in the `NET` word list, and [Networking](Networking.md) shows them at work.
 
-`OPEN-SERIAL` opens a serial port, which is how a computer talks to a microcontroller board such as an Arduino, and the file words read and write it like a socket. `SERIAL-PORTS` finds the ports a computer has, and [Networking](Networking.md) has an example of each.
+`OPEN-SERIAL` opens a serial port, which is how a computer talks to a microcontroller board such as an Arduino, and the file words read and write it like a socket. `EACH-SERIAL-PORT` finds the ports a computer has, and [Networking](Networking.md) has an example of each.
 
 ## The terminal
 
@@ -165,7 +165,7 @@ READINGS CELL+ READINGS @ FSUM F.  \ 1.
 1E16 1E F+ -1E16 F+ F.  \ 0.
 ```
 
-`CHOOSE` picks a random number, `FRANDOM` and `FNORMAL` pick random floating-point numbers, and `SHUFFLE` puts cells in a random order. Storing a number in `SEED` makes them the same each time, which helps when testing. `COUNTER` and `TIMER` measure how long something takes.
+`CHOOSE` picks a random number, `FRANDOM` and `FNORMAL` pick random floating-point numbers, and `SHUFFLE` puts cells in a random order. Setting `SEED` makes them the same each time, which helps when testing. `COUNTER` and `TIMER` measure how long something takes.
 
 ## Testing
 

@@ -79,13 +79,13 @@ T{ TRUE TO LOG-JSON LOG-JSON -> TRUE }T
 8080 S" port" LOG-FIELD#  S" Ada Lovelace" S" user" LOG-FIELD  S\" said \"hi\"\tthen left" LOG-WARN
 LOGGED$ $@ S>JSON VALUE LOGGED-JSON
 
-T{ LOGGED-JSON S" " JSON-COUNT -> 5 }T
-T{ LOGGED-JSON S" time" JSON$@ STAMPED? -> TRUE }T
-T{ LOGGED-JSON S" level" JSON$@ S" WARN" S= -> TRUE }T
-T{ LOGGED-JSON S" msg" JSON$@ S\" said \"hi\"\tthen left" S= -> TRUE }T
-T{ LOGGED-JSON S" port" JSON@ -> 8080 }T
-T{ LOGGED-JSON S" port" JSON-TYPE -> JSON-NUMBER }T
-T{ LOGGED-JSON S" user" JSON$@ S" Ada Lovelace" S= -> TRUE }T
+T{ S" " LOGGED-JSON JSON-COUNT -> 5 }T
+T{ S" time" LOGGED-JSON JSON$@ STAMPED? -> TRUE }T
+T{ S" level" LOGGED-JSON JSON$@ S" WARN" S= -> TRUE }T
+T{ S" msg" LOGGED-JSON JSON$@ S\" said \"hi\"\tthen left" S= -> TRUE }T
+T{ S" port" LOGGED-JSON JSON@ -> 8080 }T
+T{ S" port" LOGGED-JSON JSON-TYPE -> JSON-NUMBER }T
+T{ S" user" LOGGED-JSON JSON$@ S" Ada Lovelace" S= -> TRUE }T
 T{ LOGGED-JSON FREE -> 0 }T
 T{ LOGGED$ $@ DROP 9 S\" {\"time\":\"" S= -> TRUE }T
 T{ LOGGED$ $@ 31 /STRING S\" \"level\":\"WARN\",\"msg\":\"said \\\"hi\\\"\\tthen left\",\"port\":8080,\"user\":\"Ada Lovelace\"}\n" S= -> TRUE }T

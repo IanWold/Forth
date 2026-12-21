@@ -22,7 +22,6 @@ public static partial class Words {
         ("TRUNC", "FTRUNC"),
         ("EXP", "FEXP"),
         ("LN", "FLN"),
-        ("LOG", "FLOG"),
         ("XEMIT", "EMIT"),
         ("XKEY", "KEY"),
         ("XKEY?", "KEY?"),

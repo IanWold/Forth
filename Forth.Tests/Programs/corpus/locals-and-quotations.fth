@@ -89,7 +89,7 @@ TESTING quotations given to words that run them for each item
 VECTOR VALUE RAINFALL
 4 RAINFALL PUSH  0 RAINFALL PUSH  12 RAINFALL PUSH  7 RAINFALL PUSH
 : WET-DAYS ( v -- n )  [: 0> ;] FILTER  DUP @ SWAP FREE THROW ;
-: TOTAL-RAIN ( v -- n )  0 [: {: sum mm :} sum mm + ;] REDUCE ;
+: TOTAL-RAIN ( v -- n )  0 SWAP [: {: sum mm :} sum mm + ;] REDUCE ;
 : IN-INCHES ( v -- v' )  [: 10 * 254 / ;] MAP ;
 T{ RAINFALL WET-DAYS -> 3 }T
 T{ RAINFALL TOTAL-RAIN -> 23 }T

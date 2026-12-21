@@ -142,20 +142,20 @@ ENDLESS                             \ Error: ... ENDLESS: ENDLESS: ENDLESS: ENDL
 
 ALSO JSON
 S\" [1,\n 2" S>JSON                 \ Error: S>JSON: Invalid JSON at line 2, column 3: expected , or ] after the item.
-S\" {\"a\":[]}" S>JSON S" a[0]" JSON@ \ Error: JSON@: Requires a[0] to exist, but a has 0 items.
+S" a[0]" S\" {\"a\":[]}" S>JSON JSON@ \ Error: JSON@: Requires a[0] to exist, but a has 0 items.
 PREVIOUS
 
 ALSO XML
 S\" <a>\n  <b></a>" S>XML           \ Error: S>XML: Invalid XML at line 2, column 6: expected </b>.
-S" <a><b/><b/></a>" S>XML S" b[2]" XML$@ \ Error: XML$@: Requires b[2] to exist, but the root element has 2 b elements.
-S" <a><b/><c/></a>" S>XML S" *[5]" XML$@ \ Error: XML$@: Requires *[5] to exist, but the root element has 2 elements.
-S" <a><b><c/></b></a>" S>XML S" b.c[1]" XML$@ \ Error: XML$@: Requires b.c[1] to exist, but b has 1 c element.
-S" <a><b/></a>" S>XML S" b.d.e" XML$@ \ Error: XML$@: Requires b.d to exist.
-S" <a/>" S>XML S" b.@c" XML$@       \ Error: XML$@: Requires b to exist.
-S" <a/>" S>XML S" .@c" XML$@        \ Error: XML$@: Requires a path like channel.item[0].title or link.@href, not .@c.
-S" <a/>" S>XML S" @c" XML-COUNT     \ Error: XML-COUNT: Requires a path to elements, not to the attribute @c.
-0 S" <a/>" S>XML S" " XML-NAME@     \ Error: XML-NAME@: Requires the root element to have an element inside it.
-STDIN S" a" XML$@                   \ Error: XML$@: Requires XML from S>XML.
+S" b[2]" S" <a><b/><b/></a>" S>XML XML$@ \ Error: XML$@: Requires b[2] to exist, but the root element has 2 b elements.
+S" *[5]" S" <a><b/><c/></a>" S>XML XML$@ \ Error: XML$@: Requires *[5] to exist, but the root element has 2 elements.
+S" b.c[1]" S" <a><b><c/></b></a>" S>XML XML$@ \ Error: XML$@: Requires b.c[1] to exist, but b has 1 c element.
+S" b.d.e" S" <a><b/></a>" S>XML XML$@ \ Error: XML$@: Requires b.d to exist.
+S" b.@c" S" <a/>" S>XML XML$@       \ Error: XML$@: Requires b to exist.
+S" .@c" S" <a/>" S>XML XML$@        \ Error: XML$@: Requires a path like channel.item[0].title or link.@href, not .@c.
+S" @c" S" <a/>" S>XML XML-COUNT     \ Error: XML-COUNT: Requires a path to elements, not to the attribute @c.
+0 S" " S" <a/>" S>XML XML-NAME@     \ Error: XML-NAME@: Requires the root element to have an element inside it.
+S" a" STDIN XML$@                   \ Error: XML$@: Requires XML from S>XML.
 PREVIOUS
 
 S" 4g" HEX>                          \ Error: HEX>: Requires hexadecimal digits, not g at index 1.

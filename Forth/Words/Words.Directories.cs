@@ -276,20 +276,20 @@ public static partial class Words {
                 }
             }),
 
-        ["FILENAME-MATCH", """
+        ["FILENAME-MATCH?", """
             ( addr1 u1 addr2 u2 -- flag )
 
             Leaves true if the name in the first string matches the pattern in the second, or false if it doesn't.
             In the pattern, * matches any number of characters, ? matches any one character, and every other character only matches itself.
 
-                S" notes.txt" S" *.txt" FILENAME-MATCH .  \ -1
-                S" notes.md" S" *.txt" FILENAME-MATCH .  \ 0
-                S" day7.log" S" day?.log" FILENAME-MATCH .  \ -1
+                S" notes.txt" S" *.txt" FILENAME-MATCH? .  \ -1
+                S" notes.md" S" *.txt" FILENAME-MATCH? .  \ 0
+                S" day7.log" S" day?.log" FILENAME-MATCH? .  \ -1
 
             Capital and small letters are different, so *.txt doesn't match NOTES.TXT.
             It only compares strings, so there doesn't need to be a file with the name.
 
-            FILENAME-MATCH isn't part of the Forth 2012 standard, so other Forths may not have it.
+            FILENAME-MATCH? isn't part of the Forth 2012 standard, and Gforth calls it FILENAME-MATCH.
 
             See also: GLOB, READ-DIR
             """
@@ -315,7 +315,7 @@ public static partial class Words {
                 S" site/*.md" ' .NAME GLOB  \ site/index.md
                 S" site/**/*.md" ' .NAME GLOB  \ site/index.md site/posts/first.md
 
-            In the pattern, * matches any number of characters in a name and ? matches any one, as in FILENAME-MATCH.
+            In the pattern, * matches any number of characters in a name and ? matches any one, as in FILENAME-MATCH?.
             A ** between slashes matches any number of folders, even none, so site/**/*.md finds the .md files in site and in every folder inside it.
             A ** at the end matches everything inside the folder before it.
             Use / between folders, on Windows too.
@@ -332,7 +332,7 @@ public static partial class Words {
 
             GLOB isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: FILENAME-MATCH, OPEN-DIR, EACH-LINE
+            See also: FILENAME-MATCH?, OPEN-DIR, EACH-LINE
             """
         ] =
             new(state => {
