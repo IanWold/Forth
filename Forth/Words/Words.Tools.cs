@@ -146,7 +146,7 @@ public static partial class Words {
                 Show("Enter: next, I: into, O: out, C: continue, Q: quit");
 
                 var result = Step(word, 0);
-                return result is Error error ? error.Within(word.Name) : result;
+                return result is Error error ? error.Within(word) : result;
 
                 Result Step(Word word, int level) {
                     var body = word.Body!;
@@ -200,14 +200,13 @@ public static partial class Words {
                                 }
                             }
 
-                            ip++;
-
+                            var at = ip++;
                             var result = next is Branch branch ? Follow(branch, state, ref ip)
                                 : into ? Step(next, level + 1)
                                 : next.Action(state);
 
                             if (result is not Ok) {
-                                return result is Error error ? error.Within(next.Name) : result;
+                                return result is Error error ? error.Within(body.Code, at).In(body) : result;
                             }
                         }
 
@@ -408,8 +407,13 @@ public static partial class Words {
 
             When the word was loaded from a file, the first line is the file and the line number instead, as in game.fth:12.
             Then come the lines of the file that hold the definition, as they are now, which is where EDIT would take you.
+            A word from a package was loaded from the package's file, under packages.
 
-            Built-in words don't have a definition to show, so use HELP to find out about them.
+            A built-in word doesn't have a definition to show, so LOCATE names its word set and its page in the reference instead:
+
+                LOCATE DUP
+                \ DUP is built in, in the Stack word set.
+                \ https://ian.wold.guru/Forth/reference-stack.html#DUP
 
             LOCATE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -439,8 +443,14 @@ public static partial class Words {
                         output.WriteLine(paint(line));
                     }
                 }
-                else if (TryGetBuiltIn(word.Name, out var builtIn, out _) && ReferenceEquals(builtIn, word)) {
-                    output.WriteLine($"{word.Name} is built in.");
+                else if (TryGetBuiltIn(word.Name, out var builtIn, out var list) && ReferenceEquals(builtIn, word)) {
+                    if (Reference(word.Name, list) is var (heading, page)) {
+                        output.WriteLine($"{word.Name} is built in, in the {heading} word set.");
+                        output.WriteLine(page);
+                    }
+                    else {
+                        output.WriteLine($"{word.Name} is built in.");
+                    }
                 }
                 else {
                     output.WriteLine($"{word.Name} wasn't loaded from a file.");
@@ -785,16 +795,17 @@ public static partial class Words {
         ["WARNINGS", """
             ( -- addr )
 
-            Leaves the address of a cell that turns warnings on or off.
-            Warnings are on to begin with, and 0 WARNINGS ! turns them off.
+            Leaves the address of a cell that says which warnings to give.
+            Warnings are on to begin with, 0 WARNINGS ! turns them off, and -1 WARNINGS ! turns them back on.
 
-            At the end of each definition, Ian's Forth checks that its code does what its stack comment says, and warns you if it doesn't:
+            A warning never stops a program.
+            At the prompt, warnings come after the ok.
+            In a file, a warning starts with the file, the line and the column, and ends with the kind of warning in brackets, such as [stack-comment], so that an editor or CI can show it in the right place.
+
+            At the end of each definition, Ian's Forth checks that its code does what its stack comment says, and gives a stack-comment warning if it doesn't:
 
                 : SQUARE ( n -- n*n )  DUP DUP * ;
                 \ Warning: SQUARE says ( n -- n*n ) but leaves 2 items.
-
-            The definition still works as written, so a warning never stops a program.
-            At the prompt, warnings come after the ok, and in a file they start with the file's name and line number.
 
             The check counts items, without looking at what kind they are.
             It finds out what a built-in word does from the first line of its help, and what your words do from their stack comments.
@@ -816,10 +827,26 @@ public static partial class Words {
                 : SQUARE ( n -- n*n )  DUP DUP * ;
                 -1 WARNINGS !
 
-            Gforth's WARNINGS has levels for more or fewer warnings, but here any number other than 0 turns them on.
+            A definition that replaces a built-in word gives a redefined warning, since it changes what the word does in all the code that comes after it:
+
+                : WORDS ( -- )  ." Nothing to list" ;
+                \ Warning: WORDS replaces a built-in word.
+
+            With WARNINGS set to -2, or any number below that, a definition that replaces one of your own words gives a redefined warning too:
+
+                -2 WARNINGS !
+                : GREET ( -- )  ." Hello" ;
+                : GREET ( -- )  ." Hi" ;
+                \ Warning: GREET replaces an earlier definition.
+
+            Only a word in the word list that new definitions go into counts, so a word in a word list of your own can have the name of a built-in word without a warning.
+            When REQUIRE adds a package's words to the search order, a word that hides another word of the same name, or is hidden by one, gives a hidden-word warning.
+
+            Gforth's WARNINGS has levels too, where -2 adds warnings for beginners, -3 adds pedantic warnings, and -4 makes warnings into errors.
+            Here, -2 and below add the redefined warning for your own words, and any other number but 0 gives the usual warnings.
             WARNINGS isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: (, :, HELP
+            See also: (, :, HELP, REQUIRE
             """
         ] =
             Constant(State.Warnings),

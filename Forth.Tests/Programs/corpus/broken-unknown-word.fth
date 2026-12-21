@@ -1,4 +1,4 @@
-\ Error: broken-unknown-word.fth:12: CELCIUS: Unable to recognize word.
+\ Error: broken-unknown-word.fth:12:5: error: CELCIUS: Unable to recognize word. [-13]
 \ Exit code: 1
 TESTING a word that's misspelled in the middle of a definition
 

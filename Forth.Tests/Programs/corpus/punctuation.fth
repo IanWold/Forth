@@ -1,3 +1,4 @@
+\ Error: punctuation.fth:81:1: warning: 1+ replaces a built-in word. [redefined]
 TESTING names made of operators
 
 : <=> ( n1 n2 -- n3 )  2DUP < IF 2DROP -1 EXIT THEN  > IF 1 ELSE 0 THEN ;

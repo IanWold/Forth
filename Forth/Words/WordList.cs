@@ -18,6 +18,12 @@ public class WordList(long id, string? name, Dictionary<string, Word> builtins) 
     public IEnumerable<Word> BuiltIns => builtins.Values;
     public int Hidden => Math.Max(sealedAt, 0);
 
+    public bool HasBuiltIn(string name) =>
+        builtins.ContainsKey(name);
+
+    public bool HasBuiltIn(Word word) =>
+        builtins.TryGetValue(word.Name, out var builtIn) && ReferenceEquals(builtIn, word);
+
     public void Add(Word word) {
         history.Add(word);
         words.Dictionary[word.Name] = word;

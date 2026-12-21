@@ -361,11 +361,11 @@ public partial class ScriptTests {
             await File.WriteAllTextAsync(Path.Combine(workspace, name), text, cancellation);
         }
 
-        var failure = "fail-test.fth:3: INCORRECT RESULT: T{ 2 4 AVERAGE -> 4 }T\n  Actual: 3\n";
+        var failure = "fail-test.fth:3:1: error: INCORRECT RESULT: T{ 2 4 AVERAGE -> 4 }T\n  Actual: 3\n";
 
         Assert.Equal(("2 tests passed.\n", "", 0), await Test("--test", "pass-test.fth"));
         Assert.Equal(
-            ($"{failure}4 tests passed, 3 failed.\n", $"stop-test.fth:3: HALF: Assertion failed at {Path.Combine(workspace, "calc.fth")}:4.\nFile not found: missing.fth\n", 1),
+            ($"{failure}4 tests passed, 3 failed.\n", "stop-test.fth:3:3: error: Assertion failed at calc.fth:4. [-279]\n  at HALF (calc.fth:4:26)\nFile not found: missing.fth\n", 1),
             await Test("--test", "pass-test.fth", "fail-test.fth", "stop-test.fth", "missing.fth")
         );
         Assert.Equal(("1 test passed, 1 failed.\n", "bye-test.fth: Exit status 3.\n", 1), await Test("--test", "bye-test.fth"));
@@ -440,7 +440,7 @@ public partial class ScriptTests {
         var (status, output, errors) = await Run(Path.Combine(workspace, "greet"), ["Ada", "--help"]);
 
         Assert.Equal(["Shared", "greet", "Hello, Ada!", "--help", "From the disk", "-38"], output.TrimEnd().Split('\n').Select(line => line.TrimEnd()));
-        Assert.Equal("main.fth:8: /: Division by zero.\n", errors);
+        Assert.Equal("main.fth:8:5: error: /: Division by zero. [-10]\n", errors);
         Assert.Equal(1, status);
 
         async Task<(int Status, string Output, string Errors)> Run(string program, string[] arguments) {
@@ -485,13 +485,13 @@ public partial class ScriptTests {
                     S" static/css" PROGRAM-PATH OPEN-DIR THROW VALUE CSS
                     PAD 80 CSS READ-DIR THROW DROP  PAD SWAP TYPE CR
                     CSS CLOSE-DIR THROW
-                    S" data/words.txt" PROGRAM-PATH R/O BIN OPEN-FILE THROW VALUE WORDS
-                    PAD 5 WORDS READ-FILE THROW  PAD SWAP TYPE CR
-                    WORDS CLOSE-FILE THROW
-                    S" data/words.txt" PROGRAM-PATH R/O OPEN-FILE THROW TO WORDS
+                    S" data/words.txt" PROGRAM-PATH R/O BIN OPEN-FILE THROW VALUE WORD-FILE
+                    PAD 5 WORD-FILE READ-FILE THROW  PAD SWAP TYPE CR
+                    WORD-FILE CLOSE-FILE THROW
+                    S" data/words.txt" PROGRAM-PATH R/O OPEN-FILE THROW TO WORD-FILE
                     : BRACKET ( addr u -- )  ." [" TYPE ." ]" ;
-                    WORDS ' BRACKET EACH-LINE CR
-                    WORDS CLOSE-FILE THROW
+                    WORD-FILE ' BRACKET EACH-LINE CR
+                    WORD-FILE CLOSE-FILE THROW
                     S" static/index.html" PROGRAM-PATH TEMPLATE-FILE EXECUTE
                     S" lib/extra.fth" PROGRAM-PATH INCLUDED
                     S" data/words.txt" PROGRAM-PATH S" copy.txt" COPY-FILE .  S" copy.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW
@@ -589,7 +589,7 @@ public partial class ScriptTests {
 
             await File.WriteAllTextAsync(part, "1 0 /\n", cancellation);
             
-            Assert.Equal($"{part}:1: /: Division by zero.", await Line(forth.StandardError));
+            Assert.Equal(["part.fth:1:5: error: /: Division by zero. [-10]", "  included from main.fth:1:1"], [await Line(forth.StandardError), await Line(forth.StandardError)]);
 
             await File.WriteAllTextAsync(part, ".( Second) CR\n", cancellation);
             

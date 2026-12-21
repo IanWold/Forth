@@ -1,6 +1,6 @@
-\ Error: broken-definition.fth: Unclosed definition of DAILY-TOTAL.
+\ Error: broken-definition.fth:8:1: error: Unclosed definition of DAILY-TOTAL. [-22]
 \ Exit code: 1
-TESTING a definition that's missing its semicolon at the end of the file
+TESTING a definition that's missing its semicolon at the end of the file, which is an error where it starts
 
 : HOURLY ( -- n )  4 ;
 T{ HOURLY -> 4 }T

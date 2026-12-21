@@ -1,4 +1,4 @@
-\ Error: broken-string.fth:9: FORECAST: Unable to recognize word.
+\ Error: broken-string.fth:9:3: error: FORECAST: Unable to recognize word. [-13]
 \ Exit code: 1
 TESTING a string that's missing its closing quotation mark
 

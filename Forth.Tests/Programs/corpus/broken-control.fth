@@ -1,4 +1,4 @@
-\ Error: broken-control.fth:11: ;: Unclosed ELSE.
+\ Error: broken-control.fth:11:5: error: ;: Unclosed ELSE. [-22]
 \ Exit code: 1
 TESTING an IF that's missing its THEN
 

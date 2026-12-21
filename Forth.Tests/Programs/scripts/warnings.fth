@@ -10,8 +10,8 @@ S" : EVALUATED ( -- )  1 ;" EVALUATE
 : HALVES ( n -- n/2 )  ASSERT( DUP 0> DUP )  2/ ;
 5 SQUARE . .
 \ Output: 25 5
-\ Error: warnings.fth:2: Warning: SQUARE says ( n -- n*n ) but leaves 2 items.
-\ Error: warnings.fth:3: Warning: CUBE says ( n -- n*n*n ) but leaves 2 items.
-\ Error: warnings.fth:5: Warning: EVALUATED says ( -- ) but leaves 1 item.
-\ Error: warnings.fth:10: Warning: HALVES says ( n -- n/2 ) but leaves 2 items.
+\ Error: warnings.fth:2:1: warning: SQUARE says ( n -- n*n ) but leaves 2 items. [stack-comment]
+\ Error: warnings.fth:3:1: warning: CUBE says ( n -- n*n*n ) but leaves 2 items. [stack-comment]
+\ Error: warnings.fth:5:29: warning: EVALUATED says ( -- ) but leaves 1 item. [stack-comment]
+\ Error: warnings.fth:10:1: warning: HALVES says ( n -- n/2 ) but leaves 2 items. [stack-comment]
 \ Error: Warning: TYPED says ( -- ) but leaves 1 item.

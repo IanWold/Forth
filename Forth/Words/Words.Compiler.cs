@@ -92,7 +92,7 @@ public static partial class Words {
                 Checker.Check(state, definition, body);
 
                 if (definition.Named) {
-                    state.Define(word.Name, word);
+                    state.Define(word.Name, word, definition.Column);
                 }
                 else {
                     state.Stack.Push(state.ExecutionToken(word));
@@ -502,21 +502,21 @@ public static partial class Words {
                             return new Error(Errors.NotCreated, "Requires a word made with CREATE.");
                         }
 
-                        var code = definition.Compiled;
+                        var body = definition.Word.Body!;
                         var address = created.Address;
 
                         if (definition.UsesLocals || definition.UsesLoops) {
-                            var run = Entry(code, entry);
+                            var run = Entry(body.Code, entry);
 
                             created.Action = state => {
                                 state.Stack.Push(address);
-                                return run(state);
+                                return body.Placed(run(state));
                             };
                         }
                         else {
                             created.Action = state => {
                                 state.Stack.Push(address);
-                                return Run(code, entry, state);
+                                return body.Placed(Run(body.Code, entry, state));
                             };
                         }
 
@@ -1263,8 +1263,8 @@ public static partial class Words {
 
             Leaves the current count of the outer loop, when it's used in a loop that's inside another one.
 
-                : TABLE ( -- )  4 1 DO 4 1 DO I J * 3 .R LOOP CR LOOP ;
-                TABLE
+                : TIMES-TABLE ( -- )  4 1 DO 4 1 DO I J * 3 .R LOOP CR LOOP ;
+                TIMES-TABLE
                 \   1  2  3
                 \   2  4  6
                 \   3  6  9
@@ -1821,6 +1821,7 @@ public static partial class Words {
         var definition = state.Begin(word, named: name.Length > 0);
 
         definition.Record(state.Source, state.Tokens.Line, state.Tokens.Start);
+        definition.Column = state.Reading()?.Column ?? 0;
 
         state.Compiler.Control.Clear();
         state.Compiler.Control.Add(new ColonSys(definition));

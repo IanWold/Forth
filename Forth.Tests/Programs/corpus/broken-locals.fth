@@ -1,4 +1,4 @@
-\ Error: broken-locals.fth:9: MIDPOINT: Unable to recognize word.
+\ Error: broken-locals.fth:9:22: error: MIDPOINT: Unable to recognize word. [-13]
 \ Exit code: 1
 TESTING locals closed with } instead of :}, which hides the next definition
 

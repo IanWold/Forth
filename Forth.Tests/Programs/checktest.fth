@@ -1,7 +1,7 @@
 TESTING WARNINGS
 
 T{ WARNINGS @ -> -1 }T
-T{ : CHK-SQUARE ( n -- n*n )  DUP DUP * ; S" checktest.fth:4: Warning: CHK-SQUARE says ( n -- n*n ) but leaves 2 items." MENTIONS -> TRUE }T
+T{ : CHK-SQUARE ( n -- n*n )  DUP DUP * ; S" checktest.fth:4:4: warning: CHK-SQUARE says ( n -- n*n ) but leaves 2 items. [stack-comment]" MENTIONS -> TRUE }T
 T{ : CHK-SQUARE ( n -- n*n )  DUP * ; S" " PRINTS -> TRUE }T
 T{ 0 WARNINGS ! : CHK-QUIET ( -- )  1 ; -1 WARNINGS ! S" " PRINTS -> TRUE }T
 T{ 5 WARNINGS ! : CHK-LOUD ( -- )  1 ; 0 WARNINGS ! S" CHK-LOUD says ( -- ) but leaves 1 item." MENTIONS -1 WARNINGS ! -> TRUE }T

@@ -1,4 +1,6 @@
-\ Error: broken-runtime.fth:19: DAILY-REPORT: AVERAGE: /: Division by zero.
+\ Error: broken-runtime.fth:21:12: error: /: Division by zero. [-10]
+\ Error:   at AVERAGE (broken-runtime.fth:12:8)
+\ Error:   at DAILY-REPORT (broken-runtime.fth:15:5)
 \ Exit code: 1
 TESTING an error that happens while words run, deep inside them
 

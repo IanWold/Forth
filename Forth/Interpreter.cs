@@ -34,7 +34,7 @@ public partial class Interpreter {
             Bundle = bundle,
             Version = version is null ? Release.Current : Release.Parse(version, tagged: false),
         };
-        state.Scheduler.Failed = (job, error) => Report($"{job.Name}: {error.Message}");
+        state.Scheduler.Failed = (job, error) => Report(string.Join('\n', Placed(error with { Task = job.Name }).Lines()));
         editor = terminal is null ? null : new LineEditor(terminal, Complete, Idle, Annotate);
         user = new UserSource(() => {
             var line = Read(out var interrupted);
@@ -346,14 +346,14 @@ public partial class Interpreter {
             state.Main ??= Path.GetFullPath(path);
         }
 
-        return Finish(Closed(Guard(() => Include(state, path)), $"{path}: "));
+        return Finish(Closed(Guard(() => Include(state, path))));
     }
 
     public Result Evaluate(string code) {
         user.Enter(code);
         state.Reload();
 
-        var result = Finish(Closed(Guard(() => Interpret(state)), ""));
+        var result = Finish(Closed(Guard(() => Interpret(state))));
 
         state.ReportWarnings();
 
@@ -387,7 +387,7 @@ public partial class Interpreter {
                     state.Stack.Push(line, memory.Store(line, text));
 
                     if (word.Call(state) is not Ok and var result) {
-                        return result is Error { Located: false } error ? error with { Message = $"stdin:{number}: {error.Message}", Located = true } : result;
+                        return result is Error { Located: false } error ? error.Flatten($"stdin:{number}: ") with { Located = true } : result;
                     }
                 }
 
@@ -438,7 +438,7 @@ public partial class Interpreter {
         try {
             var result = Interpret(state);
             return result is Error { Located: false } error
-                ? error with { Message = $"Block {source.Block}: {error.Message}", Located = true }
+                ? error.Flatten($"Block {source.Block}: ") with { Located = true }
                 : result;
         }
         finally {
@@ -525,13 +525,24 @@ public partial class Interpreter {
         try {
             while (state.Refill()) {
                 var result = (interpret ?? Interpret)(state);
+
                 if (result is Error { Located: false } error) {
-                    return error with { Message = $"{path}:{source.Line}: {error.Message}", Located = true };
+                    var (line, column) = error.Opened ?? (source.Line, state.TokenStart + 1);
+                    return error.At($"{Words.Shown(source.FullPath)}:{line}:{column}");
+                }
+
+                if (result is Error { Included: not null } nested) {
+                    return nested.IncludedFrom($"{Words.Shown(source.FullPath)}:{source.Line}:{state.TokenStart + 1}");
                 }
 
                 if (result is not Ok) {
                     return result;
                 }
+            }
+
+            if (state.Testing.Trial is { } trial && ReferenceEquals(trial.Source, source)) {
+                state.Testing.Trial = null;
+                return Errors.Mismatch("Unclosed T{.").At($"{Words.Shown(source.FullPath)}:{trial.Number}:{trial.Start + 1}");
             }
 
             return Result.Ok;
@@ -643,7 +654,8 @@ public partial class Interpreter {
 
         if (state.TryFind(token, out var word)) {
             if (word.Immediate || !state.IsCompiling) {
-                return word.Action(state);
+                var result = word.Action(state);
+                return result is Error error ? error.In(word) : result;
             }
 
             state.Compile(word);
@@ -716,7 +728,7 @@ public partial class Interpreter {
         }
     }
 
-    private Result Closed(Result result, string location) {
+    private Result Closed(Result result) {
         if (result is not Ok || state.Compiler.Definition is not { } definition) {
             return result;
         }
@@ -725,8 +737,13 @@ public partial class Interpreter {
             definition = enclosing;
         }
 
-        return new Error(Errors.ControlMismatch, $"{location}Unclosed definition of {(definition.Named ? definition.Word.Name : ":NONAME")}.");
+        var error = Errors.Mismatch($"Unclosed definition of {(definition.Named ? definition.Word.Name : ":NONAME")}.");
+
+        return definition.Word.File is { } file ? error.At($"{Words.Shown(file)}:{definition.Word.Line}:{definition.Column}", included: false) : error;
     }
+
+    private Error Placed(Error error) =>
+        error.Located || state.Reading() is null || state.Location() is not { } place ? error : error.At(place, included: false);
 
     private Result Finish(Result result) {
         if (result is Error error) {
@@ -769,8 +786,10 @@ public partial class Interpreter {
             return;
         }
 
+        var lines = message.Split('\n');
+
         output.EndStandardLine();
-        output.WriteStandard($"{Theme.Paint(message, Role.Error, terminal?.Colors ?? false)}\n");
+        output.WriteStandard($"{string.Join('\n', lines.Skip(1).Prepend(Theme.Paint(lines[0], Role.Error, terminal?.Colors ?? false)))}\n");
     }
 
     private string? Read(out bool interrupted) {

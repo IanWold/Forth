@@ -7,6 +7,8 @@ public record Selector : Word {
     private readonly int failedChange;
     private readonly int floatsChange;
     private readonly int failedFloatsChange;
+    private readonly int takes;
+    private readonly int floatsTaken;
 
     public Selector(Interface owner, int index, string comment, string value, int position, bool ior, Effect effect) : base((Instruction)null!) {
         var failed = effect.Otherwise ?? effect;
@@ -25,6 +27,8 @@ public record Selector : Word {
         failedChange = failed.Leaves - failed.Takes;
         floatsChange = effect.FloatsLeft - effect.FloatsTaken;
         failedFloatsChange = failed.FloatsLeft - failed.FloatsTaken;
+        takes = Math.Max(position + 1, checks ? effect.Takes : 0);
+        floatsTaken = checks ? effect.FloatsTaken : 0;
     }
 
     public Interface Interface { get; }
@@ -39,8 +43,12 @@ public record Selector : Word {
     private Result Dispatch(State state) {
         var stack = state.Stack;
 
-        if (stack.Count <= Position) {
-            return Errors.Underflow(Position + 1);
+        if (stack.Count < takes) {
+            return Errors.Underflow(takes);
+        }
+
+        if (floatsTaken > 0 && state.Floats.Count < floatsTaken) {
+            return Errors.FloatsUnderflow(floatsTaken);
         }
 
         ref var slot = ref stack[Position];
