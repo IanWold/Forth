@@ -9,3 +9,5 @@ T{ 21 CALIBRATE -> 19 }T
     : CALIBRATED ( n -- n' )  CALIBRATE ;
 .( INCORRECT RESULT: ran after an [IF] that was false) CR
 T{ 1 -> 2 }T
+
+\ Check: broken-unclosed-if.fth:8:22: error: [IF]: Unclosed [IF]. [-58]

@@ -13,3 +13,5 @@ T{ 212 CELSIUS 23 FROST? -> 100 TRUE }T
     0 > ;
 : REPORT ( f -- )  THAW? IF ." Thawing" THEN ;
 .( INCORRECT RESULT: ran after the misspelled word) CR
+
+\ Check: broken-unknown-word.fth:12:5: error: CELCIUS: Unable to recognize word. [-13]

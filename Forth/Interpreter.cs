@@ -652,7 +652,7 @@ public partial class Interpreter {
         return state.OpenFile(new StreamFid(new MemoryStream(Encoding.UTF8.GetBytes(text.ToString()), writable: false), binary: false, path));
     }
 
-    private static Result Execute(State state, ReadOnlySpan<char> token) {
+    public static Result Execute(State state, ReadOnlySpan<char> token) {
         if (state.Compiler.Owner != state.Job && state.Claim() is Error held) {
             return held;
         }

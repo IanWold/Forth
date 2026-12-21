@@ -10,6 +10,9 @@ public partial class CorpusTests {
     [GeneratedRegex(@"^\\ Exit code: (?<code>-?\d+)\r?$", RegexOptions.Multiline)]
     private static partial Regex ExitCode();
 
+    [GeneratedRegex(@"^\\ Check: (?<text>.*?)\r?$", RegexOptions.Multiline)]
+    private static partial Regex Check();
+
     private static readonly string Folder = Path.Combine(Suite.Root, "Forth.Tests/Programs/corpus");
 
     public static TheoryData<string> Files =>
@@ -42,6 +45,37 @@ public partial class CorpusTests {
                 (await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r'))
             );
             Assert.Equal(ExitCode().Match(text) is { Success: true } code ? int.Parse(code.Groups["code"].Value) : 0, forth.ExitCode);
+        }
+        finally {
+            forth.Kill();
+        }
+    }
+
+    [Theory(Timeout = 30_000)]
+    [MemberData(nameof(Files))]
+    public async Task Checked(string file) {
+        var cancellation = TestContext.Current.CancellationToken;
+        var text = await File.ReadAllTextAsync(Path.Combine(Folder, file), cancellation);
+
+        using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["--check", file]) {
+            WorkingDirectory = Folder,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        })!;
+
+        try {
+            var output = forth.StandardOutput.ReadToEndAsync(cancellation);
+            var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+            forth.StandardInput.Close();
+            await forth.WaitForExitAsync(cancellation);
+
+            var expected = Check().Matches(text).Select(line => line.Groups["text"].Value).ToList();
+
+            Assert.Equal("", await output);
+            Assert.Equal(expected, (await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r')));
+            Assert.Equal(expected.Any(line => line.Contains(": error: ", StringComparison.Ordinal)) ? 1 : 0, forth.ExitCode);
         }
         finally {
             forth.Kill();

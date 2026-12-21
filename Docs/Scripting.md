@@ -450,6 +450,29 @@ Each run starts afresh, in a new Ian's Forth, and the screen is cleared before i
 
 If a file changes while the program is still running, Ian's Forth stops it and starts again. An error is printed as usual, and Ian's Forth carries on watching, so you can fix the mistake and save again. Press Ctrl+C to stop watching.
 
+## Checking a program without running it
+
+`--check` reads a program and reports what's wrong with it, without running any of it:
+
+```forth rainfall.fth
+: INCHES ( mm -- in )  10 * 254 / ;
+: TOTAL ( mm1 mm2 -- in )  + INCHS ;
+: AVERAGE ( mm1 mm2 -- mm )  + 2 ;
+```
+
+```console
+$ ians-forth --check rainfall.fth; echo "Exit status $?"
+rainfall.fth:2:30: error: INCHS: Unable to recognize word. [-13]
+rainfall.fth:3:1: warning: AVERAGE says ( mm1 mm2 -- mm ) but leaves 2 items. [stack-comment]
+Exit status 1
+```
+
+Running the file would stop at the first error, but `--check` carries on and reports every unknown word, every control structure or comment that isn't closed, and the warnings that running would give, such as a stack comment that doesn't match its code. It follows `INCLUDE`, `REQUIRE` and the project's packages by reading them too, and checks each file named after it. It exits with status 1 if it found an error, so it can stop a CI job.
+
+It finds definitions by reading for the defining words it knows, such as `:`, `VARIABLE`, `CREATE` and `VALUE`. A word made by a defining word of the program's own, or by `EVALUATE`, is unknown to it, since that would mean running the program. In a program that has such words, an unknown word is a note rather than an error.
+
+Editors get the same from `ians-forth --lsp`, a language server that talks to an editor over standard input and output. As you type, it gives the same errors and warnings, colors words as the prompt does, shows a word's help or stack comment when you hover over it, completes the words in scope, and goes to a definition or finds every use of a word.
+
 ## Building a program to share
 
 `--build` makes a program into a command of its own, which runs without Ian's Forth installed:

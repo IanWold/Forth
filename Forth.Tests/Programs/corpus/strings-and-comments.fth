@@ -119,3 +119,16 @@ T{ S\" {\"note\": \": NOT-CODE ;\", \"mm\": [3, 0]}" NIP -> 38 }T
 T{ DEPTH FDEPTH -> 0 0 }T
 
 CR .( End of strings and comments corpus) CR
+
+\ Check: strings-and-comments.fth:21:4: note: FROM-A-STRING: Unable to recognize word. [-13]
+\ Check: strings-and-comments.fth:74:1: note: 2026-12-19: Unable to recognize word. [-13]
+\ Check: strings-and-comments.fth:74:12: note: 06:00: Unable to recognize word. [-13]
+\ Check: strings-and-comments.fth:74:18: note: INFO: Unable to recognize word. [-13]
+\ Check: strings-and-comments.fth:74:23: note: station: Unable to recognize word. [-13]
+\ Check: strings-and-comments.fth:74:31: note: north-ridge: Unable to recognize word. [-13]
+\ Check: strings-and-comments.fth:75:1: note: 2026-12-19: Unable to recognize word. [-13]
+\ Check: strings-and-comments.fth:75:12: note: 06:05: Unable to recognize word. [-13]
+\ Check: strings-and-comments.fth:75:18: note: ERROR: Unable to recognize word. [-13]
+\ Check: strings-and-comments.fth:75:24: note: sensor: Unable to recognize word. [-13]
+\ Check: strings-and-comments.fth:75:31: note: wind: Unable to recognize word. [-13]
+\ Check: strings-and-comments.fth:94:4: note: BRANCH: Unable to recognize word. [-13]

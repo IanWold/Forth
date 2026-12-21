@@ -32,7 +32,7 @@ A program can be a command like any other. `NEXT-ARG` reads the arguments that c
 
 A program that runs for a while can keep a log, as Go's log/slog does. `LOG-INFO`, `LOG-DEBUG`, `LOG-WARN` and `LOG-ERROR` write a line on standard error with the time, the level and a message, and `LOG-FIELD` and `LOG-FIELD#` add values with keys to the next one. `LOG-LEVEL` leaves out the lines below a level, `LOG-JSON` writes them as JSON, and `LOG-FID` sends them to a file instead.
 
-The command line has more to offer too. `-e` runs code without a file, `-n` runs it on every line of standard input, `--watch` runs a program again each time you save it, and `--build` makes a program into a command of its own. `SWITCH`, `NUMBER-OPTION`, `DURATION-OPTION` and `TEXT-OPTION` declare a program's own options, and `PARSE-OPTIONS` reads them in the style of GNU's tools and answers `--help`, so a program built that way takes options as other commands do. The [scripting guide](Scripting.md) shows all of these at work.
+The command line has more to offer too. `-e` runs code without a file, `-n` runs it on every line of standard input, `--watch` runs a program again each time you save it, `--check` reports what's wrong with a program without running it, `--lsp` gives the same to an editor, and `--build` makes a program into a command of its own. `SWITCH`, `NUMBER-OPTION`, `DURATION-OPTION` and `TEXT-OPTION` declare a program's own options, and `PARSE-OPTIONS` reads them in the style of GNU's tools and answers `--help`, so a program built that way takes options as other commands do. The [scripting guide](Scripting.md) shows all of these at work.
 
 ## Packages
 
