@@ -148,10 +148,12 @@ public static partial class Words {
                 S" <cart><item>pen</item><item>ink</item><note/></cart>" S>XML VALUE DOC
                 S" item" DOC XML-COUNT .  \ 2
                 S" *" DOC XML-COUNT .  \ 3
-                S" box" DOC XML-COUNT .  \ 0
 
-            The empty path is the outermost element, so it leaves 1, and a path that ends with an index leaves 1 if the element is there.
-            It leaves 0, rather than throwing an exception, if any part of the path isn't there.
+            The empty path is the outermost element, so it leaves 1, and a path that ends with an index leaves 1.
+            It throws exception -282 if there's nothing at the path, as XML$@ does, so XML? checks first when there might be no such element:
+
+                S" box" DOC XML? .  \ 0
+
             It throws exception -12 if the path ends with an attribute, and -281 if the path isn't written the way S>XML explains.
 
             XML-COUNT is in the XML word list, so type ALSO XML before using it.
@@ -167,7 +169,7 @@ public static partial class Words {
                     return new Error(Errors.TypeMismatch, $"Requires a path to elements, not to the attribute {path}.");
                 }
 
-                if (result is Error { Code: not Errors.XmlNotFound } error) {
+                if (result is Error error) {
                     return error;
                 }
 

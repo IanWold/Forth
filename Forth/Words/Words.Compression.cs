@@ -110,20 +110,22 @@ public static partial class Words {
             }),
 
         ["OPEN-GUNZIP", """
-            ( fileid1 -- fileid2 )
+            ( fileid1 -- fileid2 ior )
 
             Leaves a file fileid2 that unpacks the gzip data in the open file fileid1 as it's read, so EACH-LINE and READ-LINE go through a .gz file without unpacking it all into memory first.
 
                 S" seq 3 | gzip > numbers.gz" SYSTEM
-                S" numbers.gz" R/O OPEN-FILE THROW OPEN-GUNZIP VALUE NUMBERS
+                S" numbers.gz" R/O OPEN-FILE THROW OPEN-GUNZIP THROW VALUE NUMBERS
                 : .LINE ( addr u -- )  TYPE SPACE ;
                 NUMBERS ' .LINE EACH-LINE  \ 1 2 3
                 NUMBERS CLOSE-FILE THROW
 
             The file id fileid1 comes from OPEN-FILE, OPEN-PIPE, S>FILE or a socket, or is a file id made in Forth, and is part of fileid2 afterwards, so close only fileid2, which closes fileid1 as well.
+            The ior is 0 if it worked, so you can use THROW after it.
+            It's -21 for STDIN, STDOUT or STDERR, -37 if fileid1 isn't open, and -269 if fileid1 doesn't read, as a file opened with W/O doesn't.
+            Then fileid2 is 0, and fileid1 stays open.
             The new file reads text, or bytes if fileid1 was opened with BIN.
             Reading it fails with the usual ior, or exception -37, if the data isn't gzip or is damaged.
-            It throws exception -21 for STDIN.
 
             OPEN-GUNZIP isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -132,15 +134,18 @@ public static partial class Words {
         ] =
             Take((state, id) => {
                 if (!state.TryGetFile(id, out var file)) {
-                    return new Error(Errors.FileError, "Invalid file.");
+                    state.Stack.Push(0, Errors.FileError);
+                    return Result.Ok;
                 }
 
                 if (file is not (StreamFid or StringFid or ForthFid)) {
-                    return new Error(Errors.Unsupported, "Requires a file from OPEN-FILE, OPEN-PIPE, S>FILE or a socket.");
+                    state.Stack.Push(0, Errors.Unsupported);
+                    return Result.Ok;
                 }
 
                 if (!file.CanRead) {
-                    return new Error(Errors.InvalidHandle, "Requires a value of READER.");
+                    state.Stack.Push(0, Errors.InvalidHandle);
+                    return Result.Ok;
                 }
 
                 state.DetachFile(id);
@@ -152,7 +157,7 @@ public static partial class Words {
                             }
                         })),
                         file is StreamFid { Binary: true }
-                )));
+                )), 0);
 
                 return Result.Ok;
             }),

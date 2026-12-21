@@ -323,7 +323,7 @@ public static partial class Words {
             While it waits for the other end, other tasks get a turn, and Ctrl+C stops it with exception -28, as it does READ-LINE and the other words that read.
             It throws exception -274 if it can't connect, as when nothing listens on the port, and -24 if n isn't from 1 to 65535.
 
-            OPEN-SOCKET isn't part of the Forth 2012 standard, so other Forths may not have it.
+            OPEN-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CLOSE-SOCKET, CREATE-SERVER, ACCEPT-SOCKET, READ-SOCKET, WRITE-SOCKET, HTTP-GET
             """
@@ -378,7 +378,7 @@ public static partial class Words {
             In Gforth, a server doesn't listen until LISTEN, so Gforth programs use LISTEN after CREATE-SERVER, which works here too.
             It throws exception -274 if it can't listen, usually because another program already listens on the port, and -24 if n isn't from 1 to 65535.
 
-            CREATE-SERVER isn't part of the Forth 2012 standard, so other Forths may not have it.
+            CREATE-SERVER is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ACCEPT-SOCKET, CLOSE-SERVER, SERVE, LISTEN, OPEN-SOCKET
             """
@@ -407,7 +407,7 @@ public static partial class Words {
             The system can round n up or down.
             It throws exception -269 if server isn't one from CREATE-SERVER.
 
-            LISTEN isn't part of the Forth 2012 standard, so other Forths may not have it.
+            LISTEN is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CREATE-SERVER, ACCEPT-SOCKET
             """
@@ -447,7 +447,7 @@ public static partial class Words {
             While it waits, other tasks get a turn, and Ctrl+C stops it with exception -28.
             It throws exception -269 if server isn't one from CREATE-SERVER.
 
-            ACCEPT-SOCKET isn't part of the Forth 2012 standard, so other Forths may not have it.
+            ACCEPT-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CREATE-SERVER, SERVE, CLOSE-SOCKET, OPEN-SOCKET
             """
@@ -476,7 +476,7 @@ public static partial class Words {
 
             It throws exception -269 if server isn't one from CREATE-SERVER.
 
-            CLOSE-SERVER isn't part of the Forth 2012 standard, so other Forths may not have it.
+            CLOSE-SERVER is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CREATE-SERVER, CLOSE-SOCKET
             """
@@ -497,7 +497,7 @@ public static partial class Words {
 
             It throws exception -62 if fileid isn't open.
 
-            CLOSE-SOCKET isn't part of the Forth 2012 standard, so other Forths may not have it.
+            CLOSE-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OPEN-SOCKET, ACCEPT-SOCKET, CLOSE-SERVER, CLOSE-FILE
             """
@@ -533,7 +533,7 @@ public static partial class Words {
             The connection can also be a file id made in Forth, a value of READER, and then it reads what the value's READ-FILE gives at once.
             It throws exception -37 if it can't read from the connection.
 
-            READ-SOCKET isn't part of the Forth 2012 standard, so other Forths may not have it.
+            READ-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: WRITE-SOCKET, READ-LINE, READ-FILE, OPEN-SOCKET
             """
@@ -591,7 +591,7 @@ public static partial class Words {
             The connection can also be a file id made in Forth, a value of WRITER, and then it runs the value's WRITE-FILE and FLUSH-FILE.
             It throws exception -37 if it can't send, as when the connection has broken.
 
-            WRITE-SOCKET isn't part of the Forth 2012 standard, so other Forths may not have it.
+            WRITE-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: READ-SOCKET, WRITE-LINE, WRITE-FILE, OPEN-SOCKET
             """
@@ -699,7 +699,7 @@ public static partial class Words {
 
             The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
-            HOSTNAME isn't part of the Forth 2012 standard, so other Forths may not have it.
+            HOSTNAME is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CREATE-SERVER, GETENV
             """

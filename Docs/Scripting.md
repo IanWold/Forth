@@ -412,12 +412,12 @@ SORTER CLOSE-PIPE THROW .  \ apple
 \ 0
 ```
 
-`OPEN-PROGRAM` starts a program without a shell, and with `R/W` it gives you a file that writes to the program and reads what it prints, both at once. `CLOSE-INPUT` tells the program that its input has ended, which a program such as `tr` or `sort` waits for before it finishes:
+`OPEN-PROGRAM` starts a program without a shell, and with `R/W` it gives you a file that writes to the program and reads what it prints, both at once. `CLOSE-INPUT` tells the program that its input has ended, which a program such as `tr` or `sort` waits for before it finishes, and leaves an ior as `CLOSE-FILE` does:
 
 ```forth
 S" tr" S" a-z" S" A-Z" 3 R/W OPEN-PROGRAM THROW VALUE SHOUTER
 S" hello" SHOUTER WRITE-LINE THROW
-SHOUTER CLOSE-INPUT
+SHOUTER CLOSE-INPUT THROW
 SHOUTER SLURP-FID  2DUP TYPE  DROP FREE THROW  \ HELLO
 SHOUTER CLOSE-PIPE THROW .  \ 0
 ```

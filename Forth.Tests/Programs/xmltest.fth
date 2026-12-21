@@ -72,7 +72,7 @@ T{ S\" <a b=\"1&#10;2&#x9;3\r\n4\t5\" c='x\"y' d=\"it's\" e=\"&lt;&amp;&gt;&quot
 T{ S" @b" ATTRS XML$@ S\" 1\n2\t3 4 5" S= -> TRUE }T
 T{ S" @c" ATTRS XML$@ S\" x\"y" S= S" @d" ATTRS XML$@ S" it's" S= -> TRUE TRUE }T
 T{ S" @e" ATTRS XML$@ S\" <&>\"'" S= S" @f" ATTRS XML$@ NIP -> TRUE 0 }T
-T{ S" @B" ATTRS XML? S" " ATTRS XML$@ NIP S" *" ATTRS XML-COUNT -> FALSE 0 0 }T
+T{ S" @B" ATTRS XML? S" " ATTRS XML$@ NIP S" *" ATTRS ' XML-COUNT CATCH NIP NIP NIP -> FALSE 0 -282 }T
 T{ 0 S" " ATTRS ' XML-NAME@ CATCH NIP NIP NIP NIP -> -24 }T
 
 TESTING CDATA entities and the DOCTYPE
@@ -101,7 +101,8 @@ S" <a><b>1</b><b>2</b><c><b>3</b></c><b>4</b><d.e>5</d.e><f-g:h>6</f-g:h><x><y><
 
 T{ S" b" PATHS XML$@ S" 1" S= S" b[0]" PATHS XML$@ S" 1" S= S" b[2]" PATHS XML$@ S" 4" S= -> TRUE TRUE TRUE }T
 T{ S" b" PATHS XML-COUNT S" c.b" PATHS XML-COUNT S" *" PATHS XML-COUNT -> 3 1 7 }T
-T{ S" b[1]" PATHS XML-COUNT S" b[3]" PATHS XML-COUNT S" *[6]" PATHS XML-COUNT S" c.b[0]" PATHS XML-COUNT -> 1 0 1 1 }T
+T{ S" b[1]" PATHS XML-COUNT S" *[6]" PATHS XML-COUNT S" c.b[0]" PATHS XML-COUNT -> 1 1 1 }T
+T{ S" b[3]" PATHS ' XML-COUNT CATCH NIP NIP NIP S" B" PATHS ' XML-COUNT CATCH NIP NIP NIP S" d.b" PATHS ' XML-COUNT CATCH NIP NIP NIP S" d.@e" PATHS ' XML-COUNT CATCH NIP NIP NIP -> -282 -282 -282 -282 }T
 T{ S\" [\"d.e\"]" PATHS XML$@ S" 5" S= S" f-g:h" PATHS XML$@ S" 6" S= -> TRUE TRUE }T
 T{ S" x.y.z" PATHS XML$@ S" 7" S= S\" x[\"y\"].z" PATHS XML$@ S" 7" S= S\" x[\"y\"][0].z[0]" PATHS XML$@ S" 7" S= -> TRUE TRUE TRUE }T
 T{ S" *[2]" PATHS XML$@ S" 3" S= S" *[3]" PATHS XML$@ S" 4" S= S" *[6].*.*" PATHS XML$@ S" 7" S= S" " PATHS XML$@ S" 1234567" S= -> TRUE TRUE TRUE TRUE }T

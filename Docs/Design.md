@@ -39,6 +39,7 @@ Otherwise it starts from Gforth's name, then SwiftForth's, and may adjust it to 
 It gets a new name only after that.
 A borrowed word keeps its stack effect, even where that breaks a rule further down this page.
 That's why START-TASK takes its xt below the task, OUTFILE-EXECUTE takes its xt below the file id, and READ-SOCKET takes the socket first, as Gforth has them.
+It's also why OPEN-SOCKET, CREATE-SERVER, CLOSE-SOCKET, CLOSE-SERVER and OPEN-SERIAL throw when they fail, and OPEN-LIB leaves 0, rather than leaving an ior as OPEN-FILE does.
 
 ## A few ideas that multiply
 
@@ -325,7 +326,6 @@ Before a word or a facility goes in, it should answer these questions:
 ## Where Ian's Forth doesn't follow these yet
 
 These principles are how Ian's Forth will work by version 1.0, and the work towards it shortens this list:
-- Some words that open or close things throw where they should leave an ior, as OPEN-SOCKET and CLOSE-SOCKET do.
 - Some words leave memory to free and others leave a short-lived string, with no rule for which, and short-lived strings are shared between tasks.
 - Nothing waits for a task to end, stops one from outside, or passes on its failure.
 - The words that read data from outside have few limits, such as how deeply JSON nests, and none of them is tested with random input yet.

@@ -307,7 +307,7 @@ With `FORMAT` to fill in the index, a loop can go through every item. The dates 
 FEED FREE THROW
 ```
 
-`XML?` checks whether there's an element or an attribute at a path, and `XML-NAME@` gives the names of the elements inside one, for documents whose names you don't know in advance. A prefix is part of a name, as in `atom:link`. The DOCTYPE is skipped, so the entities that it defines stay as they're written.
+`XML?` checks whether there's an element or an attribute at a path, for when there might not be one, since `XML$@` and `XML-COUNT` throw when there's nothing there. `XML-NAME@` gives the names of the elements inside one, for documents whose names you don't know in advance. A prefix is part of a name, as in `atom:link`. The DOCTYPE is skipped, so the entities that it defines stay as they're written.
 
 There are no words that write XML, because `FORMAT` and `>HTML`, which turns `&`, `<` and the other characters that XML gives a meaning to into entities, write it as easily as any other text:
 
@@ -630,12 +630,12 @@ PACKED CLOSE-FILE THROW
 S" gzip -dc access.log.gz | tail -n 1" SYSTEM  \ GET /page/999 500
 ```
 
-`OPEN-GUNZIP` unpacks a file as it's read, so `EACH-LINE` goes through a compressed log without unpacking all of it into memory first. Closing the file that it leaves closes the one it reads from as well:
+`OPEN-GUNZIP` unpacks a file as it's read, so `EACH-LINE` goes through a compressed log without unpacking all of it into memory first. It leaves an ior, as `OPEN-FILE` does, and closing the file that it leaves closes the one it reads from as well:
 
 ```forth
 VARIABLE FAILURES
 : FAILED ( addr u -- )  S"  500" STRING-SUFFIX? IF 1 FAILURES +! THEN ;
-S" access.log.gz" R/O OPEN-FILE THROW OPEN-GUNZIP VALUE LOG-FILE
+S" access.log.gz" R/O OPEN-FILE THROW OPEN-GUNZIP THROW VALUE LOG-FILE
 LOG-FILE ' FAILED EACH-LINE  LOG-FILE CLOSE-FILE THROW
 FAILURES @ .  \ 28
 ```
