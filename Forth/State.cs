@@ -155,7 +155,9 @@ public class State {
     public string? Main { get; set; }
     public Release? Version { get; init; } = Release.Current;
     public Project? Project { get; set; }
-    public HashSet<string> CheckedPackages { get; } = [];
+    public Dictionary<string, Scope> PackageScopes { get; } = [];
+    public Home? PackageHome { get; set; }
+    public Scope? Scope { get; set; }
     public Dictionary<string, WordList> PackageLists { get; } = [];
     public int BuiltInLists { get; }
     public string? PackageFolder { get; set; }

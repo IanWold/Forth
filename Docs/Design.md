@@ -214,6 +214,12 @@ Cancelling a task is an exception, so its cleanup runs.
 The same Ian's Forth, project file, lock file and package contents give the same definitions, whatever the program did before it loaded them.
 A package compiles against the built-in words and the packages it requires, not against what the program has defined, and its words go in a word list of its own, so a clash between two packages is a warning rather than a quiet change of meaning.
 
+A name means a package only through the project file that uses it: a program can REQUIRE only what its project file names with DEPENDS, a package only what its own names, and a name never finds a file in a package's place.
+Only REQUIRE and REQUIRED know about packages: REQUIRE with a plain name means a package, while INCLUDE and INCLUDED always mean a file, as the standard has them.
+A package's identity is its repository's URL, so it lands in a folder named for the repository, and two packages can each give the same short name to a different one.
+project.lock records a hash of each package's files, which REQUIRE checks the first time it loads a package, and --build and `--get --check` check for every package, so an edited or incomplete packages folder is noticed, with no network needed.
+Outside a project, your own packages folder works the same way.
+
 A package is code you trust, as a library is in any language.
 Loading one isn't a sandbox.
 
@@ -288,5 +294,4 @@ These principles are how Ian's Forth will work by version 1.0, and the work towa
 - Some words that open or close things throw where they should leave an ior, as OPEN-SOCKET and CLOSE-SOCKET do.
 - Some words leave memory to free and others leave a short-lived string, with no rule for which, and short-lived strings are shared between tasks.
 - Nothing waits for a task to end, stops one from outside, or passes on its failure.
-- REQUIRE can find a package outside the project, or a file of the same name in its place, and nothing checks a package's files against project.lock.
 - Every word is written in C#, and every word set is in the binary whatever its layer.

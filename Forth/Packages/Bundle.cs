@@ -178,7 +178,7 @@ public class Bundle(string executable, string main, SafeFileHandle handle, Dicti
         return null;
     }
 
-    public static string? Write(string executable, string program, string target, string? packages, IEnumerable<string> patterns) {
+    public static string? Write(string executable, string program, string target, string? project, List<Locked> packages, IEnumerable<string> patterns) {
         var name = Path.GetFileName(program);
         var folder = Path.GetDirectoryName(Path.GetFullPath(program))!;
         var output = Path.GetFullPath(target);
@@ -187,8 +187,13 @@ public class Bundle(string executable, string main, SafeFileHandle handle, Dicti
 
         Collect(folder, "", code: true);
 
-        if (packages is not null && Directory.Exists(packages) && Path.GetRelativePath(folder, packages).StartsWith("..")) {
-            Collect(packages, $"{Packages.Folder}/", code: true);
+        if (project is not null && File.Exists(Path.Combine(project, Project.FileName))) {
+            files[Project.FileName] = Path.Combine(project, Project.FileName);
+        }
+
+        foreach (var package in packages) {
+            var key = Packages.Key(package.Url)!;
+            Collect(Path.Combine(project!, Packages.Folder, key), $"{Packages.Folder}/{key}/", code: true);
         }
 
         foreach (var pattern in patterns) {
@@ -197,20 +202,18 @@ public class Bundle(string executable, string main, SafeFileHandle handle, Dicti
             }
         }
 
-        if (packages is not null && Directory.Exists(packages)) {
-            foreach (var package in Directory.EnumerateDirectories(packages).Order(StringComparer.Ordinal)) {
-                var (project, unreadable) = Packages.Read(package);
+        foreach (var package in packages) {
+            var key = Packages.Key(package.Url)!;
+            var root = Path.Combine(project!, Packages.Folder, key);
+            var (described, unreadable) = Packages.Read(root);
 
-                if (project is null) {
-                    return unreadable;
-                }
+            if (described is null) {
+                return unreadable;
+            }
 
-                var title = Path.GetFileName(package);
-
-                foreach (var pattern in project.Embeds) {
-                    if (Embed(package, $"{Packages.Folder}/{title}/", title, $" in the package {title}", pattern) is string problem) {
-                        return problem;
-                    }
+            foreach (var pattern in described.Embeds) {
+                if (Embed(root, $"{Packages.Folder}/{key}/", package.Name, $" in the package {package.Name}", pattern) is string problem) {
+                    return problem;
                 }
             }
         }

@@ -446,18 +446,21 @@ public partial class Interpreter {
         }
     }
 
-    public static Result Include(State state, string path) {
+    public static Result Include(State state, string path) =>
+        Include(state, path, false);
+
+    public static Result Include(State state, string path, bool packages) {
         Location? location;
 
         try {
-            location = Resolve(state, path);
+            location = Resolve(state, path, packages);
         }
         catch (Interruption interruption) {
             return interruption.Error;
         }
 
         if (location is not { } found) {
-            return new Error(Errors.MissingFile, Packages.IsPackage(path) ? $"Package not found: {path}" : $"File not found: {path}");
+            return new Error(Errors.MissingFile, packages && Packages.IsPackage(path) ? $"Package not found: {path}" : $"File not found: {path}");
         }
 
         if (found.FileSystem is { } system) {
@@ -470,10 +473,6 @@ public partial class Interpreter {
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
                 return new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}");
             }
-        }
-
-        if (found.Package is not null && Packages.Check(state, found) is not Ok and var failed) {
-            return failed;
         }
 
         Stream stream;
@@ -541,9 +540,13 @@ public partial class Interpreter {
         }
     }
 
-    public static Location? Resolve(State state, string path) {
+    public static Location? Resolve(State state, string path, bool packages) {
+        if (packages && Packages.TryFind(state, path, out var package)) {
+            return package;
+        }
+
         if (state.FileSystem is not DiskSystem) {
-            return Resolve(state, state.FileSystem, path) ?? Packages.Find(state, path);
+            return Resolve(state, state.FileSystem, path);
         }
 
         var bundle = state.Bundle;
@@ -578,7 +581,7 @@ public partial class Interpreter {
             ? new(embedded, true)
             : File.Exists(path)
                 ? new(path, false)
-                : Packages.Find(state, path);
+                : null;
     }
 
     public static string Key(string path, bool bundled, FileSystem? system = null) =>

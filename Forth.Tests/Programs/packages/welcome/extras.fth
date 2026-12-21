@@ -1,3 +1,3 @@
-REQUIRE welcome
+REQUIRE welcome.fth
 ALSO WELCOME
 : WELCOMES-TWICE ( n -- n )  WELCOMES 2* ;

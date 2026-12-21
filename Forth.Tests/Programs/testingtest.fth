@@ -250,7 +250,7 @@ T{ PRINTED S\" There are no definitions to check.\n" SAME? -> TRUE }T
 T{ PRINTED S\" The one definition ran.\n" SAME? -> TRUE }T
 
 S\" : COVER-SQUARE ( n -- n*n )  DUP * ;\n: COVER-CUBE ( n -- n*n*n )  DUP COVER-SQUARE * ;\n: COVER-BOTH ( -- )\n    [: 1 ;] DROP [: 2 ;] EXECUTE DROP ;\n" S" cover-lib.fth" SPIT-FILE
-S\" INCLUDE cover-lib.fth\nREQUIRE tally\n: COVER-HELPER ( -- ) ;\nT{ 3 COVER-SQUARE -> 9 }T\nCOVER-BOTH\n" S" cover-test.fth" SPIT-FILE
+S\" INCLUDE cover-lib.fth\n: COVER-HELPER ( -- ) ;\nT{ 3 COVER-SQUARE -> 9 }T\nCOVER-BOTH\n" S" cover-test.fth" SPIT-FILE
 : RUN-COVER-TEST ( -- )  S" cover-test.fth" INCLUDED ;
 ' RUN-COVER-TEST ' COVERAGE OUTPUT-OF
 T{ PRINTED S\" 3 of 6 definitions ran. These didn't:\ncover-lib.fth:2: COVER-CUBE\ncover-lib.fth:4: [: in COVER-BOTH\ncover-one.fth:1: COVER-ONLY\n" SAME? -> TRUE }T

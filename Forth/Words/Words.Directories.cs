@@ -545,12 +545,10 @@ public static partial class Words {
 
             Turns a path relative to a package's folder into a full path that the file words read, so a package finds its own data files wherever the program that uses it is.
 
-                S" packages/motd" MAKE-DIR THROW
-                S" Hello" S" packages/motd/motd.txt" SPIT-FILE
-                S\" : MOTD ( -- addr u )  S\q motd.txt\q PACKAGE-PATH ;" S" packages/motd/motd.fth" SPIT-FILE
-                REQUIRE motd  MOTD SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ Hello
+                S" motd.txt" ' PACKAGE-PATH CATCH NIP NIP .  \ -21
 
             It's for a package's own files, as PROGRAM-PATH is for a program's.
+            A package with motd.txt in its folder reads it with S" motd.txt" PACKAGE-PATH SLURP-FILE, wherever the program that loads the package is.
             Used while REQUIRE loads a package, it leads to that package's folder.
             In a definition, it leads to the folder of the package that the definition is in, whenever the definition runs, so the program can call it later.
 
@@ -558,7 +556,7 @@ public static partial class Words {
             A path that's already full, such as /etc/hosts, stays as it is.
 
             The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
-            It throws exception -21 outside a package's files, where PROGRAM-PATH is the one to use.
+            It throws exception -21 outside a package's files, as in the example, where PROGRAM-PATH is the one to use.
 
             PACKAGE-PATH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
