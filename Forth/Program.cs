@@ -40,6 +40,7 @@ switch (args) {
               ians-forth --build                  Make the program that project.fth names
               ians-forth --build --embed PATTERN  With either of those, put the files that match PATTERN inside too
               ians-forth --get                    Get the packages that project.fth names
+              ians-forth --get --check            Check packages against project.lock, without git or the network
               ians-forth --get NAME URL TAG       Get a package, for this project or for scripts outside one
               ians-forth --help WORD              Explain a word
               ians-forth --version                Print Ian's Forth's version
@@ -57,11 +58,14 @@ switch (args) {
     case ["--get"]:
         return Get(null, output);
 
+    case ["--get", "--check"]:
+        return Check(output);
+
     case ["--get", var name, var url, var tag]:
         return Get(new Dependency(name, url, tag), output);
 
     case ["--get", ..]:
-        ReportError(output, "Usage: ians-forth --get, or ians-forth --get NAME URL TAG");
+        ReportError(output, "Usage: ians-forth --get, ians-forth --get --check, or ians-forth --get NAME URL TAG");
         return 1;
 
     case ["--watch", _, ..]:
@@ -196,14 +200,24 @@ static int Build(string[] arguments, Output output) {
     }
 
     var folder = Path.GetDirectoryName(Path.GetFullPath(file))!;
+    var home = Packages.FindProject(folder);
+    var user = home is null;
+
+    home ??= Packages.UserFolder;
 
     try {
-        if (Bundle.Write(executable, file, target, Path.Combine(Packages.FindProject(folder) ?? folder, Packages.Folder), patterns) is string problem) {
-            ReportError(output, problem);
-            return 1;
+        List<string> problems = [];
+        var packages = home is null ? [] : Packages.Verify(home, user, problems, _ => { });
+
+        if (problems.Count == 0 && Bundle.Write(executable, file, target, home, packages, patterns) is string refusal) {
+            problems.Add(refusal);
         }
 
-        return 0;
+        foreach (var problem in problems) {
+            ReportError(output, problem);
+        }
+
+        return problems.Count == 0 ? 0 : 1;
     }
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) {
         ReportError(output, $"Unable to build {target}: {exception.Message}");
@@ -212,7 +226,8 @@ static int Build(string[] arguments, Output output) {
 }
 
 static int Get(Dependency? added, Output output) {
-    var folder = Packages.FindProject(Environment.CurrentDirectory) ?? (added is null ? null : Packages.UserFolder);
+    var user = Packages.UserFolder;
+    var folder = Packages.FindProject(Environment.CurrentDirectory) ?? (added is not null || user is not null && File.Exists(Path.Combine(user, Project.FileName)) ? user : null);
 
     if (folder is null) {
         ReportError(output, added is null
@@ -229,6 +244,25 @@ static int Get(Dependency? added, Output output) {
     }
 
     return 0;
+}
+
+static int Check(Output output) {
+    var project = Packages.FindProject(Environment.CurrentDirectory);
+    var folder = project ?? Packages.UserFolder;
+
+    if (folder is null) {
+        return 0;
+    }
+
+    List<string> problems = [];
+
+    Packages.Verify(folder, project is null, problems, output.WriteLine);
+
+    foreach (var problem in problems) {
+        ReportError(output, problem);
+    }
+
+    return problems.Count == 0 ? 0 : 1;
 }
 
 static int Test(string[] files, bool cover, Output output, Input input) {

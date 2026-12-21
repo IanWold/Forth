@@ -6,33 +6,77 @@ public class PackageTests {
     private static readonly string Program = Path.Combine(AppContext.BaseDirectory, "ians-forth");
 
     [Fact(Timeout = 60_000)]
-    public async Task PackagePathOrder() {
+    public async Task WhereRequireLooks() {
         var cancellation = TestContext.Current.CancellationToken;
 
         Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
 
-        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagePathOrder)));
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(WhereRequireLooks)));
 
-        await Write(workspace, [
+        await Install(workspace, [
             ("home/ians-forth/packages/greet/greet.fth", ".( INCORRECT RESULT: greet from the user's folder) CR"),
             ("home/ians-forth/packages/shared/shared.fth", ".( shared from the user's folder) CR"),
-            ("app/project.fth", "\\ A project with no packages to get\n"),
+            ("app/project.fth", "\\ A project with one package\n"),
             ("app/packages/greet/greet.fth", ".( greet from the project) CR"),
-            ("app/packages/greet/extras.fth", ".( INCORRECT RESULT: extras from the package) CR"),
-            ("app/greet/extras.fth", ".( extras beside the program) CR"),
-            ("app/main.fth", "REQUIRE greet\nREQUIRE shared\nREQUIRE greet/extras.fth\n"),
+            ("app/packages/greet/extras.fth", ".( extras from the package) CR"),
+            ("app/greet/extras.fth", ".( INCORRECT RESULT: extras beside the program) CR"),
+            ("app/greet/shout.fth", ".( INCORRECT RESULT: shout beside the program) CR"),
+            ("app/main.fth", "REQUIRE greet\nREQUIRE greet/extras.fth\n"),
             ("app/tests/test.fth", "REQUIRE greet\n"),
+            ("app/shared.fth", "REQUIRE shared\n"),
+            ("app/weather", ".( weather beside the program) CR"),
+            ("app/local.fth", "REQUIRE ./weather\nREQUIRE weather\n"),
+        ], cancellation);
+        await Write(workspace, [
             ("loose/script.fth", "REQUIRE beside\n"),
-            ("loose/packages/beside/beside.fth", ".( beside from the script's folder) CR"),
+            ("loose/packages/beside/beside.fth", ".( INCORRECT RESULT: beside from the script's folder) CR"),
         ], cancellation);
 
-        Assert.Equal((0, "greet from the project\nshared from the user's folder\nextras beside the program\n", ""), await Run(workspace, "app", "main.fth"));
+        Assert.Equal((0, "greet from the project\nextras from the package\n", ""), await Run(workspace, "app", "main.fth"));
         Assert.Equal((0, "greet from the project\n", ""), await Run(workspace, "app", "tests/test.fth"));
         Assert.Equal((0, "greet from the project\n", ""), await Run(workspace, "", "app/tests/test.fth"));
         Assert.Equal((0, "greet from the project\n", ""), await Run(workspace, "app/tests", "-e", "REQUIRE greet"));
-        Assert.Equal((0, "beside from the script's folder\n", ""), await Run(workspace, "", "loose/script.fth"));
+        Assert.Equal((1, "", "REQUIRE: File not found: greet/shout.fth\n"), await Run(workspace, "app", "-e", "REQUIRE greet/shout.fth"));
+        Assert.Equal((1, "", "shared.fth:1: REQUIRE: Package not found: shared. project.fth doesn't depend on it, so add it with ians-forth --get shared URL TAG.\n"), await Run(workspace, "app", "shared.fth"));
+        Assert.Equal((1, "", "REQUIRE: Package not found: missing. project.fth doesn't depend on it, so add it with ians-forth --get missing URL TAG.\n"), await Run(workspace, "app", "-e", "REQUIRE missing"));
+        Assert.Equal((1, "weather beside the program\n", "local.fth:2: REQUIRE: Package not found: weather. project.fth doesn't depend on it. There's a file named weather beside local.fth, and to load it instead, write REQUIRE ./weather.\n"), await Run(workspace, "app", "local.fth"));
         Assert.Equal((0, "shared from the user's folder\n", ""), await Run(workspace, "", "-e", "REQUIRE shared"));
-        Assert.Equal((1, "", "REQUIRE: Package not found: missing\n"), await Run(workspace, "app", "-e", "REQUIRE missing"));
+        Assert.Equal((1, "", "loose/script.fth:1: REQUIRE: Package not found: beside. Your packages folder doesn't have it, so get it with ians-forth --get beside URL TAG.\n"), await Run(workspace, "", "loose/script.fth"));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task IncludeAlwaysLoadsAFile() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(IncludeAlwaysLoadsAFile)));
+
+        await Install(
+            workspace,
+            [
+                ("home/ians-forth/packages/prelude/prelude.fth", ".( prelude from the user's folder) CR"),
+                ("app/packages/greet/greet.fth", ".( greet from the project) CR"),
+                ("app/greet", ".( greet beside the program) CR"),
+                ("app/main.fth", "INCLUDE greet\nS\" greet\" INCLUDED\nREQUIRE greet\n"),
+            ],
+            cancellation
+        );
+        await Write(
+            workspace,
+            [
+                ("loose/main.fth", "INCLUDE prelude\nINCLUDE setup\nREQUIRE prelude\n"),
+                ("loose/prelude", ".( prelude beside main) CR"),
+                ("loose/setup", ".( setup beside main) CR"),
+            ],
+            cancellation
+        );
+
+        Assert.Equal((0, "greet beside the program\ngreet beside the program\ngreet from the project\n", ""), await Run(workspace, "app", "main.fth"));
+        Assert.Equal((0, "prelude beside main\nsetup beside main\nprelude from the user's folder\n", ""), await Run(workspace, "loose", "main.fth"));
+        Assert.Equal((0, "prelude beside main\nsetup beside main\nprelude from the user's folder\n", ""), await Run(workspace, "", "loose/main.fth"));
+        Assert.Equal((0, "prelude beside main\n", ""), await Run(workspace, "loose", "prelude"));
+        Assert.Equal((1, "", "INCLUDE: File not found: nothing\n"), await Run(workspace, "loose", "-e", "INCLUDE nothing"));
     }
 
     [Fact(Timeout = 120_000)]
@@ -105,6 +149,9 @@ public class PackageTests {
             Assert.Equal((1, "", $"project.fth gets greet from {url}, but --get only uses https and ssh URLs and local paths.\n"), await Run(workspace, "app", "--get"));
         }
 
+        await Write(workspace, [("app/project.fth", "DEPENDS greet git@example.com:../greet v1.0.0\n")], cancellation);
+        Assert.Equal((1, "", "project.fth gets greet from git@example.com:../greet, but --get can't name a folder after it.\n"), await Run(workspace, "app", "--get"));
+
         await Write(workspace, [("app/project.fth", "DEPENDS greet -uowned v1.0.0\n")], cancellation);
 
         Assert.Equal((1, "", "project.fth gets greet from -uowned, which starts with a dash, so --get won't pass it to git.\n"), await Run(workspace, "app", "--get"));
@@ -135,15 +182,24 @@ public class PackageTests {
             ("app/project.fth", "\\ My program\nMAIN main.fth\n"),
         ], cancellation);
 
+        Assert.Equal((1, "", "There's no project.fth here or in a folder above. To get a package for scripts outside a project, use ians-forth --get NAME URL TAG.\n"), await Run(workspace, "scripts", "--get"));
+        Assert.Equal((0, "", ""), await Run(workspace, "scripts", "--get", "--check"));
+
         Assert.Equal((0, "Got greet v1.0.0\n", ""), await Run(workspace, "scripts", "--get", "greet", "../repos/greet", "v1.0.0"));
         Assert.Equal($"DEPENDS greet {Path.Combine(workspace, "repos/greet")} v1.0.0\n", await File.ReadAllTextAsync(Path.Combine(user, "project.fth"), cancellation));
+        Assert.Equal("* -text\n", await File.ReadAllTextAsync(Path.Combine(user, "packages/.gitattributes"), cancellation));
         Assert.Equal((0, "greet 1.0\n", ""), await Run(workspace, "scripts", "script.fth"));
 
         Assert.Equal((0, "Got greet v1.1.0\n", ""), await Run(workspace, "scripts", "--get", "greet", "../repos/greet", "v1.1.0"));
         Assert.Equal($"DEPENDS greet {Path.Combine(workspace, "repos/greet")} v1.1.0\n", await File.ReadAllTextAsync(Path.Combine(user, "project.fth"), cancellation));
         Assert.Equal((0, "greet 1.1\n", ""), await Run(workspace, "scripts", "script.fth"));
 
-        Assert.Equal((1, "", "There's no project.fth here or in a folder above. To get a package for scripts outside a project, use ians-forth --get NAME URL TAG.\n"), await Run(workspace, "scripts", "--get"));
+        Assert.Equal((0, "Got greet v1.1.0\n", ""), await Run(workspace, "scripts", "--get"));
+        Assert.Equal((0, $"Checked greet v1.1.0 from {Path.Combine(workspace, "repos/greet")}\n", ""), await Run(workspace, "scripts", "--get", "--check"));
+
+        await File.AppendAllTextAsync(Path.Combine(user, "packages/greet/greet.fth"), "\\ Changed by hand\n", cancellation);
+
+        Assert.Equal((1, "", $"script.fth:1: REQUIRE: The files in {Path.Combine(user, "packages/greet")} don't match your packages folder's lock: something changed them after --get fetched greet v1.1.0. Run ians-forth --get to put them back.\n"), await Run(workspace, "scripts", "script.fth"));
 
         Assert.Equal((0, "Got greet v1.0.0\n", ""), await Run(workspace, "app", "--get", "greet", "../repos/greet", "v1.0.0"));
         Assert.Equal("\\ My program\nMAIN main.fth\nDEPENDS greet ../repos/greet v1.0.0\n", await File.ReadAllTextAsync(Path.Combine(workspace, "app/project.fth"), cancellation));
@@ -160,7 +216,7 @@ public class PackageTests {
         var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(BuiltProgramCarriesItsPackages)));
         var elsewhere = Directory.CreateDirectory(Path.Combine(workspace, "elsewhere")).FullName;
 
-        await Write(workspace, [
+        await Install(workspace, [
             ("app/project.fth", "MAIN main.fth\nOUTPUT hello\n"),
             ("app/main.fth", "REQUIRE greet\nGREET\n"),
             ("app/packages/greet/greet.fth", """: GREET ( -- )  ." Hello from a package" CR ;"""),
@@ -200,7 +256,12 @@ public class PackageTests {
         var library = Path.Combine(Suite.Root, "Forth.Tests/Programs/lib", Platform.Rid, Platform.LibraryFile("ctest"));
         var declaration = "C-LIBRARY {0}\nS\" ctest\" ADD-LIB\nC-FUNCTION {1} echo_int32 int -- int\nEND-C-LIBRARY\n";
 
-        await Write(
+        foreach (var package in (string[])["echo", "copy"]) {
+            var folder = Directory.CreateDirectory(Path.Combine(workspace, "repos/app", package, "lib", Platform.Rid)).FullName;
+            File.Copy(library, Path.Combine(folder, Platform.LibraryFile("ctest")));
+        }
+
+        await Install(
             workspace,
             [
                 ("app/project.fth", "MAIN main.fth\nOUTPUT hello\n"),
@@ -211,11 +272,6 @@ public class PackageTests {
             ],
             cancellation
         );
-
-        foreach (var package in (string[])["echo", "copy"]) {
-            var folder = Directory.CreateDirectory(Path.Combine(workspace, "app/packages", package, "lib", Platform.Rid)).FullName;
-            File.Copy(library, Path.Combine(folder, Platform.LibraryFile("ctest")));
-        }
 
         Assert.Equal((0, "42 \n", ""), await Run(workspace, "app", "main.fth"));
         Assert.Equal((0, "42 \n", ""), await Run(workspace, "", "app/main.fth"));
@@ -252,7 +308,7 @@ public class PackageTests {
         var main = Path.Combine(workspace, "app/main.fth");
         var caught = Path.Combine(workspace, "app/caught.fth");
 
-        await Write(workspace, [
+        await Install(workspace, [
             ("app/main.fth", "REQUIRE greet\n"),
             ("app/caught.fth", "S\" greet\" ' REQUIRED CATCH .\n"),
             ("app/packages/greet/greet.fth", ": GREET ( -- ) ;"),
@@ -284,7 +340,7 @@ public class PackageTests {
 
         var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagesClashVisibly)));
 
-        await Write(workspace, [
+        await Install(workspace, [
             ("app/project.fth", "\\ Two packages that both define DISTANCE\n"),
             ("app/packages/metric/metric.fth", "PACKAGE UNITS\n: METRES ( -- n )  1000 ;\n: METRIC-ONLY ( -- ) ;\nPUBLIC\n: DISTANCE ( n -- m )  METRES * ;\nEND-PACKAGE\n"),
             ("app/packages/imperial/imperial.fth", "PACKAGE UNITS\n: METRES ( -- n )  1609 ;\nPUBLIC\n: DISTANCE ( n -- m )  METRES * ;\n: SAW-METRIC? ( -- flag )  [DEFINED] METRIC-ONLY LITERAL ;\nEND-PACKAGE\n"),
@@ -310,7 +366,7 @@ public class PackageTests {
 
         var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagesLeaveTheStackEmpty)));
 
-        await Write(workspace, [
+        await Install(workspace, [
             ("app/project.fth", "\\ A package that forgot its END-PACKAGE\n"),
             ("app/packages/unfinished/unfinished.fth", "PACKAGE UNFINISHED-HELPERS\n: HELPER ( -- ) ;\n"),
             ("app/packages/careful/careful.fth", "DEPTH CONSTANT CAREFUL-DEPTH\n"),
@@ -332,8 +388,8 @@ public class PackageTests {
         var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagesReadTheirOwnFiles)));
         var elsewhere = Directory.CreateDirectory(Path.Combine(workspace, "elsewhere")).FullName;
 
-        await Write(workspace, [
-            ("app/project.fth", "MAIN main.fth\nOUTPUT weather\n"),
+        await Install(workspace, [
+            ("app/project.fth", "MAIN main.fth\nOUTPUT forecast\n"),
             ("app/main.fth", "REQUIRE forecast\nTODAY SLURP-FILE TYPE\n"),
             ("app/forecast.txt", "INCORRECT RESULT: the program's file\n"),
             ("app/packages/forecast/forecast.fth", ": TODAY ( -- addr u )  S\" forecast.txt\" PACKAGE-PATH ;\n"),
@@ -356,9 +412,9 @@ public class PackageTests {
             File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(elsewhere, name));
         }
 
-        File.Move(Path.Combine(workspace, "app/weather"), Path.Combine(elsewhere, "weather"));
+        File.Move(Path.Combine(workspace, "app/forecast"), Path.Combine(elsewhere, "forecast"));
 
-        Assert.Equal((0, "Sunny\n", ""), await Run(workspace, "elsewhere", [], program: Path.Combine(elsewhere, "weather")));
+        Assert.Equal((0, "Sunny\n", ""), await Run(workspace, "elsewhere", [], program: Path.Combine(elsewhere, "forecast")));
     }
 
     [Fact(Timeout = 120_000)]
@@ -383,6 +439,260 @@ public class PackageTests {
         Assert.Equal((0, "units 0.1.1\n", ""), await Run(workspace, "patches", "main.fth"));
         Assert.Equal((1, "", "project.fth needs units v0.2.0, but gauge v1.0.0 needs units v0.1.0, which has a different minor version, and before 1.0 that can break programs as a new major version can.\n"), await Run(workspace, "minors", "--get"));
         Assert.False(Directory.Exists(Path.Combine(workspace, "minors/packages")));
+    }
+
+    [Fact(Timeout = 120_000)]
+    public async Task PackagesLoadOnTheirOwn() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagesLoadOnTheirOwn)));
+        var programs = Path.Combine(Suite.Root, "Forth.Tests/Programs");
+        var fixtures = Path.Combine(programs, "packages");
+        List<(string Name, string Text)> files = [("app/project.fth", "\\ The packages that requiretest.fth loads\n")];
+
+        foreach (var file in Directory.EnumerateFiles(fixtures, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)) {
+            files.Add(($"app/packages/{Path.GetRelativePath(fixtures, file).Replace('\\', '/')}", await File.ReadAllTextAsync(file, cancellation)));
+        }
+
+        files.Add(("app/ttester.fs", await File.ReadAllTextAsync(Path.Combine(Suite.Root, "forth-standard-test-suite/src/ttester.fs"), cancellation)));
+        files.Add(("app/tester.fth", (await File.ReadAllTextAsync(Path.Combine(programs, "tester.fth"), cancellation)).Replace("../../forth-standard-test-suite/src/ttester.fs", "ttester.fs")));
+        files.Add(("app/requiretest.fth", await File.ReadAllTextAsync(Path.Combine(programs, "requiretest.fth"), cancellation)));
+        files.Add(("app/cover-test.fth", "REQUIRE tally\n: TALLY-TWICE ( n -- n+2 )  TALLY-UP TALLY-UP ;\nT{ 1 TALLY-TWICE -> 3 }T\n"));
+
+        await Install(workspace, [.. files], cancellation);
+
+        var (status, output, errors) = await Run(workspace, "app", "requiretest.fth");
+
+        Assert.Equal((0, ""), (status, errors));
+        Assert.DoesNotContain("INCORRECT", output);
+        Assert.DoesNotContain("WRONG", output);
+        Assert.EndsWith("End of package tests\n", output);
+        Assert.Equal((0, "1 test passed.\nThere are no definitions to check.\n", ""), await Run(workspace, "app", "--test", "--cover", "cover-test.fth"));
+    }
+
+    [Fact(Timeout = 120_000)]
+    public async Task PackagesKeepToTheirOwnNames() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagesKeepToTheirOwnNames)));
+
+        await Tag(workspace, "repos/alice/json", "v1.0.0", [("json.fth", ": WHOSE ( -- )  .\" alice's json\" CR ;\n")], cancellation);
+        await Tag(workspace, "repos/other/json", "v1.0.0", [("json.fth", ": WHOSE ( -- )  .\" other json\" CR ;\n")], cancellation);
+        await Tag(workspace, "repos/carol/json-forth", "v0.3.1", [("project.fth", "MAIN lib.fth\n"), ("lib.fth", ": WHOSE ( -- )  .\" carol's json\" CR ;\n")], cancellation);
+        await Tag(workspace, "repos/bob/weather", "v2.0.0", [("project.fth", "DEPENDS json ../../carol/json-forth v0.3.1\n"), ("weather.fth", "REQUIRE json\n: FORECAST ( -- )  WHOSE ;\n")], cancellation);
+        await Write(workspace, [
+            ("app/project.fth", "DEPENDS json ../repos/alice/json v1.0.0\nDEPENDS weather ../repos/bob/weather v2.0.0\n"),
+            ("app/main.fth", "REQUIRE json\nREQUIRE weather\nWHOSE FORECAST ORDER\n"),
+            ("both/project.fth", "DEPENDS json ../repos/alice/json v1.0.0\nDEPENDS cjson ../repos/carol/json-forth v0.3.1\n"),
+            ("both/main.fth", "REQUIRE json\nREQUIRE cjson\nWHOSE\n"),
+            ("clash/project.fth", "DEPENDS json ../repos/alice/json v1.0.0\nDEPENDS other ../repos/other/json v1.0.0\n"),
+        ], cancellation);
+
+        Assert.Equal((0, "Got json v1.0.0\nGot json v0.3.1\nGot weather v2.0.0\n", ""), await Run(workspace, "app", "--get"));
+        Assert.Equal((0, "alice's json\ncarol's json\nSearch order: FORTH weather json\nCompilation: FORTH\n", ""), await Run(workspace, "app", "main.fth"));
+        Assert.Equal(["json", "json-forth", "weather"], Directory.GetDirectories(Path.Combine(workspace, "app/packages")).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+
+        var locked = (await File.ReadAllLinesAsync(Path.Combine(workspace, "app/project.lock"), cancellation)).Select(line => string.Join(' ', line.Split(' ').Take(3)));
+
+        Assert.Equal(["\\ ians-forth --get", "json ../repos/alice/json v1.0.0", "json ../repos/carol/json-forth v0.3.1", "weather ../repos/bob/weather v2.0.0"], locked);
+
+        Assert.Equal((0, "Got cjson v0.3.1\nGot json v1.0.0\n", ""), await Run(workspace, "both", "--get"));
+        Assert.Equal((0, "carol's json\n", "main.fth:2: Warning: WHOSE in cjson hides WHOSE in json.\n"), await Run(workspace, "both", "main.fth"));
+
+        Assert.Equal((1, "", "Two repositories would land in packages/json: ../repos/alice/json and ../repos/other/json.\n"), await Run(workspace, "clash", "--get"));
+        Assert.False(Directory.Exists(Path.Combine(workspace, "clash/packages")));
+
+        await Tag(workspace, "repos/bob/weather", "v2.1.0", [("weather.fth", "REQUIRE json\nREQUIRE text\n: FORECAST ( -- )  WHOSE ;\n")], cancellation);
+        await Write(workspace, [
+            ("careless/project.fth", "DEPENDS weather ../repos/bob/weather v2.1.0\n"),
+            ("careless/main.fth", "REQUIRE weather\n"),
+        ], cancellation);
+
+        Assert.Equal((0, "Got json v0.3.1\nGot weather v2.1.0\n", ""), await Run(workspace, "careless", "--get"));
+        Assert.Equal((1, "", $"{Path.Combine(workspace, "careless/packages/weather/weather.fth")}:2: REQUIRE: weather requires text, but weather's project.fth doesn't depend on it. A package can only require what its project.fth depends on, so weather's author has to add a DEPENDS line for text.\n"), await Run(workspace, "careless", "main.fth"));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task EditedPackagesAreNoticed() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(EditedPackagesAreNoticed)));
+        var greet = Path.Combine(workspace, "app/packages/greet/greet.fth");
+        var changed = "The files in packages/greet don't match project.lock: something changed them after --get fetched greet v1.0.0. Run ians-forth --get to put them back.";
+
+        await Install(workspace, [
+            ("app/project.fth", "MAIN main.fth\n"),
+            ("app/main.fth", "REQUIRE greet\nGREET\n"),
+            ("app/packages/greet/greet.fth", ": GREET ( -- )  .\" Hello\" CR ;\n"),
+        ], cancellation);
+
+        Assert.Equal((0, "Checked greet v1.0.0 from ../repos/app/greet\n", ""), await Run(workspace, "app", "--get", "--check"));
+        Assert.Equal((0, "Hello\n", ""), await Run(workspace, "app", "main.fth"));
+
+        await File.AppendAllTextAsync(greet, ": GREET ( -- )  .\" INCORRECT RESULT: an edited package\" CR ;\n", cancellation);
+        Directory.CreateDirectory(Path.Combine(workspace, "app/packages/stray"));
+
+        Assert.Equal((1, "", $"main.fth:1: REQUIRE: {changed}\n"), await Run(workspace, "app", "main.fth"));
+        Assert.Equal((1, "", $"{changed}\npackages/stray isn't in project.lock, so delete it.\n"), await Run(workspace, "app", "--get", "--check"));
+        Assert.Equal((1, "", $"{changed}\npackages/stray isn't in project.lock, so delete it.\n"), await Run(workspace, "app", "--build"));
+        Assert.False(File.Exists(Path.Combine(workspace, "app/main")));
+
+        Assert.Equal((0, "Got greet v1.0.0\n", ""), await Run(workspace, "app", "--get"));
+        Directory.Delete(Path.Combine(workspace, "app/packages/stray"));
+        Assert.Equal((0, "Hello\n", ""), await Run(workspace, "app", "main.fth"));
+
+        await File.WriteAllTextAsync(Path.Combine(workspace, "app/project.fth"), "MAIN main.fth\nDEPENDS greet ../repos/app/greet v1.1.0\n", cancellation);
+
+        Assert.Equal((1, "", "main.fth:1: REQUIRE: project.fth asks for greet v1.1.0 from ../repos/app/greet, but project.lock doesn't have it, so run ians-forth --get.\n"), await Run(workspace, "app", "main.fth"));
+
+        await File.WriteAllTextAsync(Path.Combine(workspace, "app/project.fth"), "MAIN main.fth\nDEPENDS greet ../repos/app/greet v1.0.0\n", cancellation);
+        Directory.Delete(Path.Combine(workspace, "app/packages/greet"), recursive: true);
+
+        Assert.Equal((1, "", "main.fth:1: REQUIRE: Package not found: greet. project.lock has it, but packages/greet isn't there, so run ians-forth --get.\n"), await Run(workspace, "app", "main.fth"));
+    }
+
+    [Fact(Timeout = 120_000)]
+    public async Task VendoredProjectsNeedNoNetwork() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(VendoredProjectsNeedNoNetwork)));
+        var empty = Directory.CreateDirectory(Path.Combine(workspace, "empty")).FullName;
+
+        await Tag(workspace, "repos/text", "v1.0.0", [("text.fth", ": SHOUTED ( addr u -- )  TYPE .\" !\" ;\n")], cancellation);
+        await Tag(workspace, "repos/greet", "v1.0.0", [("project.fth", "DEPENDS text ../text v1.0.0\n"), ("greet.fth", "REQUIRE text\n: GREET ( -- )  S\" Hello\" SHOUTED CR ;\n")], cancellation);
+        await Write(workspace, [
+            ("app/project.fth", "MAIN main.fth\nOUTPUT hello\nDEPENDS greet ../repos/greet v1.0.0\n"),
+            ("app/main.fth", "REQUIRE greet\nGREET\n"),
+        ], cancellation);
+
+        Assert.Equal((0, "Got greet v1.0.0\nGot text v1.0.0\n", ""), await Run(workspace, "app", "--get"));
+
+        Copy(Path.Combine(workspace, "app"), Path.Combine(workspace, "clean/app"));
+
+        foreach (var name in (string[])["ians-forth.dll", "ians-forth.runtimeconfig.json", "ians-forth.deps.json"]) {
+            File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(workspace, "clean/app", name));
+        }
+        Directory.Delete(Path.Combine(workspace, "repos"), recursive: true);
+
+        Assert.Equal((0, "Checked greet v1.0.0 from ../repos/greet\nChecked text v1.0.0 from ../repos/text\n", ""), await Run(workspace, "clean/app", ["--get", "--check"], path: empty));
+        Assert.Equal((0, "", ""), await Run(workspace, "clean/app", ["--build"], path: empty));
+        Assert.Equal((0, "Hello!\n", ""), await Run(workspace, "clean/app", [], path: empty, program: Path.Combine(workspace, "clean/app/hello")));
+
+        var definitions = await Run(workspace, "app", ["-e", "REQUIRE greet  SEE GREET  ORDER"], path: empty);
+
+        Assert.Equal(0, definitions.Status);
+        Assert.Equal(definitions, await Run(workspace, "clean/app", ["-e", "REQUIRE greet  SEE GREET  ORDER"], path: empty));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task OldLocksMoveToTheNewFolders() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(OldLocksMoveToTheNewFolders)));
+        var packages = Path.Combine(workspace, "app/packages");
+
+        await Tag(workspace, "repos/units-forth", "v1.0.0", [("units.fth", ": UNITS ( -- )  .\" units\" CR ;\n")], cancellation);
+        await Write(workspace, [
+            ("app/project.fth", "DEPENDS units ../repos/units-forth v1.0.0\n"),
+            ("app/main.fth", "REQUIRE units\nUNITS\n"),
+        ], cancellation);
+
+        Assert.Equal((0, "Got units v1.0.0\n", ""), await Run(workspace, "app", "--get"));
+
+        Directory.Move(Path.Combine(packages, "units-forth"), Path.Combine(packages, "units"));
+        File.Delete(Path.Combine(packages, ".gitattributes"));
+
+        Assert.Equal((1, "", "main.fth:1: REQUIRE: Package not found: units. project.lock has it, but packages/units-forth isn't there, so run ians-forth --get.\n"), await Run(workspace, "app", "main.fth"));
+        Assert.Equal((1, "", "Package not found: units. project.lock has it, but packages/units-forth isn't there, so run ians-forth --get.\npackages/units isn't in project.lock, so delete it.\n"), await Run(workspace, "app", "--get", "--check"));
+        Assert.Equal((0, "Got units v1.0.0\n", ""), await Run(workspace, "app", "--get"));
+        Assert.Equal([".gitattributes", "units-forth"], Directory.GetFileSystemEntries(packages).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal((0, "units\n", ""), await Run(workspace, "app", "main.fth"));
+    }
+
+    private static async Task Install(string workspace, (string Name, string Text)[] files, CancellationToken cancellation) {
+        List<(string Name, string Text)> written = [];
+        Dictionary<string, List<string>> projects = [];
+
+        foreach (var (name, text) in files) {
+            var at = name.IndexOf("/packages/", StringComparison.Ordinal);
+
+            if (at < 0) {
+                written.Add((name, text));
+                continue;
+            }
+
+            var project = name[..at];
+            var inside = name[(at + "/packages/".Length)..];
+            var package = inside[..inside.IndexOf('/')];
+
+            written.Add(($"repos/{project}/{inside}", text));
+
+            if (!projects.TryGetValue(project, out var packages)) {
+                projects[project] = packages = [];
+            }
+
+            if (!packages.Contains(package)) {
+                packages.Add(package);
+            }
+        }
+
+        await Write(workspace, [.. written], cancellation);
+
+        foreach (var (project, packages) in projects) {
+            var folder = Path.Combine(workspace, project);
+            var depends = new System.Text.StringBuilder();
+
+            foreach (var package in packages) {
+                var repository = Path.Combine(workspace, "repos", project, package);
+
+                await Tag(workspace, Path.GetRelativePath(workspace, repository), "v1.0.0", [], cancellation);
+                depends.Append($"DEPENDS {package} {Path.GetRelativePath(folder, repository).Replace('\\', '/')} v1.0.0\n");
+            }
+
+            Directory.CreateDirectory(folder);
+            await File.AppendAllTextAsync(Path.Combine(folder, "project.fth"), depends.ToString(), cancellation);
+
+            var got = await Run(workspace, project, "--get");
+
+            Assert.True(got.Status == 0, got.Errors);
+        }
+    }
+
+    private static async Task Tag(string workspace, string repository, string tag, (string Name, string Text)[] files, CancellationToken cancellation) {
+        var folder = Path.Combine(workspace, repository);
+
+        if (!Directory.Exists(Path.Combine(folder, ".git"))) {
+            Directory.CreateDirectory(folder);
+            Git(folder, "init", "-q");
+        }
+
+        await Write(folder, files, cancellation);
+
+        Git(folder, "add", "-A");
+        Git(folder, "commit", "-q", "--allow-empty", "-m", tag);
+        Git(folder, "tag", tag);
+    }
+
+    private static void Copy(string source, string target) {
+        Directory.CreateDirectory(target);
+
+        foreach (var file in Directory.EnumerateFiles(source)) {
+            File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
+        }
+
+        foreach (var folder in Directory.EnumerateDirectories(source)) {
+            Copy(folder, Path.Combine(target, Path.GetFileName(folder)));
+        }
     }
 
     private static async Task Write(string workspace, (string Name, string Text)[] files, CancellationToken cancellation) {

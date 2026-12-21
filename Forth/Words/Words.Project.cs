@@ -32,6 +32,7 @@ public static partial class Words {
                 DEPENDS sqlite https://github.com/someone/sqlite-forth v1.2.0
 
             The program loads the package by its name, with REQUIRE sqlite, so a name has only lowercase letters, digits and hyphens.
+            The name is only this project's name for the package: --get puts it in a folder named for its repository, such as packages/github.com/someone/sqlite-forth, so two packages can use the same name for different repositories.
             The repository's URL can start with https:// or ssh://, be an ssh address such as git@github.com:someone/sqlite-forth, or be a folder on this computer, relative to project.fth.
             The tag is a version, such as v1.2.0 or v2.0.0-beta.1.
 
@@ -71,6 +72,7 @@ public static partial class Words {
                 MAIN server.fth
 
             The file's name is relative to the folder that holds project.fth.
+            In a package's project file, it names the file that REQUIRE loads for the package, which is otherwise the package's name followed by .fth.
 
             MAIN isn't part of the Forth 2012 standard, so other Forths may not have it.
 

@@ -10,10 +10,8 @@ public static partial class Packages {
 
     private record Request(Dependency Dependency, string? From, string By);
 
-    private record Choice(string Tag, Release Release, Source Source, string By, string Folder, string Commit, string Hash, Release? Needs);
+    private record Choice(string Name, string Tag, Release Release, Source Source, string By, string Folder, string Commit, string Hash, Release? Needs);
 
-    private record Locked(string Url, string Tag, string Commit, string Hash);
-    
     public const string Folder = "packages";
     public const string LockFile = "project.lock";
 
@@ -35,90 +33,264 @@ public static partial class Packages {
     public static bool IsPackage(string path) =>
         Project.IsName(path);
 
-    public static Location? Find(State state, string path) {
+    public static Location? FirstParty(string name, string[] inner) =>
+        null;
+
+    public static bool TryFind(State state, string path, out Location? found) {
+        found = null;
+
         if (Path.IsPathRooted(path)) {
-            return null;
+            return false;
         }
 
         var parts = path.Split(OperatingSystem.IsWindows() ? ['/', '\\'] : ['/']);
 
         if (!Project.IsName(parts[0]) || parts.Skip(1).Any(part => part is "" or "." or "..")) {
+            return false;
+        }
+
+        var home = Home(state);
+        var scope = state.Scope ?? home.Scope;
+        var name = parts[0];
+
+        if (scope.Names.TryGetValue(name, out var dependency)) {
+            found = Installed(state, home, scope, dependency, parts[1..]);
+            return true;
+        }
+
+        if (FirstParty(name, parts[1..]) is { } first) {
+            found = first;
+            return true;
+        }
+
+        if (parts.Length > 1) {
+            return false;
+        }
+
+        throw new Interruption(new Error(Errors.MissingFile, Undeclared(state, home, scope, name)));
+    }
+
+    private static Location? Installed(State state, Home home, Scope scope, Dependency dependency, string[] inner) {
+        var name = dependency.Name;
+        var key = Key(dependency.Url);
+        var root = home.Bundled ? $"{Folder}/{key}" : Path.Combine(home.Packages, key ?? "");
+        Locked? locked = null;
+
+        if (home.Bundled) {
+            if (key is null) {
+                return null;
+            }
+        }
+        else if (key is null || !home.Lock.TryGetValue(key, out locked) || !Satisfies(locked.Tag, dependency.Tag)) {
+            throw new Interruption(new Error(Errors.MissingFile, Unlocked(home.User, scope.Name, dependency)));
+        }
+        else if (!Directory.Exists(root)) {
+            throw new Interruption(new Error(Errors.MissingFile, Missing(home.User, name, Shown(home.User, home.Packages, key))));
+        }
+
+        if (!state.PackageScopes.TryGetValue(root, out var package)) {
+            if (locked is not null && Hash(root) != locked.Hash) {
+                throw new Interruption(new Error(Errors.FileError, Changed(home.User, name, locked.Tag, Shown(home.User, home.Packages, key!))));
+            }
+
+            package = Open(state, root, name, home.Bundled);
+            state.PackageScopes[root] = package;
+        }
+
+        string[] file = inner.Length > 0 ? inner : package.Main is { } main ? main.Split('/') : [$"{name}.fth"];
+
+        if (file.Any(part => part is "" or "." or "..") || Path.IsPathRooted(file[0])) {
             return null;
         }
 
-        var name = parts[0];
-        string[] inner = parts.Length == 1 ? [$"{name}.fth"] : parts[1..];
-
-        if (state.Bundle is { } bundle) {
-            var root = $"{Folder}/{name}";
-            return bundle.Find($"{root}/{string.Join('/', inner)}") is string found ? new(found, true, root) : null;
+        if (home.Bundled) {
+            return state.Bundle!.Find($"{root}/{string.Join('/', file)}") is string bundled ? new(bundled, true, root) : null;
         }
 
-        var start = state.Main is { } main ? Path.GetDirectoryName(main)! : Environment.CurrentDirectory;
+        var path = Path.Combine([root, .. file]);
 
-        foreach (var folder in (string?[])[FindProject(start) ?? start, UserFolder]) {
-            if (folder is null) {
-                continue;
-            }
-
-            var root = Path.Combine(folder, Folder, name);
-            var file = Path.Combine([root, .. inner]);
-
-            if (File.Exists(file)) {
-                return new(file, false, root);
-            }
-        }
-
-        return null;
+        return File.Exists(path) ? new(path, false, root) : null;
     }
 
-    public static Result Check(State state, Location found) {
-        var root = found.Package!;
-
-        if (state.CheckedPackages.Contains(root)) {
-            return Result.Ok;
-        }
-
-        var path = found.Bundled ? $"{root}/{Project.FileName}" : Path.Combine(root, Project.FileName);
+    private static Scope Open(State state, string root, string name, bool bundled) {
+        var path = bundled ? $"{root}/{Project.FileName}" : Path.Combine(root, Project.FileName);
         Stream stream;
 
         try {
-            if (found.Bundled ? state.Bundle!.Find(path) is null : !File.Exists(path)) {
-                state.CheckedPackages.Add(root);
-                return Result.Ok;
+            if (bundled ? state.Bundle!.Find(path) is null : !File.Exists(path)) {
+                return new(name, root, [], null);
             }
 
-            stream = found.Bundled ? state.Bundle!.Open(path) : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            stream = bundled ? state.Bundle!.Open(path) : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
-            return new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}");
+            throw new Interruption(new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}"));
         }
 
-        var (project, result) = Project.Read(state, stream, path, root, found.Bundled);
+        var (project, result) = Project.Read(state, stream, path, root, bundled);
 
-        if (result is not Ok) {
-            return result;
+        if (result is Error error) {
+            throw new Interruption(error);
         }
 
         if (project.Needs is { } needs && state.Version is { } version && version < needs) {
-            return new Error(Errors.NewerVersion, $"{Path.GetFileName(root)} needs Ian's Forth {needs} or newer, and this is {version}.");
+            throw new Interruption(new Error(Errors.NewerVersion, $"{name} needs Ian's Forth {needs} or newer, and this is {version}."));
         }
 
-        state.CheckedPackages.Add(root);
+        return new(name, root, project.Dependencies.ToDictionary(dependency => dependency.Name), project.Main);
+    }
 
-        return Result.Ok;
+    private static Home Home(State state) {
+        if (state.Bundle is { } bundle) {
+            if (state.PackageHome is null) {
+                var names = bundle.Find(Project.FileName) is string file ? Names(state, bundle.Open(file), file, "", bundled: true) : [];
+                state.PackageHome = new("", null, false, true, Folder, new(null, "", names, null), [], default, default);
+            }
+
+            return state.PackageHome;
+        }
+
+        var start = state.Main is { } main ? Path.GetDirectoryName(main)! : Environment.CurrentDirectory;
+        var known = state.PackageHome;
+        var folder = known is { User: false } && known.Start == start ? known.Folder : FindProject(start);
+        var user = folder is null;
+
+        folder ??= UserFolder;
+
+        var project = folder is null ? null : Path.Combine(folder, Project.FileName);
+        var lockFile = folder is null ? null : Path.Combine(folder, LockFile);
+        var written = project is null ? default : File.GetLastWriteTimeUtc(project);
+        var locking = lockFile is null ? default : File.GetLastWriteTimeUtc(lockFile);
+
+        if (known is not null && known.Start == start && known.Folder == folder && known.ProjectTime == written && known.LockTime == locking) {
+            return known;
+        }
+
+        Dictionary<string, Dependency> dependencies = [];
+
+        if (project is not null && File.Exists(project)) {
+            try {
+                dependencies = Names(state, new FileStream(project, FileMode.Open, FileAccess.Read, FileShare.ReadWrite), project, folder!, bundled: false);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+                throw new Interruption(new Error(Errors.FileError, $"Unable to read {project}: {exception.Message}"));
+            }
+        }
+
+        Dictionary<string, Locked> locked = [];
+
+        if (lockFile is not null) {
+            foreach (var entry in ReadLock(lockFile)) {
+                if (Key(entry.Url) is string key) {
+                    locked[key] = entry;
+                }
+            }
+        }
+
+        return state.PackageHome = new(start, folder, user, false, folder is null ? "" : Path.Combine(folder, Folder), new(null, folder ?? "", dependencies, null), locked, written, locking);
+    }
+
+    private static Dictionary<string, Dependency> Names(State state, Stream stream, string path, string folder, bool bundled) {
+        var (project, result) = Project.Read(state, stream, path, folder, bundled);
+
+        return result is Error error ? throw new Interruption(error) : project.Dependencies.ToDictionary(dependency => dependency.Name);
+    }
+
+    private static string? Beside(State state, string name) {
+        for (var i = state.Sources.Count - 1; i >= 0; i--) {
+            if (state.Sources[i] is FileSource { FileSystem: null } file) {
+                var path = Path.Combine(file.Folder, name);
+
+                if (file.Bundled ? state.Bundle!.Find(path) is not null : File.Exists(path)) {
+                    return $"beside {Path.GetFileName(file.Path)}";
+                }
+
+                break;
+            }
+
+            if (state.Sources[i] is FileSource) {
+                break;
+            }
+        }
+
+        return state.Bundle is null && File.Exists(name) ? "in the current folder" : null;
+    }
+
+    private static string Undeclared(State state, Home home, Scope scope, string name) {
+        if (scope.Name is { } package) {
+            return $"{package} requires {name}, but {package}'s project.fth doesn't depend on it. A package can only require what its project.fth depends on, so {package}'s author has to add a DEPENDS line for {name}.";
+        }
+
+        var start = home.User ? $"Package not found: {name}. Your packages folder doesn't have it" : $"Package not found: {name}. project.fth doesn't depend on it";
+
+        return Beside(state, name) is { } where
+            ? $"{start}. There's a file named {name} {where}, and to load it instead, write REQUIRE ./{name}."
+            : home.User
+                ? $"{start}, so get it with ians-forth --get {name} URL TAG."
+                : $"{start}, so add it with ians-forth --get {name} URL TAG.";
+    }
+
+    private static string Unlocked(bool user, string? package, Dependency dependency) {
+        var owner = package is not null ? $"{package}'s project.fth" : user ? "Your packages folder" : "project.fth";
+        var locks = !user ? "project.lock" : package is null ? "its lock" : "your packages folder's lock";
+
+        return $"{owner} asks for {dependency.Name} {dependency.Tag} from {dependency.Url}, but {locks} doesn't have it, so run ians-forth --get.";
+    }
+
+    private static string Missing(bool user, string name, string folder) =>
+        $"Package not found: {name}. {(user ? "Your packages folder lists it" : "project.lock has it")}, but {folder} isn't there, so run ians-forth --get.";
+
+    private static string Changed(bool user, string name, string tag, string folder) =>
+        $"The files in {folder} don't match {(user ? "your packages folder's lock" : "project.lock")}: something changed them after --get fetched {name} {tag}. Run ians-forth --get to put them back.";
+
+    private static string Shown(bool user, string packages, string key) =>
+        user ? Path.Combine(packages, key) : $"{Folder}/{key}";
+
+    private static bool Satisfies(string locked, string wanted) =>
+        Release.Parse(locked, tagged: true) is { } have
+        && Release.Parse(wanted, tagged: true) is { } want
+        && have.Major == want.Major
+        && (want.Major > 0 || have.Minor == want.Minor)
+        && have.CompareTo(want) >= 0;
+
+    public static string? Key(string url) {
+        List<string> parts;
+
+        if (Local(url)) {
+            var trimmed = url.TrimEnd('/', '\\');
+            parts = [trimmed[(trimmed.LastIndexOfAny(['/', '\\']) + 1)..]];
+        }
+        else if (Remote().Match(url) is { Success: true } remote) {
+            parts = [remote.Groups["host"].Value.ToLowerInvariant(), .. remote.Groups["path"].Value.Split('/', StringSplitOptions.RemoveEmptyEntries)];
+        }
+        else if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "ssh") {
+            parts = [uri.Host.ToLowerInvariant(), .. uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)];
+        }
+        else {
+            return null;
+        }
+
+        if (parts.Count > 1 && parts[^1].EndsWith(".git", StringComparison.Ordinal)) {
+            parts[^1] = parts[^1][..^4];
+        }
+
+        return parts.All(part => part.Length > 0 && !part.StartsWith('.') && !part.EndsWith(' ') && part.All(c => !char.IsControl(c) && !"\\/:*?\"<>|".Contains(c)))
+            ? string.Join('/', parts)
+            : null;
     }
 
     public static Result Load(State state, Location found, Func<Result> include) {
         var root = found.Package!;
-        var name = Path.GetFileName(root);
-        var list = List(state, root, create: true)!;
+        var package = state.PackageScopes[root];
+        var name = package.Name!;
+        var list = List(state, root, name);
         var order = state.Order.ToArray();
         var current = state.Current;
         var radix = state.Memory[State.Base];
         var stack = state.Stack;
         var (declaring, implementing) = (state.Declaring, state.Implementing);
         var folder = state.PackageFolder;
+        var scope = state.Scope;
         var builtIns = state.WordLists.Take(state.BuiltInLists).ToArray();
         var seals = builtIns.Select(builtIn => builtIn.Seal(builtIn.History.Count)).ToArray();
 
@@ -130,6 +302,7 @@ public static partial class Packages {
         state.Declaring = null;
         state.Implementing = null;
         state.PackageFolder = found.Bundled ? Path.Combine(state.Bundle!.Executable, root) : root;
+        state.Scope = package;
 
         Result result;
 
@@ -153,13 +326,14 @@ public static partial class Packages {
             state.Declaring = declaring;
             state.Implementing = implementing;
             state.PackageFolder = folder;
+            state.Scope = scope;
         }
 
         return result is Ok ? Use(state, found) : result;
     }
 
     public static Result Use(State state, Location found) {
-        if (List(state, found.Package!, create: false) is not { } list || state.Order.Contains(list)) {
+        if (!state.PackageLists.TryGetValue(found.Package!, out var list) || !state.WordLists.Contains(list) || state.Order.Contains(list)) {
             return Result.Ok;
         }
 
@@ -181,16 +355,12 @@ public static partial class Packages {
         return Result.Ok;
     }
 
-    private static WordList? List(State state, string root, bool create) {
+    private static WordList List(State state, string root, string name) {
         if (state.PackageLists.TryGetValue(root, out var list) && state.WordLists.Contains(list)) {
             return list;
         }
 
-        if (!create) {
-            return null;
-        }
-
-        list = state.CreateWordList(Path.GetFileName(root));
+        list = state.CreateWordList(name);
         state.PackageLists[root] = list;
 
         return list;
@@ -251,7 +421,6 @@ public static partial class Packages {
 
         try {
             Dictionary<string, Choice> chosen = [];
-            Dictionary<string, Source> sources = [];
             Queue<Request> queue = new(wanted.Select(dependency => new Request(dependency, folder, Root)));
 
             while (queue.TryDequeue(out var request)) {
@@ -264,19 +433,13 @@ public static partial class Packages {
                     return refusal;
                 }
 
-                if (sources.TryGetValue(name, out var known) && known.Url != source.Url) {
-                    if (known.By != Root) {
-                        return $"{known.By} gets {name} from {known.Url}, but {by} gets it from {source.Url}.";
-                    }
-
-                    source = known;
+                if (Key(source.Url) is null) {
+                    return $"{by} gets {name} from {dependency.Url}, but --get can't name a folder after it.";
                 }
-
-                sources.TryAdd(name, source);
 
                 var release = Release.Parse(dependency.Tag, tagged: true)!.Value;
 
-                if (chosen.TryGetValue(name, out var previous)) {
+                if (chosen.TryGetValue(source.Url, out var previous)) {
                     if (previous.Release.Major != release.Major) {
                         return $"{previous.By} needs {name} {previous.Tag}, but {by} needs {name} {dependency.Tag}, which has a different major version.";
                     }
@@ -290,7 +453,7 @@ public static partial class Packages {
                     }
                 }
 
-                var target = Path.Combine(temporary, $"{name}@{dependency.Tag}");
+                var target = Path.Combine(temporary, $"{queue.Count}-{chosen.Count}-{name}@{dependency.Tag}");
 
                 if (Fetch(source.Git, dependency.Tag, target, out var commit) is string failed) {
                     return $"Unable to get {name} {dependency.Tag} from {source.Url}: {failed}";
@@ -298,7 +461,7 @@ public static partial class Packages {
 
                 var hash = Hash(target);
 
-                if (locked.TryGetValue(name, out var entry) && entry.Url == source.Url && entry.Tag == dependency.Tag && (entry.Commit != commit || entry.Hash != hash)) {
+                if (locked.Find(entry => entry.Url == source.Url && entry.Tag == dependency.Tag) is { } entry && (entry.Commit != commit || entry.Hash != hash)) {
                     var change = entry.Commit != commit ? $"commit {commit}, where {LockFile} has {entry.Commit}" : $"different files from the ones {LockFile} has";
 
                     return $"The tag {dependency.Tag} of {name} has moved: it now gives {change}. Ask the package's author why, and if you trust the change, delete {name}'s line from {LockFile} and run --get again.";
@@ -310,42 +473,74 @@ public static partial class Packages {
                     return $"{name} {dependency.Tag}: {broken}";
                 }
 
-                chosen[name] = new(dependency.Tag, release, source, by, target, commit, hash, needed.Needs);
+                chosen[source.Url] = new(previous?.Name ?? name, dependency.Tag, release, source, by, target, commit, hash, needed.Needs);
 
                 foreach (var next in needed.Dependencies) {
                     queue.Enqueue(new(next, source.Local, $"{name} {dependency.Tag}"));
                 }
             }
 
-            foreach (var (name, choice) in chosen) {
+            foreach (var choice in chosen.Values) {
                 if (Newer(choice.Needs, running) is string current) {
-                    return $"{name} {choice.Tag} needs Ian's Forth {choice.Needs} or newer, and this is {current}.";
+                    return $"{choice.Name} {choice.Tag} needs Ian's Forth {choice.Needs} or newer, and this is {current}.";
+                }
+            }
+
+            List<Choice> ordered = [.. chosen.Values];
+
+            ordered.Sort((one, other) => string.CompareOrdinal(one.Name, other.Name) is not 0 and var order ? order : string.CompareOrdinal(one.Source.Url, other.Source.Url));
+
+            foreach (var first in ordered) {
+                foreach (var second in ordered) {
+                    var (one, other) = (Key(first.Source.Url)!, Key(second.Source.Url)!);
+
+                    if (first != second && (one.Equals(other, StringComparison.OrdinalIgnoreCase) || other.StartsWith($"{one}/", StringComparison.OrdinalIgnoreCase))) {
+                        return $"Two repositories would land in {Folder}/{one}: {first.Source.Url} and {second.Source.Url}.";
+                    }
                 }
             }
 
             var packages = Path.Combine(folder, Folder);
+            HashSet<string> kept = [];
+            List<string> removed = [];
+
             Directory.CreateDirectory(packages);
 
-            foreach (var name in chosen.Keys.Order(StringComparer.Ordinal)) {
-                var choice = chosen[name];
-                var target = Path.Combine(packages, name);
+            foreach (var choice in ordered) {
+                kept.Add(Key(choice.Source.Url)!);
+            }
+
+            foreach (var entry in locked) {
+                var dropped = !chosen.ContainsKey(entry.Url);
+
+                foreach (var old in (string?[])[dropped ? Key(entry.Url) : null, entry.Name]) {
+                    if (old is not null && !kept.Contains(old) && Directory.Exists(Path.Combine(packages, old))) {
+                        Delete(Path.Combine(packages, old));
+
+                        if (dropped && !removed.Contains(entry.Name)) {
+                            removed.Add(entry.Name);
+                        }
+                    }
+                }
+            }
+
+            foreach (var choice in ordered) {
+                var target = Path.Combine(packages, Key(choice.Source.Url)!);
 
                 if (Directory.Exists(target)) {
                     Delete(target);
                 }
 
                 Copy(choice.Folder, target);
-                report($"Got {name} {choice.Tag}");
+                report($"Got {choice.Name} {choice.Tag}");
             }
 
-            foreach (var name in locked.Keys.Where(name => !chosen.ContainsKey(name)).Order(StringComparer.Ordinal)) {
-                if (Directory.Exists(Path.Combine(packages, name))) {
-                    Delete(Path.Combine(packages, name));
-                    report($"Removed {name}");
-                }
+            foreach (var name in removed) {
+                report($"Removed {name}");
             }
 
-            WriteLock(Path.Combine(folder, LockFile), chosen);
+            File.WriteAllText(Path.Combine(packages, ".gitattributes"), "* -text\n");
+            WriteLock(Path.Combine(folder, LockFile), ordered);
 
             if (added is not null) {
                 Depend(Path.Combine(folder, Project.FileName), added);
@@ -456,31 +651,125 @@ public static partial class Packages {
         return Convert.ToHexStringLower(new Sha256().Hash(Encoding.UTF8.GetBytes(lines.ToString())));
     }
 
-    private static Dictionary<string, Locked> ReadLock(string path) {
-        Dictionary<string, Locked> locked = [];
+    private static List<Locked> ReadLock(string path) {
+        List<Locked> locked = [];
 
         if (!File.Exists(path)) {
             return locked;
         }
 
         foreach (var line in File.ReadAllLines(path)) {
-            if (line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) is [var name, var url, var tag, var commit, var hash] && !name.StartsWith('\\')) {
-                locked[name] = new(url, tag, commit, hash);
+            if (line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) is [var name, var url, var tag, var commit, var hash] && !name.StartsWith('\\') && Key(url) is not null) {
+                locked.Add(new(name, url, tag, commit, hash));
             }
         }
+
+        locked.Sort((one, other) => string.CompareOrdinal(one.Name, other.Name) is not 0 and var order ? order : string.CompareOrdinal(one.Url, other.Url));
 
         return locked;
     }
 
-    private static void WriteLock(string path, Dictionary<string, Choice> chosen) {
-        var text = new StringBuilder("\\ ians-forth --get wrote this file, to check that each package's tag still gives the same code.\n");
+    private static void WriteLock(string path, List<Choice> chosen) {
+        var text = new StringBuilder("\\ ians-forth --get wrote this file. REQUIRE, --build and --get --check compare each package's files with it.\n");
 
-        foreach (var name in chosen.Keys.Order(StringComparer.Ordinal)) {
-            var choice = chosen[name];
-            text.Append($"{name} {choice.Source.Url} {choice.Tag} {choice.Commit} {choice.Hash}\n");
+        foreach (var choice in chosen) {
+            text.Append($"{choice.Name} {choice.Source.Url} {choice.Tag} {choice.Commit} {choice.Hash}\n");
         }
 
         File.WriteAllText(path, text.ToString());
+    }
+
+    public static List<Locked> Verify(string folder, bool user, List<string> problems, Action<string> report) {
+        List<Locked> packages = [];
+        var (project, unreadable) = Read(folder);
+
+        if (project is null) {
+            problems.Add(unreadable!);
+            return packages;
+        }
+
+        var root = Path.Combine(folder, Folder);
+        var locked = ReadLock(Path.Combine(folder, LockFile));
+        Dictionary<string, Locked> keyed = [];
+        HashSet<string> containers = [];
+
+        foreach (var entry in locked) {
+            var key = Key(entry.Url)!;
+            keyed[key] = entry;
+
+            for (var end = key.IndexOf('/'); end > 0; end = key.IndexOf('/', end + 1)) {
+                containers.Add(key[..end]);
+            }
+        }
+
+        foreach (var dependency in project.Dependencies) {
+            if (!Locks(dependency)) {
+                problems.Add(Unlocked(user, null, dependency));
+            }
+        }
+
+        foreach (var entry in locked) {
+            var key = Key(entry.Url)!;
+            var path = Path.Combine(root, key);
+            var shown = Shown(user, root, key);
+
+            if (!Directory.Exists(path)) {
+                problems.Add(Missing(user, entry.Name, shown));
+                continue;
+            }
+
+            if (Hash(path) != entry.Hash) {
+                problems.Add(Changed(user, entry.Name, entry.Tag, shown));
+                continue;
+            }
+
+            var (package, broken) = Read(path);
+
+            if (package is null) {
+                problems.Add(broken!);
+                continue;
+            }
+
+            var before = problems.Count;
+
+            foreach (var dependency in package.Dependencies) {
+                if (!Locks(dependency)) {
+                    problems.Add(Unlocked(user, entry.Name, dependency));
+                }
+            }
+
+            if (problems.Count == before) {
+                packages.Add(entry);
+                report($"Checked {entry.Name} {entry.Tag} from {entry.Url}");
+            }
+        }
+
+        if (Directory.Exists(root)) {
+            Walk(root, "");
+        }
+
+        return packages;
+
+        bool Locks(Dependency dependency) =>
+            Key(dependency.Url) is string key && keyed.TryGetValue(key, out var entry) && Satisfies(entry.Tag, dependency.Tag);
+
+        void Walk(string path, string prefix) {
+            foreach (var entry in Directory.EnumerateFileSystemEntries(path).Order(StringComparer.Ordinal)) {
+                var name = Path.GetFileName(entry);
+                var relative = $"{prefix}{name}";
+
+                if (name.StartsWith('.') || keyed.ContainsKey(relative)) {
+                    continue;
+                }
+
+                if (containers.Contains(relative) && Directory.Exists(entry)) {
+                    Walk(entry, $"{relative}/");
+                }
+                else {
+                    problems.Add($"{Shown(user, root, relative)} isn't in {(user ? "your packages folder's lock" : LockFile)}, so delete it.");
+                }
+            }
+        }
     }
 
     private static void Depend(string path, Dependency dependency) {
@@ -525,7 +814,7 @@ public static partial class Packages {
         Directory.Delete(folder, recursive: true);
     }
 
-    [GeneratedRegex(@"^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:")]
+    [GeneratedRegex(@"^[A-Za-z0-9._-]+@(?<host>[A-Za-z0-9.-]+):(?<path>.*)")]
     private static partial Regex Remote();
 
     [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9+.-]*(://|::)")]

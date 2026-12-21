@@ -48,7 +48,7 @@ public class Coverage {
         foreach (var word in state.Definitions()) {
             var owner = word.Body!.Owner;
 
-            if (watched.TryGetValue(word, out var index) && owner.File is { } file && !tests.Contains(file) && !state.CheckedPackages.Any(root => file.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))) {
+            if (watched.TryGetValue(word, out var index) && owner.File is { } file && !tests.Contains(file) && !state.PackageScopes.Keys.Any(root => file.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))) {
                 var text = owner.Source ?? "";
                 var line = owner.Line + (!ReferenceEquals(word, owner) && word.Body.Positions is [var start, ..] && start >= 0 ? text.AsSpan(0, Math.Min(start, text.Length)).Count('\n') : 0);
 

@@ -89,7 +89,7 @@ $ ians-forth --get
 Got roman v1.0.0
 ```
 
-It puts each package in a folder called `packages`, beside `project.fth`, and writes down the exact version it got in `project.lock`. Commit both of them with the program, so the program still runs if the package's repository changes or goes away.
+It puts each package in a folder called `packages`, beside `project.fth`, in a folder named for where the package came from: `packages/roman` here, and `packages/github.com/you/roman-forth` once it comes from GitHub. It writes down the exact version it got, and a hash of its files, in `project.lock`. Commit both of them with the program, so the program still runs if the package's repository changes or goes away.
 
 Now save the program as `years.fth`:
 
@@ -101,7 +101,7 @@ REQUIRE roman
 2026 .YEAR
 ```
 
-`REQUIRE roman` finds the package in the `packages` folder, loads it, and puts its word list in the search order, so `.ROMAN` is there for `.YEAR` to use:
+`REQUIRE roman` looks for `roman` among the `DEPENDS` lines in `project.fth`, finds the package in the `packages` folder, checks its files against `project.lock`, loads it, and puts its word list in the search order, so `.ROMAN` is there for `.YEAR` to use:
 
 ```console
 $ ians-forth years.fth
@@ -110,7 +110,7 @@ $ ians-forth years.fth
 
 ## A new version
 
-Medieval scholars wrote zero as N, for *nulla*, which `.ROMAN` can't do yet. Change `.ROMAN` in `roman/roman.fth` so the whole file reads like this:
+Medieval scholars wrote zero as N, for *nulla*, which `.ROMAN` can't do yet. A change goes in the package's own folder rather than in `years/packages`, since `REQUIRE` would stop at files that don't match `project.lock`. Change `.ROMAN` in `roman/roman.fth` so the whole file reads like this:
 
 ```forth roman/roman.fth
 PACKAGE ROMAN-HELPERS

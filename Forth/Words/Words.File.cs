@@ -671,10 +671,10 @@ public static partial class Words {
                 S" example.fth" INCLUDED  \ 5
 
             If it's used in a file, it looks for the other file in the same folder first, and then in the current folder.
-            If the file isn't in either, it looks for a package, as REQUIRE does.
+            It always loads a file, so S" sqlite" INCLUDED loads a file named sqlite, where REQUIRED loads the package of that name.
             It throws exception -38 if it can't find the file.
 
-            Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk, but packages still come from the disk.
+            Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk.
 
             See also: INCLUDE, REQUIRED, EVALUATE
             """
@@ -694,10 +694,10 @@ public static partial class Words {
             The name ends at the next space, so use INCLUDED for a file with a space in its name.
 
             If it's used in a file, it looks for the other file in the same folder first, and then in the current folder.
-            If the file isn't in either, it looks for a package, as REQUIRE does.
+            It always loads a file, so INCLUDE sqlite loads a file named sqlite, where REQUIRE loads the package of that name.
             It throws exception -38 if it can't find the file.
 
-            Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk, but packages still come from the disk.
+            Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk.
 
             See also: INCLUDED, REQUIRE
             """
@@ -744,16 +744,20 @@ public static partial class Words {
             The name ends at the next space, so use REQUIRED for a file with a space in its name.
 
             If it's used in a file, it looks for the other file in the same folder first, and then in the current folder.
-            If the file isn't in either, it looks for a package, which is a folder of Forth that ians-forth --get fetched.
-            A package's name, such as sqlite, loads its main file, sqlite/sqlite.fth, and a path such as sqlite/extras.fth loads another file in it.
-            It looks in the packages folder beside the program's project.fth first, and then in your own packages folder.
+            A name with only lowercase letters, digits and hyphens, such as sqlite, is always a package, which is a folder of Forth that ians-forth --get fetched, and never a file.
+            It loads the package's main file, which MAIN in the package's project.fth names, or sqlite.fth, and a path such as sqlite/extras.fth loads another file in the package.
+            To load a file with a name like a package's, start it with ./, as in REQUIRE ./sqlite.
+
+            In a project, the name has to be one that DEPENDS in the program's project.fth gives a package, and in a package's files, one that the package's own project.fth gives.
+            Outside a project, your own packages folder works the same way.
+            The first time it loads a package, it checks the package's files against the hash in project.lock.
 
             A package compiles against the built-in words, so nothing the program defined before REQUIRE changes what its code means.
             While it loads, FORTH has only the words Ian's Forth starts with, BASE is decimal, the stack is empty, and no interface or implementation is open, and all of those go back to how they were afterwards.
             Its words go in a word list named for the package, which REQUIRE adds to the search order just after FORTH, so the program's own words come first.
             It warns about each word of the package's that has the same name as a word in another word list in the search order, since one of them hides the other.
 
-            It throws exception -38 if it can't find the file, -277 if a package needs a newer version of Ian's Forth, and -22 if a package leaves anything on the stack.
+            It throws exception -38 if it can't find the file or the package, -37 if a package's files don't match project.lock, -277 if a package needs a newer version of Ian's Forth, and -22 if a package leaves anything on the stack.
 
             Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk, but packages still come from the disk.
 
@@ -1238,7 +1242,7 @@ public static partial class Words {
 
     private static Result Require(State state, string path) {
         try {
-            if (Interpreter.Resolve(state, path) is { } found && state.Included.Contains(Interpreter.Key(found.Path, found.Bundled, found.FileSystem))) {
+            if (Interpreter.Resolve(state, path, true) is { } found && state.Included.Contains(Interpreter.Key(found.Path, found.Bundled, found.FileSystem))) {
                 return found.Package is null ? Result.Ok : Packages.Use(state, found);
             }
         }
@@ -1246,7 +1250,7 @@ public static partial class Words {
             return interruption.Error;
         }
 
-        return Interpreter.Include(state, path);
+        return Interpreter.Include(state, path, true);
     }
 
     private static Word Opening(FileMode mode, long failure) => new(state => {
