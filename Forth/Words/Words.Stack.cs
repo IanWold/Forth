@@ -203,8 +203,8 @@ public static partial class Words {
             Use it when a word is about to remove two items that you'll need again, as comparisons do.
             This puts two numbers in order, smallest first:
 
-                : SORT ( n1 n2 -- n1 n2 )  2DUP > IF SWAP THEN ;
-                CLEAR 8 3 SORT .S  \ <2> 3 8
+                : IN-ORDER ( n1 n2 -- n1 n2 )  2DUP > IF SWAP THEN ;
+                CLEAR 8 3 IN-ORDER .S  \ <2> 3 8
 
             See also: DUP, 2OVER
             """

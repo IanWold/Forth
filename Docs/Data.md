@@ -119,9 +119,9 @@ The table keeps its own copy of each string, so the strings that you store value
 TABLE VALUE COMMANDS
 1 S" start" COMMANDS TABLE!  2 S" stop" COMMANDS TABLE!  3 S" status" COMMANDS TABLE!
 2VARIABLE TYPED  VARIABLE BEST  VARIABLE FEWEST
-: CLOSER ( addr u n -- )
+: NEARER ( addr u n -- )
   DROP 2DUP TYPED 2@ EDIT-DISTANCE  DUP FEWEST @ < IF FEWEST ! BEST $! ELSE DROP 2DROP THEN ;
-: SUGGEST ( addr u -- )  TYPED 2!  1000 FEWEST !  COMMANDS ['] CLOSER EACH-KEY  ." Did you mean " BEST $@ TYPE ." ?" ;
+: SUGGEST ( addr u -- )  TYPED 2!  1000 FEWEST !  COMMANDS ['] NEARER EACH-KEY  ." Did you mean " BEST $@ TYPE ." ?" ;
 S" stauts" SUGGEST  \ Did you mean status?
 ```
 
@@ -462,15 +462,15 @@ north,9.50
 south,21.00
 ```
 
-`ORDER` counts the orders from each region in a table, as `SAW` counted colors, and `FPUSH` adds each amount to a vector of floating-point numbers. The heading's `amount` isn't a number, so `>FLOAT` leaves false for it, and that row is left out:
+`ADD-ORDER` counts the orders from each region in a table, as `SAW` counted colors, and `FPUSH` adds each amount to a vector of floating-point numbers. The heading's `amount` isn't a number, so `>FLOAT` leaves false for it, and that row is left out:
 
 ```forth
 TABLE VALUE REGIONS
 VECTOR VALUE AMOUNTS
 : TALLY ( addr u -- )  2DUP REGIONS TABLE@ DROP 1+ -ROT REGIONS TABLE! ;
-: ORDER ( addr1 u1 addr2 u2 n -- )  DROP >FLOAT IF  AMOUNTS FPUSH TALLY  ELSE  2DROP  THEN ;
+: ADD-ORDER ( addr1 u1 addr2 u2 n -- )  DROP >FLOAT IF  AMOUNTS FPUSH TALLY  ELSE  2DROP  THEN ;
 S" orders.csv" R/O OPEN-FILE THROW VALUE ORDERS
-ORDERS ' ORDER EACH-ROW  ORDERS CLOSE-FILE THROW
+ORDERS ' ADD-ORDER EACH-ROW  ORDERS CLOSE-FILE THROW
 ```
 
 `SORT-TABLE` puts a table's keys in the order of their values, with a word that compares two values as `SORT` takes, and `BAR-CHART` draws a bar for each key:

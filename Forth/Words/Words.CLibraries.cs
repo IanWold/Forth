@@ -11,9 +11,9 @@ public static partial class Words {
             ADD-LIB names the library, and C-FUNCTION defines a word for each function:
 
                 C-LIBRARY math
-                C-FUNCTION HYPOT hypot r r -- r
+                C-FUNCTION HYPOTENUSE hypot r r -- r
                 END-C-LIBRARY
-                3e 4e HYPOT F.  \ 5.
+                3e 4e HYPOTENUSE F.  \ 5.
 
             The words go in the current word list, as other definitions do, so a package can keep them PRIVATE and make PUBLIC only words that check their arguments first.
             Handle types that C-HANDLE makes belong to the set they're made in.
@@ -370,13 +370,13 @@ public static partial class Words {
             Here qsort sorts three ints in native memory with a word that compares two of them:
 
                 C-LIBRARY sorting
-                C-FUNCTION SORT qsort a n n func -- void
+                C-FUNCTION QSORT qsort a n n func -- void
                 END-C-LIBRARY
                 C-CALLBACK COMPARISON a a -- int
                 : BY-SIZE ( a1 a2 -- n )  SWAP NATIVE-L@ L>S SWAP NATIVE-L@ L>S - ;
                 12 NATIVE-ALLOCATE THROW CONSTANT NUMBERS
                 3 NUMBERS NATIVE-L!  1 NUMBERS 4 + NATIVE-L!  2 NUMBERS 8 + NATIVE-L!
-                NUMBERS 3 4 ' BY-SIZE COMPARISON SORT
+                NUMBERS 3 4 ' BY-SIZE COMPARISON QSORT
                 NUMBERS NATIVE-L@ . NUMBERS 4 + NATIVE-L@ . NUMBERS 8 + NATIVE-L@ .  \ 1 2 3
 
             The pointers come from a pool compiled into Ian's Forth, with 16 for each kind of result, or 4 for some on Windows.
@@ -979,9 +979,9 @@ public static partial class Words {
 
             Copies u cells from addr in Forth's memory to u bytes at the native address a, one byte per cell, as MOVE copies:
 
-                4 NATIVE-ALLOCATE THROW CONSTANT BUFFER
-                S" hi" BUFFER SWAP >NATIVE
-                BUFFER NATIVE>STRING TYPE  \ hi
+                4 NATIVE-ALLOCATE THROW CONSTANT SCRATCH
+                S" hi" SCRATCH SWAP >NATIVE
+                SCRATCH NATIVE>STRING TYPE  \ hi
 
             Use it for bytes, such as the ones BIN reads, and give text that isn't ASCII to a C function as an s argument, which converts it to UTF-8.
             It throws exception -12 for a cell above 255, and exception -9 for an address below 65,536, but any other bad address crashes.
@@ -1028,9 +1028,9 @@ public static partial class Words {
 
             Copies u bytes at the native address a to u cells at addr in Forth's memory, one byte per cell, as MOVE copies:
 
-                4 NATIVE-ALLOCATE THROW CONSTANT BUFFER
-                200 BUFFER NATIVE-C!
-                BUFFER PAD 1 NATIVE>
+                4 NATIVE-ALLOCATE THROW CONSTANT SCRATCH
+                200 SCRATCH NATIVE-C!
+                SCRATCH PAD 1 NATIVE>
                 PAD @ .  \ 200
 
             It throws exception -9 for an address below 65,536, but any other bad address crashes.
@@ -1069,9 +1069,9 @@ public static partial class Words {
 
             Leaves a temporary copy of the zero-terminated UTF-8 string at the native address a, such as one in a struct that C filled:
 
-                8 NATIVE-ALLOCATE THROW CONSTANT BUFFER
-                S" ok" BUFFER SWAP >NATIVE
-                BUFFER NATIVE>STRING TYPE  \ ok
+                8 NATIVE-ALLOCATE THROW CONSTANT SCRATCH
+                S" ok" SCRATCH SWAP >NATIVE
+                SCRATCH NATIVE>STRING TYPE  \ ok
 
             The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -9 for an address below 65,536, but any other bad address crashes.

@@ -68,7 +68,7 @@ IGNORES
 TESTING THE INPUT SOURCE AFTER AN ERROR
 
 S" 1 0 /" EVALUATE                  \ Error: EVALUATE: /: Division by zero.
-INCLUDE ../broken.fth               \ Error: ../broken.fth:2: /: Division by zero.
+INCLUDE included/broken.fth         \ Error: included/broken.fth:2:5: error: /: Division by zero. [-10]
 T{ SOURCE-ID BLK @ -> 0 0 }T
 
 CR .( End of recovery tests) CR

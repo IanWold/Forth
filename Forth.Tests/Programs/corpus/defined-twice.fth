@@ -1,3 +1,5 @@
+\ Error: defined-twice.fth:48:1: warning: . replaces a built-in word. [redefined]
+\ Error: defined-twice.fth:49:1: warning: EMIT replaces a built-in word. [redefined]
 TESTING a definition that uses the one it replaces
 
 : AVERAGE ( n1 n2 -- n3 )  + 2/ ;

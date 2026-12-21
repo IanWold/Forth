@@ -1031,10 +1031,10 @@ public static partial class Words {
 
             Adds a copy of the string to the end of the one kept in the variable at $addr.
 
-                VARIABLE LIST
-                S" one" LIST $!
-                S" , two" LIST $+!
-                LIST $@ TYPE  \ one, two
+                VARIABLE GUESTS
+                S" one" GUESTS $!
+                S" , two" GUESTS $+!
+                GUESTS $@ TYPE  \ one, two
 
             If the variable holds 0, as a new VARIABLE does, it works like $!.
             It makes the memory bigger in large steps, so adding to a string many times is still quick.

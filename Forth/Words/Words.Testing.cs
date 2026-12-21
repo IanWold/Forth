@@ -17,18 +17,26 @@ public static partial class Words {
                 \ Actual: 3
 
             A test that passes prints nothing.
-            One that fails prints the test and what the code actually left, starting with the file and line number when it's in a file, and adds 1 to #ERRORS.
+            One that fails prints the test and what the code actually left, and adds 1 to #ERRORS.
+            In a file, that starts with the file, the line and the column where the test starts, then error:, so that an editor or CI can show it in the right place.
+            A T{ in a file that never gets to its }T is an error, at the line where the T{ is.
             The stack can have items on it before T{, and the test only looks at the ones above them.
             ians-forth --test runs files of tests and counts how many passed.
 
             T{ isn't part of the Forth 2012 standard, but the standard's own tests use it, and other Forths get it by loading ttester.fs.
             A file that loads tester.fth or ttester.fs gets that file's T{ instead, which works the same way but isn't counted by --test.
+            Loading one warns that each of its words replaces a built-in word, unless 0 WARNINGS ! comes before it.
 
             See also: ->, }T, TESTING, #ERRORS, PRINTS?, FOR-ALL
             """
         ] =
             new(state => {
-                state.Testing.Trial = new Trial(state.Stack.Count, state.Floats.Count, state.Source, state.Source.Text, state.TokenStart);
+                if (state.Testing.Trial is { Source: FileSource source } open && ReferenceEquals(source, state.Source)) {
+                    state.Testing.Trial = null;
+                    return Errors.Mismatch("Unclosed T{.") with { Opened = (open.Number, open.Start + 1) };
+                }
+
+                state.Testing.Trial = new Trial(state.Stack.Count, state.Floats.Count, state.Source, state.Source.Text, state.TokenStart, state.Source.Line);
                 return Result.Ok;
             }),
 
@@ -115,9 +123,12 @@ public static partial class Words {
 
                 var source = state.Source;
                 var end = state.Tokens.End;
-                var test = ReferenceEquals(source, trial.Source) && ReferenceEquals(source.Text, trial.Line) && end > trial.Start && end <= source.Text.Length ? source.Text[trial.Start..end] : source.Text;
+                var single = ReferenceEquals(source, trial.Source) && ReferenceEquals(source.Text, trial.Line) && end > trial.Start && end <= source.Text.Length;
+                var test = single ? source.Text[trial.Start..end] : source.Text;
+                var start = single ? trial.Start : source.Text.Length - source.Text.TrimStart().Length;
+                var where = ReferenceEquals(source, state.Reading()?.File) ? state.Location(column: start + 1) : state.Location();
 
-                Fail(state, problem, test, state.Location(), $"Actual: {Items(state, results, trial.FloatResults)}");
+                Fail(state, problem, test, where, $"Actual: {Items(state, results, trial.FloatResults)}");
 
                 return Result.Ok;
             }),
@@ -523,15 +534,18 @@ public static partial class Words {
 
     private static Word Assertion(int level, string name) => Compiling(state => {
         if (level <= state.Memory[State.AssertLevel]) {
-            state.Compiler.Control.Add(new AssertSys(name, state.Location() is { } where ? $"Assertion failed at {where}." : "Assertion failed."));
+            state.Compiler.Control.Add(new AssertSys(name, state.Location(column: -1) is { } where ? $"Assertion failed at {where}." : "Assertion failed."));
             return Result.Ok;
         }
+
+        var line = state.Source.Line;
+        var column = state.TokenStart + 1;
 
         state.Tokens.ReadUntil(')', out var closed);
 
         while (!closed && state.Source is FileSource) {
             if (!state.Refill()) {
-                return new Error(Errors.EndOfFile, $"Unclosed {name}.");
+                return new Error(Errors.EndOfFile, $"Unclosed {name}.") { Opened = (line, column) };
             }
 
             state.Tokens.ReadUntil(')', out closed);
@@ -597,7 +611,7 @@ public static partial class Words {
         state.Memory[State.TestErrors]++;
         
         state.Output.EndLine();
-        state.Output.WriteLine(where is null ? $"{problem}: {test.Trim()}" : $"{where}: {problem}: {test.Trim()}");
+        state.Output.WriteLine(where is null ? $"{problem}: {test.Trim()}" : state.Reading() is null ? $"{where}: {problem}: {test.Trim()}" : $"{where}: error: {problem}: {test.Trim()}");
 
         foreach (var detail in details) {
             state.Output.WriteLine($"  {detail}");

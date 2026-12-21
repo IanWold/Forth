@@ -186,6 +186,15 @@ HELP SQUARE
 
 Defining a word again replaces it in everything you type afterwards, but words you defined before that keep using the old one.
 
+Ian's Forth has words of its own with common names, and it warns you when a definition replaces one of them, since that's usually a clash of names rather than what you meant:
+
+```forth
+: TABLE ( -- )  ." Name  Score" CR ;
+\ Warning: TABLE replaces a built-in word.
+```
+
+Pick another name, such as `HEADINGS`, unless you meant to replace it.
+
 Ian's Forth also compares each stack comment with what the definition's code does, and warns you when they don't agree, which usually means something is missing:
 
 ```forth
@@ -293,13 +302,13 @@ Once you have words worth keeping, put them in a file. Save this as `table.fth`:
   6 1 DO  DUP I * 4 .R  LOOP
   DROP CR ;
 
-: TABLE ( -- )
+: TIMES-TABLE ( -- )
   6 1 DO  I ROW  LOOP ;
 
-TABLE
+TIMES-TABLE
 ```
 
-`ROW` prints the first five multiples of a number, each one right-aligned in four columns by `.R`, and `CR` starts a new line. `TABLE` runs `ROW` for each number from 1 to 5. Only the last line does anything you can see, because everything above it is definitions.
+`ROW` prints the first five multiples of a number, each one right-aligned in four columns by `.R`, and `CR` starts a new line. `TIMES-TABLE` runs `ROW` for each number from 1 to 5. Only the last line does anything you can see, because everything above it is definitions.
 
 Give the file to `ians-forth` to run it:
 
@@ -314,12 +323,14 @@ $ ians-forth table.fth
 
 Ian's Forth runs a file as if you'd typed it at the prompt, and stops at the end. One difference is that a comment in parentheses can run over several lines in a file, while at the prompt it ends with the line.
 
-When there's an error, Ian's Forth says which file and line it was on, and stops with an exit code of 1:
+When there's an error, Ian's Forth says which file, line and column it was on, and stops with an exit code of 1. If `DUP` were misspelled as `DPU`:
 
 ```
 $ ians-forth table.fth
-table.fth:4: DPU: Unable to recognize word.
+table.fth:4:11: error: DPU: Unable to recognize word. [-13]
 ```
+
+The number in brackets is the error's code, and [Finding mistakes](#finding-mistakes) has more on reading errors.
 
 Give more than one file to run them in order, so that each can use the words the ones before it defined:
 
@@ -397,6 +408,27 @@ When it's a word that Ian's Forth doesn't know, it also suggests words with a si
     Did you mean SQUARE?
 <0>
 ```
+
+In a file, an error starts with the file, line and column that Ian's Forth was reading. When it happened inside words that you defined, a line under it for each of them says where it was in that word, starting with the innermost. Save this as `average.fth`:
+
+```forth average.fth
+: AVERAGE ( sum count -- n )  / ;
+: REPORT ( sum count -- )  AVERAGE ." Average: " . CR ;
+120 4 REPORT
+75 0 REPORT
+```
+
+```console
+$ ians-forth average.fth
+Average: 30
+average.fth:4:6: error: /: Division by zero. [-10]
+  at AVERAGE (average.fth:1:31)
+  at REPORT (average.fth:2:28)
+```
+
+Ian's Forth was reading the second `REPORT`, which ran `AVERAGE` on line 2, which ran `/` on line 1, and that's what failed. Editors such as VS Code and CI systems such as GitHub Actions understand this form, so they can take you to each place.
+
+At the prompt, the words that an error passed through come before it instead, as in `REPORT: AVERAGE: /: Division by zero.`, followed by the same `at` lines for the words that came from files.
 
 When a word doesn't do what you expect, there are two ways to watch it work.
 
