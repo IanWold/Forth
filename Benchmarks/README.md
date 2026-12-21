@@ -19,6 +19,8 @@ Before the table, it lists the machine, the operating system, the .NET SDK, the 
 
 Names after `--` choose benchmarks by the start of their names, so `dotnet run Benchmark.cs -- fib load` runs fib and every size of load, and `startup` runs the three start-up benchmarks.
 `--against COMMIT` builds that commit too, and prints the two side by side with a layout control, as the method below explains.
+The commit's builds run the benchmark files as they were at that commit, SETUP included, in a folder of their own, so a benchmark that changed to keep up with a renamed word still compares.
+A benchmark that the commit doesn't have shows as new, and one removed since then is left out.
 `--runs N` changes how many times each benchmark is timed, which is 10 unless you say otherwise.
 `--size N` runs the chosen benchmarks at that size instead of their own, as in `dotnet run Benchmark.cs -- many-tasks --size 50000`.
 `--quick` runs each benchmark at its smallest size only, which shows that they all work without waiting for the large ones.

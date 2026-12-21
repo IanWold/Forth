@@ -34,7 +34,9 @@ Ian's Forth never changes standard Forth to make an extension easier, and it doe
 Every standard program runs unchanged, and the standard's test suite passes on every commit.
 An extension never changes what a standard word does.
 
-A new word takes its name from the next standard if it has one, then from Gforth, then from SwiftForth, and gets a new name only after that.
+A new word takes its name from the next standard if it has one, and keeps it as it is.
+Otherwise it starts from Gforth's name, then SwiftForth's, and may adjust it to the naming rules below, as FILENAME-MATCH? adds the `?` of a word that leaves a flag, as long as someone who knows the original would recognize it, and its help gives the original name.
+It gets a new name only after that.
 A borrowed word keeps its stack effect, even where that breaks a rule further down this page.
 That's why START-TASK takes its xt below the task, OUTFILE-EXECUTE takes its xt below the file id, and READ-SOCKET takes the socket first, as Gforth has them.
 
