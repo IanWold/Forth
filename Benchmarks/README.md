@@ -47,6 +47,9 @@ Gforth and pForth run the ones they have a way of doing.
 load times loading a file of definitions such as `: W7 ( n -- n ) DUP 7 + SWAP DROP 1+ ;`, which its `SETUP` writes, with a check at the end that the last one works.
 It loads 25,000, 50,000, 100,000 and 200,000 lines, because load time jumps where a garbage collection lands, and one size could sit on either side of a jump.
 
+The memory benchmarks time memory from `ALLOCATE`, in standard Forth, so Gforth and pForth run them too.
+allocate reserves blocks of 4, 16 and 64 cells, stores and reads a number in each, and frees them, as many times as its size says, and allocated-cells stores and adds up 1,000 cells of one block, which shows what reaching allocated memory costs next to the dictionary in the classic programs.
+
 The next ones time the words that the guides lean on.
 read-line and each-line count the lines of a file of a million lines with `READ-LINE` and `EACH-LINE`, and regex adds up a number that `MATCH?` and `GROUP` find on each of them.
 json reads a file of 500,000 readings with `S>JSON`, about 14 MB, which is near the most that one string can hold.

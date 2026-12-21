@@ -116,6 +116,24 @@ At the prompt, `COVERAGE` does the same while a word runs, such as one that load
 \ calc.fth:3: AVERAGE
 ```
 
+## What the tests leave behind
+
+A word that forgets to free what it allocates still passes its tests, so `--test` also lists the memory that each file left allocated and the files it left open, with the word that made each:
+
+```forth scratch-test.fth
+: SCRATCH ( -- addr )  100 ALLOCATE THROW ;
+T{ SCRATCH 0<> -> TRUE }T
+```
+
+```console
+$ ians-forth --test scratch-test.fth
+1 test passed.
+scratch-test.fth left 1 block of memory allocated:
+scratch-test.fth:2: SCRATCH
+```
+
+What FREE-LATER and CLOSE-LATER registered outside any SCOPE-EXECUTE is released at the end of each file, before the list is made, so it isn't listed.
+
 ## Properties
 
 A test with `T{` tries one input that you chose. `FOR-ALL` tries a property with many random inputs, which finds the ones you wouldn't have thought of. It takes how many times to try, a word that makes an input, and a word that takes the input and leaves true if the property holds. This checks that the average of a number and itself is the number:

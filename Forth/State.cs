@@ -631,8 +631,12 @@ public class State {
 
     public long OpenFile(Fid file) {
         files[nextFile] = file;
+        Memory.Leaks?.Opened(nextFile);
         return nextFile++;
     }
+
+    public bool IsOpen(long id) =>
+        files.ContainsKey(id);
 
     public bool TryGetFile(long id, [MaybeNullWhen(false)] out Fid file) =>
         files.TryGetValue(id, out file) || TryGetValue(id, out file);
@@ -813,6 +817,8 @@ public class State {
         Loops.Count = 0;
         Depth = 0;
         LocalBase = LocalTop = 0;
+        Job.RequestHeaders = [];
+        Job.LogFields = [];
 
         if (interrupted || Claim() is Ok) {
             Compiler.Control.Clear();

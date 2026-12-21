@@ -1,0 +1,10 @@
+\ Sizes: 10 10000
+\ Forths: ians-forth gforth-fast pforth
+
+1000 CONSTANT #CELLS
+#CELLS CELLS ALLOCATE THROW CONSTANT NUMBERS
+
+: FILL-NUMBERS ( -- )  #CELLS 0 DO  I  NUMBERS I CELLS + !  LOOP ;
+: TOTAL ( -- n )  0  #CELLS 0 DO  NUMBERS I CELLS + @ +  LOOP ;
+: BENCHMARK ( n -- )
+  0 ?DO  FILL-NUMBERS  TOTAL 499500 <> ABORT" Wrong total"  LOOP ;

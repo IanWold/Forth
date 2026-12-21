@@ -1702,6 +1702,11 @@ public static partial class Words {
                 var loops = state.Loops.Count;
                 var frame = state.LocalBase;
                 var top = state.LocalTop;
+                var job = state.Job;
+                var headers = job.RequestHeaders;
+                var headerCount = headers.Count;
+                var fields = job.LogFields;
+                var fieldCount = fields.Count;
                 var result = word.Call(state);
 
                 if (result is Ok) {
@@ -1712,6 +1717,9 @@ public static partial class Words {
                 if (result is not Error error) {
                     return result;
                 }
+
+                Discard(job.RequestHeaders, headers, headerCount);
+                Discard(job.LogFields, fields, fieldCount);
 
                 state.Stack.Resize(depth);
                 state.Floats.Resize(floats);
@@ -1815,6 +1823,15 @@ public static partial class Words {
         ] =
             new(_ => new Error(Errors.Quit, "")),
     };
+
+    private static void Discard<T>(List<T> pending, List<T> before, int count) {
+        if (!ReferenceEquals(pending, before)) {
+            pending.Clear();
+        }
+        else if (pending.Count > count) {
+            pending.RemoveRange(count, pending.Count - count);
+        }
+    }
 
     private static Result Begin(State state, string name) {
         var word = new Word(_ => new Error(Errors.Unsupported, "Definition is not finished.")) { Name = name };

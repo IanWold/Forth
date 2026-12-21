@@ -31,13 +31,34 @@ public static partial class Words {
                 var text = ReadText(state, address, length).ToString();
                 var memory = state.Memory;
 
-                memory.TryAllocate(length, out var scanner);
+                if (!memory.TryAllocate(length, out var scanner)) {
+                    return Errors.Thrown(-59);
+                }
+
                 memory.Span(address, length).CopyTo(memory.Span(scanner, length));
                 memory.Attach(scanner, new Scanner(text, length));
+                memory.Hand(scanner);
                 state.Stack.Push(scanner);
 
                 return Result.Ok;
             }),
+        ["SCANNER-EXECUTE", """
+            ( i*x addr u xt -- j*x )
+
+            Makes a scanner over a copy of the string, as SCANNER does, runs the word with the execution token xt with the scanner on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
+            The word takes ( i*x scanner -- j*x ).
+
+                : DIGITS ( scanner -- u )  S" \d+" 2 PICK SCAN? DROP  SCAN-POS ;
+                S" 123abc" ' DIGITS SCANNER-EXECUTE .  \ 3
+
+            The strings that SCAN-REST and GROUP leave are part of the scanner, so they last only until xt ends.
+
+            SCANNER-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SCANNER, SCAN?, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("SCANNER", Releasing("SCANNER-EXECUTE", "FREE"), ior: false),
 
         ["SCAN?", """
             ( addr u scanner -- flag )

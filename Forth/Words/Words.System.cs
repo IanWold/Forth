@@ -362,11 +362,11 @@ public static partial class Words {
 
             It leaves 0 if they haven't run anything yet.
             Each task has its own $?, so a command that one task runs doesn't change it for another.
-            CLOSE-PIPE leaves the exit status of a pipe's command itself, so it doesn't change $?.
+            CLOSE-PIPE leaves the exit status of a pipe's command itself, so it doesn't change $?, but OPEN-PIPE-EXECUTE and OPEN-PROGRAM-EXECUTE set $? to it when they close the pipe.
 
             $? isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: SYSTEM, SH-GET, RUN, CLOSE-PIPE
+            See also: SYSTEM, SH-GET, RUN, CLOSE-PIPE, OPEN-PIPE-EXECUTE
             """
         ] =
             new(state => {
@@ -428,6 +428,24 @@ public static partial class Words {
 
                 return Pipe(state, Shell(command), command, method, failure: -69);
             }),
+        ["OPEN-PIPE-EXECUTE", """
+            ( i*x addr u fam xt -- j*x )
+
+            Runs the command in the string with a pipe, as OPEN-PIPE does, runs the word with the execution token xt with the pipe's file id on top of the stack, and closes the pipe with CLOSE-PIPE when xt ends, whether it returns or throws.
+            The word takes ( i*x fileid -- j*x ).
+
+                : FIRST-LINE ( fileid -- )  PAD 80 ROT READ-LINE THROW DROP  PAD SWAP TYPE SPACE ;
+                S" echo Hello" R/O ' FIRST-LINE OPEN-PIPE-EXECUTE  $? .  \ Hello 0
+
+            Closing the pipe waits for the command to finish, and then $? leaves its exit status.
+            It throws OPEN-PIPE's ior if it can't run the command, and CLOSE-PIPE's if it can't close the pipe, as SCOPE-EXECUTE throws any release's.
+
+            OPEN-PIPE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-PIPE, CLOSE-PIPE, $?, OPEN-PROGRAM-EXECUTE, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("OPEN-PIPE", Releasing("OPEN-PIPE-EXECUTE", "CLOSE-PIPE", status: true)),
 
         ["CLOSE-PIPE", """
             ( fileid -- n ior )
@@ -606,6 +624,24 @@ public static partial class Words {
 
                 return Pipe(state, start, name, method, failure: Errors.StartFailed);
             }),
+        ["OPEN-PROGRAM-EXECUTE", """
+            ( i*x addr1 u1 ... addrn un n fam xt -- j*x )
+
+            Starts a program, as OPEN-PROGRAM does, runs the word with the execution token xt with the program's file id on top of the stack, and closes it with CLOSE-PIPE when xt ends, whether it returns or throws.
+            The word takes ( i*x fileid -- j*x ).
+
+                : FIRST ( fileid -- )  S" pear" 2 PICK WRITE-LINE THROW  S" apple" 2 PICK WRITE-LINE THROW  DUP CLOSE-INPUT THROW  PAD 80 ROT READ-LINE THROW DROP  PAD SWAP TYPE SPACE ;
+                S" sort" 1 R/W ' FIRST OPEN-PROGRAM-EXECUTE  $? .  \ apple 0
+
+            Closing it waits for the program to finish, and then $? leaves its exit status.
+            It throws OPEN-PROGRAM's ior if it can't start the program, and CLOSE-PIPE's if it can't close it, as SCOPE-EXECUTE throws any release's.
+
+            OPEN-PROGRAM-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-PROGRAM, CLOSE-PIPE, $?, OPEN-PIPE-EXECUTE, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("OPEN-PROGRAM", Releasing("OPEN-PROGRAM-EXECUTE", "CLOSE-PIPE", status: true)),
 
         ["CLOSE-INPUT", """
             ( fileid -- ior )
@@ -1006,7 +1042,14 @@ public static partial class Words {
                 return tooLong;
             }
 
-            return errors ? Slurp(state, new StreamFid(problems, binary: false)) : Result.Ok;
+            if (errors && Slurp(state, new StreamFid(problems, binary: false)) is Error failed) {
+                state.Stack.Pop();
+                state.Memory.TryFree(state.Stack.Pop());
+
+                return failed;
+            }
+
+            return Result.Ok;
         }
     }
 

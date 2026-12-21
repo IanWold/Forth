@@ -390,6 +390,69 @@ public partial class ScriptTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task TestOptionReportsLeaks() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(TestOptionReportsLeaks));
+
+        foreach (var (name, text) in ((string, string)[])[
+            (
+                "notes.fth",
+                """
+                : SCRATCH ( -- addr )  100 ALLOCATE THROW ;
+                VARIABLE KEPT
+                """
+            ),
+            (
+                "leak-test.fth",
+                """
+                REQUIRE notes.fth
+                T{ SCRATCH KEPT ! -> }T
+                T{ SCRATCH FREE -> 0 }T
+                S" notes.fth" R/O OPEN-FILE THROW CONSTANT NOTES
+                TABLE CONSTANT NAMES
+                10 ALLOCATE THROW FREE-LATER
+                S" notes.fth" R/O OPEN-FILE THROW CLOSE-LATER
+                TASK HELPER  HELPER CONSTRUCT
+                : ASSIST ( -- )  SCRATCH DROP ;
+                ' ASSIST HELPER START-TASK PAUSE
+                """
+            ),
+            (
+                "rounds-test.fth",
+                """
+                : ONE-ROUND ( -- )  100 ALLOCATE THROW FREE-LATER  TABLE FREE-LATER  S" x" SCANNER FREE-LATER  S" text" S>FILE CLOSE-LATER  S" abc" GZIP DROP FREE-LATER ;
+                : ROUNDS ( n -- )  0 ?DO ['] ONE-ROUND SCOPE-EXECUTE LOOP ;
+                T{ 1000 ROUNDS -> }T
+                T{ 1000 ALLOCATE THROW FREE -> 0 }T
+                """
+            ),
+        ]) {
+            await File.WriteAllTextAsync(Path.Combine(workspace, name), text, cancellation);
+        }
+
+        Assert.Equal(("2 tests passed.\n", "", 0), await Test("--test", "rounds-test.fth"));
+        Assert.Equal(
+            ("2 tests passed.\nleak-test.fth left 3 blocks of memory allocated and 1 file open:\nleak-test.fth:2: SCRATCH\nleak-test.fth:4: OPEN-FILE\nleak-test.fth:5: TABLE\nleak-test.fth:10: PAUSE in task HELPER\n", "", 0),
+            await Test("--test", "leak-test.fth")
+        );
+
+        async Task<(string Output, string Errors, int Status)> Test(params string[] arguments) {
+            using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), arguments) {
+                WorkingDirectory = workspace,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            })!;
+
+            var output = forth.StandardOutput.ReadToEndAsync(cancellation);
+            var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+            await forth.WaitForExitAsync(cancellation);
+
+            return (await output, await errors, forth.ExitCode);
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task BuiltProgramRuns() {
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(nameof(BuiltProgramRuns));

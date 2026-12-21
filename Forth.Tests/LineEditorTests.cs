@@ -157,7 +157,7 @@ public class LineEditorTests {
     [Fact]
     public void CompletesWordsOnlyFromTheSearchOrder() {
         Assert.Equal("S>JS", Read(new Screen().Type("S>JS\t\r")));
-        Assert.Equal("S>JSON ", Read(new Screen().Type("S>JS\t\r"), "ALSO JSON"));
+        Assert.Equal("S>JSON", Read(new Screen().Type("S>JS\t\r"), "ALSO JSON"));
     }
 
     [Fact]

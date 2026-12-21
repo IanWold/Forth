@@ -6,15 +6,22 @@ namespace Forth;
 
 public class Memory(int reserved) {
     public const int Limit = 1 << 24;
-    private const int SegmentShift = 32;
+    private const int SegmentShift = 26;
     private const long OffsetMask = (1L << SegmentShift) - 1;
+    private const int SlotBits = 24;
+    private const long SlotMask = (1L << SlotBits) - 1;
+    private const int GenerationShift = SegmentShift + SlotBits;
+    private const int GenerationMask = (1 << (63 - GenerationShift)) - 1;
 
     private long[] cells = new long[Math.Max(4096, reserved)];
     private readonly List<long[]?> segments = [null];
+    private readonly List<int> generations = [0];
+    private readonly List<bool> handed = [false];
     private readonly Stack<int> released = new();
     private readonly Dictionary<long, object> handles = [];
 
     public int Reserved { get; } = reserved;
+    public Leaks? Leaks { get; set; }
     public long[] Cells => cells;
     public int Here { get; private set; } = reserved;
 
@@ -53,7 +60,7 @@ public class Memory(int reserved) {
     public Span<long> Span(long address, int length) =>
         (ulong)address < (ulong)cells.Length
             ? cells.AsSpan((int)address, length)
-            : segments[(int)(address >> SegmentShift)].AsSpan((int)(address & OffsetMask), length);
+            : segments[Slot(address)].AsSpan((int)(address & OffsetMask), length);
 
     public void Add(long value) {
         Grow(1);
@@ -88,20 +95,59 @@ public class Memory(int reserved) {
             return false;
         }
 
-        var id = released.Count > 0 ? released.Pop() : segments.Count;
-        if (id == segments.Count) {
+        int slot;
+
+        if (released.Count > 0) {
+            slot = released.Pop();
+        }
+        else if (segments.Count <= SlotMask) {
+            slot = segments.Count;
             segments.Add(null);
+            generations.Add(0);
+            handed.Add(false);
+        }
+        else {
+            return false;
         }
 
-        segments[id] = new long[size];
-        address = (long)id << SegmentShift;
+        segments[slot] = new long[size];
+        address = (long)generations[slot] << GenerationShift | (long)slot << SegmentShift;
         return true;
     }
 
+    public bool TryHand(long size, out long address) {
+        if (!TryAllocate(size, out address)) {
+            return false;
+        }
+
+        Hand(address);
+        return true;
+    }
+
+    public void Hand(long address) {
+        handed[Slot(address)] = true;
+        Leaks?.Made(address);
+    }
+
+    public bool IsHanded(long address) =>
+        (address & OffsetMask) == 0 && TryGetSegment(address, out _) && handed[Slot(address)];
+
     public long Attach(object handle) {
-        TryAllocate(0, out var address);
+        if (!TryAllocate(0, out var address)) {
+            return 0;
+        }
 
         handles[address] = handle;
+
+        return address;
+    }
+
+    public long Hand(object handle) {
+        var address = Attach(handle);
+
+        if (address != 0) {
+            Hand(address);
+        }
 
         return address;
     }
@@ -120,14 +166,26 @@ public class Memory(int reserved) {
             return false;
         }
 
-        var id = (int)(address >> SegmentShift);
-        segments[id] = null;
+        var slot = Slot(address);
+        segments[slot] = null;
+        generations[slot] = (generations[slot] + 1) & GenerationMask;
 
-        released.Push(id);
+        if (handed[slot]) {
+            handed[slot] = false;
+            Leaks?.Freed(address);
+        }
+
+        released.Push(slot);
         handles.Remove(address);
 
         return true;
     }
+
+    public bool TryFreeHanded(long address) =>
+        IsHanded(address) && TryFree(address);
+
+    public bool TryResizeHanded(long address, long size) =>
+        IsHanded(address) && !handles.ContainsKey(address) && TryResize(address, size);
 
     public bool TryResize(long address, long size) {
         if (size is < 0 or > Limit || (address & OffsetMask) != 0 || !TryGetSegment(address, out var segment)) {
@@ -136,7 +194,7 @@ public class Memory(int reserved) {
 
         Array.Resize(ref segment, (int)size);
         
-        segments[(int)(address >> SegmentShift)] = segment;
+        segments[Slot(address)] = segment;
 
         return true;
     }
@@ -173,11 +231,15 @@ public class Memory(int reserved) {
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private ref long Segment(long address) =>
-        ref segments[(int)(address >> SegmentShift)]![address & OffsetMask];
+        ref segments[Slot(address)]![address & OffsetMask];
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int Slot(long address) =>
+        (int)((address >> SegmentShift) & SlotMask);
 
     private bool TryGetSegment(long address, out long[] segment) {
-        var id = address >> SegmentShift;
-        segment = id > 0 && id < segments.Count ? segments[(int)id]! : null!;
+        var slot = Slot(address);
+        segment = slot > 0 && slot < segments.Count && generations[slot] == address >> GenerationShift ? segments[slot]! : null!;
         return segment is not null;
     }
 

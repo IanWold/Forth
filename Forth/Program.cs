@@ -10,7 +10,7 @@ var input = new Input(Console.In, output.Flush);
 if (Bundle.Read(Environment.ProcessPath) is { } bundle) {
     var name = OperatingSystem.IsWindows() ? Path.GetFileNameWithoutExtension(Environment.ProcessPath) : Path.GetFileName(Environment.ProcessPath);
     var program = new Interpreter(output, input, [name!, .. args], report: message => ReportError(output, message), bundle: bundle);
-    var exit = Exit(program.Include(bundle.Main), output);
+    var exit = Exit(program.End(program.Include(bundle.Main)), output);
 
     program.FlushFiles();
     return exit;
@@ -88,7 +88,7 @@ switch (args) {
 
 var terminal = args.Length == 0 ? ConsoleTerminal.TryCreate() : null;
 var interpreter = new Interpreter(output, input, ["ians-forth", .. args], terminal, message => ReportError(output, message, margin: output.Margin));
-var status = args.Length > 0 ? Exit(RunArguments(interpreter), output) : RunRepl(interpreter, output, terminal);
+var status = args.Length > 0 ? Exit(interpreter.End(RunArguments(interpreter)), output) : RunRepl(interpreter, output, terminal);
 
 interpreter.FlushFiles();
 return status;
@@ -269,6 +269,7 @@ static int Test(string[] files, bool cover, Output output, Input input) {
     var passed = 0L;
     var failed = 0L;
     List<Covered> covered = [];
+    List<string> leaks = [];
     var places = new Dictionary<string, int>();
 
     foreach (var file in files) {
@@ -278,7 +279,9 @@ static int Test(string[] files, bool cover, Output output, Input input) {
             interpreter.Cover();
         }
 
-        var result = interpreter.Include(file);
+        interpreter.Track();
+
+        var result = interpreter.End(interpreter.Include(file));
 
         output.RestoreTerminal();
         interpreter.FlushFiles();
@@ -302,6 +305,8 @@ static int Test(string[] files, bool cover, Output output, Input input) {
                 break;
         }
 
+        leaks.AddRange(interpreter.Leaked(file));
+
         var seen = new Dictionary<string, int>();
 
         foreach (var definition in interpreter.Covered()) {
@@ -324,6 +329,10 @@ static int Test(string[] files, bool cover, Output output, Input input) {
         (_, 0) => $"{passed} tests passed.",
         _ => $"{passed} {(passed == 1 ? "test" : "tests")} passed, {failed} failed.",
     });
+
+    foreach (var line in leaks) {
+        output.WriteLine(line);
+    }
 
     if (cover) {
         foreach (var line in Coverage.Describe(covered)) {
@@ -378,7 +387,7 @@ static int Watch(string[] arguments, Output output, Input input) {
             running = interpreter;
         }
 
-        var result = RunArguments(interpreter);
+        var result = interpreter.End(RunArguments(interpreter));
 
         output.RestoreTerminal();
 
@@ -439,10 +448,10 @@ static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) 
                 );
                 break;
 
-            case Bye { Status: var status }:
+            case Bye:
                 output.EndLine();
                 interpreter.ReportWarnings();
-                return status;
+                return Leave(interpreter, result, output);
         }
 
         output.EndLine();
@@ -450,7 +459,21 @@ static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) 
     }
 
     output.EndLine();
-    return 0;
+    return Leave(interpreter, Result.Ok, output);
+}
+
+static int Leave(Interpreter interpreter, Result result, Output output) {
+    switch (interpreter.End(result)) {
+        case Error error:
+            ReportError(output, Describe(error));
+            return 1;
+
+        case Bye { Status: var status }:
+            return status;
+
+        default:
+            return 0;
+    }
 }
 
 static string Describe(Error error) =>

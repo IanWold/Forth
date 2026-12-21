@@ -11,7 +11,7 @@ public record Implementation : Word {
                 return Errors.Underflow(1);
             }
 
-            state.Stack.Push(state.Memory.Attach(new Instance(this, state.Stack.Pop())));
+            state.Stack.Push(state.Memory.Hand(new Instance(this, state.Stack.Pop())));
 
             return Result.Ok;
         };

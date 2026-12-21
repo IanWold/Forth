@@ -919,7 +919,10 @@ public static partial class Words {
             return new Error(-59, $"Requires a string of at most {Memory.Limit} characters.");
         }
 
-        state.Memory.TryAllocate(length, out var address);
+        if (!state.Memory.TryHand(length, out var address)) {
+            return Errors.Thrown(-59);
+        }
+
         state.Memory.Store(address, text);
         state.Stack.Push(address, length);
 

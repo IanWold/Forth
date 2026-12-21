@@ -185,11 +185,29 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                state.Memory.TryAllocate(8, out var vector);
+                if (!state.Memory.TryHand(8, out var vector)) {
+                    return Errors.Thrown(-59);
+                }
+
                 state.Stack.Push(vector);
 
                 return Result.Ok;
             }),
+        ["VECTOR-EXECUTE", """
+            ( i*x xt -- j*x )
+
+            Makes a new, empty vector, as VECTOR does, runs the word with the execution token xt with the vector on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
+            The word takes ( i*x vector -- j*x ).
+
+                : SIZES ( vector -- )  3 OVER PUSH  1 OVER PUSH  ['] . EACH ;
+                ' SIZES VECTOR-EXECUTE  \ 3 1
+
+            VECTOR-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: VECTOR, TABLE-EXECUTE, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("VECTOR", Releasing("VECTOR-EXECUTE", "FREE"), ior: false),
 
         ["PUSH", """
             ( x vector -- )
@@ -511,7 +529,9 @@ public static partial class Words {
                 }
 
                 var memory = state.Memory;
-                memory.TryAllocate(Math.Max(8, 1 + items.Length), out var mapped);
+                if (!memory.TryAllocate(Math.Max(8, 1 + items.Length), out var mapped)) {
+                    return Errors.Thrown(-59);
+                }
 
                 for (var index = 0; index < items.Length; index++) {
                     stateStack.Push(items[index]);
@@ -531,6 +551,7 @@ public static partial class Words {
                 }
 
                 memory[mapped] = items.Length;
+                memory.Hand(mapped);
                 stateStack.Push(mapped);
 
                 return Result.Ok;
@@ -572,7 +593,10 @@ public static partial class Words {
                 }
 
                 var memory = state.Memory;
-                memory.TryAllocate(Math.Max(8, 1 + items.Length), out var kept);
+                if (!memory.TryAllocate(Math.Max(8, 1 + items.Length), out var kept)) {
+                    return Errors.Thrown(-59);
+                }
+
                 var count = 0;
 
                 foreach (var item in items) {
@@ -597,6 +621,7 @@ public static partial class Words {
                 memory[kept] = count;
                 
                 memory.TryResize(kept, Math.Max(8, 1 + count));
+                memory.Hand(kept);
                 stateStack.Push(kept);
 
                 return Result.Ok;
@@ -824,10 +849,25 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                state.Stack.Push(state.Memory.Attach(new Table()));
+                state.Stack.Push(state.Memory.Hand(new Table()));
 
                 return Result.Ok;
             }),
+        ["TABLE-EXECUTE", """
+            ( i*x xt -- j*x )
+
+            Makes a new, empty table, as TABLE does, runs the word with the execution token xt with the table on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
+            The word takes ( i*x table -- j*x ).
+
+                : STOCK ( table -- )  12 S" apples" 3 PICK TABLE!  S" apples" ROT TABLE@ DROP . ;
+                ' STOCK TABLE-EXECUTE  \ 12
+
+            TABLE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TABLE, VECTOR-EXECUTE, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("TABLE", Releasing("TABLE-EXECUTE", "FREE"), ior: false),
 
         ["TABLE!", """
             ( x addr u table -- )

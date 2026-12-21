@@ -42,3 +42,4 @@ S" errortest.fth" INCLUDED
 S" limittest.fth" INCLUDED
 S" redirecttest.fth" INCLUDED
 S" packagetest.fth" INCLUDED
+S" memorytest.fth" INCLUDED
