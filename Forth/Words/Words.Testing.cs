@@ -31,12 +31,13 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                if (state.Testing.Trial is { Source: FileSource source } open && ReferenceEquals(source, state.Source)) {
-                    state.Testing.Trial = null;
+                if (state.Job.Trial is { Source: FileSource source } open && ReferenceEquals(source, state.Source)) {
+                    state.Job.Trial = null;
                     return Errors.Mismatch("Unclosed T{.") with { Opened = (open.Number, open.Start + 1) };
                 }
 
-                state.Testing.Trial = new Trial(state.Stack.Count, state.Floats.Count, state.Source, state.Source.Text, state.TokenStart, state.Source.Line);
+                state.Job.Trial = new Trial(state.Stack.Count, state.Floats.Count, state.Source, state.Source.Text, state.TokenStart, state.Source.Line);
+
                 return Result.Ok;
             }),
 
@@ -55,7 +56,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                if (state.Testing.Trial is not { } trial) {
+                if (state.Job.Trial is not { } trial) {
                     return Errors.Mismatch("-> without T{.");
                 }
 
@@ -91,11 +92,11 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                if (state.Testing.Trial is not { Results: { } results } trial) {
-                    return Errors.Mismatch(state.Testing.Trial is null ? "}T without T{." : "}T without ->.");
+                if (state.Job.Trial is not { Results: { } results } trial) {
+                    return Errors.Mismatch(state.Job.Trial is null ? "}T without T{." : "}T without ->.");
                 }
 
-                state.Testing.Trial = null;
+                state.Job.Trial = null;
                 state.Testing.TestsRun++;
 
                 var expected = Above(state.Stack, trial.Depth);

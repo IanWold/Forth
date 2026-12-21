@@ -513,7 +513,7 @@ public static partial class Words {
 
                 using (process) {
                     process.WaitForExit();
-                    state.CommandStatus = process.ExitCode;
+                    state.Job.CommandStatus = process.ExitCode;
                 }
 
                 return state.Interrupted ? Interrupt(state) : Result.Ok;

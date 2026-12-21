@@ -264,6 +264,12 @@ EXPORT void call_on_thread(void (*f)(void)) {
 }
 
 EXPORT void sleep_ms(int32_t ms) { Sleep((DWORD)ms); }
+
+EXPORT int32_t fail_after(int32_t ms, int32_t code) {
+    Sleep((DWORD)ms);
+    SetLastError((DWORD)code);
+    return -1;
+}
 #else
 static void *on_thread(void *data) {
     void (*f)(void) = (void (*)(void))data;
@@ -282,6 +288,12 @@ EXPORT void sleep_ms(int32_t ms) {
 
     while (nanosleep(&time, &time) == -1 && errno == EINTR) {
     }
+}
+
+EXPORT int32_t fail_after(int32_t ms, int32_t code) {
+    sleep_ms(ms);
+    errno = code;
+    return -1;
 }
 #endif
 

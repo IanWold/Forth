@@ -13,14 +13,11 @@ public class Scheduler(State state) {
     private readonly Dictionary<long, Job> jobs = [];
     private readonly Dictionary<long, string> names = [];
     private readonly List<Job> ring = [];
-    private Job? current;
     private bool deadlocked;
 
-    public Job Operator { get; } = new(State.UserArea, "OPERATOR") { Running = true };
-    public Job Current => current ?? Operator;
+    public Job Operator { get; } = new(State.UserArea, "OPERATOR") { Running = true, Pad = State.PadBuffer, Pictured = State.HoldBuffer };
     public bool Idle { get; set; }
     public bool HasTasks => ring.Count > 0;
-    public bool IsOperator => current is null || current == Operator;
     public bool CanRun => ring.Exists(job => Waiting(job) || Runnable(job));
     public Action<Job, Error>? Failed { get; set; }
 
@@ -45,9 +42,18 @@ public class Scheduler(State state) {
     }
 
     public void Forget(long here) {
-        foreach (var job in jobs.Values.Where(job => job.Address >= here && job != current).ToList()) {
+        foreach (var job in jobs.Values.Where(job => job.Address >= here && job != state.Job).ToList()) {
             jobs.Remove(job.Address);
             ring.Remove(job);
+            job.Running = false;
+
+            if (job.Pad is { } pad) {
+                state.Memory.TryFree(pad);
+            }
+
+            if (job.Pictured is { } pictured) {
+                state.Memory.TryFree(pictured);
+            }
         }
 
         foreach (var address in names.Keys.Where(address => address >= here).ToList()) {
@@ -78,12 +84,12 @@ public class Scheduler(State state) {
             return Result.Ok;
         }
 
-        Current.Wait = Wait.None;
+        state.Job.Wait = Wait.None;
         return Yield();
     }
 
     public Result Sleep(long milliseconds) {
-        var me = Current;
+        var me = state.Job;
 
         var perMillisecond = Stopwatch.Frequency / 1000;
 
@@ -97,7 +103,7 @@ public class Scheduler(State state) {
     }
 
     public Result Stop() {
-        var me = Current;
+        var me = state.Job;
 
         if (!me.Awakened) {
             me.Wait = Wait.Stop;
@@ -125,7 +131,7 @@ public class Scheduler(State state) {
 
     public Result Get(long mutex) {
         var result = Pause();
-        var me = Current;
+        var me = state.Job;
 
         if (result is Ok && state.Memory[mutex] is not 0 && state.Memory[mutex] != me.Address) {
             me.Mutex = mutex;
@@ -142,7 +148,7 @@ public class Scheduler(State state) {
     }
 
     public Result AwaitKey(Input input) {
-        if (ring.Count == 0 && Current.Deadline == long.MaxValue || !input.Interactive) {
+        if (ring.Count == 0 && state.Job.Deadline == long.MaxValue || !input.Interactive) {
             return Result.Ok;
         }
 
@@ -172,7 +178,7 @@ public class Scheduler(State state) {
             return Result.Ok;
         }
 
-        var me = Current;
+        var me = state.Job;
         me.Pending = task;
         me.Wait = Wait.Network;
 
@@ -185,7 +191,7 @@ public class Scheduler(State state) {
     }
 
     public Result Await(Func<bool> ready, long until) {
-        var me = Current;
+        var me = state.Job;
 
         me.Ready = ready;
         me.Until = until;
@@ -200,7 +206,7 @@ public class Scheduler(State state) {
     }
 
     public Result Check() {
-        var me = Current;
+        var me = state.Job;
 
         if (state.Pressed) {
             if (me == Operator || Idle) {
@@ -220,13 +226,13 @@ public class Scheduler(State state) {
     }
 
     public void Dismiss() =>
-        state.Dismiss(Expired(Current));
+        state.Dismiss(Expired(state.Job));
 
     public static bool Expired(Job job) =>
         job.Deadline != long.MaxValue && Stopwatch.GetTimestamp() >= job.Deadline;
 
     public TimeSpan? TimeLeft() {
-        var deadline = Current.Deadline;
+        var deadline = state.Job.Deadline;
 
         if (deadline == long.MaxValue) {
             return null;
@@ -238,7 +244,7 @@ public class Scheduler(State state) {
     }
 
     private Result Yield() {
-        var me = Current;
+        var me = state.Job;
         Job? next;
 
         while ((next = Next(ring.IndexOf(me))) is null) {
@@ -339,7 +345,6 @@ public class Scheduler(State state) {
     private void Switch(Job from, Job to) {
         state.Save(from);
         state.Load(to);
-        current = to;
         to.Turn.Release();
         from.Turn.Wait();
     }
@@ -384,7 +389,6 @@ public class Scheduler(State state) {
 
     private void Hand(Job next) {
         state.Load(next);
-        current = next;
         next.Turn.Release();
     }
 }

@@ -451,11 +451,15 @@ public static partial class Words {
                 PAD 5 TYPE  \ Hello
 
             None of the built-in words change what's there.
+            Each task has its own PAD, so another task can't change what's there either.
 
             See also: ALLOT, BUFFER:, ALLOCATE
             """
         ] =
-            Constant(State.Pad),
+            new(state => {
+                state.Stack.Push(state.Pad);
+                return Result.Ok;
+            }) { Effect = Effect.Push },
 
         // Memory allocation
         ["ALLOCATE", """

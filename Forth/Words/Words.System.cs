@@ -273,7 +273,7 @@ public static partial class Words {
                         }
                     }
 
-                    state.CommandStatus = stream.Finish();
+                    state.Job.CommandStatus = stream.Finish();
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
@@ -370,7 +370,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                state.Stack.Push(state.CommandStatus);
+                state.Stack.Push(state.Job.CommandStatus);
                 return Result.Ok;
             }),
 
@@ -891,7 +891,7 @@ public static partial class Words {
 
                 var perMillisecond = Stopwatch.Frequency / 1000;
                 var limit = (long)Math.Min((ulong)stateStack.Pop(), (ulong)(long.MaxValue / 4 / perMillisecond));
-                var job = state.Scheduler.Current;
+                var job = state.Job;
                 var previous = job.Deadline;
 
                 var deadline = Stopwatch.GetTimestamp() + limit * perMillisecond;
@@ -915,20 +915,20 @@ public static partial class Words {
     private static readonly SearchValues<char> WindowsSafe = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_@+=:,./-\\");
 
     private static Result Redirected(State state, Word word, Redirection to) {
-        var output = state.Output;
-        var previous = output.Redirect;
-        var escaper = output.Escaper;
+        var job = state.Job;
+        var previous = job.Redirect;
+        var escaper = job.Escaper;
         Result result;
 
-        output.Redirect = to;
-        output.Escaper = null;
+        job.Redirect = to;
+        job.Escaper = null;
 
         try {
             result = word.Call(state);
         }
         finally {
-            output.Redirect = previous;
-            output.Escaper = escaper;
+            job.Redirect = previous;
+            job.Escaper = escaper;
         }
 
         if (to.Failure is { Code: Errors.UserInterrupt }) {
@@ -998,7 +998,7 @@ public static partial class Words {
                 return error;
             }
 
-            state.CommandStatus = process.ExitCode;
+            state.Job.CommandStatus = process.ExitCode;
             printed.Position = 0;
             problems.Position = 0;
 

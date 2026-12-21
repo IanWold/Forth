@@ -4,7 +4,7 @@ namespace Forth;
 
 public class Redirection(State state, Fid? file = null) {
     private readonly StringBuilder? text = file is null ? new() : null;
-    private readonly Redirection? outer = state.Output.Redirect;
+    private readonly Redirection? outer = state.Job.Redirect;
     private bool midLine;
 
     public Error? Failure { get; private set; }
@@ -29,10 +29,10 @@ public class Redirection(State state, Fid? file = null) {
 
         Span<long> codes = stackalloc long[256];
         var count = 0;
-        var output = state.Output;
-        var redirect = output.Redirect;
+        var job = state.Job;
+        var redirect = job.Redirect;
 
-        output.Redirect = outer;
+        job.Redirect = outer;
 
         try {
             while (!chars.IsEmpty) {
@@ -59,7 +59,7 @@ public class Redirection(State state, Fid? file = null) {
             Failure = new Error(Errors.FileError, $"Unable to write to the file: {exception.Message}");
         }
         finally {
-            output.Redirect = redirect;
+            job.Redirect = redirect;
         }
     }
 

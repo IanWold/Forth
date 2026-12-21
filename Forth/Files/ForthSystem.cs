@@ -68,12 +68,13 @@ public class ForthSystem(State state, Instance instance) : FileSystem {
         var clean = Inside(path);
         var text = clean.Length == 0 ? "." : clean;
         var memory = state.Memory;
-        var mount = state.Mount;
+        var job = state.Job;
+        var mount = job.Mount;
 
         memory.TryAllocate(text.Length, out var address);
 
         if (mount is not null && ReferenceEquals(mount.System, this)) {
-            state.Mount = mount.Outer;
+            job.Mount = mount.Outer;
         }
 
         try {
@@ -81,7 +82,7 @@ public class ForthSystem(State state, Instance instance) : FileSystem {
             instance.Call(state, Interface.FileSystem, index, results, [address, length, .. extra]);
         }
         finally {
-            state.Mount = mount;
+            job.Mount = mount;
             memory.TryFree(address);
         }
     }

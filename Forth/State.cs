@@ -7,8 +7,8 @@ namespace Forth;
 
 public class State {
     public const int BufferSize = 256;
-    public const int Pad = 0;
-    public const int ParseBuffer = Pad + BufferSize;
+    public const int PadBuffer = 0;
+    public const int ParseBuffer = PadBuffer + BufferSize;
     public const int HoldBuffer = ParseBuffer + BufferSize;
     public const int HoldEnd = HoldBuffer + BufferSize;
     public const int Base = HoldEnd;
@@ -99,6 +99,8 @@ public class State {
         Compiler = new Compiler(Forth);
         SetOrder([Forth]);
         Scheduler = new Scheduler(this);
+        Job = Scheduler.Operator;
+        output.Job = Job;
     }
 
     public Stack<long> Stack { get; set; } = new();
@@ -114,27 +116,22 @@ public class State {
     public int Depth { get; set; }
     public int LocalBase { get; set; }
     public int LocalTop { get; set; }
-    public Match? LastMatch { get; set; }
     public WordList Forth { get; }
     public List<WordList> WordLists { get; } = [];
     public IReadOnlyList<WordList> Order => order;
     public Output Output { get; }
     public Input Input { get; }
-    public int Hold { get; set; } = HoldEnd;
     public int Precision { get; set; } = 15;
-    public Error? Caught { get; set; }
     public bool ExactFloats { get; set; } = true;
     public long UuidTime { get; set; }
     public int UuidCounter { get; set; }
     public int TokenStart { get; set; }
-    public long CommandStatus { get; set; }
     public List<string> Exceptions { get; } = [];
     public List<Option> Options { get; } = [];
     public List<string> Included { get; } = [];
     public HashSet<string> Loaded { get; } = [];
     public DiskSystem Disk { get; }
-    public Mount? Mount { get; set; }
-    public FileSystem FileSystem => Mount?.System ?? Disk;
+    public FileSystem FileSystem => Job.Mount?.System ?? Disk;
 
     public Bundle? Bundle {
         get => Disk.Bundle;
@@ -152,21 +149,21 @@ public class State {
     public Dictionary<string, string> Replacements { get; } = [with(StringComparer.OrdinalIgnoreCase)];
     public Dictionary<string, object> Patterns { get; } = [with(StringComparer.Ordinal)];
     public Dictionary<string, object> AnchoredPatterns { get; } = [with(StringComparer.Ordinal)];
-    public List<(string Name, string Value)> RequestHeaders { get; set; } = [];
-    public Dictionary<string, string> ResponseHeaders { get; set; } = [with(StringComparer.OrdinalIgnoreCase)];
-    public List<LogField> LogFields { get; set; } = [];
     public Scheduler Scheduler { get; }
+    public Job Job { get; private set; }
     public Compiler Compiler { get; }
     public Testing Testing { get; } = new();
     public CInterface Native { get; } = new();
     public Graphics Graphics { get; } = new();
-    public long User { get; private set; } = UserArea;
     public int UserUsed { get; set; } = 1;
     public List<Interface> Interfaces { get; } = [];
-    public long Errno { get; set; }
     public List<Implementation> Implementations { get; } = [];
 
     public Source Source { get; private set; } = null!;
+
+    public long Pad => Job.Pad ??= Buffer();
+
+    public long Pictured => Job.Pictured ??= Buffer();
 
     public bool IsDecimal {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -497,7 +494,7 @@ public class State {
     }
 
     public void Reload() {
-        Caught = null;
+        Job.Caught = null;
         Tokens.Reset(Source);
         Compiler.Definition?.Continue(Source);
     }
@@ -734,17 +731,6 @@ public class State {
         job.LocalBase = LocalBase;
         job.LocalTop = LocalTop;
         job.Depth = Depth;
-        job.Caught = Caught;
-        job.Trial = Testing.Trial;
-        job.LastMatch = LastMatch;
-        job.RequestHeaders = RequestHeaders;
-        job.ResponseHeaders = ResponseHeaders;
-        job.LogFields = LogFields;
-        job.Redirect = Output.Redirect;
-        job.Mount = Mount;
-        job.Escaper = Output.Escaper;
-        job.CommandStatus = CommandStatus;
-        job.Errno = Errno;
         Memory[job.Address] = Memory[Base];
     }
 
@@ -758,19 +744,17 @@ public class State {
         LocalBase = job.LocalBase;
         LocalTop = job.LocalTop;
         Depth = job.Depth;
-        Caught = job.Caught;
-        Testing.Trial = job.Trial;
-        LastMatch = job.LastMatch;
-        RequestHeaders = job.RequestHeaders;
-        ResponseHeaders = job.ResponseHeaders;
-        LogFields = job.LogFields;
-        Output.Redirect = job.Redirect;
-        Mount = job.Mount;
-        Output.Escaper = job.Escaper;
-        CommandStatus = job.CommandStatus;
-        Errno = job.Errno;
-        User = job.Address;
         Memory[Base] = Memory[job.Address];
+        Job = Output.Job = job;
+    }
+
+    public Result Claim() {
+        if (Compiler.Owner is { Running: true } owner && owner != Job && (Compiler.IsOpen || Native.CLibrary is not null)) {
+            return new Error(Errors.CompilerNesting, $"Cannot be used while {owner.Name} is defining words, since only one task can at a time.");
+        }
+
+        Compiler.Owner = Job;
+        return Result.Ok;
     }
 
     public void Restore(Snapshot snapshot) {
@@ -818,7 +802,7 @@ public class State {
         }
     }
 
-    public void Reset(bool keepStacks) {
+    public void Reset(bool keepStacks, bool interrupted = false) {
         if (!keepStacks) {
             Stack.Clear();
             Floats.Clear();
@@ -829,8 +813,16 @@ public class State {
         Loops.Count = 0;
         Depth = 0;
         LocalBase = LocalTop = 0;
-        Compiler.Control.Clear();
-        Compiler.Definition = null;
-        IsCompiling = false;
+
+        if (interrupted || Claim() is Ok) {
+            Compiler.Control.Clear();
+            Compiler.Definition = null;
+            IsCompiling = false;
+        }
+    }
+
+    private long Buffer() {
+        Memory.TryAllocate(BufferSize, out var address);
+        return address;
     }
 }

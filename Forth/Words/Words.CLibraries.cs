@@ -606,7 +606,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                state.Stack.Push(state.Errno);
+                state.Stack.Push(state.Job.Errno);
                 return Result.Ok;
             }),
 

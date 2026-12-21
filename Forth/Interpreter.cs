@@ -208,7 +208,7 @@ public partial class Interpreter {
         var line = Read(out var interrupted);
 
         if (interrupted) {
-            state.Reset(keepStacks: true);
+            state.Reset(keepStacks: true, interrupted: true);
             return "";
         }
 
@@ -483,6 +483,11 @@ public partial class Interpreter {
             return new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}");
         }
 
+        if (found.Package is not null && state.Claim() is Error held) {
+            stream.Dispose();
+            return held;
+        }
+
         var id = state.OpenFile(new StreamFid(stream, binary: false, found.Path));
 
         return found.Package is null
@@ -535,8 +540,8 @@ public partial class Interpreter {
                 }
             }
 
-            if (state.Testing.Trial is { } trial && ReferenceEquals(trial.Source, source)) {
-                state.Testing.Trial = null;
+            if (state.Job.Trial is { } trial && ReferenceEquals(trial.Source, source)) {
+                state.Job.Trial = null;
                 return Errors.Mismatch("Unclosed T{.").At($"{Words.Shown(source.FullPath)}:{trial.Number}:{trial.Start + 1}");
             }
 
@@ -634,6 +639,10 @@ public partial class Interpreter {
     }
 
     private static Result Execute(State state, ReadOnlySpan<char> token) {
+        if (state.Compiler.Owner != state.Job && state.Claim() is Error held) {
+            return held;
+        }
+
         if (state.IsCompiling && state.Compiler.Definition!.TryGetLocal(token, out var local)) {
             state.Compile(Words.Local(local), Effect.Push);
             return Result.Ok;

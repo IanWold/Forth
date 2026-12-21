@@ -50,15 +50,14 @@ public class Output(TextWriter writer, bool terminal = false) {
         MidLine,
     }
 
-    public Redirection? Redirect { get; set; }
-    public Escaper? Escaper { get; set; }
+    public Job? Job { get; set; }
     public bool IsConsole => Direct && original == Console.Out && !Console.IsOutputRedirected;
     public bool IsMarked => position == Position.Marked;
     public bool IsTerminal => Direct && (terminal || IsConsole && Theme.Escapes);
     public bool IsStyled => IsTerminal && Theme.Enabled;
     public string Margin => indenter is not null && target == indenter ? indenter.Margin : "";
 
-    private bool Direct => Redirect is null && (target == original || target == indenter);
+    private bool Direct => Job?.Redirect is null && (target == original || target == indenter);
 
     public static int Columns(int code) =>
         code is >= 0x1100 and <= 0x115F
@@ -87,7 +86,7 @@ public class Output(TextWriter writer, bool terminal = false) {
     }
 
     public void Write(ReadOnlySpan<char> text) {
-        if (Escaper is { } escaper) {
+        if (Job?.Escaper is { } escaper) {
             escaper.Take(text);
             return;
         }
@@ -96,7 +95,7 @@ public class Output(TextWriter writer, bool terminal = false) {
     }
 
     public void Send(ReadOnlySpan<char> text) {
-        if (Redirect is { } redirect) {
+        if (Job?.Redirect is { } redirect) {
             redirect.Write(text);
             return;
         }
@@ -114,14 +113,14 @@ public class Output(TextWriter writer, bool terminal = false) {
     }
 
     public void WriteLine(string text = "") {
-        if (Escaper is { } escaper) {
+        if (Job?.Escaper is { } escaper) {
             escaper.Take(text);
             escaper.Take("\n");
             
             return;
         }
 
-        if (Redirect is { } redirect) {
+        if (Job?.Redirect is { } redirect) {
             redirect.Write(text);
             redirect.Write("\n");
             return;
@@ -185,9 +184,9 @@ public class Output(TextWriter writer, bool terminal = false) {
     }
 
     public void EndLine() {
-        Escaper?.Flush();
+        Job?.Escaper?.Flush();
 
-        if (Redirect is { } redirect) {
+        if (Job?.Redirect is { } redirect) {
             redirect.EndLine();
             return;
         }
@@ -203,7 +202,7 @@ public class Output(TextWriter writer, bool terminal = false) {
     }
 
     public void MoveTo(int column, int row) {
-        if (Redirect is not null) {
+        if (Job?.Redirect is not null) {
             return;
         }
 
@@ -281,7 +280,7 @@ public class Output(TextWriter writer, bool terminal = false) {
     }
 
     public void Clear() {
-        if (Redirect is not null) {
+        if (Job?.Redirect is not null) {
             return;
         }
 
