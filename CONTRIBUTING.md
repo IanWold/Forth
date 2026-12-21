@@ -6,7 +6,7 @@ Feel free to open an issue or a pull request. A fix can go straight to a pull re
 
 ## Issues
 
-There are templates for three kinds of issue: a bug, where Ian's Forth does something its help, a guide or the standard says it shouldn't; a problem with the docs, where a page or a word's help is wrong, out of date, unclear or missing something; and a proposal for a word or a word set.
+There are templates for three kinds of issue: a bug, where Ian's Forth does something its help, a guide or the standard says it shouldn't; a problem with the docs, where a page or a word's help is wrong, out of date, unclear or missing something; and a proposal for a word or a word set. A security problem shouldn't be an issue, since issues are public: [SECURITY.md](SECURITY.md) says how to report one privately.
 
 The most useful bug report is the smallest program that shows the problem, with what it printed, what you expected, the output of `ians-forth --version`, and your operating system. A question is welcome as an issue too, since the repository doesn't have Discussions, and a question the docs should have answered is a problem with the docs.
 

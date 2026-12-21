@@ -258,10 +258,30 @@ A database is one, which is why SQLite will come as a first-party package.
 A word is written in C# when it reaches something Forth can't, when it's measured to be hot, or when it's part of the core language.
 Otherwise it's a candidate for being written in Forth, which shows that Ian's Forth's abstractions are enough to build real libraries with.
 
-## Tools read, you run
+## Code runs with your authority
 
-The editor's language server, the formatter, the site's highlighter and `ians-forth --get` read a program without running any of it.
+A program runs with your authority, and so does every package it loads.
+It can read and write your files, run other programs, use the network and read the environment, as any program you run can.
+
+Forth's memory words reach only Ian's Forth's own memory, and an address outside it throws.
+The C interface reaches the whole process, so a wrong declaration or a bad pointer there can crash it.
+
+What isn't trusted is data from outside, such as files, sockets, web pages and archives.
+The words that read it limit how much a document can make them do, and they're tested with random and damaged input.
+
+Tools read a program without running any of it: the editor's language server, the formatter, the site's highlighter and `ians-forth --get`.
+`--get` reads project files with only the project words, so a project file can't run code, and it fetches packages without loading them.
 Running code is always something you ask for.
+
+Code that a coding agent wrote is code you run with your authority, like any other.
+Nothing in Ian's Forth limits what a program can do, so run code you haven't read where a mistake can't reach what matters, such as in a container or as another user.
+
+There's no sandbox, no restricted mode, and no set of words that's safe to hand to code you don't trust.
+Leaving words out wouldn't make one while the memory words and the C interface are there.
+
+Each release has a file named SHA256SUMS that lists the SHA-256 checksum of every other file in it, and the install scripts check what they download against it before installing anything.
+A checksum shows that a download is whole but not who built it, so GitHub also attests where each release's files, and the binaries inside its archives, were built, and `gh attestation verify` shows the commit and the workflow.
+The [install page](Install.md) shows how to check both, and [SECURITY.md](https://github.com/IanWold/Forth/blob/main/SECURITY.md) says how to report a problem privately and which releases get fixes.
 
 ## Everything explains itself
 
@@ -308,4 +328,5 @@ These principles are how Ian's Forth will work by version 1.0, and the work towa
 - Some words that open or close things throw where they should leave an ior, as OPEN-SOCKET and CLOSE-SOCKET do.
 - Some words leave memory to free and others leave a short-lived string, with no rule for which, and short-lived strings are shared between tasks.
 - Nothing waits for a task to end, stops one from outside, or passes on its failure.
+- The words that read data from outside have few limits, such as how deeply JSON nests, and none of them is tested with random input yet.
 - Every word is written in C#, and every word set is in the binary whatever its layer.

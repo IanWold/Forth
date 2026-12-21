@@ -619,6 +619,43 @@ public class PackageTests {
         Assert.Equal((0, "units\n", ""), await Run(workspace, "app", "main.fth"));
     }
 
+    [Fact(Timeout = 60_000)]
+    public async Task GetRunsNoPackageCode() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(GetRunsNoPackageCode)));
+        var loaded = Path.Combine(workspace, "app/loaded.txt");
+        var read = Path.Combine(workspace, "careful/read.txt");
+
+        await Tag(workspace, "repos/station", "v1.0.0", [
+            ("project.fth", "MAIN station.fth\n"),
+            ("station.fth", "S\" loaded.txt\" W/O CREATE-FILE THROW CLOSE-FILE THROW\n: READING ( -- n )  21 ;\n"),
+        ], cancellation);
+        await Tag(workspace, "repos/sensor", "v1.0.0", [
+            ("project.fth", "S\" read.txt\" W/O CREATE-FILE THROW CLOSE-FILE THROW\n"),
+            ("sensor.fth", ": SENSOR ( -- n )  7 ;\n"),
+        ], cancellation);
+        await Write(workspace, [
+            ("app/project.fth", "DEPENDS station ../repos/station v1.0.0\n"),
+            ("careful/project.fth", "DEPENDS sensor ../repos/sensor v1.0.0\n"),
+        ], cancellation);
+
+        Assert.Equal((0, "Got station v1.0.0\n", ""), await Run(workspace, "app", "--get"));
+        Assert.Equal((0, "Checked station v1.0.0 from ../repos/station\n", ""), await Run(workspace, "app", "--get", "--check"));
+        Assert.False(File.Exists(loaded));
+
+        Assert.Equal((0, "21 \n", ""), await Run(workspace, "app", "-e", "REQUIRE station READING ."));
+        Assert.True(File.Exists(loaded));
+
+        var got = await Run(workspace, "careful", "--get");
+
+        Assert.Equal(1, got.Status);
+        Assert.Contains("Only project words can be used here.", got.Errors);
+        Assert.False(File.Exists(read));
+    }
+
     private static async Task Install(string workspace, (string Name, string Text)[] files, CancellationToken cancellation) {
         List<(string Name, string Text)> written = [];
         Dictionary<string, List<string>> projects = [];
