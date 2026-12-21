@@ -34,11 +34,11 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                if (state.Declaring is not null) {
+                if (state.Compiler.Declaring is not null) {
                     return new Error(Errors.CompilerNesting, "Cannot be used inside an interface.");
                 }
 
-                if (state.Implementing is not null) {
+                if (state.Compiler.Implementing is not null) {
                     return new Error(Errors.CompilerNesting, "Cannot be used inside an implementation.");
                 }
 
@@ -46,7 +46,7 @@ public static partial class Words {
 
                 state.Place(declared);
                 state.Interfaces.Add(declared);
-                state.Declaring = declared;
+                state.Compiler.Declaring = declared;
 
                 return Result.Ok;
             }),
@@ -97,7 +97,7 @@ public static partial class Words {
                     return cells;
                 }
 
-                if (state.Declaring is not { } owner) {
+                if (state.Compiler.Declaring is not { } owner) {
                     return Errors.Mismatch("SELECTOR without INTERFACE.");
                 }
 
@@ -163,13 +163,13 @@ public static partial class Words {
             """
         ] =
             Defining((state, name) => {
-                if (state.Declaring is not { } declared) {
+                if (state.Compiler.Declaring is not { } declared) {
                     return Errors.Mismatch("END-INTERFACE without INTERFACE.");
                 }
 
                 var (file, line) = (declared.File, declared.Line);
 
-                state.Declaring = null;
+                state.Compiler.Declaring = null;
                 declared.Address = state.Memory.Attach(declared);
 
                 declared.Finish(name);
@@ -214,11 +214,11 @@ public static partial class Words {
             """
         ] =
             Defining((state, name) => {
-                if (state.Declaring is not null) {
+                if (state.Compiler.Declaring is not null) {
                     return new Error(Errors.CompilerNesting, "Cannot be used inside an interface.");
                 }
 
-                if (state.Implementing is not null) {
+                if (state.Compiler.Implementing is not null) {
                     return new Error(Errors.CompilerNesting, "Cannot be used inside an implementation.");
                 }
 
@@ -230,7 +230,7 @@ public static partial class Words {
                 implementation.Source = $"BEGIN-IMPLEMENTATION {name}\nEND-IMPLEMENTATION";
 
                 state.Implementations.Add(implementation);
-                state.Implementing = implementation;
+                state.Compiler.Implementing = implementation;
                 state.SetOrder([implementation.List, .. state.Order]);
 
                 return Result.Ok;
@@ -273,7 +273,7 @@ public static partial class Words {
 
                 var address = state.Stack.Pop();
 
-                if (state.Implementing is not { } implementing) {
+                if (state.Compiler.Implementing is not { } implementing) {
                     return Errors.Mismatch("IMPLEMENTATION without BEGIN-IMPLEMENTATION.");
                 }
 
@@ -328,11 +328,11 @@ public static partial class Words {
                     return $"takes {(taken == 1 ? "1 item" : $"{taken} items")} and leaves {(left == 0 ? "none" : left)}";
                 }
 
-                if (state.Implementing is not { } implementing) {
+                if (state.Compiler.Implementing is not { } implementing) {
                     return Errors.Mismatch("END-IMPLEMENTATION without BEGIN-IMPLEMENTATION.");
                 }
 
-                state.Implementing = null;
+                state.Compiler.Implementing = null;
                 state.SetOrder([.. state.Order.Where(list => list != implementing.List)]);
                 implementing.Finish();
 

@@ -285,10 +285,10 @@ public static partial class Packages {
         var name = package.Name!;
         var list = List(state, root, name);
         var order = state.Order.ToArray();
-        var current = state.Current;
+        var current = state.Compiler.Current;
         var radix = state.Memory[State.Base];
         var stack = state.Stack;
-        var (declaring, implementing) = (state.Declaring, state.Implementing);
+        var (declaring, implementing) = (state.Compiler.Declaring, state.Compiler.Implementing);
         var folder = state.PackageFolder;
         var scope = state.Scope;
         var builtIns = state.WordLists.Take(state.BuiltInLists).ToArray();
@@ -296,11 +296,11 @@ public static partial class Packages {
 
         state.SetOrder([list, state.Forth]);
 
-        state.Current = list;
+        state.Compiler.Current = list;
         state.Memory[State.Base] = 10;
         state.Stack = new();
-        state.Declaring = null;
-        state.Implementing = null;
+        state.Compiler.Declaring = null;
+        state.Compiler.Implementing = null;
         state.PackageFolder = found.Bundled ? Path.Combine(state.Bundle!.Executable, root) : root;
         state.Scope = package;
 
@@ -320,11 +320,11 @@ public static partial class Packages {
 
             state.SetOrder(order.Where(state.WordLists.Contains));
 
-            state.Current = state.WordLists.Contains(current) ? current : state.Forth;
+            state.Compiler.Current = state.WordLists.Contains(current) ? current : state.Forth;
             state.Memory[State.Base] = radix;
             state.Stack = stack;
-            state.Declaring = declaring;
-            state.Implementing = implementing;
+            state.Compiler.Declaring = declaring;
+            state.Compiler.Implementing = implementing;
             state.PackageFolder = folder;
             state.Scope = scope;
         }

@@ -28,7 +28,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                state.Trial = new Trial(state.Stack.Count, state.Floats.Count, state.Source, state.Source.Text, state.TokenStart);
+                state.Testing.Trial = new Trial(state.Stack.Count, state.Floats.Count, state.Source, state.Source.Text, state.TokenStart);
                 return Result.Ok;
             }),
 
@@ -47,7 +47,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                if (state.Trial is not { } trial) {
+                if (state.Testing.Trial is not { } trial) {
                     return Errors.Mismatch("-> without T{.");
                 }
 
@@ -83,12 +83,12 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                if (state.Trial is not { Results: { } results } trial) {
-                    return Errors.Mismatch(state.Trial is null ? "}T without T{." : "}T without ->.");
+                if (state.Testing.Trial is not { Results: { } results } trial) {
+                    return Errors.Mismatch(state.Testing.Trial is null ? "}T without T{." : "}T without ->.");
                 }
 
-                state.Trial = null;
-                state.TestsRun++;
+                state.Testing.Trial = null;
+                state.Testing.TestsRun++;
 
                 var expected = Above(state.Stack, trial.Depth);
                 var expectedFloats = Above(state.Floats, trial.Floats);
@@ -326,7 +326,7 @@ public static partial class Words {
                 var line = state.Source.Text;
                 var where = state.Location();
 
-                state.TestsRun++;
+                state.Testing.TestsRun++;
 
                 for (var run = 1L; run <= count; run++) {
                     var seed = state.Memory[State.Seed];
@@ -492,11 +492,11 @@ public static partial class Words {
             """
         ] =
             Compiling(state => {
-                if (state.Control is not [.., AssertSys assertion]) {
+                if (state.Compiler.Control is not [.., AssertSys assertion]) {
                     return Errors.Mismatch(") without ASSERT(.");
                 }
 
-                state.Control.RemoveAt(state.Control.Count - 1);
+                state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
                 state.Compile(running => running.Stack.Count < 1 ? Errors.Underflow(1) : running.Stack.Pop() != 0 ? Result.Ok : new Error(Errors.AssertionFailed, assertion.Message), Effect.Pop);
 
                 return Result.Ok;
@@ -523,7 +523,7 @@ public static partial class Words {
 
     private static Word Assertion(int level, string name) => Compiling(state => {
         if (level <= state.Memory[State.AssertLevel]) {
-            state.Control.Add(new AssertSys(name, state.Location() is { } where ? $"Assertion failed at {where}." : "Assertion failed."));
+            state.Compiler.Control.Add(new AssertSys(name, state.Location() is { } where ? $"Assertion failed at {where}." : "Assertion failed."));
             return Result.Ok;
         }
 
@@ -593,7 +593,7 @@ public static partial class Words {
     }
 
     private static void Fail(State state, string problem, string test, string? where, params string[] details) {
-        state.TestsFailed++;
+        state.Testing.TestsFailed++;
         state.Memory[State.TestErrors]++;
         
         state.Output.EndLine();

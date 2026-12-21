@@ -27,11 +27,11 @@ public static partial class Words {
             """
         ] =
             Defining((state, name) => {
-                if (state.CLibrary is { } open) {
+                if (state.Native.CLibrary is { } open) {
                     return new Error(Errors.CompilerNesting, $"Cannot be used inside C-LIBRARY {open.Name}.");
                 }
 
-                state.CLibrary = new CLibrary(name);
+                state.Native.CLibrary = new CLibrary(name);
                 return Result.Ok;
             }),
 
@@ -54,11 +54,11 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                if (state.CLibrary is null) {
+                if (state.Native.CLibrary is null) {
                     return Errors.Mismatch("END-C-LIBRARY without C-LIBRARY.");
                 }
 
-                state.CLibrary = null;
+                state.Native.CLibrary = null;
                 return Result.Ok;
             }),
 
@@ -89,7 +89,7 @@ public static partial class Words {
             """
         ] =
             Text((state, name) => {
-                if (state.CLibrary is not { } library) {
+                if (state.Native.CLibrary is not { } library) {
                     return Errors.Mismatch("ADD-LIB without C-LIBRARY.");
                 }
 
@@ -134,7 +134,7 @@ public static partial class Words {
             """
         ] =
             Defining((state, name) => {
-                if (state.CLibrary is not { } library) {
+                if (state.Native.CLibrary is not { } library) {
                     return Errors.Mismatch("C-HANDLE without C-LIBRARY.");
                 }
 
@@ -195,7 +195,7 @@ public static partial class Words {
             """
         ] =
             Defining((state, name) => {
-                if (state.CLibrary is not { } library) {
+                if (state.Native.CLibrary is not { } library) {
                     return Errors.Mismatch("C-FUNCTION without C-LIBRARY.");
                 }
 
@@ -225,8 +225,8 @@ public static partial class Words {
 
                 word.Description += $"\n\nCalls {symbol} in C.";
                 word.Source = $"C-FUNCTION {name} {symbol} {types}";
-                state.LastFunction = word;
-                state.LastSignature = signature;
+                state.Native.LastFunction = word;
+                state.Native.LastSignature = signature;
 
                 return Result.Ok;
             }),
@@ -261,8 +261,8 @@ public static partial class Words {
                 state.Define(name, word);
                 word.Description += "\n\nCalls the C function at a.";
                 word.Source = $"C-FUNPTR {name} {types}";
-                state.LastFunction = word;
-                state.LastSignature = signature;
+                state.Native.LastFunction = word;
+                state.Native.LastSignature = signature;
 
                 return Result.Ok;
             }),
@@ -288,7 +288,7 @@ public static partial class Words {
             """
         ] =
             Defining((state, name) => {
-                if (state.CLibrary is not { } library) {
+                if (state.Native.CLibrary is not { } library) {
                     return Errors.Mismatch("C-VALUE without C-LIBRARY.");
                 }
 
@@ -338,7 +338,7 @@ public static partial class Words {
             """
         ] =
             Defining((state, name) => {
-                if (state.CLibrary is not { } library) {
+                if (state.Native.CLibrary is not { } library) {
                     return Errors.Mismatch("C-VARIABLE without C-LIBRARY.");
                 }
 
@@ -439,8 +439,8 @@ public static partial class Words {
                     Source = $"C-CALLBACK {name} {types}",
                 });
 
-                state.LastFunction = null;
-                state.LastSignature = signature;
+                state.Native.LastFunction = null;
+                state.Native.LastSignature = signature;
 
                 return Result.Ok;
             }),
@@ -471,7 +471,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                if (state.LastFunction is not { } function) {
+                if (state.Native.LastFunction is not { } function) {
                     return Errors.Mismatch("BLOCKING without C-FUNCTION or C-FUNPTR.");
                 }
 
@@ -499,7 +499,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                if (state.LastSignature is not { } signature) {
+                if (state.Native.LastSignature is not { } signature) {
                     return Errors.Mismatch("STDCALL without C-FUNCTION, C-FUNPTR or C-CALLBACK.");
                 }
 
@@ -564,7 +564,7 @@ public static partial class Words {
                 var name = ReadText(state, address, length).ToString();
                 var found = Loader.Symbol((nint)library, name);
 
-                state.LibraryError = found == 0 ? $"{name} isn't in the library." : "";
+                state.Native.LibraryError = found == 0 ? $"{name} isn't in the library." : "";
                 state.Stack.Push(found);
 
                 return Result.Ok;
@@ -585,7 +585,7 @@ public static partial class Words {
             See also: OPEN-LIB, LIB-SYM, ADD-LIB
             """
         ] =
-            new(state => PushText(state, state.LibraryError)),
+            new(state => PushText(state, state.Native.LibraryError)),
 
         ["ERRNO", """
             ( -- n )
@@ -1160,7 +1160,7 @@ public static partial class Words {
                 continue;
             }
 
-            if (CType.Parse(tokens[^1], state.CLibrary) is not { Kind: not CKind.Void } type) {
+            if (CType.Parse(tokens[^1], state.Native.CLibrary) is not { Kind: not CKind.Void } type) {
                 return Errors.Argument($"Unknown C type: {token}.");
             }
 
@@ -1169,7 +1169,7 @@ public static partial class Words {
 
         var last = state.Tokens.Next().ToString();
 
-        if (CType.Parse(last, state.CLibrary) is not { Out: false, Release: false, Kind: not (CKind.Null or CKind.Bytes) } result) {
+        if (CType.Parse(last, state.Native.CLibrary) is not { Out: false, Release: false, Kind: not (CKind.Null or CKind.Bytes) } result) {
             return Errors.Argument(last.Length == 0 ? "Requires the type of the result after --." : $"Unknown C type for a result: {last}.");
         }
 
@@ -1203,14 +1203,14 @@ public static partial class Words {
 
         try {
             handle = Loader.Load(name, folder, extract, out var reason);
-            state.LibraryError = handle == 0 ? $"Library not found: {name} ({reason})." : "";
+            state.Native.LibraryError = handle == 0 ? $"Library not found: {name} ({reason})." : "";
         }
         catch (Interruption interruption) {
             return interruption.Error;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
             handle = 0;
-            state.LibraryError = $"Unable to load {name}: {exception.Message}";
+            state.Native.LibraryError = $"Unable to load {name}: {exception.Message}";
         }
 
         state.Stack.Push(handle);

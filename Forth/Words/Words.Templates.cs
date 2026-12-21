@@ -152,7 +152,7 @@ public static partial class Words {
     };
 
     private static Result Template(State state, string text, string? path) {
-        if (state.IsDefining) {
+        if (state.Compiler.IsDefining) {
             return new Error(Errors.CompilerNesting, "Cannot be used inside a definition.");
         }
 
@@ -160,7 +160,7 @@ public static partial class Words {
 
         Begin(state, "");
 
-        var word = state.Definition!.Word;
+        var word = state.Compiler.Definition!.Word;
         var source = new TemplateSource();
         Result result;
 
@@ -186,8 +186,8 @@ public static partial class Words {
         }
 
         if (result is not Ok) {
-            state.Control.Clear();
-            state.Definition = null;
+            state.Compiler.Control.Clear();
+            state.Compiler.Definition = null;
             state.IsCompiling = false;
 
             return result;
@@ -284,7 +284,7 @@ public static partial class Words {
                 }
             } while (state.Refill());
 
-            if (!state.IsCompiling || !ReferenceEquals(state.Definition?.Owner, word)) {
+            if (!state.IsCompiling || !ReferenceEquals(state.Compiler.Definition?.Owner, word)) {
                 return Errors.Mismatch("A block can't end the template's definition.");
             }
 

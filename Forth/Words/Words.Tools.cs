@@ -352,7 +352,7 @@ public static partial class Words {
             new(state => {
                 var text = state.Tokens.ReadUntil('\n', out _).ToString();
 
-                if (state.Latest is not { } word) {
+                if (state.Compiler.Latest is not { } word) {
                     return Result.Ok;
                 }
 
@@ -761,8 +761,8 @@ public static partial class Words {
             """
         ] =
             Resolving((state, word) => {
-                var previous = state.Coverage;
-                var coverage = state.Coverage = new Coverage(state);
+                var previous = state.Testing.Coverage;
+                var coverage = state.Testing.Coverage = new Coverage(state);
                 Result outcome;
 
                 try {
@@ -770,7 +770,7 @@ public static partial class Words {
                 }
                 finally {
                     coverage.Stop();
-                    state.Coverage = previous;
+                    state.Testing.Coverage = previous;
                 }
 
                 state.Output.EndLine();

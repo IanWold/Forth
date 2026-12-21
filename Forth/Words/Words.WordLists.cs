@@ -119,7 +119,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                state.Stack.Push(state.Current.Id);
+                state.Stack.Push(state.Compiler.Current.Id);
                 return Result.Ok;
             }),
 
@@ -143,7 +143,7 @@ public static partial class Words {
                     return Errors.Argument("Invalid word list.");
                 }
 
-                state.Current = list;
+                state.Compiler.Current = list;
 
                 return Result.Ok;
             }),
@@ -165,7 +165,7 @@ public static partial class Words {
         ] =
             new(state => {
                 if (state.Order is [var first, ..]) {
-                    state.Current = first;
+                    state.Compiler.Current = first;
                 }
 
                 return Result.Ok;
@@ -387,7 +387,7 @@ public static partial class Words {
             new(state => {
                 state.Output.EndLine();
                 state.Output.WriteLine($"Search order: {string.Join(" ", state.Order.Select(list => list.Name))}");
-                state.Output.WriteLine($"Compilation: {state.Current.Name}");
+                state.Output.WriteLine($"Compilation: {state.Compiler.Current.Name}");
 
                 return Result.Ok;
             }),
@@ -424,9 +424,9 @@ public static partial class Words {
                     list = made;
                 }
 
-                list.Parent = state.Current;
+                list.Parent = state.Compiler.Current;
                 state.SetOrder([list, .. state.Order]);
-                state.Current = list;
+                state.Compiler.Current = list;
                 state.Stack.Push(list.Id);
             }),
 
@@ -453,7 +453,7 @@ public static partial class Words {
             See also: PUBLIC, PACKAGE, END-PACKAGE
             """
         ] =
-            Packaging(keep: true, (state, list) => state.Current = list),
+            Packaging(keep: true, (state, list) => state.Compiler.Current = list),
 
         ["PUBLIC", """
             ( wid -- wid )
@@ -474,7 +474,7 @@ public static partial class Words {
             See also: PRIVATE, PACKAGE, END-PACKAGE
             """
         ] =
-            Packaging(keep: true, (state, list) => state.Current = Parent(state, list)),
+            Packaging(keep: true, (state, list) => state.Compiler.Current = Parent(state, list)),
 
         ["END-PACKAGE", """
             ( wid -- )
@@ -504,7 +504,7 @@ public static partial class Words {
                 }
 
                 state.SetOrder(order);
-                state.Current = Parent(state, list);
+                state.Compiler.Current = Parent(state, list);
             }),
 
         ["SYNONYM", """

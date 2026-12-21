@@ -31,7 +31,7 @@ public class Project(string folder) {
 
     public static (Project Project, Result Result) Read(State state, Stream stream, string path, string folder, bool bundled = false) {
         var order = state.Order.ToArray();
-        var current = state.Current;
+        var current = state.Compiler.Current;
         var previous = state.Project;
         var project = state.Project = new Project(folder);
 
@@ -42,7 +42,7 @@ public class Project(string folder) {
         }
         finally {
             state.SetOrder(order);
-            state.Current = current;
+            state.Compiler.Current = current;
             state.Project = previous;
         }
 

@@ -48,23 +48,23 @@ public partial class Interpreter {
         state.Push(user);
     }
 
-    public bool IsDefining => state.IsDefining;
+    public bool IsDefining => state.Compiler.IsDefining;
 
     public IEnumerable<string> Loaded => state.Loaded;
 
     public (string Line, int Start)? Failure { get; private set; }
 
-    public (long Run, long Failed) Tests => (state.TestsRun, state.TestsFailed);
+    public (long Run, long Failed) Tests => (state.Testing.TestsRun, state.Testing.TestsFailed);
 
     public void Cover() =>
-        state.Coverage = new Coverage(state);
+        state.Testing.Coverage = new Coverage(state);
 
     public List<Covered> Covered() =>
-        state.Coverage?.Results(state) ?? [];
+        state.Testing.Coverage?.Results(state) ?? [];
 
     public string Status {
         get {
-            List<string> parts = [state.IsDefining ? "compiled" : "ok"];
+            List<string> parts = [state.Compiler.IsDefining ? "compiled" : "ok"];
             var stacks = Stacks();
 
             if (Base() is { Length: > 0 } radix) {
@@ -85,7 +85,7 @@ public partial class Interpreter {
         var stacks = Stacks();
         var radix = Base();
 
-        if (state.IsDefining) {
+        if (state.Compiler.IsDefining) {
             return "";
         }
 
@@ -168,7 +168,7 @@ public partial class Interpreter {
         List<string> open = [];
         var waiting = 0;
 
-        foreach (var control in state.Control) {
+        foreach (var control in state.Compiler.Control) {
             switch (control) {
                 case ColonSys { Definition: var definition }:
                     open.Add(definition.Named ? $": {definition.Word.Name}" : ":NONAME");
@@ -259,7 +259,7 @@ public partial class Interpreter {
         var lower = prefix.Any(char.IsLower) && !prefix.Any(char.IsUpper);
 
         return new(start, [..
-            (state.Definition?.Locals ?? []).Select(name => new Candidate(name, "local"))
+            (state.Compiler.Definition?.Locals ?? []).Select(name => new Candidate(name, "local"))
                 .Concat(state.Order.SelectMany(list => state.Contents(list)).Select(word => new Candidate(word.Name, StackEffect(word))))
                 .Where(candidate => candidate.Text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 .DistinctBy(candidate => candidate.Text, StringComparer.OrdinalIgnoreCase)
@@ -277,7 +277,7 @@ public partial class Interpreter {
 
         var hint = marks.LastOrDefault(mark => mark.Start <= cursor) is { Word: { } word } ? Hint(word) : "";
 
-        return new(marks, hint.Length == 0 && state.IsDefining ? $"Inside {Open()}" : hint);
+        return new(marks, hint.Length == 0 && state.Compiler.IsDefining ? $"Inside {Open()}" : hint);
 
         static string Hint(Word word) {
             var effect = StackEffect(word);
@@ -623,7 +623,7 @@ public partial class Interpreter {
     }
 
     private static Result Execute(State state, ReadOnlySpan<char> token) {
-        if (state.IsCompiling && state.Definition!.TryGetLocal(token, out var local)) {
+        if (state.IsCompiling && state.Compiler.Definition!.TryGetLocal(token, out var local)) {
             state.Compile(Words.Local(local), Effect.Push);
             return Result.Ok;
         }
@@ -708,7 +708,7 @@ public partial class Interpreter {
     }
 
     private Result Closed(Result result, string location) {
-        if (result is not Ok || state.Definition is not { } definition) {
+        if (result is not Ok || state.Compiler.Definition is not { } definition) {
             return result;
         }
 
@@ -774,7 +774,7 @@ public partial class Interpreter {
 
         output.Flush();
         editor.Header = prompted ? StackLine(terminal is { Colors: true }) : "";
-        editor.Prompt = state.IsDefining ? (Continuation, Role.Faint) : (Prompt, Role.Prompt);
+        editor.Prompt = state.Compiler.IsDefining ? (Continuation, Role.Faint) : (Prompt, Role.Prompt);
         prompted = true;
 
         var line = editor.ReadLine(out interrupted);
