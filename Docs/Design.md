@@ -135,6 +135,32 @@ Everything else lives as long as what it came from, or is short-lived in a way t
 A word that throws releases what it took, and a word that sets something up around an xt releases it on the way out, even when the xt throws.
 Strings cross from one task to another as copies.
 
+## Memory and resources
+
+A program releases what it opens or allocates, with the word whose help names it, and Ian's Forth gives it a place to say so as soon as it has the thing.
+SCOPE-EXECUTE runs an xt, and when the xt ends, whether it returns or throws, it runs what FREE-LATER, CLOSE-LATER and EXECUTE-LATER registered inside it, newest first, as Go's defer does:
+
+```forth
+: FIRST-LINE ( addr u -- )  S>FILE DUP CLOSE-LATER  PAD 80 ROT READ-LINE THROW DROP  PAD SWAP TYPE ;
+S\" one\ntwo" ' FIRST-LINE SCOPE-EXECUTE  \ one
+```
+
+Each task's word is a scope of its own, and the whole program is the main task's, so what's registered outside any SCOPE-EXECUTE is released when the program ends.
+Each opening that one word closes or frees has a form that opens it, runs an xt with it on top of the stack, and releases it as the xt ends, such as OPEN-FILE-EXECUTE, ALLOCATE-EXECUTE and TABLE-EXECUTE.
+
+When the xt and a release both fail, the xt's exception is the one thrown, since it's usually the cause, and the release's is printed as a warning.
+A release that fails after the xt returned is thrown, so a file that couldn't be closed doesn't go unnoticed.
+
+FREE gives back only what the program was given to give back: memory from ALLOCATE, and what a word whose help says to FREE it left.
+For anything else, such as PAD, a string that S" left, or memory that was already given back, it gives -60 rather than freeing memory that something else still uses:
+
+```forth
+PAD FREE .  \ -60
+```
+
+An address stays wrong after its memory is given back, even once the memory is reused, so a word that uses an old address throws rather than reading someone else's data.
+`ians-forth --test` lists the memory and files each test file left allocated or open, with the word that made each, as `--cover` lists the definitions that didn't run.
+
 ## Comments and contracts
 
 A stack comment on your definition documents it.

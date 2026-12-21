@@ -68,10 +68,25 @@ public static partial class Words {
                     return error;
                 }
 
-                state.Stack.Push(state.Memory.Attach(new Xml(root!)));
+                state.Stack.Push(state.Memory.Hand(new Xml(root!)));
 
                 return Result.Ok;
             }),
+        ["S>XML-EXECUTE", """
+            ( i*x addr u xt -- j*x )
+
+            Reads the XML text in the string, as S>XML does, runs the word with the execution token xt with the handle on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
+            The word takes ( i*x xml -- j*x ).
+
+                : .TITLE ( xml -- )  S" title" ROT XML$@ TYPE ;
+                S" <book><title>Dune</title></book>" ' .TITLE S>XML-EXECUTE  \ Dune
+
+            S>XML-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: S>XML, XML$@, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("S>XML", Releasing("S>XML-EXECUTE", "FREE"), ior: false),
 
         ["XML$@", """
             ( addr u xml -- addr2 u2 )

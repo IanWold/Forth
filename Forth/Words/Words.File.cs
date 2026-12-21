@@ -91,6 +91,25 @@ public static partial class Words {
             """
         ] =
             Opening(FileMode.Create, -63),
+        ["CREATE-FILE-EXECUTE", """
+            ( i*x addr u fam xt -- j*x )
+
+            Makes a new file with the name in the string and opens it, as CREATE-FILE does, runs the word with the execution token xt with the file id on top of the stack, and closes the file when xt ends, whether it returns or throws.
+            The word takes ( i*x fileid -- j*x ).
+
+                : GREET ( fileid -- )  S" Hello" ROT WRITE-LINE THROW ;
+                S" made.txt" W/O ' GREET CREATE-FILE-EXECUTE
+                S" made.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ Hello
+
+            It throws CREATE-FILE's ior if it can't make the file.
+            It closes the file as CLOSE-LATER does in a SCOPE-EXECUTE, so a close that fails is reported as SCOPE-EXECUTE reports any release.
+
+            CREATE-FILE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CREATE-FILE, OPEN-FILE-EXECUTE, CLOSE-LATER, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("CREATE-FILE", Releasing("CREATE-FILE-EXECUTE", "CLOSE-FILE")),
 
         ["OPEN-FILE", """
             ( addr u fam -- fileid ior )
@@ -116,6 +135,25 @@ public static partial class Words {
             """
         ] =
             Opening(FileMode.Open, -69),
+        ["OPEN-FILE-EXECUTE", """
+            ( i*x addr u fam xt -- j*x )
+
+            Opens the file with the name in the string, as OPEN-FILE does, runs the word with the execution token xt with the file id on top of the stack, and closes the file when xt ends, whether it returns or throws.
+            The word takes ( i*x fileid -- j*x ).
+
+                S" Hello" S" greeting.txt" SPIT-FILE
+                : FIRST-LINE ( fileid -- )  PAD 80 ROT READ-LINE THROW DROP  PAD SWAP TYPE ;
+                S" greeting.txt" R/O ' FIRST-LINE OPEN-FILE-EXECUTE  \ Hello
+
+            It throws OPEN-FILE's ior if it can't open the file.
+            It closes the file as CLOSE-LATER does in a SCOPE-EXECUTE, so a close that fails is reported as SCOPE-EXECUTE reports any release.
+
+            OPEN-FILE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-FILE, CREATE-FILE-EXECUTE, CLOSE-LATER, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("OPEN-FILE", Releasing("OPEN-FILE-EXECUTE", "CLOSE-FILE")),
 
         ["CLOSE-FILE", """
             ( fileid -- ior )
@@ -1003,6 +1041,21 @@ public static partial class Words {
 
                 return Result.Ok;
             }),
+        ["S>FILE-EXECUTE", """
+            ( i*x addr u xt -- j*x )
+
+            Makes a file id that reads a copy of the string, as S>FILE does, runs the word with the execution token xt with the file id on top of the stack, and closes it when xt ends, whether it returns or throws.
+            The word takes ( i*x fileid -- j*x ).
+
+                : .LINES ( fileid -- )  [: TYPE ." !" SPACE ;] EACH-LINE ;
+                S\" one\ntwo" ' .LINES S>FILE-EXECUTE  \ one! two!
+
+            S>FILE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: S>FILE, $>FILE-EXECUTE, CLOSE-LATER, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("S>FILE", Releasing("S>FILE-EXECUTE", "CLOSE-FILE"), ior: false),
 
         ["$>FILE", """
             ( $addr -- fileid )
@@ -1057,6 +1110,25 @@ public static partial class Words {
 
                 return Result.Ok;
             }),
+        ["$>FILE-EXECUTE", """
+            ( i*x $addr xt -- j*x )
+
+            Makes a file id that adds what's written to it to the string in the variable at $addr, as $>FILE does, runs the word with the execution token xt with the file id on top of the stack, and closes it when xt ends, whether it returns or throws.
+            The word takes ( i*x fileid -- j*x ).
+
+                VARIABLE NOTES
+                : JOT ( fileid -- )  S" first" ROT WRITE-LINE THROW ;
+                NOTES ' JOT $>FILE-EXECUTE
+                NOTES $@ TYPE  \ first
+
+            Closing it leaves the string in the variable, so give it back with $FREE when you've finished with it.
+
+            $>FILE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: $>FILE, S>FILE-EXECUTE, OUTFILE-EXECUTE, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("$>FILE", Releasing("$>FILE-EXECUTE", "CLOSE-FILE"), ior: false),
 
         ["COPY-FID", """
             ( fileid1 fileid2 -- ior )
@@ -1450,7 +1522,10 @@ public static partial class Words {
             codes[count++] = code;
         }
 
-        state.Memory.TryAllocate(count, out var address);
+        if (!state.Memory.TryHand(count, out var address)) {
+            return Errors.Thrown(-59);
+        }
+
         codes.AsSpan(0, count).CopyTo(state.Memory.Span(address, count));
         state.Stack.Push(address, count);
 

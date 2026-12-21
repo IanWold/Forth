@@ -161,6 +161,25 @@ public static partial class Words {
 
                 return Result.Ok;
             }),
+        ["OPEN-GUNZIP-EXECUTE", """
+            ( i*x fileid1 xt -- j*x )
+
+            Makes a file that unpacks the gzip data in fileid1 as it's read, as OPEN-GUNZIP does, runs the word with the execution token xt with the new file id on top of the stack, and closes it when xt ends, whether it returns or throws.
+            The word takes ( i*x fileid2 -- j*x ).
+
+                S" seq 3 | gzip > counted.gz" SYSTEM
+                : .LINES ( fileid -- )  [: TYPE SPACE ;] EACH-LINE ;
+                S" counted.gz" R/O OPEN-FILE THROW ' .LINES OPEN-GUNZIP-EXECUTE  \ 1 2 3
+
+            Closing the new file closes fileid1 as well, as it does for OPEN-GUNZIP, so don't close fileid1 yourself.
+            It throws OPEN-GUNZIP's ior if it can't read fileid1, and then fileid1 stays open.
+
+            OPEN-GUNZIP-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-GUNZIP, EACH-LINE, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("OPEN-GUNZIP", Releasing("OPEN-GUNZIP-EXECUTE", "CLOSE-FILE")),
 
         ["EACH-ZIP-FILE", """
             ( addr u xt -- )
@@ -410,7 +429,9 @@ public static partial class Words {
             return new Error(-59, $"Requires a result of at most {Memory.Limit} bytes.");
         }
 
-        state.Memory.TryAllocate(bytes.Length, out var address);
+        if (!state.Memory.TryHand(bytes.Length, out var address)) {
+            return Errors.Thrown(-59);
+        }
 
         var cells = state.Memory.Span(address, bytes.Length);
 

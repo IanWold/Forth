@@ -480,7 +480,7 @@ public static partial class Words {
             """
         ] =
             Take((state, size) => {
-                var allocated = state.Memory.TryAllocate(size, out var address);
+                var allocated = state.Memory.TryHand(size, out var address);
 
                 state.Stack.Push(address, allocated ? 0 : -59);
 
@@ -490,18 +490,21 @@ public static partial class Words {
         ["FREE", """
             ( addr -- ior )
 
-            Gives back memory that was reserved by ALLOCATE.
+            Gives back memory that was reserved by ALLOCATE, or that a word such as SLURP-FILE or TABLE left for you to give back with FREE.
             The ior is 0 if it worked or -60 if it didn't.
 
                 100 ALLOCATE THROW VALUE SCORES
                 SCORES FREE THROW
 
             Don't use the memory after that.
+            FREE gives -60 for memory that was already given back, and for memory that Ian's Forth owns, such as PAD or a string that S" leaves, instead of giving it back.
 
-            See also: ALLOCATE, RESIZE
+                SCORES FREE .  \ -60
+
+            See also: ALLOCATE, RESIZE, FREE-LATER
             """
         ] =
-            Take((state, address) => state.Stack.Push(state.Memory.TryFree(address) ? 0 : -60)),
+            Take((state, address) => state.Stack.Push(state.Memory.TryFreeHanded(address) ? 0 : -60)),
 
         ["RESIZE", """
             ( addr1 u -- addr2 ior )
@@ -515,6 +518,7 @@ public static partial class Words {
 
             What's stored in the memory stays the same, except that the end is lost if the new size is smaller.
             The address never changes in Ian's Forth, but it might in other Forths, so always use the new one.
+            It works on the memory that FREE accepts, except what TABLE, S>JSON and other words that leave a handle return, and gives -61 for anything else.
 
             See also: ALLOCATE, FREE
             """
@@ -528,11 +532,231 @@ public static partial class Words {
                 var size = stateStack.Pop();
                 var address = stateStack.Pop();
 
-                stateStack.Push(address, state.Memory.TryResize(address, size) ? 0 : -61);
+                stateStack.Push(address, state.Memory.TryResizeHanded(address, size) ? 0 : -61);
 
                 return Result.Ok;
             }),
+
+        ["SCOPE-EXECUTE", """
+            ( i*x xt -- j*x )
+
+            Runs the word with the execution token xt, and when it ends, whether it returns or throws, runs what EXECUTE-LATER, FREE-LATER and CLOSE-LATER registered while it ran, newest first, as Go's defer does at the end of a function.
+            So a word can arrange to close what it opens right where it opens it, and it's closed even when something after that throws.
+
+                : RELEASED ( n -- )  ." released " . ;
+                : WORK ( -- )  1 ['] RELEASED EXECUTE-LATER  2 ['] RELEASED EXECUTE-LATER  ." working " ;
+                ' WORK SCOPE-EXECUTE  \ working released 2 released 1
+
+            The releases run when xt throws too, and then the error goes on to the CATCH around it:
+
+                : FAIL ( -- )  3 ['] RELEASED EXECUTE-LATER  100 THROW ;
+                ' FAIL ' SCOPE-EXECUTE CATCH .  \ released 3 100
+
+            If a release throws, the other releases still run, and then SCOPE-EXECUTE throws the first release's error and prints any other's as a warning.
+            If xt threw as well, SCOPE-EXECUTE throws xt's error, which says what went wrong first, and prints each release's as a warning.
+
+            Scopes nest, and each task has its own.
+            A task's whole word is a scope too, so what it registers outside SCOPE-EXECUTE is released when the task ends.
+            In the main task, what's registered outside SCOPE-EXECUTE is released when the program ends.
+
+            SCOPE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: EXECUTE-LATER, FREE-LATER, CLOSE-LATER, CATCH, OPEN-FILE-EXECUTE, ALLOCATE-EXECUTE
+            """
+        ] =
+            Resolving((state, word) => {
+                var start = state.Job.Later.Count;
+
+                return EndScope(state, start, word.Call(state));
+            }),
+
+        ["EXECUTE-LATER", """
+            ( x xt -- )
+
+            Registers the word with the execution token xt to run with x on the stack when the scope around it ends, so the word takes ( x -- ).
+
+                : CLOSED ( n -- )  ." closed " . ;
+                : WORK ( -- )  7 ['] CLOSED EXECUTE-LATER  ." working " ;
+                ' WORK SCOPE-EXECUTE  \ working closed 7
+
+            The scope is the nearest SCOPE-EXECUTE, or a task's whole word, or in the main task, the whole program, whose releases run when it ends, when BYE runs, or when you leave the prompt.
+            The word runs whether the scope returns or throws, and the newest one registered runs first.
+            FREE-LATER and CLOSE-LATER register the two releases that programs need most.
+
+            EXECUTE-LATER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SCOPE-EXECUTE, FREE-LATER, CLOSE-LATER
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var word)) {
+                    return Errors.Token();
+                }
+
+                state.Job.Later.Add((stateStack.Pop(), word));
+
+                return Result.Ok;
+            }),
+
+        ["FREE-LATER", """
+            ( addr -- )
+
+            Gives back the memory at addr with FREE when the scope around it ends, and throws FREE's ior if it isn't 0, as EXECUTE-LATER with FREE THROW would.
+
+                : SQUARES ( n -- )  DUP ALLOCATE THROW  DUP FREE-LATER  SWAP 0 DO  I I * OVER I CELLS + !  LOOP  3 CELLS + @ . ;
+                10 ' SQUARES SCOPE-EXECUTE  \ 9
+
+            The memory has to come from ALLOCATE or from a word that says to give it back with FREE.
+            It isn't checked until the scope ends, so memory that FREE refuses makes the scope throw -60 then.
+
+            FREE-LATER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: FREE, SCOPE-EXECUTE, EXECUTE-LATER, ALLOCATE-EXECUTE
+            """
+        ] =
+            Later(Releasing("FREE-LATER", "FREE")),
+
+        ["CLOSE-LATER", """
+            ( fileid -- )
+
+            Closes the file with CLOSE-FILE when the scope around it ends, and throws CLOSE-FILE's ior if it isn't 0, as EXECUTE-LATER with CLOSE-FILE THROW would.
+
+                S" Hello" S" later.txt" SPIT-FILE
+                : FIRST-LINE ( -- )  S" later.txt" R/O OPEN-FILE THROW  DUP CLOSE-LATER  PAD 80 ROT READ-LINE THROW DROP  PAD SWAP TYPE ;
+                ' FIRST-LINE SCOPE-EXECUTE  \ Hello
+
+            It takes any file id that CLOSE-FILE closes, such as one from OPEN-PIPE, S>FILE or a socket.
+
+            CLOSE-LATER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CLOSE-FILE, SCOPE-EXECUTE, EXECUTE-LATER, OPEN-FILE-EXECUTE
+            """
+        ] =
+            Later(Releasing("CLOSE-LATER", "CLOSE-FILE")),
+
+        ["ALLOCATE-EXECUTE", """
+            ( i*x u xt -- j*x )
+
+            Reserves u cells of memory, runs the word with the execution token xt with their address on top of the stack, and gives the memory back when xt ends, whether it returns or throws.
+            The word takes ( i*x addr -- j*x ).
+
+                : SUM ( addr -- n )  1 OVER !  2 OVER CELL+ !  DUP @ SWAP CELL+ @ + ;
+                2 ' SUM ALLOCATE-EXECUTE .  \ 3
+
+            It throws ALLOCATE's ior if it can't reserve the memory.
+            It frees the memory as FREE-LATER does in a SCOPE-EXECUTE, so a FREE that fails is reported as SCOPE-EXECUTE reports any release.
+
+            ALLOCATE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: ALLOCATE, FREE-LATER, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("ALLOCATE", Releasing("ALLOCATE-EXECUTE", "FREE")),
     };
+
+    public static Result EndScope(State state, int start, Result result) {
+        var later = state.Job.Later;
+
+        while (later.Count > start) {
+            var (value, release) = later[^1];
+            later.RemoveAt(later.Count - 1);
+            state.Stack.Push(value);
+
+            if (release.Call(state) is Error failed) {
+                if (result is Ok) {
+                    result = failed;
+                }
+                else {
+                    state.Warn($"A release failed after an earlier error: {failed.Chain}", "release");
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private static Word Later(Word release) => new(state => {
+        if (state.Stack.Count < 1) {
+            return Errors.Underflow(1);
+        }
+
+        state.Job.Later.Add((state.Stack.Pop(), release));
+
+        return Result.Ok;
+    });
+
+    private static Word Releasing(string name, string closing, bool status = false) {
+        Word? close = null;
+
+        return new(state => {
+            close ??= BuiltIn(closing);
+
+            if (close.Action(state) is not Ok and var failed) {
+                return failed;
+            }
+
+            var stateStack = state.Stack;
+            var ior = stateStack.Pop();
+            var code = status ? stateStack.Pop() : 0;
+
+            if (ior != 0) {
+                stateStack.Push(ior);
+                return Dictionary["THROW"].Action(state);
+            }
+
+            if (status) {
+                state.Job.CommandStatus = code;
+            }
+
+            return Result.Ok;
+        }) { Name = name };
+    }
+
+    private static Word Scoped(string opening, Word release, bool ior = true) {
+        Word? open = null;
+
+        return new(state => {
+            var stateStack = state.Stack;
+            if (stateStack.Count < 1) {
+                return Errors.Underflow(1);
+            }
+
+            if (!state.TryGetWord(stateStack.Pop(), out var word)) {
+                return Errors.Token();
+            }
+
+            open ??= BuiltIn(opening);
+
+            if (open.Action(state) is not Ok and var failed) {
+                return failed;
+            }
+
+            if (ior) {
+                var code = stateStack.Pop();
+
+                if (code != 0) {
+                    stateStack.Pop();
+                    stateStack.Push(code);
+                    return Dictionary["THROW"].Action(state);
+                }
+            }
+
+            var later = state.Job.Later;
+            var start = later.Count;
+
+            later.Add((stateStack.Peek(), release));
+
+            return EndScope(state, start, word.Call(state));
+        });
+    }
+
+    private static Word BuiltIn(string name) =>
+        TryGetBuiltIn(name, out var word, out _) ? word : throw new InvalidOperationException($"{name} isn't a built-in word.");
 
     [Inline]
     private static Word Copying(Action<Memory, long, long, int> copy) => new(state => {

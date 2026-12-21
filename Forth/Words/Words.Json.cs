@@ -74,10 +74,25 @@ public static partial class Words {
                     return error;
                 }
 
-                state.Stack.Push(state.Memory.Attach(new Json(value)));
+                state.Stack.Push(state.Memory.Hand(new Json(value)));
 
                 return Result.Ok;
             }),
+        ["S>JSON-EXECUTE", """
+            ( i*x addr u xt -- j*x )
+
+            Reads the JSON text in the string, as S>JSON does, runs the word with the execution token xt with the handle on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
+            The word takes ( i*x json -- j*x ).
+
+                : .NAME ( json -- )  S" name" ROT JSON$@ TYPE ;
+                S\" {\"name\":\"Ada\"}" ' .NAME S>JSON-EXECUTE  \ Ada
+
+            S>JSON-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: S>JSON, JSON$@, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("S>JSON", Releasing("S>JSON-EXECUTE", "FREE"), ior: false),
 
         ["JSON@", """
             ( addr u json -- n )

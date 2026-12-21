@@ -640,6 +640,24 @@ public static partial class Words {
                 state.Stack.Push(address, address == 0 ? -59 : 0);
                 return Result.Ok;
             }),
+        ["NATIVE-ALLOCATE-EXECUTE", """
+            ( i*x u xt -- j*x )
+
+            Allocates u bytes of native memory, as NATIVE-ALLOCATE does, runs the word with the execution token xt with its native address on top of the stack, and frees it with NATIVE-FREE when xt ends, whether it returns or throws.
+            The word takes ( i*x a -- j*x ).
+
+                : ROUND-TRIP ( a -- u )  100000 OVER NATIVE-L!  NATIVE-L@ ;
+                4 ' ROUND-TRIP NATIVE-ALLOCATE-EXECUTE .  \ 100000
+
+            It throws NATIVE-ALLOCATE's ior if it can't allocate the memory.
+            C mustn't keep the address once xt ends.
+
+            NATIVE-ALLOCATE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: NATIVE-ALLOCATE, NATIVE-FREE, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("NATIVE-ALLOCATE", Releasing("NATIVE-ALLOCATE-EXECUTE", "NATIVE-FREE")),
 
         ["NATIVE-FREE", """
             ( a -- ior )

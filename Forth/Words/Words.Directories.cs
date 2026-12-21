@@ -98,6 +98,25 @@ public static partial class Words {
 
                 return Result.Ok;
             }),
+        ["OPEN-DIR-EXECUTE", """
+            ( i*x addr u xt -- j*x )
+
+            Opens the folder with the name in the string, as OPEN-DIR does, runs the word with the execution token xt with the folder id on top of the stack, and closes the folder when xt ends, whether it returns or throws.
+            The word takes ( i*x dirid -- j*x ).
+
+                S" shelf" MAKE-DIR THROW
+                S" Ant" S" shelf/a.txt" SPIT-FILE
+                : FIRST-NAME ( dirid -- )  PAD 256 ROT READ-DIR THROW DROP  PAD SWAP TYPE ;
+                S" shelf" ' FIRST-NAME OPEN-DIR-EXECUTE  \ a.txt
+
+            It throws OPEN-DIR's ior if it can't open the folder, and CLOSE-DIR's if it can't close it, as SCOPE-EXECUTE throws any release's.
+
+            OPEN-DIR-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-DIR, CLOSE-DIR, READ-DIR, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("OPEN-DIR", Releasing("OPEN-DIR-EXECUTE", "CLOSE-DIR")),
 
         ["READ-DIR", """
             ( addr u1 dirid -- u2 flag ior )

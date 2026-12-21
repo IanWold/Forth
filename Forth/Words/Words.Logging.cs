@@ -219,8 +219,9 @@ public static partial class Words {
         var memory = state.Memory;
         var fields = state.Job.LogFields;
 
+        state.Job.LogFields = [];
+
         if (level < memory[State.LogLevel]) {
-            fields.Clear();
             return Result.Ok;
         }
 
@@ -265,7 +266,6 @@ public static partial class Words {
             }
         }
 
-        fields.Clear();
         line.Append('\n');
 
         if (!state.TryGetFile(memory[State.LogFid], out var file)) {

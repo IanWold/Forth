@@ -754,7 +754,7 @@ public static partial class Words {
         var headers = job.RequestHeaders.ToArray();
         response = null!;
 
-        job.RequestHeaders.Clear();
+        job.RequestHeaders = [];
         job.ResponseHeaders.Clear();
 
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) {

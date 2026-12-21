@@ -97,9 +97,28 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                state.Stack.Push(state.Memory.Attach(new MemorySystem(state)));
+                state.Stack.Push(state.Memory.Hand(new MemorySystem(state)));
                 return Result.Ok;
             }),
+        ["MEMORY-SYSTEM-EXECUTE", """
+            ( i*x xt -- j*x )
+
+            Makes a new, empty file system in memory, as MEMORY-SYSTEM does, runs the word with the execution token xt with the file system on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
+            The word takes ( i*x fs -- j*x ).
+
+                : SETUP ( -- )  S" 42" S" answer.txt" SPIT-FILE ;
+                : .ANSWER ( -- )  S" answer.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW ;
+                : CHECK-ANSWER ( fs -- )  DUP ['] SETUP FILE-SYSTEM-EXECUTE  ['] .ANSWER FILE-SYSTEM-EXECUTE ;
+                ' CHECK-ANSWER MEMORY-SYSTEM-EXECUTE  \ 42
+
+            It doesn't make the file system the one that the file words use, so give it to FILE-SYSTEM-EXECUTE for that, as CHECK-ANSWER does.
+
+            MEMORY-SYSTEM-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: MEMORY-SYSTEM, FILE-SYSTEM-EXECUTE, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("MEMORY-SYSTEM", Releasing("MEMORY-SYSTEM-EXECUTE", "FREE"), ior: false),
 
         ["ZIP-SYSTEM", """
             ( fileid -- fs )
@@ -124,6 +143,26 @@ public static partial class Words {
             """
         ] =
             Take((state, id) => Archive(state, id, "zip file", file => new ZipSystem(state, id, file))),
+        ["ZIP-SYSTEM-EXECUTE", """
+            ( i*x fileid xt -- j*x )
+
+            Reads the zip file that fileid stands for as a file system, as ZIP-SYSTEM does, runs the word with the execution token xt with the file system on top of the stack, and gives the file system back with FREE when xt ends, whether it returns or throws.
+            The word takes ( i*x fs -- j*x ).
+            If site.zip holds a web page:
+
+                : .PAGE ( -- )  S" index.html" SLURP-FILE  2DUP TYPE  DROP FREE THROW ;
+                : SHOW ( fs -- )  ['] .PAGE FILE-SYSTEM-EXECUTE ;
+                : SHOW-ZIP ( fileid -- )  ['] SHOW ZIP-SYSTEM-EXECUTE ;
+                S" site.zip" R/O BIN ' SHOW-ZIP OPEN-FILE-EXECUTE  \ <h1>Hello</h1>
+
+            The zip file stays open, so close it afterwards, as OPEN-FILE-EXECUTE does here.
+
+            ZIP-SYSTEM-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: ZIP-SYSTEM, TAR-SYSTEM-EXECUTE, FILE-SYSTEM-EXECUTE, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("ZIP-SYSTEM", Releasing("ZIP-SYSTEM-EXECUTE", "FREE"), ior: false),
 
         ["TAR-SYSTEM", """
             ( fileid -- fs )
@@ -149,6 +188,26 @@ public static partial class Words {
             """
         ] =
             Take((state, id) => Archive(state, id, "tar file", file => new TarSystem(state, id, file))),
+        ["TAR-SYSTEM-EXECUTE", """
+            ( i*x fileid xt -- j*x )
+
+            Reads the tar file that fileid stands for as a file system, as TAR-SYSTEM does, runs the word with the execution token xt with the file system on top of the stack, and gives the file system back with FREE when xt ends, whether it returns or throws.
+            The word takes ( i*x fs -- j*x ).
+            If site.tar.gz holds a web page and its style sheet:
+
+                : .NAME ( addr u -- )  TYPE SPACE ;
+                : SITE-NAMES ( fs -- )  S" site" ROT ['] .NAME FS-DIR THROW ;
+                : LIST-TAR ( fileid -- )  ['] SITE-NAMES TAR-SYSTEM-EXECUTE ;
+                S" site.tar.gz" R/O BIN ' LIST-TAR OPEN-FILE-EXECUTE  \ css index.html
+
+            The tar file stays open, so close it afterwards, as OPEN-FILE-EXECUTE does here.
+
+            TAR-SYSTEM-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TAR-SYSTEM, ZIP-SYSTEM-EXECUTE, FILE-SYSTEM-EXECUTE, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("TAR-SYSTEM", Releasing("TAR-SYSTEM-EXECUTE", "FREE"), ior: false),
 
         ["FS-OPEN", """
             ( addr u fam fs -- fileid ior )
@@ -214,6 +273,26 @@ public static partial class Words {
 
                 return Result.Ok;
             }),
+        ["FS-OPEN-EXECUTE", """
+            ( i*x addr u fam fs xt -- j*x )
+
+            Opens the file with the name in the string in the file system fs, as FS-OPEN does, runs the word with the execution token xt with the file id on top of the stack, and closes the file when xt ends, whether it returns or throws.
+            The word takes ( i*x fileid -- j*x ).
+            If site.zip holds a style sheet:
+
+                : .STYLE ( fileid -- )  SLURP-FID  2DUP TYPE  DROP FREE THROW ;
+                : STYLE ( fs -- )  >R S" css/style.css" R/O R> ['] .STYLE FS-OPEN-EXECUTE ;
+                : SHOW-STYLE ( fileid -- )  ['] STYLE ZIP-SYSTEM-EXECUTE ;
+                S" site.zip" R/O BIN ' SHOW-STYLE OPEN-FILE-EXECUTE  \ body {}
+
+            It throws FS-OPEN's ior if it can't open the file.
+
+            FS-OPEN-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: FS-OPEN, OPEN-FILE-EXECUTE, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("FS-OPEN", Releasing("FS-OPEN-EXECUTE", "CLOSE-FILE")),
 
         ["FS-DIR", """
             ( addr u fs xt -- ior )
@@ -396,7 +475,7 @@ public static partial class Words {
         }
 
         try {
-            state.Stack.Push(state.Memory.Attach(read(file)));
+            state.Stack.Push(state.Memory.Hand(read(file)));
             return Result.Ok;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {

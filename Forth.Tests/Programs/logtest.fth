@@ -52,6 +52,12 @@ T{ 1 2 ' LOG-FIELD# CATCH -> 1 2 -4 }T
 T{ 1 2 3 ' LOG-FIELD CATCH -> 1 2 3 -4 }T
 T{ S" after" LOG-INFO LOGGED S\" INFO after\n" S= -> TRUE }T
 
+: FIELD-THEN-FAIL ( -- )  S" v" S" k" LOG-FIELD  7 THROW ;
+: LOG-THEN-FAIL ( -- )  S" inner" LOG-INFO  S" v" S" k" LOG-FIELD  7 THROW ;
+T{ ' FIELD-THEN-FAIL CATCH S" next" LOG-INFO LOGGED S\" INFO next\n" S= -> 7 TRUE }T
+T{ S" a" S" outer" LOG-FIELD ' FIELD-THEN-FAIL CATCH S" kept" LOG-INFO LOGGED S\" INFO kept outer=a\n" S= -> 7 TRUE }T
+T{ S" a" S" outer" LOG-FIELD ' LOG-THEN-FAIL CATCH S" after" LOG-INFO LOGGED S\" INFO inner outer=a\nINFO after\n" S= -> 7 TRUE }T
+
 TESTING LOG-FIELD QUOTING
 
 : QUOTED ( addr u -- addr2 u2 )  S" k" LOG-FIELD S" m" LOG-INFO LOGGED ;

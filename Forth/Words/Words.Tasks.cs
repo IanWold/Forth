@@ -501,7 +501,24 @@ public static partial class Words {
             See also: SEND, RECEIVE, SEND$, RECEIVE$, CLOSE-CHANNEL, WAIT-CHANNELS, FREE
             """
         ] =
-            Take((state, capacity) => state.Stack.Push(state.Memory.Attach(new Channel((long)Math.Min((ulong)capacity, long.MaxValue))))),
+            Take((state, capacity) => state.Stack.Push(state.Memory.Hand(new Channel((long)Math.Min((ulong)capacity, long.MaxValue))))),
+        ["CHANNEL-EXECUTE", """
+            ( i*x u xt -- j*x )
+
+            Makes a channel that holds u items, as CHANNEL does, runs the word with the execution token xt with the channel on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
+            The word takes ( i*x channel -- j*x ).
+
+                : ECHO ( channel -- )  42 OVER SEND  RECEIVE DROP . ;
+                1 ' ECHO CHANNEL-EXECUTE  \ 42
+
+            Every task that uses the channel has to be finished with it before xt ends.
+
+            CHANNEL-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CHANNEL, SEND, RECEIVE, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("CHANNEL", Releasing("CHANNEL-EXECUTE", "FREE"), ior: false),
 
         ["SEND", """
             ( x channel -- )
@@ -772,7 +789,10 @@ public static partial class Words {
 
             if (channel.TryTake(out var message)) {
                 if (message.Text is long[] text) {
-                    state.Memory.TryAllocate(text.Length, out var address);
+                    if (!state.Memory.TryHand(text.Length, out var address)) {
+                        return new Error(-59, "Not enough memory for the string, so it was lost.");
+                    }
+
                     text.CopyTo(state.Memory.Span(address, text.Length));
                     stateStack.Push(address, text.Length);
                 }

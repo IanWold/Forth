@@ -14,7 +14,7 @@ public class AgentTaskTests {
         var (status, output, errors) = await Test(task, "solution", TestContext.Current.CancellationToken);
 
         Assert.True(status == 0, output + errors);
-        Assert.Matches(@"\d+ tests? passed\.\n\z", output);
+        Assert.Matches(@"(?m)^\d+ tests? passed\.$", output);
     }
 
     [Theory(Timeout = 120_000)]

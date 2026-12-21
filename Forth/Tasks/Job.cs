@@ -38,6 +38,7 @@ public class Job(long address, string name) {
     public long? Pictured { get; set; }
     public int Held { get; set; }
     public long Deadline { get; set; } = long.MaxValue;
+    public List<(long Value, Word Release)> Later { get; set; } = [];
 
     public void Reset() {
         Stack = new();
@@ -60,6 +61,7 @@ public class Job(long address, string name) {
         Errno = 0;
         Held = 0;
         Deadline = long.MaxValue;
+        Later = [];
         Wait = Wait.None;
         Ready = null;
         Awakened = false;

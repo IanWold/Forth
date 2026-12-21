@@ -355,7 +355,7 @@ public class Scheduler(State state) {
         Result result;
 
         try {
-            result = word.Call(state);
+            result = Words.EndScope(state, 0, word.Call(state));
         }
         catch (Exception exception) when (exception is not OutOfMemoryException) {
             result = new Error(Errors.Unsupported, $"Internal error: {exception.Message}");

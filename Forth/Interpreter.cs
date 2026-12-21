@@ -59,6 +59,20 @@ public partial class Interpreter {
     public void Cover() =>
         state.Testing.Coverage = new Coverage(state);
 
+    public void Track() =>
+        state.Memory.Leaks = new Leaks(state);
+
+    public List<string> Leaked(string name) =>
+        state.Memory.Leaks?.Describe(name) ?? [];
+
+    public Result End(Result result) {
+        var ended = Guard(() => Words.EndScope(state, 0, result));
+
+        state.ReportWarnings();
+
+        return ended;
+    }
+
     public List<Covered> Covered() =>
         state.Testing.Coverage?.Results(state) ?? [];
 

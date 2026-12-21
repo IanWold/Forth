@@ -171,6 +171,11 @@ T{ S" Bad Name: x" ' HTTP-HEADER CATCH NIP NIP -> -275 }T
 T{ S\" X-Bad: a\nb" ' HTTP-HEADER CATCH NIP NIP -> -275 }T
 T{ S\" X-Bad: a\rb" ' HTTP-HEADER CATCH NIP NIP -> -275 }T
 
+: HEADER-THEN-FAIL ( -- )  S" X-Test: yes" HTTP-HEADER  7 THROW ;
+T{ ' HEADER-THEN-FAIL CATCH S" /header/X-Test" ASK ANSWER NIP -> 7 200 0 }T
+T{ S" X-Outer: kept" HTTP-HEADER ' HEADER-THEN-FAIL CATCH S" /header/X-Outer" ASK ANSWER S" kept" S= -> 7 200 TRUE }T
+T{ S" /header/X-Outer" ASK ANSWER NIP -> 200 0 }T
+
 T{ S" /hello" ASK S" content-type" HTTP-HEADER@ S" text/plain; charset=utf-8" S= -> 200 TRUE }T
 T{ S" X-Missing" HTTP-HEADER@ NIP -> 0 }T
 T{ S" /twice" ASK S" X-Twice" HTTP-HEADER@ S" one, two" S= -> 200 TRUE }T
