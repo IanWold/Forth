@@ -420,10 +420,34 @@ public partial class ScriptTests {
             (
                 "rounds-test.fth",
                 """
-                : ONE-ROUND ( -- )  100 ALLOCATE THROW FREE-LATER  TABLE FREE-LATER  S" x" SCANNER FREE-LATER  S" text" S>FILE CLOSE-LATER  S" abc" GZIP DROP FREE-LATER ;
+                : ONE-ROUND ( -- )  100 ALLOCATE THROW FREE-LATER  TABLE FREE-LATER  S" x" SCANNER FREE-LATER  S" text" S>FILE CLOSE-LATER  S" abc" ['] TYPE >STRING-EXECUTE DROP FREE-LATER  S" abc" GZIP 2DROP ;
                 : ROUNDS ( n -- )  0 ?DO ['] ONE-ROUND SCOPE-EXECUTE LOOP ;
                 T{ 1000 ROUNDS -> }T
                 T{ 1000 ALLOCATE THROW FREE -> 0 }T
+                """
+            ),
+            (
+                "lifetimes-test.fth",
+                """
+                : SPEND ( -- )  20 0 ?DO  I N>S 2DROP  LOOP ;
+                TASK SPENDER  SPENDER CONSTRUCT
+                T{ ' SPEND SPENDER START-TASK PAUSE  S" abc" GZIP GUNZIP S" abc" COMPARE -> 0 }T
+                T{ S" abc" DEFLATE INFLATE S" abc" COMPARE  S" a b" TABULATE NIP -> 0 3 }T
+                : WRITE-PACKED ( fileid -- )  >R S" abc" GZIP R> WRITE-FILE THROW ;
+                S" packed.gz" W/O BIN ' WRITE-PACKED CREATE-FILE-EXECUTE
+                : UNPACK ( fileid -- addr u )  ['] SLURP-FID OPEN-GUNZIP-EXECUTE ;
+                T{ S" packed.gz" R/O BIN ' UNPACK OPEN-FILE-EXECUTE  OVER >R S" abc" COMPARE R> FREE -> 0 0 }T
+                0 VALUE PACKED
+                T{ S" packed.gz" R/O BIN OPEN-FILE THROW DUP TO PACKED OPEN-GUNZIP THROW CLOSE-FILE PACKED CLOSE-FILE -> 0 0 }T
+                BEGIN-IMPLEMENTATION QUIET-FILE
+                  CLOSER IMPLEMENTATION
+                  : CLOSE-FILE ( fileid -- ior )  CLOSE-FILE ;
+                END-IMPLEMENTATION
+                T{ S" x" S>FILE QUIET-FILE CLOSE-FILE -> 0 }T
+                1 CHANNEL VALUE HANDOFF
+                : RECEIVER ( -- )  HANDOFF RECEIVE DROP FREE-LATER ;
+                T{ ' RECEIVER SPENDER START-TASK  TABLE HANDOFF SEND  PAUSE -> }T
+                T{ HANDOFF FREE -> 0 }T
                 """
             ),
         ]) {
@@ -431,6 +455,7 @@ public partial class ScriptTests {
         }
 
         Assert.Equal(("2 tests passed.\n", "", 0), await Test("--test", "rounds-test.fth"));
+        Assert.Equal(("7 tests passed.\n", "", 0), await Test("--test", "lifetimes-test.fth"));
         Assert.Equal(
             ("2 tests passed.\nleak-test.fth left 3 blocks of memory allocated and 1 file open:\nleak-test.fth:2: SCRATCH\nleak-test.fth:4: OPEN-FILE\nleak-test.fth:5: TABLE\nleak-test.fth:10: PAUSE in task HELPER\n", "", 0),
             await Test("--test", "leak-test.fth")

@@ -43,7 +43,6 @@ public class State {
     private readonly Dictionary<Word, long> names = [with(ReferenceEqualityComparer.Instance)];
     private readonly Dictionary<long, Fid> files = [];
     private readonly Dictionary<long, Queue<string>> folders = [];
-    private readonly long[] transient = new long[8];
     private readonly List<string> arguments;
     private readonly Dictionary<string, (long Address, long Length)> permanent = [];
     private char[] scratch = new char[256];
@@ -51,7 +50,6 @@ public class State {
     private readonly List<string> warnings = [];
     private readonly TextWriter errors;
     private long nextFile = StandardError + 1;
-    private int nextTransient;
     private bool compiling;
     private bool simpleOrder = true;
     private volatile bool interrupted;
@@ -541,15 +539,11 @@ public class State {
             }
         }
 
-        ref var slot = ref transient[nextTransient];
-        nextTransient = (nextTransient + 1) % transient.Length;
-
-        if (slot == 0) {
-            Memory.TryAllocate(Math.Clamp(text.Length, 64, Memory.Limit), out slot);
+        if (!TryLend(Math.Min(text.Length, Memory.Limit), out address)) {
+            return Errors.Thrown(-59);
         }
 
-        address = slot;
-        length = Memory.Store(slot, text);
+        length = Memory.Store(address, text);
 
         return Result.Ok;
     }
@@ -561,21 +555,62 @@ public class State {
             return new Error(-59, $"Requires a string of at most {Memory.Limit} characters.");
         }
 
-        ref var slot = ref transient[nextTransient];
-        nextTransient = (nextTransient + 1) % transient.Length;
-
-        if (slot == 0) {
-            Memory.TryAllocate(Math.Clamp(codes.Length, 64, Memory.Limit), out slot);
-        }
-        else if (Memory.TryGetSize(slot, out var size) && size < codes.Length) {
-            Memory.TryResize(slot, Math.Max(codes.Length, Math.Min(size * 2, Memory.Limit)));
+        if (!TryLend(codes.Length, out address)) {
+            return Errors.Thrown(-59);
         }
 
-        address = slot;
-        
-        codes.CopyTo(Memory.Span(slot, codes.Length));
+        codes.CopyTo(Memory.Span(address, codes.Length));
 
         return Result.Ok;
+    }
+
+    public Result Transient(ReadOnlySpan<byte> bytes, out long address) {
+        address = 0;
+
+        if (bytes.Length > Memory.Limit) {
+            return new Error(-59, $"Requires a string of at most {Memory.Limit} bytes.");
+        }
+
+        if (!TryLend(bytes.Length, out address)) {
+            return Errors.Thrown(-59);
+        }
+
+        var cells = Memory.Span(address, bytes.Length);
+
+        for (var i = 0; i < bytes.Length; i++) {
+            cells[i] = bytes[i];
+        }
+
+        return Result.Ok;
+    }
+
+    private bool TryLend(int length, out long address) {
+        var job = Job;
+        var slots = job.Transient ??= new long[8];
+        ref var slot = ref slots[job.NextTransient];
+        job.NextTransient = (job.NextTransient + 1) % slots.Length;
+
+        if (slot == 0) {
+            if (!Memory.TryAllocate(Math.Max(length, Job.TransientSize), out slot)) {
+                slot = 0;
+                address = 0;
+                return false;
+            }
+        }
+        else if (Memory.TryGetSize(slot, out var size)) {
+            if (size < length) {
+                Memory.TryResize(slot, Math.Max(length, Math.Min(size * 2, Memory.Limit)));
+            }
+            else if (size > Job.LargeTransient && length <= size / 4) {
+                Memory.TryResize(slot, Math.Max(length, Job.TransientSize));
+            }
+        }
+
+        Memory.Leaks?.Lent();
+
+        address = slot;
+
+        return true;
     }
 
     public long Permanent(string text, out long length) {
@@ -670,9 +705,6 @@ public class State {
         return false;
     }
 
-    public void DetachFile(long id) =>
-        files.Remove(id);
-
     public long OpenFolder(Queue<string> entries) {
         folders[nextFile] = entries;
         return nextFile++;
@@ -690,6 +722,8 @@ public class State {
         }
 
         if (files.Remove(id, out var file)) {
+            Memory.Leaks?.Closed(id);
+
             try {
                 file.Close();
                 return true;
@@ -700,7 +734,17 @@ public class State {
         }
 
         if (TryGetFile(id, out file)) {
-            file.Close();
+            var closer = file.CanClose;
+
+            try {
+                file.Close();
+            }
+            finally {
+                if (closer) {
+                    Memory.TryFreeHanded(id);
+                }
+            }
+
             return true;
         }
 

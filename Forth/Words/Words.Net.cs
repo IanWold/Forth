@@ -38,7 +38,6 @@ public static partial class Words {
 
             The examples ask a test server on this computer, which Ian's Forth's tests start on port 8765.
             The URL has to start with http:// or https://.
-            The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
             It reads the page as UTF-8 text, as READ-FILE does from a file opened without BIN, so use HTTP-SAVE for pictures and other files that aren't text.
 
             A status of 400 or above isn't an exception, so check it:
@@ -52,7 +51,8 @@ public static partial class Words {
             HTTP-GET isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: HTTP-POST, HTTP-HEADER, HTTP-HEADER@, HTTP-SAVE, HTTP-TIMEOUT, FREE
-            """
+            """,
+            Lifetime.Caller("The string", "FREE")
         ] =
             Http("GET", sending: false),
 
@@ -69,13 +69,14 @@ public static partial class Words {
                 S" Content-Type: application/json" HTTP-HEADER
                 S\" {\"name\":\"Ada\"}" S" http://localhost:8765/echo" HTTP-POST .  2DUP TYPE  DROP FREE THROW  \ 200 POST {"name":"Ada"}
 
-            The rest works as it does for HTTP-GET: the string is in memory reserved by ALLOCATE, so give it back with FREE, and a status of 400 or above isn't an exception.
+            The rest works as it does for HTTP-GET, and a status of 400 or above isn't an exception.
             It throws exception -274 if it can't reach the server, and -275 if the URL isn't right.
 
             HTTP-POST isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: HTTP-GET, HTTP-PUT, HTTP-PATCH, HTTP-REQUEST, HTTP-HEADER, JSON{
-            """
+            """,
+            Lifetime.Caller("The string", "FREE")
         ] =
             Http("POST", sending: true),
 
@@ -86,13 +87,14 @@ public static partial class Words {
 
                 S" Ada" S" http://localhost:8765/echo" HTTP-PUT .  2DUP TYPE  DROP FREE THROW  \ 200 PUT Ada
 
-            It leaves the server's answer as a string, in memory reserved by ALLOCATE, so give it back with FREE, and the HTTP status.
+            It leaves the server's answer as a string, and the HTTP status.
             It throws exception -274 if it can't reach the server, and -275 if the URL isn't right.
 
             HTTP-PUT isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: HTTP-POST, HTTP-PATCH, HTTP-DELETE, HTTP-REQUEST
-            """
+            """,
+            Lifetime.Caller("The string", "FREE")
         ] =
             Http("PUT", sending: true),
 
@@ -103,13 +105,14 @@ public static partial class Words {
 
                 S" Ada" S" http://localhost:8765/echo" HTTP-PATCH .  2DUP TYPE  DROP FREE THROW  \ 200 PATCH Ada
 
-            It leaves the server's answer as a string, in memory reserved by ALLOCATE, so give it back with FREE, and the HTTP status.
+            It leaves the server's answer as a string, and the HTTP status.
             It throws exception -274 if it can't reach the server, and -275 if the URL isn't right.
 
             HTTP-PATCH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: HTTP-POST, HTTP-PUT, HTTP-REQUEST
-            """
+            """,
+            Lifetime.Caller("The string", "FREE")
         ] =
             Http("PATCH", sending: true),
 
@@ -120,13 +123,14 @@ public static partial class Words {
 
                 S" http://localhost:8765/echo" HTTP-DELETE .  2DUP TYPE  DROP FREE THROW  \ 200 DELETE
 
-            It leaves the server's answer as a string, in memory reserved by ALLOCATE, so give it back with FREE, and the HTTP status.
+            It leaves the server's answer as a string, and the HTTP status.
             It throws exception -274 if it can't reach the server, and -275 if the URL isn't right.
 
             HTTP-DELETE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: HTTP-GET, HTTP-PUT, HTTP-REQUEST
-            """
+            """,
+            Lifetime.Caller("The string", "FREE")
         ] =
             Http("DELETE", sending: false),
 
@@ -145,13 +149,13 @@ public static partial class Words {
                 S" " S" http://localhost:8765/hello" S" HEAD" HTTP-REQUEST .  DROP FREE THROW  \ 200
                 S" Content-Length" HTTP-HEADER@ TYPE  \ 13
 
-            The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
             It throws exception -274 if it can't reach the server, and -275 if the URL isn't right or the method has characters other than letters in it.
 
             HTTP-REQUEST isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: HTTP-GET, HTTP-POST, HTTP-HEADER@
-            """
+            """,
+            Lifetime.Caller("The string", "FREE")
         ] =
             new(state => {
                 if (state.Stack.Count < 6) {
@@ -273,12 +277,12 @@ public static partial class Words {
             Upper and lower case are the same in the name.
             When the answer has the header more than once, the values come together, with a comma and a space between them.
             Each task reads the answer to its own last request.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             HTTP-HEADER@ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: HTTP-HEADER, HTTP-GET, HTTP-REQUEST
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Text((state, name) => PushText(state, state.Job.ResponseHeaders.GetValueOrDefault(name, ""))),
 
@@ -319,14 +323,14 @@ public static partial class Words {
 
             The name can also be an address, such as 127.0.0.1 or ::1.
             What goes over the connection is UTF-8 text, as in a file opened without BIN.
-            CLOSE-SOCKET closes the connection when you've finished with it.
             While it waits for the other end, other tasks get a turn, and Ctrl+C stops it with exception -28, as it does READ-LINE and the other words that read.
             It throws exception -274 if it can't connect, as when nothing listens on the port, and -24 if n isn't from 1 to 65535.
 
             OPEN-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CLOSE-SOCKET, CREATE-SERVER, ACCEPT-SOCKET, READ-SOCKET, WRITE-SOCKET, HTTP-GET
-            """
+            """,
+            Lifetime.Caller("The connection", "CLOSE-SOCKET")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -381,7 +385,8 @@ public static partial class Words {
             CREATE-SERVER is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ACCEPT-SOCKET, CLOSE-SERVER, SERVE, LISTEN, OPEN-SOCKET
-            """
+            """,
+            Lifetime.Caller("The server", "CLOSE-SERVER")
         ] =
             Take((state, port) => {
                 if (Listen(port, out var server) is Error error) {
@@ -442,7 +447,6 @@ public static partial class Words {
                 PAD 80 ANSWERER READ-LINE THROW DROP  PAD SWAP TYPE  \ Hello
                 CALLER CLOSE-SOCKET  ANSWERER CLOSE-SOCKET  SERVER CLOSE-SERVER
 
-            CLOSE-SOCKET closes the connection when you've finished with it.
             SERVE takes connections one after another, and runs a word on each.
             While it waits, other tasks get a turn, and Ctrl+C stops it with exception -28.
             It throws exception -269 if server isn't one from CREATE-SERVER.
@@ -450,7 +454,8 @@ public static partial class Words {
             ACCEPT-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CREATE-SERVER, SERVE, CLOSE-SOCKET, OPEN-SOCKET
-            """
+            """,
+            Lifetime.Caller("The connection", "CLOSE-SOCKET")
         ] =
             Take((state, id) => {
                 if (Server(state, id, out var server) is Error error) {
@@ -697,12 +702,12 @@ public static partial class Words {
 
                 HOSTNAME NIP 0> .  \ -1
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             HOSTNAME is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CREATE-SERVER, GETENV
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             new(state => PushText(state, Dns.GetHostName())),
     };

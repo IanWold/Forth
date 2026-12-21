@@ -108,13 +108,13 @@ public static partial class Words {
 
             Environment variables are settings that every program can read, such as PATH, which lists the folders where the operating system looks for commands.
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
 
             GETENV isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SYSTEM, ARG
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Text((state, name) => {
                 if (state.Transient(name.Length > 0 ? Environment.GetEnvironmentVariable(name) : "", out var address, out var length) is Error error) {
@@ -295,7 +295,7 @@ public static partial class Words {
             What the command prints to standard error still goes to the screen.
             Other tasks take turns while the command runs.
 
-            The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it:
+            Give it back with FREE once you've used it:
 
                 S" echo Hello" SH-GET  2DUP TYPE  DROP FREE THROW  \ Hello
 
@@ -304,7 +304,8 @@ public static partial class Words {
             SH-GET isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SYSTEM, RUN, $?, OPEN-PIPE, FREE
-            """
+            """,
+            Lifetime.Caller("The string", "FREE")
         ] =
             Text((state, command) => Collect(state, Shell(command), command, input: null, errors: false)),
 
@@ -327,12 +328,12 @@ public static partial class Words {
             On Linux and macOS, it uses single quotes, which sh doesn't look inside.
             On Windows, it uses double quotes for cmd, and throws exception -24 for text with %, !, " or a line break in it, because cmd can still read those inside quotes.
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             SH-QUOTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SYSTEM, SH-GET, RUN, FORMAT
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Text((state, text) => {
                 var windows = OperatingSystem.IsWindows();
@@ -393,7 +394,7 @@ public static partial class Words {
                 SORTER CLOSE-PIPE THROW DROP  \ apple
                 \ pear
 
-            When you've finished, close the pipe with CLOSE-PIPE, which waits for the command to finish and leaves its exit status.
+            CLOSE-PIPE waits for the command to finish and leaves its exit status.
             CLOSE-FILE closes it too, but doesn't leave the exit status.
 
             The command runs in sh on Linux and macOS, and in cmd on Windows, as it does for SYSTEM.
@@ -406,7 +407,8 @@ public static partial class Words {
             OPEN-PIPE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CLOSE-PIPE, OPEN-PROGRAM, SH-GET, SYSTEM, READ-LINE, WRITE-LINE
-            """
+            """,
+            Lifetime.Caller("The pipe", "CLOSE-PIPE")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -498,14 +500,15 @@ public static partial class Words {
             What the program prints to standard error still goes to the screen, and RUN-ERRORS keeps it as a string instead.
             Other tasks take turns while the program runs.
 
-            The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it:
+            Give it back with FREE once you've used it:
 
                 S" echo" S" Hello" 2 RUN  2DUP TYPE  DROP FREE THROW  \ Hello
 
             RUN isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: RUN-WITH, RUN-ERRORS, OPEN-PROGRAM, SH-GET, $?
-            """
+            """,
+            Lifetime.Caller("The string", "FREE")
         ] =
             new(state => PopProgram(state, 0, out var start, out var name) is Error error ? error : Collect(state, start, name, input: null, errors: false)),
 
@@ -523,12 +526,12 @@ public static partial class Words {
             Afterwards, $? leaves the program's exit status.
             It throws exception -291 if it can't find the program or start it.
 
-            The string it leaves is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
 
             RUN-WITH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: RUN, OPEN-PROGRAM, FREE, $?
-            """
+            """,
+            Lifetime.Caller("The string", "FREE")
         ] =
             new(state => {
                 if (PopProgram(state, 2, out var start, out var name) is Error error) {
@@ -559,12 +562,12 @@ public static partial class Words {
             Afterwards, $? leaves the program's exit status.
             It throws exception -291 if it can't find the program or start it.
 
-            Both strings are in memory reserved by ALLOCATE, so give them back with FREE when you've finished with them.
 
             RUN-ERRORS isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: RUN, RUN-WITH, $?
-            """
+            """,
+            Lifetime.Caller("Each string", "FREE")
         ] =
             new(state => PopProgram(state, 0, out var start, out var name) is Error error ? error : Collect(state, start, name, input: null, errors: true)),
 
@@ -590,7 +593,7 @@ public static partial class Words {
             With W/O, it only writes, and what the program prints goes to the screen.
             Add BIN to read or write bytes instead of text.
 
-            When you've finished, close it with CLOSE-PIPE, which waits for the program to finish and leaves its exit status.
+            CLOSE-PIPE waits for the program to finish and leaves its exit status.
             CLOSE-FILE closes it too, but doesn't leave the exit status.
             The ior is 0 if it worked, -291 if the program can't be found or started, or -69 if fam isn't one of these.
             Other tasks take turns while reading or writing waits for the program.
@@ -598,7 +601,8 @@ public static partial class Words {
             OPEN-PROGRAM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CLOSE-INPUT, CLOSE-PIPE, RUN, OPEN-PIPE, READ-LINE, WRITE-LINE
-            """
+            """,
+            Lifetime.Caller("The file id", "CLOSE-PIPE")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -862,13 +866,14 @@ public static partial class Words {
                 ' GREET >STRING-EXECUTE  2DUP UPPER TYPE  DROP FREE THROW  \ HELLO, WORLD
 
             It catches everything that OUTFILE-EXECUTE would send to a file, and works the same way afterwards and with tasks, colors and errors.
-            The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it, as in Gforth.
+            Gforth's >STRING-EXECUTE leaves a string to FREE too.
             It throws exception -59 if the string would be too long.
 
             >STRING-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OUTFILE-EXECUTE, TABULATE, FREE
-            """
+            """,
+            Lifetime.Caller("The string", "FREE")
         ] =
             new(state => {
                 var stateStack = state.Stack;

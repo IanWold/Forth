@@ -143,13 +143,13 @@ public static partial class Words {
 
             Use them for anything that has to be hard to guess, such as a token, a key, or a salt for PBKDF2-SHA256.
             RANDOM and CHOOSE are quicker, and SEED makes them repeat, which suits games and tests, but someone who sees a few of their numbers can work out the rest.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -24 if u is negative.
 
             RANDOM-BYTES isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: RANDOM, UUID, >HEX, >BASE64URL
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Take((state, count) => {
                 if (count < 0) {
@@ -174,12 +174,12 @@ public static partial class Words {
 
             It's version 4, which is random apart from the 4 that starts the third group.
             Use UUID7 for names that sort in the order that they were made, such as keys in a database.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             UUID isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: UUID7, RANDOM-BYTES
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             new(state => {
                 Span<byte> bytes = stackalloc byte[16];
@@ -204,12 +204,12 @@ public static partial class Words {
                 UUID7 UUID7 COMPARE .  \ -1
 
             The rest is random, so no other thing will have the same one.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             UUID7 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: UUID, RANDOM-BYTES, NOW
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             new(state => {
                 Span<byte> bytes = stackalloc byte[16];

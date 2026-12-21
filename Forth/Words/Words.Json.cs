@@ -57,7 +57,7 @@ public static partial class Words {
                 : .LANGS ( -- )  S" langs" DOC JSON-COUNT 0 ?DO  I S" langs[%d]" FORMAT DOC JSON$@ TYPE SPACE  LOOP ;
                 .LANGS  \ en fr
 
-            The handle works like a table's: the JSON is kept outside Forth's memory, and FREE gives it back.
+            The handle works like a table's, and the JSON is kept outside Forth's memory.
             To read JSON from a file, read the file into a string with SLURP-FILE first, or with SLURP-FID for standard input.
             If an object has the same key twice, the second value replaces the first.
             It reads arrays and objects nested up to 1000 deep.
@@ -67,7 +67,8 @@ public static partial class Words {
             It isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: JSON@, JSON$@, JSON?, JSON-COUNT, JSON>S, JSON{, SLURP-FILE, FREE
-            """
+            """,
+            Lifetime.Caller("The handle", "FREE")
         ] =
             Region((state, address, length) => {
                 if (Json.Parse(ReadText(state, address, length), out var value) is Error error) {
@@ -192,7 +193,6 @@ public static partial class Words {
                 S" city" DOC JSON$@ TYPE  \ Paris
 
             Escapes in the JSON, such as \n and \u00e9, are already turned into the characters they stand for.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             It throws exception -12 if the value isn't a string, and JSON>S gives the text of any value.
             It throws -272 if there's no value at the path, and -271 if the path isn't written the way S>JSON explains.
@@ -201,7 +201,8 @@ public static partial class Words {
             It isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: JSON@, JSON>S, JSON-KEY@, S>JSON
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Reading(3, (state, value, path) => {
                 if (value is not string text) {
@@ -294,7 +295,6 @@ public static partial class Words {
                 : .PAIRS ( -- )  S" " DOC JSON-COUNT 0 ?DO  I S" " DOC JSON-KEY@ 2DUP TYPE ." =" DOC JSON@ . LOOP ;
                 .PAIRS  \ red=1 green=2
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             It throws exception -24 if the object doesn't have a key n, and -12 if the value isn't an object.
             It throws -272 if there's no value at the path, and -271 if the path isn't written the way S>JSON explains.
@@ -303,7 +303,8 @@ public static partial class Words {
             It isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: JSON-COUNT, JSON$@, S>JSON
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Reading(4, (state, value, path) => {
                 var n = state.Stack.Pop();
@@ -347,7 +348,6 @@ public static partial class Words {
 
             A key with a dot or a bracket in it goes in brackets and double quotes in its path, as S>JSON explains.
             The word can also use what's under the path on the stack, as with EACH-LINE.
-            The path is temporary, like the strings S" makes outside of a definition: it's replaced once you've made eight more.
 
             It throws exception -12 if the value is neither an array nor an object.
             It throws -272 if there's no value at the path, and -271 if the path isn't written the way S>JSON explains.
@@ -356,7 +356,8 @@ public static partial class Words {
             It isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: JSON-COUNT, JSON-KEY@, S>JSON, EACH-KEY
-            """
+            """,
+            Lifetime.ShortLived("The path")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -557,14 +558,14 @@ public static partial class Words {
                 S" [0]" S" [123456789012345678901234567890]" S>JSON JSON>S TYPE  \ 123456789012345678901234567890
 
             JSON-TEXT adds the text to JSON that you're writing.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -272 if there's no value at the path, and -271 if the path isn't written the way S>JSON explains.
 
             JSON>S is in the JSON word list, so type ALSO JSON before using it.
             It isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: S>JSON, JSON$@, JSON-TEXT
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Reading(3, (state, value, _) => {
                 var builder = new StringBuilder();

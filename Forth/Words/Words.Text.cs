@@ -14,13 +14,13 @@ public static partial class Words {
                 255 HEX N>S DECIMAL TYPE  \ FF
 
             It's the text that . prints, without the space after it.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
 
             N>S isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: S>N?, FORMAT, ., <#
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Take((state, value) => {
                 if (!TryGetRadix(state, out var radix)) {
@@ -232,13 +232,13 @@ public static partial class Words {
             It changes letters from every language, such as é to É, and leaves everything else as it is.
             To compare two strings without caring about capitals, use CAPSCOMPARE instead.
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
 
             UPPER isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: LOWER, CAPSCOMPARE, COMPARE
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Text((state, text) => {
                 if (state.Transient(text.ToUpperInvariant(), out var address, out var length) is Error error) {
@@ -258,13 +258,13 @@ public static partial class Words {
                 S" Hello, World" LOWER TYPE  \ hello, world
 
             It changes letters from every language, such as É to é, and leaves everything else as it is.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
 
             LOWER isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: UPPER, COMPARE
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Text((state, text) => {
                 if (state.Transient(text.ToLowerInvariant(), out var address, out var length) is Error error) {
@@ -561,13 +561,13 @@ public static partial class Words {
             %g uses PRECISION unless it has a precision of its own.
             It throws exception -24 if a % in the string isn't followed by one of those letters.
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
 
             FORMAT isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: N>S, TABULATE, TYPE, F., PRECISION
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             new(state => {
                 static bool Placeholder(string format, ref int index, out bool left, out bool zero, out int width, out int precision) {
@@ -831,7 +831,7 @@ public static partial class Words {
             Lines up text in columns, and leaves the result.
             A tab separates each cell in a line from the next, and each column is as wide as its widest cell, with two spaces between columns.
 
-                S\" Name\tBorn\nAda Lovelace\t1815\nAlan Turing\t1912" TABULATE  2DUP TYPE  DROP FREE THROW
+                S\" Name\tBorn\nAda Lovelace\t1815\nAlan Turing\t1912" TABULATE TYPE
                 \ Name          Born
                 \ Ada Lovelace  1815
                 \ Alan Turing   1912
@@ -842,7 +842,7 @@ public static partial class Words {
 
                 : PLANET ( addr u n -- )  >R TYPE 9 EMIT R> . CR ;
                 : PLANETS ( -- )  ." Planet" 9 EMIT ." Moons" CR  S" Earth" 1 PLANET  S" Jupiter" 95 PLANET ;
-                ' PLANETS >STRING-EXECUTE  2DUP TABULATE  2DUP TYPE  DROP FREE THROW  DROP FREE THROW
+                ' PLANETS >STRING-EXECUTE  2DUP TABULATE TYPE  DROP FREE THROW
                 \ Planet   Moons
                 \ Earth        1
                 \ Jupiter     95
@@ -851,12 +851,12 @@ public static partial class Words {
             Widths count columns on the screen, as X-WIDTH does, so text with wide characters still lines up.
             It works like Go's text/tabwriter.
 
-            The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
 
             TABULATE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: >STRING-EXECUTE, FORMAT, X-WIDTH
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Text((state, text) => {
                 static bool IsNumber(string cell) {
@@ -975,7 +975,7 @@ public static partial class Words {
                     first = end;
                 }
 
-                return Allocated(state, string.Join('\n', lines));
+                return PushText(state, string.Join('\n', lines));
             }),
 
         ["$!", """
@@ -1009,12 +1009,12 @@ public static partial class Words {
                 GREETING $@ TYPE  \ Hello
 
             It leaves an empty string if the variable holds 0, as a new VARIABLE does.
-            The string stays where it is until the next $!, $+! or $FREE on the same variable.
 
             $@ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: $!, $+!, $FREE
-            """
+            """,
+            Lifetime.Owner("The string", "the variable's", "the next $!, $+! or $FREE on the same variable")
         ] =
             Address((state, variable) => {
                 if (GetStringBuffer(state, variable, out var buffer, out _) is Error error) {

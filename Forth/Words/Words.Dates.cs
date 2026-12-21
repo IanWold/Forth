@@ -252,12 +252,12 @@ public static partial class Words {
                 : .LOCAL ( n -- )  DUP UTC-OFFSET +  S" %F %T" TIME>S TYPE ;
 
             It throws exception -24 if a % in the pattern isn't followed by one of those letters.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             TIME>S isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: S>TIME?, TIME>DATE, NOW, UTC-OFFSET, FORMAT
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -568,12 +568,12 @@ public static partial class Words {
 
             The largest units come first, and parts that are 0 are left out, though 0 itself is 0s.
             S>DURATION? reads the text back.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             DURATION>S isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: S>DURATION?, MS, TIME>S
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Take((state, duration) => PushText(state, FormatDuration(duration))),
 

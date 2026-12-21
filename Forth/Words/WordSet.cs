@@ -12,4 +12,11 @@ public class WordSet(string heading, string? list = null) {
             Words.Add(value);
         }
     }
+
+    public Word this[string name, string description, Lifetime lifetime] {
+        set {
+            value.Lifetime = lifetime;
+            this[name, description] = value;
+        }
+    }
 }

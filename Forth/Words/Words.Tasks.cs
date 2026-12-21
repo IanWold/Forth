@@ -494,12 +494,13 @@ public static partial class Words {
 
             A channel carries numbers, which SEND and RECEIVE pass, or strings, which SEND$ and RECEIVE$ pass, and the first one sent decides which.
             The address is a handle, and only the channel words can use it.
-            FREE gives back the channel.
+            CLOSE-CHANNEL only tells its receivers that nothing more is coming, so give it back with FREE as well, once no task uses it.
 
             CHANNEL isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SEND, RECEIVE, SEND$, RECEIVE$, CLOSE-CHANNEL, WAIT-CHANNELS, FREE
-            """
+            """,
+            Lifetime.Caller("The channel", "FREE")
         ] =
             Take((state, capacity) => state.Stack.Push(state.Memory.Hand(new Channel((long)Math.Min((ulong)capacity, long.MaxValue))))),
         ["CHANNEL-EXECUTE", """
@@ -606,7 +607,6 @@ public static partial class Words {
                 S" Hello" LINES SEND$
                 LINES RECEIVE$ .  2DUP TYPE  DROP FREE THROW  \ -1 Hello
 
-            The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
             If the channel is empty, RECEIVE$ waits until a task sends a string, and the other tasks take turns in the meantime.
             Once the channel is closed and empty, it leaves 0 0 and false straight away, and there's nothing to FREE.
 
@@ -616,7 +616,8 @@ public static partial class Words {
             RECEIVE$ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SEND$, RECEIVE, CHANNEL, FREE
-            """
+            """,
+            Lifetime.Caller("The string", "FREE")
         ] =
             Channeled(1, (state, channel) => Receive(state, channel, strings: true)),
 

@@ -89,12 +89,13 @@ public static partial class Words {
                 S" todo" NOTES ' .NAME FS-DIR THROW  \ today.txt
 
             CREATE-FILE, OPEN-FILE, SPIT-FILE, COPY-FILE, DELETE-FILE, RENAME-FILE, MAKE-DIR, DELETE-DIR, DELETE-TREE and HTTP-SAVE change its files as they change the disk's, so a file can't be made in a folder that isn't there yet.
-            Its files last until FREE gives back the file system.
+            Its files go when the file system does.
 
             MEMORY-SYSTEM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: FILE-SYSTEM-EXECUTE, DISK, FILE-SYSTEM, FREE
-            """
+            """,
+            Lifetime.Caller("The file system", "FREE")
         ] =
             new(state => {
                 state.Stack.Push(state.Memory.Hand(new MemorySystem(state)));
@@ -133,14 +134,15 @@ public static partial class Words {
                 SITE FREE THROW  SITE-ZIP CLOSE-FILE THROW
 
             Opening a file in it unpacks the whole file into memory, so a file can be at most as big as ALLOCATE can reserve.
-            The zip file has to stay open while the file system is used, so close it with CLOSE-FILE only afterwards, and give back the file system with FREE.
+            The zip file stays yours, and has to stay open while the file system is used, so close it with CLOSE-FILE only after giving back the file system.
             Files whose names start with / or have .. in them aren't in the file system, so it can't lead outside itself.
             It throws exception -269 if fileid isn't a READER and a SEEKER, as a file from OPEN-FILE is, -289 if it isn't a zip file or is damaged, or -37 if it can't read it.
 
             ZIP-SYSTEM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: TAR-SYSTEM, EACH-ZIP-FILE, UNZIP-FILE, FILE-SYSTEM-EXECUTE, FS-OPEN
-            """
+            """,
+            Lifetime.Caller("The file system", "FREE")
         ] =
             Take((state, id) => Archive(state, id, "zip file", file => new ZipSystem(state, id, file))),
         ["ZIP-SYSTEM-EXECUTE", """
@@ -178,14 +180,15 @@ public static partial class Words {
 
             It reads a tar file compressed with gzip, such as a .tar.gz or .tgz file, as well as one that isn't.
             Opening a file in it reads the tar file from the start up to that file, and then reads the whole file into memory, so a file can be at most as big as ALLOCATE can reserve.
-            The tar file has to stay open while the file system is used, so close it with CLOSE-FILE only afterwards, and give back the file system with FREE.
+            The tar file stays yours, and has to stay open while the file system is used, so close it with CLOSE-FILE only after giving back the file system.
             Links aren't in the file system, and neither are files whose names start with / or have .. in them, so it can't lead outside itself.
             It throws exception -269 if fileid isn't a READER and a SEEKER, as a file from OPEN-FILE is, -289 if it isn't a tar file or is damaged, or -37 if it can't read it.
 
             TAR-SYSTEM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ZIP-SYSTEM, EACH-TAR-FILE, UNTAR-FILE, FILE-SYSTEM-EXECUTE, FS-DIR
-            """
+            """,
+            Lifetime.Caller("The file system", "FREE")
         ] =
             Take((state, id) => Archive(state, id, "tar file", file => new TarSystem(state, id, file))),
         ["TAR-SYSTEM-EXECUTE", """
@@ -231,7 +234,8 @@ public static partial class Words {
             FS-OPEN isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OPEN-FILE, FS-DIR, FS-STATUS, FILE-SYSTEM, FILE-SYSTEM-EXECUTE
-            """
+            """,
+            Lifetime.Caller("The file id", "CLOSE-FILE")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -308,7 +312,7 @@ public static partial class Words {
                 SITE FREE THROW  SITE-ZIP CLOSE-FILE THROW
 
             Name the top folder with . or an empty string.
-            The names are only the last part of each path, as READ-DIR gives them, and they only last until the word finishes.
+            The names are only the last part of each path, as READ-DIR gives them.
 
             It's the selector of FILE-SYSTEM, so it also lists a folder in a file system made in Forth.
             The method gets the path with . for the top folder, and runs the word on each name in any order, since FS-DIR sorts them.
@@ -317,7 +321,8 @@ public static partial class Words {
             FS-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OPEN-DIR, GLOB, FS-OPEN, FS-STATUS, FILE-SYSTEM
-            """
+            """,
+            Lifetime.ShortLived("Each name")
         ] =
             new(state => {
                 var stateStack = state.Stack;

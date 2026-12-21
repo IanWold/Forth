@@ -20,12 +20,13 @@ public static partial class Words {
             SCAN-POS and SCAN-SEEK read and set the position, so a parser can go back and try something else, and SCAN-LINE tells where the position is, for error messages.
 
             The address is a handle: it holds the scanner's own copy of the text, which SCAN-REST leaves part of, and only the words that work on scanners can use it.
-            FREE gives back the scanner and its text.
+            Giving it back gives back its text too.
 
             SCANNER isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SCAN?, SCAN-REST, SCAN-POS, SCAN-SEEK, SCAN-END?, SCAN-LINE, MATCH?, FREE
-            """
+            """,
+            Lifetime.Caller("The scanner", "FREE")
         ] =
             Region((state, address, length) => {
                 var text = ReadText(state, address, length).ToString();
@@ -123,13 +124,13 @@ public static partial class Words {
                 S" \w+:\s*" SC SCAN? DROP
                 SC SCAN-REST TYPE  \ value
 
-            The string is part of the scanner's own copy of the text, so it lasts until FREE gives back the scanner.
             It throws exception -269 if it isn't given a scanner.
 
             SCAN-REST isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SCAN?, SCAN-POS, SCANNER
-            """
+            """,
+            Lifetime.Owner("The string", "part of the scanner's own copy of the text", "you give back the scanner")
         ] =
             Scanning(1, (state, scanner, handle) => {
                 state.Stack.Push(handle + scanner.Position, scanner.Length - scanner.Position);

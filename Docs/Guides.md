@@ -26,6 +26,10 @@ Programs that run as commands: arguments, standard input, files, paths and folde
 
 Strings, regular expressions, lists and tables, reading and writing JSON and CSV, reading XML, statistics and charts of data, dates and times, bytes, hashes, checksums and secrets, compressed files and archives, and big integers.
 
+### [Memory and Resources](Memory.md)
+
+How long the strings, memory, files and handles that words leave last, which ones you give back, and scopes, which give them back for you when a word ends, even when it throws.
+
 ### [Networking](Networking.md)
 
 Fetching web pages, talking to web services, making connections and servers of your own, and talking to boards over serial ports.

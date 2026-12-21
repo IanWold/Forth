@@ -22,6 +22,10 @@ The [tutorial](Tutorial.md) shows how to start a task. `GET` and `RELEASE` keep 
 
 Channels pass numbers and strings from one task to another, as Go's do. `CHANNEL` makes one, `SEND` and `RECEIVE` pass numbers through it, and `SEND$` and `RECEIVE$` pass copies of strings, each waiting while the channel is full or empty. `CLOSE-CHANNEL` tells the tasks that receive that nothing more is coming, and `WAIT-CHANNELS` waits, with a time limit, for whichever of several channels has something first.
 
+## Memory and resources
+
+`SCOPE-EXECUTE` runs a word, and when the word ends, whether it returns or throws, gives back what `FREE-LATER`, `CLOSE-LATER` and `EXECUTE-LATER` registered inside it, as Go's `defer` does. `OPEN-FILE-EXECUTE`, `ALLOCATE-EXECUTE`, `TABLE-EXECUTE` and the other words like them open something for a word and give it back when the word ends. Every word that leaves something says in its help how long it lasts: until you give it back, as long as what it came from, or, for a short-lived string, until its task has made eight more. [Memory and Resources](Memory.md) goes through them.
+
 ## Scripting
 
 A program can be a command like any other. `NEXT-ARG` reads the arguments that come after it, `GETENV` reads environment variables, and the file words read and write standard input, output and error. `SYSTEM` runs another command, and `SH-GET` leaves what it printed. `RUN`, `RUN-WITH` and `RUN-ERRORS` run a program without a shell, so its arguments need no quoting, and `OPEN-PROGRAM` writes to a program and reads what it prints at the same time. Other tasks take their turns while a command runs, and `TIMEOUT-EXECUTE` stops a word, and the command it waits for, when its time is up. `OUTFILE-EXECUTE`, from Gforth, runs a word with everything that it prints going to a file, a pipe or a socket, and `>STRING-EXECUTE` leaves what it printed as a string.

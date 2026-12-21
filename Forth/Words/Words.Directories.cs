@@ -62,7 +62,6 @@ public static partial class Words {
             ( addr u -- dirid ior )
 
             Opens the folder with the name in the string, so READ-DIR can read the names of the files and folders in it.
-            The folder id dirid stands for the folder until CLOSE-DIR closes it.
             The ior is 0 if it worked or -263 if it didn't.
 
                 S" letters" MAKE-DIR THROW
@@ -80,7 +79,8 @@ public static partial class Words {
             OPEN-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: READ-DIR, CLOSE-DIR, GLOB
-            """
+            """,
+            Lifetime.Caller("The folder id", "CLOSE-DIR")
         ] =
             Text((state, name) => {
                 try {
@@ -345,14 +345,14 @@ public static partial class Words {
             A ** doesn't go into folders that start with a dot, or follow links to other folders.
 
             The word can also use what's under the string on the stack, as with EACH-LINE.
-            The string only lasts until the word finishes, because GLOB uses the same memory for the next name.
 
             Under FILE-SYSTEM-EXECUTE, it finds the names in that file system instead of the disk.
 
             GLOB isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: FILENAME-MATCH?, OPEN-DIR, EACH-LINE
-            """
+            """,
+            Lifetime.Owner("The string", "GLOB's", "the word finishes, since GLOB uses the same memory for the next name")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -499,12 +499,12 @@ public static partial class Words {
             When the second path is a full path, such as /etc/hosts, it leaves the second path alone, because the first doesn't change where it leads.
             It only puts strings together, so the files don't need to exist, and .. stays as it is.
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             PATH-JOIN isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: DIRNAME, BASENAME, HOME-DIR, $+!
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Regions((state, first, firstLength, second, secondLength) => {
                 var memory = state.Memory;
@@ -547,12 +547,12 @@ public static partial class Words {
             Paths without PROGRAM-PATH always lead to files on the disk, relative to the current folder, so a built program can still read the user's own files with the same names as the ones inside it.
             A path that's already full, such as /etc/hosts, stays as it is.
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             PROGRAM-PATH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: EMBED, PATH-JOIN, SLURP-FILE, GLOB, PACKAGE-PATH
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Text((state, path) => path.Contains('\0')
                 ? Errors.Argument("Requires a path without a null character.")
@@ -574,13 +574,13 @@ public static partial class Words {
             In a program made by ians-forth --build, it leads inside the program, to the files that EMBED in the package's own project.fth put there, and the words that read files read them from there.
             A path that's already full, such as /etc/hosts, stays as it is.
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -21 outside a package's files, as in the example, where PROGRAM-PATH is the one to use.
 
             PACKAGE-PATH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: PROGRAM-PATH, REQUIRE, EMBED, SLURP-FILE
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Immediate(state => {
                 if (state.PackageFolder is not { } folder) {
@@ -624,13 +624,13 @@ public static partial class Words {
             Delete it when you've finished with it, because nothing else will.
             On Linux and macOS, only you can read it or write to it.
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -37 if it can't make the file.
 
             TEMP-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: TEMP-DIR, DELETE-FILE
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             new(state => {
                 try {
@@ -652,13 +652,13 @@ public static partial class Words {
             Use it for files that a program only needs while it runs, and delete it and everything in it with DELETE-TREE when you've finished.
             On Linux and macOS, only you can see what's in it.
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -37 if it can't make the folder.
 
             TEMP-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: TEMP-FILE, DELETE-TREE, PATH-JOIN
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             new(state => {
                 try {
@@ -677,13 +677,13 @@ public static partial class Words {
                 HOME-DIR NIP 0> .  \ -1
 
             It comes from the environment variable HOME, or USERPROFILE on Windows.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -21 if that variable isn't set.
 
             HOME-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CONFIG-DIR, CACHE-DIR, PATH-JOIN, GETENV
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             new(state => UserFolder(state, "USERPROFILE")),
 
@@ -698,13 +698,13 @@ public static partial class Words {
             Keep a program's files in a folder of its own in there, named after the program, and make that folder with MAKE-DIR the first time.
             On Linux, the environment variable XDG_CONFIG_HOME can name another folder, as Go's os.UserConfigDir allows too.
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -21 if the environment doesn't say where your home folder is.
 
             CONFIG-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CACHE-DIR, HOME-DIR, PATH-JOIN, MAKE-DIR
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             new(state => UserFolder(state, "APPDATA", "XDG_CONFIG_HOME", "Library/Application Support", ".config")),
 
@@ -719,13 +719,13 @@ public static partial class Words {
             Keep a program's files in a folder of its own in there, as in CONFIG-DIR, and expect that someone might delete them to make room.
             On Linux, the environment variable XDG_CACHE_HOME can name another folder.
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -21 if the environment doesn't say where your home folder is.
 
             CACHE-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CONFIG-DIR, HOME-DIR, PATH-JOIN
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             new(state => UserFolder(state, "LOCALAPPDATA", "XDG_CACHE_HOME", "Library/Caches", ".cache")),
     };
