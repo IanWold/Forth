@@ -174,11 +174,15 @@ A definition can also run over several lines, since Ian's Forth keeps reading un
 
 If you change your mind halfway through, Ctrl+C abandons the definition.
 
-`HELP` shows how you defined a word, and so does `SEE`:
+`HELP` shows how you defined a word, and says whether its stack comment agrees with its code, which the next part explains:
 
 ```forth
-HELP SQUARE  \ : SQUARE ( n -- n*n )  DUP * ;
+HELP SQUARE
+\ : SQUARE ( n -- n*n )  DUP * ;
+\ Its stack comment agrees with its code.
 ```
+
+`SEE` shows just the definition.
 
 Defining a word again replaces it in everything you type afterwards, but words you defined before that keep using the old one.
 
@@ -190,6 +194,16 @@ Ian's Forth also compares each stack comment with what the definition's code doe
 ```
 
 The warning doesn't stop you from using the word, and `0 WARNINGS !` turns warnings off. `HELP WARNINGS` explains what they check.
+
+`HELP` says what the checker found, too, so you can see it later:
+
+```forth
+HELP TWICE
+\ : TWICE ( n -- n*2 )  DUP 2 ;
+\ Its stack comment says it leaves 1 item, but its code leaves 3.
+```
+
+The checker counts items, so a comment that agrees has the right number of them, which doesn't prove the word is right. When the checker can't count them, as for a word that runs another word with `EXECUTE`, `HELP` says the stack comment couldn't be checked, and for a word without one, it says that it has no stack comment.
 
 ## Making decisions
 

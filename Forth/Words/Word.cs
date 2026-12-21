@@ -13,14 +13,31 @@ public record Word(Instruction Action, bool Immediate = false) {
     public string? File { get; set; }
     public int Line { get; set; }
     public Effect? Effect { get; set; }
+    public Verdict? Verdict { get; set; }
     public bool Documented { get; set; }
 
-    public virtual string Help => Description.Split('\n', 2) switch {
-        [var effect, var text] when Documented => $"{$"{Name} {effect}".TrimEnd()}\n{text}",
-        [var effect, var text] when Source is not null => $"{Name} {effect}\n\n    {Source}\n{text}",
-        [_, _] => $"{Name} {Description}",
-        _ => Source ?? $"{Name} has no help yet.",
-    };
+    public virtual string Help {
+        get {
+            var help = Description.Split('\n', 2) switch {
+                [var effect, var text] when Documented => $"{$"{Name} {effect}".TrimEnd()}\n{text}",
+                [var effect, var text] when Source is not null => $"{Name} {effect}\n\n    {Source}\n{text}",
+                [_, _] => $"{Name} {Description}",
+                _ => Source ?? $"{Name} has no help yet.",
+            };
+
+            if (Verdict is not { Sentence: var sentence }) {
+                return help;
+            }
+
+            if (!Documented) {
+                return $"{help}\n{sentence}";
+            }
+
+            var also = help.LastIndexOf("\nSee also:", StringComparison.Ordinal);
+
+            return also < 0 ? $"{help.TrimEnd()}\n\n{sentence}" : $"{help[..also].TrimEnd()}\n\n{sentence}\n\n{help[(also + 1)..]}";
+        }
+    }
 
     public string Label =>
         Name.Length > 0 || Body is null ? Name

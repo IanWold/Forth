@@ -188,7 +188,7 @@ END-PACKAGE
 
 The words that `C-FUNCTION` defines go in the package's private word list, and the public words check their arguments before they call C. C's `sqrt` gives a value that isn't a number for a negative argument, and `SQUARE-ROOT` throws instead. Nothing checks a declaration against the C library's header, so a wrong one crashes rather than throwing, which is one more reason to keep the raw words private and test every one.
 
-Each `\G` line after a definition becomes part of its help, which `HELP` shows as it does a built-in word's, with the stack comment from the definition. Write it as the built-in words' help is written, a sentence a line, with examples indented four spaces:
+Each `\G` line after a definition becomes part of its help, which `HELP` shows as it does a built-in word's, with the stack comment from the definition, and with what the stack-effect checker found just before See also. Write it as the built-in words' help is written, a sentence a line, with examples indented four spaces:
 
 ```forth
 INCLUDE roots/roots.fth
@@ -197,6 +197,7 @@ HELP SQUARE-ROOT
 \ Leaves the square root of r1.
 \ It throws exception -46 if r1 is negative.
 \ 16e SQUARE-ROOT F.  \ 4.
+\ Its stack comment agrees with its code.
 \ See also: CUBE-ROOT
 -8e CUBE-ROOT F.  \ -2.
 [DEFINED] RAW-SQRT .  \ 0

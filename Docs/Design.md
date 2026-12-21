@@ -143,6 +143,18 @@ The checker warns when the comment disagrees with the code, but nothing else act
 : TWICE ( n -- n )  DUP ;  \ Warning: TWICE says ( n -- n ) but leaves 2 items.
 ```
 
+Each definition keeps what the checker found, and HELP shows it after the definition, so a stack effect isn't taken for proved:
+
+```forth
+HELP TWICE
+\ : TWICE ( n -- n )  DUP ;
+\ Its stack comment says it leaves 1 item, but its code leaves 2.
+```
+
+The checker only counts items, so a comment that agrees with its code has the right number of them, not necessarily the right ones.
+The other answers are that a comment agrees, that it couldn't be checked, as when the code uses EXECUTE or the comment uses `i*x`, or that there's no stack comment.
+Words the checker doesn't look at, such as built-in words, constants and DEFERs, get no answer.
+
 A declaration is different.
 The first line of a built-in word's help, a selector's comment, and the types in a C function's declaration are contracts.
 They're written in a defined notation, and the interpreter acts on them and checks them.

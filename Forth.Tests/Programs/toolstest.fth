@@ -161,4 +161,39 @@ T{ HELP GT-SQUARE S" DUP * ;" MENTIONS -> FALSE }T
 T{ HELP GT-CUBE S" : GT-CUBE ( n -- n*n*n )  DUP DUP * * ;" MENTIONS -> TRUE }T
 T{ 5 GT-SQUARE -> 25 }T
 
+TESTING what HELP says the stack-effect checker found
+
+: HV-AGREES ( n -- n*n )  DUP * ;
+: HV-LEAVES ( n -- n )  DUP ;
+: HV-TAKES ( n -- n )  + ;
+: HV-BOTH ( n -- n )  2DROP ;
+: HV-FLOATS ( n -- F: r )  S>F FDUP ;
+: HV-STACKS ( n -- n ) ( F: -- r )  DUP ;
+: HV-RUNS ( xt -- )  EXECUTE ;
+: HV-ANY ( i*x xt -- j*x )  EXECUTE ;
+: HV-BARE  DUP * ;
+: HV-DOCUMENTED ( n -- n )  DUP ;
+\G Copies n, though its stack comment says otherwise.
+\G
+\G See also: DUP
+5 CONSTANT HV-FIVE
+5 VALUE HV-SET
+DEFER HV-LATER
+
+T{ HELP HV-AGREES S\" : HV-AGREES ( n -- n*n )  DUP * ;\nIts stack comment agrees with its code." MENTIONS -> TRUE }T
+T{ HELP HV-LEAVES S" Its stack comment says it leaves 1 item, but its code leaves 2." MENTIONS -> TRUE }T
+T{ HELP HV-TAKES S" Its stack comment says it takes 1 item, but its code takes 2." MENTIONS -> TRUE }T
+T{ HELP HV-BOTH S" Its stack comment says it takes 1 item and leaves 1, but its code takes 2 and leaves none." MENTIONS -> TRUE }T
+T{ HELP HV-FLOATS S" Its stack comment says it leaves 1 item on the floating-point stack, but its code leaves 2." MENTIONS -> TRUE }T
+T{ HELP HV-STACKS S" Its stack comment says it leaves 1 item, but its code leaves 2, and says it leaves 1 item on the floating-point stack, but its code leaves none." MENTIONS -> TRUE }T
+T{ HELP HV-RUNS S" Its stack comment couldn't be checked." MENTIONS -> TRUE }T
+T{ HELP HV-ANY S" Its stack comment couldn't be checked." MENTIONS -> TRUE }T
+T{ HELP HV-BARE S\" : HV-BARE  DUP * ;\nIt has no stack comment." MENTIONS -> TRUE }T
+T{ HELP GT-SQUARE S\" It's the same as DUP *.\n\nIts stack comment agrees with its code." MENTIONS -> TRUE }T
+T{ HELP HV-DOCUMENTED S\" says otherwise.\n\nIts stack comment says it leaves 1 item, but its code leaves 2.\n\nSee also: DUP" MENTIONS -> TRUE }T
+T{ HELP HV-FIVE S" stack comment" MENTIONS -> FALSE }T
+T{ HELP HV-SET S" stack comment" MENTIONS -> FALSE }T
+T{ HELP HV-LATER S" stack comment" MENTIONS -> FALSE }T
+T{ HELP DUP S" Its stack comment" MENTIONS -> FALSE }T
+
 CR .( End of tools tests) CR
