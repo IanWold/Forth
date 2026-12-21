@@ -13,9 +13,13 @@ public class Compiler(WordList current) {
     public WordList Current { get; set; } = current;
     public Interface? Declaring { get; set; }
     public Implementation? Implementing { get; set; }
+    public int Loading { get; set; }
+    public Job? Owner { get; set; }
     public Dictionary<string, Effect>.AlternateLookup<ReadOnlySpan<char>> Declarations { get; } = new Dictionary<string, Effect>().GetAlternateLookup<ReadOnlySpan<char>>();
 
     public bool IsDefining => Definition is not null;
+
+    public bool IsOpen => Definition is not null || Declaring is not null || Implementing is not null || Loading > 0;
 
     public Definition Begin(Word word, bool named) {
         code.Clear();

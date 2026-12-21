@@ -50,7 +50,7 @@ public static partial class Words {
                     return error;
                 }
 
-                state.LastMatch = match;
+                state.Job.LastMatch = match;
                 state.Stack.Push(Flag(match.Success));
 
                 return Result.Ok;
@@ -79,7 +79,7 @@ public static partial class Words {
             """
         ] =
             Take((state, number) => {
-                var text = number is >= 0 and <= int.MaxValue && state.LastMatch is { } match ? match.Groups[(int)number].Value : "";
+                var text = number is >= 0 and <= int.MaxValue && state.Job.LastMatch is { } match ? match.Groups[(int)number].Value : "";
                 if (state.Transient(text, out var address, out var length) is Error error) {
                     return error;
                 }
@@ -135,11 +135,12 @@ public static partial class Words {
                     return error;
                 }
 
-                var previous = state.LastMatch;
+                var job = state.Job;
+                var previous = job.LastMatch;
 
                 try {
                     for (; match.Success; match = match.NextMatch()) {
-                        state.LastMatch = match;
+                        job.LastMatch = match;
 
                         if (visit.Call(state) is not Ok and var result) {
                             return result;
@@ -150,7 +151,7 @@ public static partial class Words {
                     return state.Scheduler.TimeLimit();
                 }
                 finally {
-                    state.LastMatch = previous;
+                    job.LastMatch = previous;
                 }
 
                 return Result.Ok;

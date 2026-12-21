@@ -34,6 +34,9 @@ public class Job(long address, string name) {
     public Escaper? Escaper { get; set; }
     public long CommandStatus { get; set; }
     public long Errno { get; set; }
+    public long? Pad { get; set; }
+    public long? Pictured { get; set; }
+    public int Held { get; set; }
     public long Deadline { get; set; } = long.MaxValue;
 
     public void Reset() {
@@ -55,6 +58,7 @@ public class Job(long address, string name) {
         Escaper = null;
         CommandStatus = 0;
         Errno = 0;
+        Held = 0;
         Deadline = long.MaxValue;
         Wait = Wait.None;
         Ready = null;

@@ -18,10 +18,16 @@ public static partial class Words {
             If the name is already in use, the new word replaces the old one from then on, although any words that already used the old one keep using it.
             A few built-in words that control how definitions work, such as IF, can't be replaced.
 
+            It throws exception -29 inside another definition, or while another task is defining words, since only one task can at a time.
+
             See also: ;, :NONAME, RECURSE, VARIABLE, HELP
             """
         ] =
             new(state => {
+                if (state.Claim() is Error held) {
+                    return held;
+                }
+
                 if (state.Compiler.IsDefining) {
                     return new Error(Errors.CompilerNesting, "Cannot be used inside a definition.");
                 }
@@ -48,7 +54,9 @@ public static partial class Words {
             """
         ] =
             new(state =>
-                state.Compiler.IsDefining ? new Error(Errors.CompilerNesting, "Cannot be used inside a definition.") : Begin(state, "")),
+                state.Claim() is Error held ? held
+                : state.Compiler.IsDefining ? new Error(Errors.CompilerNesting, "Cannot be used inside a definition.")
+                : Begin(state, "")),
 
         [";", """
             ( -- )
@@ -780,6 +788,10 @@ public static partial class Words {
             """
         ] =
             Immediate(state => {
+                if (state.Claim() is Error held) {
+                    return held;
+                }
+
                 if (!state.Compiler.IsDefining) {
                     return Errors.Mismatch("] without [.");
                 }
@@ -1708,7 +1720,7 @@ public static partial class Words {
                 state.Loops.Count = loops;
                 state.LocalBase = frame;
                 state.LocalTop = top;
-                state.Caught = error;
+                state.Job.Caught = error;
 
                 state.Stack.Push(error.Code);
 
@@ -1736,7 +1748,7 @@ public static partial class Words {
         ] =
             Take((state, code) => code switch {
                 0 => Result.Ok,
-                _ when state.Caught is { } caught && caught.Code == code => caught,
+                _ when state.Job.Caught is { } caught && caught.Code == code => caught,
                 <= Errors.FirstException when Errors.FirstException - code < state.Exceptions.Count => new Error(code, state.Exceptions[(int)(Errors.FirstException - code)]),
                 _ => Errors.Thrown(code),
             }),

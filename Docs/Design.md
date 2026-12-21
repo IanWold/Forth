@@ -216,6 +216,22 @@ And Ian's Forth checks them as a program loads and runs, at END-IMPLEMENTATION a
 State that two tasks could need different values of at the same time belongs to the task, and the rest belongs to the interpreter.
 Only what the system keeps per process belongs to the process: the terminal, the working directory and the environment variables, which all tasks share.
 
+| Layer | What it holds |
+|---|---|
+| The process | The terminal, the working directory and the environment variables |
+| The interpreter | Memory and the dictionary, word lists and the search order, the scheduler, interfaces and implementations, packages and the project, the disk and blocks, exception messages and options |
+| The interpreter's subsystems | The compiler, with the definition being compiled and the interface or implementation being declared; testing's counts and coverage; the C library being declared, its callbacks and the last library error; and graphics' turtle and last chart |
+| A task | Its stacks, loops and locals, BASE and its other user variables, PAD and pictured numeric output, what it caught, the test it's partway through, the last regex match, HTTP headers, log fields, its file system and redirected output, the last command's status and errno |
+| A running word | Nothing of its own, since its place, its loops and its locals are on its task's stacks |
+
+A new feature's state goes on the task when two tasks could each be partway through using it, as two tasks can each be building a pictured number, adding log fields, or running a word under OUTFILE-EXECUTE.
+Otherwise it belongs to the interpreter, in its feature's subsystem if it has one.
+In the code, a task's state is on its Job, in Forth/Tasks/Job.cs, and State.Job is the task that's running, so switching tasks changes that one reference rather than copying the state across.
+The stacks, loops and locals, which nearly every word uses, are the exception: they stay on State and are swapped when tasks switch.
+
+The compiler is the interpreter's, so only one task at a time can define words.
+While a task is partway through a definition, an interface, an implementation or a C library, or is loading a package, another task that defines a word or interprets text throws exception -29, rather than mixing its words into the other task's.
+
 ## Tasks take turns
 
 Tasks are cooperative, so nothing else runs between two PAUSEs, and memory they share needs no locks there.

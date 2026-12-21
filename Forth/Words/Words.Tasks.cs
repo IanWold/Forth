@@ -69,7 +69,7 @@ public static partial class Words {
                 HELPER CONSTRUCT
                 HELPER BASE HIS @ .  \ 10
 
-            Each task has its own stacks, its own BASE, and its own copy of each user variable made with +USER.
+            Each task has its own stacks, its own BASE, PAD and pictured numeric output, and its own copy of each user variable made with +USER.
             CONSTRUCT sets BASE to 10 and the user variables to 0.
 
             It throws exception -24 if the task is already constructed.
@@ -243,7 +243,7 @@ public static partial class Words {
                 state.Define(
                     name,
                     new Word(s => {
-                        s.Stack.Push(s.User + offset);
+                        s.Stack.Push(s.Job.Address + offset);
                         return Result.Ok;
                     })
                     {
@@ -281,13 +281,13 @@ public static partial class Words {
 
                 var variable = state.Stack.Pop();
                 var task = state.Stack.Pop();
-                var offset = variable == State.Base ? 0 : variable - state.User;
+                var offset = variable == State.Base ? 0 : variable - state.Job.Address;
 
                 if (offset < 0 || offset >= state.UserUsed || offset == 0 && variable != State.Base) {
                     return Errors.Address();
                 }
 
-                if (task == state.User) {
+                if (task == state.Job.Address) {
                     state.Stack.Push(variable);
                     return Result.Ok;
                 }

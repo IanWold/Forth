@@ -63,14 +63,16 @@ public static partial class Words {
                     return new Error(Errors.InvalidHandle, "Requires a value of FILE-SYSTEM.");
                 }
 
-                var mount = state.Mount;
-                state.Mount = new Mount(system, mount);
+                var job = state.Job;
+                var mount = job.Mount;
+
+                job.Mount = new Mount(system, mount);
 
                 try {
                     return word.Call(state);
                 }
                 finally {
-                    state.Mount = mount;
+                    job.Mount = mount;
                 }
             }),
 

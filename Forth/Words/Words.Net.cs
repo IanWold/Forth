@@ -257,7 +257,7 @@ public static partial class Words {
                     return new Error(Errors.InvalidRequest, $"Requires a header written as Name: value, not {line}.");
                 }
 
-                state.RequestHeaders.Add((name, value));
+                state.Job.RequestHeaders.Add((name, value));
 
                 return Result.Ok;
             }),
@@ -280,7 +280,7 @@ public static partial class Words {
             See also: HTTP-HEADER, HTTP-GET, HTTP-REQUEST
             """
         ] =
-            Text((state, name) => PushText(state, state.ResponseHeaders.GetValueOrDefault(name, ""))),
+            Text((state, name) => PushText(state, state.Job.ResponseHeaders.GetValueOrDefault(name, ""))),
 
         ["HTTP-TIMEOUT", """
             ( -- n )
@@ -750,11 +750,12 @@ public static partial class Words {
     }
 
     private static Result Send(State state, string method, string url, ReadOnlySpan<long> body, CancellationTokenSource cancel, out HttpResponseMessage response) {
-        var headers = state.RequestHeaders.ToArray();
+        var job = state.Job;
+        var headers = job.RequestHeaders.ToArray();
         response = null!;
 
-        state.RequestHeaders.Clear();
-        state.ResponseHeaders.Clear();
+        job.RequestHeaders.Clear();
+        job.ResponseHeaders.Clear();
 
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) {
             return new Error(Errors.InvalidRequest, $"Requires a URL that starts with http:// or https://, not {url}.");
@@ -791,7 +792,7 @@ public static partial class Words {
         response = send.Result;
 
         foreach (var (name, values) in response.Headers.Concat(response.Content.Headers)) {
-            state.ResponseHeaders[name] = string.Join(", ", values);
+            job.ResponseHeaders[name] = string.Join(", ", values);
         }
 
         return Result.Ok;

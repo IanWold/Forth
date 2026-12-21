@@ -123,7 +123,7 @@ public record CFunction : Word {
                 context.Leave();
             }
 
-            state.Errno = error;
+            state.Job.Errno = error;
 
             for (var i = 0; i < count; i++) {
                 if (arguments[i].Release) {

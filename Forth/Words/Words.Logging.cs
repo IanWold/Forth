@@ -111,7 +111,7 @@ public static partial class Words {
             Regions((state, value, valueLength, key, keyLength) => {
                 var text = ReadText(state, value, valueLength).ToString();
 
-                state.LogFields.Add(new(ReadText(state, key, keyLength).ToString(), text, false));
+                state.Job.LogFields.Add(new(ReadText(state, key, keyLength).ToString(), text, false));
 
                 return Result.Ok;
             }),
@@ -144,7 +144,7 @@ public static partial class Words {
 
                 var key = ReadText(state, address, length).ToString();
 
-                state.LogFields.Add(new(key, stateStack.Pop().ToString(CultureInfo.InvariantCulture), true));
+                state.Job.LogFields.Add(new(key, stateStack.Pop().ToString(CultureInfo.InvariantCulture), true));
 
                 return Result.Ok;
             }),
@@ -217,7 +217,7 @@ public static partial class Words {
 
     private static Result Log(State state, int level, string message) {
         var memory = state.Memory;
-        var fields = state.LogFields;
+        var fields = state.Job.LogFields;
 
         if (level < memory[State.LogLevel]) {
             fields.Clear();

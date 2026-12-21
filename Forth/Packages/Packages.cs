@@ -301,6 +301,7 @@ public static partial class Packages {
         state.Stack = new();
         state.Compiler.Declaring = null;
         state.Compiler.Implementing = null;
+        state.Compiler.Loading++;
         state.PackageFolder = found.Bundled ? Path.Combine(state.Bundle!.Executable, root) : root;
         state.Scope = package;
 
@@ -325,6 +326,7 @@ public static partial class Packages {
             state.Stack = stack;
             state.Compiler.Declaring = declaring;
             state.Compiler.Implementing = implementing;
+            state.Compiler.Loading--;
             state.PackageFolder = folder;
             state.Scope = scope;
         }

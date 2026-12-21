@@ -28,7 +28,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                state.Testing.Trial = new Trial(state.Stack.Count, state.Floats.Count, state.Source, state.Source.Text, state.TokenStart);
+                state.Job.Trial = new Trial(state.Stack.Count, state.Floats.Count, state.Source, state.Source.Text, state.TokenStart);
                 return Result.Ok;
             }),
 
@@ -47,7 +47,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                if (state.Testing.Trial is not { } trial) {
+                if (state.Job.Trial is not { } trial) {
                     return Errors.Mismatch("-> without T{.");
                 }
 
@@ -83,11 +83,11 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                if (state.Testing.Trial is not { Results: { } results } trial) {
-                    return Errors.Mismatch(state.Testing.Trial is null ? "}T without T{." : "}T without ->.");
+                if (state.Job.Trial is not { Results: { } results } trial) {
+                    return Errors.Mismatch(state.Job.Trial is null ? "}T without T{." : "}T without ->.");
                 }
 
-                state.Testing.Trial = null;
+                state.Job.Trial = null;
                 state.Testing.TestsRun++;
 
                 var expected = Above(state.Stack, trial.Depth);

@@ -377,12 +377,13 @@ public static partial class Words {
             In that example, # # adds the last two digits, HOLD adds the point, #S adds the rest of the digits, and HOLD adds the dollar sign.
 
             The text can be up to 256 characters long.
+            Each task builds its own, so a task can PAUSE between <# and #>.
 
             See also: #, #S, HOLD, SIGN, #>
             """
         ] =
             new(state => {
-                state.Hold = State.HoldEnd;
+                state.Job.Held = 0;
                 return Result.Ok;
             }),
 
@@ -494,9 +495,11 @@ public static partial class Words {
                     return Errors.Underflow(2);
                 }
 
+                var held = state.Job.Held;
+
                 state.Stack.Pop();
                 state.Stack.Pop();
-                state.Stack.Push(state.Hold, State.HoldEnd - state.Hold);
+                state.Stack.Push(state.Pictured + State.BufferSize - held, held);
 
                 return Result.Ok;
             }),
@@ -578,11 +581,13 @@ public static partial class Words {
             return Errors.Argument("Requires a valid character code.");
         }
 
-        if (state.Hold == State.HoldBuffer) {
+        var job = state.Job;
+
+        if (job.Held == State.BufferSize) {
             return new Error(Errors.PicturedOverflow, "Pictured output is too long.");
         }
 
-        state.Memory[--state.Hold] = character;
+        state.Memory[state.Pictured + State.BufferSize - ++job.Held] = character;
 
         return Result.Ok;
     }

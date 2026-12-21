@@ -146,12 +146,16 @@ public static partial class Words {
             """
         ] =
             Text((state, text) => {
-                RawType(state.Output, text);
+                RawType(state, text);
                 return Result.Ok;
             }),
     };
 
     private static Result Template(State state, string text, string? path) {
+        if (state.Claim() is Error held) {
+            return held;
+        }
+
         if (state.Compiler.IsDefining) {
             return new Error(Errors.CompilerNesting, "Cannot be used inside a definition.");
         }
@@ -204,21 +208,21 @@ public static partial class Words {
             var run = word.Action;
 
             word.Action = state => {
-                var output = state.Output;
+                var job = state.Job;
 
-                if (output.Escaper is not null) {
+                if (job.Escaper is not null) {
                     return run(state);
                 }
 
-                var escaper = new Escaper(output);
+                var escaper = new Escaper(state.Output);
 
-                output.Escaper = escaper;
+                job.Escaper = escaper;
 
                 try {
                     return run(state);
                 }
                 finally {
-                    output.Escaper = null;
+                    job.Escaper = null;
                     escaper.Flush();
                 }
             };
@@ -315,7 +319,7 @@ public static partial class Words {
         state.Compile(
             escaping
                 ? state => {
-                    RawType(state.Output, piece);
+                    RawType(state, piece);
                     return Result.Ok;
                 }
                 : state => {
@@ -326,12 +330,12 @@ public static partial class Words {
         );
     }
 
-    private static void RawType(Output output, string text) {
-        if (output.Escaper is { } escaper) {
+    private static void RawType(State state, string text) {
+        if (state.Job.Escaper is { } escaper) {
             escaper.Raw(text);
         }
         else {
-            output.Write(text);
+            state.Output.Write(text);
         }
     }
 }

@@ -87,7 +87,7 @@ public static partial class Words {
                     scanner.Advance(match.Length);
                 }
 
-                state.LastMatch = match;
+                state.Job.LastMatch = match;
                 state.Stack.Push(Flag(match.Success));
 
                 return Result.Ok;
