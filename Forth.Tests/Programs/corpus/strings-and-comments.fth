@@ -106,7 +106,7 @@ TESTING help that holds code
 \G Estimates the dew point : from ( temperature ) and "humidity" ;
 \G     20 60 DEW-POINT .  \ 12
 T{ 20 60 DEW-POINT -> 12 }T
-T{ S" HELP DEW-POINT" S\" DEW-POINT ( c rh -- c' )\n\nEstimates the dew point : from ( temperature ) and \"humidity\" ;\n    20 60 DEW-POINT .  \\ 12\n" ' EVALUATE PRINTS? -> TRUE }T
+T{ S" HELP DEW-POINT" S\" DEW-POINT ( c rh -- c' )\n\nEstimates the dew point : from ( temperature ) and \"humidity\" ;\n    20 60 DEW-POINT .  \\ 12\n\nIts stack comment agrees with its code.\n" ' EVALUATE PRINTS? -> TRUE }T
 
 TESTING strings whose code runs later
 
