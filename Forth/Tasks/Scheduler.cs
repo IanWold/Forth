@@ -54,6 +54,10 @@ public class Scheduler(State state) {
             if (job.Pictured is { } pictured) {
                 state.Memory.TryFree(pictured);
             }
+
+            foreach (var slot in job.Transient ?? []) {
+                state.Memory.TryFree(slot);
+            }
         }
 
         foreach (var address in names.Keys.Where(address => address >= here).ToList()) {

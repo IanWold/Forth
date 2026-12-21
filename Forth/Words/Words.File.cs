@@ -88,7 +88,8 @@ public static partial class Words {
             Under FILE-SYSTEM-EXECUTE, it makes the file in that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
 
             See also: OPEN-FILE, CLOSE-FILE, WRITE-FILE, WRITE-LINE, THROW
-            """
+            """,
+            Lifetime.Caller("The file id", "CLOSE-FILE")
         ] =
             Opening(FileMode.Create, -63),
         ["CREATE-FILE-EXECUTE", """
@@ -132,7 +133,8 @@ public static partial class Words {
             Under FILE-SYSTEM-EXECUTE, it opens the file in that file system instead of the disk, and only DISK and MEMORY-SYSTEM let it open a file with W/O or R/W.
 
             See also: CREATE-FILE, CLOSE-FILE, READ-LINE, READ-FILE, THROW
-            """
+            """,
+            Lifetime.Caller("The file id", "CLOSE-FILE")
         ] =
             Opening(FileMode.Open, -69),
         ["OPEN-FILE-EXECUTE", """
@@ -167,7 +169,7 @@ public static partial class Words {
 
             What you write to a file might not be saved until you close it.
 
-            It's the selector of CLOSER, so it also closes a file id made in Forth.
+            It's the selector of CLOSER, so it also closes a file id made in Forth, and then gives back its value, so don't FREE it afterwards.
 
             See also: OPEN-FILE, CREATE-FILE, FLUSH-FILE, CLOSER
             """
@@ -817,7 +819,6 @@ public static partial class Words {
                 S" example.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ One
                 \ Two
 
-            The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
             It reads the file as UTF-8 text, as READ-FILE does when the file was opened without BIN.
             It throws exception -38 if there's no file with that name, or -37 if it can't read it.
 
@@ -826,7 +827,8 @@ public static partial class Words {
             SLURP-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SPIT-FILE, SLURP-FID, EACH-LINE, FREE
-            """
+            """,
+            Lifetime.Caller("The string", "FREE")
         ] =
             Text((state, name) => Reading(state, name, file => Slurp(state, file))),
 
@@ -876,14 +878,14 @@ public static partial class Words {
                 EXAMPLE CLOSE-FILE THROW
 
             STDIN SLURP-FID reads everything that's piped into Ian's Forth.
-            The string is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
             It reads text, or bytes if the file was opened with BIN.
             It throws exception -37 if it can't read the file.
 
             SLURP-FID isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SLURP-FILE, EACH-LINE, STDIN, FREE
-            """
+            """,
+            Lifetime.Caller("The string", "FREE")
         ] =
             Take((state, id) => {
                 if (!state.TryGetFile(id, out var file)) {
@@ -931,14 +933,14 @@ public static partial class Words {
 
             When you run ians-forth count.fth < notes.txt, and count.fth uses COUNT-LINES ., it prints how many lines notes.txt has.
 
-            The string only lasts until the word finishes, because EACH-LINE uses the same memory for the next line.
             Copy it with MOVE if you need it for longer.
             It throws exception -37 if it can't read the file.
 
             EACH-LINE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: READ-LINE, SLURP-FID, STDIN, MOVE
-            """
+            """,
+            Lifetime.Owner("The string", "EACH-LINE's", "the word finishes, since EACH-LINE uses the same memory for the next line")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -1034,7 +1036,8 @@ public static partial class Words {
             S>FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: $>FILE, EACH-LINE, EACH-ROW, READ-LINE, CLOSE-FILE
-            """
+            """,
+            Lifetime.Caller("The file id", "CLOSE-FILE")
         ] =
             Region((state, address, length) => {
                 state.Stack.Push(state.OpenFile(new StringFid(state.Memory.Span(address, length).ToArray())));
@@ -1089,7 +1092,8 @@ public static partial class Words {
             $>FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: S>FILE, $+!, $@, $FREE, OUTFILE-EXECUTE, WRITE-FILE
-            """
+            """,
+            Lifetime.Caller("The file id", "CLOSE-FILE")
         ] =
             new(state => {
                 if (state.Stack.Count < 1) {
@@ -1280,8 +1284,7 @@ public static partial class Words {
                 END-IMPLEMENTATION
                 S" Hello" S>FILE NOISY  CLOSE-FILE .  \ Closing 0
 
-            Closing the file from OPEN-GUNZIP closes the file it reads if that's a CLOSER.
-            CLOSE-FILE doesn't give back the value, so FREE it once it's closed.
+            CLOSE-FILE gives back the value once its method has run, so closing it is one step, as it is for every other file id.
 
             CLOSER isn't part of the Forth 2012 standard, so other Forths may not have it.
 

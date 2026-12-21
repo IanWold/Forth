@@ -23,7 +23,6 @@ public static partial class Words {
             Opening the port restarts many Arduino boards, so they can take a moment to answer.
 
             While a word waits for the device, other tasks get a turn, and Ctrl+C stops it with exception -28.
-            CLOSE-FILE closes the port when you've finished with it.
             It throws exception -276 if it can't open the port, as when the port isn't there, another program is using it, or you aren't allowed to use it, and -24 if n is below 1.
             On Linux, you usually need to be in the dialout group to use serial ports.
 
@@ -31,7 +30,8 @@ public static partial class Words {
             Gforth has it in unix/serial.fs, where the speed is a constant such as B115200 rather than the number.
 
             See also: EACH-SERIAL-PORT, CLOSE-FILE, READ-LINE, WRITE-LINE, READ-SOCKET
-            """
+            """,
+            Lifetime.Caller("The port", "CLOSE-FILE")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -73,12 +73,12 @@ public static partial class Words {
             On Linux the names are such as /dev/ttyUSB0 and /dev/ttyACM0, on macOS such as /dev/cu.usbmodem101, and on Windows such as COM3.
             A board that plugs in over USB shows up as a new port, so listing the ports before and after plugging it in finds its name.
             The word can also use what's under the string on the stack, as with EACH-LINE.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             EACH-SERIAL-PORT isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OPEN-SERIAL, EACH-LINE
-            """
+            """,
+            Lifetime.ShortLived("The name")
         ] =
             new(state => {
                 if (state.Stack.Count < 1) {

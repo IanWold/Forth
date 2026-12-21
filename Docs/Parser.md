@@ -256,16 +256,16 @@ S" y + 1" ' STATEMENT TRY  \ 7
 : CALCULATE ( -- n )  STATEMENT  SKIP-SPACE SRC SCAN-END? 0= IF S" an operator" FAIL THEN ;
 ```
 
-`CALC` works out a string and prints its value. It does what `TRY` does, but it also has to cope with `FAIL`, giving the scanner back even after an exception. `CATCH` runs a word from its execution token, as `EXECUTE` does, but it stops any exception that the word throws. If the word finishes, `CATCH` leaves 0 on top of what the word left. If the word throws, `CATCH` puts the stack back as it was and leaves the exception's number. `[']` is the `'` to use inside a definition:
+`CALC` works out a string and prints its value. It does what `TRY` does, but it also has to cope with `FAIL`, giving the scanner back even after an exception. `SCANNER-EXECUTE` makes a scanner from a string, runs a word with the scanner on top of the stack, and gives the scanner back when the word ends, whether it returns or throws. The word it runs is `CALCULATE-WITH`, which keeps the scanner in `SRC` and runs `CALCULATE` with `CATCH`. `CATCH` runs a word from its execution token, as `EXECUTE` does, but it stops any exception that the word throws. If the word finishes, `CATCH` leaves 0 on top of what the word left. If the word throws, `CATCH` puts the stack back as it was and leaves the exception's number. `[']` is the `'` to use inside a definition:
 
 ```forth
+: CALCULATE-WITH ( scanner -- n 0 | error )  TO SRC  ['] CALCULATE CATCH ;
 : CALC ( addr u -- )
-  SCANNER TO SRC
-  ['] CALCULATE CATCH  SRC FREE THROW
+  ['] CALCULATE-WITH SCANNER-EXECUTE
   DUP 1 = IF DROP ELSE THROW . THEN ;
 ```
 
-Whichever happened, the scanner goes back once `CATCH` is done. A 1 comes from `FAIL`, which has already printed its message, so `CALC` drops it. Every other number goes to `THROW`. A 0 means nothing went wrong, so `THROW` does nothing with it, and `.` prints the value. Any other exception, such as the one `/` throws for dividing by 0, `THROW` passes on to whatever called `CALC`:
+Whichever happened, the scanner goes back once `CALCULATE-WITH` is done. A 1 comes from `FAIL`, which has already printed its message, so `CALC` drops it. Every other number goes to `THROW`. A 0 means nothing went wrong, so `THROW` does nothing with it, and `.` prints the value. Any other exception, such as the one `/` throws for dividing by 0, `THROW` passes on to whatever called `CALC`:
 
 ```forth
 S" 2 + 3 * (4 - 1)" CALC  \ 11
@@ -326,9 +326,9 @@ DEFER EXPRESSION ( -- n )
 
 : CALCULATE ( -- n )  STATEMENT  SKIP-SPACE SRC SCAN-END? 0= IF S" an operator" FAIL THEN ;
 
+: CALCULATE-WITH ( scanner -- n 0 | error )  TO SRC  ['] CALCULATE CATCH ;
 : CALC ( addr u -- )
-  SCANNER TO SRC
-  ['] CALCULATE CATCH  SRC FREE THROW
+  ['] CALCULATE-WITH SCANNER-EXECUTE
   DUP 1 = IF DROP ELSE THROW . THEN ;
 
 : CALC-LINE ( addr u -- )  CALC CR ;

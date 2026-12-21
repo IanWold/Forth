@@ -185,6 +185,15 @@ SHOPPING SHOUT  \ - milk!
 SHOPPING CLOSE-FILE THROW
 ```
 
+`OPEN-FILE-EXECUTE` opens a file, runs a word with the file id on top of the stack, and closes the file when the word ends, even if it throws an exception, so a word can't leave it open:
+
+```forth
+S" shopping.txt" R/O ' SHOUT OPEN-FILE-EXECUTE  \ - milk!
+\ - eggs!
+```
+
+[Memory and Resources](Memory.md) has more words like it, for memory, tables and the other things that a program gives back.
+
 The standard file words, such as `OPEN-FILE`, `READ-LINE`, and `WRITE-LINE`, work too. Files are UTF-8 text, unless they're opened with `BIN`, which reads and writes one byte at a time.
 
 `COPY-FILE` copies a file, and `COPY-FID` copies the rest of an open file into another, which could be `STDOUT`, a socket or a pipe:
@@ -258,10 +267,9 @@ SHOPPING ' ITEM EACH-LINE  \ - milk
 \ - eggs
 \ - bread
 SHOPPING CLOSE-FILE THROW
-SHOPPING FREE THROW
 ```
 
-`CLOSE-FILE` runs the `CLOSE-FILE` method, which closes the string it reads, but the value lasts until `FREE` gives it back.
+`CLOSE-FILE` runs the `CLOSE-FILE` method, which closes the string it reads, and then gives back the value, so closing a file id made in Forth takes one step, as it does for any other file id.
 
 A nonzero ior from a method comes out of `READ-FILE`, `READ-LINE` and the other words that leave an ior, and words that don't, such as `EACH-LINE` and `OUTFILE-EXECUTE`, throw it. A word given a value without the interface it needs leaves or throws -269, so `FILE-POSITION` fails on a `TRICKLE` value, which isn't a `SEEKER`. `IMPLEMENTS?` tells which interfaces a file id has, so a word can check first:
 

@@ -13,12 +13,12 @@ public static partial class Words {
 
                 S" Hello" TYPE  \ Hello
 
-            Inside a definition, the string is permanent.
-            Outside of one it's temporary: it's replaced once you've made eight more.
-            To keep it for longer, copy it somewhere else with MOVE.
+            Inside a definition, the string is permanent instead.
+            To keep one from outside a definition for longer, copy it somewhere else with MOVE.
 
             See also: S\", C", TYPE, MOVE
-            """
+            """,
+            Lifetime.ShortLived("Outside a definition, the string")
         ] =
             Immediate(state => StringLiteral(state, state.Tokens.ReadUntil('"', out _))),
 
@@ -48,7 +48,8 @@ public static partial class Words {
             It throws exception -259 if a backslash is followed by anything else.
 
             See also: S", TYPE
-            """
+            """,
+            Lifetime.ShortLived("Outside a definition, the string")
         ] =
             Immediate(state => {
                 var raw = state.Tokens.ReadUntil('"', '\\', out _);

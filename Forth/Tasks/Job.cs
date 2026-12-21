@@ -4,6 +4,9 @@ using System.Text.RegularExpressions;
 namespace Forth;
 
 public class Job(long address, string name) {
+    public const int TransientSize = 64;
+    public const int LargeTransient = 4096;
+
     public long Address { get; } = address;
     public string Name { get; } = name;
     public bool Running { get; set; }
@@ -39,6 +42,8 @@ public class Job(long address, string name) {
     public int Held { get; set; }
     public long Deadline { get; set; } = long.MaxValue;
     public List<(long Value, Word Release)> Later { get; set; } = [];
+    public long[]? Transient { get; set; }
+    public int NextTransient { get; set; }
 
     public void Reset() {
         Stack = new();

@@ -22,7 +22,7 @@ public record Implementation : Word {
     public IReadOnlyList<Interface> Interfaces => interfaces;
     public bool Removed { get; set; }
 
-    public override string Help => $"{Name} {Description}";
+    public override string Help => Lifetime?.Place($"{Name} {Description}") ?? $"{Name} {Description}";
 
     public Word?[]? MethodsOf(Interface owner) {
         var interfaces = this.interfaces;
@@ -74,10 +74,12 @@ public record Implementation : Word {
         }
     }
 
-    public void Describe() =>
+    public void Describe() {
         Description = interfaces.Length == 0
             ? $"( x -- value )\n\nMakes a value from x, which {Name}'s methods get in place of the value."
             : $"( x -- value )\n\nMakes a value of {Interface.Join(interfaces.Select(owner => owner.Name))} from x, which {Name}'s methods get in place of the value.";
+        Lifetime = Lifetime.Caller("The value", MethodsOf(Interface.Closer) is null ? "FREE" : "CLOSE-FILE");
+    }
 
     public void Finish() {
         var defined = List.History.Where((word, i) => !List.History.Skip(i + 1).Any(later => later.Name.Equals(word.Name, StringComparison.OrdinalIgnoreCase)));

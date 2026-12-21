@@ -133,13 +133,13 @@ public static partial class Words {
                 BIG 2 64 B** B>S TYPE  \ 18446744073709551616
 
             It's the text that B. prints, without the space after it.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
 
             B>S isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: S>B?, B., N>S
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             new(state => {
                 if (state.Bigs.Count < 1) {
@@ -196,13 +196,13 @@ public static partial class Words {
 
             That's how cryptography such as RSA writes big numbers, so the bytes can go to >HEX, >BASE64 or SHA256.
             0 is a single byte of 0.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -24 if the number is negative, and leaves it where it is.
 
             B>BYTES isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: BYTES>B, B>S, >HEX, BE@
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             new(state => {
                 if (state.Bigs.Count < 1) {

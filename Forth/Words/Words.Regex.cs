@@ -70,13 +70,13 @@ public static partial class Words {
             In the word that EACH-MATCH runs, it gives the captures of the match that EACH-MATCH has reached.
 
             The text is copied when MATCH? runs, so changing the string afterwards doesn't change what GROUP gives.
-            The string GROUP leaves is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
 
             GROUP isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: MATCH?, EACH-MATCH
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Take((state, number) => {
                 var text = number is >= 0 and <= int.MaxValue && state.Job.LastMatch is { } match ? match.Groups[(int)number].Value : "";
@@ -252,13 +252,13 @@ public static partial class Words {
             It leaves a copy of the first string as it is if the pattern doesn't match.
             It throws exception -268 if the pattern isn't valid, as MATCH? does.
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
 
             REPLACE-ALL isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: MATCH?, GROUP, SUBSTITUTE
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             new(state => {
                 var stateStack = state.Stack;

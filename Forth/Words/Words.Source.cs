@@ -194,10 +194,11 @@ public static partial class Words {
                 : SHOUT ( "text" -- )  [CHAR] ! PARSE TYPE ." !!!" ;
                 SHOUT Hello!  \ Hello!!!
 
-            The string is only there until the next line is read, so copy it if you need it for longer.
+            Copy it if you need it for longer.
 
             See also: PARSE-NAME, WORD, S"
-            """
+            """,
+            Lifetime.ShortLived("The string", "the next line is read")
         ] =
             Delimited((state, delimiter) => {
                 state.Tokens.ReadUntil(delimiter, out _);
@@ -215,10 +216,11 @@ public static partial class Words {
                 PARSE-NAME hello TYPE  \ hello
 
             If there's no more text on the line, the length is 0.
-            The string is only there until the next line is read, so copy it if you need it for longer.
+            Copy it if you need it for longer.
 
             See also: PARSE, CHAR, INCLUDE
-            """
+            """,
+            Lifetime.ShortLived("The string", "the next line is read")
         ] =
             new(state => {
                 state.Tokens.Next();
@@ -235,13 +237,13 @@ public static partial class Words {
 
                 BL WORD hello COUNT TYPE  \ hello
 
-            The string is replaced the next time you use WORD.
             It throws exception -18 if the text is longer than 255 characters.
 
             PARSE and PARSE-NAME are usually easier to use, because most words don't want a counted string.
 
             See also: PARSE, PARSE-NAME, COUNT
-            """
+            """,
+            Lifetime.ShortLived("The string", "the next time you use WORD")
         ] =
             Delimited((state, delimiter) => {
                 var text = delimiter == ' ' ? state.Tokens.Next() : state.Tokens.Next(delimiter);

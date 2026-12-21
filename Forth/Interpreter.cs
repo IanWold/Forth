@@ -65,6 +65,9 @@ public partial class Interpreter {
     public List<string> Leaked(string name) =>
         state.Memory.Leaks?.Describe(name) ?? [];
 
+    public IEnumerable<(string Word, LifetimeKind Kind)> Makers() =>
+        state.Memory.Leaks?.Makers() ?? [];
+
     public Result End(Result result) {
         var ended = Guard(() => Words.EndScope(state, 0, result));
 

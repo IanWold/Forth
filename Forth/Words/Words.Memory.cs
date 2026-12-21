@@ -465,7 +465,7 @@ public static partial class Words {
         ["ALLOCATE", """
             ( u -- addr ior )
 
-            Reserves u cells of memory, which you can give back with FREE when you've finished with it.
+            Reserves u cells of memory.
             The ior is 0 if it worked or -59 if it didn't, so you can use THROW after it.
 
                 100 ALLOCATE THROW VALUE SCORES
@@ -477,7 +477,8 @@ public static partial class Words {
             Unlike the memory from ALLOT, you can give it back in any order.
 
             See also: FREE, RESIZE, ALLOT, THROW
-            """
+            """,
+            Lifetime.Caller("The memory", "FREE")
         ] =
             Take((state, size) => {
                 var allocated = state.Memory.TryHand(size, out var address);

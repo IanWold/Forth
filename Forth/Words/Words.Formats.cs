@@ -75,7 +75,6 @@ public static partial class Words {
 
             A row ends at a line break that isn't in quotes, whether it's written \n, \r\n or \r.
             A blank line is a row with one empty field, and a byte order mark at the start of the file, which Excel writes, is skipped.
-            The strings only last until the word finishes, because EACH-ROW uses the same memory for the next row.
             Copy them with MOVE or $! if you need them for longer.
             CSV-SEPARATOR and CSV-QUOTE choose the characters it reads in place of the comma and the double quote.
             It throws exception -37 if it can't read the file.
@@ -83,7 +82,8 @@ public static partial class Words {
             EACH-ROW isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: READ-CSV, CSV-SEPARATOR, CSV-QUOTE, .QUOTED-CSV, EACH-LINE
-            """
+            """,
+            Lifetime.Owner("Each string", "EACH-ROW's", "the word finishes, since EACH-ROW uses the same memory for the next row")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -132,7 +132,7 @@ public static partial class Words {
 
             It reads fields the way EACH-ROW does, so a row with a line break in quotes still counts as one row.
             EACH-ROW gives a whole row at once, and can read STDIN.
-            The string only lasts until the word finishes, so copy it with MOVE or $! if you need it for longer.
+            Copy it with MOVE or $! if you need it for longer.
             It throws exception -38 if there's no file with that name, or -37 if it can't read it.
 
             Under FILE-SYSTEM-EXECUTE, it reads the file from that file system instead of the disk.
@@ -140,7 +140,8 @@ public static partial class Words {
             READ-CSV isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: EACH-ROW, CSV-SEPARATOR, CSV-QUOTE, .QUOTED-CSV
-            """
+            """,
+            Lifetime.Owner("The string", "READ-CSV's", "the word finishes")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -213,12 +214,12 @@ public static partial class Words {
 
             The words that work on bytes, such as >BASE64 and SHA256, need it for text with characters above 127, such as é.
             Each character becomes 1 to 4 bytes, the ones WRITE-FILE writes for it to a file opened without BIN.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             >UTF8 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: UTF8>, >BASE64, SHA256, BIN
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Region((state, address, length) => {
                 var bytes = ToUtf8(state.Memory.Span(address, length));
@@ -239,13 +240,13 @@ public static partial class Words {
                 S" Y2Fmw6k=" BASE64> UTF8> TYPE  \ café
 
             It reads them as READ-FILE does from a file opened without BIN, so a byte that isn't part of valid UTF-8 comes through as it is.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -12 if a character is above 255, since it isn't a byte.
 
             UTF8> isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: >UTF8, BASE64>, HEX>, BIN
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Bytes((state, bytes) => PushCodes(state, CollectionsMarshal.AsSpan(FromUtf8(bytes)))),
 
@@ -256,7 +257,6 @@ public static partial class Words {
 
                 S" Hi!" >HEX TYPE  \ 486921
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text:
 
                 S" café" >UTF8 >HEX TYPE  \ 636166c3a9
@@ -264,7 +264,8 @@ public static partial class Words {
             >HEX isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: HEX>, >BASE64, >UTF8, HEX.
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Bytes((state, bytes) => PushText(state, Convert.ToHexStringLower(bytes))),
 
@@ -276,13 +277,13 @@ public static partial class Words {
                 S" 486921" HEX> TYPE  \ Hi!
 
             The digits can be in either case, and it skips white space, such as spaces and line breaks.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -273 if there's anything else in the string, or an odd number of digits.
 
             HEX> isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: >HEX, BASE64>, UTF8>
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Region((state, address, length) => {
                 var text = state.Memory.Span(address, length);
@@ -329,13 +330,13 @@ public static partial class Words {
 
                 S" ada:secret" >BASE64 TYPE  \ YWRhOnNlY3JldA==
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 
             >BASE64 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: BASE64>, >BASE64URL, >HEX, >UTF8
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Bytes((state, bytes) => PushText(state, Convert.ToBase64String(bytes))),
 
@@ -349,13 +350,13 @@ public static partial class Words {
                 S" fbff" HEX> >BASE64URL TYPE  \ -_8
 
             BASE64> reads it back.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 
             >BASE64URL isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: >BASE64, BASE64>, >UTF8
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Bytes((state, bytes) => PushText(state, Base64Url.EncodeToString(bytes))),
 
@@ -369,13 +370,13 @@ public static partial class Words {
 
             It reads + and / or - and _, so it reads both, and the = at the end can be left out.
             It skips white space, such as the line breaks in an email.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -273 if there's any other character in the string, or the last character doesn't make a whole byte.
 
             BASE64> isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: >BASE64, >BASE64URL, HEX>, UTF8>
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Region((state, address, length) => {
                 var text = state.Memory.Span(address, length);
@@ -445,14 +446,14 @@ public static partial class Words {
             PEM is base64 in lines of 64 characters, between a -----BEGIN line and an -----END line that both name the label.
             Files ending in .pem hold it, and the label says what the bytes are, such as PRIVATE KEY or CERTIFICATE.
             The text ends with a line break, as OpenSSL writes it, so it can go in a file as it is.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -12 if a character of the first string is above 255, since it isn't a byte, so use >UTF8 first for text.
             It throws exception -24 if the label has anything but printable ASCII characters, or a space or hyphen at either end or next to another.
 
             >PEM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: PEM>, >BASE64, SPIT-FILE
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Regions((state, data, dataLength, label, labelLength) => {
                 if (ReadBytes(state, data, dataLength, out var bytes) is Error error) {
@@ -486,13 +487,13 @@ public static partial class Words {
                 32 RANDOM-BYTES S" SECRET KEY" >PEM S" station.pem" SPIT-FILE
                 S" station.pem" SLURP-FILE  2DUP PEM> NIP .  DROP FREE THROW  \ 32
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -273 if the text has no -----BEGIN line, or if the first block's -----END line is missing or names another label, or the base64 between them is damaged, rather than skip to a later block.
 
             PEM> isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: >PEM, BASE64>, SLURP-FILE
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Region((state, address, length) => {
                 var text = ReadText(state, address, length);
@@ -518,13 +519,13 @@ public static partial class Words {
 
             It takes more characters than base64, but has no symbols and only one case, so people can read it out and type it in.
             The secret keys for two-factor sign-in codes are written in it.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 
             >BASE32 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: BASE32>, >BASE64, >HEX, >UTF8
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Bytes((state, bytes) => {
                 const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -565,13 +566,13 @@ public static partial class Words {
 
                 S" jbsw y3dp" BASE32> TYPE  \ Hello
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -273 if there's any other character in the string, or the last character doesn't make a whole byte.
 
             BASE32> isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: >BASE32, BASE64>, HEX>, HMAC-SHA1
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Region((state, address, length) => {
                 var text = state.Memory.Span(address, length);
@@ -639,12 +640,12 @@ public static partial class Words {
 
             It works on text, so unlike >BASE64 it doesn't need >UTF8 first.
             A space becomes %20, not the + that HTML forms send.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             >URL isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: URL>, FORMAT, HTTP-GET, >BASE64
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Region((state, address, length) => {
                 var text = new StringBuilder();
@@ -672,13 +673,13 @@ public static partial class Words {
 
                 S" caf%C3%A9+%26+co" S" \+" S"  " REPLACE-ALL URL> TYPE  \ café & co
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -273 if a % isn't followed by two hexadecimal digits.
 
             URL> isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: >URL, UTF8>, REPLACE-ALL
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Region((state, address, length) => {
                 var text = state.Memory.Span(address, length);
@@ -717,12 +718,12 @@ public static partial class Words {
             It works for XML too, and between quotation marks in an attribute.
             Every other character stays as it is.
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             >HTML isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: >URL, FORMAT
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Region((state, address, length) => {
                 var escaped = new List<long>(length);
@@ -913,12 +914,12 @@ public static partial class Words {
                 5 >VARINT >HEX TYPE  \ 05
 
             Numbers below 128 take 1 byte, and the biggest take 10.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             >VARINT isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: VARINT@, BE!, >HEX
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Take((state, value) => {
                 Span<long> codes = stackalloc long[10];
@@ -1158,13 +1159,13 @@ public static partial class Words {
     }
 
     private static Result PushBytes(State state, ReadOnlySpan<byte> bytes) {
-        var codes = new long[bytes.Length];
-
-        for (var i = 0; i < bytes.Length; i++) {
-            codes[i] = bytes[i];
+        if (state.Transient(bytes, out var address) is Error error) {
+            return error;
         }
 
-        return PushCodes(state, codes);
+        state.Stack.Push(address, bytes.Length);
+
+        return Result.Ok;
     }
 
     private static long HexDigit(long code) =>

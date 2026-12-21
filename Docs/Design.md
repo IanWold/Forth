@@ -129,11 +129,16 @@ Prefixes and suffixes mean the same thing everywhere:
 
 ## Who owns what
 
-A word that leaves something to release says what releases it, in one standard sentence of its help.
-Everything else lives as long as what it came from, or is short-lived in a way the word's help names.
+A word that leaves something says how long it lasts, in one standard sentence of its help that's made from a property of the word, so it can't be left out.
+There are three lifetimes: the caller's, until the word that the sentence names releases it; the owner's, as long as the scanner, string variable or run of an xt that it came from; and short-lived, until an event that the sentence names.
+
+Whatever a word reads from outside the program, from a file, the network, another program or a channel, is the caller's, since it can be any size. A short name or setting read from outside, such as GETENV's, HOSTNAME's or a directory's names, is short-lived instead, since its size is bounded.
+Whatever a word computes from strings it was given is short-lived, and lasts until its task has made eight more short-lived strings, so FORMAT, >BASE64, GZIP and TABULATE leave nothing to free.
+Each thing has one owner, so a word that wraps a file id, as OPEN-GUNZIP and ZIP-SYSTEM do, leaves it open for its owner to close, and closing a file id made in Forth gives back its value too.
 
 A word that throws releases what it took, and a word that sets something up around an xt releases it on the way out, even when the xt throws.
 Strings cross from one task to another as copies.
+A handle passed to another task, through a channel or otherwise, is the receiving task's to release from then on.
 
 ## Memory and resources
 
@@ -160,6 +165,7 @@ PAD FREE .  \ -60
 
 An address stays wrong after its memory is given back, even once the memory is reused, so a word that uses an old address throws rather than reading someone else's data.
 `ians-forth --test` lists the memory and files each test file left allocated or open, with the word that made each, as `--cover` lists the definitions that didn't run.
+The guide to [memory and resources](Memory.md) shows all of this at work.
 
 ## Comments and contracts
 
@@ -368,7 +374,6 @@ Before a word or a facility goes in, it should answer these questions:
 ## Where Ian's Forth doesn't follow these yet
 
 These principles are how Ian's Forth will work by version 1.0, and the work towards it shortens this list:
-- Some words leave memory to free and others leave a short-lived string, with no rule for which, and short-lived strings are shared between tasks.
 - Nothing waits for a task to end, stops one from outside, or passes on its failure.
 - The words that read data from outside have few limits, such as how deeply JSON nests, and none of them is tested with random input yet.
 - Every word is written in C#, and every word set is in the binary whatever its layer.

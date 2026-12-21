@@ -14,6 +14,7 @@ public record Word(Instruction Action, bool Immediate = false) {
     public int Line { get; set; }
     public Effect? Effect { get; set; }
     public Verdict? Verdict { get; set; }
+    public Lifetime? Lifetime { get; set; }
     public bool Documented { get; set; }
 
     public virtual string Help {
@@ -24,6 +25,10 @@ public record Word(Instruction Action, bool Immediate = false) {
                 [_, _] => $"{Name} {Description}",
                 _ => Source ?? $"{Name} has no help yet.",
             };
+
+            if (Lifetime is { } lifetime) {
+                help = lifetime.Place(help);
+            }
 
             if (Verdict is not { Sentence: var sentence }) {
                 return help;

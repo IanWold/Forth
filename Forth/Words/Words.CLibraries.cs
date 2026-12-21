@@ -171,7 +171,7 @@ public static partial class Words {
             - r, C's double, and float, which are on the floating-point stack.
             - a: a native address, as a number, which the native words read and write. func is the same, for a function pointer.
             - 0: NULL, which takes nothing from the stack.
-            - s: a string, which C gets as a zero-terminated UTF-8 copy. As a result, it leaves a temporary copy of the string C gives back, or 0 0 for NULL.
+            - s: a string, which C gets as a zero-terminated UTF-8 copy. As a result, it leaves a short-lived copy of the string C gives back, as NATIVE>STRING does, or 0 0 for NULL.
             - ws: the same in wchar_t, which is UTF-16 on Windows, for Windows' own functions.
             - b: a string of bytes, one per cell as BIN reads them, which C gets a copy of. It throws exception -12 for a cell above 255.
             - A type of handle that C-HANDLE made.
@@ -578,12 +578,12 @@ public static partial class Words {
                 S" no-such-library" OPEN-LIB DROP
                 LIB-ERROR NIP 0> .  \ -1
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             LIB-ERROR is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OPEN-LIB, LIB-SYM, ADD-LIB
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             new(state => PushText(state, state.Native.LibraryError)),
 
@@ -622,12 +622,13 @@ public static partial class Words {
                 PAIR NATIVE-FREE .  \ 0
 
             The ior is 0 if it worked or -59 if it didn't.
-            Free the memory with NATIVE-FREE when you're done with it, since nothing frees it for you.
+            Nothing frees it for you.
 
             NATIVE-ALLOCATE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: NATIVE-FREE, NATIVE@, >NATIVE, ALLOCATE
-            """
+            """,
+            Lifetime.Caller("The memory", "NATIVE-FREE")
         ] =
             Take((state, size) => {
                 if (size < 0) {
@@ -1085,19 +1086,19 @@ public static partial class Words {
         ["NATIVE>STRING", """
             ( a -- addr u )
 
-            Leaves a temporary copy of the zero-terminated UTF-8 string at the native address a, such as one in a struct that C filled:
+            Leaves a copy of the zero-terminated UTF-8 string at the native address a, such as one in a struct that C filled:
 
                 8 NATIVE-ALLOCATE THROW CONSTANT SCRATCH
                 S" ok" SCRATCH SWAP >NATIVE
                 SCRATCH NATIVE>STRING TYPE  \ ok
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -9 for an address below 65,536, but any other bad address crashes.
 
             NATIVE>STRING isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: NATIVE>, >NATIVE
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Take((state, address) =>
                 (ulong)address < Native.Lowest ? Errors.Address() : PushText(state, CType.Text((nint)address))),

@@ -49,7 +49,7 @@ public static partial class Words {
                 .ITEMS  \ a b
 
             A prefix is part of a name, as in atom:link, and namespaces are otherwise left out, so the elements in a default namespace have plain names.
-            The handle works like a table's: the XML is kept outside Forth's memory, and FREE gives it back.
+            The handle works like a table's, and the XML is kept outside Forth's memory.
             To read XML from a file, read the file into a string with SLURP-FILE first.
 
             It skips the DOCTYPE, comments and processing instructions, and reads CDATA as text.
@@ -61,7 +61,8 @@ public static partial class Words {
             It isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: XML$@, XML?, XML-COUNT, XML-NAME@, S>JSON, SLURP-FILE, FREE
-            """
+            """,
+            Lifetime.Caller("The handle", "FREE")
         ] =
             Region((state, address, length) => {
                 if (Xml.Parse(ReadText(state, address, length), out var root) is Error error) {
@@ -100,7 +101,6 @@ public static partial class Words {
             The text of an element is all the text inside it, from the elements inside it too, as it's written.
             That includes spaces and line breaks around the elements inside it, so TRIM is useful on it.
             Entities and character references are already turned into the characters they stand for, and lines end with a line feed, even if the text has carriage returns.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             It throws exception -282 if there's nothing at the path, and -281 if the path isn't written the way S>XML explains.
 
@@ -108,7 +108,8 @@ public static partial class Words {
             It isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: XML?, XML-COUNT, XML-NAME@, S>XML, TRIM
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             XmlReading(3, (state, xml, path) => {
                 if (xml.Find(path, out var value, out _) is Error error) {
@@ -206,7 +207,6 @@ public static partial class Words {
                 : .FIELDS ( -- )  S" *" DOC XML-COUNT 0 ?DO  I S" " DOC XML-NAME@ TYPE ." =" I S" *[%d]" FORMAT DOC XML$@ TYPE SPACE  LOOP ;
                 .FIELDS  \ x=3 y=4
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
             It throws exception -24 if there's no element n inside the element, and -12 if the path ends with an attribute.
             It throws -282 if there's nothing at the path, and -281 if the path isn't written the way S>XML explains.
@@ -215,7 +215,8 @@ public static partial class Words {
             It isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: XML-COUNT, XML$@, JSON-KEY@, S>XML
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             XmlReading(4, (state, xml, path) => {
                 var n = state.Stack.Pop();

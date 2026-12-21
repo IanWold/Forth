@@ -67,7 +67,7 @@ TESTING HTML-ESCAPE RAW-TYPE
 : FOLDER ( -- addr u )  S" /my folder/é" ;
 : MAIL ( -- addr u )  S" mailto:ada@example.com" ;
 : QUERY-TEXT ( -- addr u )  S" a&b c" ;
-: CLOSER ( -- addr u )  S" </script>" ;
+: SCRIPT-END ( -- addr u )  S" </script>" ;
 : OBJECT ( -- addr u )  S\" {\"a\":\"</b>\"}" ;
 : TRICKY ( -- addr u )  S\" it's \"x\" \\ ${y}" ;
 : STRICT ( -- addr u )  S" red; background: url(x)" ;
@@ -113,7 +113,7 @@ T{ S" <p style='background: url({{ SCRIPTED TYPE }})'>" TEMPLATE S" <p style='ba
 S" <script>let name = {{ TYPE }}, age = {{ N>S TYPE }};</script>" TEMPLATE CONSTANT PERSON
 
 T{ 42 S" Ada" PERSON S\" <script>let name = \"Ada\", age = 42;</script>" RENDERS -> TRUE }T
-T{ 7 CLOSER PERSON S\" <script>let name = \"\\u003c\\/script\\u003e\", age = 7;</script>" RENDERS -> TRUE }T
+T{ 7 SCRIPT-END PERSON S\" <script>let name = \"\\u003c\\/script\\u003e\", age = 7;</script>" RENDERS -> TRUE }T
 T{ S" <script>let x = {{ OBJECT TYPE }};</script>" TEMPLATE S\" <script>let x = {\"a\":\"\\u003c/b\\u003e\"};</script>" RENDERS -> TRUE }T
 T{ S" <script>x-{{ -1 N>S TYPE }}; return{{ 3 N>S TYPE }}in</script>" TEMPLATE S" <script>x- -1; return 3 in</script>" RENDERS -> TRUE }T
 T{ S" <script>let s = '{{ TRICKY TYPE }}';</script>" TEMPLATE S" <script>let s = 'it\u0027s \u0022x\u0022 \\ ${y}';</script>" RENDERS -> TRUE }T

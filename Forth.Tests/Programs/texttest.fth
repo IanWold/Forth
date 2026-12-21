@@ -250,7 +250,7 @@ T{ 1E308 10E0 F* FDUP FNEGATE S" [%6f][%06e]" FORMAT S" [   Inf][  -Inf]" S= -> 
 
 TESTING TABULATE
 
-: TABULATED ( addr1 u1 addr2 u2 -- flag )  2SWAP TABULATE 2SWAP 2OVER S= >R DROP FREE THROW R> ;
+: TABULATED ( addr1 u1 addr2 u2 -- flag )  2SWAP TABULATE S= ;
 
 T{ S\" a\tbb\nccc\td" S\" a    bb\nccc  d" TABULATED -> TRUE }T
 T{ S\" Name\tAge\nAda\t36\nCharles\t207" S\" Name     Age\nAda       36\nCharles  207" TABULATED -> TRUE }T
@@ -264,7 +264,7 @@ T{ S\" 中文\tx\nab\ty" S\" 中文  x\nab    y" TABULATED -> TRUE }T
 T{ S\" n\tv\na\t1e3\nb\t.5\nc\t5." S\" n    v\na  1e3\nb   .5\nc   5." TABULATED -> TRUE }T
 T{ S\" n\tv\na\t1e\nb\t-" S\" n  v\na  1e\nb  -" TABULATED -> TRUE }T
 T{ S" no tabs" S" no tabs" TABULATED -> TRUE }T
-T{ S" " TABULATE SWAP FREE -> 0 0 }T
+T{ S" " TABULATE SWAP FREE -> 0 -60 }T
 
 TESTING $! $@ $+! $FREE
 

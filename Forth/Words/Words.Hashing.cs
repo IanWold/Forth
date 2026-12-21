@@ -23,7 +23,6 @@ public static partial class Words {
 
                 S" abc" SHA256 >BASE64 TYPE  \ ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text:
 
                 S" café" >UTF8 SHA256 >HEX TYPE  \ 850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e
@@ -31,7 +30,8 @@ public static partial class Words {
             SHA256 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: HMAC-SHA256, SHA1, SHA512, >HEX, >BASE64, SLURP-FID
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Bytes((state, bytes) => PushBytes(state, new Sha256().Hash(bytes))),
 
@@ -53,13 +53,13 @@ public static partial class Words {
                 S" 20261214" S" secret" HMAC-SHA256  S" us-east-1" 2SWAP HMAC-SHA256 >HEX TYPE
                 \ 6bd0d883e5f6f8f3f42f0347104132fe08fffe164cca645694f3cbeccc19eca8
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 
             HMAC-SHA256 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SHA256, HMAC-SHA1, HMAC-SHA512, DIGEST?, >HEX, >BASE64
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Signing(() => new Sha256()),
 
@@ -77,13 +77,13 @@ public static partial class Words {
 
                 S\" blob 6\zhello\n" SHA1 >HEX TYPE  \ ce013625030ba8dba906f756967f9e9ca394464a
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 
             SHA1 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SHA256, HMAC-SHA1, MD5, >HEX
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Bytes((state, bytes) => PushBytes(state, new Sha1().Hash(bytes))),
 
@@ -96,13 +96,13 @@ public static partial class Words {
 
             SHA-1's weakness doesn't make HMAC-SHA1 unsafe, and older web services still sign requests with it.
             The six-digit codes that authenticator apps show for two-factor sign-in come from it, with the time as the message and a secret key that BASE32> reads.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 
             HMAC-SHA1 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: HMAC-SHA256, SHA1, BASE32>, BE!
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Signing(() => new Sha1()),
 
@@ -114,13 +114,13 @@ public static partial class Words {
 
                 S" abc" SHA512 >HEX TYPE  \ ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f
 
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 
             SHA512 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SHA256, HMAC-SHA512, >HEX
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Bytes((state, bytes) => PushBytes(state, new Sha512().Hash(bytes))),
 
@@ -133,13 +133,13 @@ public static partial class Words {
                 \ 164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737
 
             Some web services, such as cryptocurrency exchanges, sign requests with it.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 
             HMAC-SHA512 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: HMAC-SHA256, SHA512, DIGEST?
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Signing(() => new Sha512()),
 
@@ -153,13 +153,13 @@ public static partial class Words {
 
             MD5 is broken for security, because people can make two strings with the same hash, so use SHA256 for that.
             It's still fine for finding damaged data, and for the older file formats and protocols that ask for it.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 
             MD5 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SHA256, SHA1, CRC32, >HEX
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             Bytes((state, bytes) => PushBytes(state, new Md5().Hash(bytes))),
 
@@ -175,13 +175,13 @@ public static partial class Words {
             Each password needs a salt of its own, such as 16 bytes from RANDOM-BYTES, kept with the key, so that two people with the same password don't get the same key.
             OWASP recommends 600000 rounds.
             The key is the same as the one Python's hashlib.pbkdf2_hmac makes with SHA-256.
-            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             It throws exception -24 if u is less than 1, and -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 
             PBKDF2-SHA256 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: HMAC-SHA256, DIGEST?, RANDOM-BYTES
-            """
+            """,
+            Lifetime.ShortLived()
         ] =
             new(state => {
                 if (state.Stack.Count < 5) {

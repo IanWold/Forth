@@ -155,6 +155,8 @@ public partial class HelpTests : IDisposable {
             Assert.IsType<Ok>(interpreter.Interpret($"ALSO {list}").Value);
         }
 
+        interpreter.Track();
+
         foreach (Match example in Example().Matches(description)) {
             printed.GetStringBuilder().Clear();
 
@@ -171,6 +173,18 @@ public partial class HelpTests : IDisposable {
         }
 
         Assert.False(interpreter.IsDefining);
+
+        if (word.Lifetime?.Release is { } release) {
+            Assert.True(Words.TryGetBuiltIn(release, out _, out _), $"{release} isn't a word.");
+        }
+
+        var unsaid = interpreter.Makers()
+            .Distinct()
+            .Where(maker => Words.TryGetBuiltIn(maker.Word, out var made, out _) && made.Lifetime?.Kind != maker.Kind)
+            .Select(maker => $"{maker.Word} leaves {(maker.Kind == LifetimeKind.ShortLived ? "a short-lived string" : "something to release")}, but its help doesn't say so.")
+            .ToList();
+
+        Assert.True(unsaid.Count == 0, string.Join('\n', unsaid));
 
         if (description.Split('\n')[^1] is var last && last.StartsWith(SeeAlso)) {
             Assert.All(last[SeeAlso.Length..].Split(", "), link => Assert.True(Words.TryGetBuiltIn(link, out _, out _), $"{link} isn't a word."));

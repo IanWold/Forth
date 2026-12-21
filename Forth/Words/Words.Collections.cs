@@ -176,13 +176,13 @@ public static partial class Words {
                 SCORES CELL+ SCORES @ ' < SORT
                 SCORES ' . EACH  \ 75 90
 
-            The vector is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
             Its address stays the same as it grows.
 
             VECTOR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: PUSH, FPUSH, POP, NTH, INSERT-NTH, REMOVE-NTH, EACH, MAP, FILTER, REDUCE, HEAP-PUSH, TABLE, FREE
-            """
+            """,
+            Lifetime.Caller("The vector", "FREE")
         ] =
             new(state => {
                 if (!state.Memory.TryHand(8, out var vector)) {
@@ -506,13 +506,13 @@ public static partial class Words {
                 DOUBLED ' . EACH  \ 20 50
 
             vector1 stays as it was.
-            vector2 is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
             If the word throws an exception, MAP gives back the new vector's memory and passes the exception on.
 
             MAP isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: EACH, FILTER, REDUCE, VECTOR
-            """
+            """,
+            Lifetime.Caller("The new vector", "FREE")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -570,13 +570,13 @@ public static partial class Words {
                 ADULTS ' . EACH  \ 34 56
 
             vector1 stays as it was.
-            vector2 is in memory reserved by ALLOCATE, so give it back with FREE when you've finished with it.
             If the word throws an exception, FILTER gives back the new vector's memory and passes the exception on.
 
             FILTER isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: MAP, EACH, REDUCE, VECTOR
-            """
+            """,
+            Lifetime.Caller("The new vector", "FREE")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -840,13 +840,14 @@ public static partial class Words {
 
             SORT-TABLE and SORT-KEYS change that order.
             The address is a handle: the table is kept outside Forth's memory, and only the words that work on tables can use it.
-            FREE gives back the table and everything in it.
+            Giving it back gives back everything in it too.
 
             TABLE isn't part of the Forth 2012 standard, so other Forths may not have it.
             In Gforth, TABLE makes a word list instead.
 
             See also: TABLE!, TABLE@, HAS?, REMOVE, #KEYS, EACH-KEY, SORT-TABLE, VECTOR, FREE
-            """
+            """,
+            Lifetime.Caller("The table", "FREE")
         ] =
             new(state => {
                 state.Stack.Push(state.Memory.Hand(new Table()));
@@ -985,13 +986,13 @@ public static partial class Words {
                 : .AGE ( addr u n -- )  -ROT TYPE ." : " . ;
                 AGES ' .AGE EACH-KEY  \ Ada: 36 Grace: 85
 
-            The key's string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
             EACH-KEY goes through the keys that were in the table when it started, so the word can store and remove keys without upsetting it.
 
             EACH-KEY isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: TABLE, TABLE@, #KEYS, SORT-TABLE, SORT-KEYS, EACH
-            """
+            """,
+            Lifetime.ShortLived("The key's string")
         ] =
             new(state => {
                 var stateStack = state.Stack;

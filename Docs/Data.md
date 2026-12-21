@@ -46,7 +46,7 @@ CHAR é LETTER? .  \ -1
 CHAR 7 DIGIT? . .  \ -1 7
 ```
 
-The strings that `S"` makes outside a definition don't last, and neither do the ones that `FORMAT`, `N>S` and `UPPER` leave: each is replaced once you've made eight more. To keep a string, or to build one up a piece at a time, keep it in a variable. `$!` stores a copy of a string in a variable, `$+!` adds to the end of it, and `$@` gives it back:
+The strings that `S"` makes outside a definition don't last, and neither do the ones that `FORMAT`, `N>S` and `UPPER` leave: each is replaced once your task has made eight more, as [Memory and Resources](Memory.md) explains. To keep a string, or to build one up a piece at a time, keep it in a variable. `$!` stores a copy of a string in a variable, `$+!` adds to the end of it, and `$@` gives it back:
 
 ```forth
 VARIABLE GREETING
@@ -168,7 +168,7 @@ VECTOR VALUE TOP
 .TOP  \ 19 30 42
 ```
 
-Vectors and tables are in memory reserved by `ALLOCATE`, so give them back with `FREE` when you've finished with them.
+A vector is in memory reserved by `ALLOCATE`, and a table is a handle, a number that stands for something that Ian's Forth keeps for you, as a scanner and a JSON document are. `FREE` gives back either one when you've finished with it, and a table's strings go with it. `VECTOR-EXECUTE` and `TABLE-EXECUTE` make one for a word, and give it back when the word ends.
 
 ## Reading JSON
 
@@ -395,12 +395,12 @@ When the widths aren't known ahead of time, print a tab between the cells and le
 ```forth
 : .FRUIT ( addr u n -- )  >R TYPE 9 EMIT R> . CR ;
 : .FRUITS ( -- )  ." Fruit" 9 EMIT ." Count" CR  S" Apples" 12 .FRUIT  S" Watermelons" 3 .FRUIT ;
-' .FRUITS >STRING-EXECUTE  2DUP TABULATE  2DUP TYPE  DROP FREE THROW  DROP FREE THROW  \ Fruit        Count
+' .FRUITS >STRING-EXECUTE  2DUP TABULATE TYPE  DROP FREE THROW  \ Fruit        Count
 \ Apples          12
 \ Watermelons      3
 ```
 
-Both count columns on the screen, so a Chinese character, which takes two, still lines up. The strings that `>STRING-EXECUTE` and `TABULATE` leave are in memory reserved by `ALLOCATE`, so `FREE` gives each one back.
+Both count columns on the screen, so a Chinese character, which takes two, still lines up. The string that `>STRING-EXECUTE` leaves is in memory reserved by `ALLOCATE`, so `FREE` gives it back, but `TABULATE` works out a short-lived string from the one it's given, as `FORMAT` does.
 
 ## Templates
 
@@ -616,7 +616,7 @@ It's easy to make strings that have the same `FNV1A`, so use `SHA256` wherever s
 
 ## Compressed files and archives
 
-`GZIP` compresses bytes in the format that the `gzip` command uses, and `GUNZIP` unpacks them, checking their CRC32 on the way. Both leave a string in memory reserved by `ALLOCATE`. Write the bytes to a file opened with `BIN`, so that they go into it as they are:
+`GZIP` compresses bytes in the format that the `gzip` command uses, and `GUNZIP` unpacks them, checking their CRC32 on the way. Both leave a short-lived string, as `FORMAT` does, so write it out or copy it before you make eight more. Write the bytes to a file opened with `BIN`, so that they go into it as they are:
 
 ```forth
 VARIABLE LOG
@@ -625,18 +625,19 @@ VARIABLE LOG
 : MAKE-LOG ( -- )  1000 0 DO  I LOG-LINE  LOOP ;
 MAKE-LOG  LOG $@ NIP .  \ 17890
 S" access.log.gz" W/O BIN CREATE-FILE THROW VALUE PACKED
-LOG $@ GZIP  DUP .  2DUP PACKED WRITE-FILE THROW  DROP FREE THROW  \ 2249
+LOG $@ GZIP  DUP .  PACKED WRITE-FILE THROW  \ 2249
 PACKED CLOSE-FILE THROW
 S" gzip -dc access.log.gz | tail -n 1" SYSTEM  \ GET /page/999 500
 ```
 
-`OPEN-GUNZIP` unpacks a file as it's read, so `EACH-LINE` goes through a compressed log without unpacking all of it into memory first. It leaves an ior, as `OPEN-FILE` does, and closing the file that it leaves closes the one it reads from as well:
+`OPEN-GUNZIP` unpacks a file as it's read, so `EACH-LINE` goes through a compressed log without unpacking all of it into memory first. It leaves an ior, as `OPEN-FILE` does. The file that it reads from stays open, as it does for Go's `gzip.NewReader`, so close it after the file that `OPEN-GUNZIP` leaves, or let `OPEN-GUNZIP-EXECUTE` and `OPEN-FILE-EXECUTE` close both:
 
 ```forth
 VARIABLE FAILURES
 : FAILED ( addr u -- )  S"  500" STRING-SUFFIX? IF 1 FAILURES +! THEN ;
-S" access.log.gz" R/O OPEN-FILE THROW OPEN-GUNZIP THROW VALUE LOG-FILE
-LOG-FILE ' FAILED EACH-LINE  LOG-FILE CLOSE-FILE THROW
+: COUNT-FAILURES ( fileid -- )  ['] FAILED EACH-LINE ;
+: UNPACKED ( fileid -- )  ['] COUNT-FAILURES OPEN-GUNZIP-EXECUTE ;
+S" access.log.gz" R/O ' UNPACKED OPEN-FILE-EXECUTE
 FAILURES @ .  \ 28
 ```
 
@@ -673,20 +674,20 @@ Reading a file in a tar file means reading the tar file from the start up to it,
 
 ```forth
 ALSO XML
-: SHEET-STRINGS ( addr u xt -- )
-  >R  S" xl/sharedStrings.xml" 2SWAP UNZIP-FILE
-  OVER >R  UTF8> S>XML  R> FREE THROW  R>
-  {: sheet xt :}
+: EACH-STRING ( xt sheet -- )
+  {: xt sheet :}
   S" si" sheet XML-COUNT 0 ?DO
     I S" si[%d].t" FORMAT sheet XML$@ xt EXECUTE
-  LOOP
-  sheet FREE THROW ;
+  LOOP ;
+: SHEET-STRINGS ( addr u xt -- )
+  >R  S" xl/sharedStrings.xml" 2SWAP UNZIP-FILE  OVER >R  UTF8>  R> FREE THROW
+  R> -ROT ['] EACH-STRING S>XML-EXECUTE ;
 PREVIOUS
 ```
 
-`S" budget.xlsx" ' .NAME SHEET-STRINGS` would print each one on a line of its own.
+`S>XML-EXECUTE` reads the XML, runs `EACH-STRING` with the document on top of the stack, and gives the document back when `EACH-STRING` ends, even if the word that it runs on each string throws. `S" budget.xlsx" ' .NAME SHEET-STRINGS` would print each one on a line of its own.
 
-The words that unpack data throw an exception rather than fill memory when the result would be more than `ALLOCATE` can reserve, so a small file that unpacks to something huge does no harm.
+The words that unpack data throw an exception rather than fill memory when the result would be more than a string can hold, so a small file that unpacks to something huge does no harm.
 
 ## Secrets
 
