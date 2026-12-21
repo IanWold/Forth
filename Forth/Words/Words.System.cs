@@ -561,7 +561,7 @@ public static partial class Words {
                 S" sort" 1 R/W OPEN-PROGRAM THROW VALUE SORTER
                 S" pear" SORTER WRITE-LINE THROW
                 S" apple" SORTER WRITE-LINE THROW
-                SORTER CLOSE-INPUT
+                SORTER CLOSE-INPUT THROW
                 PAD 80 SORTER READ-LINE THROW DROP PAD SWAP TYPE  \ apple
                 SORTER CLOSE-PIPE THROW .  \ 0
 
@@ -608,19 +608,20 @@ public static partial class Words {
             }),
 
         ["CLOSE-INPUT", """
-            ( fileid -- )
+            ( fileid -- ior )
 
             Closes the standard input of a program that OPEN-PROGRAM started, so the program sees that its input has ended.
+            The ior is 0 if it worked or -62 if it didn't, as for CLOSE-FILE.
 
                 S" tr" S" a-z" S" A-Z" 3 R/W OPEN-PROGRAM THROW VALUE SHOUTER
                 S" hello" SHOUTER WRITE-LINE THROW
-                SHOUTER CLOSE-INPUT
+                SHOUTER CLOSE-INPUT THROW
                 PAD 80 SHOUTER READ-LINE THROW DROP PAD SWAP TYPE  \ HELLO
                 SHOUTER CLOSE-PIPE THROW DROP
 
             A program that reads to the end of its input before it prints anything, such as sort, waits until then.
             The file id still reads what the program prints, until CLOSE-PIPE closes it.
-            Closing the input again does nothing, and it throws exception -62 if fileid isn't a program's.
+            Closing the input again does nothing and leaves 0, and the ior is -62 if fileid isn't a program's.
 
             CLOSE-INPUT isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -629,10 +630,17 @@ public static partial class Words {
         ] =
             Take((state, id) => {
                 if (!state.TryGetFile(id, out var file) || file is not PipeFid pipe) {
-                    return new Error(-62, "Requires a file id from OPEN-PROGRAM.");
+                    state.Stack.Push(-62);
+                    return Result.Ok;
                 }
 
-                pipe.CloseInput();
+                try {
+                    pipe.CloseInput();
+                    state.Stack.Push(0);
+                }
+                catch (IOException) {
+                    state.Stack.Push(-62);
+                }
 
                 return Result.Ok;
             }),
