@@ -1,4 +1,8 @@
 using System.Diagnostics;
+using System.Formats.Tar;
+using System.IO.Compression;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -597,5 +601,70 @@ public partial class ScriptTests {
 
         async Task<string?> Line(StreamReader reader) =>
             (await reader.ReadLineAsync(cancellation))?.TrimEnd();
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task InstallScriptChecksTheDownload() {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Runs install.sh.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(InstallScriptChecksTheDownload));
+        var name = $"ians-forth-{(OperatingSystem.IsMacOS() ? "osx" : "linux")}-{RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}";
+        var releases = Path.Combine(workspace, "releases");
+        var archive = Path.Combine(releases, "download/0.0.1", $"{name}.tar.gz");
+        var sums = Path.Combine(releases, "download/0.0.1/SHA256SUMS");
+        var bin = Path.Combine(workspace, "bin");
+        var program = "#!/bin/sh\nexit 0\n";
+
+        Directory.CreateDirectory(Path.GetDirectoryName(archive)!);
+
+        await using (var file = File.Create(archive))
+        await using (var gzip = new GZipStream(file, CompressionLevel.Optimal))
+        await using (var tar = new TarWriter(gzip)) {
+            await tar.WriteEntryAsync(new PaxTarEntry(TarEntryType.Directory, $"{name}/"), cancellation);
+            await tar.WriteEntryAsync(new PaxTarEntry(TarEntryType.RegularFile, $"{name}/ians-forth") {
+                Mode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
+                DataStream = new MemoryStream(Encoding.UTF8.GetBytes(program)),
+            }, cancellation);
+        }
+
+        var checksum = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(archive, cancellation)));
+        var downloading = $"Downloading {new Uri(archive).AbsoluteUri}\n";
+
+        Assert.Equal((1, downloading, $"error: could not download SHA256SUMS, so {name}.tar.gz could not be checked"), await Install());
+
+        await File.WriteAllTextAsync(sums, $"{new string('0', 64)}  {name}.tar.gz\n", cancellation);
+        Assert.Equal((1, downloading, $"error: {name}.tar.gz does not match its checksum in SHA256SUMS"), await Install());
+
+        await File.WriteAllTextAsync(sums, $"{checksum}  ians-forth-freebsd-x64.tar.gz\n", cancellation);
+        Assert.Equal((1, downloading, $"error: SHA256SUMS has no checksum for {name}.tar.gz"), await Install());
+
+        Assert.Empty(Directory.GetFileSystemEntries(bin));
+
+        await File.WriteAllTextAsync(sums, $"{checksum}  {name}.tar.gz\n", cancellation);
+        Assert.Equal((0, $"{downloading}Installed {bin}/ians-forth\nTo start it, run: ians-forth\n", ""), await Install());
+        Assert.Equal(program, await File.ReadAllTextAsync(Path.Combine(bin, "ians-forth"), cancellation));
+
+        async Task<(int Status, string Output, string Error)> Install() {
+            var start = new ProcessStartInfo("sh", [Path.Combine(Suite.Root, "install.sh")]) {
+                WorkingDirectory = workspace,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+
+            start.Environment["IANS_FORTH_RELEASES"] = new Uri(releases).AbsoluteUri;
+            start.Environment["IANS_FORTH_VERSION"] = "0.0.1";
+            start.Environment["IANS_FORTH_INSTALL_DIR"] = bin;
+            start.Environment["HOME"] = Path.Combine(workspace, "home");
+            start.Environment["PATH"] = $"{bin}{Path.PathSeparator}{Environment.GetEnvironmentVariable("PATH")}";
+
+            using var install = Process.Start(start)!;
+            var output = install.StandardOutput.ReadToEndAsync(cancellation);
+            var errors = install.StandardError.ReadToEndAsync(cancellation);
+
+            await install.WaitForExitAsync(cancellation);
+
+            return (install.ExitCode, await output, (await errors).TrimEnd('\n').Split('\n')[^1]);
+        }
     }
 }

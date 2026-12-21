@@ -19,14 +19,24 @@ main() {
     *) fail "Ian's Forth has no build for $(uname -m) processors" ;;
   esac
 
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256="sha256sum"
+  elif command -v shasum >/dev/null 2>&1; then
+    sha256="shasum -a 256"
+  else
+    fail "checking the download needs sha256sum or shasum, and neither is installed"
+  fi
+
   name="ians-forth-$os-$arch"
-  releases="https://github.com/IanWold/Forth/releases"
+  releases="${IANS_FORTH_RELEASES:-https://github.com/IanWold/Forth/releases}"
 
   if [ -n "${IANS_FORTH_VERSION:-}" ]; then
-    url="$releases/download/$IANS_FORTH_VERSION/$name.tar.gz"
+    download="$releases/download/$IANS_FORTH_VERSION"
   else
-    url="$releases/latest/download/$name.tar.gz"
+    download="$releases/latest/download"
   fi
+
+  url="$download/$name.tar.gz"
 
   dir="${IANS_FORTH_INSTALL_DIR:-$HOME/.local/bin}"
   mkdir -p "$dir"
@@ -38,6 +48,14 @@ main() {
 
   echo "Downloading $url"
   curl -fsSL "$url" -o "$temp/ians-forth.tar.gz" || fail "could not download Ian's Forth"
+  curl -fsSL "$download/SHA256SUMS" -o "$temp/SHA256SUMS" || fail "could not download SHA256SUMS, so $name.tar.gz could not be checked"
+
+  expected="$(awk -v file="$name.tar.gz" '$2 == file || $2 == "*" file { print $1; exit }' "$temp/SHA256SUMS")"
+  [ -n "$expected" ] || fail "SHA256SUMS has no checksum for $name.tar.gz"
+
+  actual="$($sha256 <"$temp/ians-forth.tar.gz")"
+  [ "${actual%% *}" = "$expected" ] || fail "$name.tar.gz does not match its checksum in SHA256SUMS"
+
   tar -xzf "$temp/ians-forth.tar.gz" -C "$temp"
 
   if ! error="$("$temp/$name/ians-forth" </dev/null 2>&1 >/dev/null)"; then

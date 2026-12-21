@@ -92,7 +92,7 @@ REQUIRE loud
 GREET  \ HELLO FROM ANOTHER PACKAGE
 ```
 
-Loading a package runs its code, and that code can do anything that the program can, such as read and write files, run commands and use the network. A package is code you trust, as a library is in any language, so know where a package comes from before you use it, and read what changed before you upgrade it.
+Loading a package runs its code, and that code can do anything that the program can, such as read and write files, run commands and use the network. A package is code you trust, as a library is in any language, so know where a package comes from before you use it, and read what changed before you upgrade it. Fetching a package with `--get` doesn't run any of its code, so you can read it in the `packages` folder before anything loads it.
 
 ## Where REQUIRE looks
 
