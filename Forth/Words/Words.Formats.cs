@@ -1,5 +1,6 @@
 using System.Buffers.Text;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace Forth;
@@ -429,6 +430,82 @@ public static partial class Words {
                 }
 
                 return PushCodes(state, codes.AsSpan(0, count));
+            }),
+
+        [">PEM", """
+            ( addr1 u1 addr2 u2 -- addr3 u3 )
+
+            Leaves the bytes of the first string in PEM, the text form of keys and certificates, with the second string as its label.
+
+                S" Hi!" S" MESSAGE" >PEM TYPE
+                \ -----BEGIN MESSAGE-----
+                \ SGkh
+                \ -----END MESSAGE-----
+
+            PEM is base64 in lines of 64 characters, between a -----BEGIN line and an -----END line that both name the label.
+            Files ending in .pem hold it, and the label says what the bytes are, such as PRIVATE KEY or CERTIFICATE.
+            The text ends with a line break, as OpenSSL writes it, so it can go in a file as it is.
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+            It throws exception -12 if a character of the first string is above 255, since it isn't a byte, so use >UTF8 first for text.
+            It throws exception -24 if the label has anything but printable ASCII characters, or a space or hyphen at either end or next to another.
+
+            >PEM isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: PEM>, >BASE64, SPIT-FILE
+            """
+        ] =
+            Regions((state, data, dataLength, label, labelLength) => {
+                if (ReadBytes(state, data, dataLength, out var bytes) is Error error) {
+                    return error;
+                }
+
+                var name = ReadText(state, label, labelLength).ToString();
+
+                try {
+                    return PushText(state, $"{PemEncoding.WriteString(name, bytes)}\n");
+                }
+                catch (ArgumentException) {
+                    return Errors.Argument("Requires a label of printable ASCII characters, such as PRIVATE KEY, without a space or hyphen at either end or next to another.");
+                }
+            }),
+
+        ["PEM>", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Reads the first block of PEM in the text, and leaves the bytes it holds, the reverse of >PEM.
+
+                S" Hi!" S" MESSAGE" >PEM PEM> TYPE  \ Hi!
+
+            It ignores the label, and any text before the -----BEGIN line or after the -----END line, such as the notes some tools write above a certificate:
+
+                S\" Made by the weather station\n-----BEGIN DATA-----\nSGkh\n-----END DATA-----\n" PEM> TYPE  \ Hi!
+
+            A file with several blocks, such as a chain of certificates, gives the first, and its line breaks can be either kind.
+            A key kept in a file comes back as it went in:
+
+                32 RANDOM-BYTES S" SECRET KEY" >PEM S" station.pem" SPIT-FILE
+                S" station.pem" SLURP-FILE  2DUP PEM> NIP .  DROP FREE THROW  \ 32
+
+            The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
+            It throws exception -273 if the text has no -----BEGIN line, or if the first block's -----END line is missing or names another label, or the base64 between them is damaged, rather than skip to a later block.
+
+            PEM> isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: >PEM, BASE64>, SLURP-FILE
+            """
+        ] =
+            Region((state, address, length) => {
+                var text = ReadText(state, address, length);
+                var start = text.IndexOf("-----BEGIN ", StringComparison.Ordinal);
+
+                if (start < 0 || !PemEncoding.TryFind(text[start..], out var fields) || fields.Location.Start.Value != 0) {
+                    return new Error(Errors.InvalidEncoding, "Requires PEM, with base64 between a -----BEGIN line and an -----END line that name the same label.");
+                }
+
+                var bytes = new byte[fields.DecodedDataLength];
+                Convert.TryFromBase64Chars(text[start..][fields.Base64Data], bytes, out _);
+
+                return PushBytes(state, bytes);
             }),
 
         [">BASE32", """

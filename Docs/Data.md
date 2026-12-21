@@ -724,6 +724,32 @@ S" GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" BASE32> 59 TOTP .  \ 287082
 
 `BE!` writes the step as an 8-byte message, and the last byte of the signature says where to take 4 bytes from for the code. With `NOW` in place of 59, `TOTP` leaves the code that an app would show now.
 
+## Encryption and signatures
+
+Encrypting and signing need code that cryptographers have checked, so rather than build them in, Ian's Forth leaves them to the `crypto` package, which carries [libsodium](https://libsodium.org) for every platform that Ian's Forth runs on. In a project, `--get` fetches it:
+
+```sh
+ians-forth --get crypto https://github.com/IanWold/Forth.Crypto v0.1.0
+```
+
+Its keys are bytes, and `>PEM` turns bytes into text to keep in a file, which `PEM>` reads back:
+
+```forth
+32 RANDOM-BYTES S" SECRET KEY" >PEM S" station.pem" SPIT-FILE
+S" station.pem" SLURP-FILE  2DUP PEM> NIP .  DROP FREE THROW  \ 32
+```
+
+`ENCRYPT` encrypts bytes with a key of 32 bytes, and `DECRYPT` gives them back with the same key, or throws an exception if anyone changed them. This encrypts a file with the key from `station.pem`, and keeps the encrypted bytes in base64, since `SPIT-FILE` writes text:
+
+```forth secure.fth
+REQUIRE crypto
+VARIABLE STATION-KEY  S" station.pem" SLURP-FILE  2DUP PEM> STATION-KEY $!  DROP FREE THROW
+S" readings.csv" SLURP-FILE  2DUP >UTF8 STATION-KEY $@ ENCRYPT >BASE64 S" readings.enc" SPIT-FILE  DROP FREE THROW
+S" readings.enc" SLURP-FILE  2DUP BASE64> STATION-KEY $@ DECRYPT UTF8> TYPE  DROP FREE THROW
+```
+
+`SIGNATURE` signs a message with a secret key, and `VERIFY` checks it with the public key that goes with it, so a program can tell that a message came from whoever has the secret key and hasn't changed. The package's [README](https://github.com/IanWold/Forth.Crypto#readme) shows how, along with sealing a message so that only the holder of a secret key can read it, agreeing on a key with another program, and hashing passwords with Argon2id, and says where its copies of libsodium come from.
+
 ## Big integers
 
 Big integers can have millions of digits, so they hold the numbers that cryptography works with. They have a stack of their own, and `BIG` puts the number after it there, even inside a definition. RSA, which signs and encrypts with a pair of keys, makes its public key from two primes, `P` and `Q`. `BPRIME?` checks that they're prime:
