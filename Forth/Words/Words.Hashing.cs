@@ -1,4 +1,5 @@
-using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 
 namespace Forth;
 
@@ -237,7 +238,7 @@ public static partial class Words {
         ["DIGEST?", """
             ( addr1 u1 addr2 u2 -- flag )
 
-            Leaves true if the two strings are the same, and takes as long however much of them matches.
+            Leaves true if the two strings are the same, comparing them in constant time, so it takes as long however much of them matches.
 
                 S" GET /orders" S" secret" HMAC-SHA256  S" GET /orders" S" secret" HMAC-SHA256  DIGEST? .  \ -1
 
@@ -251,20 +252,9 @@ public static partial class Words {
             """
         ] =
             Regions((state, first, firstLength, second, secondLength) => {
-                state.Stack.Push(Flag(firstLength == secondLength && Same(state.Memory.Span(first, firstLength), state.Memory.Span(second, secondLength))));
+                state.Stack.Push(Flag(firstLength == secondLength && CryptographicOperations.FixedTimeEquals(MemoryMarshal.AsBytes(state.Memory.Span(first, firstLength)), MemoryMarshal.AsBytes(state.Memory.Span(second, secondLength)))));
 
                 return Result.Ok;
-
-                [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
-                static bool Same(ReadOnlySpan<long> a, ReadOnlySpan<long> b) {
-                    var difference = 0L;
-
-                    for (var i = 0; i < a.Length; i++) {
-                        difference |= a[i] ^ b[i];
-                    }
-
-                    return difference == 0;
-                }
             }),
 
         ["CRC32", """

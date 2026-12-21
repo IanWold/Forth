@@ -140,6 +140,53 @@ T{ S" Zm=9v" ' BASE64> CATCH NIP NIP -> -273 }T
 T{ S" 日本" ' BASE64> CATCH NIP NIP -> -273 }T
 T{ S" 日" ' >BASE64 CATCH NIP NIP S" 日" ' >BASE64URL CATCH NIP NIP -> -12 -12 }T
 
+TESTING >PEM PEM>
+
+: HEX-48 ( -- addr u )  S" 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f" ;
+: HEX-49 ( -- addr u )  S" 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30" ;
+: TWO-BLOCKS ( -- addr u )  S\" -----BEGIN A-----\nSGkh\n-----END A-----\n-----BEGIN B-----\nWWVz\n-----END B-----\n" ;
+CREATE ALL-BYTES 256 CHARS ALLOT
+: FILL-BYTES ( -- )  256 0 DO  I ALL-BYTES I CHARS + C!  LOOP ;
+FILL-BYTES
+
+T{ S" Hi!" S" MESSAGE" >PEM S\" -----BEGIN MESSAGE-----\nSGkh\n-----END MESSAGE-----\n" S= -> TRUE }T
+T{ S" " S" X" >PEM S\" -----BEGIN X-----\n-----END X-----\n" S= -> TRUE }T
+T{ HEX-48 HEX> S" A" >PEM S\" -----BEGIN A-----\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4v\n-----END A-----\n" S= -> TRUE }T
+T{ HEX-49 HEX> S" A" >PEM S\" -----BEGIN A-----\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4v\nMA==\n-----END A-----\n" S= -> TRUE }T
+T{ S" Hi!" S" PRIVATE KEY" >PEM S\" -----BEGIN PRIVATE KEY-----\nSGkh\n-----END PRIVATE KEY-----\n" S= -> TRUE }T
+T{ S" Hi!" S" X509 CRL" >PEM PEM> S" Hi!" S= -> TRUE }T
+T{ S" Hi!" S" A-B C" >PEM PEM> S" Hi!" S= -> TRUE }T
+T{ ALL-BYTES 256 S" DATA" >PEM PEM> ALL-BYTES 256 COMPARE -> 0 }T
+T{ ALL-BYTES 256 S" DATA" >PEM NIP -> 390 }T
+T{ S" 日" S" A" ' >PEM CATCH NIP NIP NIP NIP -> -12 }T
+T{ S" Hi!" S"  KEY" ' >PEM CATCH NIP NIP NIP NIP -> -24 }T
+T{ S" Hi!" S" KEY " ' >PEM CATCH NIP NIP NIP NIP -> -24 }T
+T{ S" Hi!" S" -KEY" ' >PEM CATCH NIP NIP NIP NIP -> -24 }T
+T{ S" Hi!" S" KEY-" ' >PEM CATCH NIP NIP NIP NIP -> -24 }T
+T{ S" Hi!" S" A--B" ' >PEM CATCH NIP NIP NIP NIP -> -24 }T
+T{ S" Hi!" S" A  B" ' >PEM CATCH NIP NIP NIP NIP -> -24 }T
+T{ S" Hi!" S" A- B" ' >PEM CATCH NIP NIP NIP NIP -> -24 }T
+T{ S" Hi!" S" CLÉ" ' >PEM CATCH NIP NIP NIP NIP -> -24 }T
+T{ S" Hi!" S\" A\tB" ' >PEM CATCH NIP NIP NIP NIP -> -24 }T
+T{ 0 -1 S" A" ' >PEM CATCH NIP NIP NIP NIP -> -9 }T
+
+T{ S\" -----BEGIN A-----\nSGkh\n-----END A-----" PEM> S" Hi!" S= -> TRUE }T
+T{ S\" -----BEGIN A-----\r\nSGkh\r\n-----END A-----\r\n" PEM> S" Hi!" S= -> TRUE }T
+T{ S\" Made by the weather station\n-----BEGIN A-----\nSGkh\n-----END A-----\nEnd of file" PEM> S" Hi!" S= -> TRUE }T
+T{ S\" -----BEGIN A-----\nSG\n  kh\n-----END A-----\n" PEM> S" Hi!" S= -> TRUE }T
+T{ TWO-BLOCKS PEM> S" Hi!" S= -> TRUE }T
+T{ TWO-BLOCKS 39 /STRING PEM> S" Yes" S= -> TRUE }T
+T{ S\" -----BEGIN X-----\n-----END X-----\n" PEM> NIP -> 0 }T
+T{ S" " ' PEM> CATCH NIP NIP -> -273 }T
+T{ S" SGkh" ' PEM> CATCH NIP NIP -> -273 }T
+T{ S\" -----BEGIN A-----\nSGkh\n-----END B-----\n" ' PEM> CATCH NIP NIP -> -273 }T
+T{ S\" -----BEGIN A-----\nSG!h\n-----END A-----\n" ' PEM> CATCH NIP NIP -> -273 }T
+T{ S\" -----BEGIN A-----\nSGkh\n" ' PEM> CATCH NIP NIP -> -273 }T
+T{ S\" -----BEGIN A-----\nSG!h\n-----END A-----\n-----BEGIN B-----\nWWVz\n-----END B-----\n" ' PEM> CATCH NIP NIP -> -273 }T
+T{ S\" -----BEGIN A-----\nSGkh\n-----END B-----\n-----BEGIN B-----\nWWVz\n-----END B-----\n" ' PEM> CATCH NIP NIP -> -273 }T
+T{ S" -----BEGIN A-----" ' PEM> CATCH NIP NIP -> -273 }T
+T{ 0 -1 ' PEM> CATCH NIP NIP -> -9 }T
+
 TESTING SHA256 HMAC-SHA256
 
 T{ S" " SHA256 >HEX S" e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" S= -> TRUE }T
