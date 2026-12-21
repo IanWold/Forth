@@ -57,7 +57,7 @@ public static partial class Words {
 
             HMAC-SHA256 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: SHA256, HMAC-SHA1, HMAC-SHA512, DIGEST=, >HEX, >BASE64
+            See also: SHA256, HMAC-SHA1, HMAC-SHA512, DIGEST?, >HEX, >BASE64
             """
         ] =
             Signing(() => new Sha256()),
@@ -137,7 +137,7 @@ public static partial class Words {
 
             HMAC-SHA512 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: HMAC-SHA256, SHA512, DIGEST=
+            See also: HMAC-SHA256, SHA512, DIGEST?
             """
         ] =
             Signing(() => new Sha512()),
@@ -170,7 +170,7 @@ public static partial class Words {
                 S" correct horse" S" salt" 1000 PBKDF2-SHA256 >HEX TYPE  \ 6e8453a042a842bdb62de0d3c870ec1241e90ec0ce4f2589ab5e87927122c1e5
 
             The rounds make it slow on purpose, so that someone who gets the keys can't try many passwords to find one that makes them.
-            Store the key rather than the password, and check a password by making its key again and comparing them with DIGEST=.
+            Store the key rather than the password, and check a password by making its key again and comparing them with DIGEST?.
             Each password needs a salt of its own, such as 16 bytes from RANDOM-BYTES, kept with the key, so that two people with the same password don't get the same key.
             OWASP recommends 600000 rounds.
             The key is the same as the one Python's hashlib.pbkdf2_hmac makes with SHA-256.
@@ -179,7 +179,7 @@ public static partial class Words {
 
             PBKDF2-SHA256 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: HMAC-SHA256, DIGEST=, RANDOM-BYTES
+            See also: HMAC-SHA256, DIGEST?, RANDOM-BYTES
             """
         ] =
             new(state => {
@@ -234,18 +234,18 @@ public static partial class Words {
                 return PushBytes(state, result);
             }),
 
-        ["DIGEST=", """
+        ["DIGEST?", """
             ( addr1 u1 addr2 u2 -- flag )
 
             Leaves true if the two strings are the same, and takes as long however much of them matches.
 
-                S" GET /orders" S" secret" HMAC-SHA256  S" GET /orders" S" secret" HMAC-SHA256  DIGEST= .  \ -1
+                S" GET /orders" S" secret" HMAC-SHA256  S" GET /orders" S" secret" HMAC-SHA256  DIGEST? .  \ -1
 
             Use it to check a signature, a key or a token that someone sent.
             COMPARE stops at the first difference, so the time it took would tell someone who's guessing how much of a guess was right.
             Strings of different lengths are different at once, since the length of a digest is no secret.
 
-            DIGEST= isn't part of the Forth 2012 standard, so other Forths may not have it.
+            DIGEST? isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: HMAC-SHA256, PBKDF2-SHA256, COMPARE
             """

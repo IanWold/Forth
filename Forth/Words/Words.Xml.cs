@@ -28,11 +28,11 @@ public static partial class Words {
             ( addr u -- xml )
 
             Reads the XML text in the string, and leaves a handle to what it read.
-            The words that read XML take the handle and a path to an element or an attribute:
+            The words that read XML take a path to an element or an attribute, and the handle on top of it:
 
                 S" <book lang='en'><title>Dune</title><year>1965</year></book>" S>XML VALUE DOC
-                DOC S" title" XML$@ TYPE  \ Dune
-                DOC S" @lang" XML$@ TYPE  \ en
+                S" title" DOC XML$@ TYPE  \ Dune
+                S" @lang" DOC XML$@ TYPE  \ en
 
             A path starts inside the outermost element, and goes from the outside in, with a dot before each element's name except at the start.
             A name on its own is the first element with that name, an index in brackets picks one of them, counting from 0, and * stands for an element with any name.
@@ -40,12 +40,12 @@ public static partial class Words {
             A name with a dot in it goes in brackets and double quotes, as in ["maven.compiler.source"].
 
                 S" <list><item>a</item><item>b</item><note>c</note></list>" S>XML VALUE TODO
-                TODO S" item[1]" XML$@ TYPE  \ b
-                TODO S" *[2]" XML$@ TYPE  \ c
+                S" item[1]" TODO XML$@ TYPE  \ b
+                S" *[2]" TODO XML$@ TYPE  \ c
 
             FORMAT can put an index in a path, to go through the elements with one name:
 
-                : .ITEMS ( -- )  TODO S" item" XML-COUNT 0 ?DO  TODO I S" item[%d]" FORMAT XML$@ TYPE SPACE  LOOP ;
+                : .ITEMS ( -- )  S" item" TODO XML-COUNT 0 ?DO  I S" item[%d]" FORMAT TODO XML$@ TYPE SPACE  LOOP ;
                 .ITEMS  \ a b
 
             A prefix is part of a name, as in atom:link, and namespaces are otherwise left out, so the elements in a default namespace have plain names.
@@ -74,13 +74,13 @@ public static partial class Words {
             }),
 
         ["XML$@", """
-            ( xml addr u -- addr2 u2 )
+            ( addr u xml -- addr2 u2 )
 
             Leaves the text of the element, or the value of the attribute, at the path addr u in the XML.
 
                 S" <p>Hello, <b>world</b>!</p>" S>XML VALUE DOC
-                DOC S" " XML$@ TYPE  \ Hello, world!
-                DOC S" b" XML$@ TYPE  \ world
+                S" " DOC XML$@ TYPE  \ Hello, world!
+                S" b" DOC XML$@ TYPE  \ world
 
             The text of an element is all the text inside it, from the elements inside it too, as it's written.
             That includes spaces and line breaks around the elements inside it, so TRIM is useful on it.
@@ -110,14 +110,14 @@ public static partial class Words {
             }),
 
         ["XML?", """
-            ( xml addr u -- flag )
+            ( addr u xml -- flag )
 
             Leaves true if the XML has an element or an attribute at the path addr u, or false if it doesn't.
 
                 S" <user><name>Ada</name><email/></user>" S>XML VALUE DOC
-                DOC S" email" XML? .  \ -1
-                DOC S" phone" XML? .  \ 0
-                DOC S" name.@id" XML? .  \ 0
+                S" email" DOC XML? .  \ -1
+                S" phone" DOC XML? .  \ 0
+                S" name.@id" DOC XML? .  \ 0
 
             An element with nothing in it is there, so XML? leaves true for it, and XML$@ leaves an empty string.
             It throws exception -281 if the path isn't written the way S>XML explains.
@@ -141,14 +141,14 @@ public static partial class Words {
             }),
 
         ["XML-COUNT", """
-            ( xml addr u -- u2 )
+            ( addr u xml -- u2 )
 
             Leaves how many elements the path addr u leads to in the XML: every element with the name that the path ends with, unless an index picks one of them.
 
                 S" <cart><item>pen</item><item>ink</item><note/></cart>" S>XML VALUE DOC
-                DOC S" item" XML-COUNT .  \ 2
-                DOC S" *" XML-COUNT .  \ 3
-                DOC S" box" XML-COUNT .  \ 0
+                S" item" DOC XML-COUNT .  \ 2
+                S" *" DOC XML-COUNT .  \ 3
+                S" box" DOC XML-COUNT .  \ 0
 
             The empty path is the outermost element, so it leaves 1, and a path that ends with an index leaves 1 if the element is there.
             It leaves 0, rather than throwing an exception, if any part of the path isn't there.
@@ -177,16 +177,16 @@ public static partial class Words {
             }),
 
         ["XML-NAME@", """
-            ( n xml addr u -- addr2 u2 )
+            ( n addr u xml -- addr2 u2 )
 
             Leaves the name of element n inside the element at the path addr u in the XML, counting from 0 in the order they're written.
 
                 S" <point><x>3</x><y>4</y></point>" S>XML VALUE DOC
-                1 DOC S" " XML-NAME@ TYPE  \ y
+                1 S" " DOC XML-NAME@ TYPE  \ y
 
             With XML-COUNT and *, it goes through elements whose names you don't know:
 
-                : .FIELDS ( -- )  DOC S" *" XML-COUNT 0 ?DO  I DOC S" " XML-NAME@ TYPE ." =" DOC I S" *[%d]" FORMAT XML$@ TYPE SPACE  LOOP ;
+                : .FIELDS ( -- )  S" *" DOC XML-COUNT 0 ?DO  I S" " DOC XML-NAME@ TYPE ." =" I S" *[%d]" FORMAT DOC XML$@ TYPE SPACE  LOOP ;
                 .FIELDS  \ x=3 y=4
 
             The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
@@ -244,15 +244,15 @@ public static partial class Words {
             return Errors.Underflow(depth);
         }
 
-        var valid = TryPopRegion(state, out var address, out var length);
         var handle = state.Stack.Pop();
-
-        if (!valid) {
-            return Errors.Range();
-        }
+        var valid = TryPopRegion(state, out var address, out var length);
 
         if (!state.Memory.TryGetHandle<Xml>(handle, out var xml)) {
             return new Error(Errors.InvalidHandle, "Requires XML from S>XML.");
+        }
+
+        if (!valid) {
+            return Errors.Range();
         }
 
         return action(state, xml, ReadText(state, address, length).ToString());

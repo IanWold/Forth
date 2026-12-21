@@ -603,15 +603,15 @@ public static partial class Words {
             }),
 
         ["REDUCE", """
-            ( vector x1 xt -- x2 )
+            ( x1 vector xt -- x2 )
 
             Combines the items of the vector into one value, starting from x1.
             The word with the execution token xt takes ( x1 x -- x2 ): the result so far and the next item, and it leaves the new result.
 
                 VECTOR VALUE SCORES
                 3 SCORES PUSH  9 SCORES PUSH  4 SCORES PUSH
-                SCORES 0 ' + REDUCE .  \ 16
-                SCORES 0 ' MAX REDUCE .  \ 9
+                0 SCORES ' + REDUCE .  \ 16
+                0 SCORES ' MAX REDUCE .  \ 9
 
             It leaves x1 if the vector is empty.
 
@@ -630,13 +630,9 @@ public static partial class Words {
                     return Errors.Token();
                 }
 
-                var initial = stateStack.Pop();
-
                 if (!TryGetItems(state, stateStack.Pop(), out var items)) {
                     return NotVector();
                 }
-
-                stateStack.Push(initial);
 
                 foreach (var item in items) {
                     stateStack.Push(item);

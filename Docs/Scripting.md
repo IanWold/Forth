@@ -307,7 +307,7 @@ S" 2026/f*" ' .NAME GLOB  \ 2026/first.txt
 S" .." SET-DIR THROW
 ```
 
-`OPEN-DIR`, `READ-DIR`, and `CLOSE-DIR` list a folder one name at a time, `DELETE-DIR` deletes an empty folder, and `FILENAME-MATCH` checks a name against a pattern.
+`OPEN-DIR`, `READ-DIR`, and `CLOSE-DIR` list a folder one name at a time, `DELETE-DIR` deletes an empty folder, and `FILENAME-MATCH?` checks a name against a pattern.
 
 `DELETE-TREE` deletes a folder with everything in it, so use it with care. `TEMP-DIR` makes a new, empty folder that only you can read, which suits files that a program makes while it works and deletes afterwards:
 

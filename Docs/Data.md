@@ -130,7 +130,7 @@ A vector is a list of cells that grows as you add to it. `PUSH` adds an item to 
 ```forth
 VECTOR VALUE TIMES
 42 TIMES PUSH  17 TIMES PUSH  30 TIMES PUSH
-TIMES 0 ' + REDUCE .  \ 89
+0 TIMES ' + REDUCE .  \ 89
 : SLOW? ( n -- flag )  20 > ;
 TIMES ' SLOW? FILTER  DUP ' . EACH  FREE THROW  \ 42 30
 ```
@@ -190,12 +190,12 @@ ALSO JSON
 S" users.json" SLURP-FILE  2DUP S>JSON VALUE DOC  DROP FREE THROW
 ```
 
-The words that read a value take the handle and a path to the value. A path has a key after each dot, and an index in brackets that counts from 0:
+The words that read a value take a path to the value, and the handle on top of it. A path has a key after each dot, and an index in brackets that counts from 0:
 
 ```forth
-DOC S" users[0].name" JSON$@ TYPE  \ Ada
-DOC S" users[1].born" JSON@ .  \ 1906
-DOC S" users" JSON-COUNT .  \ 2
+S" users[0].name" DOC JSON$@ TYPE  \ Ada
+S" users[1].born" DOC JSON@ .  \ 1906
+S" users" DOC JSON-COUNT .  \ 2
 ```
 
 `JSON$@` reads a string, and `JSON@` reads a whole number, or -1 for true and 0 for false. `JSONF@` reads any number onto the float stack, and `JSON-COUNT` tells how many items an array has, or how many keys an object has.
@@ -204,9 +204,9 @@ With `FORMAT` to fill in the index, a loop can go through every item. `FREE` giv
 
 ```forth
 : .USERS ( -- )
-  DOC S" users" JSON-COUNT 0 ?DO
-    DOC I S" users[%d].name" FORMAT JSON$@ TYPE SPACE
-    DOC I S" users[%d].born" FORMAT JSON@ . CR
+  S" users" DOC JSON-COUNT 0 ?DO
+    I S" users[%d].name" FORMAT DOC JSON$@ TYPE SPACE
+    I S" users[%d].born" FORMAT DOC JSON@ . CR
   LOOP ;
 .USERS  \ Ada 1815
 \ Grace 1906
@@ -215,13 +215,13 @@ DOC FREE THROW
 
 `JSON?` checks whether there's a value at a path at all, and `JSON-TYPE` tells what kind of value it is. To read JSON that's piped into a program, use `STDIN SLURP-FID` in place of `SLURP-FILE`.
 
-`JSON-EACH` runs a word on the path to each item of an array, or each value of an object, so a loop doesn't need `FORMAT` or `JSON-COUNT`. The paths start from the outside of the document, ready for the other JSON words:
+`EACH-JSON` runs a word on the path to each item of an array, or each value of an object, so a loop doesn't need `FORMAT` or `JSON-COUNT`. The paths start from the outside of the document, ready for the other JSON words:
 
 ```forth
 : .PATH ( addr u -- )  TYPE SPACE ;
 S\" {\"red\":3,\"green\":[1,2]}" S>JSON VALUE COUNTS
-COUNTS S" " ' .PATH JSON-EACH  \ red green
-COUNTS S" green" ' .PATH JSON-EACH  \ green[0] green[1]
+S" " COUNTS ' .PATH EACH-JSON  \ red green
+S" green" COUNTS ' .PATH EACH-JSON  \ green[0] green[1]
 COUNTS FREE THROW
 ```
 
@@ -283,24 +283,24 @@ S" feed.xml" SLURP-FILE  2DUP S>XML VALUE FEED  DROP FREE THROW
 A path to an element is written like a path in JSON. It starts inside the outermost element, which is `rss` here, and has the name of an element after each dot, with an index in brackets, counting from 0, when there's more than one with that name. `XML$@` leaves the text of an element, with `&amp;` and the other entities turned into the characters they stand for, and `XML-COUNT` tells how many elements a path leads to:
 
 ```forth
-FEED S" channel.title" XML$@ TYPE  \ Ada's Notes
-FEED S" channel.item[1].title" XML$@ TYPE  \ Notes & Translations
-FEED S" channel.item" XML-COUNT .  \ 2
+S" channel.title" FEED XML$@ TYPE  \ Ada's Notes
+S" channel.item[1].title" FEED XML$@ TYPE  \ Notes & Translations
+S" channel.item" FEED XML-COUNT .  \ 2
 ```
 
 An attribute goes at the end of a path, after `.@`, or after `@` for an attribute of the outermost element:
 
 ```forth
-FEED S" @version" XML$@ TYPE  \ 2.0
+S" @version" FEED XML$@ TYPE  \ 2.0
 ```
 
 With `FORMAT` to fill in the index, a loop can go through every item. The dates in a feed are written the way email writes them, which `S>TIME?` reads:
 
 ```forth
 : .ITEMS ( -- )
-  FEED S" channel.item" XML-COUNT 0 ?DO
-    FEED I S" channel.item[%d].pubDate" FORMAT XML$@ S>TIME? DROP S" %-d %b" TIME>S TYPE ." : "
-    FEED I S" channel.item[%d].title" FORMAT XML$@ TYPE CR
+  S" channel.item" FEED XML-COUNT 0 ?DO
+    I S" channel.item[%d].pubDate" FORMAT FEED XML$@ S>TIME? DROP S" %-d %b" TIME>S TYPE ." : "
+    I S" channel.item[%d].title" FORMAT FEED XML$@ TYPE CR
   LOOP ;
 .ITEMS  \ 14 Dec: On the Analytical Engine
 \ 15 Dec: Notes & Translations
@@ -642,7 +642,7 @@ FAILURES @ .  \ 28
 
 `DEFLATE` and `INFLATE` do the same for deflate data without gzip's header, which is how zip files and PNG pictures keep it. `INFLATE` also reads the zlib format, which Python's `zlib.compress` writes.
 
-`TAR-FILES` runs a word on the name of each file in a tar file, and `UNTAR-FILE` leaves what's in one of them. A tar file compressed with gzip, such as a `.tar.gz`, works too:
+`EACH-TAR-FILE` runs a word on the name of each file in a tar file, and `UNTAR-FILE` leaves what's in one of them. A tar file compressed with gzip, such as a `.tar.gz`, works too:
 
 ```forth
 S" site/css" MAKE-DIR THROW
@@ -650,7 +650,7 @@ S" <h1>Hello</h1>" S" site/index.html" SPIT-FILE
 S" h1 { color: teal }" S" site/css/style.css" SPIT-FILE
 S" tar czf site.tar.gz site/index.html site/css/style.css" SYSTEM
 : .NAME ( addr u -- )  TYPE CR ;
-S" site.tar.gz" ' .NAME TAR-FILES  \ site/index.html
+S" site.tar.gz" ' .NAME EACH-TAR-FILE  \ site/index.html
 \ site/css/style.css
 S" site/index.html" S" site.tar.gz" UNTAR-FILE  2DUP TYPE  DROP FREE THROW  \ <h1>Hello</h1>
 ```
@@ -669,7 +669,7 @@ SITE FREE THROW  SITE-TAR CLOSE-FILE THROW
 
 Reading a file in a tar file means reading the tar file from the start up to it, so `ZIP-SYSTEM`, which does the same for a zip file, finds each file more quickly.
 
-`ZIP-FILES` and `UNZIP-FILE` work the same way for zip files. A spreadsheet saved as `.xlsx` is a zip file of XML, and the text in its cells is in the file `xl/sharedStrings.xml`, so this word runs a word on each piece of text in a spreadsheet:
+`EACH-ZIP-FILE` and `UNZIP-FILE` work the same way for zip files. A spreadsheet saved as `.xlsx` is a zip file of XML, and the text in its cells is in the file `xl/sharedStrings.xml`, so this word runs a word on each piece of text in a spreadsheet:
 
 ```forth
 ALSO XML
@@ -677,8 +677,8 @@ ALSO XML
   >R  S" xl/sharedStrings.xml" 2SWAP UNZIP-FILE
   OVER >R  UTF8> S>XML  R> FREE THROW  R>
   {: sheet xt :}
-  sheet S" si" XML-COUNT 0 ?DO
-    sheet I S" si[%d].t" FORMAT XML$@ xt EXECUTE
+  S" si" sheet XML-COUNT 0 ?DO
+    I S" si[%d].t" FORMAT sheet XML$@ xt EXECUTE
   LOOP
   sheet FREE THROW ;
 PREVIOUS
@@ -698,14 +698,14 @@ The words that unpack data throw an exception rather than fill memory when the r
 
 `UUID` makes a random name that nothing else will have. `UUID7` makes one that starts with the time, so they sort in the order they were made, which keeps a database's index tidy when they're its keys.
 
-A program shouldn't store passwords, but a key made from each one. `PBKDF2-SHA256` makes a key from a password and a salt, which is a few random bytes kept with the key. It takes many rounds, so that someone who gets the keys can't try passwords quickly. To check a password, make its key again and compare the keys with `DIGEST=`, which takes as long however much of them matches:
+A program shouldn't store passwords, but a key made from each one. `PBKDF2-SHA256` makes a key from a password and a salt, which is a few random bytes kept with the key. It takes many rounds, so that someone who gets the keys can't try passwords quickly. To check a password, make its key again and compare the keys with `DIGEST?`, which takes as long however much of them matches:
 
 ```forth
 600000 CONSTANT ROUNDS
 CREATE SALT 16 CHARS ALLOT  CREATE STORED-KEY 32 CHARS ALLOT
 16 RANDOM-BYTES SALT SWAP MOVE
 S" correct horse" SALT 16 ROUNDS PBKDF2-SHA256 STORED-KEY SWAP MOVE
-: PASSWORD? ( addr u -- flag )  SALT 16 ROUNDS PBKDF2-SHA256 STORED-KEY 32 DIGEST= ;
+: PASSWORD? ( addr u -- flag )  SALT 16 ROUNDS PBKDF2-SHA256 STORED-KEY 32 DIGEST? ;
 S" correct horse" PASSWORD? .  \ -1
 S" Correct horse" PASSWORD? .  \ 0
 ```

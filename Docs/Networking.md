@@ -23,7 +23,7 @@ Most web services answer with JSON, which `S>JSON` reads:
 ```forth
 ALSO JSON
 S" http://localhost:8765/json" HTTP-GET DROP  2DUP S>JSON VALUE PERSON  DROP FREE THROW
-PERSON S" name" JSON$@ TYPE  \ Ada
+S" name" PERSON JSON$@ TYPE  \ Ada
 PREVIOUS
 ```
 
@@ -79,7 +79,7 @@ A microcontroller board, such as an Arduino, usually talks to the computer over 
 
 Open the port with `S" /dev/ttyACM0" 115200 OPEN-SERIAL TO BOARD`, and give the board a moment to start. Then `S" led on" ASK` sends a line and prints the line the board answers with. `READ-LINE` understands the line ends that Arduino's `println` sends.
 
-Ports have names such as `/dev/ttyACM0` on Linux, `/dev/cu.usbmodem101` on macOS and `COM3` on Windows. `:NONAME TYPE CR ; SERIAL-PORTS` prints the names of the ports the computer has, and the board's is the one that appears when you plug it in. On Linux, you usually need to be in the `dialout` group to use them.
+Ports have names such as `/dev/ttyACM0` on Linux, `/dev/cu.usbmodem101` on macOS and `COM3` on Windows. `:NONAME TYPE CR ; EACH-SERIAL-PORT` prints the names of the ports the computer has, and the board's is the one that appears when you plug it in. On Linux, you usually need to be in the `dialout` group to use them.
 
 Some boards send lines of their own, such as sensor readings. A task can print them as they arrive while you go on typing at the prompt, because other tasks get a turn while a word waits for the port:
 

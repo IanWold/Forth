@@ -14,9 +14,9 @@ VARIABLE OUT
   OUT JSON[  0 ?DO  I READING  LOOP  OUT ]JSON
   OUT $@ S" readings.json" SPIT-FILE  OUT $FREE ;
 : READ-DOCUMENT ( -- )  S" readings.json" SLURP-FILE  2DUP S>JSON TO DOCUMENT  DROP FREE THROW ;
-: LAST-HUMIDITY ( n1 -- n2 )  DOCUMENT SWAP 1- S" [%d].humidity" FORMAT JSON@ ;
+: LAST-HUMIDITY ( n1 -- n2 )  1- S" [%d].humidity" FORMAT DOCUMENT JSON@ ;
 : BENCHMARK ( n -- )
   READ-DOCUMENT
-  DOCUMENT S" " JSON-COUNT OVER <> ABORT" Wrong count of readings"
+  S" " DOCUMENT JSON-COUNT OVER <> ABORT" Wrong count of readings"
   DUP LAST-HUMIDITY  SWAP 1- HUMIDITY <> ABORT" Wrong humidity"
   DOCUMENT FREE THROW ;

@@ -288,14 +288,14 @@ public static partial class Words {
                 : ADDS-BOTH-WAYS ( n1 n2 -- flag )  2DUP + -ROT SWAP + = ;
                 100 ' TWO-NUMBERS ' ADDS-BOTH-WAYS FOR-ALL
 
-            When the property doesn't hold, FOR-ALL stops, adds 1 to #ERRORS, and prints the input, along with the number to store in SEED to make that input first the next time:
+            When the property doesn't hold, FOR-ALL stops, adds 1 to #ERRORS, and prints the input, along with what to set SEED to so that the input comes first the next time:
 
                 : SMALL ( n1 n2 -- flag )  + 1500 < ;
-                42 SEED !
+                42 TO SEED
                 100 ' TWO-NUMBERS ' SMALL FOR-ALL
                 \ FOR-ALL FAILED: 100 ' TWO-NUMBERS ' SMALL FOR-ALL
                 \ Run 14 of 100 failed with 741 785.
-                \ Store 1270680123050334796 in SEED to run it first.
+                \ Set SEED to 1270680123050334796 to run it first.
 
             An exception in xt1 or xt2 counts as the property not holding.
             FOR-ALL counts as one test for ians-forth --test.
@@ -366,7 +366,7 @@ public static partial class Words {
                         var with = made is null || made.Length + madeFloats.Length == 0 ? "" : $" with {Items(state, made, madeFloats)}";
                         var what = result is Error error ? $"threw an exception{with}: {error.Message}" : $"failed{with}.";
 
-                        Fail(state, "FOR-ALL FAILED", line, where, $"Run {run} of {count} {what}", $"Store {seed} in SEED to run it first.");
+                        Fail(state, "FOR-ALL FAILED", line, where, $"Run {run} of {count} {what}", $"Set SEED to {seed} to run it first.");
 
                         return Result.Ok;
                     }

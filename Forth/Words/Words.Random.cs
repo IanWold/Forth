@@ -7,10 +7,10 @@ public static partial class Words {
 
             Leaves a random number, which can be any number that fits in a cell.
 
-                42 SEED !  RANDOM U.  \ 13679457532755275413
+                42 TO SEED  RANDOM U.  \ 13679457532755275413
 
             Use CHOOSE for a random number in a smaller range.
-            The numbers are different each time that Ian's Forth starts, unless you store a number in SEED first.
+            The numbers are different each time that Ian's Forth starts, unless you set SEED first.
 
             RANDOM isn't part of the Forth 2012 standard, and in Gforth it takes a number and works like CHOOSE.
 
@@ -28,7 +28,7 @@ public static partial class Words {
             Leaves a random number from 0 up to u1, not including u1 itself.
 
                 : ROLL-DIE ( -- n )  6 CHOOSE 1+ ;
-                42 SEED !  ROLL-DIE . ROLL-DIE . ROLL-DIE .  \ 5 1 2
+                42 TO SEED  ROLL-DIE . ROLL-DIE . ROLL-DIE .  \ 5 1 2
 
             It leaves 0 if u1 is 0.
 
@@ -44,10 +44,10 @@ public static partial class Words {
 
             Leaves a random floating-point number from 0 up to 1, not including 1 itself.
 
-                42 SEED !  FRANDOM F.  \ 0.741564878771823
+                42 TO SEED  FRANDOM F.  \ 0.741564878771823
 
             Multiply it for a number in another range, so FRANDOM 6E F* is from 0 up to 6.
-            It comes from the same generator as RANDOM and CHOOSE, so storing a number in SEED makes it the same each time.
+            It comes from the same generator as RANDOM and CHOOSE, so setting SEED makes it the same each time.
 
             FRANDOM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -64,7 +64,7 @@ public static partial class Words {
 
             Leaves a random floating-point number from the normal distribution with a mean of 0 and a standard deviation of 1, as Go's NormFloat64 does.
 
-                42 SEED !  FNORMAL F.  \ 0.41471975043153
+                42 TO SEED  FNORMAL F.  \ 0.41471975043153
 
             Most of them are near 0: about two in three are from -1 to 1, and fewer than three in a thousand are beyond -3 or 3.
             Multiply and add to get another mean and standard deviation, such as for heights with a mean of 170 and a standard deviation of 8:
@@ -72,7 +72,7 @@ public static partial class Words {
                 : HEIGHT ( F: -- r )  FNORMAL 8E F* 170E F+ ;
 
             That suits simulations, and test data that looks like real measurements.
-            It comes from the same generator as RANDOM and CHOOSE, so storing a number in SEED makes it the same each time.
+            It comes from the same generator as RANDOM and CHOOSE, so setting SEED makes it the same each time.
 
             FNORMAL isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -95,10 +95,10 @@ public static partial class Words {
 
                 CREATE CARDS  1 , 2 , 3 , 4 , 5 ,
                 : .CARDS ( -- )  5 0 DO  CARDS I CELLS + ?  LOOP ;
-                42 SEED !  CARDS 5 SHUFFLE  .CARDS  \ 2 3 5 1 4
+                42 TO SEED  CARDS 5 SHUFFLE  .CARDS  \ 2 3 5 1 4
 
             It works on a vector's items too, as SORT does.
-            It comes from the same generator as RANDOM and CHOOSE, so storing a number in SEED makes the order the same each time.
+            It comes from the same generator as RANDOM and CHOOSE, so setting SEED makes the order the same each time.
 
             SHUFFLE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -116,23 +116,23 @@ public static partial class Words {
             }),
 
         ["SEED", """
-            ( -- addr )
+            ( -- x )
 
-            Leaves the address of the variable that RANDOM, CHOOSE, FRANDOM, FNORMAL and SHUFFLE use to make random numbers.
-            Store a number in it to get the same random numbers each time:
+            Leaves the number that RANDOM, CHOOSE, FRANDOM, FNORMAL and SHUFFLE use to make random numbers.
+            It's different each time that Ian's Forth starts, and it's a VALUE, so TO changes it.
+            Set it to get the same random numbers each time:
 
-                42 SEED !  100 CHOOSE .  \ 74
-                42 SEED !  100 CHOOSE .  \ 74
+                42 TO SEED  100 CHOOSE .  \ 74
+                42 TO SEED  100 CHOOSE .  \ 74
 
-            Ian's Forth stores a different number in it each time that it starts.
-            Every random number changes what's in it.
+            Every random number changes it.
 
             SEED isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: RANDOM, CHOOSE, FRANDOM, SHUFFLE
             """
         ] =
-            Constant(State.Seed),
+            new Value(State.Seed),
 
         ["RANDOM-BYTES", """
             ( u -- addr u )

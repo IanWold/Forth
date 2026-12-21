@@ -159,10 +159,10 @@ VARIABLE FOOD
 : PLACE-FOOD ( -- )  BEGIN  WIDTH HEIGHT * CHOOSE  DUP BITES?  WHILE  DROP  REPEAT  FOOD ! ;
 ```
 
-`BEGIN`, `WHILE` and `REPEAT` make a loop that checks its flag in the middle: while `BITES?` is true, it drops the square and goes back to `BEGIN` for another. The random numbers are different every time Ian's Forth starts, but storing a number in `SEED` makes them the same each time, which helps when you're trying something out:
+`BEGIN`, `WHILE` and `REPEAT` make a loop that checks its flag in the middle: while `BITES?` is true, it drops the square and goes back to `BEGIN` for another. The random numbers are different every time Ian's Forth starts, but setting `SEED` makes them the same each time, which helps when you're trying something out:
 
 ```forth
-42 SEED !  PLACE-FOOD  FOOD @ POS>XY .S 2DROP  \ <2> 20 11
+42 TO SEED  PLACE-FOOD  FOOD @ POS>XY .S 2DROP  \ <2> 20 11
 ```
 
 The food is red. Each time the snake eats, the score goes up by one, the snake grows, and new food appears. `.SCORE` prints the score under the board:

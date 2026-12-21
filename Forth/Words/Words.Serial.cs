@@ -16,7 +16,7 @@ public static partial class Words {
                   PAD 80 board READ-LINE THROW DROP  PAD SWAP TYPE
                   board CLOSE-FILE THROW ;
 
-            Ports have names such as /dev/ttyUSB0 or /dev/ttyACM0 on Linux, /dev/cu.usbmodem101 on macOS, and COM3 on Windows, and SERIAL-PORTS lists them.
+            Ports have names such as /dev/ttyUSB0 or /dev/ttyACM0 on Linux, /dev/cu.usbmodem101 on macOS, and COM3 on Windows, and EACH-SERIAL-PORT lists them.
             The speed has to match the device's, and 9600 and 115200 are the most common.
             The port carries 8 bits at a time, with no parity, one stop bit and no flow control, which is what most boards expect.
             What goes over it is UTF-8 text, as in a file opened without BIN.
@@ -30,7 +30,7 @@ public static partial class Words {
             OPEN-SERIAL isn't part of the Forth 2012 standard, so other Forths may not have it.
             Gforth has it in unix/serial.fs, where the speed is a constant such as B115200 rather than the number.
 
-            See also: SERIAL-PORTS, CLOSE-FILE, READ-LINE, WRITE-LINE, READ-SOCKET
+            See also: EACH-SERIAL-PORT, CLOSE-FILE, READ-LINE, WRITE-LINE, READ-SOCKET
             """
         ] =
             new(state => {
@@ -61,21 +61,21 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SERIAL-PORTS", """
+        ["EACH-SERIAL-PORT", """
             ( xt -- )
 
             Runs the word xt on the name of each serial port the computer has, in order, as a string ( addr u -- ).
 
             This defines a word that prints them, one to a line:
 
-                : .PORTS ( -- )  [: TYPE CR ;] SERIAL-PORTS ;
+                : .PORTS ( -- )  [: TYPE CR ;] EACH-SERIAL-PORT ;
 
             On Linux the names are such as /dev/ttyUSB0 and /dev/ttyACM0, on macOS such as /dev/cu.usbmodem101, and on Windows such as COM3.
             A board that plugs in over USB shows up as a new port, so listing the ports before and after plugging it in finds its name.
             The word can also use what's under the string on the stack, as with EACH-LINE.
             The string is temporary, like the ones S" makes outside of a definition: it's replaced once you've made eight more.
 
-            SERIAL-PORTS isn't part of the Forth 2012 standard, so other Forths may not have it.
+            EACH-SERIAL-PORT isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OPEN-SERIAL, EACH-LINE
             """
