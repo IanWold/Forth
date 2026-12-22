@@ -18,6 +18,7 @@ public class Scheduler(State state) {
     public Job Operator { get; } = new(State.UserArea, "OPERATOR") { Running = true, Pad = State.PadBuffer, Pictured = State.HoldBuffer };
     public bool Idle { get; set; }
     public bool HasTasks => ring.Count > 0;
+    public IEnumerable<Job> Jobs => jobs.Values.Prepend(Operator);
     public bool CanRun => ring.Exists(job => Waiting(job) || Runnable(job));
     public Action<Job, Error>? Failed { get; set; }
 
@@ -75,6 +76,7 @@ public class Scheduler(State state) {
         }
 
         job.Reset();
+        job.Text = state.Inherit();
         job.Running = true;
         ring.Add(job);
 
@@ -194,6 +196,20 @@ public class Scheduler(State state) {
         return result;
     }
 
+    public Result Await(Func<bool> ready) {
+        var me = state.Job;
+
+        me.Ready = ready;
+        me.Wait = Wait.Load;
+
+        var result = Yield();
+
+        me.Wait = Wait.None;
+        me.Ready = null;
+
+        return result;
+    }
+
     public Result Await(Func<bool> ready, long until) {
         var me = state.Job;
 
@@ -308,6 +324,7 @@ public class Scheduler(State state) {
             Wait.Mutex => state.Memory[job.Mutex] == 0,
             Wait.Network => job.Pending is { IsCompleted: true },
             Wait.Channel => job.Ready!() || Stopwatch.GetTimestamp() >= job.Until,
+            Wait.Load => job.Ready!(),
             _ => false,
         };
 
@@ -359,7 +376,13 @@ public class Scheduler(State state) {
         Result result;
 
         try {
-            result = Words.EndScope(state, 0, word.Call(state));
+            var called = word.Call(state);
+
+            if (called is Ok && state.Compiler.Definition is { } open) {
+                called = open.Unclosed();
+            }
+
+            result = Words.EndScope(state, 0, called);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException) {
             result = new Error(Errors.Unsupported, $"Internal error: {exception.Message}");

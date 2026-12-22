@@ -34,10 +34,6 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                if (state.Claim() is Error held) {
-                    return held;
-                }
-
                 if (state.Compiler.Declaring is not null) {
                     return new Error(Errors.CompilerNesting, "Cannot be used inside an interface.");
                 }

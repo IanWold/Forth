@@ -251,9 +251,9 @@ Only what the system keeps per process belongs to the process: the terminal, the
 | Layer | What it holds |
 |---|---|
 | The process | The terminal, the working directory and the environment variables |
-| The interpreter | Memory and the dictionary, word lists and the search order, the scheduler, interfaces and implementations, packages and the project, the disk and blocks, exception messages and options |
-| The interpreter's subsystems | The compiler, with the definition being compiled and the interface or implementation being declared; testing's counts and coverage; the C library being declared, its callbacks and the last library error; and graphics' turtle and last chart |
-| A task | Its stacks, loops and locals, BASE and its other user variables, PAD and pictured numeric output, what it caught, the test it's partway through, the last regex match, HTTP headers, log fields, its file system and redirected output, the last command's status and errno |
+| The interpreter | Memory and the dictionary, word lists, the scheduler, interfaces and implementations, packages and the project, the disk and blocks, exception messages and options |
+| The interpreter's subsystems | Testing's counts and coverage; the C interface's callbacks and the last library error; and graphics' turtle and last chart |
+| A task | Its stacks, loops and locals, BASE and its other user variables, PAD and pictured numeric output, its text interpreter, what it caught, the test it's partway through, the last regex match, HTTP headers, log fields, its file system and redirected output, the last command's status and errno |
 | A running word | Nothing of its own, since its place, its loops and its locals are on its task's stacks |
 
 A new feature's state goes on the task when two tasks could each be partway through using it, as two tasks can each be building a pictured number, adding log fields, or running a word under OUTFILE-EXECUTE.
@@ -261,8 +261,19 @@ Otherwise it belongs to the interpreter, in its feature's subsystem if it has on
 In the code, a task's state is on its Job, in Forth/Tasks/Job.cs, and State.Job is the task that's running, so switching tasks changes that one reference rather than copying the state across.
 The stacks, loops and locals, which nearly every word uses, are the exception: they stay on State and are swapped when tasks switch.
 
-The compiler is the interpreter's, so only one task at a time can define words.
-While a task is partway through a definition, an interface, an implementation or a C library, or is loading a package, another task that defines a word or interprets text throws exception -29, rather than mixing its words into the other task's.
+Each task has a text interpreter of its own, so tasks can interpret text and define words at the same time.
+It holds STATE, the input source with >IN and BLK, the search order and the compilation word list, the latest word, and whatever the task is partway through defining or declaring, whether a word, an interface, an implementation or a C library.
+STATE, >IN and BLK keep their addresses, and each task's values are put there when it runs, as BASE's are.
+A task starts with an empty input source, and a copy of the search order, the compilation word list and the latest word of the task that started it.
+A task whose word returns with a definition still open fails with exception -22, as a file that ends inside one does, and a task that fails drops whatever it was defining.
+
+The dictionary and data space stay the interpreter's, since a word that one task defines is there for every task to use.
+A definition goes into its word list when its ; runs, so when two tasks define the same name, the one that finished last is the one that's found.
+HERE is one pointer, as in other Forths with tasks, so a task shouldn't PAUSE partway through building data with , or ALLOT that another task also builds.
+A colon definition is compiled apart from data space, so it isn't affected.
+
+A file or package loads in one task at a time.
+A task that REQUIREs or INCLUDEs one that another task is still loading waits, as GET waits for a mutex, so it loads once and both tasks see it, while different files and packages load side by side.
 
 ## Tasks take turns
 
@@ -275,7 +286,7 @@ Cancelling a task is an exception, so its cleanup runs.
 ## Packages load the same everywhere
 
 The same Ian's Forth, project file, lock file and package contents give the same definitions, whatever the program did before it loaded them.
-A package compiles against the built-in words and the packages it requires, not against what the program has defined, and its words go in a word list of its own, so a clash between two packages is a warning rather than a quiet change of meaning.
+A package compiles against the built-in words and the packages it requires, not against what the program has defined, even when other tasks define words while it loads, and its words go in a word list of its own, so a clash between two packages is a warning rather than a quiet change of meaning.
 
 A name means a package only through the project file that uses it: a program can REQUIRE only what its project file names with DEPENDS, a package only what its own names, and a name never finds a file in a package's place.
 Only REQUIRE and REQUIRED know about packages: REQUIRE with a plain name means a package, while INCLUDE and INCLUDED always mean a file, as the standard has them.

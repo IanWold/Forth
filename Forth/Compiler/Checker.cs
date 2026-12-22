@@ -39,9 +39,9 @@ public static class Checker {
         Effect? declared = null;
 
         if (!comment.IsEmpty) {
-            if (!state.Compiler.Declarations.TryGetValue(comment, out var parsed)) {
+            if (!state.Declarations.TryGetValue(comment, out var parsed)) {
                 parsed = Parse(comment) ?? Effect.Unknown;
-                state.Compiler.Declarations.TryAdd(comment, parsed);
+                state.Declarations.TryAdd(comment, parsed);
             }
 
             declared = parsed == Effect.Unknown ? null : parsed;

@@ -66,6 +66,9 @@ public static partial class Words {
 
                 S" 2 3 + ." EVALUATE  \ 5
 
+            Each task reads its strings with a text interpreter of its own, so a task that waits partway through a string, as PAUSE does, carries on from the same place.
+            What it reads and defines doesn't get mixed with what other tasks are reading or defining at the same time.
+
             See also: INCLUDED, LOAD, SOURCE-ID
             """
         ] =

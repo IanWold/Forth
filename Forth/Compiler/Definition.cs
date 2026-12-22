@@ -87,6 +87,16 @@ public class Definition(Word word, bool named, List<Word> code, List<int> positi
         return Text.ToString();
     }
 
+    public Error Unclosed() {
+        if (Enclosing is { } enclosing) {
+            return enclosing.Unclosed();
+        }
+
+        var error = Errors.Mismatch($"Unclosed definition of {(Named ? Word.Name : ":NONAME")}.");
+
+        return Word.File is { } file ? error.At($"{Words.Shown(file)}:{Word.Line}:{Column}", included: false) : error;
+    }
+
     public Body Seal(int end) {
         Exit.Target = Code.Count;
         Compiled = [.. Code];

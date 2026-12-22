@@ -76,12 +76,13 @@ public class Leaks(State state) {
         Token(state.Source.Text, state.TokenStart);
 
     private string Place() {
-        var sources = state.Sources;
+        var text = state.Placing();
+        var sources = text.Sources;
         var task = state.Job == state.Scheduler.Operator ? "" : $" in task {state.Job.Name}";
 
         for (var i = sources.Count - 1; i >= 0; i--) {
             if (sources[i] is FileSource file) {
-                return $"{Words.Shown(file.FullPath)}:{file.Line}: {Token(file.Text, i == sources.Count - 1 ? state.TokenStart : file.TokenStart)}{task}";
+                return $"{Words.Shown(file.FullPath)}:{file.Line}: {Token(file.Text, i == sources.Count - 1 ? text.TokenStart : file.TokenStart)}{task}";
             }
 
             if (sources[i] is not StringSource) {
@@ -89,7 +90,7 @@ public class Leaks(State state) {
             }
         }
 
-        return $"{Token(state.Source.Text, state.TokenStart)}{task}";
+        return $"{Token(text.Source.Text, text.TokenStart)}{task}";
     }
 
     private static string Token(string text, int start) {

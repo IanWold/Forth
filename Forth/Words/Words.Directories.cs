@@ -583,7 +583,7 @@ public static partial class Words {
             Lifetime.ShortLived()
         ] =
             Immediate(state => {
-                if (state.PackageFolder is not { } folder) {
+                if (state.Job.PackageFolder is not { } folder) {
                     return new Error(Errors.Unsupported, "Only valid in a package's files, while REQUIRE loads them. A program finds its own files with PROGRAM-PATH.");
                 }
 

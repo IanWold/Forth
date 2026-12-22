@@ -50,7 +50,7 @@ public static partial class Packages {
         }
 
         var home = Home(state);
-        var scope = state.Scope ?? home.Scope;
+        var scope = state.Job.Scope ?? home.Scope;
         var name = parts[0];
 
         if (scope.Names.TryGetValue(name, out var dependency)) {
@@ -289,11 +289,15 @@ public static partial class Packages {
         var radix = state.Memory[State.Base];
         var stack = state.Stack;
         var (declaring, implementing) = (state.Compiler.Declaring, state.Compiler.Implementing);
-        var folder = state.PackageFolder;
-        var scope = state.Scope;
-        var builtIns = state.WordLists.Take(state.BuiltInLists).ToArray();
-        var seals = builtIns.Select(builtIn => builtIn.Seal(builtIn.History.Count)).ToArray();
+        var job = state.Job;
+        var folder = job.PackageFolder;
+        var scope = job.Scope;
+        var seals = job.Seals;
 
+        Seal[] sealing = [.. state.WordLists.Take(state.BuiltInLists).Select(builtIn => new Seal(builtIn.History.Count))];
+
+        job.Seals = sealing;
+        state.Seal(sealing);
         state.SetOrder([list, state.Forth]);
 
         state.Compiler.Current = list;
@@ -301,9 +305,8 @@ public static partial class Packages {
         state.Stack = new();
         state.Compiler.Declaring = null;
         state.Compiler.Implementing = null;
-        state.Compiler.Loading++;
-        state.PackageFolder = found.Bundled ? Path.Combine(state.Bundle!.Executable, root) : root;
-        state.Scope = package;
+        job.PackageFolder = found.Bundled ? Path.Combine(state.Bundle!.Executable, root) : root;
+        job.Scope = package;
 
         Result result;
 
@@ -315,10 +318,14 @@ public static partial class Packages {
             }
         }
         finally {
-            for (var i = 0; i < builtIns.Length; i++) {
-                builtIns[i].Seal(seals[i]);
+            if (seals is not null) {
+                for (var i = 0; i < seals.Length; i++) {
+                    seals[i].Absorb(sealing[i]);
+                }
             }
 
+            job.Seals = seals;
+            state.Seal(seals);
             state.SetOrder(order.Where(state.WordLists.Contains));
 
             state.Compiler.Current = state.WordLists.Contains(current) ? current : state.Forth;
@@ -326,9 +333,8 @@ public static partial class Packages {
             state.Stack = stack;
             state.Compiler.Declaring = declaring;
             state.Compiler.Implementing = implementing;
-            state.Compiler.Loading--;
-            state.PackageFolder = folder;
-            state.Scope = scope;
+            job.PackageFolder = folder;
+            job.Scope = scope;
         }
 
         return result is Ok ? Use(state, found) : result;
