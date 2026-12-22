@@ -10,6 +10,6 @@ public record Ok {
     private Ok() { }
 }
 
-public record Bye(int Status) {
-    public static readonly Bye Instance = new(0);
+public record Bye(int Status, bool Given = true) {
+    public static readonly Bye Instance = new(0, Given: false);
 }

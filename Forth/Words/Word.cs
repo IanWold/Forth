@@ -15,6 +15,7 @@ public record Word(Instruction Action, bool Immediate = false) {
     public Effect? Effect { get; set; }
     public Verdict? Verdict { get; set; }
     public Lifetime? Lifetime { get; set; }
+    public Waiting? Waiting { get; set; }
     public bool Documented { get; set; }
 
     public virtual string Help {
@@ -28,6 +29,10 @@ public record Word(Instruction Action, bool Immediate = false) {
 
             if (Lifetime is { } lifetime) {
                 help = lifetime.Place(help);
+            }
+
+            if (Waiting is { } waiting) {
+                help = waiting.Place(help);
             }
 
             if (Verdict is not { Sentence: var sentence }) {

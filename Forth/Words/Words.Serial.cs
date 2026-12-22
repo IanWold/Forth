@@ -22,7 +22,7 @@ public static partial class Words {
             What goes over it is UTF-8 text, as in a file opened without BIN.
             Opening the port restarts many Arduino boards, so they can take a moment to answer.
 
-            While a word waits for the device, other tasks get a turn, and Ctrl+C stops it with exception -28.
+            While a word waits for the device, other tasks take turns, which is where Ctrl+C, TIMEOUT-EXECUTE and KILL can stop it.
             It throws exception -276 if it can't open the port, as when the port isn't there, another program is using it, or you aren't allowed to use it, and -24 if n is below 1.
             On Linux, you usually need to be in the dialout group to use serial ports.
 

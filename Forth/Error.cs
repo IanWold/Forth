@@ -12,6 +12,7 @@ public record Error(long Code, string Text) {
     public string[]? Included { get; init; }
     public string? Task { get; init; }
     public (int Line, int Column)? Opened { get; init; }
+    public Bye? Leaving { get; init; }
 
     public Error Within(ReadOnlySpan<char> context) =>
         Located ? this : Add(context.ToString(), null, null, 0);

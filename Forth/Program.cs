@@ -10,7 +10,7 @@ var input = new Input(Console.In, output.Flush);
 if (Bundle.Read(Environment.ProcessPath) is { } bundle) {
     var name = OperatingSystem.IsWindows() ? Path.GetFileNameWithoutExtension(Environment.ProcessPath) : Path.GetFileName(Environment.ProcessPath);
     var program = new Interpreter(output, input, [name!, .. args], report: message => ReportError(output, message), bundle: bundle);
-    var exit = Exit(program.End(program.Include(bundle.Main)), output);
+    var exit = Exit(program.End(program.AwaitTasks(program.Include(bundle.Main))), output, program.Unjoined > 0);
 
     program.FlushFiles();
     return exit;
@@ -96,7 +96,7 @@ switch (args) {
 
 var terminal = args.Length == 0 ? ConsoleTerminal.TryCreate() : null;
 var interpreter = new Interpreter(output, input, ["ians-forth", .. args], terminal, message => ReportError(output, message, margin: output.Margin));
-var status = args.Length > 0 ? Exit(interpreter.End(RunArguments(interpreter)), output) : RunRepl(interpreter, output, terminal);
+var status = args.Length > 0 ? Exit(interpreter.End(interpreter.AwaitTasks(RunArguments(interpreter))), output, interpreter.Unjoined > 0) : RunRepl(interpreter, output, terminal);
 
 interpreter.FlushFiles();
 return status;
@@ -117,13 +117,13 @@ static Result RunArguments(Interpreter interpreter) {
     return Result.Ok;
 }
 
-static int Exit(Result result, Output output) {
+static int Exit(Result result, Output output, bool unjoined) {
     output.RestoreTerminal();
 
     switch (result) {
-        case Error { Code: Errors.Quit } or Ok:
+        case Error { Code: Errors.Quit } or Ok or Bye { Given: false }:
             output.EndLine();
-            return 0;
+            return unjoined ? 1 : 0;
 
         case Bye { Status: var status }:
             output.EndLine();
@@ -289,7 +289,7 @@ static int Test(string[] files, bool cover, Output output, Input input) {
 
         interpreter.Track();
 
-        var result = interpreter.End(interpreter.Include(file));
+        var result = interpreter.End(interpreter.AwaitTasks(interpreter.Include(file)));
 
         output.RestoreTerminal();
         interpreter.FlushFiles();
@@ -309,6 +309,11 @@ static int Test(string[] files, bool cover, Output output, Input input) {
                     ReportError(output, Describe(error));
                 }
 
+                failed++;
+                break;
+
+            case var _ when interpreter.Unjoined > 0:
+                ReportError(output, $"{file}: A task failed, and nothing joined it.");
                 failed++;
                 break;
         }
@@ -395,7 +400,7 @@ static int Watch(string[] arguments, Output output, Input input) {
             running = interpreter;
         }
 
-        var result = interpreter.End(RunArguments(interpreter));
+        var result = interpreter.End(interpreter.AwaitTasks(RunArguments(interpreter)));
 
         output.RestoreTerminal();
 
@@ -405,7 +410,7 @@ static int Watch(string[] arguments, Output output, Input input) {
         }
 
         if (result is not Error { Code: Errors.UserInterrupt }) {
-            Exit(result, output);
+            Exit(result, output, unjoined: false);
         }
 
         interpreter.FlushFiles();
@@ -467,7 +472,7 @@ static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) 
     }
 
     output.EndLine();
-    return Leave(interpreter, Result.Ok, output);
+    return Leave(interpreter, interpreter.Leaving ?? Result.Ok, output);
 }
 
 static int Leave(Interpreter interpreter, Result result, Output output) {

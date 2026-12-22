@@ -174,7 +174,8 @@ public static partial class Words {
             It's the selector of CLOSER, so it also closes a file id made in Forth, and then gives back its value, so don't FREE it afterwards.
 
             See also: OPEN-FILE, CREATE-FILE, FLUSH-FILE, CLOSER
-            """
+            """,
+            Waiting.When("When fileid is a pipe, it waits for the command to finish.")
         ] =
             Take((state, id) => {
                 try {
@@ -570,7 +571,8 @@ public static partial class Words {
             It's the selector of READER, so it also reads a file id made in Forth.
 
             See also: READ-LINE, OPEN-FILE, WRITE-FILE, READER
-            """
+            """,
+            Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
         ] =
             Transferring(
                 -70,
@@ -612,7 +614,8 @@ public static partial class Words {
             In other Forths, the memory might need room for two more characters than u1.
 
             See also: READ-FILE, EACH-LINE, OPEN-FILE, WRITE-LINE
-            """
+            """,
+            Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
         ] =
             Transferring(
                 -71,
@@ -659,7 +662,8 @@ public static partial class Words {
             It's a selector of WRITER, so it also writes to a file id made in Forth.
 
             See also: WRITE-LINE, CREATE-FILE, READ-FILE, WRITER
-            """
+            """,
+            Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
         ] =
             Transferring(-75, (state, file, address, length) => file.Write(state.Memory.Span(address, length)), 0),
 
@@ -676,7 +680,8 @@ public static partial class Words {
             In a file opened with BIN, each character is a byte, and one above 255 throws exception -12 before anything is written.
 
             See also: WRITE-FILE, CREATE-FILE, READ-LINE
-            """
+            """,
+            Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
         ] =
             Transferring(
                 -76,
@@ -699,10 +704,9 @@ public static partial class Words {
 
             To run a file from the start, INCLUDED and INCLUDE are easier to use.
 
-            If another task is still loading the same file, it waits until that's done, and the other tasks take turns in the meantime.
-
             See also: INCLUDED, INCLUDE, OPEN-FILE
-            """
+            """,
+            Waiting.When("If another task is still loading the same file, it waits until that's done.")
         ] =
             Take((state, id) =>
                 state.TryGetFile(id, out var file) && file is StreamFid { Path: string path }
@@ -723,12 +727,11 @@ public static partial class Words {
             It always loads a file, so S" sqlite" INCLUDED loads a file named sqlite, where REQUIRED loads the package of that name.
             It throws exception -38 if it can't find the file.
 
-            If another task is still loading the same file, it waits until that's done, and the other tasks take turns in the meantime.
-
             Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk.
 
             See also: INCLUDE, REQUIRED, EVALUATE
-            """
+            """,
+            Waiting.When("If another task is still loading the same file, it waits until that's done.")
         ] =
             Text(Interpreter.Include),
 
@@ -748,12 +751,11 @@ public static partial class Words {
             It always loads a file, so INCLUDE sqlite loads a file named sqlite, where REQUIRE loads the package of that name.
             It throws exception -38 if it can't find the file.
 
-            If another task is still loading the same file, it waits until that's done, and the other tasks take turns in the meantime.
-
             Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk.
 
             See also: INCLUDED, REQUIRE
-            """
+            """,
+            Waiting.When("If another task is still loading the same file, it waits until that's done.")
         ] =
             new(state => {
                 var path = state.Tokens.Next().ToString();
@@ -775,12 +777,11 @@ public static partial class Words {
             It looks for packages too, as REQUIRE does.
             It throws exception -38 if it can't find the file.
 
-            If another task is still loading the same file or package, it waits until that's done, and the other tasks take turns in the meantime, so it's loaded once and both tasks have its words.
-
             Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk, but packages still come from the disk.
 
             See also: REQUIRE, INCLUDED
-            """
+            """,
+            Waiting.When("If another task is still loading the same file or package, it waits until that's done, so it's loaded once and both tasks have its words.")
         ] =
             Text(Require),
 
@@ -815,12 +816,11 @@ public static partial class Words {
 
             It throws exception -38 if it can't find the file or the package, -37 if a package's files don't match project.lock, -277 if a package needs a newer version of Ian's Forth, and -22 if a package leaves anything on the stack.
 
-            If another task is still loading the same file or package, it waits until that's done, and the other tasks take turns in the meantime, so it's loaded once and both tasks have its words.
-
             Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk, but packages still come from the disk.
 
             See also: REQUIRED, INCLUDE, DEPENDS, PACKAGE, PACKAGE-PATH
-            """
+            """,
+            Waiting.When("If another task is still loading the same file or package, it waits until that's done, so it's loaded once and both tasks have its words.")
         ] =
             new(state => {
                 var path = state.Tokens.Next().ToString();
@@ -903,7 +903,8 @@ public static partial class Words {
 
             See also: SLURP-FILE, EACH-LINE, STDIN, FREE
             """,
-            Lifetime.Caller("The string", "FREE")
+            Lifetime.Caller("The string", "FREE"),
+            Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
         ] =
             Take((state, id) => {
                 if (!state.TryGetFile(id, out var file)) {
@@ -958,7 +959,8 @@ public static partial class Words {
 
             See also: READ-LINE, SLURP-FID, STDIN, MOVE
             """,
-            Lifetime.Owner("The string", "EACH-LINE's", "the word finishes, since EACH-LINE uses the same memory for the next line")
+            Lifetime.Owner("The string", "EACH-LINE's", "the word finishes, since EACH-LINE uses the same memory for the next line"),
+            Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -1171,7 +1173,8 @@ public static partial class Words {
             COPY-FID isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: COPY-FILE, SLURP-FID, S>FILE, $>FILE, STDOUT
-            """
+            """,
+            Waiting.When("When either file is a socket, a pipe or a serial port, it waits for the other end.")
         ] =
             new(state => {
                 var stateStack = state.Stack;

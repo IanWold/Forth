@@ -452,6 +452,7 @@ public static partial class Words {
 
             None of the built-in words change what's there.
             Each task has its own PAD, so another task can't change what's there either.
+            A task's PAD is given back when its word finishes, so its address is no use after that.
 
             See also: ALLOT, BUFFER:, ALLOCATE
             """

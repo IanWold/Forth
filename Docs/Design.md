@@ -133,7 +133,7 @@ A word that leaves something says how long it lasts, in one standard sentence of
 There are three lifetimes: the caller's, until the word that the sentence names releases it; the owner's, as long as the scanner, string variable or run of an xt that it came from; and short-lived, until an event that the sentence names.
 
 Whatever a word reads from outside the program, from a file, the network, another program or a channel, is the caller's, since it can be any size. A short name or setting read from outside, such as GETENV's, HOSTNAME's or a directory's names, is short-lived instead, since its size is bounded.
-Whatever a word computes from strings it was given is short-lived, and lasts until its task has made eight more short-lived strings, so FORMAT, >BASE64, GZIP and TABULATE leave nothing to free.
+Whatever a word computes from strings it was given is short-lived, and lasts until its task has made eight more short-lived strings, or has ended, so FORMAT, >BASE64, GZIP and TABULATE leave nothing to free.
 Each thing has one owner, so a word that wraps a file id, as OPEN-GUNZIP and ZIP-SYSTEM do, leaves it open for its owner to close, and closing a file id made in Forth gives back its value too.
 
 A word that throws releases what it took, and a word that sets something up around an xt releases it on the way out, even when the xt throws.
@@ -323,6 +323,18 @@ A word that can wait says so in its help, and that's where other tasks run, and 
 A task belongs to the word that started it, and its failure reaches whoever waits for it.
 Cancelling a task is an exception, so its cleanup runs.
 
+A task that CONSTRUCT has made hasn't started, and START-TASK makes it running, which it stays while it has the turn or is ready for it.
+It's waiting while it waits for something other than its turn, such as MS, a channel, a mutex or JOIN.
+Its word then ends in one of three ways: it returns and the task has ended, it throws an exception it doesn't catch and the task has failed and keeps the exception for JOIN, or KILL or MARKER cancels it.
+START-TASK can start it again from any of the three, TASK-STATE says which state it's in, and its PAD, pictured numeric output and short-lived strings are given back as each run ends.
+
+Cancelling throws -299 once, at the task's next wait, or before its word starts if it hasn't had a turn, so a CATCH that keeps going after -299 keeps the task going.
+A C function declared BLOCKING can't be stopped partway, so the exception lands when it returns.
+
+When a program's file ends, Ian's Forth waits for its tasks to end, so a task that never ends, such as a forgotten server, holds the program open.
+If every task left is stuck for good, Ian's Forth says what each one waits for and fails, and if the file stops with an exception, it cancels the tasks and waits for their cleanup.
+BYE leaves at once from any task, and a failure that nothing joined makes the exit status 1 unless (BYE) gives one.
+
 ## Packages load the same everywhere
 
 The same Ian's Forth, project file, lock file and package contents give the same definitions, whatever the program did before it loaded them.
@@ -425,6 +437,6 @@ Before a word or a facility goes in, it should answer these questions:
 ## Where Ian's Forth doesn't follow these yet
 
 These principles are how Ian's Forth will work by version 1.0, and the work towards it shortens this list:
-- Nothing waits for a task to end, stops one from outside, or passes on its failure.
+- A task doesn't belong to the word that started it yet, so it can outlive that word, and its failure reaches the program only through JOIN.
 - The words that read data from outside have few limits, such as how deeply JSON nests, and none of them is tested with random input yet.
 - Every word is written in C#, and every word set is in the binary whatever its layer.

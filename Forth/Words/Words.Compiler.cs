@@ -551,7 +551,10 @@ public static partial class Words {
 
             Use it to clear everything out before loading a new version of your program.
 
-            See also: [DEFINED], HERE, REQUIRE
+            Tasks made since are forgotten too, and any that are still running are cancelled first, as KILL cancels them.
+            The word waits for them to finish, while other tasks take turns, and if it's stopped while it waits, it forgets nothing.
+
+            See also: [DEFINED], HERE, REQUIRE, KILL
             """
         ] =
             Defining((state, name) => {
@@ -560,6 +563,10 @@ public static partial class Words {
                 state.Define(
                     name,
                     new Word(s => {
+                        if (s.Scheduler.Retire(snapshot.Here) is not Ok and var stopped) {
+                            return stopped;
+                        }
+
                         s.Restore(snapshot);
                         return Result.Ok;
                     }) {
@@ -1708,7 +1715,7 @@ public static partial class Words {
                     return Result.Ok;
                 }
 
-                if (result is not Error error) {
+                if (result is not Error { Leaving: null } error) {
                     return result;
                 }
 

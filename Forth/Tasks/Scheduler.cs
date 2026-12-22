@@ -14,6 +14,7 @@ public class Scheduler(State state) {
     private readonly Dictionary<long, string> names = [];
     private readonly List<Job> ring = [];
     private bool deadlocked;
+    private int lost;
 
     public Job Operator { get; } = new(State.UserArea, "OPERATOR") { Running = true, Pad = State.PadBuffer, Pictured = State.HoldBuffer };
     public bool Idle { get; set; }
@@ -21,6 +22,8 @@ public class Scheduler(State state) {
     public IEnumerable<Job> Jobs => jobs.Values.Prepend(Operator);
     public bool CanRun => ring.Exists(job => Waiting(job) || Runnable(job));
     public Action<Job, Error>? Failed { get; set; }
+    public Bye? Leaving { get; private set; }
+    public int Unjoined => lost + jobs.Values.Count(job => job.Failure is not null && !job.Joined);
 
     public void Name(long address, string name) =>
         names[address] = name;
@@ -42,23 +45,36 @@ public class Scheduler(State state) {
         return true;
     }
 
+    public TaskState StateOf(Job job) =>
+        !job.Running ? job.Outcome
+        : job == state.Job || job.Wait == Wait.None ? TaskState.Running
+        : TaskState.Waiting;
+
+    public Result Retire(long here) {
+        var doomed = jobs.Values.Where(job => job.Address >= here && job != state.Job && job.Running).ToList();
+
+        if (doomed.Count == 0) {
+            return Result.Ok;
+        }
+
+        foreach (var job in doomed) {
+            job.Cancelled = true;
+        }
+
+        return Await(() => !doomed.Exists(job => job.Running), $"waits for {doomed[0].Name} to end");
+    }
+
     public void Forget(long here) {
         foreach (var job in jobs.Values.Where(job => job.Address >= here && job != state.Job).ToList()) {
             jobs.Remove(job.Address);
             ring.Remove(job);
             job.Running = false;
 
-            if (job.Pad is { } pad) {
-                state.Memory.TryFree(pad);
+            if (job.Failure is not null && !job.Joined) {
+                lost++;
             }
 
-            if (job.Pictured is { } pictured) {
-                state.Memory.TryFree(pictured);
-            }
-
-            foreach (var slot in job.Transient ?? []) {
-                state.Memory.TryFree(slot);
-            }
+            Release(job);
         }
 
         foreach (var address in names.Keys.Where(address => address >= here).ToList()) {
@@ -72,10 +88,16 @@ public class Scheduler(State state) {
         }
 
         if (job.Running) {
-            return Errors.Argument($"{job.Name} is already running.");
+            return Errors.Argument($"{job.Name} is still running, so JOIN it before starting it again.");
+        }
+
+        if (job.Failure is not null && !job.Joined) {
+            lost++;
         }
 
         job.Reset();
+        job.Failure = null;
+        job.Reported = job.Joined = job.Cancelled = false;
         job.Text = state.Inherit();
         job.Running = true;
         ring.Add(job);
@@ -85,7 +107,64 @@ public class Scheduler(State state) {
         return Result.Ok;
     }
 
+    public Result Join(long address, bool kill) {
+        if (!TryGet(address, out var job)) {
+            return Errors.Argument("Requires a task made by CONSTRUCT.");
+        }
+
+        if (job == Operator) {
+            return Errors.Argument($"Unable to {(kill ? "KILL" : "JOIN")} the main task, which runs until the program ends.");
+        }
+
+        if (job == state.Job) {
+            return kill ? Errors.Thrown(Errors.Cancelled) : Errors.Argument("A task can't JOIN itself, since it would wait for ever.");
+        }
+
+        if (job.Running) {
+            var me = state.Job;
+
+            if (kill) {
+                job.Cancelled = true;
+            }
+
+            me.Joining = job;
+
+            var result = Await(() => !job.Running, $"waits for {job.Name} to end");
+
+            me.Joining = null;
+
+            if (result is not Ok) {
+                if (!job.Running && job.Failure is { } missed && !job.Reported && !job.Joined) {
+                    Report(job, missed);
+                }
+
+                return result;
+            }
+        }
+
+        if (job.Outcome != TaskState.Failed || job.Failure is not { } failure) {
+            return Result.Ok;
+        }
+
+        job.Joined = true;
+
+        return failure;
+    }
+
+    public Result AwaitAll() =>
+        ring.Count == 0 ? Result.Ok : Await(() => ring.Count == 0, null);
+
+    public Result CancelAll() {
+        foreach (var job in ring) {
+            job.Cancelled = true;
+        }
+
+        return AwaitAll();
+    }
+
     public Result Pause() {
+        Waited();
+
         if (ring.Count == 0) {
             return Result.Ok;
         }
@@ -95,6 +174,8 @@ public class Scheduler(State state) {
     }
 
     public Result Sleep(long milliseconds) {
+        Waited();
+
         var me = state.Job;
 
         var perMillisecond = Stopwatch.Frequency / 1000;
@@ -109,13 +190,17 @@ public class Scheduler(State state) {
     }
 
     public Result Stop() {
+        Waited();
+
         var me = state.Job;
 
         if (!me.Awakened) {
             me.Wait = Wait.Stop;
+            me.Waits = "waits for AWAKEN";
 
             var result = Yield();
             me.Wait = Wait.None;
+            me.Waits = null;
 
             if (result is not Ok) {
                 return result;
@@ -142,8 +227,10 @@ public class Scheduler(State state) {
         if (result is Ok && state.Memory[mutex] is not 0 && state.Memory[mutex] != me.Address) {
             me.Mutex = mutex;
             me.Wait = Wait.Mutex;
+            me.Waits = "waits for a mutex";
             result = Yield();
             me.Wait = Wait.None;
+            me.Waits = null;
         }
 
         if (result is Ok) {
@@ -154,6 +241,8 @@ public class Scheduler(State state) {
     }
 
     public Result AwaitKey(Input input) {
+        Waited();
+
         if (ring.Count == 0 && state.Job.Deadline == long.MaxValue || !input.Interactive) {
             return Result.Ok;
         }
@@ -167,7 +256,9 @@ public class Scheduler(State state) {
         return Result.Ok;
     }
 
-    public Result Await(Task task) {
+    public Result Await(Task task, bool blocking = false) {
+        Waited();
+
         if (task.IsCompleted) {
             return Result.Ok;
         }
@@ -186,7 +277,7 @@ public class Scheduler(State state) {
 
         var me = state.Job;
         me.Pending = task;
-        me.Wait = Wait.Network;
+        me.Wait = blocking ? Wait.Blocking : Wait.Network;
 
         var result = Yield();
         
@@ -196,37 +287,47 @@ public class Scheduler(State state) {
         return result;
     }
 
-    public Result Await(Func<bool> ready) {
+    public Result Await(Func<bool> ready, string? waits) {
         var me = state.Job;
 
         me.Ready = ready;
-        me.Wait = Wait.Load;
+        me.Wait = Wait.Ready;
+        me.Waits = waits;
 
         var result = Yield();
 
         me.Wait = Wait.None;
         me.Ready = null;
+        me.Waits = null;
 
         return result;
     }
 
-    public Result Await(Func<bool> ready, long until) {
+    public Result Await(Func<bool> ready, long until, string waits) {
+        Waited();
+
         var me = state.Job;
 
         me.Ready = ready;
         me.Until = until;
         me.Wait = Wait.Channel;
+        me.Waits = waits;
 
         var result = Yield();
 
         me.Wait = Wait.None;
         me.Ready = null;
+        me.Waits = null;
 
         return result;
     }
 
     public Result Check() {
         var me = state.Job;
+
+        if (Leaving is not null && me == Operator) {
+            return Leave();
+        }
 
         if (state.Pressed) {
             if (me == Operator || Idle) {
@@ -243,6 +344,18 @@ public class Scheduler(State state) {
 
         state.Settle(expired: false);
         return Result.Ok;
+    }
+
+    public Result Landed() {
+        var me = state.Job;
+
+        if (!me.Cancelled) {
+            return Result.Ok;
+        }
+
+        me.Cancelled = false;
+
+        return Errors.Thrown(Errors.Cancelled);
     }
 
     public void Dismiss() =>
@@ -263,9 +376,16 @@ public class Scheduler(State state) {
         return left < Moment ? Moment : left > Longest ? Longest : left;
     }
 
+    private void Waited() =>
+        state.Memory.Leaks?.Waited();
+
     private Result Yield() {
         var me = state.Job;
         Job? next;
+
+        if (Leaving is not null && me == Operator) {
+            return Leave();
+        }
 
         while ((next = Next(ring.IndexOf(me))) is null) {
             if (!ring.Exists(Waiting) && !Waiting(Operator)) {
@@ -285,8 +405,16 @@ public class Scheduler(State state) {
             Switch(me, next);
         }
 
+        if (me == Operator && Leaving is not null) {
+            return Leave();
+        }
+
         if (me == Operator && !Idle && deadlocked) {
             return Deadlock();
+        }
+
+        if (me.Cancelled && me.Wait != Wait.Blocking) {
+            return Landed();
         }
 
         if (Expired(me)) {
@@ -317,19 +445,19 @@ public class Scheduler(State state) {
     }
 
     private bool Runnable(Job job) =>
-        job == Operator && state.Pressed || Expired(job) || job.Wait switch {
+        job == Operator && (state.Pressed || Leaving is not null) || job.Cancelled && job.Wait != Wait.Blocking || Expired(job) || job.Wait switch {
             Wait.None => true,
             Wait.Sleep => Stopwatch.GetTimestamp() >= job.Until,
             Wait.Stop => job.Awakened,
             Wait.Mutex => state.Memory[job.Mutex] == 0,
-            Wait.Network => job.Pending is { IsCompleted: true },
+            Wait.Network or Wait.Blocking => job.Pending is { IsCompleted: true },
             Wait.Channel => job.Ready!() || Stopwatch.GetTimestamp() >= job.Until,
-            Wait.Load => job.Ready!(),
+            Wait.Ready => job.Ready!(),
             _ => false,
         };
 
     private static bool Waiting(Job job) =>
-        Timed(job) || job.Wait == Wait.Network || job.Deadline != long.MaxValue;
+        Timed(job) || job.Wait is Wait.Network or Wait.Blocking || job.Deadline != long.MaxValue;
 
     private static bool Timed(Job job) =>
         job.Wait == Wait.Sleep || job.Wait == Wait.Channel && job.Until != long.MaxValue;
@@ -341,7 +469,7 @@ public class Scheduler(State state) {
         var wait = jobs.Exists(Timed)
             ? Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), jobs.Where(Timed).Min(job => job.Until))
             : Nap;
-        var pending = jobs.Where(job => job.Wait == Wait.Network).Select(job => job.Pending!).ToArray();
+        var pending = jobs.Where(job => job.Wait is Wait.Network or Wait.Blocking).Select(job => job.Pending!).ToArray();
 
         wait = wait < TimeSpan.Zero ? TimeSpan.Zero : wait > Nap ? Nap : wait;
 
@@ -358,9 +486,15 @@ public class Scheduler(State state) {
         return Errors.Thrown(Errors.TimeLimit);
     }
 
+    private Error Leave() =>
+        new(Errors.Leaving, "Leaving.") { Leaving = Leaving };
+
     private Error Deadlock() {
         deadlocked = false;
-        return new Error(Errors.Deadlock, "No other task can run.");
+
+        var stuck = ring.Prepend(Operator).Where(job => job.Waits is not null).Select(job => $"{job.Name} {job.Waits}").ToList();
+
+        return new Error(Errors.Deadlock, stuck.Count == 0 ? "No other task can run." : $"No task can run: {string.Join(", ", stuck)}.");
     }
 
     private void Switch(Job from, Job to) {
@@ -376,7 +510,7 @@ public class Scheduler(State state) {
         Result result;
 
         try {
-            var called = word.Call(state);
+            var called = job.Cancelled ? Landed() : word.Call(state);
 
             if (called is Ok && state.Compiler.Definition is { } open) {
                 called = open.Unclosed();
@@ -388,8 +522,24 @@ public class Scheduler(State state) {
             result = new Error(Errors.Unsupported, $"Internal error: {exception.Message}");
         }
 
-        if (result is Error { Code: not (Errors.Quit or Errors.Abort) } error) {
-            Failed?.Invoke(job, error);
+        job.Cancelled = false;
+        job.Outcome = result switch {
+            Error { Code: Errors.Cancelled } => TaskState.Cancelled,
+            Error { Code: not Errors.Quit } => TaskState.Failed,
+            _ => TaskState.Ended,
+        };
+
+        if (result is Bye bye) {
+            Leaving = bye;
+            state.Wake();
+        }
+
+        if (result is Error { Code: not (Errors.Quit or Errors.Cancelled) } error) {
+            job.Failure = error with { Task = job.Name };
+
+            if (error.Code != Errors.Abort && !ring.Prepend(Operator).Any(other => other.Joining == job)) {
+                Report(job, job.Failure);
+            }
         }
 
         var index = ring.IndexOf(job);
@@ -397,21 +547,57 @@ public class Scheduler(State state) {
         state.Save(job);
         ring.Remove(job);
         job.Running = false;
-        job.Wait = Wait.None;
+        Release(job);
 
         Job? next;
 
-        while ((next = Next(index - 1)) is null) {
-            if (!ring.Append(Operator).Any(Waiting)) {
-                deadlocked = true;
-                next = Operator;
-                break;
-            }
+        if (Leaving is not null) {
+            next = Operator;
+        }
+        else {
+            while ((next = Next(index - 1)) is null) {
+                if (!ring.Append(Operator).Any(Waiting)) {
+                    deadlocked = true;
+                    next = Operator;
+                    break;
+                }
 
-            Doze();
+                Doze();
+            }
         }
 
         Hand(next);
+    }
+
+    private void Report(Job job, Error error) {
+        job.Reported = true;
+        Failed?.Invoke(job, error);
+    }
+
+    private void Release(Job job) {
+        if (job == Operator) {
+            return;
+        }
+
+        if (job.Pad is { } pad) {
+            state.Memory.TryFree(pad);
+        }
+
+        if (job.Pictured is { } pictured) {
+            state.Memory.TryFree(pictured);
+        }
+
+        foreach (var slot in job.Transient ?? []) {
+            if (slot != 0) {
+                state.Memory.TryFree(slot);
+            }
+        }
+
+        job.Pad = job.Pictured = null;
+        job.Transient = null;
+        job.NextTransient = 0;
+        job.Text = null;
+        job.Reset();
     }
 
     private void Hand(Job next) {

@@ -357,6 +357,22 @@ public partial class ScriptTests {
                 3 (BYE)
                 """
             ),
+            (
+                "task-test.fth",
+                """
+                TASK HELPER  HELPER CONSTRUCT
+                : BREAK ( -- )  10 MS  1 0 / DROP ;
+                T{ ' BREAK HELPER START-TASK -> }T
+                """
+            ),
+            (
+                "wait-test.fth",
+                """
+                TASK HELPER  HELPER CONSTRUCT
+                : FINISH ( -- )  10 MS  ." Finished" CR ;
+                T{ ' FINISH HELPER START-TASK -> }T
+                """
+            ),
         ]) {
             await File.WriteAllTextAsync(Path.Combine(workspace, name), text, cancellation);
         }
@@ -369,6 +385,8 @@ public partial class ScriptTests {
             await Test("--test", "pass-test.fth", "fail-test.fth", "stop-test.fth", "missing.fth")
         );
         Assert.Equal(("1 test passed, 1 failed.\n", "bye-test.fth: Exit status 3.\n", 1), await Test("--test", "bye-test.fth"));
+        Assert.Equal(("1 test passed, 1 failed.\n", "HELPER: BREAK: /: Division by zero.\n  at BREAK (task-test.fth:2:28)\ntask-test.fth: A task failed, and nothing joined it.\n", 1), await Test("--test", "task-test.fth"));
+        Assert.Equal(("Finished\n1 test passed.\n", "", 0), await Test("--test", "wait-test.fth"));
         Assert.Equal(("2 tests passed.\n2 of 4 definitions ran. These didn't:\ncalc.fth:2: CUBE\ncalc.fth:5: AVERAGE\n", "", 0), await Test("--test", "--cover", "pass-test.fth"));
         Assert.Equal(($"{failure}3 tests passed, 1 failed.\nAll 4 definitions ran.\n", "", 1), await Test("--test", "--cover", "pass-test.fth", "fail-test.fth"));
         Assert.Equal(("", "Usage: ians-forth --test FILE..., or ians-forth --test --cover FILE...\n", 1), await Test("--test", "--cover"));
@@ -682,6 +700,42 @@ public partial class ScriptTests {
             await File.WriteAllTextAsync(part, ".( Second) CR\n", cancellation);
             
             Assert.Equal(["Second", "Main"], [await Line(forth.StandardOutput), await Line(forth.StandardOutput)]);
+        }
+        finally {
+            forth.Kill();
+        }
+
+        async Task<string?> Line(StreamReader reader) =>
+            (await reader.ReadLineAsync(cancellation))?.TrimEnd();
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task WatchCancelsTasksLeftRunning() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(WatchCancelsTasksLeftRunning));
+        var main = Path.Combine(workspace, "main.fth");
+        var program = """
+            TASK SERVER  SERVER CONSTRUCT
+            : CLOSED ( x -- )  DROP ." Closed" CR ;
+            : SERVE-FOREVER ( -- )  0 ['] CLOSED EXECUTE-LATER  BEGIN 50 MS AGAIN ;
+            ' SERVE-FOREVER SERVER START-TASK
+
+            """;
+
+        await File.WriteAllTextAsync(main, $"{program}.( First) CR\n", cancellation);
+
+        using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["--watch", "main.fth"]) {
+            WorkingDirectory = workspace,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        })!;
+
+        try {
+            Assert.Equal("First", await Line(forth.StandardOutput));
+
+            await File.WriteAllTextAsync(main, $"{program}.( Second) CR\n", cancellation);
+
+            Assert.Equal(["Closed", "Second"], [await Line(forth.StandardOutput), await Line(forth.StandardOutput)]);
         }
         finally {
             forth.Kill();

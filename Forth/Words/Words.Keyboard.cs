@@ -15,10 +15,9 @@ public static partial class Words {
             If the input comes from a file or another program, KEY reads the next character from there.
             It throws exception -39 if there isn't one.
 
-            Other tasks take turns while KEY waits.
-
             See also: KEY?, EKEY, ACCEPT, PAUSE
-            """
+            """,
+            Waiting.Always
         ] =
             new(state => state.Scheduler.AwaitKey(state.Input) is Error error ? error
                 : state.Input.ReadKey() is int key ? Literal(key)(state)
@@ -34,10 +33,9 @@ public static partial class Words {
 
                 : WAIT ( -- )  BEGIN KEY? 0= WHILE ." ." 500 MS REPEAT KEY DROP ;
 
-            It gives other tasks a turn before it looks.
-
             See also: KEY, EKEY?, MS, PAUSE
-            """
+            """,
+            Waiting.First
         ] =
             new(state => {
                 if (state.Scheduler.Pause() is Error error) {
@@ -84,10 +82,9 @@ public static partial class Words {
 
                 : CHECK-KEY ( -- )  EKEY? IF EKEY DROP ." You pressed a key" THEN ;
 
-            It gives other tasks a turn before it looks.
-
             See also: EKEY, KEY?, PAUSE
-            """
+            """,
+            Waiting.First
         ] =
             new(state => {
                 if (state.Scheduler.Pause() is Error error) {
@@ -113,10 +110,9 @@ public static partial class Words {
             If the input comes from a file or another program, EKEY reads the next character from there.
             It throws exception -39 if there isn't one.
 
-            Other tasks take turns while EKEY waits.
-
             See also: EKEY>CHAR, EKEY>FKEY, EKEY?, KEY
-            """
+            """,
+            Waiting.Always
         ] =
             new(state => state.Scheduler.AwaitKey(state.Input) is Error error ? error
                 : state.Input.ReadEvent() is long key ? Literal(key)(state)

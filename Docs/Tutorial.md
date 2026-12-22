@@ -508,7 +508,7 @@ Then `START-TASK` gives it a word to run. At the prompt, tasks take their turns 
 
 A task that never waits never lets the others have a turn, so put `PAUSE` in any long loop. If a task gets stuck anyway, press Ctrl+C at the prompt to stop it.
 
-`STOP` makes a task wait until another task wakes it with `AWAKEN`. The task that runs the prompt is called `OPERATOR`, so another task can use `OPERATOR AWAKEN` to tell it that a job is done. The [reference](https://ian.wold.guru/Forth/reference.html) has the rest of the task words, such as `GET` and `RELEASE` for keeping tasks out of each other's way.
+`STOP` makes a task wait until another task wakes it with `AWAKEN`. The task that runs the prompt is called `OPERATOR`, so another task can use `OPERATOR AWAKEN` to tell it that a job is done. `JOIN` waits for a task's word to finish, and throws the exception that stopped it, if one did, and `KILL` cancels a task. When a program's file ends, Ian's Forth waits for its tasks before it leaves. The [reference](https://ian.wold.guru/Forth/reference.html) has the rest of the task words, such as `GET` and `RELEASE` for keeping tasks out of each other's way.
 
 Tasks pass work to each other through channels. `CHANNEL` makes one that holds as many items as you say. `SEND` puts a number in, and `RECEIVE` takes the next one out with a true flag. `RECEIVE` waits while the channel is empty and `SEND` waits while it's full, and the other tasks take turns in the meantime. `SEND$` and `RECEIVE$` pass a copy of a string, which `RECEIVE$` leaves in memory that you give back with `FREE`.
 

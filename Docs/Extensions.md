@@ -20,11 +20,13 @@ Tasks run words side by side, following the multitasking proposal for the next s
 
 The [tutorial](Tutorial.md) shows how to start a task. `GET` and `RELEASE` keep tasks from getting in each other's way, and `+USER` gives each task its own copy of a variable. Each task also has its own stacks, `BASE`, `PAD` and pictured numeric output, and its own redirected output, file system, HTTP headers and log fields. Each has its own text interpreter too, with its own `STATE`, input source and search order, so a task can `EVALUATE` text or define words while another task, or you at the prompt, is partway through a definition. The dictionary is shared, so a word one task defines is there for all of them as soon as its `;` runs. A task that `REQUIRE`s a package another task is still loading waits for it, so the package loads once.
 
+`JOIN` waits for a task's word to finish, and throws the exception that stopped it, if one did. `KILL` cancels a task by throwing -299 at its next wait, so its `CATCH`es and cleanup run, and `TASK-STATE` says whether a task is running, waiting, or has ended, failed or been cancelled. When a program's file ends, Ian's Forth waits for its tasks to finish before it leaves.
+
 Channels pass numbers and strings from one task to another, as Go's do. `CHANNEL` makes one, `SEND` and `RECEIVE` pass numbers through it, and `SEND$` and `RECEIVE$` pass copies of strings, each waiting while the channel is full or empty. `CLOSE-CHANNEL` tells the tasks that receive that nothing more is coming, and `WAIT-CHANNELS` waits, with a time limit, for whichever of several channels has something first.
 
 ## Memory and resources
 
-`SCOPE-EXECUTE` runs a word, and when the word ends, whether it returns or throws, gives back what `FREE-LATER`, `CLOSE-LATER` and `EXECUTE-LATER` registered inside it, as Go's `defer` does. `OPEN-FILE-EXECUTE`, `ALLOCATE-EXECUTE`, `TABLE-EXECUTE` and the other words like them open something for a word and give it back when the word ends. Every word that leaves something says in its help how long it lasts: until you give it back, as long as what it came from, or, for a short-lived string, until its task has made eight more. [Memory and Resources](Memory.md) goes through them.
+`SCOPE-EXECUTE` runs a word, and when the word ends, whether it returns or throws, gives back what `FREE-LATER`, `CLOSE-LATER` and `EXECUTE-LATER` registered inside it, as Go's `defer` does. `OPEN-FILE-EXECUTE`, `ALLOCATE-EXECUTE`, `TABLE-EXECUTE` and the other words like them open something for a word and give it back when the word ends. Every word that leaves something says in its help how long it lasts: until you give it back, as long as what it came from, or, for a short-lived string, until its task has made eight more or has ended. [Memory and Resources](Memory.md) goes through them.
 
 ## Scripting
 

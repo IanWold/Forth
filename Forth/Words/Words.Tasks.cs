@@ -71,6 +71,7 @@ public static partial class Words {
 
             Each task has its own stacks, its own BASE, PAD and pictured numeric output, and its own copy of each user variable made with +USER.
             CONSTRUCT sets BASE to 10 and the user variables to 0.
+            Each time the task's word finishes, its stacks, PAD, pictured numeric output and short-lived strings are given back, and its BASE and user variables stay as they are.
 
             It throws exception -24 if the task is already constructed.
 
@@ -96,10 +97,34 @@ public static partial class Words {
 
             OPERATOR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: AWAKEN, STOP, HIS, TASK
+            See also: AWAKEN, STOP, HIS, TASK, UP@
             """
         ] =
             Constant(State.UserArea),
+
+        ["UP@", """
+            ( -- a-addr )
+
+            Leaves the address of the running task, which is what the task's name leaves, or OPERATOR in the main task.
+
+                UP@ OPERATOR = .  \ -1
+                TASK HELPER  HELPER CONSTRUCT
+                : WHO ( -- )  UP@ HELPER = . ;
+                ' WHO HELPER START-TASK
+                HELPER JOIN  \ -1
+
+            A word that several tasks run can use it to tell them apart, or to reach the running task's own user variables with HIS.
+
+            UP@ isn't part of the Forth 2012 standard, so other Forths may not have it.
+            Gforth has it, and its name is short for user pointer fetch, since a task's address is where its user variables start.
+
+            See also: OPERATOR, HIS, TASK-STATE, KILL
+            """
+        ] =
+            new(state => {
+                state.Stack.Push(state.Job.Address);
+                return Result.Ok;
+            }),
 
         ["START-TASK", """
             ( xt a-addr -- )
@@ -114,15 +139,22 @@ public static partial class Words {
                 PAUSE PAUSE PAUSE  \ 2 3
 
             The task starts with empty stacks.
-            Once the word has finished, START-TASK can start the task again.
-            If there's an error in the word, the task stops and Ian's Forth prints the error.
+            JOIN waits for the word to finish, and once it has, START-TASK can start the task again.
 
-            It throws exception -24 if the task isn't constructed, or if it's still running.
+            If there's an exception in the word that it doesn't catch, the task stops and keeps the exception, which JOIN throws.
+            Ian's Forth prints it straight away too, unless JOIN or KILL is already waiting for the task.
+            A program run from a file whose tasks failed without anything joining them leaves with exit status 1, unless it leaves with (BYE).
+
+            When the program's file ends, Ian's Forth waits for every task to finish before it leaves, so a task that never finishes, such as a server, keeps the program running.
+            If the file stops with an exception instead, the tasks are cancelled as KILL cancels them, and Ian's Forth waits for their CATCHes and scopes before it leaves.
+            BYE leaves straight away, in any task.
+
+            It throws exception -24 if the task isn't constructed, or if it's still running, so JOIN it before starting it again.
 
             START-TASK isn't part of the Forth 2012 standard, so other Forths may not have it.
             It follows a proposal for the next version of the standard.
 
-            See also: TASK, CONSTRUCT, PAUSE, STOP
+            See also: TASK, CONSTRUCT, JOIN, KILL, TASK-STATE, PAUSE
             """
         ] =
             new(state => {
@@ -134,6 +166,201 @@ public static partial class Words {
 
                 return state.TryGetWord(state.Stack.Pop(), out var word) ? state.Scheduler.Start(address, word) : Errors.Token();
             }),
+
+        ["JOIN", """
+            ( a-addr -- )
+
+            Waits until a task's word has finished, and throws the task's exception if the word threw one that it didn't catch.
+
+                TASK WORKER  WORKER CONSTRUCT
+                : WORK ( -- )  ." working " PAUSE ." done" ;
+                ' WORK WORKER START-TASK
+                WORKER JOIN  \ working done
+
+            The task keeps its exception until it's started again, so CATCH can deal with it:
+
+                : BROKEN ( -- )  1 0 / DROP ;
+                ' BROKEN WORKER START-TASK
+                WORKER ' JOIN CATCH .  \ -10
+
+            JOIN returns straight away for a task that has finished, that KILL cancelled, or that was never started.
+            For a task that was started again, it waits for the word that's running, and throws only that word's exception.
+
+            It throws -24 if a-addr isn't a task made by CONSTRUCT, or if it's the running task or OPERATOR, which would never finish.
+
+            JOIN isn't part of the Forth 2012 standard, so other Forths may not have it.
+            Gforth has it.
+
+            See also: KILL, START-TASK, TASK-STATE, CATCH
+            """,
+            Waiting.Always
+        ] =
+            Take((state, address) => state.Scheduler.Join(address, kill: false)),
+
+        ["KILL", """
+            ( a-addr -- )
+
+            Cancels a task, and waits for it to finish.
+            The task throws exception -299 at its next wait, such as PAUSE, MS or RECEIVE, so its CATCHes and its scope run:
+
+                TASK TIDY  TIDY CONSTRUCT
+                : DROPPED ( x -- )  DROP ." tidied up" ;
+                : FOREVER ( -- )  0 ['] DROPPED EXECUTE-LATER  BEGIN PAUSE AGAIN ;
+                ' FOREVER TIDY START-TASK
+                PAUSE TIDY KILL  \ tidied up
+
+            Then KILL waits for the task as JOIN does, and throws the task's exception if it finished with one other than -299.
+            A task that catches -299 carries on, and KILL goes on waiting for it, so a CATCH that catches everything should throw -299 again.
+
+            The exception lands once, at the first wait after KILL, or before the word starts if the task hasn't had a turn yet.
+            While a C function declared BLOCKING runs, it can't be stopped, so the exception lands when the function returns.
+            KILL in the running task throws -299 straight away.
+
+            It throws -24 if a-addr isn't a task made by CONSTRUCT, or if it's OPERATOR.
+
+            KILL isn't part of the Forth 2012 standard, so other Forths may not have it.
+            Gforth has it.
+
+            See also: JOIN, START-TASK, TASK-STATE, SCOPE-EXECUTE, CATCH
+            """,
+            Waiting.Always
+        ] =
+            Take((state, address) => state.Scheduler.Join(address, kill: true)),
+
+        ["TASK-STATE", """
+            ( a-addr -- n )
+
+            Leaves a number for what a task is doing: TASK-MADE, TASK-RUNNING, TASK-WAITING, TASK-ENDED, TASK-FAILED or TASK-CANCELLED.
+
+                TASK HELPER  HELPER CONSTRUCT
+                HELPER TASK-STATE TASK-MADE = .  \ -1
+                ' STOP HELPER START-TASK  PAUSE
+                HELPER TASK-STATE TASK-WAITING = .  \ -1
+                HELPER AWAKEN  HELPER JOIN
+                HELPER TASK-STATE TASK-ENDED = .  \ -1
+
+            CONSTRUCT makes a task TASK-MADE, and START-TASK makes it TASK-RUNNING.
+            It's TASK-WAITING while it waits for something other than its turn, such as MS, RECEIVE, STOP, GET, JOIN or a program, and TASK-RUNNING again when the wait is over.
+            When its word finishes, it's TASK-ENDED, or TASK-FAILED if the word threw an exception it didn't catch, or TASK-CANCELLED if KILL or MARKER cancelled it, and START-TASK can start it again from any of these.
+            The running task is always TASK-RUNNING, and so is a task that used PAUSE, since it only waits for its turn.
+
+            TASK-STATE doesn't deal with a failed task's exception, so use JOIN to throw it.
+            It throws exception -24 if a-addr isn't a task made by CONSTRUCT.
+
+            TASK-STATE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: JOIN, KILL, START-TASK, TASK-MADE, TASK-RUNNING, TASK-WAITING, TASK-ENDED, TASK-FAILED, TASK-CANCELLED
+            """
+        ] =
+            Take((state, address) => {
+                if (!state.Scheduler.TryGet(address, out var job)) {
+                    return Errors.Argument("Requires a task made by CONSTRUCT.");
+                }
+
+                state.Stack.Push((long)state.Scheduler.StateOf(job));
+
+                return Result.Ok;
+            }),
+
+        ["TASK-MADE", """
+            ( -- n )
+
+            Leaves the number that TASK-STATE gives for a task that CONSTRUCT has made and START-TASK hasn't started, which is 1.
+
+                TASK SPARE  SPARE CONSTRUCT
+                SPARE TASK-STATE TASK-MADE = .  \ -1
+
+            TASK-MADE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TASK-STATE, CONSTRUCT
+            """
+        ] =
+            Constant((long)TaskState.Made),
+
+        ["TASK-RUNNING", """
+            ( -- n )
+
+            Leaves the number that TASK-STATE gives for a task that's running, or that's ready to run when it gets its turn, which is 2.
+
+                UP@ TASK-STATE TASK-RUNNING = .  \ -1
+
+            TASK-RUNNING isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TASK-STATE, START-TASK, PAUSE
+            """
+        ] =
+            Constant((long)TaskState.Running),
+
+        ["TASK-WAITING", """
+            ( -- n )
+
+            Leaves the number that TASK-STATE gives for a task that's waiting for something other than its turn, such as MS, RECEIVE or STOP, which is 3.
+
+                TASK SLEEPER  SLEEPER CONSTRUCT
+                ' STOP SLEEPER START-TASK  PAUSE
+                SLEEPER TASK-STATE TASK-WAITING = .  \ -1
+                SLEEPER KILL
+
+            TASK-WAITING isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TASK-STATE, STOP, MS, RECEIVE
+            """
+        ] =
+            Constant((long)TaskState.Waiting),
+
+        ["TASK-ENDED", """
+            ( -- n )
+
+            Leaves the number that TASK-STATE gives for a task whose word has finished without an exception, which is 4.
+
+                TASK QUICK  QUICK CONSTRUCT
+                : NOTHING ( -- ) ;
+                ' NOTHING QUICK START-TASK  QUICK JOIN
+                QUICK TASK-STATE TASK-ENDED = .  \ -1
+
+            TASK-ENDED isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TASK-STATE, JOIN
+            """
+        ] =
+            Constant((long)TaskState.Ended),
+
+        ["TASK-FAILED", """
+            ( -- n )
+
+            Leaves the number that TASK-STATE gives for a task whose word threw an exception that it didn't catch, which is 5.
+
+                TASK BROKEN  BROKEN CONSTRUCT
+                : DIVIDE ( -- )  1 0 / DROP ;
+                ' DIVIDE BROKEN START-TASK  BROKEN ' JOIN CATCH .  \ -10
+                BROKEN TASK-STATE TASK-FAILED = .  \ -1
+
+            JOIN throws the exception, so use it rather than TASK-STATE to deal with a failure.
+
+            TASK-FAILED isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TASK-STATE, JOIN
+            """
+        ] =
+            Constant((long)TaskState.Failed),
+
+        ["TASK-CANCELLED", """
+            ( -- n )
+
+            Leaves the number that TASK-STATE gives for a task that KILL or MARKER cancelled, which is 6.
+
+                TASK SLEEPER  SLEEPER CONSTRUCT
+                ' STOP SLEEPER START-TASK  PAUSE  SLEEPER KILL
+                SLEEPER TASK-STATE TASK-CANCELLED = .  \ -1
+
+            A task that caught the exception -299 and finished normally is TASK-ENDED instead.
+
+            TASK-CANCELLED isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TASK-STATE, KILL
+            """
+        ] =
+            Constant((long)TaskState.Cancelled),
 
         ["PAUSE", """
             ( -- )
@@ -147,13 +374,14 @@ public static partial class Words {
                 TOCKS PAUSE  \ tick tock tick tock tick tock
 
             Tasks only take turns when the running task lets them, so a task that runs for a long time should use PAUSE now and then.
-            MS, KEY, EKEY, KEY?, EKEY?, STOP and GET give the other tasks a turn too.
+            Every word that waits, such as MS, KEY, STOP, GET and RECEIVE, gives the other tasks a turn too, and its help says so.
 
             PAUSE isn't part of the Forth 2012 standard, so other Forths may not have it.
             It follows a proposal for the next version of the standard.
 
             See also: TASK, START-TASK, STOP, MS
-            """
+            """,
+            Waiting.Always
         ] =
             new(state => state.Scheduler.Pause()),
 
@@ -161,7 +389,6 @@ public static partial class Words {
             ( -- )
 
             Stops the running task until another task wakes it with AWAKEN.
-            The other tasks take turns in the meantime.
 
                 TASK SLEEPER  SLEEPER CONSTRUCT
                 : NAP ( -- )  ." Going to sleep" STOP ." Awake again" ;
@@ -177,7 +404,8 @@ public static partial class Words {
             It follows a proposal for the next version of the standard.
 
             See also: AWAKEN, PAUSE, START-TASK, OPERATOR
-            """
+            """,
+            Waiting.Always
         ] =
             new(state => state.Scheduler.Stop()),
 
@@ -437,7 +665,7 @@ public static partial class Words {
             ( a-addr -- )
 
             Takes the mutex at a-addr, so that no other task can take it until this one gives it back with RELEASE.
-            If another task holds it, GET waits, and the other tasks take turns in the meantime.
+            If another task holds it, GET waits until that task gives it back.
 
             A mutex stops other tasks from getting in the way while one task uses something they share.
             Here, it keeps the two words that each task prints together:
@@ -456,7 +684,8 @@ public static partial class Words {
             It follows a proposal for the next version of the standard.
 
             See also: RELEASE, MUTEX-INIT, /MUTEX
-            """
+            """,
+            Waiting.Always
         ] =
             Address((state, address) => state.Scheduler.Get(address)),
 
@@ -490,6 +719,7 @@ public static partial class Words {
                 SHOW  \ 1 2 3
 
             SEND waits while the channel is full and RECEIVE waits while it's empty, and the other tasks take turns in the meantime.
+            CLOSE-CHANNEL wakes every task that waits on the channel: receivers get what's left and then false, and senders throw exception -293.
             With a u of 0 the channel holds nothing, so SEND waits until a task receives what it sent, and the sender knows that another task has it.
 
             A channel carries numbers, which SEND and RECEIVE pass, or strings, which SEND$ and RECEIVE$ pass, and the first one sent decides which.
@@ -530,9 +760,9 @@ public static partial class Words {
                 5 JOBS SEND  7 JOBS SEND
                 JOBS RECEIVE . .  \ -1 5
 
-            If the channel is full, SEND waits until a task receives, and the other tasks take turns in the meantime.
+            If the channel is full, SEND waits until a task receives.
             If no other task could ever receive, it throws exception -261.
-            Ctrl+C and TIMEOUT-EXECUTE stop it while it waits, and then x isn't sent.
+            If it's stopped while it waits, x isn't sent.
 
             It throws -293 if the channel is closed, or closes while SEND waits, and then x isn't sent either.
             It throws -12 if the channel carries strings, or -269 if it isn't given a channel.
@@ -540,7 +770,8 @@ public static partial class Words {
             SEND isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: RECEIVE, CHANNEL, SEND$, CLOSE-CHANNEL
-            """
+            """,
+            Waiting.Always
         ] =
             Channeled(2, (state, channel) => Send(state, channel, new Message(state.Stack.Pop(), null))),
 
@@ -553,7 +784,7 @@ public static partial class Words {
                 42 ANSWERS SEND
                 ANSWERS RECEIVE . .  \ -1 42
 
-            If the channel is empty, RECEIVE waits until a task sends a number, and the other tasks take turns in the meantime.
+            If the channel is empty, RECEIVE waits until a task sends a number.
             Once the channel is closed and empty, it leaves 0 and false straight away, so a loop knows when to stop:
 
                 4 CHANNEL VALUE SCORES
@@ -562,13 +793,14 @@ public static partial class Words {
                 SCORES TOTAL .  \ 7
 
             If no other task could ever send, it throws exception -261.
-            Ctrl+C and TIMEOUT-EXECUTE stop it while it waits.
+            If it's stopped while it waits, nothing is taken from the channel.
             It throws -12 if the channel carries strings, or -269 if it isn't given a channel.
 
             RECEIVE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SEND, CHANNEL, RECEIVE$, CLOSE-CHANNEL, WAIT-CHANNELS
-            """
+            """,
+            Waiting.Always
         ] =
             Channeled(1, (state, channel) => Receive(state, channel, strings: false)),
 
@@ -584,13 +816,14 @@ public static partial class Words {
             Since the channel has its own copy, the string can change once SEND$ is done.
             So a task can send each line that EACH-LINE reads, even though EACH-LINE reads every line into the same buffer.
 
-            Like SEND, it waits while the channel is full, and throws exception -293 if the channel is closed.
+            Like SEND, it waits while the channel is full, and throws exception -293 if the channel is closed, and the string isn't sent if it's stopped while it waits.
             It throws -12 if the channel carries numbers, or -269 if it isn't given a channel.
 
             SEND$ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: RECEIVE$, SEND, CHANNEL, EACH-LINE
-            """
+            """,
+            Waiting.Always
         ] =
             Channeled(3, (state, channel) =>
                 TryPopRegion(state, out var address, out var length)
@@ -607,17 +840,18 @@ public static partial class Words {
                 S" Hello" LINES SEND$
                 LINES RECEIVE$ .  2DUP TYPE  DROP FREE THROW  \ -1 Hello
 
-            If the channel is empty, RECEIVE$ waits until a task sends a string, and the other tasks take turns in the meantime.
+            If the channel is empty, RECEIVE$ waits until a task sends a string.
             Once the channel is closed and empty, it leaves 0 0 and false straight away, and there's nothing to FREE.
 
-            Like RECEIVE, it throws exception -261 if no other task could ever send, and Ctrl+C and TIMEOUT-EXECUTE stop it while it waits.
+            Like RECEIVE, it throws exception -261 if no other task could ever send, and nothing is taken from the channel if it's stopped while it waits.
             It throws -12 if the channel carries numbers, or -269 if it isn't given a channel.
 
             RECEIVE$ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SEND$, RECEIVE, CHANNEL, FREE
             """,
-            Lifetime.Caller("The string", "FREE")
+            Lifetime.Caller("The string", "FREE"),
+            Waiting.Always
         ] =
             Channeled(1, (state, channel) => Receive(state, channel, strings: true)),
 
@@ -632,7 +866,8 @@ public static partial class Words {
                 TODO RECEIVE . .  \ -1 1
                 TODO RECEIVE . .  \ 0 0
 
-            A task that's waiting in SEND or SEND$ throws exception -293 when the channel closes, and what it was sending isn't sent.
+            Closing it wakes every task that waits on it.
+            A task that's waiting in SEND or SEND$ throws exception -293, and what it was sending isn't sent, and one waiting in RECEIVE, RECEIVE$ or WAIT-CHANNELS takes what's left and then the end.
             Closing a channel twice throws -293 too, and it throws -269 if it isn't given a channel.
             CLOSE-CHANNEL doesn't give back the channel, so use FREE once no task uses it.
 
@@ -672,17 +907,17 @@ public static partial class Words {
             They don't wait, since no other task gets a turn in between.
             A channel counts as having something to receive while a task waits in SEND or SEND$ to send down it.
             If more than one channel has something, it leaves the first of them in the order they're given, so put the one that matters most first.
+            A channel that always has something can starve the ones after it, since WAIT-CHANNELS never gets past it.
 
             With a u of 0 it only checks, and with -1 it waits for as long as it takes.
-            The other tasks take turns while it waits.
             If it would wait for ever and no other task could send, it throws exception -261.
-            Ctrl+C and TIMEOUT-EXECUTE stop it while it waits.
             It throws -24 if n is negative, or -269 if one of the channels isn't one.
 
             WAIT-CHANNELS isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: RECEIVE, RECEIVE$, CHANNEL, TIMEOUT-EXECUTE
-            """
+            """,
+            Waiting.Always
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -723,7 +958,7 @@ public static partial class Words {
                         return Result.Ok;
                     }
 
-                    if (state.Scheduler.Await(() => Array.Exists(channels, channel => channel.Ready), until) is Error error) {
+                    if (state.Scheduler.Await(() => Array.Exists(channels, channel => channel.Ready), until, "waits for a channel") is Error error) {
                         return error;
                     }
                 }
@@ -764,7 +999,7 @@ public static partial class Words {
         }
 
         while (!message.Accepted && !channel.Closed) {
-            if (state.Scheduler.Await(() => message.Accepted || channel.Closed, long.MaxValue) is Error error && !message.Accepted) {
+            if (state.Scheduler.Await(() => message.Accepted || channel.Closed, long.MaxValue, "waits to send") is Error error && !message.Accepted) {
                 channel.Withdraw(message);
 
                 return error;
@@ -816,7 +1051,7 @@ public static partial class Words {
                 return Result.Ok;
             }
 
-            if (state.Scheduler.Await(() => channel.Ready, long.MaxValue) is Error error) {
+            if (state.Scheduler.Await(() => channel.Ready, long.MaxValue, "waits to receive") is Error error) {
                 return error;
             }
         }

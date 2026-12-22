@@ -8,3 +8,4 @@ TASK SENSOR  SENSOR CONSTRUCT
 \ Error:   at READING (trace-task.fth:2:27)
 \ Error:   at SAMPLE (trace-task.fth:3:18)
 \ Error:   in task SENSOR
+\ Exit code: 1

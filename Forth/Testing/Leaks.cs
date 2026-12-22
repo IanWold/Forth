@@ -6,6 +6,7 @@ public class Leaks(State state) {
     private readonly Dictionary<long, (Source Source, int Start, string Word)> made = [];
     private readonly Dictionary<long, (Source Source, int Start, string Word)> opened = [];
     private readonly HashSet<(string Word, LifetimeKind Kind)> makers = [];
+    private readonly HashSet<string> waiters = [with(StringComparer.OrdinalIgnoreCase)];
     private long order;
 
     public void Made(long address) {
@@ -31,6 +32,15 @@ public class Leaks(State state) {
             makers.Add((Word(), LifetimeKind.ShortLived));
         }
     }
+
+    public void Waited() {
+        if (state.Depth == 0) {
+            waiters.Add(Word());
+        }
+    }
+
+    public IEnumerable<string> Waiters() =>
+        waiters;
 
     public IEnumerable<(string Word, LifetimeKind Kind)> Makers() =>
         makers.Concat(made.Values.Concat(opened.Values).Select(maker => (maker.Word, LifetimeKind.Caller)));

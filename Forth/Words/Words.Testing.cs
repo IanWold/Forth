@@ -358,7 +358,7 @@ public static partial class Words {
                         result = property.Call(state);
                     }
 
-                    if (result is not (Ok or Error { Code: not Errors.UserInterrupt })) {
+                    if (result is not (Ok or Error { Code: not Errors.UserInterrupt, Leaving: null })) {
                         return result;
                     }
 

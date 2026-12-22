@@ -245,12 +245,12 @@ public static partial class Words {
                 S" exit 3" SYSTEM $? .  \ 3
 
             Use SH-GET instead to keep what the command prints as a string, and RUN to run a program without a shell, so that nothing needs quoting.
-            Other tasks take turns while the command runs.
 
             SYSTEM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SH-GET, RUN, OPEN-PIPE, $?, GETENV, BYE
-            """
+            """,
+            Waiting.Always
         ] =
             Text((state, command) => {
                 var start = Shell(command);
@@ -293,7 +293,6 @@ public static partial class Words {
             Afterwards, $? leaves the command's exit status.
             The string usually ends with a line break, because most commands print one at the end.
             What the command prints to standard error still goes to the screen.
-            Other tasks take turns while the command runs.
 
             Give it back with FREE once you've used it:
 
@@ -305,7 +304,8 @@ public static partial class Words {
 
             See also: SYSTEM, RUN, $?, OPEN-PIPE, FREE
             """,
-            Lifetime.Caller("The string", "FREE")
+            Lifetime.Caller("The string", "FREE"),
+            Waiting.Always
         ] =
             Text((state, command) => Collect(state, Shell(command), command, input: null, errors: false)),
 
@@ -464,7 +464,8 @@ public static partial class Words {
             CLOSE-PIPE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OPEN-PIPE, OPEN-PROGRAM, CLOSE-FILE, $?
-            """
+            """,
+            Waiting.Always
         ] =
             Take((state, id) => {
                 try {
@@ -498,7 +499,6 @@ public static partial class Words {
             It throws exception -291 if it can't find the program or start it.
             Afterwards, $? leaves the program's exit status, which is usually 0 if it worked.
             What the program prints to standard error still goes to the screen, and RUN-ERRORS keeps it as a string instead.
-            Other tasks take turns while the program runs.
 
             Give it back with FREE once you've used it:
 
@@ -508,7 +508,8 @@ public static partial class Words {
 
             See also: RUN-WITH, RUN-ERRORS, OPEN-PROGRAM, SH-GET, $?
             """,
-            Lifetime.Caller("The string", "FREE")
+            Lifetime.Caller("The string", "FREE"),
+            Waiting.Always
         ] =
             new(state => PopProgram(state, 0, out var start, out var name) is Error error ? error : Collect(state, start, name, input: null, errors: false)),
 
@@ -526,12 +527,12 @@ public static partial class Words {
             Afterwards, $? leaves the program's exit status.
             It throws exception -291 if it can't find the program or start it.
 
-
             RUN-WITH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: RUN, OPEN-PROGRAM, FREE, $?
             """,
-            Lifetime.Caller("The string", "FREE")
+            Lifetime.Caller("The string", "FREE"),
+            Waiting.Always
         ] =
             new(state => {
                 if (PopProgram(state, 2, out var start, out var name) is Error error) {
@@ -562,12 +563,12 @@ public static partial class Words {
             Afterwards, $? leaves the program's exit status.
             It throws exception -291 if it can't find the program or start it.
 
-
             RUN-ERRORS isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: RUN, RUN-WITH, $?
             """,
-            Lifetime.Caller("Each string", "FREE")
+            Lifetime.Caller("Each string", "FREE"),
+            Waiting.Always
         ] =
             new(state => PopProgram(state, 0, out var start, out var name) is Error error ? error : Collect(state, start, name, input: null, errors: true)),
 
