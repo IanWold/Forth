@@ -74,6 +74,7 @@ BLOCKING
 C-FUNCTION CT-FAIL-AFTER fail_after int int -- int
 BLOCKING
 C-FUNCTION CT-FOPEN fopen s s -- a
+C-FUNCTION CT-STRERROR strerror int -- s
 C-FUNCTION CT-CALL-INT call_int func int64 -- int64
 C-FUNCTION CT-CALL-TWICE call_twice func int64 -- int64
 C-FUNCTION CT-CALL-DOUBLE call_double func r -- r
@@ -302,6 +303,9 @@ T{ CT-ZLIB-VERSION S" ctest" COMPARE -> 0 }T
 TESTING ERRNO
 
 T{ S" ct-missing.txt" S" r" CT-FOPEN ERRNO -> 0 2 }T
+
+: CT-OPEN-SURVEY ( -- )  S" ct-missing.txt" S" r" CT-FOPEN 0= IF -37 ERRNO CT-STRERROR THROW$ THEN ;
+T{ ' CT-OPEN-SURVEY CATCH -37 ERROR$ S" No such file or directory" COMPARE -> -37 0 }T
 
 TESTING C-CALLBACK
 

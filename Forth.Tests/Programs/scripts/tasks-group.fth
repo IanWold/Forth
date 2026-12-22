@@ -7,9 +7,9 @@ S" The mirror is down." EXCEPTION CONSTANT MIRROR-DOWN
 ' DOWNLOADS TASK-GROUP-EXECUTE
 .( Not reached) CR
 \ Output: Cancelled the slow download
-\ Error: tasks-group.fth:7:13: warning: MIRROR failed after an earlier error in its group: MIRROR: THROW: The mirror is down. [task]
+\ Error: tasks-group.fth:7:13: warning: MIRROR failed after an earlier error in its group: MIRROR: The mirror is down. [task]
 \ Error: tasks-group.fth:7:13: error: /: Division by zero. [-10]
 \ Error:   at BROKEN (tasks-group.fth:4:29)
-\ Error:   at TASK-GROUP-EXECUTE (built in)
 \ Error:   in task BROKEN
+\ Error:   at TASK-GROUP-EXECUTE (built in)
 \ Exit code: 1

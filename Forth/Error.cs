@@ -13,6 +13,7 @@ public record Error(long Code, string Text) {
     public string? Task { get; init; }
     public (int Line, int Column)? Opened { get; init; }
     public Bye? Leaving { get; init; }
+    public (string Text, int Depth)[]? Labels { get; init; }
 
     public Error Within(ReadOnlySpan<char> context) =>
         Located ? this : Add(context.ToString(), null, null, 0);
@@ -47,7 +48,13 @@ public record Error(long Code, string Text) {
         this with { Place = place, Located = true, Included = included ? [] : null, Opened = null };
 
     public Error Flatten(string prefix) =>
-        this with { Text = $"{prefix}{Chain}", Trace = null, Dropped = false };
+        this with { Text = $"{prefix}{Chain}", Trace = null, Dropped = false, Labels = null };
+
+    public Error Joined() =>
+        Located || Task is not { } task ? this : this with { Trace = new Frame("", null, null, 0, Trace) { Task = task }, Task = null };
+
+    public Error Reworded(string label) =>
+        this with { Labels = [(label.EndsWith('.') && !label.EndsWith("..") ? label[..^1] : label, Trace?.Depth ?? 0), .. Labels ?? []] };
 
     public Error IncludedFrom(string place) =>
         Included is { } included ? this with { Included = [.. included, place] } : this;
@@ -64,39 +71,81 @@ public record Error(long Code, string Text) {
         return frames;
     }
 
+    public string Headline =>
+        Compose(named: true);
+
+    public string Reason =>
+        Compose(named: false);
+
     public string Chain {
         get {
-            List<string> names = [];
+            var frames = Frames();
+            var (labels, package) = Parts(frames);
+            List<string> parts = [];
+            var named = frames.Count > 0 && Named(frames[0]) is not null ? 1 : 0;
+            var more = false;
+            var next = labels.Count - 1;
 
-            foreach (var frame in Frames()) {
-                for (var i = 0; i < frame.Count && names.Count <= ChainLimit && frame.Name.Length > 0; i++) {
-                    names.Add(frame.Name);
+            for (var i = 0; i < frames.Count && !more; i++) {
+                while (i > 0 && next >= 0 && Labels![next].Depth <= i) {
+                    parts.Add(labels[next--]);
+                }
+
+                var name = frames[i].Task ?? Named(frames[i]) ?? "";
+
+                for (var j = i == 0 ? 1 : 0; j < frames[i].Count && name.Length > 0; j++) {
+                    if (named == ChainLimit) {
+                        more = true;
+                        break;
+                    }
+
+                    parts.Add(name);
+                    named++;
                 }
             }
 
-            var more = names.Count > ChainLimit;
-
-            if (more) {
-                names.RemoveAt(ChainLimit);
+            while (next >= 0) {
+                parts.Add(labels[next--]);
             }
 
-            names.Reverse();
+            parts.Reverse();
 
-            return $"{(more ? "... " : "")}{string.Concat(names.Select(name => $"{name}: "))}{Text}";
+            return $"{(more ? "... " : "")}{string.Concat(parts.Select(part => $"{part}: "))}{package}{Innermost(frames)}{Text}";
         }
     }
 
     public string Message =>
-        Place is { } place ? $"{place}: error: {(Trace is not null && Frames()[0].Name is { Length: > 0 } name ? $"{name}: " : "")}{Text} [{Code}]"
-        : $"{(Task is { } task ? $"{task}: " : "")}{(Located ? Text : Chain)}";
+        Place is { } place ? $"{place}: error: {Headline} [{Code}]"
+        : $"{(Task is { } task ? $"{task}: " : "")}{(Located ? Headline : Chain)}";
+
+    public string Where(string? line) {
+        var frames = Frames();
+        var at = frames.FindIndex(frame => frame.Body is not null);
+        var marker = frames.FindIndex(Math.Max(at, 0), frame => frame.Task is not null);
+        var where = at >= 0 ? frames[at].Calling!["at ".Length..]
+            : marker >= 0 ? frames.Select(Named).FirstOrDefault(name => name is { Length: > 0 }) ?? ""
+            : line ?? "";
+
+        return marker >= 0 ? $"{where} in task {frames[marker].Task}".TrimStart() : where;
+    }
 
     public List<string> Lines() {
         List<string> lines = [Message];
         var frames = Frames();
         var all = Place is not null;
+        var since = lines.Count;
 
         for (var i = 0; i < frames.Count; i++) {
             var frame = frames[i];
+
+            if (frame.Task is { } boundary) {
+                if (all || lines.Count > since) {
+                    lines.Add($"  in task {boundary}");
+                }
+
+                since = lines.Count;
+                continue;
+            }
 
             if (i > 0 && frames[i - 1].Code is null && frame.Name.Length > 0 && (all || frame.Word is { File: not null })) {
                 lines.Add($"  {frame.Called}");
@@ -121,4 +170,39 @@ public record Error(long Code, string Text) {
 
         return lines;
     }
+
+    private string Compose(bool named) {
+        var frames = Frames();
+        var (labels, package) = Parts(frames);
+
+        return $"{string.Concat(labels.Select(label => $"{label}: "))}{package}{(named ? Innermost(frames) : "")}{Text}";
+    }
+
+    private (List<string> Labels, string Package) Parts(List<Frame> frames) {
+        List<string> labels = [];
+        string? previous = null;
+
+        foreach (var (label, depth) in Labels ?? []) {
+            labels.Add($"{Prefix(depth < frames.Count ? frames[depth].Body?.Package : null)}{label}");
+        }
+
+        return (labels, Prefix(frames.Find(frame => frame.Body is not null)?.Body!.Package));
+
+        string Prefix(string? package) {
+            var shown = package is not null && package != previous;
+            previous = package;
+
+            return shown ? $"{package}: " : "";
+        }
+    }
+
+    private static string Innermost(List<Frame> frames) =>
+        frames.Count > 0 && Named(frames[0]) is { } name ? $"{name}: " : "";
+
+    private static string? Named(Frame frame) =>
+        frame.Task is not null || frame.Name.Length == 0 || Throws(frame) ? null : frame.Name;
+
+    private static bool Throws(Frame frame) =>
+        (frame.Name.Equals("THROW", StringComparison.OrdinalIgnoreCase) || frame.Name.Equals("THROW$", StringComparison.OrdinalIgnoreCase))
+        && (frame.Word is null || Words.TryGetBuiltIn(frame.Word.Name, out var builtIn, out _) && ReferenceEquals(builtIn, frame.Word));
 }

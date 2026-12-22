@@ -58,7 +58,40 @@ public class PackageTests {
         ], cancellation);
 
         Assert.Equal(
-            (1, "packages/portions/portions.fth:1\n: PORTION ( n1 n2 -- n3 )  / ;\n", "main.fth:3:6: error: /: Division by zero. [-10]\n  at PORTION (packages/portions/portions.fth:1:28)\n"),
+            (1, "packages/portions/portions.fth:1\n: PORTION ( n1 n2 -- n3 )  / ;\n", "main.fth:3:6: error: portions: /: Division by zero. [-10]\n  at PORTION (packages/portions/portions.fth:1:28)\n"),
+            await Run(workspace, "app", "main.fth")
+        );
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task PackageErrorsNameThePackage() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackageErrorsNameThePackage)));
+
+        await Install(workspace, [
+            ("app/packages/tides/tides.fth", """
+                : STATION-OFFSET ( n -- n )  DUP 0= IF -24 S" Requires a station other than 0." THROW$ THEN ;
+                : READ-TABLE ( -- )  S" tables/9414290.json" SLURP-FILE 2DROP ;
+                : TIDE-TABLE ( -- )  ['] READ-TABLE CATCH ?DUP IF S" Unable to read the tide table." THROW$ THEN ;
+
+                """),
+            ("app/main.fth", """
+                REQUIRE tides
+                : ROW ( n -- )  STATION-OFFSET DROP ;
+                0 ' ROW CATCH ERROR$ TYPE CR
+                ' TIDE-TABLE CATCH ERROR$ TYPE CR
+                : CHART ( -- )  ['] TIDE-TABLE CATCH ?DUP IF S" Unable to draw the chart." THROW$ THEN ;
+                ' CHART CATCH ERROR$ TYPE CR
+                0 ROW
+
+                """),
+        ], cancellation);
+
+        Assert.Equal(
+            (1, "tides: Requires a station other than 0.\ntides: Unable to read the tide table: File not found: tables/9414290.json\nUnable to draw the chart: tides: Unable to read the tide table: File not found: tables/9414290.json\n", "main.fth:7:3: error: tides: Requires a station other than 0. [-24]\n  at STATION-OFFSET (packages/tides/tides.fth:1:81)\n  at ROW (main.fth:2:17)\n"),
             await Run(workspace, "app", "main.fth")
         );
     }

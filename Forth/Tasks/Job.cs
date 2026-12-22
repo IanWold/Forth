@@ -27,11 +27,13 @@ public class Job(long address, string name) {
     public int LocalTop { get; set; }
     public int Depth { get; set; }
     public Error? Caught { get; set; }
+    public List<(Error Error, string? Line)> Recent { get; } = [];
     public Trial? Trial { get; set; }
     public Match? LastMatch { get; set; }
     public List<(string Name, string Value)> RequestHeaders { get; set; } = [];
     public Dictionary<string, string> ResponseHeaders { get; set; } = [with(StringComparer.OrdinalIgnoreCase)];
     public List<LogField> LogFields { get; set; } = [];
+    public long? LogFid { get; set; }
     public Redirection? Redirect { get; set; }
     public Mount? Mount { get; set; }
     public Escaper? Escaper { get; set; }
@@ -67,11 +69,13 @@ public class Job(long address, string name) {
         Loops.Count = 0;
         LocalBase = LocalTop = Depth = 0;
         Caught = null;
+        Recent.Clear();
         Trial = null;
         LastMatch = null;
         RequestHeaders.Clear();
         ResponseHeaders.Clear();
         LogFields.Clear();
+        LogFid = null;
         Redirect = null;
         Mount = null;
         Escaper = null;

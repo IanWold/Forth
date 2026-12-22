@@ -76,7 +76,7 @@ public static partial class Words {
 
                 state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
 
-                var body = definition.Seal(definition.Locate(state.Source, state.TokenStart));
+                var body = definition.Seal(definition.Locate(state.Source, state.TokenStart), state.Job.Scope?.Name);
                 var word = definition.Word;
 
                 word.Action = Entry(state, definition, body);
@@ -155,7 +155,7 @@ public static partial class Words {
 
                 state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
 
-                var body = quotation.Seal(quotation.Locate(state.Source, state.TokenStart));
+                var body = quotation.Seal(quotation.Locate(state.Source, state.TokenStart), state.Job.Scope?.Name);
                 var word = quotation.Word;
 
                 word.Action = Entry(state, quotation, body);
@@ -1693,8 +1693,9 @@ public static partial class Words {
             The items on it might have changed, so you'll usually want to DROP the ones that the word was going to use.
 
             Errors in Forth's own words have negative numbers, and your program can make its own with THROW.
+            ERROR$ leaves the message of the error it caught, and ERROR-LOCATION where it happened.
 
-            See also: THROW, ', ['], EXECUTE
+            See also: THROW, ERROR$, ERROR-LOCATION, ', ['], EXECUTE
             """
         ] =
             Resolving((state, word) => {
@@ -1709,7 +1710,22 @@ public static partial class Words {
                 var headerCount = headers.Count;
                 var fields = job.LogFields;
                 var fieldCount = fields.Count;
-                var result = word.Call(state);
+                var calls = state.Depth;
+                var sources = state.Sources.Count;
+                var later = job.Later.Count;
+                Result result;
+
+                try {
+                    result = word.Call(state);
+                }
+                catch (OutOfMemoryException) {
+                    while (state.Sources.Count > sources) {
+                        state.Pop();
+                    }
+
+                    state.Depth = calls;
+                    result = EndScope(state, later, Errors.OutOfMemory().Within(word));
+                }
 
                 if (result is Ok) {
                     state.Stack.Push(0);
@@ -1730,7 +1746,19 @@ public static partial class Words {
                 state.Loops.Count = loops;
                 state.LocalBase = frame;
                 state.LocalTop = top;
-                state.Job.Caught = error;
+                job.Caught = error;
+
+                if (job.Recent.Count == 8) {
+                    job.Recent.RemoveAt(0);
+                }
+
+                var defined = error.Trace;
+
+                while (defined is { Body: null }) {
+                    defined = defined.Inner;
+                }
+
+                job.Recent.Add((error, defined is null ? state.Location() : null));
 
                 state.Stack.Push(error.Code);
 
@@ -1747,21 +1775,107 @@ public static partial class Words {
                 30 ' CHECK-AGE CATCH . .  \ 0 30
                 -5 ' CHECK-AGE CATCH .  \ 100
 
-            Use positive numbers for your own errors, because Forth uses negative ones, or EXCEPTION for a number with a message of its own.
+            Use positive numbers for your own errors, because Forth uses negative ones, or EXCEPTION for a number with a message of its own, or THROW$ to throw a number with a message made as the program runs.
 
             It does nothing for 0 so that it can follow a word that leaves 0 for success, such as OPEN-FILE.
 
             If there's no CATCH, it clears the stack, prints a message and goes back to the prompt, or stops the program if it was run from a file.
 
-            See also: CATCH, EXCEPTION, ABORT, ABORT"
+            See also: CATCH, THROW$, EXCEPTION, ABORT, ABORT"
             """
         ] =
             Take((state, code) => code switch {
                 0 => Result.Ok,
                 _ when state.Job.Caught is { } caught && caught.Code == code => caught,
-                <= Errors.FirstException when Errors.FirstException - code < state.Exceptions.Count => new Error(code, state.Exceptions[(int)(Errors.FirstException - code)]),
-                _ => Errors.Thrown(code),
+                _ => Thrown(state, code),
             }),
+
+        ["THROW$", """
+            ( n addr u -- )
+
+            Throws the exception n with the string as its message, as THROW throws n with the message that goes with it.
+            It does nothing if n is 0.
+
+                : CHECK-DAYS ( n -- n )  DUP 1 15 WITHIN 0= IF -24 S" Requires from 1 to 14 days." THROW$ THEN ;
+                30 ' CHECK-DAYS CATCH ERROR$ TYPE DROP  \ Requires from 1 to 14 days.
+
+            The message can be made as the program runs, such as with FORMAT, so it can say which value was wrong.
+            An empty string throws n with the message that goes with it, as THROW does.
+
+            If n is the number of the error that CATCH caught last, in the same definition or on the same line, it throws that error again with the string in front, so the message says what the program was doing and still says why it failed:
+
+                : LOAD-STATIONS ( -- )  S" stations.json" SLURP-FILE 2DROP ;
+                : SETUP ( -- )  ['] LOAD-STATIONS CATCH ?DUP IF S" Unable to load the stations." THROW$ THEN ;
+                ' SETUP CATCH ERROR$ TYPE  \ Unable to load the stations: File not found: stations.json
+
+            The full stop at the end of the string is left out there, and the error keeps its number and the trace of where it happened.
+            When a package's word throws, the message starts with the package's name, such as tides: Requires a station.
+
+            THROW$ isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: THROW, ERROR$, ERROR-LOCATION, CATCH, EXCEPTION
+            """
+        ] =
+            new(state => {
+                if (state.Stack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                var text = ReadText(state, address, length).ToString();
+
+                return state.Stack.Pop() switch {
+                    0 => Result.Ok,
+                    var code when state.Job.Caught is { } caught && caught.Code == code => text.Length == 0 ? caught : caught.Reworded(text),
+                    var code => text.Length == 0 ? Thrown(state, code) : new Error(code, text),
+                };
+            }),
+
+        ["ERROR$", """
+            ( n -- addr u )
+
+            Leaves the message of the error with the number n that this task caught most recently, to log it or show it to someone using the program.
+
+                : LOAD-STATIONS ( -- )  S" stations.json" SLURP-FILE 2DROP ;
+                ' LOAD-STATIONS CATCH ERROR$ TYPE  \ File not found: stations.json
+
+            It leaves out the place and the name of the word that threw it, which ERROR-LOCATION and the error's trace give.
+            If the program reworded the error with THROW$, the new text is in front, and if a package's word threw it, the package's name is.
+
+            If this task hasn't caught an error with that number, it leaves the message that goes with the number, as THROW would print it, and it leaves an empty string for 0:
+
+                -10 ERROR$ TYPE  \ Division by zero.
+
+            ERROR$ is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: ERROR-LOCATION, THROW$, CATCH, LOG-ERROR
+            """,
+            Lifetime.ShortLived()
+        ] =
+            Take((state, code) => PushText(state, code == 0 ? "" : Caught(state, code) is { } caught ? caught.Error.Reason : Thrown(state, code).Text)),
+
+        ["ERROR-LOCATION", """
+            ( n -- addr u )
+
+            Leaves where the error with the number n that this task caught most recently happened: the definition it was in and, if the definition is in a file, the file, line and column, as an error's trace shows them.
+
+                : AVERAGE ( total count -- n )  / ;
+                10 0 ' AVERAGE CATCH NIP NIP ERROR-LOCATION TYPE  \ AVERAGE
+
+            In a file, it leaves something like AVERAGE (stats.fth:1:33), and it ends with the task's name, such as in task SAMPLER, if the error came from a task through JOIN.
+            If the error didn't happen in a definition, it leaves the place of the line CATCH ran on.
+            If this task hasn't caught an error with that number, it leaves an empty string.
+
+            ERROR-LOCATION isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: ERROR$, CATCH, THROW$, LOG-FIELD
+            """,
+            Lifetime.ShortLived()
+        ] =
+            Take((state, code) => PushText(state, Caught(state, code) is { } caught ? caught.Error.Where(caught.Line) : "")),
 
         ["ABORT", """
             ( -- )
@@ -1825,6 +1939,23 @@ public static partial class Words {
         ] =
             new(_ => new Error(Errors.Quit, "")),
     };
+
+    private static Error Thrown(State state, long code) =>
+        code <= Errors.FirstException && Errors.FirstException - code < state.Exceptions.Count
+            ? new Error(code, state.Exceptions[(int)(Errors.FirstException - code)])
+            : Errors.Thrown(code);
+
+    private static (Error Error, string? Line)? Caught(State state, long code) {
+        var recent = state.Job.Recent;
+
+        for (var i = recent.Count - 1; i >= 0; i--) {
+            if (recent[i].Error.Code == code) {
+                return recent[i];
+            }
+        }
+
+        return null;
+    }
 
     private static void Discard<T>(List<T> pending, List<T> before, int count) {
         if (!ReferenceEquals(pending, before)) {

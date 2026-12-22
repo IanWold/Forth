@@ -829,6 +829,9 @@ public partial class Interpreter : IDebugger {
         catch (IOException exception) {
             return new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}") { Located = true };
         }
+        catch (OutOfMemoryException) {
+            return Errors.OutOfMemory().At($"{Words.Shown(source.FullPath)}:{source.Line}:{state.TokenStart + 1}");
+        }
         finally {
             state.Pop();
             state.CloseFile(id);
@@ -994,12 +997,12 @@ public partial class Interpreter : IDebugger {
         try {
             return run();
         }
-        catch (Exception exception) when (exception is not OutOfMemoryException) {
+        catch (Exception exception) {
             while (state.Sources.Count > Math.Max(floor, 1)) {
                 state.Pop();
             }
 
-            return new Error(Errors.Unsupported, $"Internal error: {exception.Message}");
+            return exception is OutOfMemoryException ? Errors.OutOfMemory() : new Error(Errors.Unsupported, $"Internal error: {exception.Message}");
         }
     }
 

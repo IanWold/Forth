@@ -114,6 +114,44 @@ public partial class ScriptTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task RunningOutOfMemoryThrows() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(RunningOutOfMemoryThrows));
+
+        await File.WriteAllTextAsync(Path.Combine(workspace, "survey.txt"), new string('a', 12_000_000), cancellation);
+        await File.WriteAllTextAsync(
+            Path.Combine(workspace, "survey.fth"),
+            """
+            : READ-SURVEY ( -- )  S" survey.txt" SLURP-FILE DROP FREE THROW ;
+            ' READ-SURVEY CATCH . -59 ERROR$ TYPE CR
+            TASK SURVEYOR  SURVEYOR CONSTRUCT
+            ' READ-SURVEY SURVEYOR START-TASK  SURVEYOR ' JOIN CATCH NIP . -59 ERROR-LOCATION TYPE CR
+            READ-SURVEY
+            """,
+            cancellation
+        );
+
+        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["survey.fth"]) {
+            WorkingDirectory = workspace,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+
+        start.Environment["DOTNET_GCHeapHardLimit"] = "0x6000000";
+
+        using var forth = Process.Start(start)!;
+        var output = forth.StandardOutput.ReadToEndAsync(cancellation);
+        var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+        await forth.WaitForExitAsync(cancellation);
+
+        Assert.Equal(
+            ("-59 Out of memory.\n-59 READ-SURVEY in task SURVEYOR\n", "survey.fth:5:1: error: Out of memory. [-59]\n", 1),
+            (await output, await errors, forth.ExitCode)
+        );
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task EditOpensTheEditor() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Uses a shell script as the editor.");
 

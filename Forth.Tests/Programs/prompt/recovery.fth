@@ -63,7 +63,7 @@ TESTING WHAT CATCH REMEMBERS
 : IGNORES ['] DIVIDES CATCH DROP ;
 
 IGNORES
--10 THROW                           \ Error: THROW: Division by zero.
+-10 THROW                           \ Error: Division by zero.
 
 TESTING THE INPUT SOURCE AFTER AN ERROR
 

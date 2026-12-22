@@ -113,6 +113,11 @@ A convenience word built over one that leaves an ior throws the ior, so a short 
 S" missing.txt" SLURP-FILE  \ SLURP-FILE: File not found: missing.txt
 ```
 
+An error carries its message, its number and where it happened, and a program adds to it rather than replacing it.
+THROW$ throws a message made as the program runs, and given the number of the error just caught, it puts what the program was doing in front and keeps the reason.
+ERROR$ and ERROR-LOCATION give a caught error's message and place, to log or show.
+An error a task passes on through JOIN keeps the task's trace, and an error in a package's words starts with the package's name.
+
 ## Names
 
 Prefixes and suffixes mean the same thing everywhere:
