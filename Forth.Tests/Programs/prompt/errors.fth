@@ -159,9 +159,23 @@ S" a" STDIN XML$@                   \ Error: XML$@: Requires XML from S>XML.
 PREVIOUS
 
 S" 4g" HEX>                          \ Error: HEX>: Requires hexadecimal digits, not g at index 1.
-S" Zm9vY" BASE64>                     \ Error: BASE64>: Requires base64 whose last character makes a whole byte.
+S" 486" HEX>                         \ Error: HEX>: Requires hexadecimal digits in pairs, but the one at index 2 has no partner.
+S" Zm9vY" BASE64>                     \ Error: BASE64>: Requires base64 whose last character makes a whole byte, not the one at index 4.
+S" MZX" BASE32>                       \ Error: BASE32>: Requires base32 whose last character makes a whole byte, not the one at index 2.
 S" 日" SHA256                        \ Error: SHA256: Requires bytes from 0 to 255, not 26085 at index 0, so use >UTF8 first for text.
 S" 100%" URL>                         \ Error: URL>: Requires two hexadecimal digits after the % at index 3.
+S" a%C3x" URL>                        \ Error: URL>: Requires UTF-8, not the malformed character at index 1.
+S" ab%E2%82" URL>                     \ Error: URL>: Requires the rest of the UTF-8 character that starts at index 2, but the text ends at index 8.
+S" 63c328" HEX> UTF8>                 \ Error: UTF8>: Requires UTF-8, not the malformed character at index 1.
+S" 63c3" HEX> UTF8>                   \ Error: UTF8>: Requires the rest of the UTF-8 character that starts at index 1, but the bytes end at index 2.
+$D800 PAD ! PAD 1 >UTF8               \ Error: >UTF8: Requires Unicode characters, not 55296 at index 0.
+CHAR a PAD ! -1 PAD CELL+ ! PAD 2 >URL \ Error: >URL: Requires Unicode characters, not -1 at index 1.
+S" 410000dc" HEX> UTF16>              \ Error: UTF16>: Requires UTF-16, not the malformed character at index 2.
+S" 41003dd8" HEX> UTF16>              \ Error: UTF16>: Requires the rest of the surrogate pair that starts at index 2, but the bytes end at index 4.
+S" 410042" HEX> UTF16>                \ Error: UTF16>: Requires bytes in pairs for UTF-16, but the bytes end at index 3, partway through the unit at index 2.
+S" 8080" HEX> VARINT@                 \ Error: VARINT@: Requires a varint that ends before the bytes do, but they end at index 2.
+S" abc" 2 2 SLICE                     \ Error: SLICE: Requires 2 characters from index 2, but the string ends at index 3.
+S" abc" 3 1 SLICE                     \ Error: SLICE: Requires 1 character from index 3, but the string ends at index 3.
 
 256 FG                              \ Error: FG: Requires a color, such as RED or one from RGB, not 256.
 16 BRIGHT                           \ Error: BRIGHT: Requires one of the colors from BLACK to WHITE, not 16.

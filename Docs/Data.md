@@ -30,6 +30,15 @@ S" Help" S" HELP" COMPARE .  \ 1
 S" Help" S" HELP" CAPSCOMPARE .  \ 0
 ```
 
+`UPPER`, `LOWER` and `CAPSCOMPARE` follow Unicode's rules for every language that has capitals, so the German ß becomes SS. `CASEFOLD` leaves text in the form that `CAPSCOMPARE` compares, which suits the keys of a table that shouldn't mind capitals. Two strings can also look the same but be written differently, as é can be one character or an e followed by an accent that goes over it, and `>NFC` writes both the same way:
+
+```forth
+S" Straße" UPPER TYPE  \ STRASSE
+S" Straße" CASEFOLD TYPE  \ strasse
+CREATE COMBINED 'e' , $301 ,
+COMBINED 2 >NFC S" é" COMPARE .  \ 0
+```
+
 `SPLIT` runs a word on each piece of a string between a character:
 
 ```forth
@@ -37,12 +46,13 @@ S" Help" S" HELP" CAPSCOMPARE .  \ 0
 S" red,green,blue" ',' ' .PIECE SPLIT  \ [red] [green] [blue]
 ```
 
-`SCAN` leaves the rest of a string from the first place a character is, and `SKIP` skips past any of a character at the start. `LETTER?`, `SPACE?`, `UPPER?` and `LOWER?` check what kind of character something is, in any language, and `DIGIT?` leaves the value of a digit:
+`SCAN` leaves the rest of a string from the first place a character is, and `SKIP` skips past any of a character at the start. `LETTER?`, `SPACE?`, `UPPER?` and `LOWER?` check what kind of character something is, in any language, `XC-CATEGORY` leaves the two letters of Unicode's name for its kind, and `DIGIT?` leaves the value of a digit:
 
 ```forth
 S" key=value" '=' SCAN 1 /STRING TYPE  \ value
 S"    indented" BL SKIP TYPE  \ indented
 CHAR é LETTER? .  \ -1
+CHAR € XC-CATEGORY TYPE  \ Sc
 CHAR 7 DIGIT? . .  \ -1 7
 ```
 
@@ -534,7 +544,7 @@ S" 2026-12-25" S>TIME? DROP  S" 2026-12-14T09:30:00Z" S>TIME? DROP  -  1000 * DU
 
 ## Bytes, base64 and hashes
 
-Ian's Forth keeps one character in each cell, so a string can hold text or bytes. A file opened with `BIN` reads bytes, from 0 to 255. `>UTF8` turns text into the bytes that UTF-8 uses for it, and `UTF8>` turns them back. The words for hexadecimal, base64 and hashes work on bytes:
+Ian's Forth keeps one character in each cell, whatever the character, so a string can hold text or bytes, and bytes are simply characters from 0 to 255. A file opened with `BIN` reads and writes bytes. `>UTF8` turns text into the bytes that UTF-8 uses for it, and `UTF8>` turns them back. The words for hexadecimal, base64 and hashes work on bytes:
 
 ```forth
 S" café" >UTF8 >HEX TYPE  \ 636166c3a9
@@ -543,7 +553,25 @@ S" Y2Fmw6k=" BASE64> UTF8> TYPE  \ café
 S" café" >UTF8 SHA256 >HEX TYPE  \ 850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e
 ```
 
-Text that only has ASCII characters is the same as its bytes, so it doesn't need `>UTF8`. A character above 255 isn't a byte, so these words throw an exception for it rather than guess.
+Text that only has ASCII characters is the same as its bytes, so it doesn't need `>UTF8`. A character above 255 isn't a byte, so these words throw exception -12 for it rather than guess, and so does `WRITE-FILE` to a file opened with `BIN`, before it writes anything.
+
+Windows, and some file formats, keep text as UTF-16 instead, with two bytes to most characters. `>UTF16` and `UTF16>` convert it, lowest byte first, as Windows has it:
+
+```forth
+S" Hi" >UTF16 >HEX TYPE  \ 48006900
+S" 48006900" HEX> UTF16> TYPE  \ Hi
+```
+
+Text that a C function leaves in its own memory comes out as bytes with `NATIVE>BYTES`, ready for `UTF8>` or `UTF16>`, as [Calling C](CallingC.md) shows.
+
+Bytes that come from outside the program can be damaged or cut short, so the words that decode them check as they go. `UTF8>`, `UTF16>`, `HEX>`, `BASE64>` and the others throw exception -273 for bytes that aren't what they should be, and -39 for bytes that end partway through, as a message arriving over a socket can, so a program can tell "wait for the rest" from "give up". Either way, the message says where the trouble starts:
+
+```forth
+S" 636166c3" HEX> ' UTF8> CATCH .  2DROP  \ -39
+S" 636166c328" HEX> UTF8>  \ UTF8>: Requires UTF-8, not the malformed character at index 3.
+```
+
+Reading text is more forgiving. A file opened without `BIN`, a socket, or the output of another program puts the replacement character, `�`, in place of each broken sequence, so one bad byte in a log doesn't stop a program reading the rest. Open the file with `BIN` and use `UTF8>` to find out whether its bytes are good instead.
 
 `SHA256` leaves the hash as 32 bytes, so `>HEX` shows it as the digits that `sha256sum` prints, and `SHA256` of a file opened with `BIN` gives the same hash. `>BASE64URL` writes the kind of base64 that goes in URLs and JSON Web Tokens, and `BASE64>` reads either kind. `HMAC-SHA256` signs a message with a secret key, as many web services ask you to, and leaves bytes too, so the signature can be written however the service wants it:
 
@@ -562,12 +590,13 @@ S" dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11" SHA1 >BASE64 TY
 
 ## Numbers in bytes
 
-File formats and network protocols keep each number in a few bytes. `BE@` reads a number from the bytes most significant first, as most of them write it, and `LE@` reads one least significant first, as zip files and WAV sounds do. A PNG picture has its width and height in 4 bytes each, 16 bytes into the file:
+File formats and network protocols keep each number in a few bytes. `BE@` reads a number from the bytes most significant first, as most of them write it, and `LE@` reads one least significant first, as zip files and WAV sounds do. `SLICE` takes the bytes that a number is in, by where they start and how many there are, and throws exception -39 if they'd go past the end, so a short or damaged file can't make a program read what isn't there. A PNG picture has its width and height in 4 bytes each, 16 bytes into the file:
 
 ```forth
-S" 89504e470d0a1a0a0000000d494844520000012c000000c8" HEX> DROP VALUE PNG
-PNG 16 CHARS + 4 BE@ .  \ 300
-PNG 20 CHARS + 4 BE@ .  \ 200
+S" 89504e470d0a1a0a0000000d494844520000012c000000c8" HEX> 2CONSTANT PNG
+PNG 16 4 SLICE BE@ .  \ 300
+PNG 20 4 SLICE BE@ .  \ 200
+PNG 24 4 ' SLICE CATCH .  2DROP 2DROP  \ -39
 ```
 
 A file opened with `BIN` has its bytes in the same form, one to a character, so `SLURP-FID` leaves bytes that these words read.
@@ -585,6 +614,14 @@ Protocol Buffers, WebAssembly and Go write numbers as varints, which take fewer 
 ```forth
 300 >VARINT >HEX TYPE  \ ac02
 S" ac0205" HEX> VARINT@ . .  \ 2 300
+```
+
+`FBE@` and `FLE@` read a floating-point number from 4 or 8 bytes, C's `float` and `double`, or from the 2 bytes of a half-size one, and `FBE!` and `FLE!` write one. A sensor that sends its temperature as a 4-byte float, most significant byte first, can be read like this:
+
+```forth
+S" 41bc0000" HEX> FBE@ F.  \ 23.5
+CREATE READING 4 CHARS ALLOT
+-4.25E0 READING 4 FLE!  READING 4 >HEX TYPE  \ 000088c0
 ```
 
 ## Checksums
@@ -697,7 +734,12 @@ The words that unpack data throw an exception rather than fill memory when the r
 32 RANDOM-BYTES >BASE64URL NIP .  \ 43
 ```
 
-`UUID` makes a random name that nothing else will have. `UUID7` makes one that starts with the time, so they sort in the order they were made, which keeps a database's index tidy when they're its keys.
+`UUID` makes a random name that nothing else will have. `UUID7` makes one that starts with the time, so they sort in the order they were made, which keeps a database's index tidy when they're its keys. Both write it as text, and `S>UUID?` reads that text back as the 16 bytes that a binary format or a database's key keeps, with a flag that says whether it was a UUID:
+
+```forth
+S" 0190a4f2-7c1e-7a3b-9d44-5e6f7a8b9c0d" S>UUID? .  >BASE64 TYPE  \ -1 AZCk8nweejudRF5veoucDQ==
+S" 0190a4f2" S>UUID? . 2DROP  \ 0
+```
 
 A program shouldn't store passwords, but a key made from each one. `PBKDF2-SHA256` makes a key from a password and a salt, which is a few random bytes kept with the key. It takes many rounds, so that someone who gets the keys can't try passwords quickly. To check a password, make its key again and compare the keys with `DIGEST?`, which takes as long however much of them matches:
 

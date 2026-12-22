@@ -184,6 +184,12 @@ SCRATCH 32 S" %d items at %.2f" 3 1.5e SNPRINTF .  \ 15
 SCRATCH NATIVE>STRING TYPE  \ 3 items at 1.50
 ```
 
+`NATIVE>STRING` reads up to the zero that ends the text. `NATIVE>BYTES` copies as many bytes as you say instead, for text that a function gives the length of, or for data that isn't text, and `UTF8>` turns the bytes into text:
+
+```forth
+SCRATCH 15 NATIVE>BYTES UTF8> TYPE  \ 3 items at 1.50
+```
+
 A declaration gives one set of types, so a function called with different ones needs a declaration for each. On Windows, `snprintf` and the rest of the `printf` family are inline functions that the C library doesn't export, but the older `msvcrt` has `sprintf`.
 
 ## Functions that wait

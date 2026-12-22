@@ -423,7 +423,7 @@ public static partial class Words {
 
     private static Result PushAllocated(State state, ReadOnlySpan<byte> bytes) {
         if (bytes.Length > Memory.Limit) {
-            return new Error(-59, $"Requires a result of at most {Memory.Limit} bytes.");
+            return Errors.TooLong();
         }
 
         if (!state.Memory.TryHand(bytes.Length, out var address)) {

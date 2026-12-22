@@ -157,7 +157,7 @@ public static partial class Words {
                 }
 
                 if (count > Memory.Limit) {
-                    return new Error(-59, $"Requires a string of at most {Memory.Limit} characters.");
+                    return Errors.TooLong();
                 }
 
                 var bytes = new byte[count];
@@ -238,6 +238,59 @@ public static partial class Words {
                 bytes[8] = (byte)(bytes[8] & 0x3F | 0x80);
 
                 return PushText(state, new Guid(bytes, bigEndian: true).ToString());
+            }),
+
+        ["S>UUID?", """
+            ( addr1 u1 -- addr2 u2 flag )
+
+            Reads a UUID written the way UUID and UUID7 write them, and leaves its 16 bytes and -1, or 0 0 0 if the string isn't one.
+
+                UUID S>UUID? . NIP .  \ -1 16
+                S" not-a-uuid" S>UUID? . . .  \ 0 0 0
+
+            It takes 36 characters: 32 hexadecimal digits, in either case, in groups of 8, 4, 4, 4 and 12 with a - between each, and nothing else, so TRIM one that might have spaces around it.
+            It doesn't check the version, so it reads any UUID, including the nil UUID, which is all zeros.
+            The bytes suit a binary format or a database's 16-byte key, and they're the same whichever case the UUID was written in:
+
+                S" 0190A4F2-7C1E-7A3B-9D44-5E6F7A8B9C0D" S>UUID? DROP >HEX TYPE  \ 0190a4f27c1e7a3b9d445e6f7a8b9c0d
+
+            S>UUID? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: UUID, UUID7, >HEX, TRIM
+            """,
+            Lifetime.ShortLived("The string of bytes")
+        ] =
+            Region((state, address, length) => {
+                var text = state.Memory.Span(address, length);
+                Span<byte> bytes = stackalloc byte[16];
+                var valid = length == 36;
+                var digits = 0;
+
+                for (var i = 0; valid && i < text.Length; i++) {
+                    if (i is 8 or 13 or 18 or 23) {
+                        valid = text[i] == '-';
+                    }
+                    else if (HexDigit(text[i]) is var digit and >= 0) {
+                        bytes[digits / 2] = (byte)(bytes[digits / 2] << 4 | (int)digit);
+                        digits++;
+                    }
+                    else {
+                        valid = false;
+                    }
+                }
+
+                if (!valid) {
+                    state.Stack.Push(0, 0, 0);
+                    return Result.Ok;
+                }
+
+                if (PushBytes(state, bytes) is Error error) {
+                    return error;
+                }
+
+                state.Stack.Push(-1);
+
+                return Result.Ok;
             }),
     };
 

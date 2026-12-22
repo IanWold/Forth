@@ -1103,6 +1103,56 @@ public static partial class Words {
             Take((state, address) =>
                 (ulong)address < Native.Lowest ? Errors.Address() : PushText(state, CType.Text((nint)address))),
 
+        ["NATIVE>BYTES", """
+            ( a u -- addr u )
+
+            Leaves a copy of the u bytes at the native address a, one byte to a character.
+            It reads what a C function wrote, such as into memory from NATIVE-ALLOCATE:
+
+                4 NATIVE-ALLOCATE THROW CONSTANT SCRATCH
+                $01020304 SCRATCH NATIVE-L!
+                SCRATCH 4 NATIVE>BYTES >HEX TYPE  \ 04030201
+                SCRATCH NATIVE-FREE DROP
+
+            It does what NATIVE> does without a buffer of your own, and the copy suits the words that work on bytes, such as >HEX and SHA256.
+            Text that C wrote with a length rather than a zero at its end comes back with UTF8> after it, or UTF16> for Windows' wide characters.
+            It throws exception -24 if u is negative, -59 if u is more than a string can hold, and -9 for an address below 65,536, but any other bad address crashes.
+
+            NATIVE>BYTES isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: NATIVE>, NATIVE>STRING, UTF8>, UTF16>
+            """,
+            Lifetime.ShortLived("The copy")
+        ] =
+            new(state => {
+                if (state.Stack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var count = state.Stack.Pop();
+                var native = state.Stack.Pop();
+
+                if (count < 0) {
+                    return Errors.Argument($"Requires a count of at least 0, not {count}.");
+                }
+
+                if (count > Memory.Limit) {
+                    return Errors.TooLong();
+                }
+
+                if (count > 0 && (ulong)native < Native.Lowest) {
+                    return Errors.Address();
+                }
+
+                var bytes = new byte[count];
+
+                if (count > 0) {
+                    Marshal.Copy((nint)native, bytes, 0, (int)count);
+                }
+
+                return PushBytes(state, bytes);
+            }),
+
         ["C>S", """
             ( x -- n )
 

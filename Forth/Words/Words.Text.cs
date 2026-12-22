@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Forth;
@@ -126,38 +127,62 @@ public static partial class Words {
                 S" apple" S" Banana" CAPSCOMPARE .  \ -1
                 S" apple" S" Banana" COMPARE .  \ 1
 
-            It compares the capital of each letter, in every language, so é matches É.
+            It compares the strings as CASEFOLD leaves them, so it ignores case in every language, by Unicode's rules.
+            é matches É, and ß matches both SS and ẞ:
+
+                S" straße" S" STRASSE" CAPSCOMPARE .  \ 0
+
+            The letters from a to z sort as their capitals do, as they do in Gforth, so _ comes after them.
 
             CAPSCOMPARE isn't part of the Forth 2012 standard, so other Forths may not have it.
             Gforth has it too, but only ignores the case of the letters from A to Z.
 
-            See also: COMPARE, UPPER, EDIT-DISTANCE
+            See also: COMPARE, CASEFOLD, UPPER, EDIT-DISTANCE
             """
         ] =
             Regions((state, first, firstLength, second, secondLength) => {
-                static long Capital(long code) =>
-                    code < 0x80
-                    ? code is >= 'a' and <= 'z' ? code - 32 : code
-                    : IsCharacter(code) ? Rune.ToUpperInvariant(new Rune((int)code)).Value : code;
-
                 var memory = state.Memory;
                 var one = memory.Span(first, firstLength);
                 var other = memory.Span(second, secondLength);
-                var common = Math.Min(firstLength, secondLength);
+                Span<long> folded = stackalloc long[3];
+                Span<long> otherFolded = stackalloc long[3];
+                int i = 0, j = 0, at = 0, count = 0, otherAt = 0, otherCount = 0;
 
-                for (var i = 0; i < common; i++) {
-                    var a = Capital(one[i]);
-                    var b = Capital(other[i]);
+                while (true) {
+                    long a, b;
+
+                    if (at == count && otherAt == otherCount && i < one.Length && j < other.Length && (ulong)one[i] < 0x80 && (ulong)other[j] < 0x80) {
+                        a = one[i++];
+                        b = other[j++];
+                    }
+                    else {
+                        if (at == count && i < one.Length) {
+                            count = Casing.Fold(one[i++], folded);
+                            at = 0;
+                        }
+
+                        if (otherAt == otherCount && j < other.Length) {
+                            otherCount = Casing.Fold(other[j++], otherFolded);
+                            otherAt = 0;
+                        }
+
+                        if (at == count || otherAt == otherCount) {
+                            state.Stack.Push(at == count ? otherAt == otherCount ? 0 : -1 : 1);
+                            return Result.Ok;
+                        }
+
+                        a = folded[at++];
+                        b = otherFolded[otherAt++];
+                    }
+
+                    a = a is >= 'a' and <= 'z' ? a - 32 : a;
+                    b = b is >= 'a' and <= 'z' ? b - 32 : b;
 
                     if (a != b) {
                         state.Stack.Push(a < b ? -1 : 1);
                         return Result.Ok;
                     }
                 }
-
-                state.Stack.Push(firstLength.CompareTo(secondLength));
-
-                return Result.Ok;
             }),
 
         ["EDIT-DISTANCE", """
@@ -229,26 +254,22 @@ public static partial class Words {
 
                 S" Hello, World" UPPER TYPE  \ HELLO, WORLD
 
-            It changes letters from every language, such as é to É, and leaves everything else as it is.
+            It changes letters from every language, such as é to É, by Unicode's rules, so a few become more than one letter:
+
+                S" Straße" UPPER TYPE  \ STRASSE
+
+            It leaves everything else as it is.
             To compare two strings without caring about capitals, use CAPSCOMPARE instead.
 
             To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
 
             UPPER isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: LOWER, CAPSCOMPARE, COMPARE
+            See also: LOWER, CASEFOLD, CAPSCOMPARE, COMPARE
             """,
             Lifetime.ShortLived()
         ] =
-            Text((state, text) => {
-                if (state.Transient(text.ToUpperInvariant(), out var address, out var length) is Error error) {
-                    return error;
-                }
-
-                state.Stack.Push(address, length);
-
-                return Result.Ok;
-            }),
+            Mapping(Casing.Upper),
 
         ["LOWER", """
             ( addr1 u1 -- addr2 u2 )
@@ -257,24 +278,98 @@ public static partial class Words {
 
                 S" Hello, World" LOWER TYPE  \ hello, world
 
-            It changes letters from every language, such as É to é, and leaves everything else as it is.
+            It changes letters from every language, such as É to é, by Unicode's rules, and leaves everything else as it is.
+            The Turkish capital İ becomes an i with a combining dot above it, $307, which is two characters, and Σ always becomes σ, even at the end of a word, where Greek writes ς.
+            To compare two strings without caring about capitals, use CAPSCOMPARE or CASEFOLD instead.
+
             To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
 
             LOWER isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: UPPER, COMPARE
+            See also: UPPER, CASEFOLD, COMPARE
             """,
             Lifetime.ShortLived()
         ] =
-            Text((state, text) => {
-                if (state.Transient(text.ToLowerInvariant(), out var address, out var length) is Error error) {
-                    return error;
-                }
+            Mapping(Casing.Lower),
 
-                state.Stack.Push(address, length);
+        ["CASEFOLD", """
+            ( addr1 u1 -- addr2 u2 )
 
-                return Result.Ok;
-            }),
+            Leaves a copy of the string with Unicode's case folding, so that two strings that differ only in their capitals become the same string.
+
+                S" Straße" CASEFOLD TYPE  \ strasse
+                S" STRASSE" CASEFOLD TYPE  \ strasse
+
+            It's mostly LOWER, but it also makes the letters that have more than one small form the same, such as ς and σ, and ß and ss.
+            Fold a key before you keep it in a table, and fold what you look up too, to find it whatever its capitals:
+
+                TABLE VALUE COLORS
+                1 S" Grün" CASEFOLD COLORS TABLE!
+                S" GRÜN" CASEFOLD COLORS TABLE@ . .  \ -1 1
+                COLORS FREE THROW
+
+            CAPSCOMPARE compares two strings this way without copying them.
+            Anything that isn't a letter, and a number that isn't a character, stays as it is.
+
+            CASEFOLD isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CAPSCOMPARE, LOWER, UPPER, >NFC
+            """,
+            Lifetime.ShortLived()
+        ] =
+            Mapping(Casing.Fold),
+
+        [">NFC", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Leaves a copy of the string in Unicode's Normalization Form C, where a letter and its accents are one character wherever Unicode has one for them.
+
+                CREATE ACCENTED  'e' , $301 ,
+                ACCENTED 2 >NFC NIP .  \ 1
+                ACCENTED 2 >NFC DROP C@ .  \ 233
+
+            The same text can be written in more than one way: é is the one character $E9, or an e followed by the combining accent $301.
+            They look the same, but COMPARE finds them different, so put text from different places through >NFC before comparing it:
+
+                S" é" ACCENTED 2 COMPARE 0= .  \ 0
+                S" é" >NFC ACCENTED 2 >NFC COMPARE 0= .  \ -1
+
+            Most text is already in this form, so it usually leaves the same characters.
+            It doesn't change characters that only look alike, such as ﬁ and fi.
+            Anything that isn't a character stays as it is.
+
+            >NFC isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: >NFD, CASEFOLD, COMPARE
+            """,
+            Lifetime.ShortLived()
+        ] =
+            Region((state, address, length) => PushCodes(state, CollectionsMarshal.AsSpan(Normalization.Compose(state.Memory.Span(address, length))))),
+
+        [">NFD", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Leaves a copy of the string in Unicode's Normalization Form D, where each letter with an accent is the letter followed by its combining accents, in a fixed order.
+
+                S" é" >NFD NIP .  \ 2
+                S" é" >NFD DROP CHAR+ C@ HEX.  \ $301
+
+            The accents that combine with the letter before them are from $300 to $36F, so this takes them off:
+
+                : PLAIN ( addr u -- )  >NFD 0 ?DO  DUP I CHARS + C@  DUP $300 $370 WITHIN IF DROP ELSE EMIT THEN  LOOP DROP ;
+                S" crème brûlée" PLAIN  \ creme brulee
+
+            Korean syllables come apart into their letters too.
+            It doesn't change characters that only look alike, such as ﬁ and fi.
+            Anything that isn't a character stays as it is.
+
+            >NFD isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: >NFC, XC-CATEGORY, CASEFOLD
+            """,
+            Lifetime.ShortLived()
+        ] =
+            Region((state, address, length) => PushCodes(state, CollectionsMarshal.AsSpan(Normalization.Decompose(state.Memory.Span(address, length))))),
 
         ["LETTER?", """
             ( xchar -- flag )
@@ -290,7 +385,7 @@ public static partial class Words {
 
             LETTER? isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: UPPER?, LOWER?, SPACE?, DIGIT?
+            See also: UPPER?, LOWER?, SPACE?, DIGIT?, XC-CATEGORY
             """
         ] =
             Classifies(Rune.IsLetter),
@@ -383,6 +478,41 @@ public static partial class Words {
                 }
 
                 return Result.Ok;
+            }),
+
+        ["XC-CATEGORY", """
+            ( xchar -- addr u )
+
+            Leaves Unicode's general category for the character, as its two-letter name.
+
+                CHAR é XC-CATEGORY TYPE  \ Ll
+                CHAR 7 XC-CATEGORY TYPE  \ Nd
+                CHAR ! XC-CATEGORY TYPE  \ Po
+                CHAR 😀 XC-CATEGORY TYPE  \ So
+
+            The first letter says what kind of character it is: L for a letter, M for a mark such as an accent, N for a number, P for punctuation, S for a symbol, Z for a separator such as a space, and C for the rest, such as control characters.
+            The second says more, such as u for a capital letter, l for a small one, and d for a decimal digit, so this tells whether a character is punctuation:
+
+                : PUNCTUATION? ( xchar -- flag )  XC-CATEGORY DROP C@ 'P' = ;
+                CHAR , PUNCTUATION? .  \ -1
+
+            A surrogate, from $D800 to $DFFF, is Cs, and a number that isn't a character, or that Unicode hasn't given a character to yet, is Cn.
+            The categories are Unicode 16's.
+
+            XC-CATEGORY isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: LETTER?, UPPER?, SPACE?, DIGIT?, >NFD
+            """,
+            Lifetime.ShortLived()
+        ] =
+            Take((state, code) => {
+                const string names = "LuLlLtLmLoMnMcMeNdNlNoZsZlZpCcCfCsCoPcPdPsPePiPfPoSmScSkSoCn";
+
+                var category = IsCharacter(code)
+                    ? (int)Rune.GetUnicodeCategory(new Rune((int)code))
+                    : code is >= 0xD800 and <= 0xDFFF ? (int)UnicodeCategory.Surrogate : (int)UnicodeCategory.OtherNotAssigned;
+
+                return PushText(state, names.Substring(category * 2, 2));
             }),
 
         ["SPLIT", """
@@ -1134,8 +1264,40 @@ public static partial class Words {
         return Result.Ok;
     }
 
+    private static Word Mapping(Func<long, Span<long>, int> map) => new(state => {
+        if (state.Stack.Count < 2) {
+            return Errors.Underflow(2);
+        }
+
+        if (!TryPopRegion(state, out var address, out var length)) {
+            return Errors.Range();
+        }
+
+        var text = state.Memory.Span(address, length);
+        var mapped = new long[length];
+        var count = 0;
+        Span<long> buffer = stackalloc long[3];
+
+        foreach (var code in text) {
+            var used = map(code, buffer);
+
+            if (count + used > mapped.Length) {
+                Array.Resize(ref mapped, Math.Max(mapped.Length * 2, count + used));
+            }
+
+            buffer[..used].CopyTo(mapped.AsSpan(count));
+            count += used;
+        }
+
+        return PushCodes(state, mapped.AsSpan(0, count));
+    });
+
     private static Result Reserve(State state, long variable, ref long buffer, long size, long needed) {
         var memory = state.Memory;
+
+        if (needed > Memory.Limit) {
+            return Errors.TooLong(Memory.Limit - 1);
+        }
 
         if (buffer == 0) {
             if (!memory.TryAllocate(Math.Max(needed, 16), out buffer)) {

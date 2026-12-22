@@ -101,7 +101,7 @@ Regular expressions, written the way .NET writes them, find text with `MATCH?` a
 S" 2026-12-25" S" (\d+)-(\d+)-(\d+)" S" $3/$2/$1" REPLACE-ALL TYPE  \ 25/12/2026
 ```
 
-`SCANNER` and `SCAN?` read text a token at a time with regular expressions, in time that grows with the text's length, which is what a parser needs, and the [parser tutorial](Parser.md) writes one. Gforth's `SCAN` and `SKIP` find characters in a string, and `LETTER?`, `SPACE?`, `UPPER?`, `LOWER?` and `DIGIT?` check what kind of character something is.
+`SCANNER` and `SCAN?` read text a token at a time with regular expressions, in time that grows with the text's length, which is what a parser needs, and the [parser tutorial](Parser.md) writes one. Gforth's `SCAN` and `SKIP` find characters in a string, `LETTER?`, `SPACE?`, `UPPER?`, `LOWER?` and `DIGIT?` check what kind of character something is, and `XC-CATEGORY` leaves Unicode's category for it.
 
 `NOW` leaves the time as Unix time, in seconds. `S>TIME?` reads dates as ISO 8601 and HTTP headers write them, and `TIME>S` writes them with the placeholders that the `date` command uses. `UTC-OFFSET` and `ZONE-OFFSET` turn UTC into local time, and `S>DURATION?` reads durations such as `1h30m`:
 
@@ -109,9 +109,9 @@ S" 2026-12-25" S" (\d+)-(\d+)-(\d+)" S" $3/$2/$1" REPLACE-ALL TYPE  \ 25/12/2026
 S" 2026-12-14T09:30:00Z" S>TIME? DROP S" %A %-d %B" TIME>S TYPE  \ Monday 14 December
 ```
 
-`CAPSCOMPARE`, from Gforth, compares strings without minding capitals, and `EDIT-DISTANCE` counts how many letters it takes to turn one string into another, which is how Ian's Forth suggests a word when you mistype one.
+`CAPSCOMPARE`, from Gforth, compares strings without minding capitals, by Unicode's case folding, which `CASEFOLD` leaves, and `>NFC` and `>NFD` write text that looks the same in the same way. `EDIT-DISTANCE` counts how many letters it takes to turn one string into another, which is how Ian's Forth suggests a word when you mistype one.
 
-A vector is a list that grows as you add to it, and a table keeps a value under each string, in the order they were stored until `SORT-TABLE` or `SORT-KEYS` sorts them. `INSERT-NTH` and `REMOVE-NTH` change a vector anywhere in it, `BINARY-SEARCH` finds an item in sorted cells and `REVERSE` turns them around, and `HEAP-PUSH` and `HEAP-POP` keep a vector as a priority queue, as Go's container/heap does. There are words to read and write JSON and CSV, to read XML, to make text safe to put in a web page with `>HTML`, and to work with bytes: base64 and base32, numbers in a file format's byte order, checksums such as `CRC32`, hashes such as `SHA256`, keys made from passwords, and secure random bytes. [Text and Data](Data.md) goes through each of them.
+A vector is a list that grows as you add to it, and a table keeps a value under each string, in the order they were stored until `SORT-TABLE` or `SORT-KEYS` sorts them. `INSERT-NTH` and `REMOVE-NTH` change a vector anywhere in it, `BINARY-SEARCH` finds an item in sorted cells and `REVERSE` turns them around, and `HEAP-PUSH` and `HEAP-POP` keep a vector as a priority queue, as Go's container/heap does. There are words to read and write JSON and CSV, to read XML, to make text safe to put in a web page with `>HTML`, and to work with bytes: UTF-8 and UTF-16, base64 and base32, slices that can't run past the end, integers and floats in a file format's byte order, checksums such as `CRC32`, hashes such as `SHA256`, keys made from passwords, and secure random bytes. [Text and Data](Data.md) goes through each of them.
 
 `GZIP` and `GUNZIP` compress and unpack data with a deflate of Ian's Forth's own, and `OPEN-GUNZIP` unpacks a file as it's read, so `EACH-LINE` goes through a `.gz` log a line at a time. `UNZIP-FILE` and `UNTAR-FILE` read a file out of a zip or tar archive, and since a `.xlsx` spreadsheet is a zip file of XML, the XML words can read what's in it.
 

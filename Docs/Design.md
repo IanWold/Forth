@@ -167,6 +167,46 @@ An address stays wrong after its memory is given back, even once the memory is r
 `ians-forth --test` lists the memory and files each test file left allocated or open, with the word that made each, as `--cover` lists the definitions that didn't run.
 The guide to [memory and resources](Memory.md) shows all of this at work.
 
+## Text and bytes
+
+A character is a Unicode code point in a cell, and a string's u counts characters, so C@ reads a whole character wherever it is in a string, and a string of emoji is as easy to slice as one of ASCII.
+Bytes are characters from 0 to 255, so binary data is a string too, and a word that needs bytes, such as SHA256, >BASE64 or BE@, throws exception -12 for a character above 255 rather than keep part of it.
+A file opened with BIN takes and gives bytes in the same way, so WRITE-FILE to one throws -12 and writes nothing when a character isn't a byte.
+
+Text becomes bytes only where the program says so, with >UTF8 or >UTF16, and bytes become text with UTF8> or UTF16>:
+
+```forth
+S" café" >UTF8 >HEX TYPE  \ 636166c3a9
+S" 636166c3a9" HEX> UTF8> TYPE  \ café
+```
+
+Everywhere else that text leaves or enters the program, it's UTF-8: files opened without BIN, sockets, pipes, other programs, the terminal, and C's `s` type.
+C's `ws` type is the platform's wide characters, and `b` passes bytes as they are.
+>UTF8, >UTF16 and >URL throw -12 for a cell that isn't a character, such as a surrogate or a number above $10FFFF, while TYPE, a file opened without BIN and an HTTP request's body write U+FFFD for one, since output shouldn't fail over a character it can't show.
+
+Data that a program decodes is checked, and text that it reads isn't.
+A decoder, such as UTF8>, UTF16>, HEX>, BASE64> or URL>, throws -273 for input that's malformed and -39 for input that ends partway through, and its message gives the index where the bad part starts:
+
+```forth
+S" 636166c328" HEX> ' UTF8> CATCH . 2DROP  \ -273
+S" 636166c3" HEX> ' UTF8> CATCH . 2DROP  \ -39
+S" 636166c328" HEX> UTF8>  \ UTF8>: Requires UTF-8, not the malformed character at index 3.
+```
+
+-39 means that more data could make the input whole, so a program reading a protocol from a socket waits for more bytes on -39 and gives up on -273.
+SLICE, VARINT@ and the words that read numbers from bytes throw -39 too, rather than read past the end of what they were given.
+Text read from a file opened without BIN, a socket or another program never fails over bad bytes, and has U+FFFD, the replacement character, in place of each malformed sequence, as Unicode recommends, so one bad byte in a log doesn't stop a program reading the rest of it.
+
+Case and normalization follow Unicode 16, from tables in the binary, so they're the same on every system.
+UPPER, LOWER and CASEFOLD use the full mappings, in which one character can become two, as ß becomes SS, and CAPSCOMPARE compares text as CASEFOLD leaves it.
+Greek's final sigma, which depends on the letters around it, is left to the program.
+>NFC and >NFD put text in Unicode's composed and decomposed forms, so two strings that look the same compare the same.
+Ian's Forth leaves out what needs a locale or much larger tables: Turkish and Lithuanian casing, sorting by language, grapheme clusters, and the compatibility forms NFKC and NFKD.
+
+A string holds at most 16,777,216 characters, about 16 MB of ASCII text, and a word that would make a longer one, such as SLURP-FILE, EACH-LINE or $+!, throws -59 with a message that gives the limit.
+A string variable holds one character fewer, since it keeps its length in its first cell.
+Bigger data is read a line or a block at a time, with EACH-LINE or READ-FILE.
+
 ## Comments and contracts
 
 A stack comment on your definition documents it.

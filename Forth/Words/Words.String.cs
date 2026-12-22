@@ -227,12 +227,56 @@ public static partial class Words {
 
                 S" hello" 2 /STRING TYPE  \ llo
 
-            It doesn't check how long the string is, so don't remove more characters than there are.
+            It doesn't check how long the string is, so don't remove more characters than there are, or use SLICE, which checks.
 
-            See also: -TRAILING, +X/STRING, SEARCH
+            See also: SLICE, -TRAILING, +X/STRING, SEARCH
             """
         ] =
             Require((s, n, length, address) => s.Push(address + n, length - n)),
+
+        ["SLICE", """
+            ( addr1 u1 u2 u3 -- addr2 u3 )
+
+            Leaves the u3 characters of the string that start at index u2, counting from 0.
+
+                S" weather station" 8 7 SLICE TYPE  \ station
+
+            It throws exception -39 if they go past the end of the string, rather than leave characters that come after it, and -24 if a number is negative.
+            That makes it the safe way to take a field from bytes read from a file or a socket, with BE@ or FBE@ reading the field:
+
+                S" 0000012c00c8" HEX> 4 2 SLICE BE@ .  \ 200
+                S" 0000012c" HEX> 2 4 ' SLICE CATCH .  2DROP 2DROP  \ -39
+
+            SLICE isn't part of the Forth 2012 standard, so other Forths may not have it.
+            Gforth's SAFE/STRING checks /STRING's count in a similar way, but shortens the count to fit rather than throw.
+
+            See also: /STRING, BE@, FBE@, SEARCH
+            """,
+            Lifetime.Owner("The string", "part of the one it was given", "that one is freed or reused")
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 4) {
+                    return Errors.Underflow(4);
+                }
+
+                var count = stateStack.Pop();
+                var index = stateStack.Pop();
+                var length = stateStack.Pop();
+                var address = stateStack.Pop();
+
+                if (length < 0 || index < 0 || count < 0) {
+                    return Errors.Argument($"Requires a length, an index and a count of at least 0, not {length}, {index} and {count}.");
+                }
+
+                if (index > length || count > length - index) {
+                    return new Error(Errors.EndOfFile, $"Requires {count} {(count == 1 ? "character" : "characters")} from index {index}, but the string ends at index {length}.");
+                }
+
+                stateStack.Push(address + index, count);
+
+                return Result.Ok;
+            }),
 
         ["SLITERAL", """
             ( addr u -- )
