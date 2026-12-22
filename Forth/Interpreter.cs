@@ -68,6 +68,36 @@ public partial class Interpreter {
     public IEnumerable<(string Word, LifetimeKind Kind)> Makers() =>
         state.Memory.Leaks?.Makers() ?? [];
 
+    public IEnumerable<string> Waiters() =>
+        state.Memory.Leaks?.Waiters() ?? [];
+
+    public int Unjoined => state.Scheduler.Unjoined;
+
+    public Bye? Leaving => state.Scheduler.Leaving;
+
+    public Result AwaitTasks(Result result) {
+        var scheduler = state.Scheduler;
+
+        if (result is Bye || !scheduler.HasTasks) {
+            return result;
+        }
+
+        if (result is not (Ok or Error { Code: Errors.Quit })) {
+            return Cleaned(Guard(scheduler.CancelAll), result);
+        }
+
+        var waited = Guard(scheduler.AwaitAll);
+
+        if (waited is Error { Leaving: { } bye }) {
+            return bye;
+        }
+
+        return waited is Ok ? result : Cleaned(Guard(scheduler.CancelAll), waited);
+
+        static Result Cleaned(Result cleanup, Result result) =>
+            cleanup is Error { Leaving: { } bye } ? bye : result;
+    }
+
     public Result End(Result result) {
         var ended = Guard(() => Words.EndScope(state, 0, result));
 
@@ -223,6 +253,10 @@ public partial class Interpreter {
         state.Scheduler.Dismiss();
 
         var line = Read(out var interrupted);
+
+        if (state.Scheduler.Leaving is not null) {
+            return null;
+        }
 
         if (interrupted) {
             state.Reset(keepStacks: true);
@@ -538,7 +572,9 @@ public partial class Interpreter {
     public static Result Await(State state, string key) {
         var me = state.Job;
 
-        return Busy() ? state.Scheduler.Await(() => !Busy()) : Result.Ok;
+        state.Memory.Leaks?.Waited();
+
+        return Busy() ? state.Scheduler.Await(() => !Busy(), $"waits for {Words.Shown(key)} to load") : Result.Ok;
 
         bool Busy() =>
             state.Loading.TryGetValue(key, out var loader) && loader != me && loader.Running;
@@ -766,6 +802,10 @@ public partial class Interpreter {
         error.Located || state.Reading() is null || state.Location() is not { } place ? error : error.At(place, included: false);
 
     private Result Finish(Result result) {
+        if (result is Error { Leaving: { } bye }) {
+            return bye;
+        }
+
         if (result is Error error) {
             state.Reset(keepStacks: error.Code == Errors.Quit);
         }
@@ -792,7 +832,7 @@ public partial class Interpreter {
         idling = scheduler.Idle = false;
         output.Restore();
 
-        var interrupted = state.Pressed;
+        var interrupted = state.Pressed || scheduler.Leaving is not null;
         scheduler.Dismiss();
 
         var text = string.Join('\n', printed.ToString().Split('\n').Select(line => line.Length > 0 ? Margin + line : line));

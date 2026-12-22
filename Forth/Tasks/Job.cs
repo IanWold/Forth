@@ -48,21 +48,27 @@ public class Job(long address, string name) {
     public Seal[]? Seals { get; set; }
     public string? PackageFolder { get; set; }
     public Scope? Scope { get; set; }
+    public TaskState Outcome { get; set; } = TaskState.Made;
+    public Error? Failure { get; set; }
+    public bool Reported { get; set; }
+    public bool Joined { get; set; }
+    public bool Cancelled { get; set; }
+    public Job? Joining { get; set; }
+    public string? Waits { get; set; }
 
     public void Reset() {
-        Stack = new();
-        ReturnStack = new();
-        Floats = new();
-        Bigs = new();
-        Loops = new();
-        Locals = new long[64];
+        Stack.Clear();
+        ReturnStack.Clear();
+        Floats.Clear();
+        Bigs.Clear();
+        Loops.Count = 0;
         LocalBase = LocalTop = Depth = 0;
         Caught = null;
         Trial = null;
         LastMatch = null;
-        RequestHeaders = [];
-        ResponseHeaders = [with(StringComparer.OrdinalIgnoreCase)];
-        LogFields = [];
+        RequestHeaders.Clear();
+        ResponseHeaders.Clear();
+        LogFields.Clear();
         Redirect = null;
         Mount = null;
         Escaper = null;
@@ -70,12 +76,15 @@ public class Job(long address, string name) {
         Errno = 0;
         Held = 0;
         Deadline = long.MaxValue;
-        Later = [];
+        Later.Clear();
         Seals = null;
         PackageFolder = null;
         Scope = null;
         Wait = Wait.None;
         Ready = null;
+        Pending = null;
         Awakened = false;
+        Joining = null;
+        Waits = null;
     }
 }

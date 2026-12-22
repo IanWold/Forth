@@ -615,11 +615,12 @@ public static partial class Words {
 
                 : COUNTDOWN ( -- )  0 3 DO I . 1000 MS -1 +LOOP ;
 
-            Other tasks take turns while MS waits, so 0 MS does the same thing as PAUSE.
+            0 MS does the same thing as PAUSE.
             S>DURATION? reads a duration such as 1m30s in milliseconds, ready for MS.
 
             See also: TIME&DATE, S>DURATION?, KEY?, PAUSE
-            """
+            """,
+            Waiting.Always
         ] =
             Take((state, milliseconds) => {
                 state.Output.Flush();

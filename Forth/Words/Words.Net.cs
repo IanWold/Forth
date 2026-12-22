@@ -45,14 +45,14 @@ public static partial class Words {
                 S" http://localhost:8765/missing" HTTP-GET .  DROP FREE THROW  \ 404
 
             It follows redirects, and HTTP-HEADER adds headers to the request.
-            While it waits for the server, other tasks get a turn, and Ctrl+C stops it with exception -28.
-            It throws exception -274 if it can't reach the server, or the server doesn't answer within HTTP-TIMEOUT, and -275 if the URL isn't right.
+            It throws exception -274 if it can't reach the server, -292 if the server doesn't answer within HTTP-TIMEOUT, and -275 if the URL isn't right.
 
             HTTP-GET isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: HTTP-POST, HTTP-HEADER, HTTP-HEADER@, HTTP-SAVE, HTTP-TIMEOUT, FREE
             """,
-            Lifetime.Caller("The string", "FREE")
+            Lifetime.Caller("The string", "FREE"),
+            Waiting.Always
         ] =
             Http("GET", sending: false),
 
@@ -76,7 +76,8 @@ public static partial class Words {
 
             See also: HTTP-GET, HTTP-PUT, HTTP-PATCH, HTTP-REQUEST, HTTP-HEADER, JSON{
             """,
-            Lifetime.Caller("The string", "FREE")
+            Lifetime.Caller("The string", "FREE"),
+            Waiting.Always
         ] =
             Http("POST", sending: true),
 
@@ -94,7 +95,8 @@ public static partial class Words {
 
             See also: HTTP-POST, HTTP-PATCH, HTTP-DELETE, HTTP-REQUEST
             """,
-            Lifetime.Caller("The string", "FREE")
+            Lifetime.Caller("The string", "FREE"),
+            Waiting.Always
         ] =
             Http("PUT", sending: true),
 
@@ -112,7 +114,8 @@ public static partial class Words {
 
             See also: HTTP-POST, HTTP-PUT, HTTP-REQUEST
             """,
-            Lifetime.Caller("The string", "FREE")
+            Lifetime.Caller("The string", "FREE"),
+            Waiting.Always
         ] =
             Http("PATCH", sending: true),
 
@@ -130,7 +133,8 @@ public static partial class Words {
 
             See also: HTTP-GET, HTTP-PUT, HTTP-REQUEST
             """,
-            Lifetime.Caller("The string", "FREE")
+            Lifetime.Caller("The string", "FREE"),
+            Waiting.Always
         ] =
             Http("DELETE", sending: false),
 
@@ -155,7 +159,8 @@ public static partial class Words {
 
             See also: HTTP-GET, HTTP-POST, HTTP-HEADER@
             """,
-            Lifetime.Caller("The string", "FREE")
+            Lifetime.Caller("The string", "FREE"),
+            Waiting.Always
         ] =
             new(state => {
                 if (state.Stack.Count < 6) {
@@ -193,7 +198,8 @@ public static partial class Words {
             HTTP-SAVE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: HTTP-GET, HTTP-TIMEOUT, SLURP-FILE, BIN
-            """
+            """,
+            Waiting.Always
         ] =
             Regions((state, url, urlLength, file, fileLength) => {
                 var address = ReadText(state, url, urlLength).ToString();
@@ -289,12 +295,12 @@ public static partial class Words {
         ["HTTP-TIMEOUT", """
             ( -- n )
 
-            Leaves how many milliseconds an HTTP request can take before it throws exception -274.
+            Leaves how many milliseconds an HTTP request can take before it throws exception -292.
             It's 100000 at first, which is 100 seconds, and it's a VALUE, so TO changes it.
             When it's 0, a request can take as long as it needs.
 
                 200 TO HTTP-TIMEOUT
-                S" http://localhost:8765/slow" ' HTTP-GET CATCH .  2DROP  \ -274
+                S" http://localhost:8765/slow" ' HTTP-GET CATCH .  2DROP  \ -292
                 100000 TO HTTP-TIMEOUT
 
             The test server's /slow page waits two seconds before it answers.
@@ -323,14 +329,14 @@ public static partial class Words {
 
             The name can also be an address, such as 127.0.0.1 or ::1.
             What goes over the connection is UTF-8 text, as in a file opened without BIN.
-            While it waits for the other end, other tasks get a turn, and Ctrl+C stops it with exception -28, as it does READ-LINE and the other words that read.
             It throws exception -274 if it can't connect, as when nothing listens on the port, and -24 if n isn't from 1 to 65535.
 
             OPEN-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CLOSE-SOCKET, CREATE-SERVER, ACCEPT-SOCKET, READ-SOCKET, WRITE-SOCKET, HTTP-GET
             """,
-            Lifetime.Caller("The connection", "CLOSE-SOCKET")
+            Lifetime.Caller("The connection", "CLOSE-SOCKET"),
+            Waiting.Always
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -448,14 +454,14 @@ public static partial class Words {
                 CALLER CLOSE-SOCKET  ANSWERER CLOSE-SOCKET  SERVER CLOSE-SERVER
 
             SERVE takes connections one after another, and runs a word on each.
-            While it waits, other tasks get a turn, and Ctrl+C stops it with exception -28.
             It throws exception -269 if server isn't one from CREATE-SERVER.
 
             ACCEPT-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CREATE-SERVER, SERVE, CLOSE-SOCKET, OPEN-SOCKET
             """,
-            Lifetime.Caller("The connection", "CLOSE-SOCKET")
+            Lifetime.Caller("The connection", "CLOSE-SOCKET"),
+            Waiting.Always
         ] =
             Take((state, id) => {
                 if (Server(state, id, out var server) is Error error) {
@@ -534,14 +540,14 @@ public static partial class Words {
             Unlike READ-FILE, it doesn't wait for all u1 characters, so it suits messages that don't end with a line break.
             The connection comes first, as in Gforth.
             Gforth's READ-SOCKET gives up after a while and leaves an empty string, but this one waits until something arrives or the connection closes.
-            While it waits, other tasks get a turn, and Ctrl+C stops it with exception -28.
             The connection can also be a file id made in Forth, a value of READER, and then it reads what the value's READ-FILE gives at once.
             It throws exception -37 if it can't read from the connection.
 
             READ-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: WRITE-SOCKET, READ-LINE, READ-FILE, OPEN-SOCKET
-            """
+            """,
+            Waiting.Always
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -599,7 +605,8 @@ public static partial class Words {
             WRITE-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: READ-SOCKET, WRITE-LINE, WRITE-FILE, OPEN-SOCKET
-            """
+            """,
+            Waiting.Always
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -648,13 +655,14 @@ public static partial class Words {
                 ' VISIT VISITOR START-TASK
                 8709 ' GREET-ONCE ' SERVE CATCH .  2DROP  100 MS  \ 1 Hello from Forth
 
-            While SERVE waits for a connection, other tasks get a turn, so a task can run a server while the rest of the program goes on.
+            Since other tasks take turns while SERVE waits for a connection, a task can run a server while the rest of the program goes on.
             It throws exception -274 if it can't listen, usually because another program already listens on the port.
 
             SERVE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CREATE-SERVER, ACCEPT-SOCKET, START-TASK, CATCH
-            """
+            """,
+            Waiting.Always
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -821,7 +829,7 @@ public static partial class Words {
         }
 
         return task.IsCompletedSuccessfully ? Result.Ok
-            : task.IsCanceled ? new Error(Errors.NetworkFailure, $"{failure}: Timed out after {state.Memory[State.HttpTimeout]} ms, which HTTP-TIMEOUT sets.")
+            : task.IsCanceled ? new Error(Errors.TimeLimit, $"{failure}: Timed out after {state.Memory[State.HttpTimeout]} ms, which HTTP-TIMEOUT sets.")
             : new Error(Errors.NetworkFailure, $"{failure}: {task.Exception!.GetBaseException().Message}");
     }
 

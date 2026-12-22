@@ -6,6 +6,7 @@ public enum Wait {
     Stop,
     Mutex,
     Network,
+    Blocking,
     Channel,
-    Load,
+    Ready,
 }

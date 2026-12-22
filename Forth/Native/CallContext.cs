@@ -28,7 +28,7 @@ public class CallContext(State state, bool blocking, CallContext? outer) {
         var scheduler = State.Scheduler;
 
         back = done;
-        away = Task.Factory.StartNew(() => scheduler.Await(done.Task), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        away = Task.Factory.StartNew(() => scheduler.Await(done.Task, blocking: true), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
     public void Reclaim() {
@@ -52,6 +52,6 @@ public class CallContext(State state, bool blocking, CallContext? outer) {
             return Errors.Thrown(Errors.UserInterrupt);
         }
 
-        return Error is { } error ? error : Result.Ok;
+        return Error is { } error ? error : Blocking ? State.Scheduler.Landed() : Result.Ok;
     }
 }

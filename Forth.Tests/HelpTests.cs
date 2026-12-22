@@ -186,6 +186,13 @@ public partial class HelpTests : IDisposable {
 
         Assert.True(unsaid.Count == 0, string.Join('\n', unsaid));
 
+        var silent = interpreter.Waiters()
+            .Where(waiter => Words.TryGetBuiltIn(waiter, out var waits, out _) && waits.Waiting is null && !waits.Description.Split('\n')[0].Contains("xt"))
+            .Select(waiter => $"{waiter} waits, but its help doesn't say so.")
+            .ToList();
+
+        Assert.True(silent.Count == 0, string.Join('\n', silent));
+
         if (description.Split('\n')[^1] is var last && last.StartsWith(SeeAlso)) {
             Assert.All(last[SeeAlso.Length..].Split(", "), link => Assert.True(Words.TryGetBuiltIn(link, out _, out _), $"{link} isn't a word."));
         }

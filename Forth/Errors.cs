@@ -82,6 +82,8 @@ public static class Errors {
     public const long NoCallbacks = -296;
     public const long LibraryTwice = -297;
     public const long MethodMismatch = -298;
+    public const long Cancelled = -299;
+    public const long Leaving = long.MinValue;
     public const long FirstException = -2048;
 
     private static readonly string[] Standard = [
@@ -210,6 +212,7 @@ public static class Errors {
         "No callbacks left.",
         "Library loaded twice.",
         "Method disagrees with its selector.",
+        "Task cancelled.",
     ];
 
     public static Error Thrown(long code) =>

@@ -13,7 +13,7 @@ S" note.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ Hello
 
 Files, folders and connections are yours in the same way, and the help names the word that closes each, such as `CLOSE-FILE` for the file id that `OPEN-FILE` leaves.
 
-Some things are short-lived. `N>S`, `FORMAT`, `>BASE64` and the other words that work out a string leave it in one of eight places that a task takes in turn, so it lasts until the task has made eight more short-lived strings. That's plenty for handing it to the next word, but not for keeping it:
+Some things are short-lived. `N>S`, `FORMAT`, `>BASE64` and the other words that work out a string leave it in one of eight places that a task takes in turn, so it lasts until the task has made eight more short-lived strings, or until the task's word ends. That's plenty for handing it to the next word, but not for keeping it:
 
 ```forth
 42 N>S 2CONSTANT ANSWER

@@ -14,7 +14,7 @@ S" http://localhost:8765/missing" HTTP-GET .  DROP FREE THROW  \ 404
 
 `HTTP-GET` reads the page as text, which won't do for a picture, so `HTTP-SAVE` downloads a file byte for byte, straight to the disk. HTTPS works too, with the certificates that the computer trusts.
 
-A request that takes longer than `HTTP-TIMEOUT`, which is 100 seconds at first, throws exception -274, as it does when the server can't be reached. Ctrl+C stops a request that's waiting.
+A request that takes longer than `HTTP-TIMEOUT`, which is 100 seconds at first, throws exception -292, the same exception `TIMEOUT-EXECUTE` throws, so a program can tell it from a server that can't be reached, which throws -274. Ctrl+C stops a request that's waiting.
 
 ## Web services
 

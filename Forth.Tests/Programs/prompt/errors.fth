@@ -134,7 +134,8 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -296 THROW                          \ Error: THROW: No callbacks left.
 -297 THROW                          \ Error: THROW: Library loaded twice.
 -298 THROW                          \ Error: THROW: Method disagrees with its selector.
--299 THROW                          \ Error: THROW: Uncaught exception -299.
+-299 THROW                          \ Error: THROW: Task cancelled.
+-300 THROW                          \ Error: THROW: Uncaught exception -300.
 S" Too cold." EXCEPTION THROW       \ Error: THROW: Too cold.
 -2049 THROW                         \ Error: THROW: Uncaught exception -2049.
 QUOTED                              \ Error: QUOTED: EXECUTE: /: Division by zero.

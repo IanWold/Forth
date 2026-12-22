@@ -1,7 +1,7 @@
 namespace Forth;
 
 public record Lifetime(LifetimeKind Kind, string Sentence, string? Release = null) {
-    public const string Ring = "this task has made eight more short-lived strings";
+    public const string Ring = "this task has made eight more short-lived strings, or has ended";
 
     public static Lifetime Caller(string thing, string release) =>
         new(LifetimeKind.Caller, release is "FREE" or "$FREE" or "NATIVE-FREE"
@@ -14,11 +14,14 @@ public record Lifetime(LifetimeKind Kind, string Sentence, string? Release = nul
     public static Lifetime ShortLived(string thing = "The string", string until = Ring) =>
         new(LifetimeKind.ShortLived, $"{thing} is short-lived, and lasts until {until}.");
 
-    public string Place(string help) {
+    public string Place(string help) =>
+        Place(help, Sentence);
+
+    public static string Place(string help, string sentence) {
         var start = help.IndexOf("\n\n", StringComparison.Ordinal);
 
         if (start < 0) {
-            return $"{help.TrimEnd()}\n\n{Sentence}";
+            return $"{help.TrimEnd()}\n\n{sentence}";
         }
 
         var end = help.IndexOf("\n\n", start + 2, StringComparison.Ordinal);
@@ -28,11 +31,11 @@ public record Lifetime(LifetimeKind Kind, string Sentence, string? Release = nul
         }
 
         if (help[end - 1] != ':') {
-            return help.Insert(end, $"\n{Sentence}");
+            return help.Insert(end, $"\n{sentence}");
         }
 
         var last = help.LastIndexOf('\n', end - 1) + 1;
 
-        return help.Insert(last, $"{Sentence}\n");
+        return help.Insert(last, $"{sentence}\n");
     }
 }
