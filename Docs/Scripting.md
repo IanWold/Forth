@@ -143,6 +143,8 @@ Messages that aren't part of a program's output belong on standard error, so the
 S" Something went wrong" STDERR WRITE-LINE THROW  \ Something went wrong
 ```
 
+## Errors
+
 To stop with a message of its own, a program can make an exception with `EXCEPTION`, which leaves a number for `THROW`. When nothing catches it, Ian's Forth prints the message, and a program run from the command line ends with exit status 1:
 
 ```forth
@@ -152,6 +154,43 @@ S" Requires a file name." EXCEPTION CONSTANT NO-FILE
 ```
 
 `CATCH` can tell each exception apart from Forth's own, since each one has a number of its own.
+
+`THROW$` throws a number with a message that the program makes as it runs, so the message can say which value was wrong. It takes the number first, as `THROW` does, and 0 throws nothing:
+
+```forth
+: CHECK-DAYS ( n -- n )  DUP 1 15 WITHIN 0= IF -24 S" Requires from 1 to 14 days." THROW$ THEN ;
+30 CHECK-DAYS  \ CHECK-DAYS: Requires from 1 to 14 days.
+```
+
+Given the number of the error that `CATCH` just caught, `THROW$` throws that error again with the new text in front. The message then says what the program was doing and still says why it failed, and the trace still shows where. Save this as `stations.fth`:
+
+```forth stations.fth
+: LOAD-STATIONS ( -- )  S" stations.json" SLURP-FILE 2DROP ;
+: SETUP ( -- )  ['] LOAD-STATIONS CATCH ?DUP IF S" Unable to load the stations." THROW$ THEN ;
+SETUP
+```
+
+```console
+$ ians-forth stations.fth
+stations.fth:3:1: error: Unable to load the stations: SLURP-FILE: File not found: stations.json [-38]
+  at LOAD-STATIONS (stations.fth:1:43)
+  at THROW$ (built in)
+  at SETUP (stations.fth:2:82)
+```
+
+A program that carries on after an error can log it instead. `ERROR$` leaves the message of the error with a number that the task caught last, and `ERROR-LOCATION` leaves where it happened, as the trace's lines show it:
+
+```forth
+: LOAD-STATIONS ( -- )  S" stations.json" SLURP-FILE 2DROP ;
+: SETUP ( -- )  ['] LOAD-STATIONS CATCH ?DUP IF S" Unable to load the stations." THROW$ THEN ;
+: LOG-FAILURE ( n -- )  DUP ERROR-LOCATION S" at" LOG-FIELD  ERROR$ LOG-ERROR ;
+: START ( -- )  ['] SETUP CATCH ?DUP IF LOG-FAILURE THEN ;
+START  \ 2026-12-14T09:30:00Z ERROR Unable to load the stations: File not found: stations.json at=LOAD-STATIONS
+```
+
+In a file, the place has the file, line and column too, such as `LOAD-STATIONS (stations.fth:1:43)`.
+
+An error that a task passes on through `JOIN` keeps the task's trace, with an `in task` line where the task's part of it ends, and `ERROR-LOCATION` ends with the task's name. An error in a package's words starts with the package's name, such as `tides: Requires a station other than 0.`, so it's clear which package it came from. And a program that runs out of memory throws -59, which `CATCH` can catch as it catches any other error.
 
 ## Files
 
@@ -609,4 +648,21 @@ $ ians-forth chatty.fth --verbose
 TRUE TO LOG-JSON
 S" notes.txt" S" file" LOG-FIELD  S" Backup finished" LOG-INFO  \ {"time":"2026-12-14T09:30:00Z","level":"INFO","msg":"Backup finished","file":"notes.txt"}
 FALSE TO LOG-JSON
+```
+
+A line logged by any task but the main one has a `task` field with the task's name, right after the message, so lines from tasks that run at the same time can be told apart:
+
+```forth
+TASK SAMPLER  SAMPLER CONSTRUCT
+: SAMPLE-RAIN ( -- )  S" Sampled" LOG-INFO ;
+' SAMPLE-RAIN SAMPLER START-TASK  SAMPLER JOIN  \ 2026-12-14T09:30:00Z INFO Sampled task=SAMPLER
+```
+
+`LOG-FID` is the same for every task, so changing it moves the whole program's log. `LOGFILE-EXECUTE` sends only one task's lines somewhere else while a word runs, which lets a test read back what that word logs:
+
+```forth
+VARIABLE RAIN-LOG
+RAIN-LOG $>FILE VALUE RAIN-FILE
+RAIN-FILE ' SAMPLE-RAIN LOGFILE-EXECUTE  RAIN-FILE CLOSE-FILE THROW
+RAIN-LOG $@ TYPE  \ 2026-12-14T09:30:00Z INFO Sampled
 ```

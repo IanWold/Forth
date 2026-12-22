@@ -94,50 +94,54 @@ BAD                                 \ Error: BAD: Unable to recognize word.
 : EMPTY-IF IF THEN ;
 : ENDLESS RECURSE ;
 : QUOTED [: 1 0 / ;] EXECUTE ;
+: REWORDS ['] OUTER CATCH ?DUP IF S" Unable to share the bill." THROW$ THEN ;
+: SPLITS REWORDS ;
 
 OUTER                               \ Error: OUTER: INNER: /: Division by zero.
-RETHROWS                            \ Error: RETHROWS: THROW: INNER: /: Division by zero.
+RETHROWS                            \ Error: RETHROWS: INNER: /: Division by zero.
 TRUE STOPS                          \ Error: STOPS: That's enough.
 EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on the stack.
--10 THROW                           \ Error: THROW: Division by zero.
-1234 THROW                          \ Error: THROW: Uncaught exception 1234.
--256 THROW                          \ Error: THROW: Invalid execution token.
--263 THROW                          \ Error: THROW: OPEN-DIR failed.
--268 THROW                          \ Error: THROW: Invalid pattern.
--269 THROW                          \ Error: THROW: Invalid handle.
--270 THROW                          \ Error: THROW: Invalid JSON.
--271 THROW                          \ Error: THROW: Invalid JSON path.
--272 THROW                          \ Error: THROW: JSON value not found.
--273 THROW                          \ Error: THROW: Invalid encoding.
--274 THROW                          \ Error: THROW: Network failure.
--275 THROW                          \ Error: THROW: Invalid request.
--276 THROW                          \ Error: THROW: Serial port failure.
--277 THROW                          \ Error: THROW: Requires a newer Ian's Forth.
--278 THROW                          \ Error: THROW: Unknown time zone.
--279 THROW                          \ Error: THROW: Assertion failed.
--280 THROW                          \ Error: THROW: Invalid XML.
--281 THROW                          \ Error: THROW: Invalid XML path.
--282 THROW                          \ Error: THROW: XML value not found.
--283 THROW                          \ Error: THROW: COPY-FILE failed.
--284 THROW                          \ Error: THROW: DELETE-TREE failed.
--285 THROW                          \ Error: THROW: FILE-MODIFIED failed.
--286 THROW                          \ Error: THROW: FILE-MODE failed.
--287 THROW                          \ Error: THROW: SET-FILE-MODE failed.
--288 THROW                          \ Error: THROW: Invalid compressed data.
--289 THROW                          \ Error: THROW: Invalid archive.
--290 THROW                          \ Error: THROW: COPY-FID failed.
--291 THROW                          \ Error: THROW: Unable to start a program.
--292 THROW                          \ Error: THROW: Time limit reached.
--293 THROW                          \ Error: THROW: Channel closed.
--294 THROW                          \ Error: THROW: Missing method.
--295 THROW                          \ Error: THROW: C function not found.
--296 THROW                          \ Error: THROW: No callbacks left.
--297 THROW                          \ Error: THROW: Library loaded twice.
--298 THROW                          \ Error: THROW: Method disagrees with its selector.
--299 THROW                          \ Error: THROW: Task cancelled.
--300 THROW                          \ Error: THROW: Uncaught exception -300.
-S" Too cold." EXCEPTION THROW       \ Error: THROW: Too cold.
--2049 THROW                         \ Error: THROW: Uncaught exception -2049.
+-10 THROW                           \ Error: Division by zero.
+1234 THROW                          \ Error: Uncaught exception 1234.
+-256 THROW                          \ Error: Invalid execution token.
+-263 THROW                          \ Error: OPEN-DIR failed.
+-268 THROW                          \ Error: Invalid pattern.
+-269 THROW                          \ Error: Invalid handle.
+-270 THROW                          \ Error: Invalid JSON.
+-271 THROW                          \ Error: Invalid JSON path.
+-272 THROW                          \ Error: JSON value not found.
+-273 THROW                          \ Error: Invalid encoding.
+-274 THROW                          \ Error: Network failure.
+-275 THROW                          \ Error: Invalid request.
+-276 THROW                          \ Error: Serial port failure.
+-277 THROW                          \ Error: Requires a newer Ian's Forth.
+-278 THROW                          \ Error: Unknown time zone.
+-279 THROW                          \ Error: Assertion failed.
+-280 THROW                          \ Error: Invalid XML.
+-281 THROW                          \ Error: Invalid XML path.
+-282 THROW                          \ Error: XML value not found.
+-283 THROW                          \ Error: COPY-FILE failed.
+-284 THROW                          \ Error: DELETE-TREE failed.
+-285 THROW                          \ Error: FILE-MODIFIED failed.
+-286 THROW                          \ Error: FILE-MODE failed.
+-287 THROW                          \ Error: SET-FILE-MODE failed.
+-288 THROW                          \ Error: Invalid compressed data.
+-289 THROW                          \ Error: Invalid archive.
+-290 THROW                          \ Error: COPY-FID failed.
+-291 THROW                          \ Error: Unable to start a program.
+-292 THROW                          \ Error: Time limit reached.
+-293 THROW                          \ Error: Channel closed.
+-294 THROW                          \ Error: Missing method.
+-295 THROW                          \ Error: C function not found.
+-296 THROW                          \ Error: No callbacks left.
+-297 THROW                          \ Error: Library loaded twice.
+-298 THROW                          \ Error: Method disagrees with its selector.
+-299 THROW                          \ Error: Task cancelled.
+-300 THROW                          \ Error: Uncaught exception -300.
+S" Too cold." EXCEPTION THROW       \ Error: Too cold.
+-24 S" Too windy." THROW$           \ Error: Too windy.
+SPLITS                              \ Error: SPLITS: REWORDS: Unable to share the bill: OUTER: INNER: /: Division by zero.
+-2049 THROW                         \ Error: Uncaught exception -2049.
 QUOTED                              \ Error: QUOTED: EXECUTE: /: Division by zero.
 ENDLESS                             \ Error: ... ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: Return stack overflow.
 

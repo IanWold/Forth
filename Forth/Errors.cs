@@ -39,6 +39,7 @@ public static class Errors {
     public const long OrderUnderflow = -50;
     public const long Quit = -56;
     public const long Conditional = -58;
+    public const long AllocateFailed = -59;
     public const long InvalidToken = -256;
     public const long Protected = -257;
     public const long Unset = -258;
@@ -262,7 +263,10 @@ public static class Errors {
         new(EmptyName, "Requires a name.");
 
     public static Error TooLong(long most = Memory.Limit) =>
-        new(-59, $"Requires a string of at most {most} characters.");
+        new(AllocateFailed, $"Requires a string of at most {most} characters.");
+
+    public static Error OutOfMemory() =>
+        new(AllocateFailed, "Out of memory.");
 
     private static string Requires(int count, string where) =>
         count == 1 ? $"Requires 1 value on {where}." : $"Requires {count} values on {where}.";

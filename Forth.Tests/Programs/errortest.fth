@@ -285,4 +285,45 @@ T{ FIRST-PROBLEM ' PROBLEM CATCH NIP SECOND-PROBLEM ' PROBLEM CATCH NIP -> FIRST
 T{ S" " EXCEPTION SECOND-PROBLEM - -> -1 }T
 T{ ' EXCEPTION CATCH -> -4 }T
 
+TESTING ERROR$ ERROR-LOCATION THROW$
+
+: WIND-ERROR ( -- )  -24 S" Requires a wind speed." THROW$ ;
+: GAUGE ( -- )  WIND-ERROR ;
+: READ-GAUGE ( -- )  S" no-such-gauge.json" SLURP-FILE 2DROP ;
+: CALIBRATE ( -- )  ['] READ-GAUGE CATCH ?DUP IF S" Unable to calibrate." THROW$ THEN ;
+: RECALIBRATE ( -- )  ['] CALIBRATE CATCH ?DUP IF S" Unable to start" THROW$ THEN ;
+: KEEPS-MESSAGE ( -- )  ['] READ-GAUGE CATCH ?DUP IF S" " THROW$ THEN ;
+: NEW-CODE ( -- )  ['] READ-GAUGE CATCH IF 7 S" Gauge seven failed." THROW$ THEN ;
+: REWORDS-LATER ( -- )  ['] READ-GAUGE CATCH DROP  -38 S" Too late." THROW$ ;
+S" Too windy." EXCEPTION CONSTANT TOO-WINDY
+: PLACED? ( addr1 u1 addr2 u2 addr3 u3 -- flag )  2>R  2OVER 2SWAP STRING-PREFIX?  -ROT 2R> STRING-SUFFIX? AND ;
+
+T{ ' GAUGE CATCH -> -24 }T
+T{ -24 ERROR$ S" Requires a wind speed." S= -> TRUE }T
+T{ -24 ERROR-LOCATION S" WIND-ERROR (" S" errortest.fth:290:53)" PLACED? -> TRUE }T
+T{ ' CALIBRATE CATCH -> -38 }T
+T{ -38 ERROR$ S" Unable to calibrate: File not found: no-such-gauge.json" S= -> TRUE }T
+T{ -38 ERROR-LOCATION S" READ-GAUGE (" S" errortest.fth:292:45)" PLACED? -> TRUE }T
+T{ ' RECALIBRATE CATCH -38 ERROR$ S" Unable to start: Unable to calibrate: File not found: no-such-gauge.json" S= -> -38 TRUE }T
+T{ ' KEEPS-MESSAGE CATCH -38 ERROR$ S" File not found: no-such-gauge.json" S= -> -38 TRUE }T
+T{ ' NEW-CODE CATCH 7 ERROR$ S" Gauge seven failed." S= -> 7 TRUE }T
+T{ 7 ERROR-LOCATION S" NEW-CODE (" S" errortest.fth:296:70)" PLACED? -> TRUE }T
+T{ ' REWORDS-LATER CATCH -38 ERROR$ S" Too late: File not found: no-such-gauge.json" S= -> -38 TRUE }T
+T{ 5 0 S" Unused" THROW$ -> 5 }T
+T{ 0 ERROR$ NIP -> 0 }T
+T{ 12345 ERROR$ S" Uncaught exception 12345." S= -> TRUE }T
+T{ 12345 ERROR-LOCATION NIP -> 0 }T
+T{ TOO-WINDY ERROR$ S" Too windy." S= -> TRUE }T
+T{ TOO-WINDY S" " ' THROW$ CATCH NIP NIP NIP TOO-WINDY ERROR$ S" Too windy." S= -> TOO-WINDY TRUE }T
+T{ S\" 99 S\" Thrown outside a definition.\" THROW$" THROWN 99 ERROR$ S" Thrown outside a definition." S= -> 99 TRUE }T
+T{ S" no-such-gauge.json" ' SLURP-FILE CATCH NIP NIP -38 ERROR-LOCATION S" " S" errortest.fth:319:40" PLACED? -> -38 TRUE }T
+T{ 1 -1 3 ' THROW$ CATCH NIP NIP NIP -> -9 }T
+T{ 1 ' THROW$ CATCH -> 1 -4 }T
+
+TASK GAUGE-TASK  GAUGE-TASK CONSTRUCT
+
+T{ ' GAUGE GAUGE-TASK START-TASK  GAUGE-TASK ' JOIN CATCH NIP -> -24 }T
+T{ -24 ERROR$ S" Requires a wind speed." S= -> TRUE }T
+T{ -24 ERROR-LOCATION S" WIND-ERROR (" S" errortest.fth:290:53) in task GAUGE-TASK" PLACED? -> TRUE }T
+
 CR .( End of error tests) CR

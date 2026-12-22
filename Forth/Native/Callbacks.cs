@@ -137,7 +137,11 @@ public static unsafe partial class Callbacks {
 
             return result;
         }
-        catch (Exception exception) when (exception is not OutOfMemoryException) {
+        catch (OutOfMemoryException) {
+            context.Error ??= Errors.OutOfMemory().Within(callback.Word);
+            return 0;
+        }
+        catch (Exception exception) {
             context.Error ??= new Error(Errors.Unsupported, $"Internal error: {exception.Message}");
             return 0;
         }

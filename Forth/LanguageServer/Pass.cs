@@ -395,9 +395,7 @@ public class Pass {
                 if (Interpreter.Execute(state, token) is Error error) {
                     var framed = error.Within(token);
                     var (row, column) = framed.Opened ?? (source.Line, state.TokenStart + 1);
-                    var prefix = framed.Trace is not null && framed.Frames()[0].Name is { Length: > 0 } name ? $"{name}: " : "";
-
-                    Report(row - 1, column - 1, Reader.End(lines, row - 1, column - 1), $"{prefix}{framed.Text}", framed.Code);
+                    Report(row - 1, column - 1, Reader.End(lines, row - 1, column - 1), framed.Headline, framed.Code);
                     return Result.Ok;
                 }
 

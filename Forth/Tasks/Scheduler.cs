@@ -196,7 +196,7 @@ public class Scheduler(State state) {
 
         job.Joined = true;
 
-        return failure;
+        return failure.Joined();
     }
 
     public Result AwaitAll() =>
@@ -593,7 +593,10 @@ public class Scheduler(State state) {
 
             result = Words.EndScope(state, 0, called);
         }
-        catch (Exception exception) when (exception is not OutOfMemoryException) {
+        catch (OutOfMemoryException) {
+            result = Words.EndScope(state, 0, Errors.OutOfMemory().Within(word));
+        }
+        catch (Exception exception) {
             result = new Error(Errors.Unsupported, $"Internal error: {exception.Message}");
         }
 
@@ -699,7 +702,7 @@ public class Scheduler(State state) {
             state.Warn(later.Task is { } task ? $"{task} failed after an earlier error in its group: {later.Chain}" : $"TASK-GROUP-EXECUTE's word failed after an earlier error: {later.Chain}", "task");
         }
 
-        return group.Failure ?? Result.Ok;
+        return group.Failure?.Joined() ?? Result.Ok;
     }
 
     private Result AwaitMembers(Group group, bool cleanup) {

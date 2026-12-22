@@ -98,9 +98,9 @@ public class Definition(Word word, bool named, List<Word> code, List<int> positi
         return Word.File is { } file ? error.At($"{Words.Shown(file)}:{Word.Line}:{Column}", included: false) : error;
     }
 
-    public Body Seal(int end) {
+    public Body Seal(int end, string? package) {
         Exit.Target = Code.Count;
         Compiled = [.. Code];
-        return new Body(Compiled, [.. Positions], end, Owner, Origin);
+        return new Body(Compiled, [.. Positions], end, Owner, Origin) { Package = package };
     }
 }

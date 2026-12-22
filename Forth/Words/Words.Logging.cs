@@ -22,7 +22,7 @@ public static partial class Words {
 
             LOG-DEBUG, LOG-WARN and LOG-ERROR write lines at the other levels, and LOG-LEVEL leaves out the ones below it.
             LOG-JSON writes the lines as JSON instead, and LOG-FID sends them somewhere else, such as a file.
-            Each line is written whole, so lines from different tasks never run into each other.
+            Each line is written whole, so lines from different tasks never run into each other, and a line from any task but the main one has a task field with the task's name, such as task=SAMPLER, right after the message.
             It throws exception -37 if LOG-FID isn't open for writing, or if writing to it fails.
 
             LOG-INFO isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -205,14 +205,71 @@ public static partial class Words {
 
             It can be a file, STDOUT, a pipe, a socket, a string from $>FILE, or a file id made in Forth, a value of WRITER.
             Each line is written whole and flushed straight away, so a log file has every line that was written, even if the program is stopped.
-            It's the same for every task.
+            It's the same for every task, and LOGFILE-EXECUTE sends one task's lines somewhere else while a word runs.
 
             LOG-FID isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: LOG-INFO, STDERR, CREATE-FILE, $>FILE
+            See also: LOG-INFO, LOGFILE-EXECUTE, STDERR, CREATE-FILE, $>FILE
             """
         ] =
             new Value(State.LogFid),
+
+        ["LOGFILE-EXECUTE", """
+            ( i*x fileid xt -- j*x )
+
+            Runs xt with this task's log lines going to the file, and then sends them back where they went before, even if xt throws an exception.
+
+                VARIABLE CHECKS
+                CHECKS $>FILE VALUE CHECK-LOG
+                : CHECK-GAUGES ( -- )  S" Gauges read" LOG-INFO ;
+                CHECK-LOG ' CHECK-GAUGES LOGFILE-EXECUTE  CHECK-LOG CLOSE-FILE THROW
+                CHECKS $@ TYPE  \ 2026-12-14T09:30:00Z INFO Gauges read
+
+            Only this task's lines go to the file, so other tasks, and tasks that xt starts, keep writing to LOG-FID.
+            That way a test can read back what one word logs, as above, while the rest of the program logs as usual.
+            The file can be anything LOG-FID can be, and a word run by LOGFILE-EXECUTE can use LOGFILE-EXECUTE itself.
+
+            It throws exception -37 if the file isn't open for writing.
+
+            LOGFILE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: LOG-FID, LOG-INFO, OUTFILE-EXECUTE, $>FILE
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var word)) {
+                    return Errors.Token();
+                }
+
+                var id = stateStack.Pop();
+
+                if (!state.TryGetFile(id, out var file)) {
+                    return new Error(Errors.FileError, "Invalid file.");
+                }
+
+                if (!file.CanWrite) {
+                    return file is ForthFid
+                        ? new Error(Errors.InvalidHandle, "Requires a value of WRITER.")
+                        : new Error(Errors.FileError, "Requires a file that's open for writing.");
+                }
+
+                var job = state.Job;
+                var previous = job.LogFid;
+
+                job.LogFid = id;
+
+                try {
+                    return word.Call(state);
+                }
+                finally {
+                    job.LogFid = previous;
+                }
+            }),
     };
 
     private static Result Log(State state, int level, string message) {
@@ -231,10 +288,16 @@ public static partial class Words {
         var (year, month, day) = CivilFromDays(days);
         var stamp = $"{year:D4}-{month:D2}-{day:D2}T{seconds / 3600:D2}:{seconds / 60 % 60:D2}:{seconds % 60:D2}Z";
         var line = new StringBuilder();
+        var task = state.Job == state.Scheduler.Operator ? null : state.Job.Name;
 
         if (memory[State.LogJson] != 0) {
             line.Append($$"""{"time":"{{stamp}}","level":"{{LogLevels[level]}}","msg":""");
             Json.Quote(line, message);
+
+            if (task is not null) {
+                line.Append(""","task":""");
+                Json.Quote(line, task);
+            }
 
             foreach (var field in fields) {
                 line.Append(',');
@@ -258,6 +321,11 @@ public static partial class Words {
                 line.Append(' ').Append(message);
             }
 
+            if (task is not null) {
+                line.Append(" task=");
+                Plain(task);
+            }
+
             foreach (var field in fields) {
                 line.Append(' ');
                 Plain(field.Key);
@@ -268,7 +336,7 @@ public static partial class Words {
 
         line.Append('\n');
 
-        if (!state.TryGetFile(memory[State.LogFid], out var file)) {
+        if (!state.TryGetFile(state.Job.LogFid ?? memory[State.LogFid], out var file)) {
             return new Error(Errors.FileError, "Requires LOG-FID to be an open file.");
         }
 
