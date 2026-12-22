@@ -57,7 +57,7 @@ T{ S" echo Wörld 😀" SH-GET S\" Wörld 😀\n" SAME? -> TRUE }T
 T{ S" printf 'a\nb'" SH-GET S\" a\nb" SAME? -> TRUE }T
 T{ S" exit 3" SH-GET S" " SAME? $? -> TRUE 3 }T
 T{ S" echo Done" SH-GET S\" Done\n" SAME? $? -> TRUE 0 }T
-T{ S" printf '\377a'" SH-GET FIRST-CHAR -> 255 2 }T
+T{ S" printf '\377a'" SH-GET FIRST-CHAR -> $FFFD 2 }T
 T{ S" seq 1 100000" SH-GET SWAP FREE THROW -> 588895 }T
 
 TESTING SH-QUOTE
@@ -126,7 +126,7 @@ HUGE 200000 CHAR x FILL
 T{ S" echo" S" Hello" 2 RUN S\" Hello\n" SAME? $? -> TRUE 0 }T
 T{ S" printf" S" [%s]" S\" it's \"$HOME\" & `x`; *" 3 RUN S\" [it's \"$HOME\" & `x`; *]" SAME? -> TRUE }T
 T{ S" printf" S" [%s] [%s]" S" Wörld 😀" S" " 4 RUN S" [Wörld 😀] []" SAME? -> TRUE }T
-T{ S" printf" S" \377a" 2 RUN FIRST-CHAR -> 255 2 }T
+T{ S" printf" S" \377a" 2 RUN FIRST-CHAR -> $FFFD 2 }T
 T{ S" sh" S" -c" S" exit 3" 3 RUN S" " SAME? $? -> TRUE 3 }T
 T{ S" seq" S" 1" S" 100000" 3 RUN SWAP FREE THROW -> 588895 }T
 T{ S\" pear\napple\n" S" sort" 1 RUN-WITH S\" apple\npear\n" SAME? $? -> TRUE 0 }T

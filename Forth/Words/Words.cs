@@ -912,7 +912,7 @@ public static partial class Words {
         }
 
         if (length > Memory.Limit) {
-            return new Error(-59, $"Requires a string of at most {Memory.Limit} characters.");
+            return Errors.TooLong();
         }
 
         if (!state.Memory.TryHand(length, out var address)) {

@@ -258,6 +258,9 @@ public static class Errors {
     public static Error Name() =>
         new(EmptyName, "Requires a name.");
 
+    public static Error TooLong(long most = Memory.Limit) =>
+        new(-59, $"Requires a string of at most {most} characters.");
+
     private static string Requires(int count, string where) =>
         count == 1 ? $"Requires 1 value on {where}." : $"Requires {count} values on {where}.";
 }

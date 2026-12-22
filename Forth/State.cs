@@ -563,7 +563,7 @@ public class State {
             }
 
             if (length > Memory.Limit) {
-                return new Error(-59, $"Requires a string of at most {Memory.Limit} characters.");
+                return Errors.TooLong();
             }
         }
 
@@ -580,7 +580,7 @@ public class State {
         address = 0;
 
         if (codes.Length > Memory.Limit) {
-            return new Error(-59, $"Requires a string of at most {Memory.Limit} characters.");
+            return Errors.TooLong();
         }
 
         if (!TryLend(codes.Length, out address)) {
@@ -596,7 +596,7 @@ public class State {
         address = 0;
 
         if (bytes.Length > Memory.Limit) {
-            return new Error(-59, $"Requires a string of at most {Memory.Limit} bytes.");
+            return Errors.TooLong();
         }
 
         if (!TryLend(bytes.Length, out address)) {

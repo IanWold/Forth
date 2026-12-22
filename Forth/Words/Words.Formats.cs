@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Text;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -214,22 +215,34 @@ public static partial class Words {
 
             The words that work on bytes, such as >BASE64 and SHA256, need it for text with characters above 127, such as é.
             Each character becomes 1 to 4 bytes, the ones WRITE-FILE writes for it to a file opened without BIN.
+            It throws exception -12 for a cell that isn't a Unicode character, such as a negative number, a surrogate from $D800 to $DFFF, or a number above $10FFFF, and the message gives its index.
 
             >UTF8 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: UTF8>, >BASE64, SHA256, BIN
+            See also: UTF8>, >UTF16, >BASE64, SHA256, BIN
             """,
             Lifetime.ShortLived()
         ] =
             Region((state, address, length) => {
-                var bytes = ToUtf8(state.Memory.Span(address, length));
-                var codes = new long[bytes.Length];
+                var text = state.Memory.Span(address, length);
+                var bytes = new byte[length * 4];
+                var count = 0;
 
-                for (var i = 0; i < codes.Length; i++) {
-                    codes[i] = bytes[i];
+                for (var i = 0; i < text.Length; i++) {
+                    var code = text[i];
+
+                    if (code is >= 0 and < 0x80) {
+                        bytes[count++] = (byte)code;
+                    }
+                    else if (IsCharacter(code)) {
+                        count += new Rune((int)code).EncodeToUtf8(bytes.AsSpan(count));
+                    }
+                    else {
+                        return NotCharacter(code, i);
+                    }
                 }
 
-                return PushCodes(state, codes);
+                return PushBytes(state, bytes.AsSpan(0, count));
             }),
 
         ["UTF8>", """
@@ -239,16 +252,133 @@ public static partial class Words {
 
                 S" Y2Fmw6k=" BASE64> UTF8> TYPE  \ café
 
-            It reads them as READ-FILE does from a file opened without BIN, so a byte that isn't part of valid UTF-8 comes through as it is.
+            It checks the bytes as it reads them.
+            It throws exception -273 for bytes that aren't UTF-8, such as a byte that can't start a character, a character written in more bytes than it needs, or a surrogate, and -39 if the bytes end partway through a character, as they can when text arrives a piece at a time.
+            Either way, the message gives the index of the byte where the bad character starts:
+
+                S" 63c328" HEX> ' UTF8> CATCH . 2DROP  \ -273
+                S" 63c3" HEX> ' UTF8> CATCH . 2DROP  \ -39
+
             It throws exception -12 if a character is above 255, since it isn't a byte.
+            A file opened without BIN reads UTF-8 without throwing, and puts the replacement character, $FFFD, in place of each bad character instead.
 
             UTF8> isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: >UTF8, BASE64>, HEX>, BIN
+            See also: >UTF8, UTF16>, BASE64>, HEX>, BIN
             """,
             Lifetime.ShortLived()
         ] =
-            Bytes((state, bytes) => PushCodes(state, CollectionsMarshal.AsSpan(FromUtf8(bytes)))),
+            Bytes((state, bytes) => {
+                var codes = new long[bytes.Length];
+
+                return FromUtf8(bytes, codes, out var count, out var index) switch {
+                    OperationStatus.InvalidData => Malformed("UTF-8", index),
+                    OperationStatus.NeedMoreData => new Error(Errors.EndOfFile, $"Requires the rest of the UTF-8 character that starts at index {index}, but the bytes end at index {bytes.Length}."),
+                    _ => PushCodes(state, codes.AsSpan(0, count)),
+                };
+            }),
+
+        [">UTF16", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Leaves the string's text as UTF-16 bytes, two to each unit with the lower byte first, which is how Windows keeps text.
+
+                S" café" >UTF16 >HEX TYPE  \ 630061006600e900
+
+            A character above $FFFF, such as 😀, takes two units, which are called a surrogate pair:
+
+                S" 😀" >UTF16 >HEX TYPE  \ 3dd800de
+
+            It doesn't write a byte order mark, so put the bytes $FF and $FE in front of it for a program that wants one.
+            It throws exception -12 for a cell that isn't a Unicode character, such as a negative number, a surrogate from $D800 to $DFFF, or a number above $10FFFF, and the message gives its index.
+            A C function on Windows takes UTF-16 through a ws argument, which converts the text itself, so >UTF16 is for files, protocols and native memory.
+
+            >UTF16 isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: UTF16>, >UTF8, NATIVE>BYTES
+            """,
+            Lifetime.ShortLived()
+        ] =
+            Region((state, address, length) => {
+                var text = state.Memory.Span(address, length);
+                var bytes = new byte[length * 4];
+                var count = 0;
+                Span<char> units = stackalloc char[2];
+
+                for (var i = 0; i < text.Length; i++) {
+                    var code = text[i];
+
+                    if (!IsCharacter(code)) {
+                        return NotCharacter(code, i);
+                    }
+
+                    var used = new Rune((int)code).EncodeToUtf16(units);
+
+                    for (var j = 0; j < used; j++) {
+                        bytes[count++] = (byte)units[j];
+                        bytes[count++] = (byte)(units[j] >> 8);
+                    }
+                }
+
+                return PushBytes(state, bytes.AsSpan(0, count));
+            }),
+
+        ["UTF16>", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Reads the bytes in the string as UTF-16, two to each unit with the lower byte first, and leaves the text, the reverse of >UTF16.
+
+                S" 630061006600e900" HEX> UTF16> TYPE  \ café
+
+            Windows writes text this way, as do C functions on Windows that fill a buffer of wide characters, so NATIVE>BYTES then UTF16> reads one.
+            A byte order mark comes through as the character $FEFF, so remove it with 1 /STRING if a file starts with one:
+
+                S" fffe48006900" HEX> UTF16> OVER C@ HEX.  1 /STRING TYPE  \ $FEFF Hi
+
+            It throws exception -273 for half of a surrogate pair without the other half, and -39 if the bytes end partway through a unit or a pair, and the message gives the index where it starts.
+            It throws exception -12 if a character is above 255, since it isn't a byte.
+
+            UTF16> isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: >UTF16, UTF8>, NATIVE>BYTES
+            """,
+            Lifetime.ShortLived()
+        ] =
+            Bytes((state, bytes) => {
+                var codes = new long[bytes.Length / 2];
+                var count = 0;
+
+                for (var i = 0; i < bytes.Length; i += 2) {
+                    if (i + 1 == bytes.Length) {
+                        return new Error(Errors.EndOfFile, $"Requires bytes in pairs for UTF-16, but the bytes end at index {bytes.Length}, partway through the unit at index {i}.");
+                    }
+
+                    var unit = (char)(bytes[i] | bytes[i + 1] << 8);
+
+                    if (char.IsHighSurrogate(unit)) {
+                        if (i + 3 >= bytes.Length) {
+                            return new Error(Errors.EndOfFile, $"Requires the rest of the surrogate pair that starts at index {i}, but the bytes end at index {bytes.Length}.");
+                        }
+
+                        var next = (char)(bytes[i + 2] | bytes[i + 3] << 8);
+
+                        if (!char.IsLowSurrogate(next)) {
+                            return Malformed("UTF-16", i);
+                        }
+
+                        codes[count++] = char.ConvertToUtf32(unit, next);
+                        i += 2;
+                    }
+                    else if (char.IsLowSurrogate(unit)) {
+                        return Malformed("UTF-16", i);
+                    }
+                    else {
+                        codes[count++] = unit;
+                    }
+                }
+
+                return PushCodes(state, codes.AsSpan(0, count));
+            }),
 
         [">HEX", """
             ( addr1 u1 -- addr2 u2 )
@@ -277,7 +407,7 @@ public static partial class Words {
                 S" 486921" HEX> TYPE  \ Hi!
 
             The digits can be in either case, and it skips white space, such as spaces and line breaks.
-            It throws exception -273 if there's anything else in the string, or an odd number of digits.
+            It throws exception -273 if there's anything else in the string, or an odd number of digits, and the message gives the index of the first character that's wrong.
 
             HEX> isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -290,6 +420,7 @@ public static partial class Words {
                 var codes = new long[length / 2];
                 var count = 0;
                 var high = -1L;
+                var unpaired = 0;
 
                 for (var i = 0; i < text.Length; i++) {
                     var code = text[i];
@@ -302,6 +433,7 @@ public static partial class Words {
                     if (digit >= 0) {
                         if (high < 0) {
                             high = digit;
+                            unpaired = i;
                         }
                         else {
                             codes[count++] = high * 16 + digit;
@@ -311,7 +443,7 @@ public static partial class Words {
                 }
 
                 if (high >= 0) {
-                    return new Error(Errors.InvalidEncoding, $"Requires hexadecimal digits in pairs, not {count * 2 + 1} of them.");
+                    return new Error(Errors.InvalidEncoding, $"Requires hexadecimal digits in pairs, but the one at index {unpaired} has no partner.");
                 }
 
                 return PushCodes(state, codes.AsSpan(0, count));
@@ -370,7 +502,7 @@ public static partial class Words {
 
             It reads + and / or - and _, so it reads both, and the = at the end can be left out.
             It skips white space, such as the line breaks in an email.
-            It throws exception -273 if there's any other character in the string, or the last character doesn't make a whole byte.
+            It throws exception -273 if there's any other character in the string, or the last character doesn't make a whole byte, and the message gives the index of the character that's wrong.
 
             BASE64> isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -386,6 +518,7 @@ public static partial class Words {
                 var bits = 0;
                 var buffer = 0;
                 var end = -1;
+                var last = 0;
 
                 for (var i = 0; i < text.Length; i++) {
                     var code = text[i];
@@ -419,6 +552,7 @@ public static partial class Words {
                     buffer = (buffer << 6) | value;
                     bits += 6;
                     digits++;
+                    last = i;
 
                     if (bits >= 8) {
                         bits -= 8;
@@ -427,7 +561,7 @@ public static partial class Words {
                 }
 
                 if (digits % 4 == 1) {
-                    return new Error(Errors.InvalidEncoding, "Requires base64 whose last character makes a whole byte.");
+                    return new Error(Errors.InvalidEncoding, $"Requires base64 whose last character makes a whole byte, not the one at index {last}.");
                 }
 
                 return PushCodes(state, codes.AsSpan(0, count));
@@ -566,7 +700,7 @@ public static partial class Words {
 
                 S" jbsw y3dp" BASE32> TYPE  \ Hello
 
-            It throws exception -273 if there's any other character in the string, or the last character doesn't make a whole byte.
+            It throws exception -273 if there's any other character in the string, or the last character doesn't make a whole byte, and the message gives the index of the character that's wrong.
 
             BASE32> isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -582,6 +716,7 @@ public static partial class Words {
                 var bits = 0;
                 var buffer = 0;
                 var end = -1;
+                var last = 0;
 
                 for (var i = 0; i < text.Length; i++) {
                     var code = text[i];
@@ -613,6 +748,7 @@ public static partial class Words {
                     buffer = (buffer << 5) | value;
                     bits += 5;
                     digits++;
+                    last = i;
 
                     if (bits >= 8) {
                         bits -= 8;
@@ -621,7 +757,7 @@ public static partial class Words {
                 }
 
                 if (digits % 8 is 1 or 3 or 6) {
-                    return new Error(Errors.InvalidEncoding, "Requires base32 whose last character makes a whole byte.");
+                    return new Error(Errors.InvalidEncoding, $"Requires base32 whose last character makes a whole byte, not the one at index {last}.");
                 }
 
                 return PushCodes(state, codes.AsSpan(0, count));
@@ -640,6 +776,7 @@ public static partial class Words {
 
             It works on text, so unlike >BASE64 it doesn't need >UTF8 first.
             A space becomes %20, not the + that HTML forms send.
+            It throws exception -12 for a cell that isn't a Unicode character, such as a negative number, a surrogate from $D800 to $DFFF, or a number above $10FFFF, and the message gives its index.
 
             >URL isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -648,14 +785,22 @@ public static partial class Words {
             Lifetime.ShortLived()
         ] =
             Region((state, address, length) => {
+                var codes = state.Memory.Span(address, length);
                 var text = new StringBuilder();
+                Span<byte> bytes = stackalloc byte[4];
 
-                foreach (var value in ToUtf8(state.Memory.Span(address, length))) {
-                    if (char.IsAsciiLetterOrDigit((char)value) || value is (byte)'-' or (byte)'.' or (byte)'_' or (byte)'~') {
-                        text.Append((char)value);
+                for (var i = 0; i < codes.Length; i++) {
+                    if (!IsCharacter(codes[i])) {
+                        return NotCharacter(codes[i], i);
                     }
-                    else {
-                        text.Append('%').Append(value.ToString("X2"));
+
+                    foreach (var value in bytes[..new Rune((int)codes[i]).EncodeToUtf8(bytes)]) {
+                        if (char.IsAsciiLetterOrDigit((char)value) || value is (byte)'-' or (byte)'.' or (byte)'_' or (byte)'~') {
+                            text.Append((char)value);
+                        }
+                        else {
+                            text.Append('%').Append(value.ToString("X2"));
+                        }
                     }
                 }
 
@@ -673,7 +818,7 @@ public static partial class Words {
 
                 S" caf%C3%A9+%26+co" S" \+" S"  " REPLACE-ALL URL> TYPE  \ café & co
 
-            It throws exception -273 if a % isn't followed by two hexadecimal digits.
+            It throws exception -273 if a % isn't followed by two hexadecimal digits, or the bytes they stand for aren't UTF-8, and -39 if they end partway through a character, and the message gives the index of the % where the trouble starts.
 
             URL> isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -684,12 +829,17 @@ public static partial class Words {
             Region((state, address, length) => {
                 var text = state.Memory.Span(address, length);
                 var bytes = new List<byte>(length);
+                var places = new List<int>(length);
 
                 for (var i = 0; i < text.Length; i++) {
                     var code = text[i];
 
                     if (code != '%') {
-                        bytes.AddRange(code is >= 0 and < 0x80 ? [(byte)code] : ToUtf8([code]));
+                        foreach (var value in code is >= 0 and < 0x80 ? [(byte)code] : ToUtf8([code])) {
+                            bytes.Add(value);
+                            places.Add(i);
+                        }
+
                         continue;
                     }
 
@@ -701,10 +851,17 @@ public static partial class Words {
                     }
 
                     bytes.Add((byte)(high * 16 + low));
+                    places.Add(i);
                     i += 2;
                 }
 
-                return PushCodes(state, CollectionsMarshal.AsSpan(FromUtf8([.. bytes])));
+                var codes = new long[bytes.Count];
+
+                return FromUtf8(CollectionsMarshal.AsSpan(bytes), codes, out var count, out var index) switch {
+                    OperationStatus.InvalidData => Malformed("UTF-8", places[index]),
+                    OperationStatus.NeedMoreData => new Error(Errors.EndOfFile, $"Requires the rest of the UTF-8 character that starts at index {places[index]}, but the text ends at index {length}."),
+                    _ => PushCodes(state, codes.AsSpan(0, count)),
+                };
             }),
 
         [">HTML", """
@@ -761,12 +918,16 @@ public static partial class Words {
 
             The bytes are one to a character, as they are in a file opened with BIN, and u is 1 to 8.
             The number is unsigned, so use SIGN-EXTEND for one that can be negative.
+            It reads u bytes whatever comes after them, so take them with SLICE, which throws exception -39 rather than read past the end of the bytes you have:
+
+                S" 0000012c" HEX> 2 2 SLICE BE@ .  \ 300
+
             It throws exception -24 if u isn't from 1 to 8, and -12 if a character is above 255, since it isn't a byte.
 
             BE@ isn't part of the Forth 2012 standard.
             Gforth, which has a byte at each address, reads these numbers with W@, L@ and X@, then WBE, LBE and XBE.
 
-            See also: LE@, BE!, SIGN-EXTEND, VARINT@, HEX>
+            See also: LE@, BE!, SLICE, SIGN-EXTEND, FBE@, VARINT@, HEX>
             """
         ] =
             ReadingBytes(bigEndian: true),
@@ -781,12 +942,13 @@ public static partial class Words {
 
             The bytes are one to a character, as they are in a file opened with BIN, and u is 1 to 8.
             The number is unsigned, so use SIGN-EXTEND for one that can be negative.
+            Take the bytes with SLICE, which throws exception -39 rather than read past the end of the bytes you have.
             It throws exception -24 if u isn't from 1 to 8, and -12 if a character is above 255, since it isn't a byte.
 
             LE@ isn't part of the Forth 2012 standard.
             Gforth, which has a byte at each address, reads these numbers with W@, L@ and X@, then WLE, LLE and XLE.
 
-            See also: BE@, LE!, SIGN-EXTEND, HEX>
+            See also: BE@, LE!, SLICE, SIGN-EXTEND, FLE@, HEX>
             """
         ] =
             ReadingBytes(bigEndian: false),
@@ -802,12 +964,13 @@ public static partial class Words {
 
             Each byte goes in a character of its own, as WRITE-FILE writes them to a file opened with BIN.
             u is 1 to 8, and the bytes of x above those are left out, so -2 in 2 bytes is fffe.
+            Use SLICE to say where in a buffer they go, and it throws exception -39 if they'd go past its end.
             It throws exception -24 if u isn't from 1 to 8.
 
             BE! isn't part of the Forth 2012 standard.
             Gforth, which has a byte at each address, writes these numbers with WBE, LBE and XBE, then W!, L! and X!.
 
-            See also: LE!, BE@, >VARINT
+            See also: LE!, BE@, SLICE, FBE!, >VARINT
             """
         ] =
             WritingBytes(bigEndian: true),
@@ -823,12 +986,13 @@ public static partial class Words {
 
             Each byte goes in a character of its own, as WRITE-FILE writes them to a file opened with BIN.
             u is 1 to 8, and the bytes of x above those are left out.
+            Use SLICE to say where in a buffer they go, and it throws exception -39 if they'd go past its end.
             It throws exception -24 if u isn't from 1 to 8.
 
             LE! isn't part of the Forth 2012 standard.
             Gforth, which has a byte at each address, writes these numbers with WLE, LLE and XLE, then W!, L! and X!.
 
-            See also: BE!, LE@, CRC16-MODBUS
+            See also: BE!, LE@, SLICE, FLE!, CRC16-MODBUS
             """
         ] =
             WritingBytes(bigEndian: false),
@@ -861,6 +1025,89 @@ public static partial class Words {
                 return Result.Ok;
             }),
 
+        ["FBE@", """
+            ( addr u -- ) ( F: -- r )
+
+            Reads a floating-point number from the u bytes at addr, most significant byte first, and puts it on the floating-point stack.
+            u is 4 for a 32-bit float, C's float, 8 for a 64-bit one, C's double, or 2 for a 16-bit one, which CBOR and some sensors use:
+
+                S" 40490fdb" HEX> FBE@ F.  \ 3.14159274101257
+                S" 3e00" HEX> FBE@ F.  \ 1.5
+
+            The bytes are IEEE 754's, one to a character, as they are in a file opened with BIN.
+            Take them with SLICE, which throws exception -39 rather than read past the end of the bytes you have.
+            It throws exception -24 if u isn't 2, 4 or 8, and -12 if a character is above 255, since it isn't a byte.
+
+            FBE@ isn't part of the Forth 2012 standard, so other Forths may not have it.
+            Gforth, which has a byte at each address, reads these numbers with SF@ and DF@ in the machine's own order.
+
+            See also: FLE@, FBE!, BE@, SLICE
+            """
+        ] =
+            ReadingFloat(bigEndian: true),
+
+        ["FLE@", """
+            ( addr u -- ) ( F: -- r )
+
+            Reads a floating-point number from the u bytes at addr, least significant byte first, and puts it on the floating-point stack.
+            u is 4 for a 32-bit float, C's float, 8 for a 64-bit one, C's double, or 2 for a 16-bit one.
+            WAV sounds with float samples and most binary formats from PCs write them this way:
+
+                S" 0000c03f" HEX> FLE@ F.  \ 1.5
+
+            The bytes are IEEE 754's, one to a character, as they are in a file opened with BIN.
+            Take them with SLICE, which throws exception -39 rather than read past the end of the bytes you have.
+            It throws exception -24 if u isn't 2, 4 or 8, and -12 if a character is above 255, since it isn't a byte.
+
+            FLE@ isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: FBE@, FLE!, LE@, SLICE
+            """
+        ] =
+            ReadingFloat(bigEndian: false),
+
+        ["FBE!", """
+            ( addr u -- ) ( F: r -- )
+
+            Writes the floating-point number on top of the floating-point stack to the u bytes at addr, most significant byte first, as FBE@ reads it.
+
+                CREATE READING 4 CHARS ALLOT
+                1.5E0 READING 4 FBE!
+                READING 4 >HEX TYPE  \ 3fc00000
+
+            u is 4 for a 32-bit float, 8 for a 64-bit one, or 2 for a 16-bit one, and a number that a smaller float can't hold exactly is rounded to the nearest one it can.
+            Each byte goes in a character of its own, as WRITE-FILE writes them to a file opened with BIN.
+            Use SLICE to say where in a buffer they go, and it throws exception -39 if they'd go past its end.
+            It throws exception -24 if u isn't 2, 4 or 8.
+
+            FBE! isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: FLE!, FBE@, BE!, SLICE
+            """
+        ] =
+            WritingFloat(bigEndian: true),
+
+        ["FLE!", """
+            ( addr u -- ) ( F: r -- )
+
+            Writes the floating-point number on top of the floating-point stack to the u bytes at addr, least significant byte first, as FLE@ reads it.
+
+                CREATE READING 8 CHARS ALLOT
+                0.1E0 READING 8 FLE!
+                READING 8 >HEX TYPE  \ 9a9999999999b93f
+
+            u is 4 for a 32-bit float, 8 for a 64-bit one, or 2 for a 16-bit one, and a number that a smaller float can't hold exactly is rounded to the nearest one it can.
+            Each byte goes in a character of its own, as WRITE-FILE writes them to a file opened with BIN.
+            Use SLICE to say where in a buffer they go, and it throws exception -39 if they'd go past its end.
+            It throws exception -24 if u isn't 2, 4 or 8.
+
+            FLE! isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: FBE!, FLE@, LE!, SLICE
+            """
+        ] =
+            WritingFloat(bigEndian: false),
+
         ["VARINT@", """
             ( addr u1 -- x u2 )
 
@@ -872,7 +1119,8 @@ public static partial class Words {
 
             The varint can have other bytes after it, and u2 says where they start.
             The number is unsigned, and takes up to 10 bytes.
-            It throws exception -273 if the bytes end before the varint does, or its number doesn't fit in a cell, and -12 if a character is above 255, since it isn't a byte.
+            It throws exception -39 if the bytes end before the varint does, as they can when the bytes arrive a few at a time, -273 if its number doesn't fit in a cell, and -12 if a character is above 255, since it isn't a byte.
+            The message gives the index of the byte where it went wrong.
 
             VARINT@ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -891,7 +1139,7 @@ public static partial class Words {
                     }
 
                     if (i == 9 && code > 1) {
-                        return new Error(Errors.InvalidEncoding, "Requires a varint whose number fits in a cell.");
+                        return new Error(Errors.InvalidEncoding, $"Requires a varint whose number fits in a cell, not one that carries on at index {i}.");
                     }
 
                     value |= (ulong)(code & 0x7F) << (7 * i);
@@ -902,7 +1150,7 @@ public static partial class Words {
                     }
                 }
 
-                return new Error(Errors.InvalidEncoding, "Requires a varint that ends before the bytes do.");
+                return new Error(Errors.EndOfFile, $"Requires a varint that ends before the bytes do, but they end at index {length}.");
             }),
 
         [">VARINT", """
@@ -953,21 +1201,8 @@ public static partial class Words {
             return Errors.Argument($"Requires 1 to 8 bytes, not {count}.");
         }
 
-        if (!state.Memory.Contains(address, count)) {
-            return Errors.Range();
-        }
-
-        var bytes = state.Memory.Span(address, (int)count);
-        var value = 0UL;
-
-        for (var i = 0; i < bytes.Length; i++) {
-            var index = bigEndian ? i : bytes.Length - 1 - i;
-
-            if (bytes[index] is < 0 or > 255) {
-                return new Error(Errors.TypeMismatch, $"Requires bytes from 0 to 255, not {bytes[index]} at index {index}.");
-            }
-
-            value = value << 8 | (ulong)bytes[index];
+        if (ReadNumber(state, address, (int)count, bigEndian, out var value) is Error error) {
+            return error;
         }
 
         state.Stack.Push((long)value);
@@ -988,11 +1223,86 @@ public static partial class Words {
             return Errors.Argument($"Requires 1 to 8 bytes, not {count}.");
         }
 
+        return WriteNumber(state, address, (int)count, bigEndian, value);
+    });
+
+    private static Word ReadingFloat(bool bigEndian) => new(state => {
+        if (state.Stack.Count < 2) {
+            return Errors.Underflow(2);
+        }
+
+        var count = state.Stack.Pop();
+        var address = state.Stack.Pop();
+
+        if (count is not (2 or 4 or 8)) {
+            return Errors.Argument($"Requires 2, 4 or 8 bytes, not {count}.");
+        }
+
+        if (ReadNumber(state, address, (int)count, bigEndian, out var bits) is Error error) {
+            return error;
+        }
+
+        state.Floats.Push(count switch {
+            2 => (double)BitConverter.Int16BitsToHalf((short)bits),
+            4 => BitConverter.Int32BitsToSingle((int)bits),
+            _ => BitConverter.Int64BitsToDouble((long)bits),
+        });
+
+        return Result.Ok;
+    });
+
+    private static Word WritingFloat(bool bigEndian) => new(state => {
+        if (state.Stack.Count < 2) {
+            return Errors.Underflow(2);
+        }
+
+        if (state.Floats.Count < 1) {
+            return Errors.FloatsUnderflow(1);
+        }
+
+        var count = state.Stack.Pop();
+        var address = state.Stack.Pop();
+        var value = state.Floats.Pop();
+
+        if (count is not (2 or 4 or 8)) {
+            return Errors.Argument($"Requires 2, 4 or 8 bytes, not {count}.");
+        }
+
+        return WriteNumber(state, address, (int)count, bigEndian, count switch {
+            2 => (ushort)BitConverter.HalfToInt16Bits((Half)value),
+            4 => (uint)BitConverter.SingleToInt32Bits((float)value),
+            _ => (ulong)BitConverter.DoubleToInt64Bits(value),
+        });
+    });
+
+    private static Result ReadNumber(State state, long address, int count, bool bigEndian, out ulong value) {
+        value = 0;
+
         if (!state.Memory.Contains(address, count)) {
             return Errors.Range();
         }
 
-        var bytes = state.Memory.Span(address, (int)count);
+        var bytes = state.Memory.Span(address, count);
+
+        for (var i = 0; i < bytes.Length; i++) {
+            var index = bigEndian ? i : bytes.Length - 1 - i;
+
+            if (bytes[index] is < 0 or > 255) {
+                return new Error(Errors.TypeMismatch, $"Requires bytes from 0 to 255, not {bytes[index]} at index {index}.");
+            }
+
+            value = value << 8 | (ulong)bytes[index];
+        }
+
+        return Result.Ok;
+    }
+
+    private static Result WriteNumber(State state, long address, int count, bool bigEndian, ulong value) {
+        if (!state.Memory.Contains(address, count)) {
+            return Errors.Range();
+        }
+
+        var bytes = state.Memory.Span(address, count);
 
         for (var i = 0; i < bytes.Length; i++) {
             bytes[bigEndian ? bytes.Length - 1 - i : i] = (long)(value & 0xFF);
@@ -1000,7 +1310,7 @@ public static partial class Words {
         }
 
         return Result.Ok;
-    });
+    }
 
     private static Result EachRow(State state, Fid file, Func<long, List<long>, long, Result> visit) {
         var memory = state.Memory;
@@ -1042,8 +1352,14 @@ public static partial class Words {
                             break;
                         }
 
-                        if (length == capacity && (capacity == Memory.Limit || !memory.TryResize(buffer, capacity = Math.Min(capacity * 2, Memory.Limit)))) {
-                            return Errors.Thrown(-59);
+                        if (length == capacity) {
+                            if (capacity == Memory.Limit) {
+                                return Errors.TooLong();
+                            }
+
+                            if (!memory.TryResize(buffer, capacity = Math.Min(capacity * 2, Memory.Limit))) {
+                                return Errors.Thrown(-59);
+                            }
                         }
 
                         memory[buffer + length++] = code;
@@ -1099,16 +1415,33 @@ public static partial class Words {
         return stream.ToArray();
     }
 
-    private static List<long> FromUtf8(byte[] bytes) {
-        var file = new StreamFid(new MemoryStream(bytes), binary: false);
-        var codes = new List<long>(bytes.Length);
+    private static OperationStatus FromUtf8(ReadOnlySpan<byte> bytes, Span<long> codes, out int count, out int index) {
+        count = 0;
 
-        for (var code = file.Read(); code >= 0; code = file.Read()) {
-            codes.Add(code);
+        for (index = 0; index < bytes.Length;) {
+            if (bytes[index] < 0x80) {
+                codes[count++] = bytes[index++];
+                continue;
+            }
+
+            var status = Rune.DecodeFromUtf8(bytes[index..], out var rune, out var used);
+
+            if (status != OperationStatus.Done) {
+                return status;
+            }
+
+            codes[count++] = rune.Value;
+            index += used;
         }
 
-        return codes;
+        return OperationStatus.Done;
     }
+
+    private static Error Malformed(string encoding, int index) =>
+        new(Errors.InvalidEncoding, $"Requires {encoding}, not the malformed character at index {index}.");
+
+    private static Error NotCharacter(long code, int index) =>
+        new(Errors.TypeMismatch, $"Requires Unicode characters, not {code} at index {index}.");
 
     [Inline]
     private static Word Bytes(Func<State, byte[], Result> action) => new(state => {

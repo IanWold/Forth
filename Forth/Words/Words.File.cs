@@ -54,7 +54,9 @@ public static partial class Words {
             Goes after R/O, W/O or R/W to open a file as bytes instead of text.
 
             Without BIN, Ian's Forth reads and writes files as UTF-8 text, where a character such as é takes two bytes.
-            With BIN, each character it reads is one byte, from 0 to 255, and each character it writes becomes one byte, keeping only its lowest 8 bits.
+            Bytes that aren't UTF-8 read as U+FFFD, the replacement character, one for each broken sequence.
+            With BIN, each character it reads is one byte, from 0 to 255, and each character it writes becomes one byte.
+            Writing a character above 255 to it throws exception -12 and writes nothing, so turn text into bytes with >UTF8 or >UTF16 first.
 
             This shows the two bytes that make up é:
 
@@ -66,7 +68,7 @@ public static partial class Words {
                 PAD C@ . PAD CHAR+ C@ .  \ 195 169
                 EXAMPLE CLOSE-FILE THROW
 
-            See also: R/O, W/O, R/W, OPEN-FILE
+            See also: R/O, W/O, R/W, OPEN-FILE, >UTF8
             """
         ] =
             Operator(a => a | Binary),
@@ -563,6 +565,8 @@ public static partial class Words {
                 PAD 80 EXAMPLE READ-FILE THROW PAD SWAP TYPE  \ Hello
                 EXAMPLE CLOSE-FILE THROW
 
+            In a file opened without BIN, bytes that aren't UTF-8 read as U+FFFD, the replacement character.
+
             It's the selector of READER, so it also reads a file id made in Forth.
 
             See also: READ-LINE, OPEN-FILE, WRITE-FILE, READER
@@ -650,6 +654,7 @@ public static partial class Words {
                 EXAMPLE CLOSE-FILE THROW
 
             Use WRITE-LINE instead to end the line after the string.
+            In a file opened with BIN, each character is a byte, and one above 255 throws exception -12 before anything is written.
 
             It's a selector of WRITER, so it also writes to a file id made in Forth.
 
@@ -667,6 +672,8 @@ public static partial class Words {
                 S" example.txt" W/O CREATE-FILE THROW VALUE EXAMPLE
                 S" Hello" EXAMPLE WRITE-LINE THROW
                 EXAMPLE CLOSE-FILE THROW
+
+            In a file opened with BIN, each character is a byte, and one above 255 throws exception -12 before anything is written.
 
             See also: WRITE-FILE, CREATE-FILE, READ-LINE
             """
@@ -830,8 +837,8 @@ public static partial class Words {
                 S" example.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ One
                 \ Two
 
-            It reads the file as UTF-8 text, as READ-FILE does when the file was opened without BIN.
-            It throws exception -38 if there's no file with that name, or -37 if it can't read it.
+            It reads the file as UTF-8 text, as READ-FILE does when the file was opened without BIN, so bytes that aren't UTF-8 read as U+FFFD, the replacement character.
+            It throws exception -38 if there's no file with that name, -37 if it can't read it, or -59 if it holds more than 16,777,216 characters, the most a string can hold.
 
             Under FILE-SYSTEM-EXECUTE, it reads the file from that file system instead of the disk.
 
@@ -983,7 +990,7 @@ public static partial class Words {
 
                         for (; code is >= 0 and not ('\n' or '\r'); code = file.Read()) {
                             if (length == capacity && !memory.TryResize(line, capacity *= 2)) {
-                                return Errors.Thrown(-59);
+                                return capacity > Memory.Limit ? Errors.TooLong() : Errors.Thrown(-59);
                             }
 
                             memory[line + length++] = code;
@@ -1158,6 +1165,7 @@ public static partial class Words {
 
             Either file can be a socket, a pipe from OPEN-PIPE, or a string from S>FILE or $>FILE, so it saves a download to a file, or sends a file down a socket, without a loop.
             It copies characters as it reads them, so text stays text, and bytes stay as they are when both files were opened with BIN.
+            Text copied into a file opened with BIN throws exception -12 when it comes to a character above 255.
             It doesn't close either file.
 
             COPY-FID isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -1535,7 +1543,7 @@ public static partial class Words {
         for (var code = file.Read(); code >= 0; code = file.Read()) {
             if (count == codes.Length) {
                 if (count == Memory.Limit) {
-                    return Errors.Thrown(-59);
+                    return Errors.TooLong();
                 }
 
                 Array.Resize(ref codes, Math.Min(count * 2, Memory.Limit));

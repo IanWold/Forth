@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Text;
 
 namespace Forth;
 
@@ -48,6 +49,14 @@ public class StreamFid(Stream stream, bool binary, string? path = null) : Fid {
         start < end && (binary || buffer[start] < 0x80) ? buffer[start] : Decode(out _);
 
     public override void Write(ReadOnlySpan<long> text) {
+        if (binary) {
+            for (var i = 0; i < text.Length; i++) {
+                if ((ulong)text[i] > 255) {
+                    throw new Interruption(new Error(Errors.TypeMismatch, $"Requires bytes from 0 to 255 in a file opened with BIN, not {text[i]} at index {i}, so use >UTF8 first for text."));
+                }
+            }
+        }
+
         Settle();
 
         var bytes = ArrayPool<byte>.Shared.Rent(binary ? text.Length : text.Length * 4);
@@ -126,25 +135,25 @@ public class StreamFid(Stream stream, bool binary, string? path = null) : Fid {
             return first;
         }
 
-        var extra = first >= 0xF0 ? 3 : first >= 0xE0 ? 2 : first >= 0xC0 ? 1 : 0;
-        if (extra == 0 || !Fill(1 + extra)) {
-            return first;
-        }
+        var needed = first switch {
+            < 0xC2 => 1,
+            < 0xE0 => 2,
+            < 0xF0 => 3,
+            < 0xF5 => 4,
+            _ => 1,
+        };
 
-        var value = first & (0x3F >> extra);
+        for (var count = Math.Min(needed, end - start); ; count++) {
+            var status = Rune.DecodeFromUtf8(buffer.AsSpan(start, count), out var rune, out size);
 
-        for (var i = 1; i <= extra; i++) {
-            var next = buffer[start + i];
-            if ((next & 0xC0) != 0x80) {
-                return first;
+            if (status == OperationStatus.Done) {
+                return rune.Value;
             }
 
-            value = (value << 6) | (next & 0x3F);
+            if (status == OperationStatus.InvalidData || count == needed || !Fill(count + 1)) {
+                return 0xFFFD;
+            }
         }
-
-        size = 1 + extra;
-
-        return value;
     }
 
     private bool Fill(int count) {
