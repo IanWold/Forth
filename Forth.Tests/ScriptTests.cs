@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Formats.Tar;
+using System.Globalization;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -26,6 +27,9 @@ public partial class ScriptTests {
 
     [GeneratedRegex(@"^\\ Exit code: (?<code>-?\d+)\r?$", RegexOptions.Multiline)]
     private static partial Regex ExitCode();
+
+    [GeneratedRegex(@"^ *(?<calls>\d+)  +(?<working>[0-9.]+ [nµm]?s)  +(?:(?<waiting>[0-9.]+ [nµm]?s)  )?(?<word>\S+)$")]
+    private static partial Regex ProfileRow();
     
     private static readonly string Folder = Path.Combine(Suite.Root, "Forth.Tests/Programs/scripts");
 
@@ -711,6 +715,72 @@ public partial class ScriptTests {
 
             return (process.ExitCode, string.Join('\n', (await printed).TrimEnd('\n').Split('\n').Select(line => line.TrimEnd())), await reported);
         }
+    }
+
+    [Theory(Timeout = 30_000)]
+    [InlineData("", 0, new string[0])]
+    [InlineData("1 0 / DROP", 1, new[] { "profiled.fth:9:5: error: /: Division by zero. [-10]" })]
+    [InlineData("3 (BYE)", 3, new string[0])]
+    public async Task ProfileOptionShowsWorkingAndWaiting(string ending, int code, string[] reported) {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace($"{nameof(ProfileOptionShowsWorkingAndWaiting)}-{code}");
+
+        await File.WriteAllTextAsync(
+            Path.Combine(workspace, "profiled.fth"),
+            $"""
+            : SQUARE ( n -- n*n )  DUP * ;
+            : SQUARES ( -- )  1000 0 DO I SQUARE DROP LOOP ;
+            : DOZE ( -- )  50 MS ;
+            TASK FIRST  FIRST CONSTRUCT
+            TASK SECOND  SECOND CONSTRUCT
+            ' DOZE FIRST START-TASK  ' DOZE SECOND START-TASK
+            SQUARES  FIRST JOIN  SECOND JOIN
+            .( Done) CR
+            {ending}
+            """,
+            cancellation
+        );
+
+        using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["--profile", "profiled.fth"]) {
+            WorkingDirectory = workspace,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        })!;
+
+        try {
+            var output = forth.StandardOutput.ReadToEndAsync(cancellation);
+            var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+            await forth.WaitForExitAsync(cancellation);
+
+            var lines = (await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r')).ToList();
+            var header = lines.IndexOf("Calls  Working  Waiting  Word");
+
+            Assert.Equal(code, forth.ExitCode);
+            Assert.Equal("Done\n", await output);
+            Assert.Equal(reported, lines[..Math.Max(header, 0)]);
+
+            var rows = lines[(header + 1)..].Select(line => ProfileRow().Match(line)).ToList();
+
+            Assert.All(rows, row => Assert.True(row.Success));
+            Assert.Equal(["DOZE", "SQUARE", "SQUARES"], rows.Select(row => row.Groups["word"].Value).Order());
+
+            var working = rows.Select(row => Seconds(row.Groups["working"].Value)).ToList();
+            var named = rows.ToDictionary(row => row.Groups["word"].Value);
+
+            Assert.Equal(working.OrderDescending(), working);
+            Assert.Equal(("2", true), (named["DOZE"].Groups["calls"].Value, Seconds(named["DOZE"].Groups["waiting"].Value) >= 0.095));
+            Assert.Equal(("1000", false), (named["SQUARE"].Groups["calls"].Value, named["SQUARE"].Groups["waiting"].Success));
+            Assert.Equal(("1", false), (named["SQUARES"].Groups["calls"].Value, named["SQUARES"].Groups["waiting"].Success));
+        }
+        finally {
+            forth.Kill();
+        }
+
+        static double Seconds(string duration) =>
+            duration.Split(' ') is [var value, var unit]
+                ? double.Parse(value, CultureInfo.InvariantCulture) * unit switch { "ns" => 1e-9, "µs" => 1e-6, "ms" => 1e-3, _ => 1 }
+                : double.NaN;
     }
 
     [Fact(Timeout = 30_000)]

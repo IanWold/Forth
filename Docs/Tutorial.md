@@ -489,17 +489,19 @@ To stop partway through a program, rather than at the start of a word, put `BREA
 
 Once a program spreads over a few files, `LOCATE SQUARE` shows the file and the line where `SQUARE` was defined, along with its definition, and `WHERE SQUARE` lists each line of your definitions that uses it. `EDIT SQUARE` opens the file in your text editor at that line, and your changes take effect when you `INCLUDE` the file again.
 
-When a program is slower than you'd like, `PROFILE` runs a word and then shows how many times each word that you defined was used, and how long it took, with the slowest first:
+When a program is slower than you'd like, `PROFILE` runs a word and then shows how many times each word that you defined was used, how long it spent working, and how long it spent waiting, with the one that worked longest first:
 
 ```
 ||> : SQUARES ( -- )  1000 0 DO I SQUARE DROP LOOP ;
 <0>
 ||> ' SQUARES PROFILE
-    Calls     Time  Word
-        1   131 µs  SQUARES
-     1000  65.7 µs  SQUARE
+    Calls  Working  Waiting  Word
+        1   131 µs           SQUARES
+     1000  65.7 µs           SQUARE
 <0>
 ```
+
+Waiting is blank here, since neither word waited, as `MS` or a channel would make it. `ians-forth --profile` runs a whole program this way, as the [guide to finding bugs](Debugging.md#finding-whats-slow) shows.
 
 `BENCH` runs a word many times and prints its average and fastest times, so `100 ' SQUARES BENCH` is a quick way to compare two ways of writing `SQUARES`.
 

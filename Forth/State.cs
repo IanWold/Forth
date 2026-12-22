@@ -160,6 +160,7 @@ public class State {
     public List<Implementation> Implementations { get; } = [];
     public Action<string, string, string, int, int>? Warned { get; set; }
     public IDebugger? Debugger { get; set; }
+    public Profile? Profile { get; set; }
 
     public Source Source => text.Source;
 
