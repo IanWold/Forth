@@ -30,6 +30,10 @@ Strings, regular expressions, lists and tables, reading and writing JSON and CSV
 
 How long the strings, memory, files and handles that words leave last, which ones you give back, and scopes, which give them back for you when a word ends, even when it throws.
 
+### [Tasks](Tasks.md)
+
+Running words side by side in tasks, passing work between them through channels, groups that wait for the tasks they start, what happens when a task fails or is cancelled, and a pool of workers.
+
 ### [Networking](Networking.md)
 
 Fetching web pages, talking to web services, making connections and servers of your own, and talking to boards over serial ports.

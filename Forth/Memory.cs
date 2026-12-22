@@ -233,6 +233,9 @@ public class Memory(int reserved) {
     private ref long Segment(long address) =>
         ref segments[Slot(address)]![address & OffsetMask];
 
+    public static long Block(long address) =>
+        Slot(address) == 0 ? 0 : address & ~OffsetMask;
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int Slot(long address) =>
         (int)((address >> SegmentShift) & SlotMask);

@@ -1,0 +1,10 @@
+\ Sizes: 1000 10000
+
+VARIABLE FINISHED
+
+: WORKER ( -- )  PAUSE 1 FINISHED +! ;
+: START ( n -- )  0 ?DO  ['] WORKER EXECUTE-TASK FREE-LATER  LOOP ;
+: BENCHMARK ( n -- )
+  0 FINISHED !
+  DUP [: ['] START TASK-GROUP-EXECUTE ;] SCOPE-EXECUTE
+  FINISHED @ <> ABORT" Not every task finished" ;

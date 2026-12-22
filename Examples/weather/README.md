@@ -22,7 +22,7 @@ The log goes to standard error, as Ian's Forth's logs do. `--every` sets the tim
 
 `station.fth` declares the `STATION` interface, whose `HUMIDITY` reads the humidity, and implements it twice: `SIMULATED-STATION` makes up readings from a seed, and `SERIAL-STATION` asks the board. `CONNECT` chooses between them.
 
-`sampler.fth` reads the station in a task of its own, which sends each reading down a channel. `WATCH` starts the task, and then takes the readings from the channel and logs them, until the task closes the channel once it's taken as many as it was asked for. When the station fails, the task closes the channel too, and `WATCH` throws the station's error.
+`sampler.fth` reads the station in a task of its own, which sends each reading down a channel. `WATCH` starts the task with `START-TASK-WITH`, which hands it the station, the interval and the count on its stack, and then takes the readings from the channel and logs them, until the task closes the channel once it's taken as many as it was asked for. It does this inside `TASK-GROUP-EXECUTE`, so when the station fails, the group stops `WATCH` from waiting for more readings and throws the station's error, and when `WATCH` is stopped, by Ctrl+C or a time limit, the group cancels the task and waits for it, so the next `WATCH` can start it again.
 
 `weather.fth` is the program itself: it declares the options, reads them, and runs `WATCH`.
 

@@ -319,21 +319,34 @@ A task that REQUIREs or INCLUDEs one that another task is still loading waits, a
 
 Tasks are cooperative, so nothing else runs between two PAUSEs, and memory they share needs no locks there.
 A word that can wait says so in its help, and that's where other tasks run, and where cancelling a task takes effect.
+A task that computes for a long time PAUSEs in its loop, since Ian's Forth never switches tasks partway through a word: switching each time a loop goes round would be cheap, as TIMEOUT-EXECUTE already checks there, but it would end the guarantee that shared memory relies on.
 
-A task belongs to the word that started it, and its failure reaches whoever waits for it.
+A task started inside TASK-GROUP-EXECUTE belongs to the group, and so do the tasks it starts in turn, and the group doesn't return until they've all ended, as in Go's errgroup and structured concurrency.
+When one of them fails, the group cancels the rest and its own word, waits for them, and throws the first exception, so a failure reaches the word that started the work.
+A task started outside any group belongs to the program, which waits for it when its file ends, and its failure reaches whoever JOINs it, or else is printed and sets the exit status.
 Cancelling a task is an exception, so its cleanup runs.
 
 A task that CONSTRUCT has made hasn't started, and START-TASK makes it running, which it stays while it has the turn or is ready for it.
 It's waiting while it waits for something other than its turn, such as MS, a channel, a mutex or JOIN.
 Its word then ends in one of three ways: it returns and the task has ended, it throws an exception it doesn't catch and the task has failed and keeps the exception for JOIN, or KILL or MARKER cancels it.
 START-TASK can start it again from any of the three, TASK-STATE says which state it's in, and its PAD, pictured numeric output and short-lived strings are given back as each run ends.
+A task in memory from ALLOCATE, as EXECUTE-TASK makes, is forgotten when FREE gives the memory back, which FREE refuses while the task is running.
 
 Cancelling throws -299 once, at the task's next wait, or before its word starts if it hasn't had a turn, so a CATCH that keeps going after -299 keeps the task going.
 A C function declared BLOCKING can't be stopped partway, so the exception lands when it returns.
 
+Closing a channel wakes every task that waits on it: the ones that receive get what's left and then the end, and the ones that send throw -293.
+WAIT-CHANNELS takes the first ready channel in the order it was given, which keeps it predictable at the cost of fairness, since a busy channel listed first can keep the others waiting.
+
 When a program's file ends, Ian's Forth waits for its tasks to end, so a task that never ends, such as a forgotten server, holds the program open.
 If every task left is stuck for good, Ian's Forth says what each one waits for and fails, and if the file stops with an exception, it cancels the tasks and waits for their cleanup.
 BYE leaves at once from any task, and a failure that nothing joined makes the exit status 1 unless (BYE) gives one.
+
+Each task is a thread of the operating system, with a baton that lets one of them run at a time, so tasks cost what threads cost, and they use one core between them.
+They're for waiting on several things at once, not for computing faster.
+On the machine and the one core that Benchmarks/README.md was measured on, starting 1,000 tasks that all wait at once and then waking them takes about 60 milliseconds and 40 MB, and 10,000 take about 3 seconds and 250 MB, since each thread takes longer to make than the one before.
+Past that, the operating system's limit on threads decides, which on Linux is the limit on a user's processes and the one that systemd puts on each session, about 37,000 there, and START-TASK throws -59 when it's reached.
+So a program can count on thousands of tasks at once, but not tens of thousands, which would need tasks that aren't threads.
 
 ## Packages load the same everywhere
 
@@ -437,6 +450,5 @@ Before a word or a facility goes in, it should answer these questions:
 ## Where Ian's Forth doesn't follow these yet
 
 These principles are how Ian's Forth will work by version 1.0, and the work towards it shortens this list:
-- A task doesn't belong to the word that started it yet, so it can outlive that word, and its failure reaches the program only through JOIN.
 - The words that read data from outside have few limits, such as how deeply JSON nests, and none of them is tested with random input yet.
 - Every word is written in C#, and every word set is in the binary whatever its layer.

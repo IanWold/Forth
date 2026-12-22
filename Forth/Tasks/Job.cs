@@ -55,6 +55,9 @@ public class Job(long address, string name) {
     public bool Cancelled { get; set; }
     public Job? Joining { get; set; }
     public string? Waits { get; set; }
+    public Group? Group { get; set; }
+    public Group? Inner { get; set; }
+    public LinkedListNode<Job> Link => field ??= new(this);
 
     public void Reset() {
         Stack.Clear();
@@ -86,5 +89,7 @@ public class Job(long address, string name) {
         Awakened = false;
         Joining = null;
         Waits = null;
+        Group = null;
+        Inner = null;
     }
 }

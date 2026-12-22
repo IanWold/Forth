@@ -74,6 +74,7 @@ public static partial class Words {
             Each time the task's word finishes, its stacks, PAD, pictured numeric output and short-lived strings are given back, and its BASE and user variables stay as they are.
 
             It throws exception -24 if the task is already constructed.
+            A task in memory from ALLOCATE is forgotten when FREE gives the memory back, so the same memory can be constructed again once ALLOCATE hands it out.
 
             CONSTRUCT isn't part of the Forth 2012 standard, so other Forths may not have it.
             It follows a proposal for the next version of the standard.
@@ -149,12 +150,12 @@ public static partial class Words {
             If the file stops with an exception instead, the tasks are cancelled as KILL cancels them, and Ian's Forth waits for their CATCHes and scopes before it leaves.
             BYE leaves straight away, in any task.
 
-            It throws exception -24 if the task isn't constructed, or if it's still running, so JOIN it before starting it again.
+            It throws exception -24 if the task isn't constructed, or if it's still running, so JOIN it before starting it again, and -59 if the operating system won't make another thread.
 
             START-TASK isn't part of the Forth 2012 standard, so other Forths may not have it.
             It follows a proposal for the next version of the standard.
 
-            See also: TASK, CONSTRUCT, JOIN, KILL, TASK-STATE, PAUSE
+            See also: TASK, CONSTRUCT, JOIN, KILL, TASK-STATE, PAUSE, START-TASK-WITH, EXECUTE-TASK, TASK-GROUP-EXECUTE
             """
         ] =
             new(state => {
@@ -165,6 +166,106 @@ public static partial class Words {
                 var address = state.Stack.Pop();
 
                 return state.TryGetWord(state.Stack.Pop(), out var word) ? state.Scheduler.Start(address, word) : Errors.Token();
+            }),
+
+        ["START-TASK-WITH", """
+            ( x1 ... xn n xt a-addr -- )
+
+            Starts a task running a word, as START-TASK does, with the n values x1 to xn on the task's stack, xn on top.
+
+                TASK ADDER  ADDER CONSTRUCT
+                : ADD-UP ( n1 n2 -- )  ." The sum is " + . ;
+                2 3  2 ' ADD-UP ADDER START-TASK-WITH
+                ADDER JOIN  \ The sum is 5
+
+            The values move from the running task's stack to the new task's, so the word can take what it needs as any word does, rather than through VALUEs or variables that every task shares.
+
+            It throws exception -24 if n is negative, and the exceptions that START-TASK throws.
+
+            START-TASK-WITH isn't part of the Forth 2012 standard, so other Forths may not have it.
+            Gforth's PASS hands values to a task in the same way, for a task that runs the rest of the definition that PASS is in.
+
+            See also: START-TASK, EXECUTE-TASK, JOIN
+            """
+        ] =
+            new(state => {
+                var stack = state.Stack;
+
+                if (stack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                var address = stack.Pop();
+                var xt = stack.Pop();
+                var count = stack.Pop();
+
+                if (count < 0) {
+                    return Errors.Argument("The number of values can't be negative.");
+                }
+
+                if (stack.Count < count) {
+                    return Errors.Underflow((int)Math.Min(count + 3, int.MaxValue));
+                }
+
+                if (!state.TryGetWord(xt, out var word)) {
+                    return Errors.Token();
+                }
+
+                var values = new long[count];
+
+                for (var i = values.Length - 1; i >= 0; i--) {
+                    values[i] = stack.Pop();
+                }
+
+                return state.Scheduler.Start(address, word, values);
+            }),
+
+        ["EXECUTE-TASK", """
+            ( xt -- a-addr )
+
+            Makes a new task in memory that it reserves as ALLOCATE does, and starts it running the word with the execution token xt.
+            It leaves the task's address, for JOIN, KILL and TASK-STATE:
+
+                : HELLO ( -- )  ." Hello from a task" ;
+                ' HELLO EXECUTE-TASK
+                DUP JOIN  \ Hello from a task
+                FREE THROW
+
+            Use it when a program decides as it runs how many tasks it needs, where TASK names a fixed number of them when it's compiled.
+            The task is named after the word it runs, so an error or a stuck task says HELLO.
+            Its word starts with empty stacks, so it takes its work from a channel, or START-TASK-WITH can start a task that CONSTRUCT made with values on its stack.
+            FREE gives -60 while the task is still running, so JOIN it first, or start it inside TASK-GROUP-EXECUTE, which waits for it.
+
+            It throws exception -59 if it can't reserve the memory, or if the operating system won't make another thread.
+
+            EXECUTE-TASK isn't part of the Forth 2012 standard, so other Forths may not have it.
+            Gforth has it.
+
+            See also: START-TASK, TASK-GROUP-EXECUTE, JOIN, FREE, START-TASK-WITH
+            """,
+            Lifetime.Caller("The task's memory", "FREE")
+        ] =
+            Resolving((state, word) => {
+                if (!state.Memory.TryHand(State.UserSize, out var address)) {
+                    return Errors.Thrown(-59);
+                }
+
+                if (word.Name.Length > 0) {
+                    state.Scheduler.Name(address, word.Name);
+                }
+
+                state.Scheduler.Construct(address);
+
+                if (state.Scheduler.Start(address, word) is Error error) {
+                    state.Scheduler.ForgetBlock(address);
+                    state.Memory.TryFree(address);
+
+                    return error;
+                }
+
+                state.Stack.Push(address);
+
+                return Result.Ok;
             }),
 
         ["JOIN", """
@@ -226,6 +327,41 @@ public static partial class Words {
             Waiting.Always
         ] =
             Take((state, address) => state.Scheduler.Join(address, kill: true)),
+
+        ["TASK-GROUP-EXECUTE", """
+            ( i*x xt -- j*x )
+
+            Runs the word with the execution token xt, and then waits for every task that started while it ran, so that none of them outlives it.
+
+                TASK FIRST  FIRST CONSTRUCT
+                TASK SECOND  SECOND CONSTRUCT
+                : SAY ( n -- )  PAUSE . ;
+                : BOTH ( -- )  1 1 ['] SAY FIRST START-TASK-WITH  2 1 ['] SAY SECOND START-TASK-WITH ;
+                ' BOTH TASK-GROUP-EXECUTE  \ 1 2
+
+            The group's tasks are the ones that xt starts, with START-TASK, START-TASK-WITH or EXECUTE-TASK, and the ones that they start in turn, all the way down.
+            Tasks that other tasks start while xt runs don't belong to it.
+
+            If one of the group's tasks throws an exception that it doesn't catch, TASK-GROUP-EXECUTE cancels the other tasks as KILL does, and xt too if it's still running, waits for them all to finish, and throws that exception:
+
+                : FOREVER ( -- )  BEGIN PAUSE AGAIN ;
+                : BROKEN ( -- )  1 0 / DROP ;
+                : RISKY ( -- )  ['] FOREVER FIRST START-TASK  ['] BROKEN SECOND START-TASK ;
+                ' RISKY ' TASK-GROUP-EXECUTE CATCH NIP .  \ -10
+
+            If xt throws instead, the tasks are cancelled and waited for in the same way, and TASK-GROUP-EXECUTE throws xt's exception.
+            Either way the first exception is the one that comes out, and a task that fails after it with an exception other than -299 is printed as a warning.
+
+            The group's exceptions belong to it, so a task's exception isn't printed when it happens, and only the one that TASK-GROUP-EXECUTE throws can change the exit status, if nothing catches it.
+            A group waits for its cancelled tasks even when a TIMEOUT-EXECUTE around it has run out, so that their CATCHes and scopes run, although Ctrl+C or KILL stops that wait.
+
+            TASK-GROUP-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: EXECUTE-TASK, START-TASK, JOIN, KILL, SCOPE-EXECUTE
+            """,
+            Waiting.When("It waits once xt has finished, until the tasks have.")
+        ] =
+            Resolving((state, word) => state.Scheduler.Group(word)),
 
         ["TASK-STATE", """
             ( a-addr -- n )
@@ -999,10 +1135,18 @@ public static partial class Words {
         }
 
         while (!message.Accepted && !channel.Closed) {
-            if (state.Scheduler.Await(() => message.Accepted || channel.Closed, long.MaxValue, "waits to send") is Error error && !message.Accepted) {
+            if (state.Scheduler.Await(() => message.Accepted || channel.Closed, long.MaxValue, "waits to send") is not Error error) {
+                continue;
+            }
+
+            if (!message.Accepted) {
                 channel.Withdraw(message);
 
                 return error;
+            }
+
+            if (error.Code == Errors.Cancelled) {
+                state.Job.Cancelled = true;
             }
         }
 

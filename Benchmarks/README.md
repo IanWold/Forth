@@ -61,6 +61,7 @@ The task benchmarks time the multitasking words.
 start-tasks starts 1,000 tasks that each add one to a count, and pause has two tasks give each other a turn with `PAUSE`.
 channel-numbers and channel-strings send numbers or strings from one task to another through a channel that holds 16.
 many-tasks starts 1,000 and then 10,000 tasks that all wait in `STOP` at once, and wakes them.
+task-group starts 1,000 and then 10,000 tasks with `EXECUTE-TASK` inside `TASK-GROUP-EXECUTE`, which waits for them all, and gives their memory back with `FREE-LATER`.
 Tasks are threads of the operating system, which count against the limit on how many a user can run, so many-tasks doesn't look for the most it can start on its own: `--size` is the way to push it, on a machine where nothing else is running.
 
 The waiting benchmarks have many tasks wait at once.
