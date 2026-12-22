@@ -169,6 +169,24 @@ public class ReplTests {
     }
 
     [Fact]
+    public void TasksDefineWordsWhileADefinitionIsTyped() {
+        var screen = new Screen();
+        var interpreter = new Interpreter(new Output(screen.Writer), new Input(TextReader.Null), terminal: screen);
+
+        Run(interpreter, "TASK DEFINER  DEFINER CONSTRUCT  :NONAME STOP S\" : FROM-TASK ( -- n )  9 ;\" EVALUATE ; DEFINER START-TASK");
+        screen.Type(": TYPED ( -- n )\r");
+        Run(interpreter, interpreter.ReadLine()!);
+        screen.Type("4 [ DEFINER AWAKEN ]\r");
+        Run(interpreter, interpreter.ReadLine()!);
+        screen.Type(";\r");
+        Run(interpreter, interpreter.ReadLine()!);
+        Run(interpreter, "TYPED FROM-TASK");
+
+        Assert.Equal("ok <2> 4 9", interpreter.Status);
+        Assert.Equal(["||> : TYPED ( -- n )", "... 4 [ DEFINER AWAKEN ]", "... ;", ""], screen.Lines);
+    }
+
+    [Fact]
     public void KeepsTheLineWhileTasksPrint() {
         var screen = new Screen();
         var interpreter = new Interpreter(new Output(screen.Writer), new Input(TextReader.Null), terminal: screen);

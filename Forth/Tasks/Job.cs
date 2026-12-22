@@ -44,6 +44,10 @@ public class Job(long address, string name) {
     public List<(long Value, Word Release)> Later { get; set; } = [];
     public long[]? Transient { get; set; }
     public int NextTransient { get; set; }
+    public TextInterpreter? Text { get; set; }
+    public Seal[]? Seals { get; set; }
+    public string? PackageFolder { get; set; }
+    public Scope? Scope { get; set; }
 
     public void Reset() {
         Stack = new();
@@ -67,6 +71,9 @@ public class Job(long address, string name) {
         Held = 0;
         Deadline = long.MaxValue;
         Later = [];
+        Seals = null;
+        PackageFolder = null;
+        Scope = null;
         Wait = Wait.None;
         Ready = null;
         Awakened = false;

@@ -818,13 +818,9 @@ public static partial class Words {
     });
 
     private static Word Defining(Func<State, string, Result> define) => new(state =>
-        state.Claim() is Error held ? held : ReadName(state, out var name) is Error error ? error : define(state, name));
+        ReadName(state, out var name) is Error error ? error : define(state, name));
 
     private static Word Defining(Action<State, string> define) => new(state => {
-        if (state.Claim() is Error held) {
-            return held;
-        }
-
         if (ReadName(state, out var name) is Error error) {
             return error;
         }

@@ -46,12 +46,11 @@ public class State {
     private readonly List<string> arguments;
     private readonly Dictionary<string, (long Address, long Length)> permanent = [];
     private char[] scratch = new char[256];
-    private readonly List<WordList> order = [];
     private readonly List<string> warnings = [];
     private readonly TextWriter errors;
     private long nextFile = StandardError + 1;
-    private bool compiling;
-    private bool simpleOrder = true;
+    private TextInterpreter text;
+    private Seal[]? seals;
     private volatile bool interrupted;
     private volatile bool pressed;
 
@@ -82,7 +81,6 @@ public class State {
         Disk = new DiskSystem(this);
         Memory.Attach(DiskSystem.Address, Disk);
 
-        Tokens = new Tokenizer(Memory);
         Blocks = new Blocks(Memory, Path.GetFullPath("blocks.blk"));
         Forth = new WordList(1, "FORTH", Words.Dictionary);
         WordLists.Add(Forth);
@@ -94,10 +92,11 @@ public class State {
         }
 
         BuiltInLists = WordLists.Count;
-        Compiler = new Compiler(Forth);
+        text = new TextInterpreter(Memory, new Compiler(Forth));
         SetOrder([Forth]);
         Scheduler = new Scheduler(this);
         Job = Scheduler.Operator;
+        Job.Text = text;
         output.Job = Job;
     }
 
@@ -106,9 +105,9 @@ public class State {
     public Stack<double> Floats { get; private set; } = new();
     public Stack<BigInteger> Bigs { get; private set; } = new();
     public Memory Memory { get; } = new(Reserved);
-    public Tokenizer Tokens { get; }
+    public Tokenizer Tokens => text.Tokens;
     public Blocks Blocks { get; }
-    public List<Source> Sources { get; } = [];
+    public List<Source> Sources => text.Sources;
     public LoopStack Loops { get; private set; } = new();
     public long[] Locals { get; private set; } = new long[64];
     public int Depth { get; set; }
@@ -116,14 +115,17 @@ public class State {
     public int LocalTop { get; set; }
     public WordList Forth { get; }
     public List<WordList> WordLists { get; } = [];
-    public IReadOnlyList<WordList> Order => order;
+    public IReadOnlyList<WordList> Order => text.Order;
     public Output Output { get; }
     public Input Input { get; }
     public int Precision { get; set; } = 15;
     public bool ExactFloats { get; set; } = true;
     public long UuidTime { get; set; }
     public int UuidCounter { get; set; }
-    public int TokenStart { get; set; }
+    public int TokenStart {
+        get => text.TokenStart;
+        set => text.TokenStart = value;
+    }
     public List<string> Exceptions { get; } = [];
     public List<Option> Options { get; } = [];
     public List<string> Included { get; } = [];
@@ -140,16 +142,16 @@ public class State {
     public Project? Project { get; set; }
     public Dictionary<string, Scope> PackageScopes { get; } = [];
     public Home? PackageHome { get; set; }
-    public Scope? Scope { get; set; }
     public Dictionary<string, WordList> PackageLists { get; } = [];
+    public Dictionary<string, Job> Loading { get; } = [];
     public int BuiltInLists { get; }
-    public string? PackageFolder { get; set; }
     public Dictionary<string, string> Replacements { get; } = [with(StringComparer.OrdinalIgnoreCase)];
     public Dictionary<string, object> Patterns { get; } = [with(StringComparer.Ordinal)];
     public Dictionary<string, object> AnchoredPatterns { get; } = [with(StringComparer.Ordinal)];
     public Scheduler Scheduler { get; }
     public Job Job { get; private set; }
-    public Compiler Compiler { get; }
+    public Compiler Compiler => text.Compiler;
+    public Dictionary<string, Effect>.AlternateLookup<ReadOnlySpan<char>> Declarations { get; } = new Dictionary<string, Effect>().GetAlternateLookup<ReadOnlySpan<char>>();
     public Testing Testing { get; } = new();
     public CInterface Native { get; } = new();
     public Graphics Graphics { get; } = new();
@@ -158,7 +160,7 @@ public class State {
     public List<Implementation> Implementations { get; } = [];
     public Action<string, string, string, int, int>? Warned { get; set; }
 
-    public Source Source { get; private set; } = null!;
+    public Source Source => text.Source;
 
     public long Pad => Job.Pad ??= Buffer();
 
@@ -208,16 +210,16 @@ public class State {
 
     public bool IsCompiling {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => compiling;
+        get => text.Compiling;
         set {
-            compiling = value;
+            text.Compiling = value;
             Memory[Compiling] = value ? -1 : 0;
         }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryFind(ReadOnlySpan<char> name, [MaybeNullWhen(false)] out Word word) {
-        if (simpleOrder) {
+        if (text.SimpleOrder) {
             return Forth.TryGet(name, out word);
         }
 
@@ -226,7 +228,7 @@ public class State {
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private bool TryFindOrdered(ReadOnlySpan<char> name, [MaybeNullWhen(false)] out Word word) {
-        foreach (var list in order) {
+        foreach (var list in text.Order) {
             if (TryFind(list, name, out word)) {
                 return true;
             }
@@ -255,10 +257,23 @@ public class State {
         }
     }
 
-    public void SetOrder(IEnumerable<WordList> lists) {
-        order.Clear();
-        order.AddRange(lists);
-        simpleOrder = order is [var only] && only == Forth;
+    public void SetOrder(IEnumerable<WordList> lists) =>
+        SetOrder(text, lists);
+
+    private void SetOrder(TextInterpreter text, IEnumerable<WordList> lists) {
+        text.Order.Clear();
+        text.Order.AddRange(lists);
+        text.SimpleOrder = text.Order is [var only] && only == Forth;
+    }
+
+    public TextInterpreter Inherit() {
+        var source = new StringSource("", 0);
+        var inherited = new TextInterpreter(Memory, new Compiler(Compiler.Current) { Latest = Compiler.Latest }) { Source = source };
+
+        inherited.Sources.Add(source);
+        SetOrder(inherited, text.Order);
+
+        return inherited;
     }
 
     public bool TryGetWordList(long id, [MaybeNullWhen(false)] out WordList list) {
@@ -404,17 +419,22 @@ public class State {
             : $"{Output.Margin}{location}: {Caution("warning:")} {message} [{name}]");
     }
 
-    public string? Location(int line = 0, int column = 0) {
-        if (Reading() is { } reading) {
+    public string? Location(int line = 0, int column = 0) =>
+        Location(Placing(), line, column);
+
+    public string? Location(TextInterpreter text, int line = 0, int column = 0) {
+        if (Reading(text) is { } reading) {
             return $"{Words.Shown(reading.File.FullPath)}:{(line > 0 ? line : reading.File.Line)}{(column < 0 ? "" : $":{(column > 0 ? column : reading.Column)}")}";
         }
 
-        for (var i = Sources.Count - 1; i >= 0; i--) {
-            if (Sources[i] is BlockSource block) {
+        var sources = text.Sources;
+
+        for (var i = sources.Count - 1; i >= 0; i--) {
+            if (sources[i] is BlockSource block) {
                 return $"Block {block.Block}";
             }
 
-            if (Sources[i] is not StringSource) {
+            if (sources[i] is not StringSource) {
                 return null;
             }
         }
@@ -422,19 +442,27 @@ public class State {
         return null;
     }
 
-    public (FileSource File, int Column)? Reading() {
-        for (var i = Sources.Count - 1; i >= 0; i--) {
-            if (Sources[i] is FileSource file) {
-                return (file, (i == Sources.Count - 1 ? TokenStart : file.TokenStart) + 1);
+    public (FileSource File, int Column)? Reading() =>
+        Reading(Placing());
+
+    public static (FileSource File, int Column)? Reading(TextInterpreter text) {
+        var sources = text.Sources;
+
+        for (var i = sources.Count - 1; i >= 0; i--) {
+            if (sources[i] is FileSource file) {
+                return (file, (i == sources.Count - 1 ? text.TokenStart : file.TokenStart) + 1);
             }
 
-            if (Sources[i] is not StringSource) {
+            if (sources[i] is not StringSource) {
                 return null;
             }
         }
 
         return null;
     }
+
+    public TextInterpreter Placing() =>
+        Job == Scheduler.Operator || Location(text) is not null ? text : Scheduler.Operator.Text!;
 
     private string Caution(string text) => Theme.Paint(text, Role.Warning, errors == Console.Error && Theme.OnErrors);
 
@@ -469,7 +497,7 @@ public class State {
         }
 
         Sources.Add(source);
-        Source = source;
+        text.Source = source;
         Tokens.Reset(source);
     }
 
@@ -482,7 +510,7 @@ public class State {
         }
 
         if (Sources.Count > 0) {
-            Source = Sources[^1];
+            text.Source = Sources[^1];
             TokenStart = Source.TokenStart;
             Tokens.Reset(Source, Source.Position);
         }
@@ -768,7 +796,7 @@ public class State {
         Compiler.Latest,
         WordLists.Count,
         [.. WordLists.Select(list => list.History.Count)],
-        [.. order],
+        [.. text.Order],
         Compiler.Current,
         Included.Count,
         Interfaces.Count,
@@ -786,6 +814,8 @@ public class State {
         job.LocalTop = LocalTop;
         job.Depth = Depth;
         Memory[job.Address] = Memory[Base];
+        text.In = Memory[In];
+        text.Blk = Memory[Blk];
     }
 
     public void Load(Job job) {
@@ -799,16 +829,24 @@ public class State {
         LocalTop = job.LocalTop;
         Depth = job.Depth;
         Memory[Base] = Memory[job.Address];
+        text = job.Text!;
+        Memory[In] = text.In;
+        Memory[Blk] = text.Blk;
+        Memory[Compiling] = text.Compiling ? -1 : 0;
+
+        if (job.Seals != seals) {
+            Seal(job.Seals);
+        }
+
         Job = Output.Job = job;
     }
 
-    public Result Claim() {
-        if (Compiler.Owner is { Running: true } owner && owner != Job && (Compiler.IsOpen || Native.CLibrary is not null)) {
-            return new Error(Errors.CompilerNesting, $"Cannot be used while {owner.Name} is defining words, since only one task can at a time.");
-        }
+    public void Seal(Seal[]? applied) {
+        seals = applied;
 
-        Compiler.Owner = Job;
-        return Result.Ok;
+        for (var i = 0; i < BuiltInLists; i++) {
+            WordLists[i].Sealed = applied?[i];
+        }
     }
 
     public void Restore(Snapshot snapshot) {
@@ -847,16 +885,36 @@ public class State {
             remaining.Implementations.RemoveAll(implementation => implementation.Removed);
         }
 
-        if (Compiler.Declaring is { Removed: true }) {
-            Compiler.Declaring = null;
-        }
+        foreach (var job in Scheduler.Jobs) {
+            if (job.Seals is { } held && held != seals) {
+                for (var i = 0; i < BuiltInLists; i++) {
+                    held[i].Truncate(WordLists[i].History, WordLists[i].History.Count);
+                }
+            }
 
-        if (Compiler.Implementing is { Removed: true }) {
-            Compiler.Implementing = null;
+            if (job.Text is not { } other) {
+                continue;
+            }
+
+            if (other != text) {
+                SetOrder(other, [.. other.Order.Where(WordLists.Contains)]);
+
+                if (!WordLists.Contains(other.Compiler.Current)) {
+                    other.Compiler.Current = Forth;
+                }
+            }
+
+            if (other.Compiler.Declaring is { Removed: true }) {
+                other.Compiler.Declaring = null;
+            }
+
+            if (other.Compiler.Implementing is { Removed: true }) {
+                other.Compiler.Implementing = null;
+            }
         }
     }
 
-    public void Reset(bool keepStacks, bool interrupted = false) {
+    public void Reset(bool keepStacks) {
         if (!keepStacks) {
             Stack.Clear();
             Floats.Clear();
@@ -869,12 +927,9 @@ public class State {
         LocalBase = LocalTop = 0;
         Job.RequestHeaders = [];
         Job.LogFields = [];
-
-        if (interrupted || Claim() is Ok) {
-            Compiler.Control.Clear();
-            Compiler.Definition = null;
-            IsCompiling = false;
-        }
+        Compiler.Control.Clear();
+        Compiler.Definition = null;
+        IsCompiling = false;
     }
 
     private long Buffer() {

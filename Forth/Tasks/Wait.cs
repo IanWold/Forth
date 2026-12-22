@@ -7,4 +7,5 @@ public enum Wait {
     Mutex,
     Network,
     Channel,
+    Load,
 }

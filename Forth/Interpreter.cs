@@ -225,7 +225,7 @@ public partial class Interpreter {
         var line = Read(out var interrupted);
 
         if (interrupted) {
-            state.Reset(keepStacks: true, interrupted: true);
+            state.Reset(keepStacks: true);
             return "";
         }
 
@@ -500,11 +500,6 @@ public partial class Interpreter {
             return new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}");
         }
 
-        if (found.Package is not null && state.Claim() is Error held) {
-            stream.Dispose();
-            return held;
-        }
-
         var id = state.OpenFile(new StreamFid(stream, binary: false, found.Path));
 
         return found.Package is null
@@ -515,6 +510,13 @@ public partial class Interpreter {
     public static Result IncludeFile(State state, long id, string path, bool bundled = false, FileSystem? system = null) {
         var key = Key(path, bundled, system);
 
+        if (Await(state, key) is Error error) {
+            state.CloseFile(id);
+            return error;
+        }
+
+        var loading = state.Loading.TryAdd(key, state.Job);
+
         if (system is null) {
             state.Loaded.Add(key);
         }
@@ -523,7 +525,23 @@ public partial class Interpreter {
             state.Included.Add(key);
         }
 
-        return RunFile(state, id, path, bundled, system: system);
+        try {
+            return RunFile(state, id, path, bundled, system: system);
+        }
+        finally {
+            if (loading) {
+                state.Loading.Remove(key);
+            }
+        }
+    }
+
+    public static Result Await(State state, string key) {
+        var me = state.Job;
+
+        return Busy() ? state.Scheduler.Await(() => !Busy()) : Result.Ok;
+
+        bool Busy() =>
+            state.Loading.TryGetValue(key, out var loader) && loader != me && loader.Running;
     }
 
     public static Result RunFile(State state, long id, string path, bool bundled = false, Func<State, Result>? interpret = null, FileSystem? system = null) {
@@ -656,10 +674,6 @@ public partial class Interpreter {
     }
 
     public static Result Execute(State state, ReadOnlySpan<char> token) {
-        if (state.Compiler.Owner != state.Job && state.Claim() is Error held) {
-            return held;
-        }
-
         if (state.IsCompiling && state.Compiler.Definition!.TryGetLocal(token, out var local)) {
             state.Compile(Words.Local(local), Effect.Push);
             return Result.Ok;
@@ -745,19 +759,8 @@ public partial class Interpreter {
         }
     }
 
-    private Result Closed(Result result) {
-        if (result is not Ok || state.Compiler.Definition is not { } definition) {
-            return result;
-        }
-
-        while (definition.Enclosing is { } enclosing) {
-            definition = enclosing;
-        }
-
-        var error = Errors.Mismatch($"Unclosed definition of {(definition.Named ? definition.Word.Name : ":NONAME")}.");
-
-        return definition.Word.File is { } file ? error.At($"{Words.Shown(file)}:{definition.Word.Line}:{definition.Column}", included: false) : error;
-    }
+    private Result Closed(Result result) =>
+        result is Ok && state.Compiler.Definition is { } definition ? definition.Unclosed() : result;
 
     private Error Placed(Error error) =>
         error.Located || state.Reading() is null || state.Location() is not { } place ? error : error.At(place, included: false);

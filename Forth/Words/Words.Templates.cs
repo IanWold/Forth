@@ -152,10 +152,6 @@ public static partial class Words {
     };
 
     private static Result Template(State state, string text, string? path) {
-        if (state.Claim() is Error held) {
-            return held;
-        }
-
         if (state.Compiler.IsDefining) {
             return new Error(Errors.CompilerNesting, "Cannot be used inside a definition.");
         }

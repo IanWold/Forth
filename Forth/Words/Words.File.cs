@@ -692,6 +692,8 @@ public static partial class Words {
 
             To run a file from the start, INCLUDED and INCLUDE are easier to use.
 
+            If another task is still loading the same file, it waits until that's done, and the other tasks take turns in the meantime.
+
             See also: INCLUDED, INCLUDE, OPEN-FILE
             """
         ] =
@@ -713,6 +715,8 @@ public static partial class Words {
             If it's used in a file, it looks for the other file in the same folder first, and then in the current folder.
             It always loads a file, so S" sqlite" INCLUDED loads a file named sqlite, where REQUIRED loads the package of that name.
             It throws exception -38 if it can't find the file.
+
+            If another task is still loading the same file, it waits until that's done, and the other tasks take turns in the meantime.
 
             Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk.
 
@@ -736,6 +740,8 @@ public static partial class Words {
             If it's used in a file, it looks for the other file in the same folder first, and then in the current folder.
             It always loads a file, so INCLUDE sqlite loads a file named sqlite, where REQUIRE loads the package of that name.
             It throws exception -38 if it can't find the file.
+
+            If another task is still loading the same file, it waits until that's done, and the other tasks take turns in the meantime.
 
             Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk.
 
@@ -761,6 +767,8 @@ public static partial class Words {
             If several files need the words in another one, they can all use REQUIRED and it will only run once.
             It looks for packages too, as REQUIRE does.
             It throws exception -38 if it can't find the file.
+
+            If another task is still loading the same file or package, it waits until that's done, and the other tasks take turns in the meantime, so it's loaded once and both tasks have its words.
 
             Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk, but packages still come from the disk.
 
@@ -795,9 +803,12 @@ public static partial class Words {
             A package compiles against the built-in words, so nothing the program defined before REQUIRE changes what its code means.
             While it loads, FORTH has only the words Ian's Forth starts with, BASE is decimal, the stack is empty, and no interface or implementation is open, and all of those go back to how they were afterwards.
             Its words go in a word list named for the package, which REQUIRE adds to the search order just after FORTH, so the program's own words come first.
+            Each task has its own search order, so this is the running task's, and a task that was already running when another loaded the package REQUIREs it too, which adds the word list without loading the package again.
             It warns about each word of the package's that has the same name as a word in another word list in the search order, since one of them hides the other.
 
             It throws exception -38 if it can't find the file or the package, -37 if a package's files don't match project.lock, -277 if a package needs a newer version of Ian's Forth, and -22 if a package leaves anything on the stack.
+
+            If another task is still loading the same file or package, it waits until that's done, and the other tasks take turns in the meantime, so it's loaded once and both tasks have its words.
 
             Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk, but packages still come from the disk.
 
@@ -1317,8 +1328,16 @@ public static partial class Words {
 
     private static Result Require(State state, string path) {
         try {
-            if (Interpreter.Resolve(state, path, true) is { } found && state.Included.Contains(Interpreter.Key(found.Path, found.Bundled, found.FileSystem))) {
-                return found.Package is null ? Result.Ok : Packages.Use(state, found);
+            if (Interpreter.Resolve(state, path, true) is { } found) {
+                var key = Interpreter.Key(found.Path, found.Bundled, found.FileSystem);
+
+                if (Interpreter.Await(state, key) is Error error) {
+                    return error;
+                }
+
+                if (state.Included.Contains(key)) {
+                    return found.Package is null ? Result.Ok : Packages.Use(state, found);
+                }
             }
         }
         catch (Interruption interruption) {

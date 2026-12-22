@@ -64,6 +64,74 @@ public class PackageTests {
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task TasksLoadPackagesWhileOthersDefineWords() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(TasksLoadPackagesWhileOthersDefineWords)));
+
+        await Install(workspace, [
+            ("app/packages/slow/slow.fth", """
+                : SLOW-ONE ( -- n )  1 ;
+                PAUSE PAUSE
+                [DEFINED] PROGRAM-WORD [IF] .( INCORRECT RESULT: the package sees the program's words) CR [THEN]
+                [DEFINED] WHILE-LOADING [IF] .( INCORRECT RESULT: the package sees words defined while it loads) CR [THEN]
+                : SLOW-TWO ( -- n )  2 ;
+
+                """),
+            ("app/packages/counted/counted.fth", """
+                .( loading counted) CR
+                : COUNTED-ONE ( -- n )  1 ;
+                PAUSE PAUSE
+                : COUNTED-TWO ( -- n )  2 ;
+
+                """),
+            ("app/main.fth", """
+                TASK LOADER  LOADER CONSTRUCT
+                : PROGRAM-WORD ( -- n )  10 ;
+                : LOAD-SLOW ( -- )  S" slow" REQUIRED  S" SLOW-ONE SLOW-TWO + . CR" EVALUATE ;
+                ' LOAD-SLOW LOADER START-TASK  PAUSE
+                : WHILE-LOADING ( -- n )  PROGRAM-WORD 1+ ;
+                WHILE-LOADING . CR
+                100 MS
+                REQUIRE slow
+                SLOW-TWO . CR
+
+                """),
+            ("app/packages/marked/marked.fth", """
+                PAUSE
+                FORTH-WORDLIST SET-CURRENT
+                : MARKED-HELPER ( -- n )  5 ;
+                PAUSE
+                [DEFINED] MARKED-HELPER [IF] .( INCORRECT RESULT: the package sees a word that a marker removed) [ELSE] .( removed) [THEN] CR
+
+                """),
+            ("app/marked.fth", """
+                TASK LOADER  LOADER CONSTRUCT
+                : LOAD-MARKED ( -- )  S" marked" REQUIRED ;
+                ' LOAD-MARKED LOADER START-TASK  PAUSE
+                MARKER BEFORE-HELPER  PAUSE
+                BEFORE-HELPER  100 MS
+                [DEFINED] MARKED-HELPER . CR
+
+                """),
+            ("app/twice.fth", """
+                TASK FIRST  FIRST CONSTRUCT
+                TASK SECOND  SECOND CONSTRUCT
+                : USE-COUNTED ( -- )  S" counted" REQUIRED  S" COUNTED-ONE COUNTED-TWO + ." EVALUATE ;
+                ' USE-COUNTED FIRST START-TASK  ' USE-COUNTED SECOND START-TASK
+                100 MS CR
+
+                """),
+        ], cancellation);
+
+        Assert.Equal((0, "11 \n3 \n2 \n", ""), await Run(workspace, "app", "main.fth"));
+        Assert.Equal((0, "loading counted\n3 3 \n", ""), await Run(workspace, "app", "twice.fth"));
+        Assert.Equal((0, "removed\n0 \n", ""), await Run(workspace, "app", "marked.fth"));
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task IncludeAlwaysLoadsAFile() {
         var cancellation = TestContext.Current.CancellationToken;
 

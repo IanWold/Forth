@@ -18,16 +18,15 @@ public static partial class Words {
             If the name is already in use, the new word replaces the old one from then on, although any words that already used the old one keep using it.
             A few built-in words that control how definitions work, such as IF, can't be replaced.
 
-            It throws exception -29 inside another definition, or while another task is defining words, since only one task can at a time.
+            Each task defines words with a text interpreter of its own, so a task can define a word while another task, or you at the prompt, is partway through a definition.
+            The new word goes in when its ; runs, and every task can use it from then on.
+
+            It throws exception -29 inside another definition.
 
             See also: ;, :NONAME, RECURSE, VARIABLE, HELP
             """
         ] =
             new(state => {
-                if (state.Claim() is Error held) {
-                    return held;
-                }
-
                 if (state.Compiler.IsDefining) {
                     return new Error(Errors.CompilerNesting, "Cannot be used inside a definition.");
                 }
@@ -54,9 +53,7 @@ public static partial class Words {
             """
         ] =
             new(state =>
-                state.Claim() is Error held ? held
-                : state.Compiler.IsDefining ? new Error(Errors.CompilerNesting, "Cannot be used inside a definition.")
-                : Begin(state, "")),
+                state.Compiler.IsDefining ? new Error(Errors.CompilerNesting, "Cannot be used inside a definition.") : Begin(state, "")),
 
         [";", """
             ( -- )
@@ -750,6 +747,7 @@ public static partial class Words {
                 STATE @ .  \ 0
 
             Don't change it yourself, because [ and ] do that.
+            Each task has its own STATE at the same address, so it says whether the running task is partway through a definition.
 
             See also: [, ], IMMEDIATE
             """
@@ -788,10 +786,6 @@ public static partial class Words {
             """
         ] =
             Immediate(state => {
-                if (state.Claim() is Error held) {
-                    return held;
-                }
-
                 if (!state.Compiler.IsDefining) {
                     return Errors.Mismatch("] without [.");
                 }
