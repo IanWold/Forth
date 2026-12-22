@@ -1,4 +1,5 @@
 ﻿using Forth;
+using static Forth.Interpreter;
 
 using var writer = Console.IsOutputRedirected
     ? new StreamWriter(Console.OpenStandardOutput(), Console.OutputEncoding, bufferSize: 16384)
@@ -9,7 +10,7 @@ var input = new Input(Console.In, output.Flush);
 
 if (Bundle.Read(Environment.ProcessPath) is { } bundle) {
     var name = OperatingSystem.IsWindows() ? Path.GetFileNameWithoutExtension(Environment.ProcessPath) : Path.GetFileName(Environment.ProcessPath);
-    var program = new Interpreter(output, input, [name!, .. args], report: message => ReportError(output, message), bundle: bundle);
+    var program = new Interpreter(output, input, [name!, .. args], ConsoleTerminal.TryCreate(), message => ReportError(output, message), bundle: bundle);
     var exit = Exit(program.End(program.AwaitTasks(program.Include(bundle.Main))), output, program.Unjoined > 0);
 
     program.FlushFiles();
@@ -33,6 +34,7 @@ switch (args) {
               ians-forth FILE ARG...              Run a program that reads its arguments with NEXT-ARG
               ians-forth -e CODE                  Run code, before, between or after files
               ians-forth -n CODE                  Run code on each line of standard input
+              ians-forth --debug FILE ARG...      Run a program, and stop at a prompt where it fails
               ians-forth --watch FILE ARG...      Run a program again whenever it changes
               ians-forth --test FILE...           Run files of tests and count how many passed
               ians-forth --test --cover FILE...   Run tests and list the definitions that they didn't run
@@ -76,6 +78,13 @@ switch (args) {
     case ["--check", ..]:
         return LanguageServer.Check(args[1..]);
 
+    case ["--debug", _, ..]:
+        return Debug(args[1..], output, input);
+
+    case ["--debug"]:
+        ReportError(output, "Usage: ians-forth --debug FILE ARG...");
+        return 1;
+
     case ["--watch", _, ..]:
         return Watch(args[1..], output, input);
     
@@ -94,7 +103,7 @@ switch (args) {
         return 1;
 }
 
-var terminal = args.Length == 0 ? ConsoleTerminal.TryCreate() : null;
+var terminal = ConsoleTerminal.TryCreate();
 var interpreter = new Interpreter(output, input, ["ians-forth", .. args], terminal, message => ReportError(output, message, margin: output.Margin));
 var status = args.Length > 0 ? Exit(interpreter.End(interpreter.AwaitTasks(RunArguments(interpreter))), output, interpreter.Unjoined > 0) : RunRepl(interpreter, output, terminal);
 
@@ -281,7 +290,7 @@ static int Test(string[] files, bool cover, Output output, Input input) {
     var places = new Dictionary<string, int>();
 
     foreach (var file in files) {
-        var interpreter = new Interpreter(output, input, ["ians-forth", file], report: message => ReportError(output, message));
+        var interpreter = new Interpreter(output, input, ["ians-forth", file], ConsoleTerminal.TryCreate(), message => ReportError(output, message));
 
         if (cover) {
             interpreter.Cover();
@@ -395,7 +404,7 @@ static int Watch(string[] arguments, Output output, Input input) {
     while (true) {
         Directory.SetCurrentDirectory(home);
 
-        var interpreter = new Interpreter(output, input, ["ians-forth", .. arguments], report: message => ReportError(output, message));
+        var interpreter = new Interpreter(output, input, ["ians-forth", .. arguments], ConsoleTerminal.TryCreate(), message => ReportError(output, message));
         lock (gate) {
             running = interpreter;
         }
@@ -431,48 +440,40 @@ static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) 
     Console.CancelKeyPress += (_, press) => press.Cancel = interpreter.Interrupt();
     terminal?.Write("\e[H\e[2J\e[3J");
 
-    while (interpreter.ReadLine() is string line) {
-        if (!interpreter.IsDefining && line.Trim().Equals("exit", StringComparison.OrdinalIgnoreCase)) {
-            break;
-        }
+    return Leave(interpreter, interpreter.RunPrompt(), output);
+}
 
-        var result = interpreter.Interpret(line);
+static int Debug(string[] arguments, Output output, Input input) {
+    var interpreter = new Interpreter(output, input, ["ians-forth", .. arguments], ConsoleTerminal.TryCreate(), message => ReportError(output, message, margin: output.Margin)) { Debugging = true };
+    var result = RunArguments(interpreter);
 
+    if (result is Error { Code: not Errors.Quit } error) {
         output.RestoreTerminal();
 
-        switch (result) {
-            case Ok when terminal is null:
-                var said = interpreter.Status;
-                var end = said.IndexOf(' ') is >= 0 and var space ? space : said.Length;
-
-                output.Write($" {Theme.Paint(said[..end], Role.Faint, output.IsStyled)}{said[end..]}");
-                break;
-
-            case Ok or Error { Code: Errors.Quit or Errors.Abort }:
-                break;
-
-            case Error error:
-                ReportError(
-                    output,
-                    Describe(error),
-                    terminal is not null && interpreter.Failure is { } failure ? LineEditor.Point(failure.Line, failure.Start, terminal.Width - Interpreter.Margin.Length, repeat: !output.IsMarked) : [],
-                    terminal is not null ? interpreter.Suggest(result) : null,
-                    terminal is not null ? Interpreter.Margin : ""
-                );
-                break;
-
-            case Bye:
-                output.EndLine();
-                interpreter.ReportWarnings();
-                return Leave(interpreter, result, output);
+        if (error.Code != Errors.Abort) {
+            ReportError(output, Describe(error));
         }
 
+        Console.CancelKeyPress += (_, press) => press.Cancel = interpreter.Interrupt();
+
+        var left = interpreter.Debug("Stopped where the program failed, with its stacks as they were. Other tasks wait while you're here, and leaving ends the program.");
+        var ended = interpreter.End(interpreter.AwaitTasks(left is Bye ? left : error));
+
+        interpreter.FlushFiles();
+
+        if (ended is Bye) {
+            return Exit(ended, output, interpreter.Unjoined > 0);
+        }
+
+        output.RestoreTerminal();
         output.EndLine();
-        interpreter.ReportWarnings();
+        return 1;
     }
 
-    output.EndLine();
-    return Leave(interpreter, interpreter.Leaving ?? Result.Ok, output);
+    var status = Exit(interpreter.End(interpreter.AwaitTasks(result)), output, interpreter.Unjoined > 0);
+
+    interpreter.FlushFiles();
+    return status;
 }
 
 static int Leave(Interpreter interpreter, Result result, Output output) {
@@ -486,33 +487,5 @@ static int Leave(Interpreter interpreter, Result result, Output output) {
 
         default:
             return 0;
-    }
-}
-
-static string Describe(Error error) =>
-    string.Join('\n', error.Lines());
-
-static void ReportError(Output output, string message, string[]? pointer = null, string? suggestion = null, string margin = "") {
-    output.EndStandardLine();
-    output.Flush();
-
-    var colors = Theme.OnErrors;
-    var lines = message.Split('\n');
-    pointer ??= [];
-
-    foreach (var line in pointer.SkipLast(1)) {
-        Console.Error.WriteLine($"{margin}{Theme.Paint(line, Role.Faint, colors)}");
-    }
-
-    foreach (var line in pointer.TakeLast(1).Append(lines[0])) {
-        Console.Error.WriteLine($"{margin}{Theme.Paint(line, Role.Error, colors)}");
-    }
-
-    foreach (var line in lines.Skip(1)) {
-        Console.Error.WriteLine($"{margin}{line}");
-    }
-
-    if (suggestion is not null) {
-        Console.Error.WriteLine($"{margin}{suggestion}");
     }
 }

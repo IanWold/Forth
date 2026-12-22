@@ -21,7 +21,7 @@ public record Frame(string Name, Word? Word, Word[]? Code, int Index, Frame? Inn
     public bool FromFile =>
         Body is { Owner.File: not null };
 
-    private string? Place {
+    public string? Place {
         get {
             if (Body is not { Owner: { File: { } file } owner } body) {
                 return null;

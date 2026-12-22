@@ -167,7 +167,7 @@
       "name": "entity.name.function.forth"
     },
     "keywords": {
-      "match": "(?i)(?<!\\S)(?:\\)|\\+LOOP|2LITERAL|;|;\\]|\\?DO|AGAIN|AHEAD|ASSERT[0-3]?\\(|BEGIN|CASE|DO|DOES>|ELSE|ENDCASE|ENDOF|EXIT|FLITERAL|I|IF|J|LEAVE|LITERAL|LOOP|OF|PACKAGE-PATH|RECURSE|REPEAT|SLITERAL|THEN|UNLOOP|UNTIL|WHILE|\\[|\\[:|\\[ELSE\\]|\\[IF\\]|\\[THEN\\]|\\]|~~)(?!\\S)",
+      "match": "(?i)(?<!\\S)(?:\\)|\\+LOOP|2LITERAL|;|;\\]|\\?DO|AGAIN|AHEAD|ASSERT[0-3]?\\(|BEGIN|BREAK:|CASE|DO|DOES>|ELSE|ENDCASE|ENDOF|EXIT|FLITERAL|I|IF|J|LEAVE|LITERAL|LOOP|OF|PACKAGE-PATH|RECURSE|REPEAT|SLITERAL|THEN|UNLOOP|UNTIL|WHILE|\\[|\\[:|\\[ELSE\\]|\\[IF\\]|\\[THEN\\]|\\]|~~)(?!\\S)",
       "name": "keyword.control.forth"
     },
     "numbers": {

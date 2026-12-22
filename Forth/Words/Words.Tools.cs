@@ -109,143 +109,74 @@ public static partial class Words {
         ["DBG", """
             ( "name" -- )
 
-            Runs a word one step at a time, so that you can see what each step does to the stack.
+            Runs a word one step at a time, so that you can see what each step does to the stack, and run any word between the steps.
             Before each step, it shows what's on the stack and the code that's about to run.
 
                 : SQUARE ( n -- n*n )  DUP * ;
                 7 DBG SQUARE
-                \ Enter: next, I: into, O: out, C: continue, Q: quit
+                \ Enter: next, I: into, O: out, C: continue, Q: quit, or type words to run them
                 \ : SQUARE
                 \ <1> 7 | DUP * ;
                 \ <2> 7 7 | * ;
                 \ <1> 49 | ;
 
-            At each step, press one of these keys:
+            At each step, type one of these and press Enter:
 
-            - Enter or space runs the next step.
+            - Nothing runs the next step.
             - I goes into the next word, if it's one that you defined, and steps through that too.
             - O finishes the word that you're in, and stops again after it.
             - C finishes everything without stopping.
             - Q stops right away, and leaves the stack as it is.
+            - Anything else runs as Forth, with the stacks as they are at that step, and then the step is shown again.
+
+            So between the steps you can look at a variable with ?, or change what the next step gets with DROP 5.
+            A line that throws an exception is reported, and the stacks go back to how they were before it, so you can carry on stepping.
+            Other tasks don't get a turn while you're stepping, unless a line that you type waits, as PAUSE and MS do.
 
             When there's nothing left to read, such as when the input comes from a file that has ended, it goes through every step without waiting.
             It throws exception -32 if the word wasn't defined with :, because then it doesn't have any steps.
 
             DBG isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: ~~, .S, SEE
+            See also: BREAK:, ~~, .S, SEE
             """
         ] =
-            new(state => Find(state, word => {
-                if (word.Body is null) {
-                    return new Error(Errors.InvalidName, "Requires a word defined with :.");
-                }
+            new(state => Find(state, word => word.Body is null
+                ? new Error(Errors.InvalidName, "Requires a word defined with :.")
+                : new Stepper(state).Debug(word))),
 
-                var pause = 0;
+        ["BREAK:", """
+            ( -- )
 
-                Show("Enter: next, I: into, O: out, C: continue, Q: quit");
+            Stops your program where it's put, and steps through the rest of the definition as DBG does, at a prompt where you can run any word.
 
-                var result = Step(word, 0);
-                return result is Error error ? error.Within(word) : result;
+                : AVERAGE ( sum count -- n )  BREAK: / ;
 
-                Result Step(Word word, int level) {
-                    var body = word.Body!;
-                    var code = body.Code;
-                    var indent = new string(' ', level * 2);
-                    var loops = state.Loops.Count;
-                    var frame = state.LocalBase;
-                    var top = state.LocalTop;
+            When AVERAGE runs, it says where it stopped, and then shows what's on the stack and the code that's about to run:
 
-                    if (level <= pause && word.Name.Length > 0) {
-                        Show($"{indent}: {word.Name}");
-                    }
+                \ Stopped at BREAK: in AVERAGE (stats.fth:1:31). Other tasks wait until you carry on.
+                \ Enter: next, I: into, O: out, C: continue, Q: quit, or type words to run them
+                \ <2> 75 0 | / ;
 
-                    state.LocalBase = top;
+            From there it works as DBG does: type nothing for the next step, I, O, C or Q, or any words to run them with the stacks as they are.
+            C carries on without stopping, until the program gets to a BREAK: again, and Q stops the program as QUIT does.
 
-                    var result = Walk();
+            BREAK: stops only where there's someone to stop for: at the prompt, in a program that's run with ians-forth --debug, or when Ian's Forth's input and output are a terminal.
+            Anywhere else, such as in a pipeline or a service, it does nothing, so a program that still has one in it runs as usual.
+            In a task, it stops that task, and the other tasks don't get a turn until it carries on.
 
-                    state.LocalBase = frame;
-                    state.LocalTop = top;
+            It can only be used inside a definition.
 
-                    if (result is Ok) {
-                        state.Loops.Count = loops;
-                    }
+            BREAK: isn't part of the Forth 2012 standard, so other Forths may not have it.
+            Gforth has it.
 
-                    return result;
-
-                    Result Walk() {
-                        for (var ip = 0; (uint)ip < (uint)code.Length;) {
-                            var next = code[ip];
-                            var into = false;
-
-                            if (level <= pause) {
-                                Show($"{indent}{Stacks(state)} | {Rest(body.Positions[ip], next.Name)}");
-
-                                switch (Choose()) {
-                                    case 'I':
-                                        into = next.Body is not null;
-                                        pause = into ? level + 1 : level;
-                                        break;
-                                    case 'O':
-                                        pause = level - 1;
-                                        break;
-                                    case 'C':
-                                        pause = -1;
-                                        break;
-                                    case 'Q':
-                                        return new Error(Errors.Quit, "");
-                                    default:
-                                        pause = level;
-                                        break;
-                                }
-                            }
-
-                            var at = ip++;
-                            var result = next is Branch branch ? Follow(branch, state, ref ip)
-                                : into ? Step(next, level + 1)
-                                : next.Action(state);
-
-                            if (result is not Ok) {
-                                return result is Error error ? error.Within(body.Code, at).In(body) : result;
-                            }
-                        }
-
-                        if (level <= pause) {
-                            Show($"{indent}{Stacks(state)} | {Rest(body.End, ";")}");
-                        }
-
-                        return Result.Ok;
-                    }
-
-                    string Rest(int position, string name) {
-                        var text = body.Owner.Source ?? "";
-                        if (position < 0 || position >= text.Length) {
-                            return name.Length > 0 ? name : "...";
-                        }
-
-                        var end = text.IndexOf('\n', position);
-                        return text[position..(end < 0 ? text.Length : end)].TrimEnd();
-                    }
-                }
-
-                void Show(string line) {
-                    state.Output.EndLine();
-                    state.Output.WriteLine(line);
-                }
-
-                char Choose() {
-                    while (true) {
-                        if (state.Input.ReadKey() is not int key) {
-                            return ' ';
-                        }
-
-                        var choice = char.ToUpperInvariant((char)key);
-                        if (choice is '\r' or '\n' or ' ' or 'I' or 'O' or 'C' or 'Q') {
-                            return choice;
-                        }
-                    }
-                }
-            })),
+            See also: DBG, ~~, .TASKS
+            """
+        ] =
+            Compiling(state => {
+                state.Compiler.Definition!.Breaks = true;
+                state.Compile(Stepper.Marker);
+            }),
 
         ["HELP", """
             ( "name" -- )
@@ -886,7 +817,7 @@ public static partial class Words {
         return $"{value.ToString(value < 10 ? "0.00" : value < 100 ? "0.0" : "0", CultureInfo.InvariantCulture)} {unit}";
     }
 
-    private static string Stacks(State state) {
+    public static string Stacks(State state) {
         var radix = TryGetRadix(state, out var valid) ? valid : 10;
         List<string> items = [$"<{state.Stack.Count}>", .. state.Stack.Reverse().Select(value => Number.Format(value, radix))];
 

@@ -823,7 +823,7 @@ public static partial class Words {
     }
 
     private static Result Await(State state, Task task, CancellationTokenSource cancel, string failure) {
-        if (state.Scheduler.Await(task) is Error error) {
+        if (state.Scheduler.Await(task, waits: "waits for the network") is Error error) {
             cancel.Cancel();
             return error;
         }

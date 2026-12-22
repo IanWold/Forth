@@ -101,7 +101,7 @@ public abstract class SerialStream(Scheduler scheduler) : Stream {
             while (!token.IsCancellationRequested && !Ready(writing)) { }
         });
 
-        if (scheduler.Await(ready) is Error error) {
+        if (scheduler.Await(ready, waits: "waits for a serial port") is Error error) {
             cancel.Cancel();
             throw new Interruption(error);
         }

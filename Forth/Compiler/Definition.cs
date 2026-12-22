@@ -21,6 +21,7 @@ public class Definition(Word word, bool named, List<Word> code, List<int> positi
     public StringBuilder Text { get; } = text;
     public bool UsesLocals { get; private set; }
     public bool UsesLoops { get; set; }
+    public bool Breaks { get; set; }
     public int LocalCount { get; private set; }
     public int CommentStart { get; set; } = -1;
     public int CommentEnd { get; set; }

@@ -21,7 +21,9 @@ T{ 3 4 DBG SUM-SQUARES
 -> 25 }T
 
 T{ 3 4 DBG SUM-SQUARES
-ioc
+i
+o
+C
 -> 25 }T
 
 T{ 3 4 DBG SUM-SQUARES
@@ -29,20 +31,62 @@ o
 -> 25 }T
 
 T{ 3 4 DBG SUM-SQUARES
- q
+
+q
 -> 3 16 }T
 
 T{ 3 4 DBG SUM-SQUARES
-xyz?!c
+DROP 5
+c
+-> 34 }T
+
+T{ 3 4 DBG SUM-SQUARES
+2DROP NO-SUCH-WORD                  \ Error: NO-SUCH-WORD: Unable to recognize word.
+c
 -> 25 }T
 
+T{ 3 4 DBG SUM-SQUARES
+: TRIPLE ( n -- n*3 )  3 * ;
+TRIPLE
+c
+-> 153 }T
+
 T{ 5 DBG ADD-TWICE
-iiiiiiiiiiiiii
+i
+i
+i
+i
+i
+i
+i
+i
+i
+i
+i
+i
+i
+i
 -> 15 }T
 
 T{ 3 DBG COUNT-UP
-  i ic
+
+
+i
+
+i
+c
 -> 0 1 2 }T
+
+T{ 2 DBG COUNT-UP
+
+
+100
+c
+-> 100 0 1 }T
+
+T{ 3 4 DBG SUM-SQUARES
+QUIT
+-> 3 4 }T
 
 DBG FAILS                           \ Error: DBG: FAILS: /: Division by zero.
 c

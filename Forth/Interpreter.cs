@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace Forth;
 
-public partial class Interpreter {
+public partial class Interpreter : IDebugger {
     public const string Prompt = "||> ";
     public const string Continuation = "... ";
     public const string Margin = "    ";
@@ -19,8 +19,14 @@ public partial class Interpreter {
     private readonly ITerminal? terminal;
     private readonly LineEditor? editor;
     private readonly Action<string> report;
+    private readonly StringWriter diverted = new();
+    private LineEditor? stopEditor;
+    private UserSource typing;
     private bool idling;
     private bool prompted;
+    private bool prompting;
+    private bool surfaced;
+    private int stopped;
 
     public Interpreter(Output output, Input input, IEnumerable<string>? arguments = null, ITerminal? terminal = null, Action<string>? report = null, TextWriter? errors = null, Bundle? bundle = null, string? version = null) {
         this.output = output;
@@ -36,17 +42,14 @@ public partial class Interpreter {
         };
         state.Scheduler.Failed = (job, error) => Report(string.Join('\n', Placed(error with { Task = job.Name }).Lines()));
         editor = terminal is null ? null : new LineEditor(terminal, Complete, Idle, Annotate);
-        user = new UserSource(() => {
-            var line = Read(out var interrupted);
-
-            if (interrupted) {
-                state.Press();
-            }
-
-            return line;
-        });
+        user = typing = new UserSource(ReadMore);
         state.Push(user);
+        state.Debugger = this;
     }
+
+    public bool Debugging { get; init; }
+
+    public bool CanBreak => terminal is not null || prompting || Debugging;
 
     public bool IsDefining => state.Compiler.IsDefining;
 
@@ -383,13 +386,218 @@ public partial class Interpreter {
             : "";
 
     public Result Interpret(string line) {
-        user.Enter(line);
+        var source = typing;
+        var snapshot = stopped > 0 ? Checkpoint.Take(state) : null;
+
+        source.Enter(line);
         state.Reload();
 
-        var result = Guard(() => Interpret(state));
-        Failure = result is Error { Located: false } && state.Source == user ? (user.Text, state.TokenStart) : null;
+        var result = Guard(() => Interpret(state), state.Sources.IndexOf(source) + 1);
+        Failure = result is Error { Located: false } && state.Source == source ? (source.Text, state.TokenStart) : null;
+        result = Finish(result);
 
-        return Finish(result);
+        if (snapshot is not null && result is Error { Code: not Errors.Quit }) {
+            snapshot.Restore(state);
+        }
+
+        return result;
+    }
+
+    public Result RunPrompt() {
+        prompting = true;
+
+        while (ReadLine() is string line) {
+            if (!IsDefining && line.Trim().Equals("exit", StringComparison.OrdinalIgnoreCase)) {
+                break;
+            }
+
+            var result = Interpret(line);
+
+            output.RestoreTerminal();
+
+            switch (result) {
+                case Ok when terminal is null:
+                    var said = Status;
+                    var end = said.IndexOf(' ') is >= 0 and var space ? space : said.Length;
+
+                    output.Write($" {Theme.Paint(said[..end], Role.Faint, output.IsStyled)}{said[end..]}");
+                    break;
+
+                case Ok:
+                    break;
+
+                case Error error:
+                    Explain(error);
+                    break;
+
+                case Bye:
+                    output.EndLine();
+                    ReportWarnings();
+                    return result;
+            }
+
+            output.EndLine();
+            ReportWarnings();
+        }
+
+        output.EndLine();
+        return Leaving ?? Result.Ok;
+    }
+
+    public Result Debug(string message) {
+        var previous = typing;
+        var depth = state.Sources.Count;
+        var margin = output.Margin;
+
+        Stopping();
+        output.EndLine();
+        output.WriteLine(message);
+
+        if (state.Job != state.Scheduler.Operator) {
+            typing = new UserSource(ReadMore);
+            state.Push(typing);
+        }
+
+        prompted = true;
+
+        try {
+            return RunPrompt() is Bye bye ? bye : Result.Ok;
+        }
+        finally {
+            while (state.Sources.Count > depth) {
+                state.Pop();
+            }
+
+            typing = previous;
+
+            if (output.Margin != margin) {
+                output.EndLine();
+                output.Indent(margin);
+            }
+
+            Resuming();
+        }
+    }
+
+    public Result Stop(Job job, Error error) {
+        if (error.Code != Errors.Abort) {
+            Report(Describe(Placed(error with { Task = job.Name })));
+        }
+
+        return Debug($"Stopped where task {job.Name} failed, with its stacks as they were. Other tasks wait while you're here, and leaving lets the task fail.");
+    }
+
+    public void Stopping() {
+        if (stopped++ > 0 || !idling) {
+            return;
+        }
+
+        surfaced = true;
+        output.Restore();
+        output.WriteStandard("\n");
+
+        if (diverted.ToString() is { Length: > 0 } waiting) {
+            diverted.GetStringBuilder().Clear();
+            output.WriteStandard(waiting);
+        }
+    }
+
+    public void Resuming() {
+        if (--stopped > 0 || !surfaced) {
+            return;
+        }
+
+        surfaced = false;
+        output.EndLine();
+        output.WriteStandard("\n");
+        output.Divert(diverted);
+    }
+
+    public string? ReadStep(out bool interrupted) =>
+        Read(out interrupted, header: false);
+
+    public Result RunStep(string line) {
+        var source = new UserSource(() => null);
+        var snapshot = Checkpoint.Take(state);
+        var depth = state.Sources.Count;
+
+        source.Enter(line);
+        state.Push(source);
+
+        var result = Guard(() => Interpret(state), depth + 1);
+        Failure = result is Error { Located: false } && state.Source == source ? (source.Text, state.TokenStart) : null;
+
+        while (state.Sources.Count > depth) {
+            state.Pop();
+        }
+
+        output.RestoreTerminal();
+
+        if (result is Bye or Error { Code: Errors.Quit } or Error { Leaving: not null }) {
+            return result;
+        }
+
+        if (result is Error error) {
+            snapshot.Restore(state);
+            Explain(error);
+        }
+
+        output.EndLine();
+        ReportWarnings();
+
+        return Result.Ok;
+    }
+
+    private void Explain(Error error) {
+        if (error.Code is Errors.Quit or Errors.Abort) {
+            return;
+        }
+
+        ReportError(
+            output,
+            Describe(error),
+            terminal is not null && Failure is { } failure ? LineEditor.Point(failure.Line, failure.Start, terminal.Width - Margin.Length, repeat: !output.IsMarked) : [],
+            terminal is not null ? Suggest(error) : null,
+            terminal is not null ? Margin : ""
+        );
+    }
+
+    private string? ReadMore() {
+        var line = Read(out var interrupted);
+
+        if (interrupted) {
+            state.Press();
+        }
+
+        return line;
+    }
+
+    public static string Describe(Error error) =>
+        string.Join('\n', error.Lines());
+
+    public static void ReportError(Output output, string message, string[]? pointer = null, string? suggestion = null, string margin = "") {
+        output.EndStandardLine();
+        output.Flush();
+
+        var colors = Theme.OnErrors;
+        var lines = message.Split('\n');
+        pointer ??= [];
+
+        foreach (var line in pointer.SkipLast(1)) {
+            Console.Error.WriteLine($"{margin}{Theme.Paint(line, Role.Faint, colors)}");
+        }
+
+        foreach (var line in pointer.TakeLast(1).Append(lines[0])) {
+            Console.Error.WriteLine($"{margin}{Theme.Paint(line, Role.Error, colors)}");
+        }
+
+        foreach (var line in lines.Skip(1)) {
+            Console.Error.WriteLine($"{margin}{line}");
+        }
+
+        if (suggestion is not null) {
+            Console.Error.WriteLine($"{margin}{suggestion}");
+        }
     }
 
     public Result Include(string path) {
@@ -782,12 +990,12 @@ public partial class Interpreter {
         return true;
     }
 
-    private Result Guard(Func<Result> run) {
+    private Result Guard(Func<Result> run, int floor = 1) {
         try {
             return run();
         }
         catch (Exception exception) when (exception is not OutOfMemoryException) {
-            while (state.Sources.Count > 1) {
+            while (state.Sources.Count > Math.Max(floor, 1)) {
                 state.Pop();
             }
 
@@ -807,7 +1015,7 @@ public partial class Interpreter {
         }
 
         if (result is Error error) {
-            state.Reset(keepStacks: error.Code == Errors.Quit);
+            state.Reset(keepStacks: error.Code == Errors.Quit || Debugging);
         }
 
         return result;
@@ -820,13 +1028,14 @@ public partial class Interpreter {
             return new("", Busy: false, Interrupted: false);
         }
 
-        var printed = new StringWriter();
-
-        output.Divert(printed);
+        diverted.GetStringBuilder().Clear();
+        output.Divert(diverted);
         idling = scheduler.Idle = true;
         terminal!.End();
 
+        state.Job.Waits = "waits at the prompt";
         scheduler.Sleep(15);
+        state.Job.Waits = null;
 
         terminal.Begin();
         idling = scheduler.Idle = false;
@@ -835,7 +1044,7 @@ public partial class Interpreter {
         var interrupted = state.Pressed || scheduler.Leaving is not null;
         scheduler.Dismiss();
 
-        var text = string.Join('\n', printed.ToString().Split('\n').Select(line => line.Length > 0 ? Margin + line : line));
+        var text = string.Join('\n', diverted.ToString().Split('\n').Select(line => line.Length > 0 ? Margin + line : line));
 
         return new(text, scheduler.CanRun, interrupted);
     }
@@ -852,7 +1061,7 @@ public partial class Interpreter {
         output.WriteStandard($"{string.Join('\n', lines.Skip(1).Prepend(Theme.Paint(lines[0], Role.Error, terminal?.Colors ?? false)))}\n");
     }
 
-    private string? Read(out bool interrupted) {
+    private string? Read(out bool interrupted, bool header = true) {
         interrupted = false;
         output.EndLine();
 
@@ -860,12 +1069,14 @@ public partial class Interpreter {
             return input.ReadLine();
         }
 
+        var reader = stopped > 0 ? stopEditor ??= new LineEditor(terminal!, Complete, annotate: Annotate) : editor;
+
         output.Flush();
-        editor.Header = prompted ? StackLine(terminal is { Colors: true }) : "";
-        editor.Prompt = state.Compiler.IsDefining ? (Continuation, Role.Faint) : (Prompt, Role.Prompt);
+        reader.Header = header && prompted ? StackLine(terminal is { Colors: true }) : "";
+        reader.Prompt = state.Compiler.IsDefining ? (Continuation, Role.Faint) : (Prompt, Role.Prompt);
         prompted = true;
 
-        var line = editor.ReadLine(out interrupted);
+        var line = reader.ReadLine(out interrupted);
 
         if (line is not null || interrupted) {
             output.WriteLine();

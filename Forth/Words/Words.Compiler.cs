@@ -79,7 +79,7 @@ public static partial class Words {
                 var body = definition.Seal(definition.Locate(state.Source, state.TokenStart));
                 var word = definition.Word;
 
-                word.Action = Entry(definition, body);
+                word.Action = Entry(state, definition, body);
                 word.Source = definition.Finish(state.Source, state.Tokens.End);
                 word.Body = body;
                 state.Testing.Coverage?.Define(state, word);
@@ -158,7 +158,7 @@ public static partial class Words {
                 var body = quotation.Seal(quotation.Locate(state.Source, state.TokenStart));
                 var word = quotation.Word;
 
-                word.Action = Entry(quotation, body);
+                word.Action = Entry(state, quotation, body);
                 word.Body = body;
                 state.Testing.Coverage?.Define(state, word);
 
@@ -501,9 +501,10 @@ public static partial class Words {
 
                         var body = definition.Word.Body!;
                         var address = created.Address;
+                        var breaking = definition.Breaks && state.Debugger is { CanBreak: true };
 
-                        if (definition.UsesLocals || definition.UsesLoops) {
-                            var run = Entry(body.Code, entry);
+                        if (breaking || definition.UsesLocals || definition.UsesLoops) {
+                            var run = breaking ? Stepper.Runner(body, entry) : Entry(body.Code, entry);
 
                             created.Action = state => {
                                 state.Stack.Push(address);

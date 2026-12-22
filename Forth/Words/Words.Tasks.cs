@@ -498,6 +498,67 @@ public static partial class Words {
         ] =
             Constant((long)TaskState.Cancelled),
 
+        [".TASKS", """
+            ( -- )
+
+            Lists the tasks, with what each one is doing, and what it waits for if it's waiting.
+
+                1 CHANNEL VALUE ORDERS
+                TASK COOK  COOK CONSTRUCT
+                : COOKING ( -- )  BEGIN ORDERS RECEIVE WHILE DROP REPEAT DROP ;
+                ' COOKING COOK START-TASK  PAUSE
+                TASK OVEN  OVEN CONSTRUCT
+                : BAKING ( -- )  60000 MS ;
+                ' BAKING OVEN START-TASK  PAUSE
+                .TASKS
+                \ OPERATOR  running
+                \ COOK      waiting  waits to receive
+                \ OVEN      waiting  waits in MS, 60 s left
+                COOK KILL  OVEN KILL
+
+            The main task, OPERATOR, comes first, and then the others in the order that CONSTRUCT made them.
+            Each one's state is what TASK-STATE leaves for it: made, running, waiting, ended, failed or cancelled.
+            A task that's waiting says what for, as Ian's Forth does when no task can run.
+            A task that used PAUSE is running, since it only waits for its turn.
+
+            Use it at the prompt, or where BREAK: or ians-forth --debug stopped a program, to see what each task is doing.
+
+            .TASKS isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TASK-STATE, BREAK:, JOIN, KILL
+            """
+        ] =
+            new(state => {
+                var scheduler = state.Scheduler;
+                var jobs = scheduler.Jobs.ToList();
+                var width = jobs.Max(job => job.Name.Length);
+
+                state.Output.EndLine();
+
+                foreach (var job in jobs) {
+                    var now = scheduler.StateOf(job);
+                    var waits = now == TaskState.Waiting ? job.Waits ?? (job.Wait == Wait.Sleep ? $"waits in MS, {Left(job.Until)} left" : "") : "";
+                    var named = now switch {
+                        TaskState.Made => "made",
+                        TaskState.Running => "running",
+                        TaskState.Waiting => "waiting",
+                        TaskState.Ended => "ended",
+                        TaskState.Failed => "failed",
+                        _ => "cancelled",
+                    };
+
+                    state.Output.WriteLine($"{job.Name.PadRight(width)}  {named}  {waits}".TrimEnd());
+                }
+
+                return Result.Ok;
+
+                static string Left(long until) {
+                    var left = Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), until).TotalMilliseconds;
+
+                    return left < 1000 ? $"{Math.Max(0, Math.Ceiling(left))} ms" : $"{Math.Ceiling(left / 1000)} s";
+                }
+            }),
+
         ["PAUSE", """
             ( -- )
 

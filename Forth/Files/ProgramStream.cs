@@ -155,7 +155,7 @@ public class ProgramStream : Stream {
     }
 
     private void Await(Task task, CancellationTokenSource? cancel = null) {
-        if (scheduler.Await(task) is Error error) {
+        if (scheduler.Await(task, waits: "waits for a program") is Error error) {
             cancel?.Cancel();
             Stop(process);
             throw new Interruption(error);

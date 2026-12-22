@@ -1035,7 +1035,7 @@ public static partial class Words {
                 _ = Feed(process.StandardInput.BaseStream, input);
             }
 
-            if (state.Scheduler.Await(finished) is Error error) {
+            if (state.Scheduler.Await(finished, waits: "waits for a program") is Error error) {
                 ProgramStream.Stop(process);
                 return error;
             }
