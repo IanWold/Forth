@@ -28,6 +28,7 @@ A benchmark that the commit doesn't have shows as new, and one removed since the
 When `gforth-fast` and `pforth` are on the PATH, it runs them too, for the classic programs, start-up and loading, except when it's comparing commits.
 If `gforth-fast` can't find its image, `gforth.fi`, as happens when it's unpacked rather than installed, put a script named `gforth-fast` on the PATH that runs it with `-i` and the image's path.
 pForth's own dictionary has no room for 200,000 definitions, so for loading, the runner saves one with more room, as the line `\ pForth dictionary:` in load.fth says.
+Gforth 0.7.3's own dictionary overflows at about 77,000 of them, so the line `\ Gforth dictionary: 64M` runs it with `-m 64M`.
 pForth's load time grows about four times when the file doubles, so its larger loads take minutes, and a run that takes more than 10 seconds is timed once rather than ten times.
 
 Pinning to a core needs `taskset`, and the peak memory needs GNU time at `/usr/bin/time`, so both are only on Linux.
@@ -114,4 +115,74 @@ Timings taken on battery, or with another energy preference, swung by 30% or mor
 
 ## Numbers
 
-The numbers at this item's commit are to be measured on a quiet machine, on AC power, with the energy preference set to `performance` and Gforth and pForth on the PATH, by running `dotnet run Benchmark.cs` and putting its output here.
+These were taken on 2026-12-22 at c7d2c67, on a quiet machine on AC power with the energy preference set to `performance`, by running `dotnet run Benchmark.cs` with Gforth and pForth on the PATH.
+Gforth's loads of 100,000 and 200,000 lines come from a second run that afternoon, once load.fth gave it a bigger dictionary, since its own overflowed; its two smaller loads matched the first run's within 4%.
+
+- Date: 2026-12-22 09:50
+- Machine: 13th Gen Intel(R) Core(TM) i9-13900H, 20 logical cores
+- System: Ubuntu 25.10, Linux 6.17.0-40-generic
+- .NET SDK: 11.0.100
+- Build: Release, Native AOT, linux-x64, 10,949,656 bytes
+- Commit: c7d2c67
+- Gforth: gforth 0.7.3, from Ubuntu 25.10's package
+- pForth: pForth 2.0.1, from Ubuntu 25.10's package
+- Pinned to core 7 with taskset
+- Times: the best and the median of 10 runs, in milliseconds, except that a run over 10 seconds isn't repeated and has no median; peak: the most resident memory of one more run, in MB
+
+| Benchmark       |       Size | ians-forth best |   median |  peak MB | gforth-fast best |   median |  peak MB | pforth best |   median |  peak MB |
+| --------------- | ---------: | --------------: | -------: | -------: | ---------------: | -------: | -------: | ----------: | -------: | -------: |
+| startup prompt  |            |             3.2 |      3.6 |     11.3 |              3.4 |      3.7 |      2.8 |         1.1 |      1.3 |      1.9 |
+| startup -e      |            |             3.3 |      3.7 |     11.4 |              3.4 |      3.9 |      2.8 |             |          |          |
+| startup built   |            |             3.1 |      3.5 |     11.5 |                  |          |          |             |          |          |
+| allocate        |      1,000 |             3.5 |      3.7 |     12.7 |              3.4 |      3.6 |      2.8 |         1.1 |      1.3 |      2.0 |
+| allocate        |  1,000,000 |           169.1 |    179.4 |     25.3 |             47.4 |     48.0 |      2.8 |        89.0 |     90.5 |      2.0 |
+| allocated-cells |         10 |             3.1 |      3.3 |     11.9 |              3.2 |      3.4 |      2.8 |         1.4 |      1.4 |      2.1 |
+| allocated-cells |     10,000 |           238.9 |    239.4 |     11.9 |             34.6 |     35.0 |      2.8 |       292.9 |    295.6 |      2.1 |
+| bubble          |          1 |            17.8 |     18.3 |     11.8 |              7.4 |      7.7 |      2.8 |        23.6 |     24.0 |      2.0 |
+| bubble          |         20 |           290.5 |    293.2 |     11.9 |             82.4 |     83.4 |      2.8 |       446.8 |    450.2 |      1.9 |
+| call-c          |      1,000 |             2.9 |      3.1 |     12.1 |                  |          |          |             |          |          |
+| call-c          |  1,000,000 |            46.9 |     47.4 |     25.0 |                  |          |          |             |          |          |
+| call-direct     |      1,000 |             2.9 |      3.2 |     11.9 |                  |          |          |             |          |          |
+| call-direct     | 10,000,000 |           100.6 |    102.5 |     11.7 |                  |          |          |             |          |          |
+| call-selector   |      1,000 |             2.9 |      3.2 |     12.3 |                  |          |          |             |          |          |
+| call-selector   | 10,000,000 |           175.0 |    175.5 |     12.4 |                  |          |          |             |          |          |
+| channel-numbers |      1,000 |             3.0 |      3.3 |     12.2 |                  |          |          |             |          |          |
+| channel-numbers |    100,000 |            15.9 |     16.2 |     23.5 |                  |          |          |             |          |          |
+| channel-strings |      1,000 |             3.1 |      3.5 |     12.4 |                  |          |          |             |          |          |
+| channel-strings |    100,000 |            22.5 |     22.9 |     25.3 |                  |          |          |             |          |          |
+| each-line       |      1,000 |             3.2 |      3.4 |     11.9 |                  |          |          |             |          |          |
+| each-line       |  1,000,000 |           139.0 |    141.4 |     11.8 |                  |          |          |             |          |          |
+| fib             |          1 |             6.3 |      6.4 |     11.9 |              4.4 |      4.5 |      2.8 |         3.9 |      4.0 |      2.0 |
+| fib             |        100 |           350.8 |    365.5 |     11.7 |            114.8 |    120.7 |      2.8 |       293.4 |    298.5 |      2.0 |
+| format          |      1,000 |             3.8 |      4.0 |     12.4 |                  |          |          |             |          |          |
+| format          |  1,000,000 |           653.6 |    663.3 |     25.3 |                  |          |          |             |          |          |
+| json            |      1,000 |             3.5 |      3.6 |     13.2 |                  |          |          |             |          |          |
+| json            |    500,000 |           272.6 |    277.1 |    521.0 |                  |          |          |             |          |          |
+| load            |     25,000 |            28.4 |     29.6 |     40.0 |             99.4 |    102.0 |      5.8 |     4,462.1 |  4,530.6 |     28.4 |
+| load            |     50,000 |            50.7 |     51.1 |     71.2 |            206.7 |    209.6 |      8.8 |    17,301.4 |          |     28.4 |
+| load            |    100,000 |            93.4 |     95.4 |    131.2 |            398.6 |    406.5 |     14.9 |    67,796.4 |          |     28.5 |
+| load            |    200,000 |           235.1 |    235.5 |    199.2 |            756.0 |    790.9 |     26.6 |   264,385.5 |          |     28.4 |
+| mandelbrot      |          1 |             6.4 |      6.5 |     11.9 |              4.4 |      4.5 |      3.0 |         4.8 |      4.9 |      2.1 |
+| mandelbrot      |        100 |           364.9 |    366.7 |     11.9 |            131.0 |    131.5 |      3.0 |       368.2 |    370.1 |      2.1 |
+| many-tasks      |      1,000 |            58.7 |     60.5 |     39.1 |                  |          |          |             |          |          |
+| many-tasks      |     10,000 |         3,213.9 |  3,816.5 |    248.9 |                  |          |          |             |          |          |
+| matrix          |          1 |            34.2 |     34.2 |     12.0 |              8.4 |      9.1 |      3.0 |        36.3 |     36.7 |      2.3 |
+| matrix          |         10 |           307.6 |    308.2 |     12.2 |             56.4 |     59.4 |      3.0 |       344.4 |    345.3 |      2.2 |
+| pause           |      1,000 |             3.6 |      3.7 |     11.7 |                  |          |          |             |          |          |
+| pause           |    100,000 |            89.3 |     89.6 |     11.9 |                  |          |          |             |          |          |
+| read-line       |      1,000 |             2.7 |      2.9 |     11.8 |                  |          |          |             |          |          |
+| read-line       |  1,000,000 |           115.4 |    116.3 |     12.1 |                  |          |          |             |          |          |
+| regex           |      1,000 |             3.3 |      3.3 |     12.7 |                  |          |          |             |          |          |
+| regex           |  1,000,000 |           419.8 |    423.1 |     25.5 |                  |          |          |             |          |          |
+| sieve           |          1 |             3.4 |      3.6 |     12.1 |              3.4 |      3.5 |      2.8 |         1.6 |      1.7 |      2.0 |
+| sieve           |        500 |           250.0 |    250.7 |     12.1 |             56.4 |     56.7 |      2.8 |       280.9 |    281.7 |      2.0 |
+| start-tasks     |      1,000 |            53.2 |     54.6 |     39.1 |                  |          |          |             |          |          |
+| wait-ms         |        100 |           106.6 |    106.8 |     17.5 |                  |          |          |             |          |          |
+| wait-socket     |        100 |            11.5 |     12.3 |     19.8 |                  |          |          |             |          |          |
+| write-socket    |      1,000 |             4.0 |      4.2 |     13.3 |                  |          |          |             |          |          |
+| write-socket    |  1,000,000 |           607.1 |    617.9 |     27.0 |                  |          |          |             |          |          |
+
+
+Ian's Forth runs the classic programs 2.8 to 5.5 times slower than gforth-fast, 3.9 times on average, closer than the 6.4 times of 2026-12-11, and about as fast as pForth, which is faster only at fib.
+It loads definitions 3 to 4 times faster than gforth-fast and over a hundred times faster than pForth, more as the file grows, and starts as fast as gforth-fast, though pForth starts in a third of the time and both take a quarter of its memory or less.
+Against 2ae8751, where these benchmarks were added, a run that morning with the layout control found loading 9% slower up to 100,000 lines and 16% slower at 200,000, each-line 9% slower, call-selector 6% slower and start-up about 0.3 milliseconds slower, all beyond what the layout control moved, while the classic programs stayed within it or got a little faster.
