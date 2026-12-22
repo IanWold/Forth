@@ -361,7 +361,9 @@ IEnumerable<Row> Rows(Dictionary<string, Benchmark> programs) {
         foreach (var size in sizes) {
             yield return new(program.Name, size, forth => forth.Kind switch {
                 Kind.Ians => forth.Suite.Programs.GetValueOrDefault(program.Name) is { } own ? new(forth.Path, [own.Source, "-e", $"{size} BENCHMARK"]) : null,
-                Kind.Gforth when program.Forths.Contains("gforth-fast") => new(forth.Path, [program.Source, "-e", $"{size} BENCHMARK bye"]),
+                Kind.Gforth when program.Forths.Contains("gforth-fast") => new(forth.Path, program.GforthDictionary is { } room
+                    ? ["-m", room, program.Source, "-e", $"{size} BENCHMARK bye"]
+                    : [program.Source, "-e", $"{size} BENCHMARK bye"]),
                 Kind.Pforth when program.Forths.Contains("pforth") => new(forth.Path, program.PforthDictionary is { } code
                     ? ["-q", $"-d{Dictionary(forth, code)}", Driver(program, size)]
                     : ["-q", Driver(program, size)]),
@@ -480,7 +482,7 @@ record Run(int Status, string Output, string Errors, double Milliseconds);
 
 record Row(string Name, long? Size, Func<Forth, Command?> Command);
 
-record Benchmark(string Name, string Source, long[] Sizes, string[] Forths, bool HasSetup, string? PforthDictionary) {
+record Benchmark(string Name, string Source, long[] Sizes, string[] Forths, bool HasSetup, string? PforthDictionary, string? GforthDictionary) {
     public static Dictionary<string, Benchmark> ReadAll(string folder) =>
         Directory.Exists(folder) ? Directory.GetFiles(folder, "*.fth").Order().Select(Read).ToDictionary(program => program.Name) : [];
 
@@ -489,6 +491,7 @@ record Benchmark(string Name, string Source, long[] Sizes, string[] Forths, bool
         var sizes = Regex.Match(text, @"^\\ Sizes:(.*)$", RegexOptions.Multiline).Groups[1].Value;
         var forths = Regex.Match(text, @"^\\ Forths:(.*)$", RegexOptions.Multiline) is { Success: true } line ? line.Groups[1].Value : "ians-forth";
         var dictionary = Regex.Match(text, @"^\\ pForth dictionary:(.*)$", RegexOptions.Multiline) is { Success: true } code ? code.Groups[1].Value.Trim() : null;
+        var room = Regex.Match(text, @"^\\ Gforth dictionary:(.*)$", RegexOptions.Multiline) is { Success: true } size ? size.Groups[1].Value.Trim() : null;
 
         return new(
             Path.GetFileNameWithoutExtension(path),
@@ -496,7 +499,8 @@ record Benchmark(string Name, string Source, long[] Sizes, string[] Forths, bool
             [.. sizes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(size => long.Parse(size, CultureInfo.InvariantCulture))],
             forths.Split(' ', StringSplitOptions.RemoveEmptyEntries),
             Regex.IsMatch(text, @"^: SETUP\b", RegexOptions.Multiline),
-            dictionary
+            dictionary,
+            room
         );
     }
 }

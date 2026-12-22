@@ -1,6 +1,7 @@
 \ Sizes: 25000 50000 100000 200000
 \ Forths: ians-forth gforth-fast pforth
 \ pForth dictionary: 8000000 HEADERS-SIZE !  20000000 CODE-SIZE !
+\ Gforth dictionary: 64M
 
 CREATE LINE 100 CHARS ALLOT
 VARIABLE #LINE
