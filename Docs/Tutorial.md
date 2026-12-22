@@ -532,7 +532,7 @@ SHOW-PAGE SHOW-PAGE  \ Hello, world!
 
 `HTTP-GET` leaves the page in memory that you give back with `FREE` too. `FREE-LATER` gives back a string's memory when the task's word ends, rather than straight away, so `FETCH` uses it as soon as it has each string, and the address is given back even if `HTTP-GET` throws an exception because the server can't be reached. The [memory guide](Memory.md) has more on how long things last.
 
-`CLOSE-CHANNEL` tells the tasks that receive that nothing more is coming, and `WAIT-CHANNELS` waits, with a time limit, for whichever of several channels has something first.
+`CLOSE-CHANNEL` tells the tasks that receive that nothing more is coming, and `WAIT-CHANNELS` waits, with a time limit, for whichever of several channels has something first. The [tasks guide](Tasks.md) has more: starting tasks with values on their stacks, groups that wait for every task a word starts, what happens when a task fails or is cancelled, and a pool of workers.
 
 ## Where to go next
 

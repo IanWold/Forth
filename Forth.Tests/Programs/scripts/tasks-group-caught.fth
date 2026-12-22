@@ -1,0 +1,5 @@
+: BROKEN ( -- )  10 MS  1 0 / DROP ;
+: DOWNLOADS ( -- )  ['] BROKEN EXECUTE-TASK FREE-LATER ;
+: DOWNLOAD-ALL ( -- )  [: ['] DOWNLOADS TASK-GROUP-EXECUTE ;] SCOPE-EXECUTE ;
+' DOWNLOAD-ALL CATCH .( Caught ) . CR
+\ Output: Caught -10

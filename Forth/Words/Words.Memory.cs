@@ -503,10 +503,23 @@ public static partial class Words {
 
                 SCORES FREE .  \ -60
 
-            See also: ALLOCATE, RESIZE, FREE-LATER
+            Memory that holds a task, from EXECUTE-TASK or from CONSTRUCT in memory from ALLOCATE, can be given back once the task's word has finished, and the task is forgotten with it.
+            FREE gives -60 while the task is still running, so JOIN it first.
+
+            See also: ALLOCATE, RESIZE, FREE-LATER, EXECUTE-TASK
             """
         ] =
-            Take((state, address) => state.Stack.Push(state.Memory.TryFreeHanded(address) ? 0 : -60)),
+            Take((state, address) => {
+                if (!state.Memory.IsHanded(address) || state.Scheduler.Busy(address)) {
+                    state.Stack.Push(-60);
+                    return Result.Ok;
+                }
+
+                state.Scheduler.ForgetBlock(address);
+                state.Stack.Push(state.Memory.TryFree(address) ? 0 : -60);
+
+                return Result.Ok;
+            }),
 
         ["RESIZE", """
             ( addr1 u -- addr2 ior )
@@ -521,6 +534,7 @@ public static partial class Words {
             What's stored in the memory stays the same, except that the end is lost if the new size is smaller.
             The address never changes in Ian's Forth, but it might in other Forths, so always use the new one.
             It works on the memory that FREE accepts, except what TABLE, S>JSON and other words that leave a handle return, and gives -61 for anything else.
+            It forgets a task in the memory, as FREE does, and gives -61 while the task is still running.
 
             See also: ALLOCATE, FREE
             """
@@ -534,7 +548,13 @@ public static partial class Words {
                 var size = stateStack.Pop();
                 var address = stateStack.Pop();
 
-                stateStack.Push(address, state.Memory.TryResizeHanded(address, size) ? 0 : -61);
+                if (!state.Scheduler.Busy(address) && state.Memory.TryResizeHanded(address, size)) {
+                    state.Scheduler.ForgetBlock(address);
+                    stateStack.Push(address, 0);
+                }
+                else {
+                    stateStack.Push(address, -61);
+                }
 
                 return Result.Ok;
             }),

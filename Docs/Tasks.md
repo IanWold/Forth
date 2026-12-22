@@ -1,0 +1,183 @@
+Tasks let a program do several things at once: wait for two servers at the same time, read a sensor while it writes a log, or share jobs out among workers. This guide starts tasks and passes work between them, then shows groups, which keep track of the tasks that a word starts, how a task's exceptions reach the rest of the program, and how to cancel a task. It ends with a pool of workers built from these words. It assumes you've read the [tutorial](Tutorial.md#tasks).
+
+## Taking turns
+
+A task runs a word while the rest of the program carries on. Tasks take turns rather than running at the same moment: each one runs until it waits, as `MS` and `RECEIVE` do, or gives the others a turn with `PAUSE`. So nothing else runs between two waits, and tasks can share variables without locks.
+
+The other side of that is that a task that computes for a long time without waiting holds up the rest, so put a `PAUSE` in its loop. Every word that can wait says so in its help, which is where other tasks get their turns.
+
+## Starting a task
+
+`TASK` names a task, `CONSTRUCT` gets it ready, and `START-TASK` starts it running a word. `JOIN` waits for the word to finish:
+
+```forth
+TASK HELPER  HELPER CONSTRUCT
+: GREET ( -- )  ." Hello from a task" ;
+' GREET HELPER START-TASK
+HELPER JOIN  \ Hello from a task
+```
+
+A task starts with empty stacks. `START-TASK-WITH` moves values from your stack to the new task's, so it takes the values, how many there are, the word and the task:
+
+```forth
+: AREA ( width height -- )  ." The area is " * . ;
+3 4  2 ' AREA HELPER START-TASK-WITH
+HELPER JOIN  \ The area is 12
+```
+
+Once a task's word has finished, `START-TASK` or `START-TASK-WITH` can start it again, as here, but not while it's still running, which is why `JOIN` comes first. `TASK-STATE` says whether a task is running, waiting, or has ended, failed or been cancelled.
+
+`TASK` makes a fixed number of tasks when the program is compiled. When the number depends on what the program reads, `EXECUTE-TASK` makes a task in memory of its own, starts it, and leaves its address. The task is named after its word, and its memory is yours to give back with `FREE` once the task has finished:
+
+```forth
+: TICK ( -- )  ." Tick" ;
+' TICK EXECUTE-TASK
+DUP JOIN  FREE THROW  \ Tick
+```
+
+`FREE` gives -60 for a task that's still running, since its memory is still in use.
+
+## Channels
+
+Tasks pass numbers and strings to each other through channels, as Go's goroutines do. `CHANNEL` makes one that holds as many items as you say. `SEND` puts a number in, and waits while the channel is full. `RECEIVE` takes the next one out with a true flag, and waits while the channel is empty.
+
+`CLOSE-CHANNEL` says that nothing more is coming. A task that receives from a closed channel gets what's left in it and then a false flag, which ends its loop:
+
+```forth
+4 CHANNEL VALUE READINGS
+: AVERAGE ( -- )  0 0 BEGIN  READINGS RECEIVE  WHILE  ROT + SWAP 1+  REPEAT  DROP  ." Average " / . ;
+' AVERAGE HELPER START-TASK
+21 READINGS SEND  19 READINGS SEND  23 READINGS SEND  READINGS CLOSE-CHANNEL
+HELPER JOIN  \ Average 21
+READINGS FREE THROW
+```
+
+A channel that holds 0 items hands each number straight from one task to another, so `SEND` waits until a task takes it. Sending down a closed channel throws -293, and so does a `SEND` that's waiting when the channel closes. `SEND$` and `RECEIVE$` pass copies of strings, and `WAIT-CHANNELS` waits for whichever of several channels has something first. It always takes the first ready one in the order you gave them, so put the channel that matters most first.
+
+## Groups
+
+`TASK-GROUP-EXECUTE` runs a word, and then waits for every task that the word started, and every task that those started in turn, so that none of them outlives it. Here three tasks each wait a tenth of a second, at the same time, and the group returns once they all have:
+
+```forth
+: SLOW-HELLO ( -- )  100 MS ." Hello " ;
+: GREETINGS ( -- )  3 0 DO  ['] SLOW-HELLO EXECUTE-TASK FREE-LATER  LOOP ;
+: ALL-GREETINGS ( -- )  [: ['] GREETINGS TASK-GROUP-EXECUTE ;] SCOPE-EXECUTE ;
+ALL-GREETINGS  \ Hello Hello Hello
+```
+
+`FREE-LATER` gives each task's memory back when the scope around it ends, which is after the group has waited for the tasks, so the memory is free by then. Tasks that other tasks start while the group runs don't belong to it.
+
+If one of the group's tasks throws an exception that it doesn't catch, the group cancels the others, and the word too if it's still running, waits for them all to finish, and throws that exception. So the first thing that went wrong is what comes out:
+
+```forth
+TASK DOWNLOADER  DOWNLOADER CONSTRUCT
+TASK DECODER  DECODER CONSTRUCT
+: DOWNLOAD ( -- )  BEGIN  50 MS  AGAIN ;
+: DECODE ( -- )  10 MS  1 0 / DROP ;
+: BOTH ( -- )  ['] DOWNLOAD DOWNLOADER START-TASK  ['] DECODE DECODER START-TASK ;
+' BOTH ' TASK-GROUP-EXECUTE CATCH NIP .  \ -10
+DOWNLOADER TASK-STATE TASK-CANCELLED = .  \ -1
+```
+
+If the word throws instead, the group cancels its tasks and waits for them in the same way, and then throws the word's exception. A task that fails after the first exception, with something other than being cancelled, is printed as a warning, as `SCOPE-EXECUTE` prints a release that fails after an earlier error.
+
+## When a task fails
+
+A task whose word throws an exception that it doesn't catch stops, and keeps the exception. `JOIN` throws it, so whatever waits for the task deals with it as it would with any other exception:
+
+```forth
+' DECODE HELPER START-TASK
+HELPER ' JOIN CATCH NIP .  \ -10
+```
+
+A group joins its tasks for you, as above. When nothing joins a task that fails, Ian's Forth prints the exception straight away, with the task's name, and a program run from a file then leaves with exit status 1, unless it leaves with its own status through `(BYE)`.
+
+## Cancelling a task
+
+`KILL` cancels a task, and waits for it to finish. The task throws -299 at its next wait, such as `MS`, `RECEIVE` or `PAUSE`, so its `CATCH`es and its scope run as they would for any other exception:
+
+```forth
+TASK WATCHER  WATCHER CONSTRUCT
+: STOPPED ( x -- )  DROP ." Stopped watching" ;
+: WATCH-FOREVER ( -- )  0 ['] STOPPED EXECUTE-LATER  BEGIN  100 MS  AGAIN ;
+' WATCH-FOREVER WATCHER START-TASK
+PAUSE  WATCHER KILL  \ Stopped watching
+```
+
+The exception lands once, so a task that catches -299 and carries on keeps running. A `CATCH` that catches everything should throw -299 again, as this one does, so that the task stops when it's cancelled:
+
+```forth
+: TRY ( xt -- )  CATCH  DUP -299 = IF THROW THEN  ?DUP IF ." Failed with " . THEN ;
+' DECODE TRY  \ Failed with -10
+```
+
+`TIMEOUT-EXECUTE` stops a word with -292 when its time is up, and Ctrl+C at the prompt throws -28, so a program can tell a cancel, a time limit and an interruption apart. Inside a group, each of them cancels the group's tasks, which the group waits for before it throws.
+
+## When the program ends
+
+When a program's file ends, Ian's Forth waits for its tasks to finish before it leaves, so a task that never finishes, such as a server, keeps the program running. If every task left is stuck for good, such as workers waiting on a channel that nothing will close, Ian's Forth says what each one is waiting for and leaves with exit status 1:
+
+```
+No task can run: WORKER waits to receive, WATCHER waits for AWAKEN.
+```
+
+If the file stops with an exception instead, the tasks are cancelled, and Ian's Forth waits for their `CATCH`es and scopes before it leaves. `BYE` leaves straight away, from any task.
+
+## A pool of workers
+
+A pool runs a word for each of many jobs, in a few tasks at once, so that a program can fetch pages or resize pictures four at a time rather than one at a time or all at once. This one runs xt, which takes ( n -- ), for each n from 1 to u, in `limit` workers:
+
+```forth
+: WORKER ( jobs xt -- )
+  {: jobs xt :}
+  BEGIN  jobs RECEIVE  WHILE  xt EXECUTE  REPEAT DROP ;
+
+: HIRE ( jobs xt tasks limit -- )
+  {: jobs xt tasks limit :}
+  limit 0 ?DO
+    tasks I /TASK * +  DUP CONSTRUCT  >R
+    jobs xt  2 ['] WORKER  R> START-TASK-WITH
+  LOOP ;
+
+: FEED ( u jobs -- )
+  {: u jobs :}
+  u 1+ 1 ?DO  I jobs SEND  LOOP
+  jobs CLOSE-CHANNEL ;
+
+: STAFF ( u limit xt tasks jobs -- )
+  {: u limit xt tasks jobs :}
+  jobs xt tasks limit HIRE
+  u jobs FEED ;
+
+: POOL ( u limit xt -- )
+  OVER /TASK *  [: 0 [: ['] STAFF TASK-GROUP-EXECUTE ;] CHANNEL-EXECUTE ;] ALLOCATE-EXECUTE ;
+```
+
+`POOL` reserves memory for the workers with `ALLOCATE-EXECUTE` and makes the channel of jobs with `CHANNEL-EXECUTE`, so both are given back when it ends. Inside them, the group starts the workers, each with the channel and xt on its stack, and `FEED` sends the jobs down the channel and closes it. Each worker takes jobs until the channel is empty and closed, and the group waits for them all, so by the time the memory is given back the workers have finished:
+
+```forth
+: SQUARE ( n -- )  DUP * . ;
+10 3 ' SQUARE POOL  \ 1 4 9 16 25 36 49 64 81 100
+```
+
+The workers take turns, so ten jobs that each wait a tenth of a second take about four tenths of a second in three workers, rather than a whole second one at a time.
+
+When a job throws an exception, its worker fails, so the group cancels the other workers and `FEED`, and `POOL` throws the exception. Here the job for 4 fails while the jobs for 2 and 3 are still waiting, so they're cancelled before they print:
+
+```forth
+: PICKY ( n -- )  DUP 4 = IF  ." Four is broken "  4 THROW  THEN  20 MS . ;
+: SQUARE-ALL ( -- )  10 3 ['] PICKY POOL ;
+' SQUARE-ALL CATCH .  \ 1 Four is broken 4
+```
+
+To carry on past a failure instead, catch it in the job's word and count it. Tasks take turns, so the workers can add to one variable without getting in each other's way:
+
+```forth
+VARIABLE FAILURES
+: COUNTED ( n -- )  ['] PICKY CATCH IF  DROP 1 FAILURES +!  THEN ;
+0 FAILURES !  10 3 ' COUNTED POOL  FAILURES ?  \ 1 Four is broken 2 3 5 6 7 8 9 10 1
+```
+
+## How many tasks
+
+Each task is a thread of the operating system that waits for its turn, so a program can run thousands of tasks at once, but not tens of thousands. [Design Principles](Design.md#tasks-take-turns) has the numbers, and what happens past them.

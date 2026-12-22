@@ -12,7 +12,8 @@ public class Scheduler(State state) {
 
     private readonly Dictionary<long, Job> jobs = [];
     private readonly Dictionary<long, string> names = [];
-    private readonly List<Job> ring = [];
+    private readonly Dictionary<long, List<Job>> held = [];
+    private readonly LinkedList<Job> ring = new();
     private bool deadlocked;
     private int lost;
 
@@ -20,7 +21,7 @@ public class Scheduler(State state) {
     public bool Idle { get; set; }
     public bool HasTasks => ring.Count > 0;
     public IEnumerable<Job> Jobs => jobs.Values.Prepend(Operator);
-    public bool CanRun => ring.Exists(job => Waiting(job) || Runnable(job));
+    public bool CanRun => ring.Any(job => Waiting(job) || Runnable(job));
     public Action<Job, Error>? Failed { get; set; }
     public Bye? Leaving { get; private set; }
     public int Unjoined => lost + jobs.Values.Count(job => job.Failure is not null && !job.Joined);
@@ -38,11 +39,30 @@ public class Scheduler(State state) {
             return false;
         }
 
-        jobs[address] = new Job(address, names.TryGetValue(address, out var name) ? name : $"Task {address}");
+        var job = jobs[address] = new Job(address, names.TryGetValue(address, out var name) ? name : $"Task {address}");
         state.Memory.Span(address, State.UserSize).Clear();
         state.Memory[address] = 10;
 
+        if (Memory.Block(address) is not 0 and var block) {
+            if (!held.TryGetValue(block, out var tasks)) {
+                held[block] = tasks = [];
+            }
+
+            tasks.Add(job);
+        }
+
         return true;
+    }
+
+    public bool Busy(long block) =>
+        held.Count > 0 && held.TryGetValue(block, out var tasks) && tasks.Exists(job => job.Running);
+
+    public void ForgetBlock(long block) {
+        if (held.Count > 0 && held.Remove(block, out var tasks)) {
+            foreach (var job in tasks) {
+                Drop(job);
+            }
+        }
     }
 
     public TaskState StateOf(Job job) =>
@@ -51,7 +71,7 @@ public class Scheduler(State state) {
         : TaskState.Waiting;
 
     public Result Retire(long here) {
-        var doomed = jobs.Values.Where(job => job.Address >= here && job != state.Job && job.Running).ToList();
+        var doomed = jobs.Values.Where(job => Forgotten(job.Address, here) && job != state.Job && job.Running).ToList();
 
         if (doomed.Count == 0) {
             return Result.Ok;
@@ -65,30 +85,51 @@ public class Scheduler(State state) {
     }
 
     public void Forget(long here) {
-        foreach (var job in jobs.Values.Where(job => job.Address >= here && job != state.Job).ToList()) {
-            jobs.Remove(job.Address);
-            ring.Remove(job);
-            job.Running = false;
-
-            if (job.Failure is not null && !job.Joined) {
-                lost++;
-            }
-
-            Release(job);
+        foreach (var job in jobs.Values.Where(job => Forgotten(job.Address, here) && job != state.Job).ToList()) {
+            Drop(job);
         }
 
-        foreach (var address in names.Keys.Where(address => address >= here).ToList()) {
+        foreach (var address in names.Keys.Where(address => Forgotten(address, here)).ToList()) {
             names.Remove(address);
         }
     }
 
-    public Result Start(long address, Word word) {
+    private static bool Forgotten(long address, long here) =>
+        address >= here && address < Memory.Limit;
+
+    private void Drop(Job job) {
+        jobs.Remove(job.Address);
+        names.Remove(job.Address);
+
+        job.Running = false;
+
+        job.Group?.Members.Remove(job);
+
+        if (job.Link.List == ring) {
+            ring.Remove(job.Link);
+        }
+
+        if (job.Failure is not null && !job.Joined) {
+            lost++;
+        }
+
+        Release(job);
+    }
+
+    public Result Start(long address, Word word, long[]? values = null) {
         if (!TryGet(address, out var job)) {
             return Errors.Argument("Requires a task made by CONSTRUCT.");
         }
 
         if (job.Running) {
             return Errors.Argument($"{job.Name} is still running, so JOIN it before starting it again.");
+        }
+
+        try {
+            new Thread(() => Run(job, word), StackSize) { IsBackground = true, Name = job.Name }.Start();
+        }
+        catch (OutOfMemoryException) {
+            return new Error(-59, $"Unable to start {job.Name}, since the operating system won't make another thread.");
         }
 
         if (job.Failure is not null && !job.Joined) {
@@ -100,9 +141,16 @@ public class Scheduler(State state) {
         job.Reported = job.Joined = job.Cancelled = false;
         job.Text = state.Inherit();
         job.Running = true;
-        ring.Add(job);
+        ring.AddLast(job.Link);
 
-        new Thread(() => Run(job, word), StackSize) { IsBackground = true, Name = job.Name }.Start();
+        foreach (var value in values ?? []) {
+            job.Stack.Push(value);
+        }
+
+        if ((state.Job.Inner ?? state.Job.Group) is { Open: true } group) {
+            job.Group = group;
+            group.Members.Add(job);
+        }
 
         return Result.Ok;
     }
@@ -387,8 +435,8 @@ public class Scheduler(State state) {
             return Leave();
         }
 
-        while ((next = Next(ring.IndexOf(me))) is null) {
-            if (!ring.Exists(Waiting) && !Waiting(Operator)) {
+        while ((next = Next(me == Operator ? null : me.Link)) is null) {
+            if (!ring.Any(Waiting) && !Waiting(Operator)) {
                 if (me == Operator) {
                     return Deadlock();
                 }
@@ -429,12 +477,20 @@ public class Scheduler(State state) {
         return Errors.Thrown(Errors.UserInterrupt);
     }
 
-    private Job? Next(int index) {
-        var count = ring.Count + 1;
+    private Job? Next(LinkedListNode<Job>? after) {
+        var node = after is null ? ring.First : after.Next;
 
-        for (var i = 1; i <= count; i++) {
-            var position = (index + 1 + i) % count;
-            var job = position == 0 ? Operator : ring[position - 1];
+        for (var i = 0; i <= ring.Count; i++) {
+            Job job;
+
+            if (node is null) {
+                job = Operator;
+                node = ring.First;
+            }
+            else {
+                job = node.Value;
+                node = node.Next;
+            }
 
             if (Runnable(job)) {
                 return job;
@@ -537,16 +593,21 @@ public class Scheduler(State state) {
         if (result is Error { Code: not (Errors.Quit or Errors.Cancelled) } error) {
             job.Failure = error with { Task = job.Name };
 
-            if (error.Code != Errors.Abort && !ring.Prepend(Operator).Any(other => other.Joining == job)) {
+            if (job.Group is { Open: true } group) {
+                job.Joined = true;
+                Fail(group, job, job.Failure);
+            }
+            else if (error.Code != Errors.Abort && !ring.Prepend(Operator).Any(other => other.Joining == job)) {
                 Report(job, job.Failure);
             }
         }
 
-        var index = ring.IndexOf(job);
+        var after = job.Link.Previous;
 
         state.Save(job);
-        ring.Remove(job);
+        ring.Remove(job.Link);
         job.Running = false;
+        job.Group?.Members.Remove(job);
         Release(job);
 
         Job? next;
@@ -555,7 +616,7 @@ public class Scheduler(State state) {
             next = Operator;
         }
         else {
-            while ((next = Next(index - 1)) is null) {
+            while ((next = Next(after)) is null) {
                 if (!ring.Append(Operator).Any(Waiting)) {
                     deadlocked = true;
                     next = Operator;
@@ -567,6 +628,94 @@ public class Scheduler(State state) {
         }
 
         Hand(next);
+    }
+
+    public Result Group(Word word) {
+        var me = state.Job;
+        var group = new Group(me, me.Inner);
+        me.Inner = group;
+        var result = word.Call(state);
+        me.Inner = group.Outer;
+
+        if (group.Interrupted && me.Cancelled) {
+            me.Cancelled = false;
+        }
+
+        group.Waiting = true;
+
+        if (result is Bye or Error { Code: Errors.Leaving }) {
+            group.Open = false;
+            return result;
+        }
+
+        if (result is Error error && group.Failure is null) {
+            group.Failure = error;
+        }
+        else if (result is Error { Code: not Errors.Cancelled } own && own != group.Failure) {
+            group.Later.Add(own);
+        }
+
+        if (group.Failure is not null) {
+            Cancel(group);
+        }
+
+        var waited = group.Members.Count == 0 ? Result.Ok : AwaitMembers(group, cleanup: group.Failure is not null);
+
+        if (waited is Error { Code: not Errors.Leaving } stopped && group.Failure is null) {
+            group.Failure = stopped;
+            Cancel(group);
+            waited = AwaitMembers(group, cleanup: true);
+        }
+
+        group.Open = false;
+
+        if (waited is Error { Code: Errors.Leaving } leaving) {
+            return leaving;
+        }
+
+        foreach (var later in group.Later) {
+            state.Warn(later.Task is { } task ? $"{task} failed after an earlier error in its group: {later.Chain}" : $"TASK-GROUP-EXECUTE's word failed after an earlier error: {later.Chain}", "task");
+        }
+
+        return group.Failure ?? Result.Ok;
+    }
+
+    private Result AwaitMembers(Group group, bool cleanup) {
+        var me = state.Job;
+        var deadline = me.Deadline;
+
+        if (cleanup) {
+            me.Deadline = long.MaxValue;
+        }
+
+        var result = Await(() => group.Members.Count == 0, "waits for the tasks in its group to end");
+
+        me.Deadline = deadline;
+
+        return result;
+    }
+
+    private static void Fail(Group group, Job job, Error error) {
+        if (group.Failure is not null) {
+            group.Later.Add(error);
+            return;
+        }
+
+        group.Failure = error;
+        Cancel(group, except: job);
+
+        if (!group.Waiting && !group.Owner.Cancelled) {
+            group.Owner.Cancelled = true;
+            group.Interrupted = true;
+        }
+    }
+
+    private static void Cancel(Group group, Job? except = null) {
+        foreach (var member in group.Members) {
+            if (member != except) {
+                member.Cancelled = true;
+            }
+        }
     }
 
     private void Report(Job job, Error error) {
