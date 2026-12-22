@@ -62,6 +62,20 @@ public partial class Interpreter : IDebugger {
     public void Cover() =>
         state.Testing.Coverage = new Coverage(state);
 
+    public void Profile() =>
+        state.Profile = new Profile(state);
+
+    public List<string> Profiled() {
+        if (state.Profile is not { } profile) {
+            return [];
+        }
+
+        profile.Stop();
+        state.Profile = profile.Outer;
+
+        return profile.Table();
+    }
+
     public void Track() =>
         state.Memory.Leaks = new Leaks(state);
 

@@ -586,26 +586,32 @@ public static partial class Words {
         ["PROFILE", """
             ( i*x xt -- j*x )
 
-            Runs a word, and then shows how many times each word that you defined was used while it ran, and how long it took.
+            Runs a word, and then shows how many times each word that you defined was used while it ran, how long it spent working, and how long it spent waiting.
 
                 : SQUARE ( n -- n*n )  DUP * ;
                 : SQUARES ( -- )  1000 0 DO I SQUARE DROP LOOP ;
-                : CHECK ( -- )  ['] SQUARES PROFILE ;
+                : NAP ( -- )  SQUARES 20 MS ;
+                : CHECK ( -- )  ['] NAP PROFILE ;
 
-            CHECK prints a table like this one, with the slowest word first:
+            CHECK prints a table like this one, with the word that spent longest working first:
 
-                \ Calls     Time  Word
-                \     1   131 µs  SQUARES
-                \  1000  65.7 µs  SQUARE
+                \ Calls  Working  Waiting  Word
+                \     1   152 µs  20.1 ms  NAP
+                \     1   131 µs           SQUARES
+                \  1000  65.7 µs           SQUARE
 
-            Each time is how long the word took from start to finish, counting the words that it used, so the word that PROFILE runs comes first.
+            Working is how long the word took from start to finish, counting the words that it used, but not the time that it spent waiting.
+            Waiting is the time that it spent waiting, such as in MS, for a channel, for the network or another program, or while other tasks took their turns, and it's blank when there was none.
+            So the word that PROFILE runs comes first, and a word that's slow only because it waits has a short Working time and a long Waiting time.
             Built-in words aren't listed, but their time counts toward the words that used them.
             When a word uses itself, such as with RECURSE, every use counts as a call, but only the outermost use counts toward its time.
-            Words made with :NONAME are listed as :NONAME, and quotations as [: in the word that they're in.
+            When several tasks use a word at the same time, each of them counts toward its time.
+            Words made with :NONAME are listed as :NONAME, and quotations as [: in the word that they're in, and words defined while it runs are listed too.
 
             The table is printed even when the word throws an exception, which PROFILE then passes on.
             Counting takes time too, so a word that uses many short words looks slower than it is.
             Use PROFILE to find which words take the most time, and BENCH to time one of them.
+            ians-forth --profile runs a whole program this way, and prints the table on standard error when the program ends.
 
             PROFILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -613,65 +619,26 @@ public static partial class Words {
             """
         ] =
             Resolving((state, word) => {
-                var words = state.Definitions().ToArray();
-                var actions = new Instruction[words.Length];
-                var calls = new long[words.Length];
-                var ticks = new long[words.Length];
-                var depths = new int[words.Length];
-
-                for (var i = 0; i < words.Length; i++) {
-                    var index = i;
-                    var action = actions[i] = words[i].Action;
-
-                    words[i].Action = s => {
-                        calls[index]++;
-
-                        if (depths[index]++ > 0) {
-                            var inner = action(s);
-                            depths[index]--;
-
-                            return inner;
-                        }
-
-                        var start = Stopwatch.GetTimestamp();
-                        var result = action(s);
-                        ticks[index] += Stopwatch.GetTimestamp() - start;
-                        depths[index]--;
-
-                        return result;
-                    };
-                }
-
+                var profile = state.Profile = new Profile(state);
                 Result outcome;
 
                 try {
                     outcome = word.Call(state);
                 }
                 finally {
-                    for (var i = 0; i < words.Length; i++) {
-                        words[i].Action = actions[i];
+                    profile.Stop();
+
+                    if (state.Profile == profile) {
+                        state.Profile = profile.Outer;
                     }
                 }
 
-                List<int> rows = [];
-                var width = "Calls".Length;
-
-                for (var i = 0; i < words.Length; i++) {
-                    if (calls[i] > 0) {
-                        rows.Add(i);
-                        width = Math.Max(width, calls[i].ToString(CultureInfo.InvariantCulture).Length);
-                    }
-                }
-
-                rows.Sort((a, b) => ticks[a] != ticks[b] ? ticks[b].CompareTo(ticks[a]) : calls[b].CompareTo(calls[a]));
-
-                if (rows.Count > 0) {
+                if (profile.Table() is { Count: > 0 } table) {
                     state.Output.EndLine();
-                    state.Output.WriteLine($"{"Calls".PadLeft(width)}  {"Time",7}  Word");
-                }
 
-                foreach (var row in rows) {
-                    state.Output.WriteLine($"{calls[row].ToString(CultureInfo.InvariantCulture).PadLeft(width)}  {Duration((double)ticks[row] / Stopwatch.Frequency),7}  {words[row].Label}");
+                    foreach (var line in table) {
+                        state.Output.WriteLine(line);
+                    }
                 }
 
                 return outcome;
@@ -805,7 +772,7 @@ public static partial class Words {
     internal static string Shown(string path) =>
         Path.GetRelativePath(Environment.CurrentDirectory, path) is var relative && !relative.StartsWith("..") && !Path.IsPathRooted(relative) ? relative : path;
 
-    private static string Duration(double seconds) {
+    public static string Duration(double seconds) {
         var rounded = seconds > 0 ? Math.Round(seconds, Math.Clamp(2 - (int)Math.Floor(Math.Log10(seconds)), 0, 15)) : 0;
         var (value, unit) = rounded switch {
             < 1e-6 => (rounded * 1e9, "ns"),

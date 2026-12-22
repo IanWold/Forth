@@ -83,6 +83,7 @@ public static partial class Words {
                 word.Source = definition.Finish(state.Source, state.Tokens.End);
                 word.Body = body;
                 state.Testing.Coverage?.Define(state, word);
+                state.Profile?.Define(word);
                 state.Compiler.Definition = null;
                 state.IsCompiling = false;
 
@@ -161,6 +162,7 @@ public static partial class Words {
                 word.Action = Entry(state, quotation, body);
                 word.Body = body;
                 state.Testing.Coverage?.Define(state, word);
+                state.Profile?.Define(word);
 
                 Checker.Check(state, quotation, body);
 

@@ -322,13 +322,21 @@ public class Scheduler(State state) {
         state.Output.Flush();
 
         if (ring.Count == 0) {
-            while (Task.WaitAny([task], Nap) < 0) {
-                if ((state.Interrupted || Expired(Operator)) && Check() is Error error) {
-                    return error;
-                }
-            }
+            var profile = state.Profile;
+            var start = profile is null ? 0 : Stopwatch.GetTimestamp();
 
-            return Result.Ok;
+            try {
+                while (Task.WaitAny([task], Nap) < 0) {
+                    if ((state.Interrupted || Expired(Operator)) && Check() is Error error) {
+                        return error;
+                    }
+                }
+
+                return Result.Ok;
+            }
+            finally {
+                profile?.Waited(state.Job, Stopwatch.GetTimestamp() - start);
+            }
         }
 
         var me = state.Job;
@@ -438,6 +446,20 @@ public class Scheduler(State state) {
         state.Memory.Leaks?.Waited();
 
     private Result Yield() {
+        if (state.Profile is not { } profile) {
+            return Pass();
+        }
+
+        var me = state.Job;
+        var start = Stopwatch.GetTimestamp();
+        var result = Pass();
+
+        profile.Waited(me, Stopwatch.GetTimestamp() - start);
+
+        return result;
+    }
+
+    private Result Pass() {
         var me = state.Job;
         Job? next;
 

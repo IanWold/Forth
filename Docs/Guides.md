@@ -52,7 +52,7 @@ Writing tests, running files of them with `--test`, finding the definitions that
 
 ### [Finding Bugs](Debugging.md)
 
-Reading an error, watching the stack with `~~`, stopping where a program failed with `--debug`, stepping through words with `DBG` and `BREAK:`, and seeing what tasks are doing with `.TASKS`.
+Reading an error, watching the stack with `~~`, stopping where a program failed with `--debug`, stepping through words with `DBG` and `BREAK:`, seeing what tasks are doing with `.TASKS`, and finding what's slow with `--profile`.
 
 ### [Editing Ian's Forth](Editing.md)
 

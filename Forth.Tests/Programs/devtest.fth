@@ -65,17 +65,24 @@ T{ 3 -1 ' BENCH CATCH NIP NIP -> -256 }T
 
 TESTING PROFILE
 
-T{ ' DEV-RUN PROFILE PRINTED S\" ^Calls +Time  Word\n +1 +[0-9.]+ .s  DEV-RUN\n" MATCH? -> TRUE }T
-T{ ' DEV-RUN PROFILE PRINTED S\" \n +1 +[0-9.]+ .s  DEV-SQUARES\n" MATCH? -> TRUE }T
-T{ ' DEV-RUN PROFILE PRINTED S\" \n +10 +[0-9.]+ .s  DEV-SQUARE\n" MATCH? -> TRUE }T
-T{ ' DEV-RUN PROFILE PRINTED S\" \n +1 +[0-9.]+ .s  [[]: in DEV-RUN\n" MATCH? -> TRUE }T
-T{ ' DEV-RUN PROFILE PRINTED S\" \n +4 +[0-9.]+ .s  DEV-COUNTDOWN\n" MATCH? -> TRUE }T
+T{ ' DEV-RUN PROFILE PRINTED S\" ^Calls +Working +Waiting  Word\n +1 +[0-9.]+ .s +DEV-RUN\n" MATCH? -> TRUE }T
+T{ ' DEV-RUN PROFILE PRINTED S\" \n +1 +[0-9.]+ .s +DEV-SQUARES\n" MATCH? -> TRUE }T
+T{ ' DEV-RUN PROFILE PRINTED S\" \n +10 +[0-9.]+ .s +DEV-SQUARE\n" MATCH? -> TRUE }T
+T{ ' DEV-RUN PROFILE PRINTED S\" \n +1 +[0-9.]+ .s +[[]: in DEV-RUN\n" MATCH? -> TRUE }T
+T{ ' DEV-RUN PROFILE PRINTED S\" \n +4 +[0-9.]+ .s +DEV-COUNTDOWN\n" MATCH? -> TRUE }T
 T{ ' DEV-RUN PROFILE PRINTED S\" ^([^\n]*\n){6}$" MATCH? -> TRUE }T
-T{ 3 ' DEV-COUNTDOWN PROFILE PRINTED S\" ^Calls +Time  Word\n +4 +[0-9.]+ .s  DEV-COUNTDOWN\n$" MATCH? -> TRUE }T
-T{ 5 DEV-NONAME PROFILE PRINTED S\" ^Calls +Time  Word\n +1 +[0-9.]+ .s  :NONAME\n +1 +[0-9.]+ .s  DEV-SQUARE\n$" MATCH? -> 25 TRUE }T
-T{ 2 ' DEV-SAME PROFILE PRINTED S\" ^Calls +Time  Word\n +1 +[0-9.]+ .s  DEV-SAME\n +1 +[0-9.]+ .s  DEV-SQUARE\n$" MATCH? -> 8 TRUE }T
+T{ 3 ' DEV-COUNTDOWN PROFILE PRINTED S\" ^Calls +Working +Waiting  Word\n +4 +[0-9.]+ .s +DEV-COUNTDOWN\n$" MATCH? -> TRUE }T
+T{ 5 DEV-NONAME PROFILE PRINTED S\" ^Calls +Working +Waiting  Word\n +1 +[0-9.]+ .s +:NONAME\n +1 +[0-9.]+ .s +DEV-SQUARE\n$" MATCH? -> 25 TRUE }T
+T{ 2 ' DEV-SAME PROFILE PRINTED S\" ^Calls +Working +Waiting  Word\n +1 +[0-9.]+ .s +DEV-SAME\n +1 +[0-9.]+ .s +DEV-SQUARE\n$" MATCH? -> 8 TRUE }T
 T{ ." x" ' DEV-SQUARES PROFILE PRINTED DROP 7 S\" x\nCalls" S= -> TRUE }T
 T{ 0 DEV-RUNS !  ' DEV-FAIL ' PROFILE CATCH NIP  DEV-RUNS @ -> 77 1 }T
 T{ ' DEV-FAIL ' PROFILE CATCH 2DROP S\"   DEV-FAIL\n" MENTIONS -> TRUE }T
 T{ 1 ' DROP PROFILE S" " PRINTS -> TRUE }T
 T{ -1 ' PROFILE CATCH NIP -> -256 }T
+
+: DEV-NAP ( -- )  DEV-SQUARES 20 MS ;
+: DEV-LATER ( -- )  S" : DEV-DEFINED ( -- )  DEV-SQUARES ; DEV-DEFINED" EVALUATE ;
+T{ ' DEV-NAP PROFILE PRINTED S\" ^Calls +Working +Waiting  Word\n +1 +[0-9.]+ .s +[0-9.]+ .?s  DEV-NAP\n" MATCH? -> TRUE }T
+T{ ' DEV-NAP PROFILE PRINTED S\" \n +1 +[0-9.]+ .s +DEV-SQUARES\n" MATCH? -> TRUE }T
+T{ ' DEV-LATER PROFILE PRINTED S\" \n +1 +[0-9.]+ .s +DEV-DEFINED\n" MATCH? -> TRUE }T
+T{ ' DEV-RUN ' PROFILE PROFILE PRINTED S\" ^Calls +Working +Waiting  Word\n +1 +[0-9.]+ .s +DEV-RUN\n([^\n]*\n){4}Calls +Working +Waiting  Word\n +1 +[0-9.]+ .s +DEV-RUN\n" MATCH? -> TRUE }T

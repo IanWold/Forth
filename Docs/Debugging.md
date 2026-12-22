@@ -1,4 +1,4 @@
-When a program doesn't do what you expect, the prompt is where you find out why. This guide reads an error, watches the stack while a program runs, stops a program where it failed or wherever you choose, steps through its words, and looks at what its tasks are doing. It assumes you've read the [tutorial](Tutorial.md), or know some Forth already.
+When a program doesn't do what you expect, the prompt is where you find out why. This guide reads an error, watches the stack while a program runs, stops a program where it failed or wherever you choose, steps through its words, looks at what its tasks are doing, and finds what makes it slow. It assumes you've read the [tutorial](Tutorial.md), or know some Forth already.
 
 ## Reading an error
 
@@ -188,6 +188,37 @@ Stopped where the program failed, with its stacks as they were. Other tasks wait
 Leaving the task's prompt lets the task fail as it would have, and then the program carries on until it stops again where the main task got stuck.
 
 While a program is stopped, at `BREAK:`, in `DBG` or with `--debug`, the other tasks don't get a turn, so nothing changes while you look around. A line that you type there can still give them one, as `PAUSE` and `MS` do. `BREAK:` in a task's word stops that task, and the line that says where it stopped ends with the task's name, as in `in task WAITER`.
+
+## Finding what's slow
+
+When a program works but is slower than you'd like, run it with `--profile`. It runs as usual, and when it ends, it prints a table on standard error with each word that you defined, how many times it was used, how long it spent working, and how long it spent waiting, with the one that worked longest first. This program counts the primes below 10,000 in a task, while the main task waits for the answer:
+
+```forth primes.fth
+: PRIME? ( n -- flag )
+    DUP 2 < IF DROP FALSE EXIT THEN
+    DUP 2 ?DO  DUP I MOD 0= IF DROP UNLOOP FALSE EXIT THEN  LOOP
+    DROP TRUE ;
+: PRIMES ( n -- count )  0 SWAP 0 ?DO  I PRIME? IF 1+ THEN  LOOP ;
+1 CHANNEL VALUE COUNTS
+: COUNTING ( -- )  10000 PRIMES COUNTS SEND ;
+TASK FINDER  FINDER CONSTRUCT  ' COUNTING FINDER START-TASK
+: REPORT ( -- )  COUNTS RECEIVE DROP . ." primes below 10,000" CR ;
+REPORT
+```
+
+```
+$ ians-forth --profile primes.fth
+1229 primes below 10,000
+Calls  Working  Waiting  Word
+    1  71.6 ms           COUNTING
+    1  71.6 ms           PRIMES
+10000  71.4 ms           PRIME?
+    1  5.76 µs  71.7 ms  REPORT
+```
+
+Working is how long a word took from start to finish, counting the words that it used, but not the time that it spent waiting. Waiting is the time that it spent waiting, in `MS`, for a channel, for the network or another program, or while other tasks took their turns, and it's blank when there was none. `REPORT` took as long as `COUNTING`, but nearly all of it was waiting for the count to come through the channel. The time goes in `PRIME?`, which tries every number below `n` as a divisor, when stopping at its square root would be enough.
+
+The table comes whenever the program ends, whether it finishes, fails or leaves with `BYE`, and it goes to standard error, so the program's own output can still go to a file or a pipe. Counting takes time too, so a word that uses many short words looks slower than it is. At the prompt, `' REPORT PROFILE` does the same for one word, and `BENCH` runs a word many times and prints its average and fastest times, which is the way to compare two versions of `PRIME?`.
 
 ## Finding the code
 

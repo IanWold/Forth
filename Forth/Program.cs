@@ -35,6 +35,7 @@ switch (args) {
               ians-forth -e CODE                  Run code, before, between or after files
               ians-forth -n CODE                  Run code on each line of standard input
               ians-forth --debug FILE ARG...      Run a program, and stop at a prompt where it fails
+              ians-forth --profile FILE ARG...    Run a program, and then show how long each of its words took
               ians-forth --watch FILE ARG...      Run a program again whenever it changes
               ians-forth --test FILE...           Run files of tests and count how many passed
               ians-forth --test --cover FILE...   Run tests and list the definitions that they didn't run
@@ -83,6 +84,13 @@ switch (args) {
 
     case ["--debug"]:
         ReportError(output, "Usage: ians-forth --debug FILE ARG...");
+        return 1;
+
+    case ["--profile", _, ..]:
+        return Profile(args[1..], output, input);
+
+    case ["--profile"]:
+        ReportError(output, "Usage: ians-forth --profile FILE ARG...");
         return 1;
 
     case ["--watch", _, ..]:
@@ -473,6 +481,23 @@ static int Debug(string[] arguments, Output output, Input input) {
     var status = Exit(interpreter.End(interpreter.AwaitTasks(result)), output, interpreter.Unjoined > 0);
 
     interpreter.FlushFiles();
+    return status;
+}
+
+static int Profile(string[] arguments, Output output, Input input) {
+    var interpreter = new Interpreter(output, input, ["ians-forth", .. arguments], ConsoleTerminal.TryCreate(), message => ReportError(output, message, margin: output.Margin));
+
+    interpreter.Profile();
+
+    var status = Exit(interpreter.End(interpreter.AwaitTasks(RunArguments(interpreter))), output, interpreter.Unjoined > 0);
+
+    interpreter.FlushFiles();
+    output.Flush();
+
+    foreach (var line in interpreter.Profiled()) {
+        Console.Error.WriteLine(line);
+    }
+
     return status;
 }
 
