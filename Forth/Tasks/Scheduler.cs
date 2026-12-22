@@ -295,8 +295,16 @@ public class Scheduler(State state) {
             return Result.Ok;
         }
 
+        var me = state.Job;
+
         while (!input.KeyAvailable) {
-            if (Sleep(Nap.Milliseconds) is Error error) {
+            me.Waits = "waits for a key";
+
+            var result = Sleep(Nap.Milliseconds);
+
+            me.Waits = null;
+
+            if (result is Error error) {
                 return error;
             }
         }
@@ -304,7 +312,7 @@ public class Scheduler(State state) {
         return Result.Ok;
     }
 
-    public Result Await(Task task, bool blocking = false) {
+    public Result Await(Task task, bool blocking = false, string? waits = null) {
         Waited();
 
         if (task.IsCompleted) {
@@ -326,11 +334,13 @@ public class Scheduler(State state) {
         var me = state.Job;
         me.Pending = task;
         me.Wait = blocking ? Wait.Blocking : Wait.Network;
+        me.Waits = waits ?? (blocking ? "waits for a C function" : "waits for input or output");
 
         var result = Yield();
         
         me.Wait = Wait.None;
         me.Pending = null;
+        me.Waits = null;
 
         return result;
     }
@@ -564,12 +574,21 @@ public class Scheduler(State state) {
         job.Turn.Wait();
 
         Result result;
+        var stopped = false;
 
         try {
             var called = job.Cancelled ? Landed() : word.Call(state);
 
             if (called is Ok && state.Compiler.Definition is { } open) {
                 called = open.Unclosed();
+            }
+
+            if (called is Error { Code: not (Errors.Quit or Errors.Cancelled), Leaving: null } failed && state.Debugger is { Debugging: true } debugger) {
+                stopped = true;
+
+                if (debugger.Stop(job, failed) is Bye leaving) {
+                    called = leaving;
+                }
             }
 
             result = Words.EndScope(state, 0, called);
@@ -596,6 +615,9 @@ public class Scheduler(State state) {
             if (job.Group is { Open: true } group) {
                 job.Joined = true;
                 Fail(group, job, job.Failure);
+            }
+            else if (stopped) {
+                job.Reported = true;
             }
             else if (error.Code != Errors.Abort && !ring.Prepend(Operator).Any(other => other.Joining == job)) {
                 Report(job, job.Failure);

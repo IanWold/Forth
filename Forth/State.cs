@@ -159,6 +159,7 @@ public class State {
     public List<Interface> Interfaces { get; } = [];
     public List<Implementation> Implementations { get; } = [];
     public Action<string, string, string, int, int>? Warned { get; set; }
+    public IDebugger? Debugger { get; set; }
 
     public Source Source => text.Source;
 

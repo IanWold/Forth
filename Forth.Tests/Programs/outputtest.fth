@@ -119,7 +119,7 @@ TESTING DBG
 : QUOTED ( -- n )  [: 5 ;] EXECUTE ;
 DRAIN
 
-T{ 3 DBG SQUARED S\" Enter: next, I: into, O: out, C: continue, Q: quit\n: SQUARED\n<1> 3 | DUP * ;\n<2> 3 3 | * ;\n<1> 9 | ;\n" MENTIONS -> 9 TRUE }T
+T{ 3 DBG SQUARED S\" Enter: next, I: into, O: out, C: continue, Q: quit, or type words to run them\n: SQUARED\n<1> 3 | DUP * ;\n<2> 3 3 | * ;\n<1> 9 | ;\n" MENTIONS -> 9 TRUE }T
 T{ 2 DBG COUNTED S\" <0> | I . LOOP ;\n<1> 0 | . LOOP ;\n0 \n<0> | LOOP ;\n<0> | I . LOOP ;\n" MENTIONS -> TRUE }T
 T{ 1 DBG TWO-LINES S\" <1> 1 | 1+\n<1> 2 | 2* ;\n<1> 4 | ;\n" MENTIONS -> 4 TRUE }T
 T{ DBG QUOTED S\" <0> | [: 5 ;] EXECUTE ;\n<1> " MENTIONS -> 5 TRUE }T

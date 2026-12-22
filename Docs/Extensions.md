@@ -190,7 +190,7 @@ T{ 1 2 + -> 4 }T
 
 ## Developer tools
 
-`~~` prints where it is and what's on the stack whenever a program gets to it, and `DBG` steps through a word one word at a time. `LOCATE` shows where a word was defined, `WHERE` lists the lines that use it, and `EDIT` opens your text editor there.
+`~~` prints where it is and what's on the stack whenever a program gets to it, and `DBG` steps through a word one word at a time, running any line that you type between the steps. Gforth's `BREAK:` stops a program where it's put and steps on from there, and `--debug` stops a program at a prompt where it failed, with its stacks as they were, rather than ending it. `.TASKS` lists the tasks and what each one is waiting for. `LOCATE` shows where a word was defined, `WHERE` lists the lines that use it, and `EDIT` opens your text editor there. [Finding Bugs](Debugging.md) shows them at work.
 
 `BENCH` times a word over many runs, and `PROFILE` shows which of your words ran while a word ran, how many times, and for how long.
 

@@ -430,6 +430,8 @@ Ian's Forth was reading the second `REPORT`, which ran `AVERAGE` on line 2, whic
 
 At the prompt, the words that an error passed through come before it instead, as in `REPORT: AVERAGE: /: Division by zero.`, followed by the same `at` lines for the words that came from files.
 
+Run a program with `--debug`, as in `ians-forth --debug average.fth`, and when an error isn't caught, it stops at a prompt rather than ending, with its words defined and its stacks as they were, so you can look around and try its words out. The [guide to finding bugs](Debugging.md) shows it at work.
+
 When a word doesn't do what you expect, there are two ways to watch it work.
 
 `~~` prints where it is and everything on the stack when your program gets to it, and then carries on as if it wasn't there. Put it in a definition wherever you want to look:
@@ -445,24 +447,45 @@ When a word doesn't do what you expect, there are two ways to watch it work.
 
 At the prompt, it counts the lines that you've typed since Ian's Forth started. In a file, it shows the file and the line number instead, as in `average.fth:3`.
 
-`DBG` runs a word one step at a time. Before each step, it shows what's on the stack and the rest of the line that's about to run, and then waits for you to press a key. Enter runs the next step, and `I` goes into the next word if it's one that you defined, so you can step through that too:
+`DBG` runs a word one step at a time. Before each step, it shows what's on the stack and the rest of the line that's about to run, and then waits for you to type a line. An empty line runs the next step, and `i` goes into the next word if it's one that you defined, so you can step through that too:
 
 ```
 ||> 3 DBG CUBE
-    Enter: next, I: into, O: out, C: continue, Q: quit
+    Enter: next, I: into, O: out, C: continue, Q: quit, or type words to run them
     : CUBE
     <1> 3 | DUP SQUARE * ;
+||>
     <2> 3 3 | SQUARE * ;
+||> i
       : SQUARE
       <2> 3 3 | DUP * ;
+||>
       <3> 3 3 3 | * ;
+||>
       <2> 3 9 | ;
     <2> 3 9 | * ;
+||>
     <1> 27 | ;
 <1> 27
 ```
 
-`O` finishes the word that you're in, `C` runs everything that's left, and `Q` stops and leaves the stack as it is.
+`o` finishes the word that you're in, `c` runs everything that's left, and `q` stops and leaves the stack as it is. Any other line runs as Forth, with the stack as it is at that step, so `.S` shows it and `DROP 5` changes what the next step gets. If the line fails, the stack goes back to how it was, and you're still at the same step.
+
+To stop partway through a program, rather than at the start of a word, put `BREAK:` in a definition where you want it to stop. When the program gets there, it says where it stopped, and steps through the rest of the definition as `DBG` does:
+
+```
+||> : CUBE ( n -- n*n*n )  DUP BREAK: SQUARE * ;
+<0>
+||> 3 CUBE .
+    Stopped at BREAK: in CUBE. Other tasks wait until you carry on.
+    Enter: next, I: into, O: out, C: continue, Q: quit, or type words to run them
+    <2> 3 3 | SQUARE * ;
+||> c
+    27
+<0>
+```
+
+`c` carries on until the program gets to a `BREAK:` again. It stops at the prompt, and in a program run from a file when its input and output are a terminal, or when it's run with `--debug`. Anywhere else, such as in a pipeline, it does nothing, so a program that still has one in it runs as usual.
 
 Once a program spreads over a few files, `LOCATE SQUARE` shows the file and the line where `SQUARE` was defined, along with its definition, and `WHERE SQUARE` lists each line of your definitions that uses it. `EDIT SQUARE` opens the file in your text editor at that line, and your changes take effect when you `INCLUDE` the file again.
 
@@ -509,6 +532,15 @@ Then `START-TASK` gives it a word to run. At the prompt, tasks take their turns 
 A task that never waits never lets the others have a turn, so put `PAUSE` in any long loop. If a task gets stuck anyway, press Ctrl+C at the prompt to stop it.
 
 `STOP` makes a task wait until another task wakes it with `AWAKEN`. The task that runs the prompt is called `OPERATOR`, so another task can use `OPERATOR AWAKEN` to tell it that a job is done. `JOIN` waits for a task's word to finish, and throws the exception that stopped it, if one did, and `KILL` cancels a task. When a program's file ends, Ian's Forth waits for its tasks before it leaves. The [reference](https://ian.wold.guru/Forth/reference.html) has the rest of the task words, such as `GET` and `RELEASE` for keeping tasks out of each other's way.
+
+`.TASKS` lists the tasks, with what each one is doing, and what it's waiting for if it's waiting, which is the place to start when a program with tasks seems stuck:
+
+```
+||> .TASKS
+    OPERATOR  running
+    TICKER    waiting  waits in MS, 399 ms left
+<0>
+```
 
 Tasks pass work to each other through channels. `CHANNEL` makes one that holds as many items as you say. `SEND` puts a number in, and `RECEIVE` takes the next one out with a true flag. `RECEIVE` waits while the channel is empty and `SEND` waits while it's full, and the other tasks take turns in the meantime. `SEND$` and `RECEIVE$` pass a copy of a string, which `RECEIVE$` leaves in memory that you give back with `FREE`.
 

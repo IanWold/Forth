@@ -50,6 +50,10 @@ Using packages that other people wrote, getting them with `--get`, choosing thei
 
 Writing tests, running files of them with `--test`, finding the definitions that they miss, testing with random inputs, and assertions.
 
+### [Finding Bugs](Debugging.md)
+
+Reading an error, watching the stack with `~~`, stopping where a program failed with `--debug`, stepping through words with `DBG` and `BREAK:`, and seeing what tasks are doing with `.TASKS`.
+
 ### [Editing Ian's Forth](Editing.md)
 
 Setting up VS Code, Neovim and Helix with Ian's Forth's language server, for colors, help on hover, completion and warnings as you type, and checking programs in CI with `--check`.

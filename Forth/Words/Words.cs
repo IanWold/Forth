@@ -170,7 +170,7 @@ public static partial class Words {
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Result Follow(Branch branch, State state, ref int ip) {
+    public static Result Follow(Branch branch, State state, ref int ip) {
         var stateStack = state.Stack;
         var loops = state.Loops;
 
@@ -314,6 +314,9 @@ public static partial class Words {
 
         return result;
     };
+
+    private static Instruction Entry(State state, Definition definition, Body body) =>
+        definition.Breaks && state.Debugger is { CanBreak: true } ? Stepper.Runner(body) : Entry(definition, body);
 
     private static Instruction Entry(Definition definition, Body body) => (definition.UsesLocals, definition.UsesLoops) switch {
         (true, true) => Entry(body.Code, 0),
