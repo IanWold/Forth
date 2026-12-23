@@ -89,7 +89,9 @@ Each file in Forth/Library holds the Forth for one word set, and [Statistics.fth
 
 The definition starts with `:` at the start of a line and ends with `;` at the end of one. Its stack comments come straight after its name, with one for each stack that it uses, and the word checks that its inputs are there before it runs. A comment with a varying number of items, such as `( i*x xt -- j*x )`, can't be checked, so the word's own code has to report what's missing. The `\G` lines come straight after the definition, with no blank line between. The build stops with an error from FORTH002 to FORTH006 at the line where any of this is wrong.
 
-A new file also needs its place in `Bootstrap.Order`, after any library whose words it uses, and `library: Libraries.Name` in its set's C# file. It loads each time the interpreter starts, so code outside its definitions is only for making definitions and filling in the data they need, such as a table. Bootstrap.cs checks for the likely slips: warnings, output, items left on a stack, tasks, and changes to the search order or to a setting such as `BASE` or `PRECISION` all stop the interpreter from starting. The checks aren't a sandbox, since these files are part of Ian's Forth, so the rule holds for what they don't catch too. Several tasks can be inside a word at once, so keep what a call works on in locals, on the stacks or in memory from `ALLOCATE-EXECUTE` rather than in a `VARIABLE` or `VALUE`.
+A new file also needs its place in `Bootstrap.Order`, after any library whose words it uses, and `library: Libraries.Name` in its set's C# file. A library sees only the built-in words and the libraries before it in that order, so a word from one after it is an unknown word there. A file that's missing from the order doesn't load at all, and its words throw exception -21, `Name.fth isn't loaded.`
+
+A library loads each time the interpreter starts, before the program does anything, so whatever it leaves behind would be there at the start of every program. Code outside its definitions is only for making definitions and filling in the data they need, such as a table. Bootstrap.cs checks for the likely slips, and finding one stops the interpreter from starting: `ians-forth` ends with an unhandled `InvalidOperationException` before it runs anything, and the tests fail with the same message. An error while the file loads gives the line it's on, as in `Name.fth:12: NO-SUCH-WORD: Unable to recognize word.` Any other slip gives the file and one of `Has an unclosed definition.`, `Leaves items on a stack.`, `Changes a setting, such as BASE or PRECISION.`, `Changes the search order.`, `Prints as it loads.` or `Starts tasks or loads files.`, as in `Name.fth: Leaves items on a stack.` A warning stops it too, with the warning's own text, which is how a stack comment that disagrees with its code shows up, as in `Name.fth: FMEAN says ( addr u -- ) ( F: -- r ) but leaves 1 item.` The checks aren't a sandbox, since these files are part of Ian's Forth, so the rule holds for what they don't catch too. Several tasks can be inside a word at once, so keep what a call works on in locals, on the stacks or in memory from `ALLOCATE-EXECUTE` rather than in a `VARIABLE` or `VALUE`.
 
 ### Examples check their own output
 
@@ -99,7 +101,7 @@ On a page in Docs, a `forth` block runs this way, and a `console` block runs eac
 
 ### Tests
 
-Ian's Forth is tested only through Forth programs, the prompt and the binary, never with C# unit tests of the interpreter's classes, so the tests keep working when the code under them changes shape.
+Ian's Forth is tested only through Forth programs, the prompt and the binary, never with C# unit tests of the interpreter's classes or of the source generator, so the tests keep working when the code under them changes shape.
 
 Test a word with `T{ ... -> ... }T` in the program for its word set in Forth.
 

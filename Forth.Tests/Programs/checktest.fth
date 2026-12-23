@@ -23,11 +23,19 @@ T{ : CHK-MIXED ( n -- r )  S>F ; S" " PRINTS -> TRUE }T
 T{ : CHK-UNLISTED ( n -- )  S>F ; S" CHK-UNLISTED says ( n -- ) but leaves 1 item on the floating-point stack." MENTIONS -> TRUE }T
 T{ : CHK-D+ ( d1 d2 -- d3 )  D+ ; S" " PRINTS -> TRUE }T
 T{ : CHK-D2 ( d1 d2 -- ud )  + ; S" CHK-D2 says ( d1 d2 -- ud ) but leaves 3 items." MENTIONS -> TRUE }T
+T{ : CHK-DUD ( d ud -- )  2DROP ; S" CHK-DUD says ( d ud -- ) but leaves 2 items." MENTIONS -> TRUE }T
+T{ : CHK-M+ ( d1 n2 -- ud3 )  M+ ; S" " PRINTS -> TRUE }T
+T{ : CHK-M+DROP ( d1 n2 -- ud3 )  M+ DROP ; S" CHK-M+DROP says ( d1 n2 -- ud3 ) but leaves 1 item." MENTIONS -> TRUE }T
 T{ : CHK-NAMED ( "name" -- )  CREATE ; S" " PRINTS -> TRUE }T
+T{ : CHK-PHRASE ( n "text with spaces" -- )  DROP ; S" " PRINTS -> TRUE }T
+T{ : CHK-PHRASED ( n "text with spaces" -- n )  DROP ; S\" CHK-PHRASED says ( n \"text with spaces\" -- n ) but leaves no items." MENTIONS -> TRUE }T
 T{ : CHK-RETURN ( x -- ) ( R: -- x )  >R ; S" " PRINTS -> TRUE }T
+T{ : CHK-BIGS ( n -- ) ( B: b1 b2 -- b3 )  B+ ; S" CHK-BIGS says ( n -- ) ( B: b1 b2 -- b3 ) but leaves 1 item." MENTIONS -> TRUE }T
+T{ : CHK-ADDED ( n -- ) ( B: b1 b2 -- b3 )  DROP B+ ; S" " PRINTS -> TRUE }T
 T{ : CHK-EITHER ( x -- 0 | x x )  ?DUP ; S" " PRINTS -> TRUE }T
 T{ : CHK-SAME ( x -- x 0 | x x )  0 ; S" " PRINTS -> TRUE }T
 T{ : CHK-SEVERAL ( x1 .. xn -- )  DROP 1 ; S" " PRINTS -> TRUE }T
+T{ : CHK-ANY ( i*x xt -- j*x )  DROP 1 2 ; S" " PRINTS -> TRUE }T
 
 TESTING which comments are stack comments
 
