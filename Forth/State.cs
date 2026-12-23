@@ -164,9 +164,7 @@ public class State {
     public Action<string, string, string, int, int>? Warned { get; set; }
     public IDebugger? Debugger { get; set; }
     public Profile? Profile { get; set; }
-    public Word[]?[] Forwards { get; } = new Word[]?[Libraries.All.Length];
-    public long[] ForwardsFrom { get; } = new long[Libraries.All.Length];
-    public HashSet<Word[]> LibraryCode { get; } = new(ReferenceEqualityComparer.Instance);
+    public Word[]?[] LibraryTargets { get; set; } = [];
 
     public Source Source => text.Source;
 
@@ -383,7 +381,7 @@ public class State {
         }
 
         foreach (var word in tokenWords) {
-            if (word.Body is { Owner: var owner } && (owner.Name.Length == 0 || named.Contains(owner)) && !named.Contains(word)) {
+            if (word.Body is { Library: null, Owner: var owner } && (owner.Name.Length == 0 || named.Contains(owner)) && !named.Contains(word)) {
                 yield return word;
             }
         }
@@ -506,6 +504,8 @@ public class State {
             errors.WriteLine(line);
         }
     }
+
+    public IReadOnlyList<string> Unreported => warnings;
 
     public void ReportWarnings() {
         if (warnings.Count == 0) {
@@ -882,12 +882,6 @@ public class State {
     }
 
     public void Restore(Snapshot snapshot) {
-        for (var i = 0; i < Forwards.Length; i++) {
-            if (ForwardsFrom[i] >= snapshot.Here) {
-                Forwards[i] = null;
-            }
-        }
-
         Scheduler.Forget(snapshot.Here);
         Memory.Restore(snapshot.Here);
         Compiler.Latest = snapshot.Latest;

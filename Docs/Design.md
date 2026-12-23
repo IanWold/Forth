@@ -418,16 +418,23 @@ All but the last layer ship in the one binary.
 Since everyone else's packages are for specialized domains, a facility that most applications need belongs in one of the first three.
 A database is one, which is why SQLite will come as a first-party package.
 
-A word is written in C# when it reaches something Forth can't, when it's measured to be hot, or when it's part of the core language.
-Otherwise it's a candidate for being written in Forth, which shows that Ian's Forth's abstractions are enough to build real libraries with.
+Ian's Forth implements its standard library in Forth wherever Forth can express it simply, correctly and efficiently.
+A word is written in C# when it reaches the system or a .NET library, when it's part of the core language, or when measurements show that it gains materially from it, as tight loops over every item do.
+When something is hard to write in Forth, that's a reason to look for a missing word that would help everyone's libraries, before it's a reason to write C#.
+`?REGION` and FORMAT's `%r` came from moving the statistics words.
 
-A library word written in Forth may be up to 2× slower than its C#, measured by its set's benchmark.
-A loop over every item that can't meet that stays a primitive in C#, for the words written in Forth to build on.
+The language that a built-in word is written in is an internal detail.
+Changing it doesn't change the word's contract, errors, resource lifetimes, behavior among tasks, effect on the program's own memory, or help.
+HELP, LOCATE, the reference and packages see a word written in Forth as they see any other built-in word, and SEE shows its Forth.
+
+The libraries load when the interpreter starts, before any of the program's code, in an order that's written down in one place.
+Each one has a private word list and sees only the built-in words and the libraries before it, so nothing that a program or a package defines changes what a library does.
+What they reserve in memory lies below the program's, where neither ALLOT nor MARKER can give it back, so HERE moves only when the program moves it.
+A library that fails to load, or that leaves something behind such as an item on a stack or a changed BASE, stops the interpreter from starting.
+
+Whether a word is fast enough in Forth is judged by measuring it in realistic programs.
+More than 2× slower than its C#, or a large difference in time whatever the ratio, is a reason to look closer, but a cheap word that runs rarely can stay in Forth.
 Statistics is written that way: FMEAN, FMEDIAN and FPERCENTILE are Forth, over FSUM and FSORT, which stay C#.
-
-A word written in Forth is still built in.
-Its set's Forth loads the first time a program uses one of its words, so start-up doesn't pay for it.
-HELP, LOCATE, the reference and packages see it as they see any other built-in word, its errors read like theirs, and SEE shows its Forth.
 
 Each set that stays C# has a reason.
 The core language is what the rest is written in.

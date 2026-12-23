@@ -68,7 +68,7 @@ public record Interface : Word {
             var taken = comment[1..comment.IndexOf("--")].Split(' ', StringSplitOptions.RemoveEmptyEntries);
             var position = Kinds.Of(taken[^1]) is "xt" ? 1 : 0;
 
-            owner.Selectors.Add(new Selector(owner, i, comment, taken[^(position + 1)], position, true, Checker.Parse(comment) ?? Effect.Unknown) { Name = selectors[i][..space] });
+            owner.Selectors.Add(new Selector(owner, i, comment, taken[^(position + 1)], position, true, Contract.Parse(comment) ?? Effect.Unknown) { Name = selectors[i][..space] });
         }
 
         return owner;

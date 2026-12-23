@@ -82,7 +82,8 @@ public static partial class Words {
                 word.Action = Entry(state, definition, body);
                 word.Source = definition.Finish(state.Source, state.Tokens.End);
                 word.Body = body;
-                Finished(state, word);
+                state.Testing.Coverage?.Define(state, word);
+                state.Profile?.Define(word);
                 state.Compiler.Definition = null;
                 state.IsCompiling = false;
 
@@ -160,7 +161,8 @@ public static partial class Words {
 
                 word.Action = Entry(state, quotation, body);
                 word.Body = body;
-                Finished(state, word);
+                state.Testing.Coverage?.Define(state, word);
+                state.Profile?.Define(word);
 
                 Checker.Check(state, quotation, body);
 
@@ -1979,16 +1981,6 @@ public static partial class Words {
         state.IsCompiling = true;
 
         return Result.Ok;
-    }
-
-    private static void Finished(State state, Word word) {
-        if (state.Compiler.Library is null) {
-            state.Testing.Coverage?.Define(state, word);
-            state.Profile?.Define(word);
-        }
-        else {
-            state.LibraryCode.Add(word.Body!.Code);
-        }
     }
 
     private static Result Unclosed(State state) =>

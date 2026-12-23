@@ -10,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
     <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.3" />
   </ItemGroup>
 
@@ -19,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../Forth/Forth.csproj" />
+    <ProjectReference Include="../Forth.Generators/Forth.Generators.csproj" Aliases="Generators" />
   </ItemGroup>
 
   <PropertyGroup>

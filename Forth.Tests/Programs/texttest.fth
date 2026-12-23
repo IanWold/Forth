@@ -256,6 +256,18 @@ T{ S" Ada" S" Hi, %s!" FORMAT S" Hi, Ada!" S= -> TRUE }T
 T{ S" Ada" 36 S" %s is %d" FORMAT S" Ada is 36" S= -> TRUE }T
 T{ 1 2 3 S" %d%d%d" FORMAT S" 123" S= -> TRUE }T
 T{ 1.5E0 S" %g" FORMAT S" 1.5" S= -> TRUE }T
+T{ 0.1E 0.2E F+ S" %r" FORMAT S" 0.30000000000000004" S= -> TRUE }T
+T{ 1E 100E -0E S" %r %r %r" FORMAT S" 1 100 -0" S= -> TRUE }T
+T{ 1E15 1E16 1E-4 1E-5 S" %r %r %r %r" FORMAT S" 1000000000000000 10000000000000000 0.0001 1E-05" S= -> TRUE }T
+T{ 1E 0E F/ FDUP FNEGATE 0E 0E F/ S" %r %r %r" FORMAT S" Infinity -Infinity NaN" S= -> TRUE }T
+T{ -1.5E 1.5E S" [%07r] [%-6r]" FORMAT S" [-0001.5] [1.5   ]" S= -> TRUE }T
+T{ 1E 0E F/ S" [%010r]" FORMAT S" [  Infinity]" S= -> TRUE }T
+: READS-BACK? ( F: r -- ) ( -- flag )  FDUP S" %r" FORMAT >FLOAT IF F= ELSE FDROP FALSE THEN ;
+T{ 1.7976931348623157E308 READS-BACK? 5E-324 READS-BACK? 1E 3E F/ READS-BACK? -> TRUE TRUE TRUE }T
+: SHOW-HEX ( F: r -- ) ( -- addr u )  PRECISION 2 SET-PRECISION HEX S" %r" FORMAT DECIMAL ROT SET-PRECISION ;
+T{ 123.456E SHOW-HEX S" 123.456" S= -> TRUE }T
+T{ 1.5E S" %.2r" ' FORMAT CATCH NIP NIP FDROP -> -24 }T
+T{ S" %r" ' FORMAT CATCH NIP NIP -> -45 }T
 T{ 1.5E0 2.25E0 S" %g %g" FORMAT S" 1.5 2.25" S= -> TRUE }T
 T{ 7 1.5E0 S" %d %g" FORMAT S" 7 1.5" S= -> TRUE }T
 T{ FORMAT-PI S" 3.14" S= -> TRUE }T

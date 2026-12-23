@@ -18,6 +18,7 @@ public class Effect(int takes, int leaves, int floatsTaken = 0, int floatsLeft =
     public int FloatsTaken => floatsTaken;
     public int FloatsLeft => floatsLeft;
     public bool Floats => floats;
+    public int BigsTaken { get; init; }
     public Effect? Otherwise => otherwise;
     public bool Known => this != Unknown && this != Ends;
 

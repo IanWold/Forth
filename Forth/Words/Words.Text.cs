@@ -665,6 +665,7 @@ public static partial class Words {
             - %f for a number from the float stack, with 6 decimal places
             - %e for a number from the float stack, in scientific notation
             - %g for a number from the float stack, as F. prints it
+            - %r for a number from the float stack, with as many digits as it takes to read back the same number
             - %% for a percent sign
 
             The first placeholder takes the deepest value, so the values go on the stack in the same order as their placeholders in the string:
@@ -689,6 +690,12 @@ public static partial class Words {
             %d, %x, %X, %b and %o ignore BASE.
             %x, %X, %b and %o treat the number as unsigned, so -1 is ffffffffffffffff.
             %g uses PRECISION unless it has a precision of its own.
+            %r ignores PRECISION and can't have a precision, and it writes very large and very small numbers in scientific notation, as Python's repr does:
+
+                0.1E 0.2E F+ FDUP S" %g %r" FORMAT TYPE  \ 0.3 0.30000000000000004
+                1E-5 1E20 S" %r %r" FORMAT TYPE  \ 1E-05 1E+20
+
+            NaN and the infinities are NaN, Infinity and -Infinity with %r.
             It throws exception -24 if a % in the string isn't followed by one of those letters.
 
             To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
@@ -735,7 +742,7 @@ public static partial class Words {
                         }
                     }
 
-                    return index < format.Length && format[index] is 'd' or 'x' or 'X' or 'b' or 'o' or 'c' or 's' or 'q' or 'f' or 'e' or 'g' or '%';
+                    return index < format.Length && format[index] is 'd' or 'x' or 'X' or 'b' or 'o' or 'c' or 's' or 'q' or 'f' or 'e' or 'g' or '%' || index < format.Length && format[index] == 'r' && precision < 0;
                 }
 
                 static string Quoted(ReadOnlySpan<char> text) {
@@ -790,7 +797,7 @@ public static partial class Words {
                     index++;
 
                     if (!Placeholder(format, ref index, out _, out _, out _, out _)) {
-                        return Errors.Argument("Requires d, x, X, b, o, c, s, q, f, e, g or % after each %, with any flags, width and precision between.");
+                        return Errors.Argument("Requires d, x, X, b, o, c, s, q, f, e, g, r or % after each %, with any flags, width and precision between.");
                     }
 
                     switch (format[index]) {
@@ -798,7 +805,7 @@ public static partial class Words {
                             cellCount += 2;
                             break;
 
-                        case 'f' or 'e' or 'g':
+                        case 'f' or 'e' or 'g' or 'r':
                             floatCount++;
                             break;
 
@@ -897,10 +904,14 @@ public static partial class Words {
                             zero = false;
                             break;
 
-                        case 'f' or 'e' or 'g':
+                        case 'f' or 'e' or 'g' or 'r':
                             var number = floats[real++];
 
-                            if (!double.IsFinite(number)) {
+                            if (verb == 'r') {
+                                body = number.ToString(CultureInfo.InvariantCulture);
+                                zero &= double.IsFinite(number);
+                            }
+                            else if (!double.IsFinite(number)) {
                                 body = Number.FormatFixed(number, state.Precision);
                                 zero = false;
                             }

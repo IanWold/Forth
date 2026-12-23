@@ -315,6 +315,27 @@ public static partial class Words {
         ] =
             Operator(a => a),
 
+        ["?REGION", """
+            ( addr u -- addr u )
+
+            Checks that the u cells that start at addr are all in your program's memory, and leaves addr and u as they were.
+            It's for the start of a word that takes a region of memory, so that a wrong one is reported before the word does anything:
+
+                : DOUBLE-ALL ( addr u -- )  ?REGION 0 ?DO  DUP I CELLS + DUP @ 2* SWAP !  LOOP DROP ;
+                CREATE PRICES 3 , 5 ,
+                PRICES 2 DOUBLE-ALL  PRICES ? PRICES CELL+ ?  \ 6 10
+                PRICES -1 ' DOUBLE-ALL CATCH NIP NIP .  \ -9
+
+            It throws exception -9 if any of the cells are outside your program's memory, or if u is negative.
+            No cells is a region too, so u can be 0, as long as addr is in your program's memory or just past its end.
+
+            ?REGION isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: MOVE, FILL, THROW$, HERE
+            """
+        ] =
+            Region((state, address, length) => state.Stack.Push(address, length)),
+
         ["MOVE", """
             ( addr1 addr2 u -- )
 

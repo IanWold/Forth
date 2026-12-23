@@ -1,7 +1,9 @@
-: FMEAN ( addr u -- ) ( F: -- r )
-  DUP >R FSUM R>
-  DUP 0= IF  -24 S" Requires at least 1 number." THROW$  THEN
-  S>F F/ ;
+\ Exports: FMEAN FPERCENTILE FMEDIAN
+
+: SOME ( addr u -- addr u )
+  ?REGION  DUP 0= IF  -24 S" Requires at least 1 number." THROW$  THEN ;
+
+: FMEAN ( addr u -- ) ( F: -- r )  SOME TUCK FSUM S>F F/ ;
 \G Leaves the mean of the u floating-point numbers in the cells starting at addr, which is their sum divided by u.
 \G
 \G     VECTOR VALUE TIMES
@@ -15,78 +17,46 @@
 \G
 \G See also: FMEDIAN, FSTDDEV, FSUM, FPUSH
 
+: NAN? ( F: r -- ) ( -- flag )  FDUP F= 0= ;
 : FINITE? ( F: r -- ) ( -- flag )  FDUP F- F0= ;
 
-CREATE DIGITS 17 CHARS ALLOT
-CREATE SHOWN 32 CHARS ALLOT
-VARIABLE SHOWING
-
-: SHOW ( addr u -- )  TUCK SHOWN SHOWING @ CHARS + SWAP MOVE  SHOWING +! ;
-: ZEROS ( n -- )  0 ?DO  S" 0" SHOW  LOOP ;
-
-: READS-BACK? ( n u -- flag ) ( F: r -- r )
-  DIGITS SWAP ROT OVER -  S" %sE%d" FORMAT >FLOAT 0= IF  FALSE EXIT  THEN  FOVER F= ;
-
-: SHORTEST ( F: r -- ) ( -- n u )
-  17 1 DO
-    FDUP DIGITS I REPRESENT 2DROP  DUP I READS-BACK? IF  FDROP I UNLOOP EXIT  THEN  DROP
-  LOOP
-  DIGITS 17 REPRESENT 2DROP 17 ;
-
-: SCIENTIFIC ( n u -- )
-  DIGITS 1 SHOW
-  DUP 1 > IF  S" ." SHOW  DIGITS CHAR+ OVER 1- SHOW  THEN  DROP
-  1- DUP 0< IF  [CHAR] -  ELSE  [CHAR] +  THEN  SWAP ABS  S" E%c%02d" FORMAT SHOW ;
-
-: FIXED ( n u -- )
-  OVER 1 < IF  S" 0." SHOW  SWAP NEGATE ZEROS  DIGITS SWAP SHOW  EXIT  THEN
-  2DUP < 0= IF  DIGITS OVER SHOW  - ZEROS  EXIT  THEN
-  DIGITS 2 PICK SHOW  S" ." SHOW  OVER - SWAP DIGITS + SWAP SHOW ;
-
-: SHOWN$ ( F: r -- ) ( -- addr u )
-  FDUP FDUP F= 0= IF  FDROP S" NaN" EXIT  THEN
-  0 SHOWING !
-  FDUP F0< IF  S" -" SHOW  THEN
-  FABS FDUP FINITE? 0= IF  FDROP S" Infinity" SHOW  SHOWN SHOWING @ EXIT  THEN
-  SHORTEST  OVER DUP 17 > SWAP -3 < OR IF  SCIENTIFIC  ELSE  FIXED  THEN
-  SHOWN SHOWING @ ;
-
 0E 0E F/ FCONSTANT NAN
-0E FVALUE LOWER
-0E FVALUE UPPER
-0E FVALUE PART
 
-: HALFWAY ( F: -- r )
-  LOWER UPPER F+ 2E F/  FDUP FINITE? IF  EXIT  THEN
-  FDROP  LOWER 2E F/ UPPER 2E F/ F+ ;
+: HALFWAY ( F: r1 r2 -- r3 )
+  FOVER FOVER F+ 2E F/  FDUP FINITE? IF  FSWAP FDROP FSWAP FDROP EXIT  THEN
+  FDROP  2E F/ FSWAP 2E F/ F+ ;
 
-: BETWEEN ( F: -- r )
-  PART F0= LOWER UPPER F= OR IF  LOWER EXIT  THEN
-  PART 0.5E F= IF  HALFWAY EXIT  THEN
-  PART 0.5E F< IF  LOWER  UPPER LOWER F- PART F*  F+
-  ELSE  UPPER  UPPER LOWER F- 1E PART F- F*  F-  THEN
-  FDUP FINITE?  LOWER FINITE? 0= OR  UPPER FINITE? 0= OR IF  EXIT  THEN
-  FDROP  LOWER 1E PART F- F*  UPPER PART F*  F+ ;
+: WEIGHTED ( a-addr1 a-addr2 -- ) ( F: r1 -- r2 )
+  {: lower upper :}
+  1E FOVER F- lower F@ F*  FSWAP upper F@ F*  F+ ;
 
-: CHECKED ( addr u -- addr u )  2DUP OVER SWAP MOVE ;
+: STEP ( a-addr1 a-addr2 -- ) ( F: r1 -- r2 )
+  {: lower upper :}
+  FDUP 0.5E F< IF  upper F@ lower F@ F- F*  lower F@ F+
+  ELSE  1E FSWAP F-  upper F@ lower F@ F- F*  upper F@ FSWAP F-  THEN ;
 
-: SORTED ( addr u copy -- copy u )
-  DUP >R SWAP DUP >R MOVE  R> R> SWAP  2DUP FSORT ;
+: BETWEEN ( a-addr1 a-addr2 -- ) ( F: r1 -- r2 )
+  {: lower upper :}
+  FDUP F0=  lower F@ upper F@ F=  OR IF  FDROP lower F@ EXIT  THEN
+  FDUP 0.5E F= IF  FDROP lower F@ upper F@ HALFWAY EXIT  THEN
+  FDUP lower upper STEP
+  FDUP FINITE?  lower F@ FINITE? 0= OR  upper F@ FINITE? 0= OR IF  FSWAP FDROP EXIT  THEN
+  FDROP lower upper WEIGHTED ;
 
-: PERCENTILE ( addr u copy -- ) ( F: r1 -- r2 )
-  SORTED
-  2DUP 1- CELLS + F@  FDUP F= 0= IF  FDROP NAN 2DROP EXIT  THEN
-  100E F/ DUP 1- S>F F*  FDUP FLOOR FDUP F>S  F- TO PART
-  >R  1- R@ 1+ MIN CELLS OVER + F@ TO UPPER  R> CELLS + F@ TO LOWER
-  BETWEEN ;
+: PERCENTILE ( addr u a-addr -- ) ( F: r1 -- r2 )
+  {: numbers u copy | last :}
+  copy u 1- FLOATS + TO last
+  numbers copy u MOVE  copy u FSORT
+  last F@ NAN? IF  FDROP NAN EXIT  THEN
+  100E F/ u 1- S>F F*  FDUP FLOOR FDUP F>S F-
+  FLOATS copy +  DUP FLOAT+ last MIN  BETWEEN ;
 
 : FPERCENTILE ( addr u -- ) ( F: r1 -- r2 )
-  CHECKED
-  DUP 0= IF  -24 S" Requires at least 1 number." THROW$  THEN
+  SOME
   FDUP 0E F>= FDUP 100E F<= AND 0= IF
-    -24  FDUP SHOWN$ S" Requires a percentage from 0 to 100, not %s." FORMAT THROW$
+    -24  S" Requires a percentage from 0 to 100, not %r." FORMAT THROW$
   THEN
-  DUP ['] PERCENTILE ALLOCATE-EXECUTE ;
+  DUP FLOATS ['] PERCENTILE ALLOCATE-EXECUTE ;
 \G Leaves the r1th percentile of the u floating-point numbers in the cells starting at addr: the number that r1 percent of them are below, for r1 from 0 to 100.
 \G
 \G     VECTOR VALUE TIMES

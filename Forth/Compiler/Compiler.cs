@@ -29,6 +29,6 @@ public class Compiler(WordList current) {
             text.Append(": ");
         }
 
-        return Definition = new Definition(word, named, code, positions, text);
+        return Definition = new Definition(word, named, code, positions, text) { Library = Library };
     }
 }

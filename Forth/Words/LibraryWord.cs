@@ -1,13 +1,16 @@
 namespace Forth;
 
 public record LibraryWord : Word {
-    public LibraryWord(Library library, int index, string name, string description, string text, int cells, int floats, int bigs) : base(state => library.Call(state, index, cells, floats, bigs)) {
+    public LibraryWord(Library library, int index, string name, string description, string text) : base((Instruction)null!) {
         Library = library;
+        Index = index;
         Name = name;
         Description = description;
         Text = text;
+        Action = state => library.Call(state, this);
     }
 
     public Library Library { get; }
+    public int Index { get; }
     public string Text { get; }
 }

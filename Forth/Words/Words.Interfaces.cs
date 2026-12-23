@@ -123,7 +123,7 @@ public static partial class Words {
                 }
 
                 var comment = $"( {string.Join(' ', tokens)} )";
-                var effect = Checker.Parse(comment) ?? Effect.Unknown;
+                var effect = Contract.Parse(comment) ?? Effect.Unknown;
                 var ior = left is [.., var result] && Kinds.Of(result) is "ior" && effect.Known && effect.Leaves > 0;
                 var selector = new Selector(owner, owner.Selectors.Count, comment, taken[^(position + 1)], position, ior, effect) {
                     Description = $"{comment}\n\nA selector.",
