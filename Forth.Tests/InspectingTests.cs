@@ -1,0 +1,356 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Text.Json.Nodes;
+
+namespace Forth.Tests;
+
+public class InspectingTests {
+    private const string Ran = "ran.txt";
+
+    private const string Marks = """
+        : MARK-RAN ( -- )  S" ran.txt" W/O CREATE-FILE THROW CLOSE-FILE THROW ;
+
+        """;
+
+    private static readonly (string Name, string Text)[] Hazards = [
+        ("synonym.fth", Marks + """
+            SYNONYM CONSTANT MARK-RAN
+            5 CONSTANT FIVE
+            """),
+        ("built-in-names.fth", Marks + """
+            : VARIABLE ( "name" -- )  MARK-RAN ;
+            VARIABLE TALLY
+            : DUP ( x -- x x )  MARK-RAN ;
+            1 DUP
+            """),
+        ("does.fth", Marks + """
+            : SENSOR ( "name" -- )  CREATE  DOES> ( addr -- )  DROP MARK-RAN ;
+            SENSOR PROBE
+            PROBE
+            """),
+        ("immediate.fth", Marks + """
+            : NOW ( -- )  MARK-RAN ; IMMEDIATE
+            : LATER ( -- )  NOW ;
+            1 : SKIPPED ( -- )  0 [IF] NOW [THEN] ;
+            : INSIDE ( -- )  [ MARK-RAN ] ;
+            """),
+        ("deferred.fth", Marks + """
+            DEFER ACTION
+            ' MARK-RAN IS ACTION
+            ACTION
+            :NONAME ( -- )  MARK-RAN ; CONSTANT RUNNER
+            RUNNER EXECUTE
+            """),
+        ("evaluated.fth", Marks + """
+            S" MARK-RAN" EVALUATE
+            """),
+    ];
+
+    [Fact(Timeout = 30_000)]
+    public async Task CheckingNeverCallsC() {
+        var workspace = Suite.CreateWorkspace(nameof(CheckingNeverCallsC));
+
+        await Write(workspace, "probe.fth", """
+            C-LIBRARY probe
+            C-FUNCTION CONSTANT exit n -- void
+            END-C-LIBRARY
+            42 CONSTANT
+
+            """);
+
+        Assert.Equal((0, "probe.fth:2:1: warning: CONSTANT replaces a built-in word. [redefined]\n"), await Check(workspace, "probe.fth"));
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task CDeclarationsKeepTheirSignatures() {
+        var workspace = Suite.CreateWorkspace(nameof(CDeclarationsKeepTheirSignatures));
+
+        await Write(workspace, "gauges.fth", """
+            C-LIBRARY gauges
+            S" no-such-gauges-library" ADD-LIB
+            C-FUNCTION GAUGE-READ gauge_read n -- r
+            C-FUNCTION GAUGE-COUNT gauge_count -- n
+            END-C-LIBRARY
+            : READING ( -- r )  3 GAUGE-READ ;
+            : TOTAL ( -- n )  GAUGE-COUNT GAUGE-COUNT ;
+
+            """);
+
+        Assert.Equal((0, "gauges.fth:7:1: warning: TOTAL says ( -- n ) but leaves 2 items. [stack-comment]\n"), await Check(workspace, "gauges.fth"));
+
+        await using var server = await LanguageClient.Start(workspace, TestContext.Current.CancellationToken);
+
+        await server.Open("gauges.fth");
+
+        Assert.StartsWith("```forth\nC-FUNCTION GAUGE-READ ( n -- ) ( F: -- r )\n```\n", Hover(await server.Ask("textDocument/hover", "gauges.fth", 2, 12)));
+        Assert.Equal(0, await server.Exit());
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task NamesAndSourceTextGainNothing() {
+        var workspace = Suite.CreateWorkspace(nameof(NamesAndSourceTextGainNothing));
+
+        foreach (var (name, text) in Hazards) {
+            await Write(workspace, name, text);
+
+            var (status, _) = await Check(workspace, name);
+
+            Assert.InRange(status, 0, 1);
+            Assert.False(File.Exists(Path.Combine(workspace, Ran)), name);
+        }
+
+        Assert.Equal(0, (await Run(workspace, "does.fth")).Status);
+        Assert.True(File.Exists(Path.Combine(workspace, Ran)));
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task EffectsStayUndone() {
+        var workspace = Suite.CreateWorkspace(nameof(EffectsStayUndone));
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+
+        listener.Start();
+
+        await Write(workspace, "app/project.fth", """
+            DEPENDS greet ../repos/greet v1.0.0
+
+            """);
+        await Write(workspace, "app/main.fth", $$"""
+            ALSO PROJECT DEFINITIONS
+            : DEPENDS ( "name" "source" "version" -- )  S" ran.txt" W/O CREATE-FILE THROW CLOSE-FILE THROW ;
+            PREVIOUS DEFINITIONS
+            S" ran.txt" W/O CREATE-FILE THROW CLOSE-FILE THROW
+            S" echo ran > ran.txt" SYSTEM
+            ALSO NET
+            S" localhost" {{((IPEndPoint)listener.LocalEndpoint).Port}} OPEN-SOCKET CONSTANT CALLER
+            PREVIOUS
+            REQUIRE greet
+
+            """);
+
+        Assert.Equal(
+            (1, "main.fth:2:1: warning: DEPENDS replaces a built-in word. [redefined]\nmain.fth:9:1: error: REQUIRE: project.fth asks for greet v1.0.0 from ../repos/greet, but project.lock doesn't have it, so run ians-forth --get. [-38]\n"),
+            await Check(Path.Combine(workspace, "app"), "main.fth")
+        );
+        Assert.False(File.Exists(Path.Combine(workspace, "app", Ran)));
+        Assert.False(Directory.Exists(Path.Combine(workspace, "app/packages")));
+        Assert.False(listener.Pending());
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task IncludesStayInTheProject() {
+        var workspace = Suite.CreateWorkspace(nameof(IncludesStayInTheProject));
+
+        await Write(workspace, "app/project.fth", "");
+        await Write(workspace, "app/main.fth", """
+            INCLUDE ../shared/units.fth
+            INCLUDE helpers/inside.fth
+            KILOMETRES INSIDE + DROP
+
+            """);
+        await Write(workspace, "app/helpers/inside.fth", """
+            : INSIDE ( -- n )  1 ;
+
+            """);
+        await Write(workspace, "shared/units.fth", """
+            : KILOMETRES ( -- n )  1000 ;
+            NEVER-READ
+
+            """);
+
+        Assert.Equal(
+            (0, "main.fth:1:1: warning: INCLUDE: Not read, since ../shared/units.fth is outside the project's folder. [outside-folder]\nmain.fth:3:1: note: KILOMETRES: Unable to recognize word. [-13]\n"),
+            await Check(Path.Combine(workspace, "app"), "main.fth")
+        );
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task LinksOutOfTheProjectAreNotFollowed() {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Making a symbolic link needs more rights on Windows.");
+
+        var workspace = Suite.CreateWorkspace(nameof(LinksOutOfTheProjectAreNotFollowed));
+
+        await Write(workspace, "app/project.fth", "");
+        await Write(workspace, "app/main.fth", """
+            INCLUDE linked.fth
+            INCLUDE inside/units.fth
+
+            """);
+        await Write(workspace, "shared/units.fth", """
+            NEVER-READ
+
+            """);
+        File.CreateSymbolicLink(Path.Combine(workspace, "app/linked.fth"), "../shared/units.fth");
+        Directory.CreateSymbolicLink(Path.Combine(workspace, "app/inside"), "../shared");
+
+        Assert.Equal(
+            (0, "main.fth:1:1: warning: INCLUDE: Not read, since linked.fth is outside the project's folder. [outside-folder]\nmain.fth:2:1: warning: INCLUDE: Not read, since inside/units.fth is outside the project's folder. [outside-folder]\n"),
+            await Check(Path.Combine(workspace, "app"), "main.fth")
+        );
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task CyclesAndChainsOfIncludesEnd() {
+        var workspace = Suite.CreateWorkspace(nameof(CyclesAndChainsOfIncludesEnd));
+
+        await Write(workspace, "a.fth", """
+            INCLUDE b.fth
+            : ALPHA ( -- )  ;
+
+            """);
+        await Write(workspace, "b.fth", """
+            INCLUDE a.fth
+            : BETA ( -- )  ;
+
+            """);
+
+        for (var i = 0; i < 70; i++) {
+            await Write(workspace, $"chain{i}.fth", $"INCLUDE chain{i + 1}.fth\n");
+        }
+
+        Assert.Equal((0, ""), await Check(workspace, "a.fth"));
+        Assert.Equal((0, "chain64.fth:1:1: warning: INCLUDE: Not read, since files include each other more than 64 deep. [too-deep]\n"), await Check(workspace, "chain0.fth"));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task LongChecksStop() {
+        var workspace = Suite.CreateWorkspace(nameof(LongChecksStop));
+
+        await Write(workspace, "deep.fth", $": DEEP ( -- )  {string.Concat(Enumerable.Repeat("[: ", 100_000))}{string.Concat(Enumerable.Repeat(";] DROP ", 100_000))};\n");
+        await Write(workspace, "long.fth", string.Concat(Enumerable.Repeat("1 DROP\n", 600_000)));
+
+        Assert.Equal((0, "deep.fth:1:1: note: Not checked from here on, since checking the program took too long. [stopped]\n"), await Check(workspace, "deep.fth"));
+
+        var (status, errors) = await Check(workspace, "long.fth");
+
+        Assert.Equal(0, status);
+        Assert.Matches(@"^long\.fth:\d+:1: note: Not checked from here on, since checking the program took too long\. \[stopped\]\n$", errors);
+
+        await Write(workspace, "main.fth", "INCLUDE long.fth\n");
+
+        Assert.Matches(@"^main\.fth:1:1: note: Not checked from here on, since checking the program took too long\. \[stopped\]\nlong\.fth:\d+:1: note: Not checked from here on, since checking the program took too long\. \[stopped\]\n$", (await Check(workspace, "main.fth")).Errors);
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task MetaprogrammingIsLeftUnknown() {
+        var workspace = Suite.CreateWorkspace(nameof(MetaprogrammingIsLeftUnknown));
+
+        await Write(workspace, "sizes.fth", """
+            : SIZE ( -- n )  10 ;
+            SIZE 2 * CONSTANT DOUBLED
+            3 4 + CONSTANT SEVEN
+            S" : MADE ( -- n )  5 ;" EVALUATE
+            MADE DROP
+            BEGIN-STRUCTURE POINT  FIELD: P.X  FIELD: P.Y  END-STRUCTURE
+            POINT CONSTANT POINT-SIZE
+            BEGIN-STRUCTURE ROW  SIZE +FIELD R.DATA  END-STRUCTURE
+            ROW CONSTANT ROW-SIZE
+
+            """);
+
+        Assert.Equal((0, "sizes.fth:5:1: note: MADE: Unable to recognize word. [-13]\n"), await Check(workspace, "sizes.fth"));
+
+        await using var server = await LanguageClient.Start(workspace, TestContext.Current.CancellationToken);
+
+        await server.Open("sizes.fth");
+
+        Assert.StartsWith("```forth\n7 CONSTANT SEVEN\n```\n", Hover(await server.Ask("textDocument/hover", "sizes.fth", 2, 19)));
+        Assert.StartsWith("```forth\nCONSTANT DOUBLED\n```\n\nIts value isn't known without running the program.\n", Hover(await server.Ask("textDocument/hover", "sizes.fth", 1, 20)));
+        Assert.StartsWith("```forth\n2 CONSTANT POINT-SIZE\n```\n", Hover(await server.Ask("textDocument/hover", "sizes.fth", 6, 16)));
+        Assert.StartsWith("```forth\nCONSTANT ROW-SIZE\n```\n\nIts value isn't known without running the program.\n", Hover(await server.Ask("textDocument/hover", "sizes.fth", 8, 14)));
+        Assert.Equal(0, await server.Exit());
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task TheServerNeverRunsTheProgram() {
+        var workspace = Suite.CreateWorkspace(nameof(TheServerNeverRunsTheProgram));
+
+        await using var server = await LanguageClient.Start(workspace, TestContext.Current.CancellationToken);
+
+        foreach (var (name, text) in Hazards) {
+            await Write(workspace, name, text);
+            await server.Open(name, text);
+            await server.Change(name, text + "\n");
+
+            var lines = text.Split('\n');
+            var last = lines.Length - 1;
+
+            await server.Ask("textDocument/hover", name, last, 0);
+            await server.Ask("textDocument/completion", name, last, lines[last].Length);
+            await server.Ask("textDocument/definition", name, last, 0);
+            await server.Ask("textDocument/references", name, last, 0, new JsonObject { ["context"] = new JsonObject { ["includeDeclaration"] = true } });
+            await server.Ask("textDocument/documentSymbol", name);
+            await server.Ask("textDocument/semanticTokens/full", name);
+        }
+
+        await Write(workspace, "unopened.fth", Hazards[2].Text);
+        await server.Ask("textDocument/hover", "unopened.fth", 3, 0);
+
+        Assert.False(File.Exists(Path.Combine(workspace, Ran)));
+        Assert.Equal(0, await server.Exit());
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task ChangesAndCancelsStopTheServerChecking() {
+        var workspace = Suite.CreateWorkspace(nameof(ChangesAndCancelsStopTheServerChecking));
+        var cancellation = TestContext.Current.CancellationToken;
+        var huge = string.Concat(Enumerable.Repeat(": STEP ( -- )  1 DROP ;\n", 300_000));
+
+        await Write(workspace, "huge.fth", huge);
+
+        await using var server = await LanguageClient.Start(workspace, cancellation);
+
+        await server.Notify("textDocument/didOpen", new JsonObject {
+            ["textDocument"] = new JsonObject { ["uri"] = server.Uri("half.fth"), ["languageId"] = "forth", ["version"] = 1, ["text"] = huge },
+        });
+        await server.Notify("textDocument/didChange", new JsonObject {
+            ["textDocument"] = new JsonObject { ["uri"] = server.Uri("half.fth"), ["version"] = 2 },
+            ["contentChanges"] = new JsonArray(new JsonObject { ["text"] = ": HALF ( n -- n )  2 / 1 ;\n" }),
+        });
+
+        var diagnostics = await server.Diagnostics("half.fth");
+
+        Assert.Equal("HALF says ( n -- n ) but leaves 2 items.", (string)Assert.Single(diagnostics)!["message"]!);
+
+        var asked = await server.Begin("textDocument/hover", new JsonObject {
+            ["textDocument"] = new JsonObject { ["uri"] = server.Uri("huge.fth") },
+            ["position"] = new JsonObject { ["line"] = 0, ["character"] = 2 },
+        });
+
+        await server.Notify("$/cancelRequest", new JsonObject { ["id"] = asked });
+
+        Assert.Equal(-32800, (int)(await server.Answer(asked))["error"]!["code"]!);
+        Assert.Equal(0, await server.Exit());
+    }
+
+    private static string Hover(JsonNode? hover) =>
+        (string)hover!["contents"]!["value"]!;
+
+    private static async Task Write(string folder, string file, string text) {
+        var path = Path.Combine(folder, file);
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, text, TestContext.Current.CancellationToken);
+    }
+
+    private static Task<(int Status, string Errors)> Check(string folder, string file) =>
+        Run(folder, "--check", file);
+
+    private static async Task<(int Status, string Errors)> Run(string folder, params string[] arguments) {
+        var cancellation = TestContext.Current.CancellationToken;
+        using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), arguments) {
+            WorkingDirectory = folder,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        })!;
+        var output = forth.StandardOutput.ReadToEndAsync(cancellation);
+        var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+        forth.StandardInput.Close();
+        await forth.WaitForExitAsync(cancellation);
+        await output;
+
+        return (forth.ExitCode, await errors);
+    }
+}

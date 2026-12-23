@@ -268,6 +268,9 @@ internal static class Errors {
     public static Error OutOfMemory() =>
         new(AllocateFailed, "Out of memory.");
 
+    public static Error Inspecting() =>
+        new(Unsupported, "Not done while inspecting a program, since inspecting never runs it.");
+
     private static string Requires(int count, string where) =>
         count == 1 ? $"Requires 1 value on {where}." : $"Requires {count} values on {where}.";
 }

@@ -75,18 +75,29 @@ public class LanguageClient : IAsyncDisposable {
         Request(method, new JsonObject { ["textDocument"] = new JsonObject { ["uri"] = Uri(file) } });
 
     public async Task<JsonNode?> Request(string method, JsonNode? parameters) {
+        var answer = await Answer(await Begin(method, parameters));
+
+        return answer["error"] is { } error ? throw new InvalidOperationException(error.ToJsonString()) : answer["result"];
+    }
+
+    public async Task<int> Begin(string method, JsonNode? parameters) {
         var id = ++next;
 
         await Send(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters });
 
-        while (true) {
-            var message = await Receive();
+        return id;
+    }
 
-            if (message["id"] is { } answered && answered.GetValue<int>() == id) {
-                return message["error"] is { } error ? throw new InvalidOperationException(error.ToJsonString()) : message["result"];
+    public async Task<JsonNode> Answer(int id) {
+        while (true) {
+            var message = notifications.FirstOrDefault(found => found["method"] is null && found["id"] is { } answered && answered.GetValue<int>() == id);
+
+            if (message is not null) {
+                notifications.Remove(message);
+                return message;
             }
 
-            notifications.Add(message);
+            notifications.Add(await Receive());
         }
     }
 
@@ -101,7 +112,7 @@ public class LanguageClient : IAsyncDisposable {
         return process.ExitCode;
     }
 
-    private async Task<JsonArray> Diagnostics(string file) {
+    public async Task<JsonArray> Diagnostics(string file) {
         var uri = Uri(file);
 
         while (true) {

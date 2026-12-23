@@ -20,6 +20,8 @@ internal class Pass {
         "CELL", "CELLS", "CELL+", "CHARS", "CHAR+", "FLOATS", "FLOAT+", "ALIGNED", "TRUE", "FALSE", "BL", "WARNINGS", "BASE", "!",
     ];
 
+    private static readonly Dictionary<Word, string> Trusted = Trust();
+
     private static readonly HashSet<string> Referrers = [
         with(StringComparer.OrdinalIgnoreCase),
         "'", "[']", "POSTPONE", "[COMPILE]", "TO", "IS", "ACTION-OF", "DBG", "HELP", "SEE", "LOCATE", "EDIT", "WHERE", "[DEFINED]", "[UNDEFINED]",
@@ -50,9 +52,10 @@ internal class Pass {
     private int line;
     private Word? parser;
     private int parsed;
-    private bool ran;
+    private string? ran;
     private bool failed;
     private Word? made;
+    private Meaning? described;
     private Draft? draft;
     private (int Line, int Start, int End)? trial;
     private string? text;
@@ -70,6 +73,22 @@ internal class Pass {
         floor = state.Stack.Count;
     }
 
+    private static Dictionary<Word, string> Trust() {
+        var trusted = new Dictionary<Word, string>(ReferenceEqualityComparer.Instance);
+
+        foreach (var name in Declaratives.Concat(Steady).Concat(Words.Lists.Keys)) {
+            if (Words.Dictionary.TryGetValue(name, out var word)) {
+                trusted[word] = name.ToUpperInvariant();
+            }
+        }
+
+        foreach (var word in Interface.BuiltIns) {
+            trusted[word] = word.Name.ToUpperInvariant();
+        }
+
+        return trusted;
+    }
+
     public void Run() {
         if (!reader.Enter(path)) {
             return;
@@ -80,6 +99,8 @@ internal class Pass {
         try {
             for (line = 0; line < lines.Length; line++) {
                 var current = lines[line];
+
+                analysis.Spend(1);
 
                 document.Orders[line] = [.. state.Order];
                 document.Ticks[line] = analysis.Tick;
@@ -96,6 +117,10 @@ internal class Pass {
             line = Math.Max(0, lines.Length - 1);
             Finish();
         }
+        catch (OperationCanceledException) when (!analysis.Cancellation.IsCancellationRequested) {
+            Report(Math.Min(line, Math.Max(0, lines.Length - 1)), 0, 0, "Not checked from here on, since checking the program took too long.", Severity.Information, "stopped");
+            throw;
+        }
         finally {
             reader.Leave(path);
         }
@@ -111,6 +136,8 @@ internal class Pass {
     }
 
     private void Marked(Mark mark) {
+        analysis.Spend(1);
+
         var token = lines[line][mark.Start..mark.End];
         var expects = draft is { Expects: true };
 
@@ -127,7 +154,7 @@ internal class Pass {
                 break;
 
             case Role.Number when mark.Item is null && !reading.Compiling:
-                Push(token);
+                Literal(token);
                 break;
 
             case Role.Comment when expects && token.StartsWith('('):
@@ -153,8 +180,10 @@ internal class Pass {
 
         parser = word;
         parsed = mark.Start;
-        ran = failed = false;
+        ran = null;
+        failed = false;
         made = null;
+        described = null;
         text = null;
 
         if (reading.Compiling) {
@@ -204,8 +233,16 @@ internal class Pass {
                 return;
         }
 
-        if (Runs(word, name, builtIn) && Ready(word, name, builtIn)) {
-            Execute(mark, word, name);
+        var target = Resolve(word);
+
+        if (Trusted.TryGetValue(target, out var trusted)) {
+            if (Ready(target, trusted)) {
+                Execute(mark, target, trusted);
+                return;
+            }
+        }
+        else if (analysis.Defined.TryGetValue(target, out var meant) && meant.Meaning is { } meaning) {
+            Apply(meaning);
             return;
         }
 
@@ -288,9 +325,9 @@ internal class Pass {
             return;
         }
 
-        if (ran) {
+        if (ran is not null) {
             if (made is { } defined && token.Equals(defined.Name, StringComparison.OrdinalIgnoreCase)) {
-                Declare(defined, word.Name, mark);
+                Declare(defined, word.Name, mark, described);
                 made = null;
             }
             else if (failed) {
@@ -303,7 +340,7 @@ internal class Pass {
                 Declare(placeholder, word.Name, mark);
                 failed = false;
             }
-            else if (name == "SYNONYM") {
+            else if (ran == "SYNONYM") {
                 Reference(mark, token, report: true);
             }
 
@@ -332,8 +369,8 @@ internal class Pass {
         Report(line, mark.Start, mark.End, $"{token}: Unable to recognize word.", Errors.Undefined);
     }
 
-    private void Declare(Word word, string definer, Mark mark) {
-        var symbol = new Symbol(word.Name, definer, path, line, mark.Start, mark.End, parsed) { Word = word, Tick = ++analysis.Tick };
+    private void Declare(Word word, string definer, Mark mark, Meaning? meaning = null) {
+        var symbol = new Symbol(word.Name, definer, path, line, mark.Start, mark.End, parsed) { Word = word, Tick = ++analysis.Tick, Meaning = meaning };
 
         analysis.Symbols.Add(symbol);
         analysis.Defined[word] = symbol;
@@ -383,6 +420,8 @@ internal class Pass {
 
                     continue;
                 }
+
+                analysis.Spend(1 + state.Compiler.Control.Count);
 
                 var at = source.Line - 1;
 
@@ -441,39 +480,72 @@ internal class Pass {
             "END-STRUCTURE" => 2,
             _ => 0,
         };
-        var pending = new List<long>();
+        var doubts = analysis.Doubts;
+        var pending = new List<(long Value, bool Doubt)>();
+
+        Sync();
 
         while (state.Stack.Count > floor) {
-            pending.Add(state.Stack.Pop());
+            pending.Add((state.Stack.Pop(), doubts[^1]));
+            doubts.RemoveAt(doubts.Count - 1);
         }
 
         pending.Reverse();
 
         for (var i = state.Stack.Count; i < system; i++) {
-            state.Stack.Push(0);
+            Push(0, true);
         }
 
         for (var i = pending.Count; i < effect.Takes - system; i++) {
-            state.Stack.Push(0);
+            Push(0, true);
         }
 
-        foreach (var value in pending) {
-            state.Stack.Push(value);
+        foreach (var (value, doubt) in pending) {
+            Push(value, doubt);
         }
+
+        var floats = state.Floats.Count >= effect.FloatsTaken;
 
         while (state.Floats.Count < effect.FloatsTaken) {
             state.Floats.Push(0);
         }
 
+        var count = state.Stack.Count;
+        var takes = effect.Known ? Math.Min(effect.Takes, count) : count;
+        var doubtful = doubts.Skip(count - takes).Any(doubt => doubt);
+        var top = count > 0 ? state.Stack.PeekAt(0) : 0;
+        var second = count > 1 ? state.Stack.PeekAt(1) : 0;
+        var known = count > 0 && !doubts[^1];
+        var secondKnown = count > 1 && !doubts[^2];
+        var real = state.Floats.Count > 0 ? state.Floats.Peek() : 0;
+        var lists = state.WordLists.Count;
+        var snapshot = name == "MARKER" ? state.Snapshot() : null;
+        var target = name == "SYNONYM" ? Original(mark) : null;
+
+        if (name == "BUFFER:" && count > 0) {
+            state.Stack.Pop();
+            state.Stack.Push(0);
+        }
+
         var before = state.Compiler.Latest;
         var result = At(line, mark.Start, () => {
-            var token = state.Tokens.Next();
+            state.Tokens.Next();
             state.TokenStart = state.Tokens.Start;
-            return Interpreter.Execute(state, token);
+
+            var result = word.Action(state);
+            return result is Error error ? error.In(word) : result;
         });
 
-        ran = true;
+        ran = name;
         failed = result is not Ok;
+
+        var kept = Math.Min(count - takes, state.Stack.Count);
+
+        doubts.RemoveRange(kept, doubts.Count - kept);
+
+        while (doubts.Count < state.Stack.Count) {
+            doubts.Add(doubtful);
+        }
 
         if (!failed && name is "WARNINGS" or "BASE") {
             settings.Add(state.Stack.Peek());
@@ -487,18 +559,106 @@ internal class Pass {
         if (failed && state.Compiler.Definition is not null) {
             state.Reset(keepStacks: true);
         }
+
+        if (failed) {
+            return;
+        }
+
+        described = name switch {
+            "CONSTANT" => new(name) { Cells = [top], Known = known },
+            "2CONSTANT" => new(name) { Cells = [second, top], Known = known && secondKnown },
+            "FCONSTANT" => new(name) { Floats = [real], Known = floats },
+            "VALUE" or "2VALUE" or "FVALUE" or "SWITCH" or "NUMBER-OPTION" or "DURATION-OPTION" or "TEXT-OPTION" or "+USER" => new(name),
+            "VARIABLE" or "2VARIABLE" or "FVARIABLE" or "CREATE" or "BUFFER:" or "TASK" when made is Data data => new(name) { Cells = [data.Address], Known = true },
+            "END-INTERFACE" when made is Interface declared => new(name) { Cells = [declared.Address], Known = true },
+            "BEGIN-STRUCTURE" when state.Stack.Count > 1 => new(name) { Cell = state.Stack.PeekAt(1) },
+            "+FIELD" => new(name) { Offset = second, Known = secondKnown },
+            "FIELD:" or "CFIELD:" or "FFIELD:" or "SFFIELD:" or "DFFIELD:" => new(name) { Offset = top, Known = known },
+            "VOCABULARY" when state.WordLists.Count > lists => new(name) { List = state.WordLists[^1] },
+            "PACKAGE" when made is PackageWord package => new(name) { List = package.List },
+            "MARKER" => new(name) { Marker = snapshot },
+            "SYNONYM" when target is not null => new(name) { Target = target },
+            _ => null,
+        };
+
+        if (name == "END-STRUCTURE" && analysis.Symbols.FindLast(symbol => symbol.Meaning is { Maker: "BEGIN-STRUCTURE" } begun && begun.Cell == second) is { Meaning: { } structure }) {
+            structure.Cells = [top];
+            structure.Known = known;
+        }
     }
 
-    private bool Ready(Word word, string name, bool builtIn) {
-        if (!builtIn || !Steady.Contains(name) && !Words.Lists.ContainsKey(name)) {
+    private Word? Original(Mark mark) {
+        var index = mark.End;
+        var current = lines[line];
+
+        return Highlighter.Next(current, ref index) is not null && Highlighter.Next(current, ref index) is var (start, end) && state.TryFind(current.AsSpan(start, end - start), out var found) ? found : null;
+    }
+
+    private Word Resolve(Word word) {
+        for (var i = 0; i < 64 && analysis.Defined.TryGetValue(word, out var symbol) && symbol.Meaning?.Target is { } target; i++) {
+            word = target;
+        }
+
+        return word;
+    }
+
+    private void Apply(Meaning meaning) {
+        if (meaning.List is { } list) {
+            if (state.WordLists.Contains(list) && state.Order.Count > 0) {
+                state.SetOrder([list, .. state.Order.Skip(1)]);
+            }
+
+            return;
+        }
+
+        if (meaning.Marker is { } snapshot) {
+            state.Restore(snapshot);
+            Clear();
+            return;
+        }
+
+        if (!meaning.Known) {
+            Clear();
+            return;
+        }
+
+        if (meaning.Offset is { } offset) {
+            Sync();
+
+            if (state.Stack.Count <= floor) {
+                Clear();
+                return;
+            }
+
+            var doubt = analysis.Doubts[^1];
+
+            analysis.Doubts.RemoveAt(analysis.Doubts.Count - 1);
+            Push(state.Stack.Pop() + offset, doubt);
+            return;
+        }
+
+        foreach (var cell in meaning.Cells) {
+            Push(cell, false);
+        }
+
+        foreach (var value in meaning.Floats) {
+            state.Floats.Push(value);
+        }
+    }
+
+    private bool Ready(Word word, string name) {
+        if (!Steady.Contains(name) && !Words.Lists.ContainsKey(name)) {
             return true;
         }
 
+        Sync();
+
         var pending = state.Stack.Count - floor;
         var ready = name switch {
-            "SET-ORDER" => pending > 0 && state.Stack.Peek() is var count && count >= -1 && count < pending,
+            "SET-ORDER" => pending > 0 && !Doubted(1) && state.Stack.Peek() is var count && count >= -1 && count < pending && !Doubted((int)count + 1),
+            "SET-CURRENT" => pending > 0 && !Doubted(1),
             "PREVIOUS" => state.Order.Count > 1,
-            "!" => pending >= 2 && settings.Contains(state.Stack.Peek()),
+            "!" => pending >= 2 && !Doubted(2) && settings.Contains(state.Stack.Peek()),
             _ => pending >= Checker.EffectOf(word).Takes,
         };
 
@@ -507,15 +667,8 @@ internal class Pass {
         return ready;
     }
 
-    private static bool Runs(Word word, string name, bool builtIn) =>
-        word is Interface || (
-            builtIn
-            ? Declaratives.Contains(name) || Steady.Contains(name) || Words.Lists.ContainsKey(name)
-            : word is Created or Value or FloatValue or DoubleValue or PackageWord
-                || word.Source is { } source && (source.StartsWith("VOCABULARY ", StringComparison.Ordinal) || source.StartsWith("MARKER ", StringComparison.Ordinal)
-                    || !source.StartsWith(':') && (source.Contains(" CONSTANT ", StringComparison.Ordinal) || source.Contains(" 2CONSTANT ", StringComparison.Ordinal) || source.Contains(" FCONSTANT ", StringComparison.Ordinal))
-                )
-        );
+    private bool Doubted(int depth) =>
+        analysis.Doubts.Skip(analysis.Doubts.Count - depth).Any(doubt => doubt);
 
     private void Follow(string name, bool require, string word, int start, int end) {
         Location? found = null;
@@ -538,6 +691,18 @@ internal class Pass {
             return;
         }
 
+        if (!analysis.Reads(location.Path)) {
+            Report(line, start, end, $"{word}: Not read, since {name} is outside {analysis.Area}.", Severity.Warning, "outside-folder");
+            analysis.Guessing = true;
+            return;
+        }
+
+        if (analysis.Depth >= Analysis.Deepest) {
+            Report(line, start, end, $"{word}: Not read, since files include each other more than {Analysis.Deepest} deep.", Severity.Warning, "too-deep");
+            analysis.Guessing = true;
+            return;
+        }
+
         var key = Interpreter.Key(location.Path, false);
 
         if (require && state.Included.Contains(key)) {
@@ -555,19 +720,31 @@ internal class Pass {
 
         var saved = floor;
         var package = document.Package || location.Package is not null;
+        var doubts = analysis.Doubts.ToArray();
 
-        if (location.Package is null) {
-            new Pass(reader, analysis, key, text, package).Run();
-        }
-        else {
-            At(line, start, () => Packages.Load(state, location, () => {
+        analysis.Depth++;
+
+        try {
+            if (location.Package is null) {
                 new Pass(reader, analysis, key, text, package).Run();
-                state.Stack.Clear();
-                return Result.Ok;
-            }));
+            }
+            else {
+                At(line, start, () => Packages.Load(state, location, () => {
+                    new Pass(reader, analysis, key, text, package).Run();
+                    state.Stack.Clear();
+                    return Result.Ok;
+                }));
+
+                analysis.Doubts.Clear();
+                analysis.Doubts.AddRange(doubts);
+            }
+        }
+        finally {
+            analysis.Depth--;
         }
 
         floor = Math.Min(saved, state.Stack.Count);
+        Sync();
     }
 
     private void Finish() {
@@ -606,22 +783,44 @@ internal class Pass {
     }
 
     private void Report(int row, int start, int end, string message, long code) =>
-        analysis.Diagnostics.Add(new(path, row, start, Math.Max(start, end), Severity.Error, message, code.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        Report(row, start, end, message, Severity.Error, code.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-    private void Push(string token) {
+    private void Report(int row, int start, int end, string message, Severity severity, string code) =>
+        analysis.Diagnostics.Add(new(path, row, start, Math.Max(start, end), severity, message, code));
+
+    private void Literal(string token) {
         switch (Number.TryParse(token, state.Radix, out var integer, out var real)) {
             case NumberKind.Cell:
-                state.Stack.Push((long)integer);
+                Push((long)integer, false);
                 break;
 
             case NumberKind.DoubleCell:
-                state.Stack.Push((long)integer);
-                state.Stack.Push((long)(integer >> 64));
+                Push((long)integer, false);
+                Push((long)(integer >> 64), false);
                 break;
 
             case NumberKind.Float:
                 state.Floats.Push(real);
                 break;
+        }
+    }
+
+    private void Push(long value, bool doubt) {
+        Sync();
+        state.Stack.Push(value);
+        analysis.Doubts.Add(doubt);
+    }
+
+    private void Sync() {
+        var doubts = analysis.Doubts;
+        var count = state.Stack.Count;
+
+        if (doubts.Count > count) {
+            doubts.RemoveRange(count, doubts.Count - count);
+        }
+
+        while (doubts.Count < count) {
+            doubts.Add(true);
         }
     }
 
@@ -631,6 +830,7 @@ internal class Pass {
         }
 
         state.Floats.Clear();
+        Sync();
     }
 
     private Result At(int row, int start, Func<Result> action) {
@@ -656,7 +856,7 @@ internal class Pass {
         catch (Interruption interruption) {
             return interruption.Error;
         }
-        catch (Exception exception) when (exception is not OutOfMemoryException) {
+        catch (Exception exception) when (exception is not (OutOfMemoryException or OperationCanceledException)) {
             return new Error(Errors.Unsupported, $"Internal error: {exception.Message}");
         }
         finally {

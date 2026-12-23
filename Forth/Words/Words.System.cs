@@ -159,6 +159,10 @@ internal static partial class Words {
                     return Errors.Argument($"Requires the name of an environment variable, without = in it, not {(name.Length == 0 ? "an empty string" : name)}.");
                 }
 
+                if (state.Inspecting) {
+                    return Errors.Inspecting();
+                }
+
                 var text = ReadText(state, value, valueLength);
 
                 Environment.SetEnvironmentVariable(name, text.IsEmpty ? null : text.ToString());
@@ -987,6 +991,11 @@ internal static partial class Words {
             : new ProcessStartInfo("/bin/sh") { ArgumentList = { "-c", command } };
 
     private static Result Launch(State state, ProcessStartInfo start, string name, out Process process) {
+        if (state.Inspecting) {
+            process = null!;
+            return Errors.Inspecting();
+        }
+
         if (start.RedirectStandardInput) {
             start.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
         }

@@ -3,10 +3,10 @@ namespace Forth;
 internal class Project(string folder) {
     public const string FileName = "project.fth";
 
-    private static readonly WordList Comments = new(0, "COMMENTS", new(StringComparer.OrdinalIgnoreCase) {
+    private static readonly Dictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> Readable = new Dictionary<string, Word>(Words.Lists["PROJECT"], StringComparer.OrdinalIgnoreCase) {
         ["\\"] = Words.Dictionary["\\"],
         ["("] = Words.Dictionary["("],
-    });
+    }.GetAlternateLookup<ReadOnlySpan<char>>();
 
     public string Folder => folder;
     public string? Main { get; set; }
@@ -30,19 +30,13 @@ internal class Project(string folder) {
     }
 
     public static (Project Project, Result Result) Read(State state, Stream stream, string path, string folder, bool bundled = false) {
-        var order = state.Order.ToArray();
-        var current = state.Compiler.Current;
         var previous = state.Project;
         var project = state.Project = new Project(folder);
-
-        state.SetOrder([state.WordLists.First(list => list.Name == "PROJECT"), Comments]);
 
         try {
             return (project, Interpreter.RunFile(state, state.OpenFile(new StreamFid(stream, binary: false, path)), path, bundled, Interpret));
         }
         finally {
-            state.SetOrder(order);
-            state.Compiler.Current = current;
             state.Project = previous;
         }
 
@@ -52,7 +46,7 @@ internal class Project(string folder) {
             for (var token = tokens.Next(); !token.IsEmpty; token = tokens.Next()) {
                 state.TokenStart = tokens.Start;
 
-                var result = state.TryFind(token, out var word) ? word.Action(state) : new Error(Errors.Undefined, "Only project words can be used here.");
+                var result = Readable.TryGetValue(token, out var word) ? word.Action(state) : new Error(Errors.Undefined, "Only project words can be used here.");
 
                 if (result is not Ok) {
                     return result is Error error ? error.Within(token) : result;

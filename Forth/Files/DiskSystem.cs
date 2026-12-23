@@ -42,12 +42,17 @@ internal class DiskSystem(State state) : FileSystem {
     public override SortedSet<string> Glob(string pattern, Func<bool> stop) =>
         Bundle?.Glob(pattern) ?? Forth.Glob.Find(pattern, ".", stop);
 
-    public override Stream Create(string path, FileMode mode, FileAccess access) =>
-        Bundle?.EmbeddedFile(path) is not null
+    public override Stream Create(string path, FileMode mode, FileAccess access) {
+        Refuse();
+
+        return Bundle?.EmbeddedFile(path) is not null
             ? throw new UnauthorizedAccessException($"Requires a file outside the program, since files inside it can't be changed, not {path}.")
             : new FileStream(path, mode, access, FileShare.ReadWrite | FileShare.Delete);
+    }
 
     public override void Delete(string path) {
+        Refuse();
+
         if (!File.Exists(path)) {
             throw new FileNotFoundException();
         }
@@ -55,13 +60,19 @@ internal class DiskSystem(State state) : FileSystem {
         File.Delete(path);
     }
 
-    public override void Rename(string from, string to) =>
+    public override void Rename(string from, string to) {
+        Refuse();
         File.Move(from, to);
+    }
 
-    public override void MakeFolder(string path) =>
+    public override void MakeFolder(string path) {
+        Refuse();
         Directory.CreateDirectory(path);
+    }
 
     public override void DeleteFolder(string path, bool recursive) {
+        Refuse();
+
         if (!Directory.Exists(path)) {
             throw new DirectoryNotFoundException();
         }
@@ -70,6 +81,8 @@ internal class DiskSystem(State state) : FileSystem {
     }
 
     public override void Copy(string from, string to) {
+        Refuse();
+
         if (Bundle?.EmbeddedFile(from) is string embedded) {
             using var input = Bundle.Open(embedded);
             using var output = new FileStream(to, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
@@ -94,6 +107,8 @@ internal class DiskSystem(State state) : FileSystem {
             : (long)File.GetUnixFileMode(path);
 
     public override void SetMode(string path, long mode) {
+        Refuse();
+
         if (mode is < 0 or > 0xFFF || !Path.Exists(path)) {
             throw new IOException();
         }
@@ -104,6 +119,12 @@ internal class DiskSystem(State state) : FileSystem {
         }
         else {
             File.SetUnixFileMode(path, (UnixFileMode)mode);
+        }
+    }
+
+    private void Refuse() {
+        if (state.Inspecting) {
+            throw new Refusal(Errors.Inspecting());
         }
     }
 }

@@ -1,6 +1,6 @@
 Ian's Forth has a language server built in, so an editor can give you what the prompt does: colors, the help for the word under the cursor, completion, and warnings as you type. `ians-forth --lsp` runs it, and any editor that speaks the Language Server Protocol can use it. This guide sets it up in VS Code, Neovim and Helix, and then checks programs in CI with `ians-forth --check`, which reports the same problems without an editor.
 
-The language server needs Ian's Forth 0.12.0 or later. It reads your files without running any of them, following `INCLUDE`, `REQUIRE` and the project's packages, so opening a folder never runs its code, and running a program is always something you ask for.
+The language server needs Ian's Forth 0.12.0 or later. It reads your files without running any of them, following `INCLUDE`, `REQUIRE` and the project's packages within the project's folder, so opening a folder never runs its code, and running a program is always something you ask for.
 
 ## What the server does
 
@@ -9,6 +9,10 @@ As you type, it marks words it doesn't know, control structures such as `IF` wit
 It colors words as the prompt does: immediate words such as `IF` and `;`, words that read the name after them such as `:` and `VARIABLE`, the names they read, and numbers, strings and comments, each in a color of their own.
 
 The server finds definitions by reading for the defining words it knows, such as `:`, `CREATE`, `VARIABLE` and `VALUE`. A word made by a defining word of your program's own, or by `EVALUATE`, is unknown to it, since finding it would mean running the program, so in a program that has such words, an unknown word is a hint rather than an error.
+
+To learn what your files declare, the server runs Ian's Forth's own declaring words, such as `CONSTANT`, `VARIABLE`, `CREATE`, `BEGIN-STRUCTURE`, `VOCABULARY` and `C-FUNCTION`, and the stack and arithmetic words that work out what they're given, as in `60 60 * CONSTANT HOUR`. It never runs your own words, your immediate words, `DOES>` actions, the words that deferred words stand for, or C functions, and `C-FUNCTION` records a function's types without looking for it in the library. It goes by which word it is rather than by its name, so a word of your own named `CONSTANT` runs nothing either. Hovering over a constant shows its value when the server could work it out, and says the value isn't known when it comes from one of your words, since only running the program would tell.
+
+The server reads only the files in the project's folder, which holds its `packages` folder, or for a file that isn't in a project, the files in that file's folder and your own packages folder. An `INCLUDE` of a file anywhere else, such as `INCLUDE ../shared/units.fth`, is a warning that says the file wasn't read, and the words it would define are hints rather than errors. A file that would take too long to check, such as a generated one with millions of words, is checked as far as the server got, with a note where it stopped, and the server stops checking a file as soon as you change it again.
 
 ## VS Code
 

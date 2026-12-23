@@ -959,6 +959,10 @@ internal partial class Interpreter : IDebugger {
 
         if (state.TryFind(token, out var word)) {
             if (word.Immediate || !state.IsCompiling) {
+                if (state.Inspecting) {
+                    Inspect(word);
+                }
+
                 var result = word.Action(state);
                 return result is Error error ? error.In(word) : result;
             }
@@ -973,6 +977,13 @@ internal partial class Interpreter : IDebugger {
             NumberKind.Float => Literal(state, Words.FloatLiteral(real), Effect.PushFloat),
             _ => new Error(Errors.Undefined, "Unable to recognize word.") { Unknown = token.ToString() },
         };
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Inspect(Word word) {
+        if (!Highlighter.IsBuiltIn(word) || !word.Immediate && word.Name is not (":" or ":NONAME")) {
+            throw new Refusal(Errors.Inspecting());
+        }
     }
 
     private static Result Literal(State state, long value) {

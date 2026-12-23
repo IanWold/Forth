@@ -166,6 +166,14 @@ internal class State {
     public Profile? Profile { get; set; }
     public Word[]?[] LibraryTargets { get; set; } = [];
 
+    public bool Inspecting {
+        get;
+        init {
+            field = value;
+            Blocks.ReadOnly = value;
+        }
+    }
+
     public Source Source => text.Source;
 
     public long Pad => Job.Pad ??= Buffer();

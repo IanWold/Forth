@@ -49,6 +49,10 @@ internal static partial class Words {
                     return Errors.Argument($"Requires a speed of at least 1 baud, not {baud}.");
                 }
 
+                if (state.Inspecting) {
+                    return Errors.Inspecting();
+                }
+
                 var name = ReadText(state, address, length).ToString();
 
                 try {

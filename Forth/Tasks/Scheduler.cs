@@ -120,6 +120,10 @@ internal class Scheduler(State state) {
     }
 
     public Result Start(long address, Word word, long[]? values = null) {
+        if (state.Inspecting) {
+            return Errors.Inspecting();
+        }
+
         if (!TryGet(address, out var job)) {
             return Errors.Argument("Requires a task made by CONSTRUCT.");
         }
