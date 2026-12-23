@@ -537,7 +537,7 @@ public static partial class Words {
 
                 foreach (var job in jobs) {
                     var now = scheduler.StateOf(job);
-                    var waits = now == TaskState.Waiting ? job.Waits ?? (job.Wait == Wait.Sleep ? $"waits in MS, {Left(job.Until)} left" : "") : "";
+                    var waits = now == TaskState.Waiting ? job.Waits ?? (job.Wait == Wait.Sleep ? $"waits in MS, {Left(job)} left" : "") : "";
                     var named = now switch {
                         TaskState.Made => "made",
                         TaskState.Running => "running",
@@ -552,8 +552,8 @@ public static partial class Words {
 
                 return Result.Ok;
 
-                static string Left(long until) {
-                    var left = Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), until).TotalMilliseconds;
+                static string Left(Job job) {
+                    var left = Stopwatch.GetElapsedTime(Clock.Now(job.Outside ? null : job.Clock), job.Until).TotalMilliseconds;
 
                     return left < 1000 ? $"{Math.Max(0, Math.Ceiling(left))} ms" : $"{Math.Ceiling(left / 1000)} s";
                 }
@@ -564,9 +564,9 @@ public static partial class Words {
 
             Gives the other tasks a turn, then carries on.
 
-                TASK TICKER  TICKER CONSTRUCT
+                TASK CLOCK  CLOCK CONSTRUCT
                 : TICKS ( -- )  3 0 DO ." tick " PAUSE LOOP ;
-                ' TICKS TICKER START-TASK
+                ' TICKS CLOCK START-TASK
                 : TOCKS ( -- )  3 0 DO PAUSE ." tock " LOOP ;
                 TOCKS PAUSE  \ tick tock tick tock tick tock
 
@@ -1075,7 +1075,7 @@ public static partial class Words {
         ] =
             Channeled(1, (_, channel) => {
                 if (channel.Closed) {
-                    return new Error(Errors.ChannelClosed, "The channel is already closed.");
+                    return channel.Timed ? Result.Ok : new Error(Errors.ChannelClosed, "The channel is already closed.");
                 }
 
                 channel.Close();
@@ -1112,7 +1112,7 @@ public static partial class Words {
 
             WAIT-CHANNELS isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: RECEIVE, RECEIVE$, CHANNEL, TIMEOUT-EXECUTE
+            See also: RECEIVE, RECEIVE$, CHANNEL, TICKER, ALARM, TIMEOUT-EXECUTE
             """,
             Waiting.Always
         ] =
@@ -1144,18 +1144,25 @@ public static partial class Words {
                     }
                 }
 
-                var perMillisecond = Stopwatch.Frequency / 1000;
-                var until = milliseconds > (ulong)(long.MaxValue / 4 / perMillisecond) ? long.MaxValue : Stopwatch.GetTimestamp() + (long)milliseconds * perMillisecond;
+                var clock = state.Job.Clock;
+                var until = milliseconds > (ulong)(long.MaxValue / 4 / Clock.PerMillisecond) ? long.MaxValue : Clock.Later(clock, (long)milliseconds);
                 int index;
 
                 while ((index = Array.FindIndex(channels, channel => channel.Ready)) < 0) {
-                    if (Stopwatch.GetTimestamp() >= until) {
+                    if (Clock.Now(clock) >= until) {
                         stateStack.Push(0);
 
                         return Result.Ok;
                     }
 
-                    if (state.Scheduler.Await(() => Array.Exists(channels, channel => channel.Ready), until, "waits for a channel") is Error error) {
+                    var real = clock is not null && Array.Exists(channels, channel => channel.Timed && channel.Clock is null);
+                    var wake = real ? long.MaxValue : until;
+
+                    foreach (var channel in channels) {
+                        wake = channel.Clock == (real ? null : clock) ? Math.Min(wake, channel.Due) : wake;
+                    }
+
+                    if (state.Scheduler.Await(() => Array.Exists(channels, channel => channel.Ready), wake, "waits for a channel", real) is Error error) {
                         return error;
                     }
                 }
@@ -1180,6 +1187,10 @@ public static partial class Words {
 
     private static Result Send(State state, Channel channel, Message message) {
         var strings = message.Text is not null;
+
+        if (channel.Timed) {
+            return Errors.Argument("Only the clock sends down the channel of a TICKER or an ALARM.");
+        }
 
         if (channel.Closed) {
             return new Error(Errors.ChannelClosed, "Unable to send down a closed channel.");
@@ -1256,7 +1267,9 @@ public static partial class Words {
                 return Result.Ok;
             }
 
-            if (state.Scheduler.Await(() => channel.Ready, long.MaxValue, "waits to receive") is Error error) {
+            var real = channel.Timed && channel.Clock is null && state.Job.Clock is not null;
+
+            if (state.Scheduler.Await(() => channel.Ready, channel.Clock == state.Job.Clock || real ? channel.Due : long.MaxValue, "waits to receive", real) is Error error) {
                 return error;
             }
         }

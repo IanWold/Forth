@@ -282,7 +282,7 @@ public static partial class Words {
             return Result.Ok;
         }
 
-        var time = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var time = Clock.Seconds(state.Job.Clock);
         var days = Days(time);
         var seconds = time - days * 86400;
         var (year, month, day) = CivilFromDays(days);

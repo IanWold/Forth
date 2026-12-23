@@ -14,8 +14,10 @@ public class Scheduler(State state) {
     private readonly Dictionary<long, string> names = [];
     private readonly Dictionary<long, List<Job>> held = [];
     private readonly LinkedList<Job> ring = new();
+    private readonly List<Clock> clocks = [];
     private bool deadlocked;
     private int lost;
+    private long switches;
 
     public Job Operator { get; } = new(State.UserArea, "OPERATOR") { Running = true, Pad = State.PadBuffer, Pictured = State.HoldBuffer };
     public bool Idle { get; set; }
@@ -140,6 +142,7 @@ public class Scheduler(State state) {
         job.Failure = null;
         job.Reported = job.Joined = job.Cancelled = false;
         job.Text = state.Inherit();
+        job.Clock = state.Job.Clock;
         job.Running = true;
         ring.AddLast(job.Link);
 
@@ -226,9 +229,7 @@ public class Scheduler(State state) {
 
         var me = state.Job;
 
-        var perMillisecond = Stopwatch.Frequency / 1000;
-
-        me.Until = Stopwatch.GetTimestamp() + Math.Min(milliseconds, long.MaxValue / 4 / perMillisecond) * perMillisecond;
+        me.Until = Clock.Later(me.Outside ? null : me.Clock, milliseconds);
         me.Wait = Wait.Sleep;
 
         var result = Yield();
@@ -296,20 +297,19 @@ public class Scheduler(State state) {
         }
 
         var me = state.Job;
+        var result = Result.Ok;
 
-        while (!input.KeyAvailable) {
+        me.Outside = true;
+
+        while (!input.KeyAvailable && result is Ok) {
             me.Waits = "waits for a key";
-
-            var result = Sleep(Nap.Milliseconds);
-
+            result = Sleep(Nap.Milliseconds);
             me.Waits = null;
-
-            if (result is Error error) {
-                return error;
-            }
         }
 
-        return Result.Ok;
+        me.Outside = false;
+
+        return result;
     }
 
     public Result Await(Task task, bool blocking = false, string? waits = null) {
@@ -369,7 +369,7 @@ public class Scheduler(State state) {
         return result;
     }
 
-    public Result Await(Func<bool> ready, long until, string waits) {
+    public Result Await(Func<bool> ready, long until, string waits, bool outside = false) {
         Waited();
 
         var me = state.Job;
@@ -378,12 +378,14 @@ public class Scheduler(State state) {
         me.Until = until;
         me.Wait = Wait.Channel;
         me.Waits = waits;
+        me.Outside = outside;
 
         var result = Yield();
 
         me.Wait = Wait.None;
         me.Ready = null;
         me.Waits = null;
+        me.Outside = false;
 
         return result;
     }
@@ -428,12 +430,13 @@ public class Scheduler(State state) {
         state.Dismiss(Expired(state.Job));
 
     public static bool Expired(Job job) =>
-        job.Deadline != long.MaxValue && Stopwatch.GetTimestamp() >= job.Deadline;
+        job.Deadline != long.MaxValue && Clock.Now(job.Clock) >= job.Deadline
+        || job.Clock is { Limit: not long.MaxValue } clock && clock.Owner == job && Stopwatch.GetTimestamp() >= clock.Limit;
 
     public TimeSpan? TimeLeft() {
         var deadline = state.Job.Deadline;
 
-        if (deadline == long.MaxValue) {
+        if (deadline == long.MaxValue || state.Job.Clock is not null) {
             return null;
         }
 
@@ -467,7 +470,13 @@ public class Scheduler(State state) {
             return Leave();
         }
 
+        Advance();
+
         while ((next = Next(me == Operator ? null : me.Link)) is null) {
+            if (Advance()) {
+                continue;
+            }
+
             if (!ring.Any(Waiting) && !Waiting(Operator)) {
                 if (me == Operator) {
                     return Deadlock();
@@ -535,27 +544,82 @@ public class Scheduler(State state) {
     private bool Runnable(Job job) =>
         job == Operator && (state.Pressed || Leaving is not null) || job.Cancelled && job.Wait != Wait.Blocking || Expired(job) || job.Wait switch {
             Wait.None => true,
-            Wait.Sleep => Stopwatch.GetTimestamp() >= job.Until,
+            Wait.Sleep => Now(job) >= job.Until,
             Wait.Stop => job.Awakened,
             Wait.Mutex => state.Memory[job.Mutex] == 0,
             Wait.Network or Wait.Blocking => job.Pending is { IsCompleted: true },
-            Wait.Channel => job.Ready!() || Stopwatch.GetTimestamp() >= job.Until,
+            Wait.Channel => job.Ready!() || Now(job) >= job.Until,
             Wait.Ready => job.Ready!(),
             _ => false,
         };
 
     private static bool Waiting(Job job) =>
-        Timed(job) || job.Wait is Wait.Network or Wait.Blocking || job.Deadline != long.MaxValue;
+        Timed(job) || job.Wait is Wait.Network or Wait.Blocking || job.Deadline != long.MaxValue
+        || job.Clock is { Limit: not long.MaxValue } clock && clock.Owner == job;
 
     private static bool Timed(Job job) =>
         job.Wait == Wait.Sleep || job.Wait == Wait.Channel && job.Until != long.MaxValue;
+
+    private static bool RealTimed(Job job) =>
+        Timed(job) && (job.Clock is null || job.Outside);
+
+    private static long Now(Job job) =>
+        Clock.Now(job.Outside ? null : job.Clock);
+
+    private bool Advance() {
+        if (clocks.Count == 0) {
+            return false;
+        }
+
+        var jumped = false;
+
+        foreach (var clock in clocks) {
+            var wake = long.MaxValue;
+            var quiet = true;
+
+            foreach (var job in ring.Append(Operator)) {
+                if (job.Clock != clock) {
+                    continue;
+                }
+
+                if (job.Outside || job.Wait is Wait.Network or Wait.Blocking || Runnable(job)) {
+                    quiet = false;
+                    break;
+                }
+
+                wake = Math.Min(wake, Math.Min(job.Deadline, Timed(job) ? job.Until : long.MaxValue));
+            }
+
+            if (!quiet || wake == long.MaxValue) {
+                clock.Quiet = -1;
+                continue;
+            }
+
+            var others = ring.Append(Operator).Count(job => job.Clock != clock && Runnable(job));
+
+            if (clock.Quiet < 0) {
+                clock.Quiet = switches;
+                clock.Others = others;
+            }
+
+            if (others > 0 && switches - clock.Quiet < clock.Others) {
+                continue;
+            }
+
+            clock.Ticks = Math.Max(clock.Ticks, wake);
+            clock.Quiet = -1;
+            jumped = true;
+        }
+
+        return jumped;
+    }
 
     private void Doze() {
         state.Output.Flush();
 
         var jobs = ring.Append(Operator).ToList();
-        var wait = jobs.Exists(Timed)
-            ? Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), jobs.Where(Timed).Min(job => job.Until))
+        var wait = jobs.Exists(RealTimed)
+            ? Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), jobs.Where(RealTimed).Min(job => job.Until))
             : Nap;
         var pending = jobs.Where(job => job.Wait is Wait.Network or Wait.Blocking).Select(job => job.Pending!).ToArray();
 
@@ -586,6 +650,7 @@ public class Scheduler(State state) {
     }
 
     private void Switch(Job from, Job to) {
+        switches++;
         state.Save(from);
         state.Load(to);
         to.Turn.Release();
@@ -663,7 +728,13 @@ public class Scheduler(State state) {
             next = Operator;
         }
         else {
+            Advance();
+
             while ((next = Next(after)) is null) {
+                if (Advance()) {
+                    continue;
+                }
+
                 if (!ring.Append(Operator).Any(Waiting)) {
                     deadlocked = true;
                     next = Operator;
@@ -730,14 +801,50 @@ public class Scheduler(State state) {
     private Result AwaitMembers(Group group, bool cleanup) {
         var me = state.Job;
         var deadline = me.Deadline;
+        var clock = me.Clock?.Owner == me ? me.Clock : null;
+        var limit = clock?.Limit ?? long.MaxValue;
 
         if (cleanup) {
             me.Deadline = long.MaxValue;
+            clock?.Limit = long.MaxValue;
         }
 
         var result = Await(() => group.Members.Count == 0, "waits for the tasks in its group to end");
 
         me.Deadline = deadline;
+        clock?.Limit = limit;
+
+        return result;
+    }
+
+    public Result Group(Word word, long start) {
+        var me = state.Job;
+
+        if (me.Clock is not null) {
+            return Errors.Argument("This task is already on a fake clock, and FAKE-CLOCK-EXECUTE can't be nested.");
+        }
+
+        var clock = new Clock(me, start) { Limit = me.Deadline };
+
+        me.Deadline = long.MaxValue;
+        me.Clock = clock;
+        clocks.Add(clock);
+
+        var result = Group(word);
+
+        clocks.Remove(clock);
+        me.Clock = null;
+        me.Deadline = clock.Limit;
+
+        foreach (var job in ring.Where(job => job.Clock == clock)) {
+            var shift = Stopwatch.GetTimestamp() - clock.Ticks;
+
+            job.Until = job.Until == long.MaxValue ? job.Until : job.Until + shift;
+            job.Deadline = job.Deadline == long.MaxValue ? job.Deadline : job.Deadline + shift;
+            job.Clock = null;
+        }
+
+        clock.Stop();
 
         return result;
     }
@@ -797,6 +904,7 @@ public class Scheduler(State state) {
     }
 
     private void Hand(Job next) {
+        switches++;
         state.Load(next);
         next.Turn.Release();
     }

@@ -1,4 +1,4 @@
-Tasks let a program do several things at once: wait for two servers at the same time, read a sensor while it writes a log, or share jobs out among workers. This guide starts tasks and passes work between them, then shows groups, which keep track of the tasks that a word starts, how a task's exceptions reach the rest of the program, and how to cancel a task. It ends with a pool of workers built from these words. It assumes you've read the [tutorial](Tutorial.md#tasks).
+Tasks let a program do several things at once: wait for two servers at the same time, read a sensor while it writes a log, or share jobs out among workers. This guide starts tasks and passes work between them, then shows groups, which keep track of the tasks that a word starts, how a task's exceptions reach the rest of the program, how to cancel a task, and how to keep time. It ends with a pool of workers built from these words. It assumes you've read the [tutorial](Tutorial.md#tasks).
 
 ## Taking turns
 
@@ -112,6 +112,41 @@ The exception lands once, so a task that catches -299 and carries on keeps runni
 ```
 
 `TIMEOUT-EXECUTE` stops a word with -292 when its time is up, and Ctrl+C at the prompt throws -28, so a program can tell a cancel, a time limit and an interruption apart. Inside a group, each of them cancels the group's tasks, which the group waits for before it throws.
+
+## Keeping time
+
+`MS` waits for some milliseconds, which is all a task needs to do something now and then. A loop that does some work and then waits drifts, though, since each time round takes as long as the work as well as the wait. `TICKER` makes a channel that the clock sends the time down every so many milliseconds, counted from when it was made, so a task that receives from it keeps to the beat however long its work takes. `TICKER-EXECUTE` hands a ticker to a word and gives it back when the word ends:
+
+```forth
+: BEEPS ( ticker -- )  3 0 DO  DUP RECEIVE 2DROP  ." Beep "  LOOP  DROP ;
+100 ' BEEPS TICKER-EXECUTE  \ Beep Beep Beep
+```
+
+A ticker holds one tick. When the task is still busy as the next one comes, the ticker drops it, as Go's `time.Ticker` does, so a slow task gets the tick that's waiting straight away and then carries on with the beat, rather than working through a backlog. A ticker is a channel, so `WAIT-CHANNELS` can wait for the next tick and for work from other tasks at the same time.
+
+`ALARM` makes a channel that the clock sends the time down once, after some milliseconds, and then closes. With `WAIT-CHANNELS`, it gives a task a deadline across many waits, where the limit that `WAIT-CHANNELS` takes starts again at each one. Here a task takes orders until the alarm rings, and lists the alarm first so that it closes on time even while orders keep coming:
+
+```forth
+4 CHANNEL VALUE ORDERS
+: TAKE-ORDERS ( alarm -- )
+  BEGIN  DUP ORDERS 2 -1 WAIT-CHANNELS  ORDERS =  WHILE  ORDERS RECEIVE DROP  ." Order " .  REPEAT
+  DROP  ." Closed" ;
+1 ORDERS SEND  2 ORDERS SEND
+100 ' TAKE-ORDERS ALARM-EXECUTE  \ Order 1 Order 2 Closed
+ORDERS FREE THROW
+```
+
+`TIMEOUT-EXECUTE` limits a word instead, and limits nest: when one runs inside another, whichever runs out first stops the word, so a word can't stretch the time that its caller gave it:
+
+```forth
+: NAP ( -- )  1000 MS ;
+: LONG-NAP ( -- )  5000 ['] NAP TIMEOUT-EXECUTE ;
+50 ' LONG-NAP ' TIMEOUT-EXECUTE CATCH NIP NIP .  \ -292
+```
+
+Around a group, a limit that runs out cancels the group's tasks, and the group waits for them before it throws -292, as it does for any other exception. A task only stops at a wait, though, so a group's task that computes without ever waiting, not even with `PAUSE`, keeps the group waiting, and the limit with it, until it does. A task started inside `TIMEOUT-EXECUTE` but outside any group isn't limited at all, since it belongs to the program rather than to the word.
+
+A word that waits for an hour takes an hour to test, and one that prints the time prints something different each time. `FAKE-CLOCK-EXECUTE` runs a word on a clock of its own, which jumps ahead whenever the word and its tasks are all waiting, as the [Testing guide](Testing.md#testing-with-time) shows.
 
 ## When the program ends
 

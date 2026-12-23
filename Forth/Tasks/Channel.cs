@@ -8,7 +8,26 @@ public class Channel(long capacity) {
 
     public bool? Strings { get; set; }
     public bool Closed { get; private set; }
-    public bool Ready => buffer.Count > 0 || waiting.Count > 0 || Closed;
+    public Clock? Clock { get; private init; }
+    public bool Timed { get; private init; }
+    public long Period { get; private init; }
+    public long Due { get; private set; } = long.MaxValue;
+
+    public bool Ready {
+        get {
+            Tick();
+
+            return buffer.Count > 0 || waiting.Count > 0 || Closed;
+        }
+    }
+
+    public static Channel Timer(Clock? clock, long due, long period) {
+        var channel = new Channel(1) { Clock = clock, Timed = true, Period = period, Due = due, Strings = false };
+
+        clock?.Channels.Add(channel);
+
+        return channel;
+    }
 
     public bool Offer(Message message) {
         if (waiting.Count == 0 && buffer.Count < capacity) {
@@ -27,6 +46,8 @@ public class Channel(long capacity) {
         waiting.Remove(message);
 
     public bool TryTake([MaybeNullWhen(false)] out Message message) {
+        Tick();
+
         if (buffer.TryDequeue(out message)) {
             if (!Closed && waiting.Count > 0) {
                 buffer.Enqueue(Accept());
@@ -44,12 +65,40 @@ public class Channel(long capacity) {
         return true;
     }
 
-    public void Close() =>
+    public void Close() {
+        Tick();
+
         Closed = true;
+        Due = long.MaxValue;
+    }
+
+    private void Tick() {
+        if (Due == long.MaxValue) {
+            return;
+        }
+
+        var now = Forth.Clock.Now(Clock);
+
+        if (now < Due) {
+            return;
+        }
+
+        if (buffer.Count == 0) {
+            buffer.Enqueue(new Message(Forth.Clock.Seconds(Clock, Due), null) { Accepted = true });
+        }
+
+        if (Period == 0) {
+            Closed = true;
+            Due = long.MaxValue;
+        }
+        else {
+            Due += ((now - Due) / Period + 1) * Period;
+        }
+    }
 
     private Message Accept() {
         var message = waiting[0];
-        
+
         waiting.RemoveAt(0);
         message.Accepted = true;
 

@@ -2,14 +2,16 @@ REQUIRE station.fth
 
 TASK SAMPLER  SAMPLER CONSTRUCT
 
-: SAMPLE ( station ms n readings -- )
-  {: station interval n readings :}
+: TAKE-READINGS ( station n readings ticks -- )
+  {: station n readings ticks :}
   0 BEGIN
     station HUMIDITY readings SEND  1+
   DUP n <> WHILE
-    interval MS
-  REPEAT DROP
-  readings CLOSE-CHANNEL ;
+    ticks RECEIVE 2DROP
+  REPEAT DROP ;
+
+: SAMPLE ( station ms n readings -- )
+  DUP >R  ROT ['] TAKE-READINGS TICKER-EXECUTE  R> CLOSE-CHANNEL ;
 
 : RECORD ( readings -- n )
   0 BEGIN  OVER RECEIVE  WHILE

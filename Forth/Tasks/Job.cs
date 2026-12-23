@@ -43,6 +43,8 @@ public class Job(long address, string name) {
     public long? Pictured { get; set; }
     public int Held { get; set; }
     public long Deadline { get; set; } = long.MaxValue;
+    public Clock? Clock { get; set; }
+    public bool Outside { get; set; }
     public List<(long Value, Word Release)> Later { get; set; } = [];
     public long[]? Transient { get; set; }
     public int NextTransient { get; set; }
@@ -83,6 +85,8 @@ public class Job(long address, string name) {
         Errno = 0;
         Held = 0;
         Deadline = long.MaxValue;
+        Clock = null;
+        Outside = false;
         Later.Clear();
         Seals = null;
         PackageFolder = null;

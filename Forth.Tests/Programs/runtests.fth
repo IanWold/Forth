@@ -12,6 +12,7 @@ S" facilitytest.fth" INCLUDED
 S" localstest.fth" INCLUDED
 S" toolstest.fth" INCLUDED
 S" tasktest.fth" INCLUDED
+S" clocktest.fth" INCLUDED
 S" interfacetest.fth" INCLUDED
 S" fidinterfacetest.fth" INCLUDED
 S" clibtest.fth" INCLUDED

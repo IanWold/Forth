@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Security;
 using System.Text;
 
@@ -29,7 +28,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                state.Stack.Push(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                state.Stack.Push(Clock.Seconds(state.Job.Clock));
                 return Result.Ok;
             }),
 
@@ -48,7 +47,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                var now = DateTime.Now;
+                var now = Clock.Local(state.Job.Clock);
                 state.Stack.Push(now.Second, now.Minute, now.Hour, now.Day, now.Month, now.Year);
                 return Result.Ok;
             }),
@@ -618,7 +617,7 @@ public static partial class Words {
             0 MS does the same thing as PAUSE.
             S>DURATION? reads a duration such as 1m30s in milliseconds, ready for MS.
 
-            See also: TIME&DATE, S>DURATION?, KEY?, PAUSE
+            See also: TIME&DATE, S>DURATION?, TICKER, KEY?, PAUSE, FAKE-CLOCK-EXECUTE
             """,
             Waiting.Always
         ] =
@@ -644,7 +643,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                state.Stack.Push((DateTime.UtcNow - DateTime.UnixEpoch).Ticks / 10, 0);
+                state.Stack.Push(Clock.Microseconds(state.Job.Clock), 0);
                 return Result.Ok;
             }),
 
@@ -664,7 +663,7 @@ public static partial class Words {
             """
         ] =
             new(state => {
-                state.Stack.Push(Stopwatch.GetTimestamp() / (Stopwatch.Frequency / 1000));
+                state.Stack.Push(Clock.Now(state.Job.Clock) / Clock.PerMillisecond);
                 return Result.Ok;
             }),
 
@@ -680,7 +679,163 @@ public static partial class Words {
             See also: COUNTER, UTIME, .
             """
         ] =
-            Take((state, start) => PrintNumber(state, Stopwatch.GetTimestamp() / (Stopwatch.Frequency / 1000) - start, unsigned: false)),
+            Take((state, start) => PrintNumber(state, Clock.Now(state.Job.Clock) / Clock.PerMillisecond - start, unsigned: false)),
+
+        ["TICKER", """
+            ( u -- channel )
+
+            Makes a channel that receives the time every u milliseconds, as the Unix time that NOW leaves.
+            A task waits for the next tick with RECEIVE, or with WAIT-CHANNELS beside other channels:
+
+                : THREE-TICKS ( channel -- )  3 0 DO  DUP RECEIVE DROP  S" %T " TIME>S TYPE  LOOP  DROP ;
+                : CHIMES ( -- )  1000 TICKER  DUP THREE-TICKS  FREE THROW ;
+                S" 2026-12-14T09:30:00Z" S>TIME? DROP  ' CHIMES FAKE-CLOCK-EXECUTE  \ 09:30:01 09:30:02 09:30:03
+
+            The ticks keep to their schedule, every u milliseconds from when TICKER made the channel, so they don't drift as MS after each piece of work does.
+            The channel holds one tick, and a tick that comes while it's still full is dropped, as Go's time.Ticker drops them.
+            So a task that's slow gets the tick that's waiting straight away, and the next one on time, rather than a backlog:
+
+                : SLOW ( channel -- )  4 0 DO  DUP RECEIVE DROP  S" %T " TIME>S TYPE  2400 MS  LOOP  DROP ;
+                : SLOW-CHIMES ( -- )  1000 TICKER  DUP SLOW  FREE THROW ;
+                S" 2026-12-14T09:30:00Z" S>TIME? DROP  ' SLOW-CHIMES FAKE-CLOCK-EXECUTE  \ 09:30:01 09:30:02 09:30:04 09:30:06
+
+            CLOSE-CHANNEL stops the ticks, and RECEIVE then leaves the tick that's waiting, if there is one, and then false.
+            Only the clock sends down the channel, so SEND throws exception -24, and so does TICKER if u is 0.
+
+            TICKER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TICKER-EXECUTE, ALARM, RECEIVE, WAIT-CHANNELS, MS, FAKE-CLOCK-EXECUTE
+            """,
+            Lifetime.Caller("The channel", "FREE")
+        ] =
+            Take((state, milliseconds) => {
+                if (milliseconds == 0) {
+                    return Errors.Argument("Requires a number of milliseconds between ticks above 0.");
+                }
+
+                var clock = state.Job.Clock;
+                var due = Clock.Later(clock, (long)Math.Min((ulong)milliseconds, long.MaxValue));
+
+                state.Stack.Push(state.Memory.Hand(Channel.Timer(clock, due, due - Clock.Now(clock))));
+
+                return Result.Ok;
+            }),
+
+        ["TICKER-EXECUTE", """
+            ( i*x u xt -- j*x )
+
+            Makes a channel that receives the time every u milliseconds, as TICKER does, runs the word with the execution token xt with the channel on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
+            The word takes ( i*x channel -- j*x ).
+
+                : THREE-TICKS ( channel -- )  3 0 DO  DUP RECEIVE DROP  S" %T " TIME>S TYPE  LOOP  DROP ;
+                : CHIMES ( -- )  1000 ['] THREE-TICKS TICKER-EXECUTE ;
+                S" 2026-12-14T09:30:00Z" S>TIME? DROP  ' CHIMES FAKE-CLOCK-EXECUTE  \ 09:30:01 09:30:02 09:30:03
+
+            TICKER-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TICKER, ALARM-EXECUTE, CHANNEL-EXECUTE, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("TICKER", Releasing("TICKER-EXECUTE", "FREE"), ior: false),
+
+        ["ALARM", """
+            ( n -- channel )
+
+            Makes a channel that receives the time once, n milliseconds from now, as the Unix time that NOW leaves, and then closes.
+            It gives WAIT-CHANNELS a deadline, so a task can wait for other channels until a time it chooses:
+
+                1 CHANNEL VALUE ORDERS
+                : NEXT-ORDER ( alarm -- )  ORDERS OVER 2 -1 WAIT-CHANNELS  = IF ." Closing time" ELSE ." An order" THEN ;
+                : SHIFT ( -- )  8 60 * 60 * 1000 * ALARM  DUP NEXT-ORDER  FREE THROW ;
+                S" 2026-12-14T09:00:00Z" S>TIME? DROP  ' SHIFT FAKE-CLOCK-EXECUTE  \ Closing time
+
+            Once it has rung, the channel stays closed, so WAIT-CHANNELS always finds it ready, and RECEIVE leaves the time and true once, and then 0 and false.
+            With an n of 0 or less it rings straight away, so a deadline that has already passed is ready at once.
+            One alarm can be the deadline for several waits in a row, where TIMEOUT-EXECUTE limits a word.
+
+            CLOSE-CHANNEL stops it before it rings, and does nothing once it has.
+            Only the clock sends down the channel, so SEND throws exception -24.
+
+            ALARM isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: ALARM-EXECUTE, TICKER, WAIT-CHANNELS, TIMEOUT-EXECUTE, FAKE-CLOCK-EXECUTE
+            """,
+            Lifetime.Caller("The channel", "FREE")
+        ] =
+            Take((state, milliseconds) => {
+                var clock = state.Job.Clock;
+
+                state.Stack.Push(state.Memory.Hand(Channel.Timer(clock, Clock.Later(clock, milliseconds), 0)));
+
+                return Result.Ok;
+            }),
+
+        ["ALARM-EXECUTE", """
+            ( i*x n xt -- j*x )
+
+            Makes a channel that receives the time once, n milliseconds from now, as ALARM does, runs the word with the execution token xt with the channel on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
+            The word takes ( i*x channel -- j*x ).
+
+                1 CHANNEL VALUE ORDERS
+                : NEXT-ORDER ( alarm -- )  ORDERS OVER 2 -1 WAIT-CHANNELS  = IF ." Closing time" ELSE ." An order" THEN ;
+                : SHIFT ( -- )  8 60 * 60 * 1000 * ['] NEXT-ORDER ALARM-EXECUTE ;
+                S" 2026-12-14T09:00:00Z" S>TIME? DROP  ' SHIFT FAKE-CLOCK-EXECUTE  \ Closing time
+
+            ALARM-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: ALARM, TICKER-EXECUTE, CHANNEL-EXECUTE, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("ALARM", Releasing("ALARM-EXECUTE", "FREE"), ior: false),
+
+        ["FAKE-CLOCK-EXECUTE", """
+            ( i*x n xt -- j*x )
+
+            Runs the word with the execution token xt on a fake clock that starts at the Unix time n, for testing words that wait or read the time.
+            Time stands still while xt and its tasks work, and jumps straight to the next thing they wait for once they all wait, so a long wait takes no time:
+
+                : STEEP ( -- )  4 60 * 1000 * MS  ." Tea's ready at " NOW S" %R" TIME>S TYPE ;
+                S" 2026-12-14T09:30:00Z" S>TIME? DROP  ' STEEP FAKE-CLOCK-EXECUTE  \ Tea's ready at 09:34
+
+            The fake clock is for xt, the tasks that it starts, and the ones that those start in turn, all the way down.
+            They read it wherever they read the time: NOW, UTIME, TIME&DATE, COUNTER and TIMER, the time at the start of a log line and inside UUID7, and the waits of MS, TIMEOUT-EXECUTE, WAIT-CHANNELS, TICKER and ALARM.
+            Every other task keeps the real clock.
+
+            The clock jumps only once every task on it waits and the other tasks have each had a turn, so a task off the clock can answer one on it first.
+            It never jumps while one of them waits on the outside world, such as a socket, an HTTP request, a program, a serial port, a key, a C function declared BLOCKING, or a TICKER or ALARM made before FAKE-CLOCK-EXECUTE, which keeps the real clock.
+            Those take their real time while the fake clock stands still, so a TIMEOUT-EXECUTE on the fake clock can't stop them.
+            A loop that only PAUSEs never sees the time move, and a TIMEOUT-EXECUTE around a loop that never waits never runs out, so wait with MS instead.
+
+            As TASK-GROUP-EXECUTE does, it waits for the tasks that xt starts, and if one of them throws an exception that it doesn't catch, it cancels the rest and throws that exception.
+            A TIMEOUT-EXECUTE around FAKE-CLOCK-EXECUTE keeps to the real clock, so it still stops a test that never ends.
+
+            It throws exception -24 if the task is already on a fake clock, or if n is outside the years 1 to 9999.
+
+            FAKE-CLOCK-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+            Go's testing/synctest works the same way.
+
+            See also: TIMEOUT-EXECUTE, MS, NOW, TICKER, ALARM, TASK-GROUP-EXECUTE
+            """,
+            Waiting.When("It waits once xt has finished, until the tasks that it started have.")
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var word)) {
+                    return Errors.Token();
+                }
+
+                var start = stateStack.Pop();
+
+                if (start is < Clock.Earliest or > Clock.Latest) {
+                    return Errors.Argument("Requires a Unix time from the year 1 to the year 9999.");
+                }
+
+                return state.Scheduler.Group(word, start);
+            }),
     };
 
     private static string FormatDuration(long duration) {

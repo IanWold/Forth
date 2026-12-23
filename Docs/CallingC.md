@@ -202,12 +202,12 @@ C-FUNCTION NAP usleep uint -- int
 BLOCKING
 END-C-LIBRARY
 VARIABLE TICKS
-TASK TICKER  TICKER CONSTRUCT
-:NONAME ( -- )  100 0 DO  1 TICKS +!  PAUSE  LOOP ; TICKER START-TASK
+TASK COUNTING  COUNTING CONSTRUCT
+:NONAME ( -- )  100 0 DO  1 TICKS +!  PAUSE  LOOP ; COUNTING START-TASK
 200000 NAP DROP  TICKS @ .  \ 100
 ```
 
-The ticker counted to 100 while `NAP` waited. Without `BLOCKING`, it wouldn't have counted at all.
+The other task counted to 100 while `NAP` waited. Without `BLOCKING`, it wouldn't have counted at all.
 
 Another task can then call into C while the function is still in it, so use `BLOCKING` only for libraries that allow calls from several threads at once. It isn't the default, because taking the turn back means waiting for whichever task has it to `PAUSE`, which would slow down a loop of short calls. Pressing Ctrl+C while a `BLOCKING` function waits throws exception -28 when it returns.
 

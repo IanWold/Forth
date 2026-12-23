@@ -22,7 +22,7 @@ The log goes to standard error, as Ian's Forth's logs do. `--every` sets the tim
 
 `station.fth` declares the `STATION` interface, whose `HUMIDITY` reads the humidity, and implements it twice: `SIMULATED-STATION` makes up readings from a seed, and `SERIAL-STATION` asks the board. `CONNECT` chooses between them.
 
-`sampler.fth` reads the station in a task of its own, which sends each reading down a channel. `WATCH` starts the task with `START-TASK-WITH`, which hands it the station, the interval and the count on its stack, and then takes the readings from the channel and logs them, until the task closes the channel once it's taken as many as it was asked for. It does this inside `TASK-GROUP-EXECUTE`, so when the station fails, the group stops `WATCH` from waiting for more readings and throws the station's error, and when `WATCH` is stopped, by Ctrl+C or a time limit, the group cancels the task and waits for it, so the next `WATCH` can start it again.
+`sampler.fth` reads the station in a task of its own, which sends each reading down a channel. It takes the first reading straight away and the rest on the ticks of a `TICKER`, which `TICKER-EXECUTE` makes and gives back, so the readings keep to the interval however long the station takes to answer, rather than drifting later each time. `WATCH` starts the task with `START-TASK-WITH`, which hands it the station, the interval and the count on its stack, and then takes the readings from the channel and logs them, until the task closes the channel once it's taken as many as it was asked for. It does this inside `TASK-GROUP-EXECUTE`, so when the station fails, the group stops `WATCH` from waiting for more readings and throws the station's error, and when `WATCH` is stopped, by Ctrl+C or a time limit, the group cancels the task and waits for it, so the next `WATCH` can start it again.
 
 `weather.fth` is the program itself: it declares the options, reads them, and runs `WATCH`.
 
@@ -32,7 +32,7 @@ The log goes to standard error, as Ian's Forth's logs do. `--every` sets the tim
 ians-forth --test tests/*.fth
 ```
 
-The tests use the simulated station, a stand-in for the board's serial port, and a station that fails partway through, so they don't need a board.
+The tests use the simulated station, a stand-in for the board's serial port, a station that's slow to answer, and a station that fails partway through, so they don't need a board. They run on the fake clock of `FAKE-CLOCK-EXECUTE`, which starts at the same moment each time and jumps ahead whenever the program waits, so they check whole log lines, times included, and three readings an hour apart take no time at all.
 
 ## Building it
 
