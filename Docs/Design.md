@@ -118,6 +118,17 @@ THROW$ throws a message made as the program runs, and given the number of the er
 ERROR$ and ERROR-LOCATION give a caught error's message and place, to log or show.
 An error a task passes on through JOIN keeps the task's trace, and an error in a package's words starts with the package's name.
 
+## How a program takes its settings
+
+A program takes its settings as other command-line programs do, so it runs the same by hand, from a script, from cron or as a service.
+Each setting is an option declared with its default, and the same declaration reads it from a JSON file, then environment variables, then the command line, each overriding the one before, as PARSE-SETTINGS does.
+A setting's name comes from its long option, so --days is "days" in the file and TIDES_DAYS in the environment.
+The file the program names may be missing, but one the user names has to be there, and keys the program doesn't know are left alone, so a newer file works with an older program.
+Every problem is printed at once, then the usage, on standard error, and the program leaves with exit status 2, which tells a mistake in how it was run from a failure.
+A check that the options can't make, such as a range, is the program's own, with USAGE-ERROR.
+Once a program has read its options, the arguments that are left are its own, and Ian's Forth doesn't run them as programs.
+A program's tests run it as its users do, through EXECUTABLE-PATH, so its settings are tested with the rest of it.
+
 ## Names
 
 Prefixes and suffixes mean the same thing everywhere:

@@ -559,7 +559,7 @@ Before the program is built, `PROGRAM-PATH` leads to the file beside `welcome.ft
 
 All the arguments go to the program, even ones like `--help`, and `0 ARG` is the new command's own name. On Windows, give it a name that ends in `.exe`. On macOS, `--build` signs it with `codesign`, which macOS requires before it will run it.
 
-## Options
+## Options and settings
 
 A command that other people use usually takes options as well as arguments, such as `-v` for more detail or `--port 9000`. `SWITCH`, `NUMBER-OPTION`, `DURATION-OPTION` and `TEXT-OPTION` declare them, each with what it's for, its default unless it's a switch, and its forms, and make a word that leaves the option's value. `PARSE-OPTIONS` then reads them from the arguments, and leaves the others for `NEXT-ARG`. Save this as `greeter.fth`:
 
@@ -595,7 +595,9 @@ Options:
   -h, --help           Print this help
 ```
 
-An option that wasn't declared, or a value that's wrong, such as `--times many`, prints what's wrong and the same list on standard error, and leaves with exit status 2, as other commands do. `.USAGE` prints the list too, so a program that declares `-h` and `--help` itself can print a line about its other arguments first.
+An option that wasn't declared, or a value that's wrong, such as `--times many`, prints what's wrong and the same list on standard error, and leaves with exit status 2, as other commands do. When there's more than one problem, it prints each of them before the list. `.USAGE` prints the list too, so a program that declares `-h` and `--help` itself can print a line about its other arguments first.
+
+Once `PARSE-OPTIONS` has run, the arguments that are left are the program's own, for `NEXT-ARG`, so Ian's Forth doesn't run them as programs when the program ends.
 
 Built with `--build`, the program is a command like any other, and its options work the same way:
 
@@ -603,6 +605,80 @@ Built with `--build`, the program is a command like any other, and its options w
 $ ians-forth --build greeter.fth -o greeter
 $ ./greeter --loud Ada
 Hello, Ada!
+```
+
+A program that runs on its own, such as one that cron starts every morning, usually takes its settings from a file or the environment as well as from options. `PARSE-SETTINGS` reads the same options from a JSON file, then from environment variables, then from the command line, each overriding the one before. `MANDATORY` marks the option declared just before it as one that has to come from one of them. Save this as `tides.fth`:
+
+```forth tides.fth
+S" The tide station's id, such as 9414290" S" " S" -s --station" TEXT-OPTION STATION  MANDATORY
+S" How many days to show, from 1 to 14" 3 S" -d --days" NUMBER-OPTION DAYS
+S" tides.json" S" TIDES" PARSE-SETTINGS
+DAYS 1 15 WITHIN 0= [IF] DAYS S" --days needs a number from 1 to 14, not %d." FORMAT USAGE-ERROR [THEN]
+STATION DAYS S" Station %s, %d days" FORMAT TYPE CR
+```
+
+Without a station, it says where one could come from:
+
+```console
+$ ians-forth tides.fth
+Requires --station, TIDES_STATION, or "station" in tides.json.
+
+Options:
+  -s, --station=TEXT  The tide station's id, such as 9414290 (required)
+  -d, --days=N        How many days to show, from 1 to 14 (default 3)
+  --config=FILE       Where to read settings from (default tides.json)
+  -h, --help          Print this help
+
+Settings come from tides.json, then environment variables such as TIDES_STATION, then these options, each overriding the one before.
+```
+
+A setting's name comes from its long option, so `--days` is `"days"` in the file and `TIDES_DAYS` in the environment. Save this as `tides.json`:
+
+```json tides.json
+{
+  "station": "9414290",
+  "days": 7
+}
+```
+
+```console
+$ ians-forth tides.fth
+Station 9414290, 7 days
+$ TIDES_DAYS=2 ians-forth tides.fth
+Station 9414290, 2 days
+$ TIDES_DAYS=2 ians-forth tides.fth --days 5
+Station 9414290, 5 days
+```
+
+In the file, a number is a JSON number, a switch is `true` or `false`, and a duration or text is a string, such as `"30m"`. Keys that aren't settings are left alone, so a newer file still works with an older program. In the environment, a switch is `1`, `0`, `true` or `false`, and a variable that's empty counts as not set.
+
+`PARSE-SETTINGS` adds a `--config` option, as it adds `--help`, that names another file to read instead, as `TIDES_CONFIG` does too. It's fine for `tides.json` not to be there, but a file that `--config` names has to be. To keep the file in the folder where the user's settings go, name it with `CONFIG-DIR`, as in `CONFIG-DIR S" tides/settings.json" PATH-JOIN S" TIDES" PARSE-SETTINGS`.
+
+Every problem, in the file, the environment or the options, is printed before the list, and the program leaves with exit status 2. `USAGE-ERROR` does the same for what the program checks itself, such as a number that's out of range:
+
+```console
+$ ians-forth tides.fth --days 30
+--days needs a number from 1 to 14, not 30.
+
+Options:
+  -s, --station=TEXT  The tide station's id, such as 9414290 (required)
+  -d, --days=N        How many days to show, from 1 to 14 (default 3)
+  --config=FILE       Where to read settings from (default tides.json)
+  -h, --help          Print this help
+
+Settings come from tides.json, then environment variables such as TIDES_STATION, then these options, each overriding the one before.
+```
+
+A program's tests can run it with arguments, as its users do, since `EXECUTABLE-PATH` leaves the path of the `ians-forth` that's running them. Save this as `tides-test.fth`:
+
+```forth tides-test.fth
+: TIDES ( addr u -- )  2>R EXECUTABLE-PATH S" tides.fth" PROGRAM-PATH 2R> 3 RUN  2DUP TYPE  DROP FREE THROW ;
+T{ S" --station=8518750" S\" Station 8518750, 7 days\n" ' TIDES PRINTS? -> TRUE }T
+```
+
+```console
+$ ians-forth --test tides-test.fth
+1 test passed.
 ```
 
 ## Logging

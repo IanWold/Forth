@@ -6,4 +6,6 @@ public class Option(OptionKind kind, string[] forms, string description, string 
     public string Description => description;
     public string Default => shown;
     public long Address => address;
+    public bool Mandatory { get; set; }
+    public bool Given { get; set; }
 }
