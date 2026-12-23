@@ -514,7 +514,7 @@ rainfall.fth:3:1: warning: AVERAGE says ( mm1 mm2 -- mm ) but leaves 2 items. [s
 Exit status 1
 ```
 
-Running the file would stop at the first error, but `--check` carries on and reports every unknown word, every control structure or comment that isn't closed, and the warnings that running would give, such as a stack comment that doesn't match its code. It follows `INCLUDE`, `REQUIRE` and the project's packages by reading them too, and checks each file named after it. It exits with status 1 if it found an error, so it can stop a CI job.
+Running the file would stop at the first error, but `--check` carries on and reports every unknown word, every control structure or comment that isn't closed, and the warnings that running would give, such as a stack comment that doesn't match its code. It follows `INCLUDE`, `REQUIRE` and the project's packages by reading them too, as long as they're in the project's folder, or in the script's own folder and your own packages folder when there's no project, and checks each file named after it. It exits with status 1 if it found an error, so it can stop a CI job.
 
 It finds definitions by reading for the defining words it knows, such as `:`, `VARIABLE`, `CREATE` and `VALUE`. A word made by a defining word of the program's own, or by `EVALUATE`, is unknown to it, since that would mean running the program. In a program that has such words, an unknown word is a note rather than an error.
 

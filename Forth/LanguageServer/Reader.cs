@@ -3,10 +3,17 @@ namespace Forth;
 internal class Reader(Func<string, string[]?> open) {
     private readonly HashSet<string> reading = [];
 
-    public Analysis Read(string path) {
+    public Analysis Read(string path, CancellationToken cancellation = default) {
         var full = Path.GetFullPath(path);
-        var state = new State(new Output(TextWriter.Null), new Input(TextReader.Null), ["ians-forth", full], TextWriter.Null) { Main = full };
-        var analysis = new Analysis(full, state);
+        var state = new State(new Output(TextWriter.Null), new Input(TextReader.Null), ["ians-forth", full], TextWriter.Null) { Main = full, Inspecting = true };
+        var folder = Path.GetDirectoryName(full) ?? full;
+        var project = Packages.FindProject(folder);
+        var packages = project is not null ? Path.Combine(project, Packages.Folder) : Packages.UserFolder is { } user ? Path.Combine(user, Packages.Folder) : null;
+        var analysis = new Analysis(full, state) {
+            Cancellation = cancellation,
+            Roots = [.. new[] { project ?? folder, packages }.OfType<string>().Select(root => Real(root))],
+            Area = project is null ? $"the folder of {Path.GetFileName(full)}" : "the project's folder",
+        };
 
         state.Warned = (message, name, file, line, column) => {
             var lines = analysis.Documents.TryGetValue(file, out var document) ? document.Lines : [];
@@ -19,7 +26,9 @@ internal class Reader(Func<string, string[]?> open) {
             try {
                 new Pass(this, analysis, full, text, false).Run();
             }
-            catch (Exception exception) when (exception is not OutOfMemoryException) {
+            catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) {
+            }
+            catch (Exception exception) when (exception is not (OutOfMemoryException or OperationCanceledException)) {
                 analysis.Diagnostics.Add(new(full, 0, 0, 0, Severity.Error, $"Internal error: {exception.Message}", Errors.Unsupported.ToString()));
             }
         }
@@ -61,4 +70,31 @@ internal class Reader(Func<string, string[]?> open) {
 
     public static string[] Split(string text) =>
         text.Split('\n').Select(line => line.EndsWith('\r') ? line[..^1] : line).ToArray();
+
+    public static string Real(string path) {
+        try {
+            return Real(Path.GetFullPath(path), 0);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException) {
+            return Path.GetFullPath(path);
+        }
+    }
+
+    private static string Real(string full, int hops) {
+        var root = Path.GetPathRoot(full) ?? "";
+        var parts = full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
+        var real = root;
+
+        for (var i = 0; i < parts.Length; i++) {
+            var next = Path.Combine(real, parts[i]);
+
+            if (hops < 40 && new FileInfo(next).LinkTarget is { } target) {
+                return Real(Path.GetFullPath(Path.Combine([Path.GetFullPath(target, real), .. parts[(i + 1)..]])), hops + 1);
+            }
+
+            real = next;
+        }
+
+        return real;
+    }
 }

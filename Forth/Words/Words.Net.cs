@@ -354,6 +354,10 @@ internal static partial class Words {
                     return invalid;
                 }
 
+                if (state.Inspecting) {
+                    return Errors.Inspecting();
+                }
+
                 var host = ReadText(state, address, length).ToString();
                 var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
 
@@ -395,7 +399,7 @@ internal static partial class Words {
             Lifetime.Caller("The server", "CLOSE-SERVER")
         ] =
             Take((state, port) => {
-                if (Listen(port, out var server) is Error error) {
+                if (Listen(state, port, out var server) is Error error) {
                     return error;
                 }
 
@@ -677,7 +681,7 @@ internal static partial class Words {
                     return Errors.Token();
                 }
 
-                if (Listen(port, out var server) is Error error) {
+                if (Listen(state, port, out var server) is Error error) {
                     return error;
                 }
 
@@ -767,6 +771,10 @@ internal static partial class Words {
         var headers = job.RequestHeaders.ToArray();
         response = null!;
 
+        if (state.Inspecting) {
+            return Errors.Inspecting();
+        }
+
         job.RequestHeaders = [];
         job.ResponseHeaders.Clear();
 
@@ -833,8 +841,12 @@ internal static partial class Words {
             : new Error(Errors.NetworkFailure, $"{failure}: {task.Exception!.GetBaseException().Message}");
     }
 
-    private static Result Listen(long port, out Socket server) {
+    private static Result Listen(State state, long port, out Socket server) {
         server = null!;
+
+        if (state.Inspecting) {
+            return Errors.Inspecting();
+        }
 
         if (Port(port) is Error invalid) {
             return invalid;

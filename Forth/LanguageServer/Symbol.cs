@@ -18,4 +18,5 @@ internal class Symbol(string name, string definer, string file, int line, int st
     public bool Reads { get; set; }
     public bool Skips { get; set; }
     public bool Trials { get; set; }
+    public Meaning? Meaning { get; set; }
 }

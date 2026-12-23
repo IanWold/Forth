@@ -2,7 +2,7 @@
 
 This extension brings [Ian's Forth](https://ian.wold.guru/Forth/) to VS Code. As you type, it marks words it doesn't know, control structures that don't match, and stack comments that disagree with their code. It colors words as the prompt does, shows a word's help or stack comment when you hover over it, completes the words in scope with their stack effects, goes to a definition, finds every use of a word, and lists a file's definitions in the outline. It also runs a file, runs its tests, builds the project, and sends code to a prompt.
 
-Everything but the commands comes from `ians-forth --lsp`, the language server built into Ian's Forth, so a new word shows up in the editor as soon as Ian's Forth has it. The server reads your files without running any of them, following `INCLUDE`, `REQUIRE` and the project's packages, so opening a folder never runs its code.
+Everything but the commands comes from `ians-forth --lsp`, the language server built into Ian's Forth, so a new word shows up in the editor as soon as Ian's Forth has it. The server reads your files without running any of them, following `INCLUDE`, `REQUIRE` and the project's packages within the project's folder, so opening a folder never runs its code.
 
 ## Requirements
 

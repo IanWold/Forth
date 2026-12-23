@@ -209,14 +209,18 @@ internal static partial class Words {
                     return error;
                 }
 
-                var address = library.Find(symbol);
+                nint address = 0;
 
-                if (address == 0 && Platform.Abi == Abi.X86) {
-                    address = library.Find($"_{symbol}@{signature.StackBytes}") is var decorated and not 0 ? decorated : library.Find($"{symbol}@{signature.StackBytes}");
-                }
+                if (!state.Inspecting) {
+                    address = library.Find(symbol);
 
-                if (address == 0) {
-                    return new Error(Errors.MissingFunction, $"C function not found: {symbol} isn't in {library.Searched()}.");
+                    if (address == 0 && Platform.Abi == Abi.X86) {
+                        address = library.Find($"_{symbol}@{signature.StackBytes}") is var decorated and not 0 ? decorated : library.Find($"{symbol}@{signature.StackBytes}");
+                    }
+
+                    if (address == 0) {
+                        return new Error(Errors.MissingFunction, $"C function not found: {symbol} isn't in {library.Searched()}.");
+                    }
                 }
 
                 var word = new CFunction(signature, address, pointer: false);
@@ -300,9 +304,9 @@ internal static partial class Words {
                     return Errors.Argument($"Requires a C name, -- and a type, as in C-VALUE {name} errno -- int.");
                 }
 
-                var address = library.Find(symbol);
+                var address = state.Inspecting ? 0 : library.Find(symbol);
 
-                if (address == 0) {
+                if (address == 0 && !state.Inspecting) {
                     return new Error(Errors.MissingFunction, $"C function not found: {symbol} isn't in {library.Searched()}.");
                 }
 
@@ -312,7 +316,7 @@ internal static partial class Words {
                     comment += " ( F: -- r )";
                 }
 
-                state.Define(name, new Word(s => Native.Push(s, type, type.Read(address))) {
+                state.Define(name, new Word(s => s.Inspecting ? Errors.Inspecting() : Native.Push(s, type, type.Read(address))) {
                     Description = $"{comment}\n\nThe value of {symbol} in C.",
                     Source = $"C-VALUE {name} {symbol} -- {token}",
                 });
@@ -348,9 +352,9 @@ internal static partial class Words {
                     return Errors.Argument("Requires the name of a C variable.");
                 }
 
-                var address = library.Find(symbol);
+                var address = state.Inspecting ? 0 : library.Find(symbol);
 
-                if (address == 0) {
+                if (address == 0 && !state.Inspecting) {
                     return new Error(Errors.MissingFunction, $"C function not found: {symbol} isn't in {library.Searched()}.");
                 }
 
@@ -411,6 +415,10 @@ internal static partial class Words {
                 }
 
                 state.Define(name, new Word(s => {
+                    if (s.Inspecting) {
+                        return Errors.Inspecting();
+                    }
+
                     if (s.Stack.Count < 1) {
                         return Errors.Underflow(1);
                     }
@@ -559,6 +567,10 @@ internal static partial class Words {
 
                 if (library == 0) {
                     return Errors.Address();
+                }
+
+                if (state.Inspecting) {
+                    return Errors.Inspecting();
                 }
 
                 var name = ReadText(state, address, length).ToString();
@@ -1251,6 +1263,10 @@ internal static partial class Words {
     }
 
     private static Result OpenLibrary(State state, string name) {
+        if (state.Inspecting) {
+            return Errors.Inspecting();
+        }
+
         var folder = ".";
         Func<string, string?> extract = _ => null;
 

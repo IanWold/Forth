@@ -330,7 +330,7 @@ internal static partial class Words {
                 }
 
                 if (name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)) {
-                    return SavePicture(name, Encoding.UTF8.GetBytes(chart.ToSvg()));
+                    return SavePicture(state, name, Encoding.UTF8.GetBytes(chart.ToSvg()));
                 }
 
                 if (!name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) {
@@ -341,7 +341,7 @@ internal static partial class Words {
                     return Errors.Argument($"Requires a chart of at most {Picture.MaxPixels} pixels for a PNG, so save it as an SVG instead.");
                 }
 
-                return SavePicture(name, chart.ToPng());
+                return SavePicture(state, name, chart.ToPng());
             }),
 
         ["SPARKLINE", """
@@ -677,7 +677,7 @@ internal static partial class Words {
 
                 svg.Append("</svg>\n");
 
-                return SavePicture(name, Encoding.UTF8.GetBytes(svg.ToString()));
+                return SavePicture(state, name, Encoding.UTF8.GetBytes(svg.ToString()));
             }),
 
         ["SAVE-PNG", """
@@ -713,7 +713,7 @@ internal static partial class Words {
                     picture.Path([x1 - left + 2, top - y1 + 2, x2 - left + 2, top - y2 + 2], 2, 0);
                 }
 
-                return SavePicture(name, picture.ToPng());
+                return SavePicture(state, name, picture.ToPng());
             }),
 
         ["ERASE-DRAWING", """
@@ -889,7 +889,11 @@ internal static partial class Words {
         state.Graphics.Chart = picture;
     }
 
-    private static Result SavePicture(string name, ReadOnlySpan<byte> bytes) {
+    private static Result SavePicture(State state, string name, ReadOnlySpan<byte> bytes) {
+        if (state.Inspecting) {
+            return Errors.Inspecting();
+        }
+
         try {
             File.WriteAllBytes(name, bytes);
 

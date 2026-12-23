@@ -7,8 +7,15 @@ internal class LanguageServer(Stream input, Stream output) {
     private static readonly string[] TokenTypes = ["keyword", "function", "type", "number", "string", "comment"];
     private static readonly string[] TokenModifiers = ["declaration", "defaultLibrary"];
 
+    private const long Largest = 64 * 1024 * 1024;
+
     private readonly Dictionary<string, (string Uri, string[] Lines)> open = [];
     private readonly Dictionary<string, Analysis> analyses = [];
+    private readonly Queue<object?> inbox = [];
+    private readonly HashSet<object> cancelled = [];
+    private readonly object gate = new();
+    private (object? Id, string? Uri, CancellationTokenSource Source)? working;
+    private object? asking;
     private bool shutdown;
 
     public static int Serve() {
@@ -62,7 +69,9 @@ internal class LanguageServer(Stream input, Stream output) {
     }
 
     public int Run() {
-        while (Receive() is { } message) {
+        new Thread(Listen) { IsBackground = true }.Start();
+
+        while (Next() is { } message) {
             var method = Get(message, "method") as string;
             var parameters = Get(message, "params");
             var asked = message is OrderedDictionary<string, object?> members && members.ContainsKey("id");
@@ -75,6 +84,12 @@ internal class LanguageServer(Stream input, Stream output) {
             object? result;
 
             try {
+                lock (gate) {
+                    if (asking is not null && cancelled.Contains(asking)) {
+                        throw new OperationCanceledException();
+                    }
+                }
+
                 result = Handle(method ?? "", parameters, out var known);
 
                 if (!known) {
@@ -84,6 +99,13 @@ internal class LanguageServer(Stream input, Stream output) {
 
                     continue;
                 }
+            }
+            catch (OperationCanceledException) {
+                if (asked) {
+                    Send(Of(("jsonrpc", "2.0"), ("id", id), ("error", Of(("code", Number(-32800)), ("message", "Cancelled.")))));
+                }
+
+                continue;
             }
             catch (Exception exception) when (exception is not OutOfMemoryException) {
                 if (asked) {
@@ -181,8 +203,21 @@ internal class LanguageServer(Stream input, Stream output) {
         var path = PathOf(uri);
 
         open[path] = (uri, Reader.Split(text));
+        analyses.Remove(path);
 
-        var analysis = Analyze(path);
+        if (Superseded(uri)) {
+            return;
+        }
+
+        Analysis analysis;
+
+        try {
+            analysis = Analyze(path);
+        }
+        catch (OperationCanceledException) {
+            return;
+        }
+
         List<object?> diagnostics = [..
             analysis.Diagnostics.Where(diagnostic => diagnostic.File == path).Select(diagnostic => Of(
                 ("range", Range(diagnostic.Line, diagnostic.Start, diagnostic.Line, diagnostic.End)),
@@ -197,11 +232,95 @@ internal class LanguageServer(Stream input, Stream output) {
     }
 
     private Analysis Analyze(string path) {
-        var analysis = new Reader(file => open.TryGetValue(file, out var document) ? document.Lines : Disk(file)).Read(path);
+        using var source = new CancellationTokenSource();
 
-        analyses[path] = analysis;
+        lock (gate) {
+            working = (asking, open.TryGetValue(path, out var document) ? document.Uri : null, source);
 
-        return analysis;
+            if (asking is not null && cancelled.Contains(asking)) {
+                source.Cancel();
+            }
+        }
+
+        try {
+            var analysis = new Reader(file => open.TryGetValue(file, out var document) ? document.Lines : Disk(file)).Read(path, source.Token);
+
+            analyses[path] = analysis;
+
+            return analysis;
+        }
+        finally {
+            lock (gate) {
+                working = null;
+            }
+        }
+    }
+
+    private void Listen() {
+        while (true) {
+            object? message;
+
+            try {
+                message = Receive();
+            }
+            catch (Exception exception) when (exception is IOException or ObjectDisposedException) {
+                message = null;
+            }
+
+            lock (gate) {
+                if (message is not null) {
+                    Interrupt(message);
+                }
+
+                inbox.Enqueue(message);
+                Monitor.Pulse(gate);
+            }
+
+            if (message is null) {
+                return;
+            }
+        }
+    }
+
+    private object? Next() {
+        lock (gate) {
+            if (asking is not null) {
+                cancelled.Remove(asking);
+            }
+
+            while (inbox.Count == 0) {
+                Monitor.Wait(gate);
+            }
+
+            var message = inbox.Peek() is null ? null : inbox.Dequeue();
+
+            asking = message is OrderedDictionary<string, object?> members && members.ContainsKey("method") && members.TryGetValue("id", out var id) ? id : null;
+
+            return message;
+        }
+    }
+
+    private void Interrupt(object message) {
+        var method = Get(message, "method") as string;
+
+        if (method == "$/cancelRequest" && Get(Get(message, "params"), "id") is { } id) {
+            if (Equals(asking, id) || inbox.Any(queued => Equals(Get(queued, "id"), id))) {
+                cancelled.Add(id);
+            }
+
+            if (working is { Id: { } busy } asked && Equals(busy, id)) {
+                asked.Source.Cancel();
+            }
+        }
+        else if (method == "exit" || method is "textDocument/didOpen" or "textDocument/didChange" or "textDocument/didClose" && working is { Id: null, Uri: { } busy } && Get(Get(Get(message, "params"), "textDocument"), "uri") as string == busy) {
+            working?.Source.Cancel();
+        }
+    }
+
+    private bool Superseded(string uri) {
+        lock (gate) {
+            return inbox.Any(queued => Get(queued, "method") is "textDocument/didOpen" or "textDocument/didChange" or "textDocument/didClose" && Get(Get(Get(queued, "params"), "textDocument"), "uri") as string == uri);
+        }
     }
 
     private (Analysis Analysis, Document Document, string Path, int Line, int Character)? Find(object? parameters) {
@@ -262,8 +381,15 @@ internal class LanguageServer(Stream input, Stream output) {
         }
 
         var effect = symbol.Comment ?? Highlighter.Effect(word);
+        var value = symbol.Meaning is { Constant: true, Known: true } constant
+            ? string.Concat(constant.Cells.Select(cell => $"{Forth.Number.Format(cell, 10)} ").Concat(constant.Floats.Select(real => $"{Forth.Number.FormatScientific(real, 17, engineering: false)} ")))
+            : "";
 
-        builder.Append("```forth\n").Append($"{symbol.Definer} {symbol.Name} {effect}".TrimEnd()).Append("\n```\n");
+        builder.Append("```forth\n").Append($"{value}{symbol.Definer} {symbol.Name} {effect}".TrimEnd()).Append("\n```\n");
+
+        if (symbol.Meaning is { Known: false, Maker: "CONSTANT" or "2CONSTANT" or "FCONSTANT" or "VALUE" or "2VALUE" or "FVALUE" }) {
+            builder.Append("\nIts value isn't known without running the program.\n");
+        }
 
         if (analysis.Documents.TryGetValue(symbol.File, out var document)) {
             List<string> above = [];
@@ -466,7 +592,7 @@ internal class LanguageServer(Stream input, Stream output) {
 
     private static string[]? Disk(string path) {
         try {
-            return File.Exists(path) ? Reader.Split(File.ReadAllText(path)) : null;
+            return new FileInfo(path) is { Exists: true, Length: <= Largest } ? Reader.Split(File.ReadAllText(path)) : null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
             return null;

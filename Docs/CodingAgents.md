@@ -91,7 +91,7 @@ What suits Forth suits an agent too: small steps, each one checked before the ne
 
 `/MOD` leaves the remainder as well as the quotient, so this wants `/`. The checker only counts items, so a definition that it agrees with has the right number of them, but not necessarily the right ones in the right order, and that's what tests are for.
 
-`ians-forth --check` reads files and reports the same warnings, along with words that don't exist and definitions that aren't finished, without running any of them, so it's safe on code you haven't read yet. It follows `REQUIRE` and `INCLUDE` into the files they load.
+`ians-forth --check` reads files and reports the same warnings, along with words that don't exist and definitions that aren't finished, without running any of them, so it's safe on code you haven't read yet. It follows `REQUIRE` and `INCLUDE` into the files they load, within the project's folder.
 
 Then test the definition. A test runs some code after `T{`, and compares what it leaves with what comes after `->`, up to `}T`. Tests go in files of their own, and `ians-forth --test tests/*.fth` runs each file in a fresh Ian's Forth and says how many tests passed, with the file, line and column of each one that failed. It also lists the memory that each file left allocated and the files it left open, which is worth reading even when every test passes. Look for the count, since a file with no tests in it says "No tests ran." and leaves with exit status 0. [Testing](Testing.md) covers tests in full, and when a failure isn't clear, `~~` from [Finding Bugs](Debugging.md) prints the stack whenever the program reaches it, without stopping for anyone to answer.
 

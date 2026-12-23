@@ -460,15 +460,24 @@ The C interface reaches the whole process, so a wrong declaration or a bad point
 What isn't trusted is data from outside, such as files, sockets, web pages and archives.
 The words that read it limit how much a document can make them do, and they're tested with random and damaged input.
 
-Tools read a program without running any of it: the editor's language server, the formatter, the site's highlighter and `ians-forth --get`.
+Inspecting a program isn't running it, and an incomplete answer is better than one that runs your code.
+Tools read a program without running any of it: the editor's language server, `ians-forth --check`, the formatter, the site's highlighter and `ians-forth --get`.
+To learn what a program declares, the language server and `--check` run some of Ian's Forth's own words: the declaring words, such as CONSTANT, VARIABLE, CREATE, BEGIN-STRUCTURE, VOCABULARY and C-FUNCTION, and the stack and arithmetic words that work out the numbers they're given.
+They decide by which word it is, never by its name or its source, so a word of your own named CONSTANT, or a synonym for one, gains nothing.
+Your definitions, your immediate words, DOES> actions, deferred words, callbacks and C functions never run, and C-FUNCTION records a function's name and types without looking for it.
+What only running would tell, such as a constant made from one of your words, they show as unknown rather than guess.
+
+The language server and `--check` read only the files in the project's folder, which holds its packages, or for a file outside a project, its own folder and your own packages folder, and an INCLUDE of a file anywhere else is a warning rather than read.
+A check has a budget, so a huge file or one nested without end stops with a note rather than keeping the editor busy, and the editor can cancel one.
+Inside these tools, the words that write files, run programs, use the network, load or call C libraries, or start tasks refuse as well, as a second fence in case one of Ian's Forth's own words reaches them.
 `--get` reads project files with only the project words, so a project file can't run code, and it fetches packages without loading them.
 Running code is always something you ask for.
 
 Code that a coding agent wrote is code you run with your authority, like any other.
 Nothing in Ian's Forth limits what a program can do, so run code you haven't read where a mistake can't reach what matters, such as in a container or as another user.
 
-There's no sandbox, no restricted mode, and no set of words that's safe to hand to code you don't trust.
-Leaving words out wouldn't make one while the memory words and the C interface are there.
+There's no sandbox, no restricted mode for running a program, and no set of words that's safe to hand to code you don't trust.
+The second fence in the tools isn't one, since they never run your code in the first place, and leaving words out wouldn't make one while the memory words and the C interface are there.
 
 Each release has a file named SHA256SUMS that lists the SHA-256 checksum of every other file in it, and the install scripts check what they download against it before installing anything.
 A checksum shows that a download is whole but not who built it, so GitHub also attests where each release's files, and the binaries inside its archives, were built, and `gh attestation verify` shows the commit and the workflow.

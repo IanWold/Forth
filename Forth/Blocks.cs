@@ -17,6 +17,8 @@ internal class Blocks(Memory memory, string path) {
     private int current = -1;
     private SafeFileHandle? file;
 
+    public bool ReadOnly { get; set; }
+
     public static bool IsValid(long number) =>
         number is >= 1 and <= int.MaxValue;
 
@@ -133,6 +135,10 @@ internal class Blocks(Memory memory, string path) {
 
     private Result Write(int index) {
         var number = numbers[index];
+
+        if (ReadOnly) {
+            return Errors.Inspecting();
+        }
 
         try {
             RandomAccess.Write(Open(create: true)!, MemoryMarshal.AsBytes(memory.Span(Address(index), Size)), (number - 1) * Bytes);

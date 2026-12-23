@@ -22,6 +22,10 @@ internal record CFunction : Word {
     public bool Blocking { get; set; }
 
     private unsafe Result Invoke(State state) {
+        if (state.Inspecting) {
+            return Errors.Inspecting();
+        }
+
         var signature = Signature;
         var arguments = signature.Arguments;
         var count = arguments.Length;

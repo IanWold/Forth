@@ -54,6 +54,10 @@ internal static partial class Words {
             """
         ] =
             Text((state, name) => {
+                if (state.Inspecting) {
+                    return Errors.Inspecting();
+                }
+
                 state.Stack.Push(Attempt(() => Directory.SetCurrentDirectory(name), Errors.SetDirFailed));
                 return Result.Ok;
             }),
@@ -633,6 +637,10 @@ internal static partial class Words {
             Lifetime.ShortLived()
         ] =
             new(state => {
+                if (state.Inspecting) {
+                    return Errors.Inspecting();
+                }
+
                 try {
                     return PushText(state, Path.GetTempFileName());
                 }
@@ -661,6 +669,10 @@ internal static partial class Words {
             Lifetime.ShortLived()
         ] =
             new(state => {
+                if (state.Inspecting) {
+                    return Errors.Inspecting();
+                }
+
                 try {
                     return PushText(state, Directory.CreateTempSubdirectory("ians-forth-").FullName);
                 }
