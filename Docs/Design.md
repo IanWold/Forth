@@ -364,6 +364,28 @@ On the machine and the one core that Benchmarks/README.md was measured on, start
 Past that, the operating system's limit on threads decides, which on Linux is the limit on a user's processes and the one that systemd puts on each session, about 37,000 there, and START-TASK throws -59 when it's reached.
 So a program can count on thousands of tasks at once, but not tens of thousands, which would need tasks that aren't threads.
 
+## Three kinds of time
+
+Ian's Forth keeps three kinds of time apart.
+An instant is a moment, the same everywhere, which NOW leaves as Unix time in seconds and UTIME in microseconds, and which S>TIME? and TIME>S read and write as ISO 8601.
+A duration is a length of time, which every word that waits or limits takes in milliseconds, as MS, TIMEOUT-EXECUTE, WAIT-CHANNELS, TICKER and ALARM do, and which S>DURATION? and DURATION>S read and write as text such as `5m`.
+A date and time in a zone is what a clock on the wall shows, which TIME&DATE leaves, and which an instant becomes when UTC-OFFSET or ZONE-OFFSET is added to it before TIME>DATE takes it apart.
+Adding seconds to an instant is exact, but adding a day to a date in a zone isn't the same as adding 86,400 seconds when the clocks change, which is why the three are kept apart.
+
+Instants read the wall clock, which the system can set back or forward, and measuring and waiting read a monotonic clock, which only goes forward, so changing the system's clock doesn't upset a timer.
+NOW, UTIME, TIME&DATE, the time at the start of a log line and the time inside UUID7 read the wall clock, and COUNTER, TIMER, MS, TIMEOUT-EXECUTE, WAIT-CHANNELS's limit, TICKER and ALARM read the monotonic one.
+A ticker keeps to the schedule it started with, so its ticks don't drift, and it drops a tick that its task wasn't ready for, as Go's time.Ticker does.
+Tickers and alarms are channels whose due ticks are worked out whenever a task looks at them, so they cost what a channel costs, with no thread of their own.
+
+FAKE-CLOCK-EXECUTE gives a word, and every task under it, a clock of their own, which all of those readings go through, so a test controls time without the code it tests taking a clock as an argument.
+The fake clock stands still while they compute, and jumps to the next time one of them waits for once they all wait, none of them on the outside world, and every other task has had a turn, as Go's testing/synctest does.
+Waits on the outside world, such as sockets, programs, serial ports, keys and BLOCKING C functions, take their real time, since a fake clock can't make the world answer sooner, and so do file times, BENCH, PROFILE and the timings of --test.
+A TIMEOUT-EXECUTE around FAKE-CLOCK-EXECUTE keeps to the real clock, so it still stops a test that never ends.
+
+A deadline belongs to the task, so a TIMEOUT-EXECUTE inside another ends at the earlier of the two.
+Around a task group, a deadline that passes cancels the group's tasks, but a task only stops at a wait, so one that computes without ever waiting keeps the group, and the deadline, waiting until it does, which is the cost of tasks that take turns.
+A task started inside TIMEOUT-EXECUTE but outside any group belongs to the program, so the deadline doesn't reach it.
+
 ## Packages load the same everywhere
 
 The same Ian's Forth, project file, lock file and package contents give the same definitions, whatever the program did before it loaded them.

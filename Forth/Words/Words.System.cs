@@ -916,10 +916,12 @@ public static partial class Words {
             Limits nest, and the nearest one wins, so an inner limit can't give xt more time than an outer one allows.
             Each task has its own limits.
             The time counts while other tasks take their turns, since a limit is a deadline rather than a share of the task's own time.
+            Around TASK-GROUP-EXECUTE, it cancels the group's tasks too, which stop at their next wait, so a task of the group that never waits holds the limit up until it does.
+            On the fake clock of FAKE-CLOCK-EXECUTE, the limit counts fake time, so it only stops xt while xt waits.
 
             TIMEOUT-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CATCH, EXECUTE, MS, HTTP-TIMEOUT, RUN
+            See also: CATCH, EXECUTE, MS, ALARM, HTTP-TIMEOUT, RUN, FAKE-CLOCK-EXECUTE
             """
         ] =
             new(state => {
@@ -932,16 +934,14 @@ public static partial class Words {
                     return Errors.Token();
                 }
 
-                var perMillisecond = Stopwatch.Frequency / 1000;
-                var limit = (long)Math.Min((ulong)stateStack.Pop(), (ulong)(long.MaxValue / 4 / perMillisecond));
+                var limit = (long)Math.Min((ulong)stateStack.Pop(), long.MaxValue);
                 var job = state.Job;
                 var previous = job.Deadline;
-
-                var deadline = Stopwatch.GetTimestamp() + limit * perMillisecond;
+                var deadline = Clock.Later(job.Clock, limit);
 
                 job.Deadline = Math.Min(previous, deadline);
 
-                using var alarm = new Alarm(state, deadline);
+                using var alarm = job.Clock is null ? new Alarm(state, deadline) : null;
 
                 try {
                     return word.Call(state);

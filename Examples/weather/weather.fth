@@ -9,5 +9,6 @@ PARSE-OPTIONS
 
 NEXT-ARG DUP [IF] S" Unexpected argument %s." FORMAT USAGE-ERROR [ELSE] 2DROP [THEN]
 TAKE 0< [IF] TAKE S" --count needs a number of 0 or more, not %d." FORMAT USAGE-ERROR [THEN]
+EVERY 1 < [IF] EVERY DURATION>S S" --every needs a time above 0s, not %s." FORMAT USAGE-ERROR [THEN]
 
 PORT BAUD CONNECT  DUP EVERY TAKE WATCH  DISCONNECT

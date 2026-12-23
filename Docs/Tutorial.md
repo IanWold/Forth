@@ -512,15 +512,15 @@ A task runs a word while the rest of your program carries on. Tasks take turns: 
 Making a task takes three steps. `TASK` names it and `CONSTRUCT` gets it ready:
 
 ```forth
-TASK TICKER
-TICKER CONSTRUCT
+TASK CLOCK
+CLOCK CONSTRUCT
 : TICKS ( -- )  4 1 DO ." Tick " I . CR 1000 MS LOOP ;
 ```
 
-Then `START-TASK` gives it a word to run. At the prompt, tasks take their turns while Ian's Forth waits for you to type, so once `TICKER` has started, it prints a line every second above the line that you're typing, and you can carry on in the meantime:
+Then `START-TASK` gives it a word to run. At the prompt, tasks take their turns while Ian's Forth waits for you to type, so once `CLOCK` has started, it prints a line every second above the line that you're typing, and you can carry on in the meantime:
 
 ```
-||> ' TICKS TICKER START-TASK
+||> ' TICKS CLOCK START-TASK
     Tick 1
     Tick 2
 <0>
@@ -540,7 +540,7 @@ A task that never waits never lets the others have a turn, so put `PAUSE` in any
 ```
 ||> .TASKS
     OPERATOR  running
-    TICKER    waiting  waits in MS, 399 ms left
+    CLOCK     waiting  waits in MS, 399 ms left
 <0>
 ```
 

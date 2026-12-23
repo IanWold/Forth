@@ -1,4 +1,4 @@
-Ian's Forth has testing built in. It has the words that the Forth standard's own tests are written with, and it can run files of tests from the command line, list the definitions that they never ran, try a property with random inputs, and check assertions inside definitions. This guide assumes you've read the [tutorial](Tutorial.md), or know some Forth already.
+Ian's Forth has testing built in. It has the words that the Forth standard's own tests are written with, and it can run files of tests from the command line, list the definitions that they never ran, try a property with random inputs, run code that waits on a fake clock, and check assertions inside definitions. This guide assumes you've read the [tutorial](Tutorial.md), or know some Forth already.
 
 ## Writing a test
 
@@ -163,6 +163,31 @@ T{ S" Ada" S" Hello, Ada!" ' GREET PRINTS? -> TRUE }T
 ```
 
 What the word prints doesn't reach the screen. It can use the items under the string, as `GREET` uses `Ada` here.
+
+## Testing with time
+
+A word that waits takes as long to test as it waits, and a word that reads the time gets a different answer each time it runs. `FAKE-CLOCK-EXECUTE` runs a word on a fake clock, which starts at the Unix time you give it and stands still while the word works. When the word waits, the clock jumps straight to the end of the wait, so this test of four minutes takes no time at all:
+
+```forth
+S" 2026-12-14T09:30:00Z" S>TIME? DROP CONSTANT MORNING
+: IN-THE-MORNING ( i*x xt -- j*x )  MORNING SWAP FAKE-CLOCK-EXECUTE ;
+: STEEP ( -- n )  4 60 * 1000 * MS  NOW ;
+T{ ' STEEP IN-THE-MORNING -> MORNING 240 + }T
+```
+
+Everything that reads the time or waits for it reads the fake clock instead, from `NOW`, `COUNTER` and the time on a log line to `MS`, `TIMEOUT-EXECUTE`, `TICKER` and `ALARM`. So a test can check the exact times that a ticker gives, even when the word is slower than its ticker:
+
+```forth
+: TICK ( ticker -- ticker n )  DUP RECEIVE DROP ;
+: SLOWLY ( ticker -- n1 n2 n3 )  TICK SWAP  2500 MS  TICK SWAP  2500 MS  TICK NIP ;
+T{ 1000 ' SLOWLY ' TICKER-EXECUTE IN-THE-MORNING -> MORNING 1+ MORNING 2 + MORNING 4 + }T
+```
+
+The ticks are a second apart, but the word takes two and a half seconds between them, so it gets the tick it missed straight away, and the ticks between are dropped.
+
+The tasks that the word starts are on the fake clock too, and `FAKE-CLOCK-EXECUTE` waits for them, as `TASK-GROUP-EXECUTE` does. The clock only jumps once every one of them is waiting, so tasks that pass work to each other get as far as they can before time moves. It doesn't jump while one of them waits on the outside world, such as a socket, a program or a key, since it can't tell when the answer will come, so those waits take their real time. A loop that only `PAUSE`s never sees the clock move, so wait with `MS` instead.
+
+A `TIMEOUT-EXECUTE` around `FAKE-CLOCK-EXECUTE` keeps to the real clock, so it still stops a test that never ends.
 
 ## Assertions
 

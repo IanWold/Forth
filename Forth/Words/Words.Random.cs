@@ -218,7 +218,8 @@ public static partial class Words {
                     return new Error(Errors.Unsupported, "Unable to get random bytes from the operating system.");
                 }
 
-                var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                var microseconds = Clock.Microseconds(state.Job.Clock);
+                var now = microseconds / 1000 - (microseconds % 1000 < 0 ? 1 : 0);
 
                 if (now > state.UuidTime) {
                     state.UuidTime = now;

@@ -66,6 +66,7 @@ Tasks are threads of the operating system, which count against the limit on how 
 
 The waiting benchmarks have many tasks wait at once.
 wait-ms has 100 tasks each wait 10 milliseconds ten times, so it can't take less than 100 milliseconds, and the rest is start-up and the cost of waiting.
+ticker has 100 tasks each take ten ticks of a `TICKER` of their own that ticks every 10 milliseconds, so it can't take less than 100 milliseconds either, and set beside wait-ms it shows what a ticker costs over `MS`.
 wait-socket has 100 tasks each connect to a server in the same program, on port 8790, and wait for it to greet them.
 write-socket sends a million lines over a socket, one `WRITE-LINE` at a time, to a task in the same program that counts them, on port 8791, which shows whether writing to a socket needs a buffer.
 
