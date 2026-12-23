@@ -107,7 +107,7 @@ S" 2026-12-25" S" (\d+)-(\d+)-(\d+)" S" $3/$2/$1" REPLACE-ALL TYPE  \ 25/12/2026
 
 `SCANNER` and `SCAN?` read text a token at a time with regular expressions, in time that grows with the text's length, which is what a parser needs, and the [parser tutorial](Parser.md) writes one. Gforth's `SCAN` and `SKIP` find characters in a string, `LETTER?`, `SPACE?`, `UPPER?`, `LOWER?` and `DIGIT?` check what kind of character something is, and `XC-CATEGORY` leaves Unicode's category for it.
 
-`NOW` leaves the time as Unix time, in seconds. `S>TIME?` reads dates as ISO 8601 and HTTP headers write them, and `TIME>S` writes them with the placeholders that the `date` command uses. `UTC-OFFSET` and `ZONE-OFFSET` turn UTC into local time, and `S>DURATION?` reads durations such as `1h30m`:
+`NOW` leaves the time as Unix time, in seconds. `S>TIME?` reads dates as ISO 8601 and HTTP headers write them, and `TIME>S` writes them with the placeholders that the `date` command uses. `UTC-OFFSET` and `ZONE-OFFSET` turn UTC into local time, `TIME>ZONE-DATE` and `ZONE-DATE>TIME` add days and months in a time zone, and `S>DURATION?` reads durations such as `1h30m`:
 
 ```forth
 S" 2026-12-14T09:30:00Z" S>TIME? DROP S" %A %-d %B" TIME>S TYPE  \ Monday 14 December

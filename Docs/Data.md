@@ -533,7 +533,31 @@ All of these work in UTC. `UTC-OFFSET` leaves how many seconds the computer's ti
 1797240600 DUP S" Asia/Tokyo" ZONE-OFFSET + S" %H:%M in Tokyo" TIME>S TYPE  \ 18:30 in Tokyo
 ```
 
-Zones have names such as `Asia/Tokyo` and `Europe/Paris` on Linux and macOS, while Windows has names of its own, such as `Tokyo Standard Time`.
+Zones have names such as `Asia/Tokyo` and `Europe/Paris` on Linux and macOS, while Windows has names of its own, such as `Tokyo Standard Time`. An empty name means the computer's own zone, the one `UTC-OFFSET` uses.
+
+`TIME>ZONE-DATE` takes a time apart as a clock in a zone shows it, and `ZONE-DATE>TIME` puts a date and time in a zone back together, carrying over as `DATE>TIME` does. Between them, they add days, months and years in a zone. That keeps the time on the clock when summer time starts or ends along the way, where adding the seconds in a month doesn't:
+
+```forth
+: NEW-YORK ( -- addr u )  S" America/New_York" ;
+: .NEW-YORK ( n -- )  DUP NEW-YORK ZONE-OFFSET +  S" %F %R" TIME>S TYPE ;
+: MONTH-LATER ( n -- n2 )  NEW-YORK TIME>ZONE-DATE  >R 1+ R>  NEW-YORK ZONE-DATE>TIME ;
+S" 2027-03-01T09:30:00-05:00" S>TIME? DROP CONSTANT LESSON
+LESSON MONTH-LATER .NEW-YORK  \ 2027-04-01 09:30
+LESSON 31 86400 * + .NEW-YORK  \ 2027-04-01 10:30
+```
+
+A month after January 31 is March 3, since February 31 carries over into March:
+
+```forth
+0 30 9 31 1 2027 NEW-YORK ZONE-DATE>TIME MONTH-LATER .NEW-YORK  \ 2027-03-03 09:30
+```
+
+When the clocks go forward, the times that they skip never happen, so `ZONE-DATE>TIME` moves one of them forward by as much as the clocks went forward, and half past two on the morning that summer time starts is half past three. When the clocks go back, the times that they repeat happen twice, and it takes the earlier one, from before the clocks went back. Either way, every date and time in a zone means one moment:
+
+```forth
+0 30 2 14 3 2027 NEW-YORK ZONE-DATE>TIME .NEW-YORK  \ 2027-03-14 03:30
+0 30 1 7 11 2027 NEW-YORK ZONE-DATE>TIME S" %R UTC" TIME>S TYPE  \ 05:30 UTC
+```
 
 `S>DURATION?` reads a duration such as `1h30m` or `250ms`, as Go writes them, and leaves it in milliseconds, which is what `MS` and `HTTP-TIMEOUT` take. `DURATION>S` writes one. A Unix time counts seconds, so multiply the difference between two times by 1000 to write it as a duration:
 

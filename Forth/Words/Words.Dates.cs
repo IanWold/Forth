@@ -43,7 +43,7 @@ public static partial class Words {
             The time is the computer's local time.
             NOW leaves the time as Unix time, in UTC, which is easier to store and compare, and TIME>S writes it as text.
 
-            See also: NOW, TIME>DATE, TIME>S, MS
+            See also: NOW, TIME>DATE, TIME>ZONE-DATE, TIME>S, MS
             """
         ] =
             new(state => {
@@ -412,20 +412,14 @@ public static partial class Words {
                 1797240600 TIME>DATE . . . . . .  \ 2026 12 14 9 30 0
 
             Months count from 1 for January, and hours from 0 to 23.
-            To take the local time apart, add UTC-OFFSET first, as in DUP UTC-OFFSET + TIME>DATE.
+            TIME>ZONE-DATE takes it apart in a time zone instead, such as the computer's own.
 
             TIME>DATE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: DATE>TIME, DAY-OF-WEEK, TIME>S, TIME&DATE
+            See also: DATE>TIME, TIME>ZONE-DATE, DAY-OF-WEEK, TIME>S, TIME&DATE
             """
         ] =
-            Require((s, time) => {
-                var days = Days(time);
-                var seconds = time - days * 86400;
-                var (year, month, day) = CivilFromDays(days);
-
-                s.Push(seconds % 60, seconds / 60 % 60, seconds / 3600, day, month, year);
-            }),
+            Require((s, time) => PushDate(s, time, 0)),
 
         ["DATE>TIME", """
             ( n1 n2 n3 n4 n5 n6 -- n7 )
@@ -439,48 +433,15 @@ public static partial class Words {
 
                 0 0 0 14 100 + 12 2026 DATE>TIME S" %F" TIME>S TYPE  \ 2027-03-24
 
+            ZONE-DATE>TIME does the same for a date and time in a time zone.
             It throws exception -11 if the time is too far from 1970 for a number to hold.
 
             DATE>TIME isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: TIME>DATE, S>TIME?, TIME&DATE
+            See also: TIME>DATE, ZONE-DATE>TIME, S>TIME?, TIME&DATE
             """
         ] =
-            new(state => {
-                var stateStack = state.Stack;
-                if (stateStack.Count < 6) {
-                    return Errors.Underflow(6);
-                }
-
-                var year = stateStack.Pop();
-                var month = stateStack.Pop();
-                var day = stateStack.Pop();
-                var hour = stateStack.Pop();
-                var minute = stateStack.Pop();
-                var second = stateStack.Pop();
-
-                Int128 time;
-
-                try {
-                    checked {
-                        var months = month - 1;
-                        var years = months / 12 - (months % 12 < 0 ? 1 : 0);
-
-                        time = ((Int128)DaysFromCivil(year + years, months - years * 12 + 1, 1) + day - 1) * 86400 + (Int128)hour * 3600 + (Int128)minute * 60 + second;
-                    }
-                }
-                catch (OverflowException) {
-                    time = Int128.MaxValue;
-                }
-
-                if (time < long.MinValue || time > long.MaxValue) {
-                    return new Error(Errors.OutOfRange, "Requires a date and time that Unix time can hold in a cell.");
-                }
-
-                stateStack.Push((long)time);
-
-                return Result.Ok;
-            }),
+            new(state => state.Stack.Count < 6 ? Errors.Underflow(6) : PopDate(state.Stack, null)),
 
         ["DAY-OF-WEEK", """
             ( n -- u )
@@ -511,7 +472,7 @@ public static partial class Words {
 
             UTC-OFFSET isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: ZONE-OFFSET, TIME>S, TIME&DATE
+            See also: ZONE-OFFSET, TIME>ZONE-DATE, TIME>S, TIME&DATE
             """
         ] =
             Require((s, time) => s.Push(ZoneOffset(TimeZoneInfo.Local, time))),
@@ -526,35 +487,87 @@ public static partial class Words {
 
             The names are the ones in the IANA database that Linux and macOS use, such as Europe/Paris, Asia/Tokyo and UTC.
             On Windows, only Windows's own names work, such as Romance Standard Time for Paris.
+            An empty string means the computer's own time zone, so S" " ZONE-OFFSET leaves what UTC-OFFSET does.
             It throws exception -278 if it can't find the time zone.
 
             ZONE-OFFSET isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: UTC-OFFSET, TIME>S
+            See also: UTC-OFFSET, TIME>ZONE-DATE, ZONE-DATE>TIME, TIME>S
             """
         ] =
             new(state => {
+                if (PopZone(state, 3, out var zone) is Error error) {
+                    return error;
+                }
+
                 var stateStack = state.Stack;
-                if (stateStack.Count < 3) {
-                    return Errors.Underflow(3);
-                }
-
-                if (!TryPopRegion(state, out var address, out var length)) {
-                    return Errors.Range();
-                }
-
-                var time = stateStack.Pop();
-                var name = ReadText(state, address, length).ToString();
-
-                try {
-                    stateStack.Push(ZoneOffset(TimeZoneInfo.FindSystemTimeZoneById(name), time));
-                }
-                catch (Exception exception) when (exception is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException or SecurityException or IOException or UnauthorizedAccessException) {
-                    return new Error(Errors.UnknownZone, $"Unable to find the time zone {name}.");
-                }
+                stateStack.Push(ZoneOffset(zone, stateStack.Pop()));
 
                 return Result.Ok;
             }),
+
+        ["TIME>ZONE-DATE", """
+            ( n addr u -- n2 n3 n4 n5 n6 n7 )
+
+            Takes the Unix time n apart into the second n2, minute n3, hour n4, day n5, month n6 and year n7 that a clock shows at that moment in the time zone named in the string.
+            They're in the order that TIME&DATE leaves them, with the year on top.
+
+                1797240600 S" Europe/Paris" TIME>ZONE-DATE . . . . . .  \ 2026 12 14 10 30 0
+                1797240600 S" America/Chicago" TIME>ZONE-DATE . . . . . .  \ 2026 12 14 3 30 0
+
+            ZONE-DATE>TIME puts the parts back together, so between them they add days, months and years to a time in a zone, keeping the time on the clock.
+            The names are the ones that ZONE-OFFSET takes, and an empty string means the computer's own time zone, the one that TIME&DATE shows.
+            It throws exception -278 if it can't find the time zone.
+
+            TIME>ZONE-DATE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: ZONE-DATE>TIME, TIME>DATE, ZONE-OFFSET, TIME&DATE
+            """
+        ] =
+            new(state => {
+                if (PopZone(state, 3, out var zone) is Error error) {
+                    return error;
+                }
+
+                var stateStack = state.Stack;
+                var time = stateStack.Pop();
+
+                PushDate(stateStack, time, ZoneOffset(zone, time));
+
+                return Result.Ok;
+            }),
+
+        ["ZONE-DATE>TIME", """
+            ( n1 n2 n3 n4 n5 n6 addr u -- n7 )
+
+            Leaves the Unix time n7 at which a clock in the time zone named in the string shows the second n1, minute n2, hour n3, day n4, month n5 and year n6, the order that TIME&DATE leaves them in.
+
+                0 30 10 14 12 2026 S" Europe/Paris" ZONE-DATE>TIME .  \ 1797240600
+
+            A number outside its usual range carries over into the next part, as it does for DATE>TIME, so adding 1 to the month of January 31 gives March 3, or March 2 in a leap year.
+            With TIME>ZONE-DATE, that adds days, months and years to a time, and keeps the time on the clock when summer time starts or ends in between, as adding seconds doesn't:
+
+                : .PARIS ( n -- )  DUP S" Europe/Paris" ZONE-OFFSET +  S" %F %R" TIME>S TYPE ;
+                : MONTH-LATER ( n -- n2 )  S" Europe/Paris" TIME>ZONE-DATE  >R 1+ R>  S" Europe/Paris" ZONE-DATE>TIME ;
+                S" 2027-03-14T09:30:00+01:00" S>TIME? DROP CONSTANT MARKET-DAY
+                MARKET-DAY MONTH-LATER .PARIS  \ 2027-04-14 09:30
+                MARKET-DAY 31 86400 * + .PARIS  \ 2027-04-14 10:30
+
+            When the clocks go forward, the times that they skip never happen, so a time among them moves forward by as much as the clocks went forward.
+            When the clocks go back, the times that they repeat happen twice, and a time among them is the earlier of the two, before the clocks went back:
+
+                0 30 2 28 3 2027 S" Europe/Paris" ZONE-DATE>TIME .PARIS  \ 2027-03-28 03:30
+                0 30 2 31 10 2027 S" Europe/Paris" ZONE-DATE>TIME S" %R UTC" TIME>S TYPE  \ 00:30 UTC
+
+            The names are the ones that ZONE-OFFSET takes, and an empty string means the computer's own time zone, the one that TIME&DATE shows.
+            It throws exception -278 if it can't find the time zone, and exception -11 if the time is too far from 1970 for a number to hold.
+
+            ZONE-DATE>TIME isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TIME>ZONE-DATE, DATE>TIME, ZONE-OFFSET, TIME&DATE
+            """
+        ] =
+            new(state => PopZone(state, 8, out var zone) is Error error ? error : PopDate(state.Stack, zone)),
 
         ["DURATION>S", """
             ( n -- addr u )
@@ -928,6 +941,83 @@ public static partial class Words {
     private static int DaysInMonth(int year, int month) =>
         month == 2 ? (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) ? 29 : 28) : 30 + ((month + month / 8) & 1);
 
-    private static long ZoneOffset(TimeZoneInfo zone, long time) =>
-        (long)zone.GetUtcOffset(DateTimeOffset.FromUnixTimeSeconds(Math.Clamp(time, -62_135_596_800, 253_402_300_799))).TotalSeconds;
+    private static void PushDate(Stack<long> stack, long time, long offset) {
+        var days = Days(time);
+        var seconds = time - days * 86400 + offset;
+        var carried = Days(seconds);
+        var (year, month, day) = CivilFromDays(days + carried);
+
+        seconds -= carried * 86400;
+
+        stack.Push(seconds % 60, seconds / 60 % 60, seconds / 3600, day, month, year);
+    }
+
+    private static Result PopDate(Stack<long> stack, TimeZoneInfo? zone) {
+        var year = stack.Pop();
+        var month = stack.Pop();
+        var day = stack.Pop();
+        var hour = stack.Pop();
+        var minute = stack.Pop();
+        var second = stack.Pop();
+
+        Int128 time;
+
+        try {
+            checked {
+                var months = month - 1;
+                var years = months / 12 - (months % 12 < 0 ? 1 : 0);
+
+                time = ((Int128)DaysFromCivil(year + years, months - years * 12 + 1, 1) + day - 1) * 86400 + (Int128)hour * 3600 + (Int128)minute * 60 + second;
+
+                if (zone is not null) {
+                    var before = ZoneOffset(zone, time - 86400);
+                    var after = ZoneOffset(zone, time + 86400);
+
+                    time -= ZoneOffset(zone, time - before) != before && ZoneOffset(zone, time - after) == after ? after : before;
+                }
+            }
+        }
+        catch (OverflowException) {
+            time = Int128.MaxValue;
+        }
+
+        if (time < long.MinValue || time > long.MaxValue) {
+            return new Error(Errors.OutOfRange, "Requires a date and time that Unix time can hold in a cell.");
+        }
+
+        stack.Push((long)time);
+
+        return Result.Ok;
+    }
+
+    private static Result PopZone(State state, int depth, out TimeZoneInfo zone) {
+        zone = TimeZoneInfo.Utc;
+
+        if (state.Stack.Count < depth) {
+            return Errors.Underflow(depth);
+        }
+
+        if (!TryPopRegion(state, out var address, out var length)) {
+            return Errors.Range();
+        }
+
+        if (length == 0) {
+            zone = TimeZoneInfo.Local;
+            return Result.Ok;
+        }
+
+        var name = ReadText(state, address, length).ToString();
+
+        try {
+            zone = TimeZoneInfo.FindSystemTimeZoneById(name);
+        }
+        catch (Exception exception) when (exception is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException or SecurityException or IOException or UnauthorizedAccessException) {
+            return new Error(Errors.UnknownZone, $"Unable to find the time zone {name}.");
+        }
+
+        return Result.Ok;
+    }
+
+    private static long ZoneOffset(TimeZoneInfo zone, Int128 time) =>
+        (long)zone.GetUtcOffset(DateTimeOffset.FromUnixTimeSeconds((long)Int128.Clamp(time, Clock.Earliest, Clock.Latest))).TotalSeconds;
 }
