@@ -90,7 +90,7 @@ Anything after a file is passed to the program. `NEXT-ARG` uses up the next argu
 
 ```forth greet.fth
 : GREET-ALL ( -- )
-  BEGIN NEXT-ARG DUP WHILE ." Hello, " TYPE ." !" CR REPEAT 2DROP ;
+    BEGIN NEXT-ARG DUP WHILE ." Hello, " TYPE ." !" CR REPEAT 2DROP ;
 GREET-ALL
 ```
 
@@ -278,10 +278,10 @@ This writer sends what's written to it on to two other files, as `tee` does. Its
 
 ```forth
 BEGIN-IMPLEMENTATION TEE
-  WRITER IMPLEMENTATION
-  : WRITE-FILE ( addr u pair -- ior )
-    >R  2DUP R@ @ WRITE-FILE  -ROT  R> CELL+ @ WRITE-FILE  OR ;
-  : FLUSH-FILE ( pair -- ior )  DUP @ FLUSH-FILE  SWAP CELL+ @ FLUSH-FILE  OR ;
+    WRITER IMPLEMENTATION
+    : WRITE-FILE ( addr u pair -- ior )
+        >R  2DUP R@ @ WRITE-FILE  -ROT  R> CELL+ @ WRITE-FILE  OR ;
+    : FLUSH-FILE ( pair -- ior )  DUP @ FLUSH-FILE  SWAP CELL+ @ FLUSH-FILE  OR ;
 END-IMPLEMENTATION
 CREATE SCREEN-AND-LOG  STDOUT ,  S" run.log" W/O CREATE-FILE THROW ,
 : REPORT ( -- )  ." 3 files copied" CR ;
@@ -296,10 +296,10 @@ A `READ-FILE` method stores up to u1 characters at addr and leaves how many it s
 
 ```forth
 BEGIN-IMPLEMENTATION TRICKLE
-  READER IMPLEMENTATION
-  CLOSER IMPLEMENTATION
-  : READ-FILE ( addr u1 fileid -- u2 ior )  >R 4 MIN R> READ-FILE ;
-  : CLOSE-FILE ( fileid -- ior )  CLOSE-FILE ;
+    READER IMPLEMENTATION
+    CLOSER IMPLEMENTATION
+    : READ-FILE ( addr u1 fileid -- u2 ior )  >R 4 MIN R> READ-FILE ;
+    : CLOSE-FILE ( fileid -- ior )  CLOSE-FILE ;
 END-IMPLEMENTATION
 S\" milk\neggs\nbread\n" S>FILE TRICKLE TO SHOPPING
 SHOPPING ' ITEM EACH-LINE  \ - milk
@@ -391,10 +391,10 @@ A file system is a value of the [interface](Interfaces.md) `FILE-SYSTEM`, whose 
 ```forth
 : IN-NOTES ( addr u -- addr2 u2 )  S" notes/%s" FORMAT ;
 BEGIN-IMPLEMENTATION NOTES-ONLY
-  FILE-SYSTEM IMPLEMENTATION
-  : FS-OPEN ( addr u fam fs -- fileid ior )  DROP >R IN-NOTES R> DISK FS-OPEN ;
-  : FS-DIR ( addr u fs xt -- ior )  NIP >R IN-NOTES DISK R> FS-DIR ;
-  : FS-STATUS ( addr u fs -- flag ior )  DROP IN-NOTES DISK FS-STATUS ;
+    FILE-SYSTEM IMPLEMENTATION
+    : FS-OPEN ( addr u fam fs -- fileid ior )  DROP >R IN-NOTES R> DISK FS-OPEN ;
+    : FS-DIR ( addr u fs xt -- ior )  NIP >R IN-NOTES DISK R> FS-DIR ;
+    : FS-STATUS ( addr u fs -- flag ior )  DROP IN-NOTES DISK FS-STATUS ;
 END-IMPLEMENTATION
 0 NOTES-ONLY VALUE NOTES-VIEW
 : .TEXT ( -- )  S" **/*.txt" ['] .NAME GLOB ;
@@ -569,7 +569,7 @@ S" How many times to say it" 1 S" -t --times" NUMBER-OPTION TIMES
 S" The greeting to use" S" Hello" S" -g --greeting" TEXT-OPTION GREETING
 PARSE-OPTIONS
 : GREET ( addr u -- )
-  TIMES 0 ?DO  GREETING TYPE ." , " 2DUP TYPE  LOUD IF ." !" ELSE ." ." THEN CR  LOOP 2DROP ;
+    TIMES 0 ?DO  GREETING TYPE ." , " 2DUP TYPE  LOUD IF ." !" ELSE ." ." THEN CR  LOOP 2DROP ;
 : GREET-ALL ( -- )  BEGIN NEXT-ARG DUP WHILE GREET REPEAT 2DROP ;
 GREET-ALL
 ```

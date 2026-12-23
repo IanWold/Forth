@@ -57,10 +57,10 @@ A square's place on the board takes two numbers, its column and its row, countin
 ```forth
 : EDGE ( -- )  WIDTH 2* 0 DO ." ─" LOOP ;
 : .BOARD ( -- )
-  PAGE
-  ." ┌" EDGE ." ┐" CR
-  HEIGHT 0 DO  ." │" WIDTH 2* SPACES ." │" CR  LOOP
-  ." └" EDGE ." ┘" CR ;
+    PAGE
+    ." ┌" EDGE ." ┐" CR
+    HEIGHT 0 DO  ." │" WIDTH 2* SPACES ." │" CR  LOOP
+    ." └" EDGE ." ┘" CR ;
 ```
 
 Type `.BOARD` at the prompt to see it.
@@ -82,8 +82,8 @@ A new snake is three squares long, in the middle of the board:
 
 ```forth
 : NEW-SNAKE ( -- )
-  3 LENGTH !
-  LENGTH @ 0 DO  WIDTH 2/ I -  HEIGHT 2/  XY>POS  I SEGMENT !  LOOP ;
+    3 LENGTH !
+    LENGTH @ 0 DO  WIDTH 2/ I -  HEIGHT 2/  XY>POS  I SEGMENT !  LOOP ;
 ```
 
 To check where the snake is without drawing it, `.BODY` prints the column and the row of each segment. `0 .R` prints a number without the space that `.` puts after it:
@@ -181,9 +181,9 @@ VARIABLE SCORE
 ```forth
 VARIABLE PLAYING
 : STEP ( -- )
-  NEXT-HEAD  2DUP CRASH? IF  2DROP FALSE PLAYING !  EXIT  THEN
-  XY>POS  DUP CRAWL  .SNAKE
-  HEAD FOOD @ = IF  EAT  ELSE  LEFT-BEHIND .EMPTY  THEN ;
+    NEXT-HEAD  2DUP CRASH? IF  2DROP FALSE PLAYING !  EXIT  THEN
+    XY>POS  DUP CRAWL  .SNAKE
+    HEAD FOOD @ = IF  EAT  ELSE  LEFT-BEHIND .EMPTY  THEN ;
 ```
 
 Only the head and the tail change from one step to the next, so those are the only squares it draws. Drawing the whole board each time would be slower, and it would flicker.
@@ -194,8 +194,8 @@ The arrow keys turn the snake, by changing `DX` and `DY`. The snake can't turn r
 
 ```forth
 : TURN ( dx dy -- )
-  2DUP  DY @ NEGATE =  SWAP DX @ NEGATE =  AND
-  IF  2DROP  ELSE  DY ! DX !  THEN ;
+    2DUP  DY @ NEGATE =  SWAP DX @ NEGATE =  AND
+    IF  2DROP  ELSE  DY ! DX !  THEN ;
 -1 0 TURN  DX @ . DY @ .  \ 1 0
 0 -1 TURN  DX @ . DY @ .  \ 0 -1
 ```
@@ -206,17 +206,17 @@ The arrow keys turn the snake, by changing `DX` and `DY`. The snake can't turn r
 
 ```forth
 : STEER ( -- )
-  EKEY? 0= IF EXIT THEN
-  EKEY EKEY>FKEY IF
-    CASE
-      K-UP    OF   0 -1 TURN  ENDOF
-      K-DOWN  OF   0  1 TURN  ENDOF
-      K-LEFT  OF  -1  0 TURN  ENDOF
-      K-RIGHT OF   1  0 TURN  ENDOF
-    ENDCASE
-  ELSE
-    [CHAR] q = IF  FALSE PLAYING !  THEN
-  THEN ;
+    EKEY? 0= IF EXIT THEN
+    EKEY EKEY>FKEY IF
+        CASE
+            K-UP    OF   0 -1 TURN  ENDOF
+            K-DOWN  OF   0  1 TURN  ENDOF
+            K-LEFT  OF  -1  0 TURN  ENDOF
+            K-RIGHT OF   1  0 TURN  ENDOF
+        ENDCASE
+    ELSE
+        [CHAR] q = IF  FALSE PLAYING !  THEN
+    THEN ;
 ```
 
 `CASE` compares a number with the number before each `OF`, and runs the words up to `ENDOF` for the first one that matches. `STEER` reads one key at most each step, so pressing two keys quickly can't turn the snake around before it's moved.
@@ -227,14 +227,14 @@ The arrow keys turn the snake, by changing `DX` and `DY`. The snake can't turn r
 
 ```forth
 : NEW-GAME ( -- )
-  NEW-SNAKE  1 DX !  0 DY !  0 SCORE !  TRUE PLAYING !
-  .BOARD  LENGTH @ 0 DO  I SEGMENT @ .SNAKE  LOOP
-  PLACE-FOOD .FOOD .SCORE ;
+    NEW-SNAKE  1 DX !  0 DY !  0 SCORE !  TRUE PLAYING !
+    .BOARD  LENGTH @ 0 DO  I SEGMENT @ .SNAKE  LOOP
+    PLACE-FOOD .FOOD .SCORE ;
 
 : PLAY ( -- )
-  CURSOR-HIDE  NEW-GAME
-  BEGIN  STEER  STEP  120 MS  PLAYING @ 0= UNTIL
-  0 HEIGHT 2 + AT-XY  ." Game over! You scored " SCORE @ . CR ;
+    CURSOR-HIDE  NEW-GAME
+    BEGIN  STEER  STEP  120 MS  PLAYING @ 0= UNTIL
+    0 HEIGHT 2 + AT-XY  ." Game over! You scored " SCORE @ . CR ;
 ```
 
 Type `PLAY` at the prompt to play. When the game ends, the prompt shows the cursor again, and you can type `PLAY` for another go.
@@ -253,10 +253,10 @@ Here's the whole game, ready to save as `snake.fth`. It leaves out `.BODY`, whic
 
 : EDGE ( -- )  WIDTH 2* 0 DO ." ─" LOOP ;
 : .BOARD ( -- )
-  PAGE
-  ." ┌" EDGE ." ┐" CR
-  HEIGHT 0 DO  ." │" WIDTH 2* SPACES ." │" CR  LOOP
-  ." └" EDGE ." ┘" CR ;
+    PAGE
+    ." ┌" EDGE ." ┐" CR
+    HEIGHT 0 DO  ." │" WIDTH 2* SPACES ." │" CR  LOOP
+    ." └" EDGE ." ┘" CR ;
 
 CREATE BODY  WIDTH HEIGHT * CELLS ALLOT
 VARIABLE LENGTH
@@ -264,8 +264,8 @@ VARIABLE LENGTH
 : HEAD ( -- pos )  0 SEGMENT @ ;
 
 : NEW-SNAKE ( -- )
-  3 LENGTH !
-  LENGTH @ 0 DO  WIDTH 2/ I -  HEIGHT 2/  XY>POS  I SEGMENT !  LOOP ;
+    3 LENGTH !
+    LENGTH @ 0 DO  WIDTH 2/ I -  HEIGHT 2/  XY>POS  I SEGMENT !  LOOP ;
 
 : .SNAKE ( pos -- )  AT-SQUARE  GREEN FG ." ██"  DEFAULT-COLOR ;
 : .EMPTY ( pos -- )  AT-SQUARE  2 SPACES ;
@@ -290,36 +290,36 @@ VARIABLE SCORE
 
 VARIABLE PLAYING
 : STEP ( -- )
-  NEXT-HEAD  2DUP CRASH? IF  2DROP FALSE PLAYING !  EXIT  THEN
-  XY>POS  DUP CRAWL  .SNAKE
-  HEAD FOOD @ = IF  EAT  ELSE  LEFT-BEHIND .EMPTY  THEN ;
+    NEXT-HEAD  2DUP CRASH? IF  2DROP FALSE PLAYING !  EXIT  THEN
+    XY>POS  DUP CRAWL  .SNAKE
+    HEAD FOOD @ = IF  EAT  ELSE  LEFT-BEHIND .EMPTY  THEN ;
 
 : TURN ( dx dy -- )
-  2DUP  DY @ NEGATE =  SWAP DX @ NEGATE =  AND
-  IF  2DROP  ELSE  DY ! DX !  THEN ;
+    2DUP  DY @ NEGATE =  SWAP DX @ NEGATE =  AND
+    IF  2DROP  ELSE  DY ! DX !  THEN ;
 
 : STEER ( -- )
-  EKEY? 0= IF EXIT THEN
-  EKEY EKEY>FKEY IF
-    CASE
-      K-UP    OF   0 -1 TURN  ENDOF
-      K-DOWN  OF   0  1 TURN  ENDOF
-      K-LEFT  OF  -1  0 TURN  ENDOF
-      K-RIGHT OF   1  0 TURN  ENDOF
-    ENDCASE
-  ELSE
-    [CHAR] q = IF  FALSE PLAYING !  THEN
-  THEN ;
+    EKEY? 0= IF EXIT THEN
+    EKEY EKEY>FKEY IF
+        CASE
+            K-UP    OF   0 -1 TURN  ENDOF
+            K-DOWN  OF   0  1 TURN  ENDOF
+            K-LEFT  OF  -1  0 TURN  ENDOF
+            K-RIGHT OF   1  0 TURN  ENDOF
+        ENDCASE
+    ELSE
+        [CHAR] q = IF  FALSE PLAYING !  THEN
+    THEN ;
 
 : NEW-GAME ( -- )
-  NEW-SNAKE  1 DX !  0 DY !  0 SCORE !  TRUE PLAYING !
-  .BOARD  LENGTH @ 0 DO  I SEGMENT @ .SNAKE  LOOP
-  PLACE-FOOD .FOOD .SCORE ;
+    NEW-SNAKE  1 DX !  0 DY !  0 SCORE !  TRUE PLAYING !
+    .BOARD  LENGTH @ 0 DO  I SEGMENT @ .SNAKE  LOOP
+    PLACE-FOOD .FOOD .SCORE ;
 
 : PLAY ( -- )
-  CURSOR-HIDE  NEW-GAME
-  BEGIN  STEER  STEP  120 MS  PLAYING @ 0= UNTIL
-  0 HEIGHT 2 + AT-XY  ." Game over! You scored " SCORE @ . CR ;
+    CURSOR-HIDE  NEW-GAME
+    BEGIN  STEER  STEP  120 MS  PLAYING @ 0= UNTIL
+    0 HEIGHT 2 + AT-XY  ." Game over! You scored " SCORE @ . CR ;
 
 PLAY
 ```

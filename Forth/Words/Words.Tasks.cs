@@ -1092,11 +1092,11 @@ public static partial class Words {
                 1 CHANNEL VALUE RESULTS  1 CHANNEL VALUE PROBLEMS
                 S" Disk full" PROBLEMS SEND$
                 : CHECK ( -- )
-                  RESULTS PROBLEMS 2 100 WAIT-CHANNELS CASE
-                    RESULTS OF  RESULTS RECEIVE DROP .  ENDOF
-                    PROBLEMS OF  PROBLEMS RECEIVE$ DROP  2DUP TYPE  DROP FREE THROW  ENDOF
-                    ." Nothing yet"
-                  ENDCASE ;
+                    RESULTS PROBLEMS 2 100 WAIT-CHANNELS CASE
+                        RESULTS OF  RESULTS RECEIVE DROP .  ENDOF
+                        PROBLEMS OF  PROBLEMS RECEIVE$ DROP  2DUP TYPE  DROP FREE THROW  ENDOF
+                        ." Nothing yet"
+                    ENDCASE ;
                 CHECK  \ Disk full
                 CHECK  \ Nothing yet
 

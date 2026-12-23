@@ -133,13 +133,13 @@ TABLE VALUE VARIABLES
 
 ```forth
 : FACTOR ( -- n )
-  NUMBER? IF EXIT THEN
-  NAME? IF  0 GROUP VARIABLES TABLE@ DROP  EXIT THEN
-  S" -" SYMBOL? IF  RECURSE NEGATE  EXIT THEN
-  S" \(" SYMBOL? IF
-    EXPRESSION  S" \)" SYMBOL? 0= IF S" )" FAIL THEN  EXIT
-  THEN
-  S" a number or (" FAIL ;
+    NUMBER? IF EXIT THEN
+    NAME? IF  0 GROUP VARIABLES TABLE@ DROP  EXIT THEN
+    S" -" SYMBOL? IF  RECURSE NEGATE  EXIT THEN
+    S" \(" SYMBOL? IF
+        EXPRESSION  S" \)" SYMBOL? 0= IF S" )" FAIL THEN  EXIT
+    THEN
+    S" a number or (" FAIL ;
 ```
 
 `EXIT` leaves the word straight away, so each line that finds its kind of factor leaves with its value, and the lines after it don't run. A number is its own value, so the first line has nothing to do once `IF` has taken the flag.
@@ -167,10 +167,10 @@ A term is factors joined by `*` and `/`. `TERM` reads a factor, and then, while 
 
 ```forth
 : TERM ( -- n )
-  FACTOR
-  BEGIN  S" [*/]" OPERATOR?  WHILE
-    FACTOR  SWAP [CHAR] * = IF * ELSE / THEN
-  REPEAT ;
+    FACTOR
+    BEGIN  S" [*/]" OPERATOR?  WHILE
+        FACTOR  SWAP [CHAR] * = IF * ELSE / THEN
+    REPEAT ;
 ```
 
 The value so far stays on the stack all through the loop. Each time round, `OPERATOR?` leaves the operator's character and a flag, and `WHILE` takes the flag. `FACTOR` leaves the next value, `SWAP` brings the character back to the top, and `[CHAR] * =` checks which operator it was. What `*` or `/` leaves is the value so far for the next time round. When the next token isn't `*` or `/`, `WHILE` leaves the loop, and the value so far is the term's value.
@@ -189,10 +189,10 @@ An expression is terms joined by `+` and `-`, so its word is `TERM` again, with 
 
 ```forth
 :NONAME ( -- n )
-  TERM
-  BEGIN  S" [-+]" OPERATOR?  WHILE
-    TERM  SWAP [CHAR] + = IF + ELSE - THEN
-  REPEAT ; IS EXPRESSION
+    TERM
+    BEGIN  S" [-+]" OPERATOR?  WHILE
+        TERM  SWAP [CHAR] + = IF + ELSE - THEN
+    REPEAT ; IS EXPRESSION
 ```
 
 To work out `2 + 3 * 4`, `EXPRESSION` calls `TERM`, which reads the 2 and stops at the `+`, as it did above. `EXPRESSION` reads the `+` and calls `TERM` again, which reads `3 * 4` and leaves 12. Then `+` adds the two terms:
@@ -233,12 +233,12 @@ VARIABLE TARGET
 
 ```forth
 : STATEMENT ( -- n )
-  SRC SCAN-POS
-  NAME? IF
-    0 GROUP TARGET $!
-    S" =" SYMBOL? IF  DROP EXPRESSION  DUP TARGET $@ VARIABLES TABLE!  EXIT  THEN
-  THEN
-  SRC SCAN-SEEK  EXPRESSION ;
+    SRC SCAN-POS
+    NAME? IF
+        0 GROUP TARGET $!
+        S" =" SYMBOL? IF  DROP EXPRESSION  DUP TARGET $@ VARIABLES TABLE!  EXIT  THEN
+    THEN
+    SRC SCAN-SEEK  EXPRESSION ;
 ```
 
 The first statement here gives y a value, and the second reads y as part of an expression:
@@ -261,8 +261,8 @@ S" y + 1" ' STATEMENT TRY  \ 7
 ```forth
 : CALCULATE-WITH ( scanner -- n 0 | error )  TO SRC  ['] CALCULATE CATCH ;
 : CALC ( addr u -- )
-  ['] CALCULATE-WITH SCANNER-EXECUTE
-  DUP 1 = IF DROP ELSE THROW . THEN ;
+    ['] CALCULATE-WITH SCANNER-EXECUTE
+    DUP 1 = IF DROP ELSE THROW . THEN ;
 ```
 
 Whichever happened, the scanner goes back once `CALCULATE-WITH` is done. A 1 comes from `FAIL`, which has already printed its message, so `CALC` drops it. Every other number goes to `THROW`. A 0 means nothing went wrong, so `THROW` does nothing with it, and `.` prints the value. Any other exception, such as the one `/` throws for dividing by 0, `THROW` passes on to whatever called `CALC`:
@@ -296,40 +296,40 @@ VARIABLE TARGET
 DEFER EXPRESSION ( -- n )
 
 : FACTOR ( -- n )
-  NUMBER? IF EXIT THEN
-  NAME? IF  0 GROUP VARIABLES TABLE@ DROP  EXIT THEN
-  S" -" SYMBOL? IF  RECURSE NEGATE  EXIT THEN
-  S" \(" SYMBOL? IF
-    EXPRESSION  S" \)" SYMBOL? 0= IF S" )" FAIL THEN  EXIT
-  THEN
-  S" a number or (" FAIL ;
+    NUMBER? IF EXIT THEN
+    NAME? IF  0 GROUP VARIABLES TABLE@ DROP  EXIT THEN
+    S" -" SYMBOL? IF  RECURSE NEGATE  EXIT THEN
+    S" \(" SYMBOL? IF
+        EXPRESSION  S" \)" SYMBOL? 0= IF S" )" FAIL THEN  EXIT
+    THEN
+    S" a number or (" FAIL ;
 
 : TERM ( -- n )
-  FACTOR
-  BEGIN  S" [*/]" OPERATOR?  WHILE
-    FACTOR  SWAP [CHAR] * = IF * ELSE / THEN
-  REPEAT ;
+    FACTOR
+    BEGIN  S" [*/]" OPERATOR?  WHILE
+        FACTOR  SWAP [CHAR] * = IF * ELSE / THEN
+    REPEAT ;
 
 :NONAME ( -- n )
-  TERM
-  BEGIN  S" [-+]" OPERATOR?  WHILE
-    TERM  SWAP [CHAR] + = IF + ELSE - THEN
-  REPEAT ; IS EXPRESSION
+    TERM
+    BEGIN  S" [-+]" OPERATOR?  WHILE
+        TERM  SWAP [CHAR] + = IF + ELSE - THEN
+    REPEAT ; IS EXPRESSION
 
 : STATEMENT ( -- n )
-  SRC SCAN-POS
-  NAME? IF
-    0 GROUP TARGET $!
-    S" =" SYMBOL? IF  DROP EXPRESSION  DUP TARGET $@ VARIABLES TABLE!  EXIT  THEN
-  THEN
-  SRC SCAN-SEEK  EXPRESSION ;
+    SRC SCAN-POS
+    NAME? IF
+        0 GROUP TARGET $!
+        S" =" SYMBOL? IF  DROP EXPRESSION  DUP TARGET $@ VARIABLES TABLE!  EXIT  THEN
+    THEN
+    SRC SCAN-SEEK  EXPRESSION ;
 
 : CALCULATE ( -- n )  STATEMENT  SKIP-SPACE SRC SCAN-END? 0= IF S" an operator" FAIL THEN ;
 
 : CALCULATE-WITH ( scanner -- n 0 | error )  TO SRC  ['] CALCULATE CATCH ;
 : CALC ( addr u -- )
-  ['] CALCULATE-WITH SCANNER-EXECUTE
-  DUP 1 = IF DROP ELSE THROW . THEN ;
+    ['] CALCULATE-WITH SCANNER-EXECUTE
+    DUP 1 = IF DROP ELSE THROW . THEN ;
 
 : CALC-LINE ( addr u -- )  CALC CR ;
 STDIN ' CALC-LINE EACH-LINE

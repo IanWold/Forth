@@ -10,15 +10,15 @@ public static partial class Words {
             BEGIN-IMPLEMENTATION then defines what the selectors do for one kind of value:
 
                 INTERFACE
-                  SELECTOR AREA ( shape -- n )
+                    SELECTOR AREA ( shape -- n )
                 END-INTERFACE SHAPE
                 BEGIN-IMPLEMENTATION SQUARE
-                  SHAPE IMPLEMENTATION
-                  : AREA ( side -- n )  DUP * ;
+                    SHAPE IMPLEMENTATION
+                    : AREA ( side -- n )  DUP * ;
                 END-IMPLEMENTATION
                 BEGIN-IMPLEMENTATION CIRCLE
-                  SHAPE IMPLEMENTATION
-                  : AREA ( radius -- n )  DUP * 355 113 */ ;
+                    SHAPE IMPLEMENTATION
+                    : AREA ( radius -- n )  DUP * 355 113 */ ;
                 END-IMPLEMENTATION
                 3 SQUARE AREA .  \ 9
                 2 CIRCLE AREA .  \ 12
@@ -58,8 +58,8 @@ public static partial class Words {
             Its stack comment has to follow the name, since it's a contract that says where the value goes and what the selector does to the stack:
 
                 INTERFACE
-                  SELECTOR AREA ( shape -- n )
-                  SELECTOR EACH-CORNER ( shape xt -- )
+                    SELECTOR AREA ( shape -- n )
+                    SELECTOR EACH-CORNER ( shape xt -- )
                 END-INTERFACE SHAPE
 
             Only the kinds of the items in the comment matter, not their names, so a name such as shape or action is a plain cell.
@@ -143,7 +143,7 @@ public static partial class Words {
             The name leaves the interface, for IMPLEMENTATION and IMPLEMENTS?:
 
                 INTERFACE
-                  SELECTOR AREA ( shape -- n )
+                    SELECTOR AREA ( shape -- n )
                 END-INTERFACE SHAPE
                 HELP SHAPE
                 \ SHAPE ( -- interface )
@@ -187,11 +187,11 @@ public static partial class Words {
             IMPLEMENTATION names each interface, and the definitions up to END-IMPLEMENTATION whose names are selectors of them are its methods:
 
                 INTERFACE
-                  SELECTOR AREA ( shape -- n )
+                    SELECTOR AREA ( shape -- n )
                 END-INTERFACE SHAPE
                 BEGIN-IMPLEMENTATION SQUARE
-                  SHAPE IMPLEMENTATION
-                  : AREA ( side -- n )  DUP * ;
+                    SHAPE IMPLEMENTATION
+                    : AREA ( side -- n )  DUP * ;
                 END-IMPLEMENTATION
                 3 SQUARE VALUE TILE
                 TILE AREA .  \ 9
@@ -242,16 +242,16 @@ public static partial class Words {
             Says that the implementation that's being defined implements interface, so its methods are the definitions with the names of interface's selectors.
 
                 INTERFACE
-                  SELECTOR AREA ( shape -- n )
+                    SELECTOR AREA ( shape -- n )
                 END-INTERFACE SHAPE
                 INTERFACE
-                  SELECTOR SIDES ( polygon -- n )
+                    SELECTOR SIDES ( polygon -- n )
                 END-INTERFACE POLYGON
                 BEGIN-IMPLEMENTATION SQUARE
-                  SHAPE IMPLEMENTATION
-                  POLYGON IMPLEMENTATION
-                  : AREA ( side -- n )  DUP * ;
-                  : SIDES ( side -- n )  DROP 4 ;
+                    SHAPE IMPLEMENTATION
+                    POLYGON IMPLEMENTATION
+                    : AREA ( side -- n )  DUP * ;
+                    : SIDES ( side -- n )  DROP 4 ;
                 END-IMPLEMENTATION
                 3 SQUARE DUP AREA . SIDES .  \ 9 4
 
@@ -293,13 +293,13 @@ public static partial class Words {
             The implementation has to define every selector of its interfaces, so this one needs both AREA and SIDES:
 
                 INTERFACE
-                  SELECTOR AREA ( shape -- n )
-                  SELECTOR SIDES ( shape -- n )
+                    SELECTOR AREA ( shape -- n )
+                    SELECTOR SIDES ( shape -- n )
                 END-INTERFACE SHAPE
                 BEGIN-IMPLEMENTATION SQUARE
-                  SHAPE IMPLEMENTATION
-                  : AREA ( side -- n )  DUP * ;
-                  : SIDES ( side -- n )  DROP 4 ;
+                    SHAPE IMPLEMENTATION
+                    : AREA ( side -- n )  DUP * ;
+                    : SIDES ( side -- n )  DROP 4 ;
                 END-IMPLEMENTATION
                 3 SQUARE SIDES .  \ 4
 
@@ -373,11 +373,11 @@ public static partial class Words {
             Leaves true if value is a value of an implementation of interface, and false if it isn't, or isn't a value at all.
 
                 INTERFACE
-                  SELECTOR AREA ( shape -- n )
+                    SELECTOR AREA ( shape -- n )
                 END-INTERFACE SHAPE
                 BEGIN-IMPLEMENTATION SQUARE
-                  SHAPE IMPLEMENTATION
-                  : AREA ( side -- n )  DUP * ;
+                    SHAPE IMPLEMENTATION
+                    : AREA ( side -- n )  DUP * ;
                 END-IMPLEMENTATION
                 3 SQUARE SHAPE IMPLEMENTS? .  \ -1
                 3 SHAPE IMPLEMENTS? .  \ 0

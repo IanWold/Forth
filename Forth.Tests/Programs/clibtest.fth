@@ -356,13 +356,13 @@ T{ -1 ' CT-INT-CALLBACK CATCH NIP -> -256 }T
 MARKER CT-BEFORE-EXHAUST
 VARIABLE CT-MADE
 : CT-EXHAUST ( -- n )
-  0 CT-MADE !
-  BEGIN
-    S" :NONAME ( n -- n )  1+ ;" EVALUATE ['] CT-INT-CALLBACK CATCH ?DUP 0=
-  WHILE
-    DROP 1 CT-MADE +!  CT-MADE @ 100 > IF 0 EXIT THEN
-  REPEAT
-  NIP ;
+    0 CT-MADE !
+    BEGIN
+        S" :NONAME ( n -- n )  1+ ;" EVALUATE ['] CT-INT-CALLBACK CATCH ?DUP 0=
+    WHILE
+        DROP 1 CT-MADE +!  CT-MADE @ 100 > IF 0 EXIT THEN
+    REPEAT
+    NIP ;
 T{ CT-EXHAUST -> -296 }T
 T{ CT-MADE @ 0 33 WITHIN -> TRUE }T
 CT-BEFORE-EXHAUST
@@ -390,18 +390,18 @@ T{ 0 CT-KILLED ! ' CT-SLEEP-IN-TASK CT-TICKER START-TASK PAUSE CT-TICKER TASK-ST
 TESTING a file id implemented over C
 
 BEGIN-IMPLEMENTATION CT-STREAM-FID
-  READER IMPLEMENTATION
-  WRITER IMPLEMENTATION
-  CLOSER IMPLEMENTATION
-  : READ-FILE {: addr u stream | buffer count -- u2 ior :}
-    u NATIVE-ALLOCATE THROW TO buffer
-    stream buffer u CT-STREAM-READ TO count
-    buffer addr count NATIVE>
-    buffer NATIVE-FREE DROP
-    count 0 ;
-  : WRITE-FILE ( addr u stream -- ior )  -ROT DUP CT-STREAM-WRITE DROP 0 ;
-  : FLUSH-FILE ( stream -- ior )  DROP 0 ;
-  : CLOSE-FILE ( stream -- ior )  CT-STREAM-FREE 0 ;
+    READER IMPLEMENTATION
+    WRITER IMPLEMENTATION
+    CLOSER IMPLEMENTATION
+    : READ-FILE {: addr u stream | buffer count -- u2 ior :}
+        u NATIVE-ALLOCATE THROW TO buffer
+        stream buffer u CT-STREAM-READ TO count
+        buffer addr count NATIVE>
+        buffer NATIVE-FREE DROP
+        count 0 ;
+    : WRITE-FILE ( addr u stream -- ior )  -ROT DUP CT-STREAM-WRITE DROP 0 ;
+    : FLUSH-FILE ( stream -- ior )  DROP 0 ;
+    : CLOSE-FILE ( stream -- ior )  CT-STREAM-FREE 0 ;
 END-IMPLEMENTATION
 
 : CT-STREAMING ( addr u -- fileid )  CT-STREAM-NEW CT-STREAM-FID ;
@@ -436,16 +436,16 @@ DEFER CT-SPILL
 :NONAME ; IS CT-SPILL
 
 BEGIN-IMPLEMENTATION CT-SPILLING-FID
-  READER IMPLEMENTATION
-  WRITER IMPLEMENTATION
-  CLOSER IMPLEMENTATION
-  : READ-FILE {: addr u stream | count -- u2 ior :}
-    stream CT-BUFFER u 256 MIN CT-STREAM-READ TO count
-    CT-BUFFER addr count NATIVE>
-    count 0 CT-SPILL ;
-  : WRITE-FILE ( addr u stream -- ior )  -ROT DUP CT-STREAM-WRITE DROP 0 CT-SPILL ;
-  : FLUSH-FILE ( stream -- ior )  DROP 0 ;
-  : CLOSE-FILE ( stream -- ior )  CT-STREAM-FREE 0 ;
+    READER IMPLEMENTATION
+    WRITER IMPLEMENTATION
+    CLOSER IMPLEMENTATION
+    : READ-FILE {: addr u stream | count -- u2 ior :}
+        stream CT-BUFFER u 256 MIN CT-STREAM-READ TO count
+        CT-BUFFER addr count NATIVE>
+        count 0 CT-SPILL ;
+    : WRITE-FILE ( addr u stream -- ior )  -ROT DUP CT-STREAM-WRITE DROP 0 CT-SPILL ;
+    : FLUSH-FILE ( stream -- ior )  DROP 0 ;
+    : CLOSE-FILE ( stream -- ior )  CT-STREAM-FREE 0 ;
 END-IMPLEMENTATION
 
 : CT-SPILLING ( addr u -- fileid )  CT-STREAM-NEW CT-SPILLING-FID ;

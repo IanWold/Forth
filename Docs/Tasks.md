@@ -129,8 +129,8 @@ A ticker holds one tick. When the task is still busy as the next one comes, the 
 ```forth
 4 CHANNEL VALUE ORDERS
 : TAKE-ORDERS ( alarm -- )
-  BEGIN  DUP ORDERS 2 -1 WAIT-CHANNELS  ORDERS =  WHILE  ORDERS RECEIVE DROP  ." Order " .  REPEAT
-  DROP  ." Closed" ;
+    BEGIN  DUP ORDERS 2 -1 WAIT-CHANNELS  ORDERS =  WHILE  ORDERS RECEIVE DROP  ." Order " .  REPEAT
+    DROP  ." Closed" ;
 1 ORDERS SEND  2 ORDERS SEND
 100 ' TAKE-ORDERS ALARM-EXECUTE  \ Order 1 Order 2 Closed
 ORDERS FREE THROW
@@ -164,28 +164,28 @@ A pool runs a word for each of many jobs, in a few tasks at once, so that a prog
 
 ```forth
 : WORKER ( jobs xt -- )
-  {: jobs xt :}
-  BEGIN  jobs RECEIVE  WHILE  xt EXECUTE  REPEAT DROP ;
+    {: jobs xt :}
+    BEGIN  jobs RECEIVE  WHILE  xt EXECUTE  REPEAT DROP ;
 
 : HIRE ( jobs xt tasks limit -- )
-  {: jobs xt tasks limit :}
-  limit 0 ?DO
-    tasks I /TASK * +  DUP CONSTRUCT  >R
-    jobs xt  2 ['] WORKER  R> START-TASK-WITH
-  LOOP ;
+    {: jobs xt tasks limit :}
+    limit 0 ?DO
+        tasks I /TASK * +  DUP CONSTRUCT  >R
+        jobs xt  2 ['] WORKER  R> START-TASK-WITH
+    LOOP ;
 
 : FEED ( u jobs -- )
-  {: u jobs :}
-  u 1+ 1 ?DO  I jobs SEND  LOOP
-  jobs CLOSE-CHANNEL ;
+    {: u jobs :}
+    u 1+ 1 ?DO  I jobs SEND  LOOP
+    jobs CLOSE-CHANNEL ;
 
 : STAFF ( u limit xt tasks jobs -- )
-  {: u limit xt tasks jobs :}
-  jobs xt tasks limit HIRE
-  u jobs FEED ;
+    {: u limit xt tasks jobs :}
+    jobs xt tasks limit HIRE
+    u jobs FEED ;
 
 : POOL ( u limit xt -- )
-  OVER /TASK *  [: 0 [: ['] STAFF TASK-GROUP-EXECUTE ;] CHANNEL-EXECUTE ;] ALLOCATE-EXECUTE ;
+    OVER /TASK *  [: 0 [: ['] STAFF TASK-GROUP-EXECUTE ;] CHANNEL-EXECUTE ;] ALLOCATE-EXECUTE ;
 ```
 
 `POOL` reserves memory for the workers with `ALLOCATE-EXECUTE` and makes the channel of jobs with `CHANNEL-EXECUTE`, so both are given back when it ends. Inside them, the group starts the workers, each with the channel and xt on its stack, and `FEED` sends the jobs down the channel and closes it. Each worker takes jobs until the channel is empty and closed, and the group waits for them all, so by the time the memory is given back the workers have finished:

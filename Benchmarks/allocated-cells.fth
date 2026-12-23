@@ -7,4 +7,4 @@
 : FILL-NUMBERS ( -- )  #CELLS 0 DO  I  NUMBERS I CELLS + !  LOOP ;
 : TOTAL ( -- n )  0  #CELLS 0 DO  NUMBERS I CELLS + @ +  LOOP ;
 : BENCHMARK ( n -- )
-  0 ?DO  FILL-NUMBERS  TOTAL 499500 <> ABORT" Wrong total"  LOOP ;
+    0 ?DO  FILL-NUMBERS  TOTAL 499500 <> ABORT" Wrong total"  LOOP ;

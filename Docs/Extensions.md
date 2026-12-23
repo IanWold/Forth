@@ -69,11 +69,11 @@ An interface is a set of words that different kinds of value each do in their ow
 
 ```forth
 INTERFACE
-  SELECTOR AREA ( shape -- n )
+    SELECTOR AREA ( shape -- n )
 END-INTERFACE SHAPE
 BEGIN-IMPLEMENTATION SQUARE
-  SHAPE IMPLEMENTATION
-  : AREA ( side -- n )  DUP * ;
+    SHAPE IMPLEMENTATION
+    : AREA ( side -- n )  DUP * ;
 END-IMPLEMENTATION
 3 SQUARE AREA .  \ 9
 ```

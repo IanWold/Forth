@@ -600,10 +600,10 @@ public static partial class Words {
             This prints every line of a file:
 
                 : .LINES ( n -- )
-                  {: file :}
-                  BEGIN PAD 80 file READ-LINE THROW WHILE
-                    PAD SWAP TYPE SPACE
-                  REPEAT DROP ;
+                    {: file :}
+                    BEGIN PAD 80 file READ-LINE THROW WHILE
+                        PAD SWAP TYPE SPACE
+                    REPEAT DROP ;
                 S" example.txt" R/W CREATE-FILE THROW VALUE EXAMPLE
                 S" One" EXAMPLE WRITE-LINE THROW
                 S" Two" EXAMPLE WRITE-LINE THROW
@@ -1250,9 +1250,9 @@ public static partial class Words {
             This one reads another file and gives its text in capitals:
 
                 BEGIN-IMPLEMENTATION SHOUTING
-                  READER IMPLEMENTATION
-                  : READ-FILE ( addr u1 fileid -- u2 ior )
-                    {: addr u1 file :}  addr u1 file READ-FILE  OVER addr SWAP UPPER  addr SWAP MOVE ;
+                    READER IMPLEMENTATION
+                    : READ-FILE ( addr u1 fileid -- u2 ior )
+                        {: addr u1 file :}  addr u1 file READ-FILE  OVER addr SWAP UPPER  addr SWAP MOVE ;
                 END-IMPLEMENTATION
                 S" quiet, please" S>FILE SHOUTING  SLURP-FID TYPE  \ QUIET, PLEASE
 
@@ -1277,9 +1277,9 @@ public static partial class Words {
             This one writes to another file in capitals:
 
                 BEGIN-IMPLEMENTATION LOUD
-                  WRITER IMPLEMENTATION
-                  : WRITE-FILE ( addr u fileid -- ior )  >R UPPER R> WRITE-FILE ;
-                  : FLUSH-FILE ( fileid -- ior )  FLUSH-FILE ;
+                    WRITER IMPLEMENTATION
+                    : WRITE-FILE ( addr u fileid -- ior )  >R UPPER R> WRITE-FILE ;
+                    : FLUSH-FILE ( fileid -- ior )  FLUSH-FILE ;
                 END-IMPLEMENTATION
                 : GREET ( -- )  ." Hello, world" CR ;
                 ' GREET  STDOUT LOUD  OUTFILE-EXECUTE  \ HELLO, WORLD
@@ -1301,8 +1301,8 @@ public static partial class Words {
             Every file id is a value of CLOSER, and so is a value of an implementation of CLOSER in Forth, which CLOSE-FILE then closes:
 
                 BEGIN-IMPLEMENTATION NOISY
-                  CLOSER IMPLEMENTATION
-                  : CLOSE-FILE ( fileid -- ior )  ." Closing "  CLOSE-FILE ;
+                    CLOSER IMPLEMENTATION
+                    : CLOSE-FILE ( fileid -- ior )  ." Closing "  CLOSE-FILE ;
                 END-IMPLEMENTATION
                 S" Hello" S>FILE NOISY  CLOSE-FILE .  \ Closing 0
 
@@ -1322,7 +1322,7 @@ public static partial class Words {
             Files from OPEN-FILE and strings from S>FILE are values of SEEKER, but pipes, sockets and STDIN aren't, so a word can check before it moves:
 
                 : REWIND ( fileid -- )
-                  DUP SEEKER IMPLEMENTS? IF  0. ROT REPOSITION-FILE THROW  ELSE  DROP  THEN ;
+                    DUP SEEKER IMPLEMENTS? IF  0. ROT REPOSITION-FILE THROW  ELSE  DROP  THEN ;
                 S" Hello" S>FILE VALUE GREETING
                 GREETING SLURP-FID TYPE  GREETING REWIND  GREETING SLURP-FID TYPE  \ HelloHello
 

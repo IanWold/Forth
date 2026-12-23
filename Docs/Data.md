@@ -130,7 +130,7 @@ TABLE VALUE COMMANDS
 1 S" start" COMMANDS TABLE!  2 S" stop" COMMANDS TABLE!  3 S" status" COMMANDS TABLE!
 2VARIABLE TYPED  VARIABLE BEST  VARIABLE FEWEST
 : NEARER ( addr u n -- )
-  DROP 2DUP TYPED 2@ EDIT-DISTANCE  DUP FEWEST @ < IF FEWEST ! BEST $! ELSE DROP 2DROP THEN ;
+    DROP 2DUP TYPED 2@ EDIT-DISTANCE  DUP FEWEST @ < IF FEWEST ! BEST $! ELSE DROP 2DROP THEN ;
 : SUGGEST ( addr u -- )  TYPED 2!  1000 FEWEST !  COMMANDS ['] NEARER EACH-KEY  ." Did you mean " BEST $@ TYPE ." ?" ;
 S" stauts" SUGGEST  \ Did you mean status?
 ```
@@ -214,10 +214,10 @@ With `FORMAT` to fill in the index, a loop can go through every item. `FREE` giv
 
 ```forth
 : .USERS ( -- )
-  S" users" DOC JSON-COUNT 0 ?DO
-    I S" users[%d].name" FORMAT DOC JSON$@ TYPE SPACE
-    I S" users[%d].born" FORMAT DOC JSON@ . CR
-  LOOP ;
+    S" users" DOC JSON-COUNT 0 ?DO
+        I S" users[%d].name" FORMAT DOC JSON$@ TYPE SPACE
+        I S" users[%d].born" FORMAT DOC JSON@ . CR
+    LOOP ;
 .USERS  \ Ada 1815
 \ Grace 1906
 DOC FREE THROW
@@ -242,9 +242,9 @@ To write JSON, start with an empty variable, like the ones that `$!` and `$+!` u
 ```forth
 VARIABLE OUT
 OUT JSON{
-  S" name" OUT JSON-KEY  S" Ada" OUT JSON$
-  S" langs" OUT JSON-KEY  OUT JSON[  S" en" OUT JSON$  S" fr" OUT JSON$  OUT ]JSON
-  S" active" OUT JSON-KEY  TRUE OUT JSON-FLAG
+    S" name" OUT JSON-KEY  S" Ada" OUT JSON$
+    S" langs" OUT JSON-KEY  OUT JSON[  S" en" OUT JSON$  S" fr" OUT JSON$  OUT ]JSON
+    S" active" OUT JSON-KEY  TRUE OUT JSON-FLAG
 OUT }JSON
 OUT $@ TYPE  \ {"name":"Ada","langs":["en","fr"],"active":true}
 OUT $FREE
@@ -308,10 +308,10 @@ With `FORMAT` to fill in the index, a loop can go through every item. The dates 
 
 ```forth
 : .ITEMS ( -- )
-  S" channel.item" FEED XML-COUNT 0 ?DO
-    I S" channel.item[%d].pubDate" FORMAT FEED XML$@ S>TIME? DROP S" %-d %b" TIME>S TYPE ." : "
-    I S" channel.item[%d].title" FORMAT FEED XML$@ TYPE CR
-  LOOP ;
+    S" channel.item" FEED XML-COUNT 0 ?DO
+        I S" channel.item[%d].pubDate" FORMAT FEED XML$@ S>TIME? DROP S" %-d %b" TIME>S TYPE ." : "
+        I S" channel.item[%d].title" FORMAT FEED XML$@ TYPE CR
+    LOOP ;
 .ITEMS  \ 14 Dec: On the Analytical Engine
 \ 15 Dec: Notes & Translations
 FEED FREE THROW
@@ -736,13 +736,13 @@ Reading a file in a tar file means reading the tar file from the start up to it,
 ```forth
 ALSO XML
 : EACH-STRING ( xt sheet -- )
-  {: xt sheet :}
-  S" si" sheet XML-COUNT 0 ?DO
-    I S" si[%d].t" FORMAT sheet XML$@ xt EXECUTE
-  LOOP ;
+    {: xt sheet :}
+    S" si" sheet XML-COUNT 0 ?DO
+        I S" si[%d].t" FORMAT sheet XML$@ xt EXECUTE
+    LOOP ;
 : SHEET-STRINGS ( addr u xt -- )
-  >R  S" xl/sharedStrings.xml" 2SWAP UNZIP-FILE  OVER >R  UTF8>  R> FREE THROW
-  R> -ROT ['] EACH-STRING S>XML-EXECUTE ;
+    >R  S" xl/sharedStrings.xml" 2SWAP UNZIP-FILE  OVER >R  UTF8>  R> FREE THROW
+    R> -ROT ['] EACH-STRING S>XML-EXECUTE ;
 PREVIOUS
 ```
 

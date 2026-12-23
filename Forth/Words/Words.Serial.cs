@@ -11,10 +11,10 @@ public static partial class Words {
             This defines a word that asks a board for its version and prints the answer:
 
                 : VERSION ( -- )
-                  S" /dev/ttyACM0" 115200 OPEN-SERIAL {: board :}
-                  S" version" board WRITE-LINE THROW
-                  PAD 80 board READ-LINE THROW DROP  PAD SWAP TYPE
-                  board CLOSE-FILE THROW ;
+                    S" /dev/ttyACM0" 115200 OPEN-SERIAL {: board :}
+                    S" version" board WRITE-LINE THROW
+                    PAD 80 board READ-LINE THROW DROP  PAD SWAP TYPE
+                    board CLOSE-FILE THROW ;
 
             Ports have names such as /dev/ttyUSB0 or /dev/ttyACM0 on Linux, /dev/cu.usbmodem101 on macOS, and COM3 on Windows, and EACH-SERIAL-PORT lists them.
             The speed has to match the device's, and 9600 and 115200 are the most common.
