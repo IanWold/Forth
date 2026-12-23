@@ -322,10 +322,10 @@ public partial class ScriptTests {
 
         var cancellation = TestContext.Current.CancellationToken;
 
-        Assert.Equal("3600 7200 2026-12-14 10:30 -1 \n", await Run("Europe/Paris"));
-        Assert.Equal("-18000 -14400 2026-12-14 04:30 -1 \n", await Run("America/New_York"));
-        Assert.Equal("19800 19800 2026-12-14 15:00 -1 \n", await Run("Asia/Kolkata"));
-        Assert.Equal("0 0 2026-12-14 09:30 -1 \n", await Run("UTC"));
+        Assert.Equal("3600 7200 2026-12-14 10:30 -1 \n3600 7200 2026 12 14 10 30 -1 \n", await Run("Europe/Paris"));
+        Assert.Equal("-18000 -14400 2026-12-14 04:30 -1 \n-18000 -14400 2026 12 14 4 30 -1 \n", await Run("America/New_York"));
+        Assert.Equal("19800 19800 2026-12-14 15:00 -1 \n19800 19800 2026 12 14 15 0 -1 \n", await Run("Asia/Kolkata"));
+        Assert.Equal("0 0 2026-12-14 09:30 -1 \n0 0 2026 12 14 9 30 -1 \n", await Run("UTC"));
 
         async Task<string> Run(string zone) {
             var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), [
@@ -333,7 +333,10 @@ public partial class ScriptTests {
                 """
                 1797240600 UTC-OFFSET . 1782907200 UTC-OFFSET .
                 1797240600 DUP UTC-OFFSET + S" %F %R" TIME>S TYPE SPACE
-                TIME&DATE DATE>TIME NOW DUP UTC-OFFSET + - ABS 2 < . CR BYE
+                TIME&DATE DATE>TIME NOW DUP UTC-OFFSET + - ABS 2 < . CR
+                1797240600 S" " ZONE-OFFSET . 1782907200 S" " ZONE-OFFSET .
+                1797240600 S" " TIME>ZONE-DATE . . . . . DROP
+                1797240600 S" " TIME>ZONE-DATE S" " ZONE-DATE>TIME 1797240600 = . CR BYE
                 """,
             ]) {
                 RedirectStandardOutput = true,

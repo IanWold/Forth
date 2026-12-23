@@ -369,8 +369,10 @@ So a program can count on thousands of tasks at once, but not tens of thousands,
 Ian's Forth keeps three kinds of time apart.
 An instant is a moment, the same everywhere, which NOW leaves as Unix time in seconds and UTIME in microseconds, and which S>TIME? and TIME>S read and write as ISO 8601.
 A duration is a length of time, which every word that waits or limits takes in milliseconds, as MS, TIMEOUT-EXECUTE, WAIT-CHANNELS, TICKER and ALARM do, and which S>DURATION? and DURATION>S read and write as text such as `5m`.
-A date and time in a zone is what a clock on the wall shows, which TIME&DATE leaves, and which an instant becomes when UTC-OFFSET or ZONE-OFFSET is added to it before TIME>DATE takes it apart.
+A date and time in a zone is what a clock on the wall shows, which TIME&DATE leaves and TIME>ZONE-DATE takes an instant apart into, and which ZONE-DATE>TIME turns back into an instant.
 Adding seconds to an instant is exact, but adding a day to a date in a zone isn't the same as adding 86,400 seconds when the clocks change, which is why the three are kept apart.
+So a day or a month is added to the date in its zone, with a part past its range carried over into the next, as Go's time.Date does, and the date is turned back into an instant afterwards.
+A time that the clocks skip moves forward by as much as they went forward, and a time that they repeat is the earlier of the two, as Java's ZonedDateTime and JavaScript's Temporal choose by default, so every date and time in a zone means exactly one instant, and no word fails or asks which one is meant.
 
 Instants read the wall clock, which the system can set back or forward, and measuring and waiting read a monotonic clock, which only goes forward, so changing the system's clock doesn't upset a timer.
 NOW, UTIME, TIME&DATE, the time at the start of a log line and the time inside UUID7 read the wall clock, and COUNTER, TIMER, MS, TIMEOUT-EXECUTE, WAIT-CHANNELS's limit, TICKER and ALARM read the monotonic one.
