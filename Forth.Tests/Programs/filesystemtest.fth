@@ -6,16 +6,16 @@ T{ DISK FREE 0= -> FALSE }T
 
 VARIABLE PLANTED
 : PLANT ( -- )
-  S" css" MAKE-DIR THROW  S" lib" MAKE-DIR THROW  S" .hidden" MAKE-DIR THROW
-  S" <h1>Hello</h1>" S" index.html" SPIT-FILE
-  S" body {}" S" css/style.css" SPIT-FILE
-  S\" One\nTwo\n" S" notes.txt" SPIT-FILE
-  S\" name,born\nAda,1815\n" S" people.csv" SPIT-FILE
-  S" <p>{{ 42 N>S TYPE }}</p>" S" page.html" SPIT-FILE
-  S" INCLUDE greet.fth  10 PLANTED +!" S" lib/hello.fth" SPIT-FILE
-  S" 1 PLANTED +!" S" lib/greet.fth" SPIT-FILE
-  S" 100 PLANTED +!" S" once.fth" SPIT-FILE
-  S" Hidden" S" .hidden/secret.txt" SPIT-FILE ;
+    S" css" MAKE-DIR THROW  S" lib" MAKE-DIR THROW  S" .hidden" MAKE-DIR THROW
+    S" <h1>Hello</h1>" S" index.html" SPIT-FILE
+    S" body {}" S" css/style.css" SPIT-FILE
+    S\" One\nTwo\n" S" notes.txt" SPIT-FILE
+    S\" name,born\nAda,1815\n" S" people.csv" SPIT-FILE
+    S" <p>{{ 42 N>S TYPE }}</p>" S" page.html" SPIT-FILE
+    S" INCLUDE greet.fth  10 PLANTED +!" S" lib/hello.fth" SPIT-FILE
+    S" 1 PLANTED +!" S" lib/greet.fth" SPIT-FILE
+    S" 100 PLANTED +!" S" once.fth" SPIT-FILE
+    S" Hidden" S" .hidden/secret.txt" SPIT-FILE ;
 
 T{ S" fstree" MAKE-DIR S" fstree" SET-DIR -> 0 0 }T
 T{ PLANT S" zip -qX inner.zip notes.txt" SYSTEM $? -> 0 }T
@@ -42,13 +42,13 @@ T{ ZIP-TREE FILE-SYSTEM IMPLEMENTS? TGZ-TREE FILE-SYSTEM IMPLEMENTS? TAR-TREE RE
 : IN-FSTREE ( addr u -- addr2 u2 )  S" fstree/%s" FORMAT ;
 
 BEGIN-IMPLEMENTATION FOLDER-SYSTEM
-  FILE-SYSTEM IMPLEMENTATION
-  : FS-OPEN ( addr u fam fs -- fileid ior )  DROP >R IN-FSTREE R> OPEN-FILE ;
-  : FS-STATUS ( addr u fs -- flag ior )  DROP IN-FSTREE 2DUP DIR-EXISTS? >R FILE-STATUS NIP R> SWAP ;
-  : FS-DIR ( addr u fs xt -- ior )
-    NIP >R IN-FSTREE OPEN-DIR ?DUP IF  NIP R> DROP EXIT  THEN
-    BEGIN  PAD 256 2 PICK READ-DIR THROW  WHILE  PAD SWAP R@ EXECUTE  REPEAT
-    DROP CLOSE-DIR R> DROP ;
+    FILE-SYSTEM IMPLEMENTATION
+    : FS-OPEN ( addr u fam fs -- fileid ior )  DROP >R IN-FSTREE R> OPEN-FILE ;
+    : FS-STATUS ( addr u fs -- flag ior )  DROP IN-FSTREE 2DUP DIR-EXISTS? >R FILE-STATUS NIP R> SWAP ;
+    : FS-DIR ( addr u fs xt -- ior )
+        NIP >R IN-FSTREE OPEN-DIR ?DUP IF  NIP R> DROP EXIT  THEN
+        BEGIN  PAD 256 2 PICK READ-DIR THROW  WHILE  PAD SWAP R@ EXECUTE  REPEAT
+        DROP CLOSE-DIR R> DROP ;
 END-IMPLEMENTATION
 
 0 FOLDER-SYSTEM VALUE FORTH-TREE
@@ -67,12 +67,12 @@ VARIABLE TREE-FIELDS
 : TREE-TEMPLATE ( -- flag )  S" page.html" TEMPLATE-FILE >STRING-EXECUTE  2DUP S" <p>42</p>" S= >R DROP FREE THROW R> ;
 : TREE-INCLUDES ( -- n )  0 PLANTED !  S" lib/hello.fth" INCLUDED  S" once.fth" REQUIRED  S" once.fth" REQUIRED  PLANTED @ ;
 : TREE-STATUS ( -- x ior1 ior2 f1 f2 f3 f4 )
-  S" notes.txt" FILE-STATUS  S" nothing.txt" FILE-STATUS NIP
-  S" notes.txt" FILE-EXISTS?  S" css" FILE-EXISTS?  S" css" DIR-EXISTS?  S" notes.txt" DIR-EXISTS? ;
+    S" notes.txt" FILE-STATUS  S" nothing.txt" FILE-STATUS NIP
+    S" notes.txt" FILE-EXISTS?  S" css" FILE-EXISTS?  S" css" DIR-EXISTS?  S" notes.txt" DIR-EXISTS? ;
 : TREE-FOLDER ( -- addr u )
-  S" " TREE-NAMES $!  S" css" OPEN-DIR THROW >R
-  BEGIN  PAD 80 R@ READ-DIR THROW  WHILE  PAD SWAP ADD-TREE-NAME  REPEAT  DROP
-  R> CLOSE-DIR THROW  TREE-LISTED ;
+    S" " TREE-NAMES $!  S" css" OPEN-DIR THROW >R
+    BEGIN  PAD 80 R@ READ-DIR THROW  WHILE  PAD SWAP ADD-TREE-NAME  REPEAT  DROP
+    R> CLOSE-DIR THROW  TREE-LISTED ;
 : TREE-GLOB ( -- addr u )  S" " TREE-NAMES $!  S" **/*.txt" ['] ADD-TREE-NAME GLOB  S" *.html" ['] ADD-TREE-NAME GLOB  TREE-LISTED ;
 : TREE-INNER ( -- addr u )  S" " TREE-NAMES $!  S" inner.zip" ['] ADD-TREE-NAME EACH-ZIP-FILE  TREE-LISTED ;
 : TREE-TOP ( -- ior addr u )  S" " TREE-NAMES $!  S" ." EXAMINED ['] ADD-TREE-NAME FS-DIR  TREE-LISTED ;
@@ -80,10 +80,10 @@ VARIABLE TREE-FIELDS
 : TREE-KINDS ( -- flag1 ior1 flag2 ior2 flag3 ior3 )  S" css" EXAMINED FS-STATUS  S" notes.txt" EXAMINED FS-STATUS  S" nothing" EXAMINED FS-STATUS ;
 : TREE-ESCAPES ( -- f1 f2 n )  S" ../fstree.zip" FILE-EXISTS?  S" .." DIR-EXISTS?  S" ../fstree.zip" ['] SLURP-FILE CATCH NIP NIP ;
 : TREE-WRITES ( -- iors )
-  S" new.txt" W/O CREATE-FILE NIP  S" notes.txt" R/W OPEN-FILE NIP  S" notes.txt" DELETE-FILE
-  S" notes.txt" S" moved.txt" RENAME-FILE  S" notes.txt" S" copy.txt" COPY-FILE
-  S" made" MAKE-DIR  S" css" DELETE-DIR  S" css" DELETE-TREE
-  S" x" S" new.txt" ['] SPIT-FILE CATCH NIP NIP NIP NIP ;
+    S" new.txt" W/O CREATE-FILE NIP  S" notes.txt" R/W OPEN-FILE NIP  S" notes.txt" DELETE-FILE
+    S" notes.txt" S" moved.txt" RENAME-FILE  S" notes.txt" S" copy.txt" COPY-FILE
+    S" made" MAKE-DIR  S" css" DELETE-DIR  S" css" DELETE-TREE
+    S" x" S" new.txt" ['] SPIT-FILE CATCH NIP NIP NIP NIP ;
 : TREE-DETAILS ( -- iors )  S" notes.txt" FILE-MODIFIED NIP  S" notes.txt" FILE-MODE NIP  420 S" notes.txt" SET-FILE-MODE ;
 : TOP-NAMES ( -- addr u )  S" .hidden css index.html inner.zip lib notes.txt once.fth page.html people.csv " ;
 
@@ -176,18 +176,18 @@ T{ TALLY-FILES ' TALLIED-PEOPLE FILE-SYSTEM-EXECUTE  2DUP S" 6" S= >R DROP FREE 
 T{ TALLY-FILES FREE -> 0 }T
 
 : MEMORY-FILE ( -- f n1 n2 )
-  S" a.txt" R/W CREATE-FILE THROW >R
-  S" Hello" R@ WRITE-FILE THROW  0. R@ REPOSITION-FILE THROW
-  PAD 10 R@ READ-FILE THROW PAD SWAP S" Hello" S=
-  R@ FILE-SIZE THROW D>S  3. R@ RESIZE-FILE THROW  R@ FILE-SIZE THROW D>S
-  R> CLOSE-FILE THROW ;
+    S" a.txt" R/W CREATE-FILE THROW >R
+    S" Hello" R@ WRITE-FILE THROW  0. R@ REPOSITION-FILE THROW
+    PAD 10 R@ READ-FILE THROW PAD SWAP S" Hello" S=
+    R@ FILE-SIZE THROW D>S  3. R@ RESIZE-FILE THROW  R@ FILE-SIZE THROW D>S
+    R> CLOSE-FILE THROW ;
 : MEMORY-RENAMES ( -- iors f )
-  S" a.txt" S" b.txt" COPY-FILE  S" b.txt" S" a.txt" RENAME-FILE
-  S" a.txt" DELETE-FILE  S" b.txt" S" a.txt" RENAME-FILE  S" b.txt" DELETE-FILE
-  S" a.txt" SLURP-FILE  2DUP S" Hel" S= >R DROP FREE THROW R> ;
+    S" a.txt" S" b.txt" COPY-FILE  S" b.txt" S" a.txt" RENAME-FILE
+    S" a.txt" DELETE-FILE  S" b.txt" S" a.txt" RENAME-FILE  S" b.txt" DELETE-FILE
+    S" a.txt" SLURP-FILE  2DUP S" Hel" S= >R DROP FREE THROW R> ;
 : MEMORY-FOLDERS ( -- iors f )
-  S" missing/x.txt" W/O CREATE-FILE NIP  S" d/e" MAKE-DIR  S" d" DELETE-DIR  S" d" DELETE-TREE  S" d" DIR-EXISTS?
-  S" a.txt" MAKE-DIR  S" a.txt/x" MAKE-DIR  S" a.txt" OPEN-DIR NIP  S" ." DELETE-DIR  S" css" R/O OPEN-FILE NIP ;
+    S" missing/x.txt" W/O CREATE-FILE NIP  S" d/e" MAKE-DIR  S" d" DELETE-DIR  S" d" DELETE-TREE  S" d" DIR-EXISTS?
+    S" a.txt" MAKE-DIR  S" a.txt/x" MAKE-DIR  S" a.txt" OPEN-DIR NIP  S" ." DELETE-DIR  S" css" R/O OPEN-FILE NIP ;
 MEMORY-SYSTEM VALUE SCRATCH-FILES
 T{ SCRATCH-FILES ' MEMORY-FILE FILE-SYSTEM-EXECUTE -> TRUE 5 3 }T
 T{ SCRATCH-FILES ' MEMORY-RENAMES FILE-SYSTEM-EXECUTE -> 0 -72 0 0 -64 TRUE }T
@@ -212,23 +212,23 @@ T{ 0 TASK-SAW !  MEMORY-TREE ' START-LOOKING FILE-SYSTEM-EXECUTE  TASK-SAW @ -> 
 TESTING file systems made in Forth that refuse, throw or misbehave
 
 BEGIN-IMPLEMENTATION REFUSING-SYSTEM
-  FILE-SYSTEM IMPLEMENTATION
-  : FS-OPEN ( addr u fam fs -- fileid ior )  2DROP 2DROP 0 -1234 ;
-  : FS-DIR ( addr u fs xt -- ior )  2DROP 2DROP -1235 ;
-  : FS-STATUS ( addr u fs -- flag ior )  DROP 2DROP 0 -1236 ;
+    FILE-SYSTEM IMPLEMENTATION
+    : FS-OPEN ( addr u fam fs -- fileid ior )  2DROP 2DROP 0 -1234 ;
+    : FS-DIR ( addr u fs xt -- ior )  2DROP 2DROP -1235 ;
+    : FS-STATUS ( addr u fs -- flag ior )  DROP 2DROP 0 -1236 ;
 END-IMPLEMENTATION
 0 REFUSING-SYSTEM VALUE REFUSER
 T{ S" a" R/O REFUSER FS-OPEN  S" ." REFUSER ' ADD-TREE-NAME FS-DIR  S" a" REFUSER FS-STATUS -> 0 -1234 -1235 0 -1236 }T
 : REFUSED ( -- iors )
-  S" a" R/O OPEN-FILE NIP  S" a" FILE-STATUS NIP  S" a" FILE-EXISTS?  S" ." OPEN-DIR NIP
-  S" a" ['] SLURP-FILE CATCH NIP NIP  S" " TREE-NAMES $!  S" *" ['] ADD-TREE-NAME GLOB  TREE-LISTED NIP ;
+    S" a" R/O OPEN-FILE NIP  S" a" FILE-STATUS NIP  S" a" FILE-EXISTS?  S" ." OPEN-DIR NIP
+    S" a" ['] SLURP-FILE CATCH NIP NIP  S" " TREE-NAMES $!  S" *" ['] ADD-TREE-NAME GLOB  TREE-LISTED NIP ;
 T{ REFUSER ' REFUSED FILE-SYSTEM-EXECUTE -> -1234 -1236 FALSE -1235 -1234 0 }T
 
 BEGIN-IMPLEMENTATION THROWING-SYSTEM
-  FILE-SYSTEM IMPLEMENTATION
-  : FS-OPEN ( addr u fam fs -- fileid ior )  -1237 THROW ;
-  : FS-DIR ( addr u fs xt -- ior )  -1238 THROW ;
-  : FS-STATUS ( addr u fs -- flag ior )  -1239 THROW ;
+    FILE-SYSTEM IMPLEMENTATION
+    : FS-OPEN ( addr u fam fs -- fileid ior )  -1237 THROW ;
+    : FS-DIR ( addr u fs xt -- ior )  -1238 THROW ;
+    : FS-STATUS ( addr u fs -- flag ior )  -1239 THROW ;
 END-IMPLEMENTATION
 0 THROWING-SYSTEM VALUE THROWER
 : THROWN-OPEN ( -- )  S" a" R/O OPEN-FILE 2DROP ;
@@ -242,10 +242,10 @@ T{ THROWER ' THROWN-INCLUDE ' FILE-SYSTEM-EXECUTE CATCH NIP NIP -> -1239 }T
 T{ S" a" R/O THROWER ' FS-OPEN CATCH >R 2DROP 2DROP R> -> -1237 }T
 
 BEGIN-IMPLEMENTATION BOGUS-SYSTEM
-  FILE-SYSTEM IMPLEMENTATION
-  : FS-OPEN ( addr u fam fs -- fileid ior )  2DROP 2DROP 12345 0 ;
-  : FS-DIR ( addr u fs xt -- ior )  2DROP 2DROP 0 ;
-  : FS-STATUS ( addr u fs -- flag ior )  DROP 2DROP 0 0 ;
+    FILE-SYSTEM IMPLEMENTATION
+    : FS-OPEN ( addr u fam fs -- fileid ior )  2DROP 2DROP 12345 0 ;
+    : FS-DIR ( addr u fs xt -- ior )  2DROP 2DROP 0 ;
+    : FS-STATUS ( addr u fs -- flag ior )  DROP 2DROP 0 0 ;
 END-IMPLEMENTATION
 T{ S" a" R/O 0 BOGUS-SYSTEM ' FS-OPEN CATCH >R 2DROP 2DROP R> -> -24 }T
 
@@ -262,10 +262,10 @@ T{ S" a" W/O DISK FS-OPEN  S" a" R/W BIN MEMORY-TREE FS-OPEN -> 0 -69 0 -69 }T
 VARIABLE KEPT-SYSTEM
 MARKER FORGET-BRIEF
 BEGIN-IMPLEMENTATION BRIEF-SYSTEM
-  FILE-SYSTEM IMPLEMENTATION
-  : FS-OPEN ( addr u fam fs -- fileid ior )  2DROP 2DROP 0 -69 ;
-  : FS-DIR ( addr u fs xt -- ior )  2DROP 2DROP 0 ;
-  : FS-STATUS ( addr u fs -- flag ior )  DROP 2DROP 0 -67 ;
+    FILE-SYSTEM IMPLEMENTATION
+    : FS-OPEN ( addr u fam fs -- fileid ior )  2DROP 2DROP 0 -69 ;
+    : FS-DIR ( addr u fs xt -- ior )  2DROP 2DROP 0 ;
+    : FS-STATUS ( addr u fs -- flag ior )  DROP 2DROP 0 -67 ;
 END-IMPLEMENTATION
 T{ 0 BRIEF-SYSTEM KEPT-SYSTEM !  KEPT-SYSTEM @ FILE-SYSTEM IMPLEMENTS? -> TRUE }T
 FORGET-BRIEF

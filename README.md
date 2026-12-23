@@ -19,8 +19,8 @@ Ian's Forth combines standard Forth with practical facilities for concurrency, m
 7 SQUARE .  \ 49
 
 : COUNTDOWN ( n -- )
-  BEGIN DUP . 1- DUP 0= UNTIL
-  DROP ." Liftoff!" ;
+    BEGIN DUP . 1- DUP 0= UNTIL
+    DROP ." Liftoff!" ;
 5 COUNTDOWN  \ 5 4 3 2 1 Liftoff!
 ```
 

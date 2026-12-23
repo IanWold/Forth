@@ -1,6 +1,7 @@
 Ian's Forth is a modern, general-purpose Forth for everyday programming.
 This page sets out the principles that decide what goes into it and how its words behave, so that whether and how something is added doesn't depend on the day.
 It's written for two readers: a programmer deciding whether Ian's Forth suits their work, and whoever adds a word to it.
+How to write a program in Ian's Forth, rather than what goes into it, is the subject of the guides that start with [Laying Out Source](Layout.md).
 Most of it describes how Ian's Forth already works, and the last section lists the places where it doesn't yet.
 
 ## What it's for
@@ -56,7 +57,7 @@ A string read as a file, for example, works with every word that reads files:
 
 ```forth
 : SHOW-LINES ( addr u -- )
-  S>FILE DUP [: TYPE ." ! " ;] EACH-LINE CLOSE-FILE DROP ;
+    S>FILE DUP [: TYPE ." ! " ;] EACH-LINE CLOSE-FILE DROP ;
 S\" red\ngreen" SHOW-LINES  \ red! green!
 ```
 

@@ -11,14 +11,14 @@ VARIABLE #LINE
 : +CHAR ( char -- )  LINE #LINE @ CHARS + C!  1 #LINE +! ;
 : +NUMBER ( n -- )  0 <# #S #> +LINE ;
 : DEFINITION ( n -- )
-  S" : W" +LINE  DUP +NUMBER  S"  ( n -- n ) DUP " +LINE  +NUMBER  S"  + SWAP DROP 1+ ;" +LINE ;
+    S" : W" +LINE  DUP +NUMBER  S"  ( n -- n ) DUP " +LINE  +NUMBER  S"  + SWAP DROP 1+ ;" +LINE ;
 : CHECK ( n -- )
-  S" : CHECKED ( -- )  0 W" +LINE  DUP +NUMBER  BL +CHAR  1+ +NUMBER
-  S"  <> ABORT" +LINE  [CHAR] " +CHAR  S"  Wrong answer" +LINE  [CHAR] " +CHAR
-  S"  ;  CHECKED" +LINE ;
+    S" : CHECKED ( -- )  0 W" +LINE  DUP +NUMBER  BL +CHAR  1+ +NUMBER
+    S"  <> ABORT" +LINE  [CHAR] " +CHAR  S"  Wrong answer" +LINE  [CHAR] " +CHAR
+    S"  ;  CHECKED" +LINE ;
 : WRITE ( -- )  LINE #LINE @ GENERATED WRITE-LINE THROW  0 #LINE ! ;
 : SETUP ( n -- )
-  S" definitions.fth" W/O CREATE-FILE THROW TO GENERATED
-  DUP 1+ 1 DO  I DEFINITION WRITE  LOOP  CHECK WRITE
-  GENERATED CLOSE-FILE THROW ;
+    S" definitions.fth" W/O CREATE-FILE THROW TO GENERATED
+    DUP 1+ 1 DO  I DEFINITION WRITE  LOOP  CHECK WRITE
+    GENERATED CLOSE-FILE THROW ;
 : BENCHMARK ( n -- )  DROP S" definitions.fth" INCLUDED ;

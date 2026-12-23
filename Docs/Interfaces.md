@@ -10,8 +10,8 @@ The guide builds a program for a weather station: a board with a humidity sensor
 
 ```forth
 INTERFACE
-  SELECTOR HUMIDITY ( station -- n )
-  SELECTOR EACH-READING ( station xt -- )
+    SELECTOR HUMIDITY ( station -- n )
+    SELECTOR EACH-READING ( station xt -- )
 END-INTERFACE STATION
 ```
 
@@ -29,9 +29,9 @@ An implementation says what the selectors do for one kind of station. This one s
 : SIMULATED ( seed n -- humidity )  7 * + 30 MOD 40 + ;
 
 BEGIN-IMPLEMENTATION SIMULATED-STATION
-  STATION IMPLEMENTATION
-  : HUMIDITY ( seed -- n )  4 SIMULATED ;
-  : EACH-READING ( seed xt -- )  5 0 DO  OVER I SIMULATED OVER EXECUTE  LOOP 2DROP ;
+    STATION IMPLEMENTATION
+    : HUMIDITY ( seed -- n )  4 SIMULATED ;
+    : EACH-READING ( seed xt -- )  5 0 DO  OVER I SIMULATED OVER EXECUTE  LOOP 2DROP ;
 END-IMPLEMENTATION
 ```
 
@@ -71,7 +71,7 @@ The battery is something that only some stations have, so it goes in an interfac
 
 ```forth
 INTERFACE
-  SELECTOR BATTERY ( powered -- percent )
+    SELECTOR BATTERY ( powered -- percent )
 END-INTERFACE POWERED
 ```
 
@@ -84,14 +84,14 @@ CREATE REPLY 80 CHARS ALLOT
 : ANSWER ( fid -- n flag )  REPLY 80 ROT READ-LINE THROW DROP  REPLY SWAP S>N? ;
 
 BEGIN-IMPLEMENTATION SERIAL-STATION
-  STATION IMPLEMENTATION
-  POWERED IMPLEMENTATION
-  : HUMIDITY ( fid -- n )  S" humidity" 2 PICK ASK  ANSWER DROP ;
-  : BATTERY ( fid -- percent )  S" battery" 2 PICK ASK  ANSWER DROP ;
-  : EACH-READING ( fid xt -- )
-    S" log" 3 PICK ASK
-    BEGIN  OVER ANSWER  WHILE  OVER EXECUTE  REPEAT
-    DROP 2DROP ;
+    STATION IMPLEMENTATION
+    POWERED IMPLEMENTATION
+    : HUMIDITY ( fid -- n )  S" humidity" 2 PICK ASK  ANSWER DROP ;
+    : BATTERY ( fid -- percent )  S" battery" 2 PICK ASK  ANSWER DROP ;
+    : EACH-READING ( fid xt -- )
+        S" log" 3 PICK ASK
+        BEGIN  OVER ANSWER  WHILE  OVER EXECUTE  REPEAT
+        DROP 2DROP ;
 END-IMPLEMENTATION
 ```
 
@@ -103,7 +103,7 @@ Now the program can choose a station as it starts. `CONNECT` uses the board when
 REQUIRE serial-station.fth
 
 : CONNECT ( -- station )
-  S" STATION_PORT" GETENV DUP IF  9600 OPEN-SERIAL SERIAL-STATION  ELSE  2DROP 42 SIMULATED-STATION  THEN ;
+    S" STATION_PORT" GETENV DUP IF  9600 OPEN-SERIAL SERIAL-STATION  ELSE  2DROP 42 SIMULATED-STATION  THEN ;
 CONNECT REPORT  \ Now 50 peak 66
 ```
 
@@ -118,11 +118,11 @@ CREATE RAINY  4 , 81 , 86 , 90 , 88 ,  76 ,
 CREATE DRY  3 , 31 , 35 , 33 ,  12 ,
 
 BEGIN-IMPLEMENTATION RECORDED-STATION
-  STATION IMPLEMENTATION
-  POWERED IMPLEMENTATION
-  : HUMIDITY ( addr -- n )  DUP @ CELLS + @ ;
-  : BATTERY ( addr -- percent )  DUP @ 1+ CELLS + @ ;
-  : EACH-READING ( addr xt -- )  SWAP DUP @ 0 ?DO  CELL+ DUP @ 2 PICK EXECUTE  LOOP 2DROP ;
+    STATION IMPLEMENTATION
+    POWERED IMPLEMENTATION
+    : HUMIDITY ( addr -- n )  DUP @ CELLS + @ ;
+    : BATTERY ( addr -- percent )  DUP @ 1+ CELLS + @ ;
+    : EACH-READING ( addr xt -- )  SWAP DUP @ 0 ?DO  CELL+ DUP @ 2 PICK EXECUTE  LOOP 2DROP ;
 END-IMPLEMENTATION
 ```
 
@@ -143,8 +143,8 @@ The [testing guide](Testing.md) explains `T{` and `}T`, and how to keep tests in
 
 ```forth
 : REPORT ( station -- )
-  ." Now " DUP HUMIDITY .  ." peak " DUP PEAK .
-  DUP POWERED IMPLEMENTS? IF  ." battery " BATTERY .  ELSE  DROP  THEN ;
+    ." Now " DUP HUMIDITY .  ." peak " DUP PEAK .
+    DUP POWERED IMPLEMENTS? IF  ." battery " BATTERY .  ELSE  DROP  THEN ;
 DRY RECORDED-STATION REPORT  \ Now 33 peak 35 battery 12
 WEATHER REPORT  \ Now 50 peak 66
 ```
@@ -157,8 +157,8 @@ An implementation has to define every selector of the interfaces it implements, 
 
 ```forth
 BEGIN-IMPLEMENTATION HALF-STATION
-  STATION IMPLEMENTATION
-  : HUMIDITY ( n -- n ) ;
+    STATION IMPLEMENTATION
+    : HUMIDITY ( n -- n ) ;
 END-IMPLEMENTATION
 \ END-IMPLEMENTATION: HALF-STATION is missing EACH-READING.
 ```
@@ -167,9 +167,9 @@ Each method has to keep its selector's contract, too. `END-IMPLEMENTATION` throw
 
 ```forth
 BEGIN-IMPLEMENTATION BROKEN-STATION
-  STATION IMPLEMENTATION
-  : HUMIDITY ( n -- n n )  DUP ;
-  : EACH-READING ( n xt -- )  2DROP ;
+    STATION IMPLEMENTATION
+    : HUMIDITY ( n -- n n )  DUP ;
+    : EACH-READING ( n xt -- )  2DROP ;
 END-IMPLEMENTATION
 \ END-IMPLEMENTATION: HUMIDITY in BROKEN-STATION takes 1 item and leaves 2, but its selector says ( station -- n ).
 ```
@@ -178,9 +178,9 @@ It can't always tell, as when a method runs an xt, so each selector also checks 
 
 ```forth
 BEGIN-IMPLEMENTATION ASKING-STATION
-  STATION IMPLEMENTATION
-  : HUMIDITY ( xt -- n )  EXECUTE ;
-  : EACH-READING ( xt1 xt2 -- )  SWAP EXECUTE SWAP EXECUTE ;
+    STATION IMPLEMENTATION
+    : HUMIDITY ( xt -- n )  EXECUTE ;
+    : EACH-READING ( xt1 xt2 -- )  SWAP EXECUTE SWAP EXECUTE ;
 END-IMPLEMENTATION
 
 : DAMP ( -- n )  85 ;

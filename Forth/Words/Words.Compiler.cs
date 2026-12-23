@@ -1294,11 +1294,11 @@ public static partial class Words {
             Starts a choice between several pieces of code, depending on a number.
 
                 : .NUMBER ( n -- )
-                  CASE
-                    1 OF ." one" ENDOF
-                    2 OF ." two" ENDOF
-                    ." many"
-                  ENDCASE ;
+                    CASE
+                        1 OF ." one" ENDOF
+                        2 OF ." two" ENDOF
+                        ." many"
+                    ENDCASE ;
                 2 .NUMBER  \ two
                 7 .NUMBER  \ many
 
@@ -1323,11 +1323,11 @@ public static partial class Words {
             If they aren't, only the top one is, so that the other can be compared again.
 
                 : .NUMBER ( n -- )
-                  CASE
-                    1 OF ." one" ENDOF
-                    2 OF ." two" ENDOF
-                    ." many"
-                  ENDCASE ;
+                    CASE
+                        1 OF ." one" ENDOF
+                        2 OF ." two" ENDOF
+                        ." many"
+                    ENDCASE ;
                 2 .NUMBER  \ two
 
             It can only be used inside a definition.
@@ -1354,11 +1354,11 @@ public static partial class Words {
             Ends the code that was started by OF, and goes to the end of the CASE.
 
                 : .NUMBER ( n -- )
-                  CASE
-                    1 OF ." one" ENDOF
-                    2 OF ." two" ENDOF
-                    ." many"
-                  ENDCASE ;
+                    CASE
+                        1 OF ." one" ENDOF
+                        2 OF ." two" ENDOF
+                        ." many"
+                    ENDCASE ;
                 2 .NUMBER  \ two
 
             It can only be used inside a definition.
@@ -1392,11 +1392,11 @@ public static partial class Words {
             That means any code just before it has to leave an extra item on the stack, if it also leaves a result:
 
                 : PRICE ( n -- n )
-                  CASE
-                    1 OF 10 ENDOF
-                    2 OF 18 ENDOF
-                    9 * DUP
-                  ENDCASE ;
+                    CASE
+                        1 OF 10 ENDOF
+                        2 OF 18 ENDOF
+                        9 * DUP
+                    ENDCASE ;
                 2 PRICE .  \ 18
                 5 PRICE .  \ 45
 

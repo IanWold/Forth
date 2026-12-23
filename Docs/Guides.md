@@ -70,6 +70,44 @@ Declaring words that different kinds of value each do in their own way, implemen
 
 Declaring the functions of a C library and calling them, strings, structs and other memory that C uses, callbacks, handles, functions that wait, and packages that bind a library.
 
+## Idiomatic Ian's Forth
+
+### [Laying Out Source](Layout.md)
+
+Where to break a definition into lines, indenting control structures, stack comments, comments that say why, the order of definitions, names, and the files of a project.
+
+### [Small Words](Factoring.md)
+
+Words that do one thing, the order of a word's inputs, and what to do when the stack gets crowded: a helper word, a local, or a variable.
+
+### [Word Lists and Packages](WordLists.md)
+
+Where a program's words go, names that the built-in words have, what a package makes public, warnings that one word hides another, and word lists of a program's own.
+
+### [Choosing an Abstraction](Abstraction.md)
+
+When a word is enough, and when to reach for a quotation, a deferred word, an interface, a defining word, or code that runs while compiling.
+
+### [Errors and Resources](Failure.md)
+
+How a word fails, errors of your own, catching an error and rewording it, failing partway without leaving things half done, and who gives back what was opened.
+
+### [Concurrent Programs](Concurrency.md)
+
+What tasks are for, groups and channels, a task's own memory, long computations, cancelling and deadlines, and testing words that wait.
+
+### [The Shape of a Program](Programs.md)
+
+Keeping what a program computes apart from its input and output, and how a command-line tool, a data tool, a service for a device and a network service are each laid out.
+
+### [Standard Forth and Ian's Forth](Portability.md)
+
+Telling the standard words from Ian's Forth's own, keeping the portable part of a program apart, filling a gap on another Forth, and the differences that catch code out.
+
+### [Reviewing a Program](Review.md)
+
+A checklist for reviewing a program or a package, with a link to the guide that says why for each item.
+
 ## The Standard
 
 ### [Design Principles](Design.md)

@@ -1,7 +1,7 @@
 \ Exports: FMEAN FPERCENTILE FMEDIAN
 
 : SOME ( addr u -- addr u )
-  ?REGION  DUP 0= IF  -24 S" Requires at least 1 number." THROW$  THEN ;
+    ?REGION  DUP 0= IF  -24 S" Requires at least 1 number." THROW$  THEN ;
 
 : FMEAN ( addr u -- ) ( F: -- r )  SOME TUCK FSUM S>F F/ ;
 \G Leaves the mean of the u floating-point numbers in the cells starting at addr, which is their sum divided by u.
@@ -23,40 +23,40 @@
 0E 0E F/ FCONSTANT NAN
 
 : HALFWAY ( F: r1 r2 -- r3 )
-  FOVER FOVER F+ 2E F/  FDUP FINITE? IF  FSWAP FDROP FSWAP FDROP EXIT  THEN
-  FDROP  2E F/ FSWAP 2E F/ F+ ;
+    FOVER FOVER F+ 2E F/  FDUP FINITE? IF  FSWAP FDROP FSWAP FDROP EXIT  THEN
+    FDROP  2E F/ FSWAP 2E F/ F+ ;
 
 : WEIGHTED ( a-addr1 a-addr2 -- ) ( F: r1 -- r2 )
-  {: lower upper :}
-  1E FOVER F- lower F@ F*  FSWAP upper F@ F*  F+ ;
+    {: lower upper :}
+    1E FOVER F- lower F@ F*  FSWAP upper F@ F*  F+ ;
 
 : STEP ( a-addr1 a-addr2 -- ) ( F: r1 -- r2 )
-  {: lower upper :}
-  FDUP 0.5E F< IF  upper F@ lower F@ F- F*  lower F@ F+
-  ELSE  1E FSWAP F-  upper F@ lower F@ F- F*  upper F@ FSWAP F-  THEN ;
+    {: lower upper :}
+    FDUP 0.5E F< IF  upper F@ lower F@ F- F*  lower F@ F+
+    ELSE  1E FSWAP F-  upper F@ lower F@ F- F*  upper F@ FSWAP F-  THEN ;
 
 : BETWEEN ( a-addr1 a-addr2 -- ) ( F: r1 -- r2 )
-  {: lower upper :}
-  FDUP F0=  lower F@ upper F@ F=  OR IF  FDROP lower F@ EXIT  THEN
-  FDUP 0.5E F= IF  FDROP lower F@ upper F@ HALFWAY EXIT  THEN
-  FDUP lower upper STEP
-  FDUP FINITE?  lower F@ FINITE? 0= OR  upper F@ FINITE? 0= OR IF  FSWAP FDROP EXIT  THEN
-  FDROP lower upper WEIGHTED ;
+    {: lower upper :}
+    FDUP F0=  lower F@ upper F@ F=  OR IF  FDROP lower F@ EXIT  THEN
+    FDUP 0.5E F= IF  FDROP lower F@ upper F@ HALFWAY EXIT  THEN
+    FDUP lower upper STEP
+    FDUP FINITE?  lower F@ FINITE? 0= OR  upper F@ FINITE? 0= OR IF  FSWAP FDROP EXIT  THEN
+    FDROP lower upper WEIGHTED ;
 
 : PERCENTILE ( addr u a-addr -- ) ( F: r1 -- r2 )
-  {: numbers u copy | last :}
-  copy u 1- FLOATS + TO last
-  numbers copy u MOVE  copy u FSORT
-  last F@ NAN? IF  FDROP NAN EXIT  THEN
-  100E F/ u 1- S>F F*  FDUP FLOOR FDUP F>S F-
-  FLOATS copy +  DUP FLOAT+ last MIN  BETWEEN ;
+    {: numbers u copy | last :}
+    copy u 1- FLOATS + TO last
+    numbers copy u MOVE  copy u FSORT
+    last F@ NAN? IF  FDROP NAN EXIT  THEN
+    100E F/ u 1- S>F F*  FDUP FLOOR FDUP F>S F-
+    FLOATS copy +  DUP FLOAT+ last MIN  BETWEEN ;
 
 : FPERCENTILE ( addr u -- ) ( F: r1 -- r2 )
-  SOME
-  FDUP 0E F>= FDUP 100E F<= AND 0= IF
-    -24  S" Requires a percentage from 0 to 100, not %r." FORMAT THROW$
-  THEN
-  DUP FLOATS ['] PERCENTILE ALLOCATE-EXECUTE ;
+    SOME
+    FDUP 0E F>= FDUP 100E F<= AND 0= IF
+        -24  S" Requires a percentage from 0 to 100, not %r." FORMAT THROW$
+    THEN
+    DUP FLOATS ['] PERCENTILE ALLOCATE-EXECUTE ;
 \G Leaves the r1th percentile of the u floating-point numbers in the cells starting at addr: the number that r1 percent of them are below, for r1 from 0 to 100.
 \G
 \G     VECTOR VALUE TIMES

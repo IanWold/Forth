@@ -6,6 +6,6 @@ TASK PARTNER  PARTNER CONSTRUCT
 
 : TAKE-TURNS ( -- )  #TURNS @ 0 ?DO  1 TURNS +!  PAUSE  LOOP ;
 : BENCHMARK ( n -- )
-  DUP #TURNS !  ['] TAKE-TURNS PARTNER START-TASK
-  DUP 0 ?DO  PAUSE  LOOP  PAUSE
-  TURNS @ <> ABORT" Wrong count of turns" ;
+    DUP #TURNS !  ['] TAKE-TURNS PARTNER START-TASK
+    DUP 0 ?DO  PAUSE  LOOP  PAUSE
+    TURNS @ <> ABORT" Wrong count of turns" ;

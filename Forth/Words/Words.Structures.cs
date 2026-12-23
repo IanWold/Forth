@@ -11,8 +11,8 @@ public static partial class Words {
             Using the structure's own name leaves its size, so that you can reserve memory for it:
 
                 BEGIN-STRUCTURE POINT
-                  FIELD: POINT.X
-                  FIELD: POINT.Y
+                    FIELD: POINT.X
+                    FIELD: POINT.Y
                 END-STRUCTURE
                 CREATE START POINT ALLOT
                 3 START POINT.X !
@@ -48,8 +48,8 @@ public static partial class Words {
             Finishes defining a structure that was started with BEGIN-STRUCTURE.
 
                 BEGIN-STRUCTURE POINT
-                  FIELD: POINT.X
-                  FIELD: POINT.Y
+                    FIELD: POINT.X
+                    FIELD: POINT.Y
                 END-STRUCTURE
                 POINT .  \ 2
 
@@ -82,8 +82,8 @@ public static partial class Words {
             Use it for a field that's bigger than a single number:
 
                 BEGIN-STRUCTURE PERSON
-                  20 CHARS +FIELD PERSON.NAME
-                  FIELD: PERSON.AGE
+                    20 CHARS +FIELD PERSON.NAME
+                    FIELD: PERSON.AGE
                 END-STRUCTURE
                 PERSON .  \ 21
 
@@ -106,8 +106,8 @@ public static partial class Words {
             The field's name changes the address of a structure into the address of the field, so use ! to store a number in it and @ to read it.
 
                 BEGIN-STRUCTURE POINT
-                  FIELD: POINT.X
-                  FIELD: POINT.Y
+                    FIELD: POINT.X
+                    FIELD: POINT.Y
                 END-STRUCTURE
                 CREATE START POINT ALLOT
                 4 START POINT.Y !
@@ -127,8 +127,8 @@ public static partial class Words {
             The field's name changes the address of a structure into the address of the field, so use C! to store a character in it and C@ to read it.
 
                 BEGIN-STRUCTURE GRADE
-                  FIELD: GRADE.STUDENT
-                  CFIELD: GRADE.LETTER
+                    FIELD: GRADE.STUDENT
+                    CFIELD: GRADE.LETTER
                 END-STRUCTURE
                 CREATE ADA GRADE ALLOT
                 'A' ADA GRADE.LETTER C!
@@ -148,8 +148,8 @@ public static partial class Words {
             The field's name changes the address of a structure into the address of the field, so use F! to store a number in it and F@ to read it.
 
                 BEGIN-STRUCTURE PRODUCT
-                  FIELD: PRODUCT.CODE
-                  FFIELD: PRODUCT.PRICE
+                    FIELD: PRODUCT.CODE
+                    FFIELD: PRODUCT.PRICE
                 END-STRUCTURE
                 CREATE TEA PRODUCT ALLOT
                 9.5e TEA PRODUCT.PRICE F!
@@ -169,8 +169,8 @@ public static partial class Words {
             The field's name changes the address of a structure into the address of the field, so use SF! to store a number in it and SF@ to read it.
 
                 BEGIN-STRUCTURE PRODUCT
-                  FIELD: PRODUCT.CODE
-                  SFFIELD: PRODUCT.PRICE
+                    FIELD: PRODUCT.CODE
+                    SFFIELD: PRODUCT.PRICE
                 END-STRUCTURE
                 CREATE TEA PRODUCT ALLOT
                 9.5e TEA PRODUCT.PRICE SF!
@@ -190,8 +190,8 @@ public static partial class Words {
             The field's name changes the address of a structure into the address of the field, so use DF! to store a number in it and DF@ to read it.
 
                 BEGIN-STRUCTURE PRODUCT
-                  FIELD: PRODUCT.CODE
-                  DFFIELD: PRODUCT.PRICE
+                    FIELD: PRODUCT.CODE
+                    DFFIELD: PRODUCT.PRICE
                 END-STRUCTURE
                 CREATE TEA PRODUCT ALLOT
                 9.5e TEA PRODUCT.PRICE DF!

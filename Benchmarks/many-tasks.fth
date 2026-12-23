@@ -9,8 +9,8 @@ VARIABLE FINISHED
 : START ( i -- )  DUP TASK-AT CONSTRUCT  ['] SLEEPER SWAP TASK-AT START-TASK ;
 : WAKE ( n -- )  0 ?DO  I TASK-AT AWAKEN  LOOP ;
 : BENCHMARK ( n -- )
-  HERE TO TASKS  DUP /TASK * ALLOT
-  DUP 0 ?DO  I START  LOOP  PAUSE
-  WAITING @ OVER <> ABORT" Not every task started"
-  DUP WAKE  PAUSE
-  FINISHED @ <> ABORT" Not every task finished" ;
+    HERE TO TASKS  DUP /TASK * ALLOT
+    DUP 0 ?DO  I START  LOOP  PAUSE
+    WAITING @ OVER <> ABORT" Not every task started"
+    DUP WAKE  PAUSE
+    FINISHED @ <> ABORT" Not every task finished" ;

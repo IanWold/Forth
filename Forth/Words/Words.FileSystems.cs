@@ -449,10 +449,10 @@ public static partial class Words {
             This one has a hello.txt in every folder:
 
                 BEGIN-IMPLEMENTATION HELLO-SYSTEM
-                  FILE-SYSTEM IMPLEMENTATION
-                  : FS-OPEN ( addr u fam fs -- fileid ior )  2DROP 2DROP  S" Hello!" S>FILE 0 ;
-                  : FS-DIR ( addr u fs xt -- ior )  NIP NIP NIP  S" hello.txt" ROT EXECUTE  0 ;
-                  : FS-STATUS ( addr u fs -- flag ior )  DROP  S" hello.txt" STRING-SUFFIX? 0= 0 ;
+                    FILE-SYSTEM IMPLEMENTATION
+                    : FS-OPEN ( addr u fam fs -- fileid ior )  2DROP 2DROP  S" Hello!" S>FILE 0 ;
+                    : FS-DIR ( addr u fs xt -- ior )  NIP NIP NIP  S" hello.txt" ROT EXECUTE  0 ;
+                    : FS-STATUS ( addr u fs -- flag ior )  DROP  S" hello.txt" STRING-SUFFIX? 0= 0 ;
                 END-IMPLEMENTATION
                 : .FILE ( addr u -- )  2DUP TYPE ." : "  SLURP-FILE  2DUP TYPE  DROP FREE THROW ;
                 : .TEXT-FILES ( -- )  S" *.txt" ['] .FILE GLOB ;

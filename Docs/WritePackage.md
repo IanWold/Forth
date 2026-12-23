@@ -21,11 +21,13 @@ PUBLIC
         REPEAT
     LOOP
     DROP ;
+\G Prints n in Roman numerals, with no space after it.
+\G It prints nothing for zero or a negative number.
 
 END-PACKAGE
 ```
 
-`.ROMAN` works through the amounts from the biggest down, printing each one's numeral for as long as the number is at least that big, and taking it off each time.
+`.ROMAN` works through the amounts from the biggest down, printing each one's numeral for as long as the number is at least that big, and taking it off each time. The `\G` lines after it are its help, which `HELP .ROMAN` shows as it does a built-in word's, so a program that uses the package can find out what `.ROMAN` does without reading its code. Every public word of a package should have some.
 
 When a program loads the package with `REQUIRE`, its words go in a word list called `roman`, so they can't clash with words of the same name in another package without a warning. `PACKAGE` keeps some of them out of the way of the program too: `AMOUNTS`, `AMOUNT` and `NUMERAL` are only there to help `.ROMAN`, so they go in a word list of their own. `PUBLIC` sends the words after it back to the package's word list, and `END-PACKAGE` takes the helpers' word list away again, so only `.ROMAN` can still use them.
 
@@ -34,6 +36,11 @@ Try it out by loading the file directly with `INCLUDE`, which loads it as an ord
 ```forth
 INCLUDE roman/roman.fth
 1994 .ROMAN  \ MCMXCIV
+HELP .ROMAN
+\ .ROMAN ( n -- )
+\ Prints n in Roman numerals, with no space after it.
+\ It prints nothing for zero or a negative number.
+\ Its stack comment agrees with its code.
 [DEFINED] NUMERAL .  \ 0
 ```
 
@@ -130,6 +137,8 @@ PUBLIC
         REPEAT
     LOOP
     DROP ;
+\G Prints n in Roman numerals, with no space after it.
+\G It prints N for zero, and nothing for a negative number.
 
 END-PACKAGE
 ```
@@ -188,7 +197,7 @@ END-PACKAGE
 
 The words that `C-FUNCTION` defines go in the package's private word list, and the public words check their arguments before they call C. C's `sqrt` gives a value that isn't a number for a negative argument, and `SQUARE-ROOT` throws instead. Nothing checks a declaration against the C library's header, so a wrong one crashes rather than throwing, which is one more reason to keep the raw words private and test every one.
 
-Each `\G` line after a definition becomes part of its help, which `HELP` shows as it does a built-in word's, with the stack comment from the definition, and with what the stack-effect checker found just before See also. Write it as the built-in words' help is written, a sentence a line, with examples indented four spaces:
+As with `.ROMAN`, each `\G` line after a definition becomes part of its help, which `HELP` shows with the stack comment from the definition, and with what the stack-effect checker found just before See also. Write it as the built-in words' help is written, a sentence a line, with examples indented four spaces, and a See also line for the words that go with it:
 
 ```forth
 INCLUDE roots/roots.fth

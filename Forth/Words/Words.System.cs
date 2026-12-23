@@ -707,7 +707,7 @@ public static partial class Words {
             An exit status of 0 means that it worked, and any other number means that something went wrong.
 
                 : NAME-ARG ( -- addr u )
-                  NEXT-ARG DUP 0= IF  S" Usage: ians-forth greet.fth NAME" STDERR WRITE-LINE THROW  1 (BYE)  THEN ;
+                    NEXT-ARG DUP 0= IF  S" Usage: ians-forth greet.fth NAME" STDERR WRITE-LINE THROW  1 (BYE)  THEN ;
 
             When you run ians-forth greet.fth without a name, and greet.fth uses NAME-ARG, it explains how to use it on standard error and leaves with exit status 1.
             A shell script can check the exit status with $? or if.

@@ -104,8 +104,8 @@ public static partial class Words {
             Use EKEY>CHAR or EKEY>FKEY to find out which key it was:
 
                 : .KEY ( -- )
-                  EKEY EKEY>CHAR IF ." You pressed " EMIT EXIT THEN
-                  EKEY>FKEY IF K-UP = IF ." You pressed the up arrow" THEN ELSE DROP THEN ;
+                    EKEY EKEY>CHAR IF ." You pressed " EMIT EXIT THEN
+                    EKEY>FKEY IF K-UP = IF ." You pressed the up arrow" THEN ELSE DROP THEN ;
 
             If the input comes from a file or another program, EKEY reads the next character from there.
             It throws exception -39 if there isn't one.

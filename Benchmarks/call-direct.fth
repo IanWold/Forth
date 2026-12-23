@@ -5,5 +5,5 @@
 3 VALUE TILE
 
 : BENCHMARK ( n -- )
-  0 OVER 0 ?DO  TILE AREA +  LOOP
-  SWAP 9 * <> ABORT" Wrong total" ;
+    0 OVER 0 ?DO  TILE AREA +  LOOP
+    SWAP 9 * <> ABORT" Wrong total" ;

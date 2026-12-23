@@ -1,6 +1,6 @@
 TESTING CHAR [CHAR] AND CHARACTER LITERALS
 
-: GRIN [CHAR] 😀 ;
+: GRIN ( -- char )  [CHAR] 😀 ;
 
 T{ CHAR é -> 233 }T
 T{ CHAR 😀 -> 128512 }T

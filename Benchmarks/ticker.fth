@@ -9,9 +9,9 @@
 : START ( i -- )  DUP TASK-AT CONSTRUCT  ['] LISTENER SWAP TASK-AT START-TASK ;
 : LISTENERS ( n -- )  HERE TO TASKS  DUP /TASK * ALLOT  0 ?DO  I START  LOOP ;
 : CHECK-LISTENERS ( n -- )
-  0 ?DO
-    FINISHED RECEIVE 0= ABORT" A listener didn't finish"
-    0= ABORT" A ticker closed early"
-  LOOP ;
+    0 ?DO
+        FINISHED RECEIVE 0= ABORT" A listener didn't finish"
+        0= ABORT" A ticker closed early"
+    LOOP ;
 : BENCHMARK ( n -- )
-  DUP CHANNEL TO FINISHED  DUP LISTENERS  CHECK-LISTENERS ;
+    DUP CHANNEL TO FINISHED  DUP LISTENERS  CHECK-LISTENERS ;

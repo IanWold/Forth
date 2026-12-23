@@ -95,6 +95,8 @@ What suits Forth suits an agent too: small steps, each one checked before the ne
 
 Then test the definition. A test runs some code after `T{`, and compares what it leaves with what comes after `->`, up to `}T`. Tests go in files of their own, and `ians-forth --test tests/*.fth` runs each file in a fresh Ian's Forth and says how many tests passed, with the file, line and column of each one that failed. It also lists the memory that each file left allocated and the files it left open, which is worth reading even when every test passes. Look for the count, since a file with no tests in it says "No tests ran." and leaves with exit status 0. [Testing](Testing.md) covers tests in full, and when a failure isn't clear, `~~` from [Finding Bugs](Debugging.md) prints the stack whenever the program reaches it, without stopping for anyone to answer.
 
+Then read the code over as a reviewer would. Code that passes its tests can still be hard to follow, and the checker never says anything about how code is laid out or split into words. [Laying Out Source](Layout.md) has the conventions that Ian's Forth's guides and examples follow, such as four spaces to indent and capitals for names, and [Reviewing a Program](Review.md) is a checklist of what to look for, with a link from each item to the guide that says why.
+
 Last, check from a clean run. A definition typed at the prompt, a file that an earlier run wrote, or a package folder that was changed by hand can make a program work that won't work anywhere else. So delete what earlier runs left behind, run the tests again, and run the program from the shell, as the person who uses it would.
 
 ## Words that aren't here
@@ -145,6 +147,8 @@ A definition that keeps three or four items in play with `SWAP`, `ROT` and `OVER
 : PRICE ( qty cents discount -- cents )  {: qty cents discount :}  qty cents *  100 discount - *  100 / ;
 3 250 10 PRICE .  \ 675
 ```
+
+[Small Words](Factoring.md) says when to split a word, and which of a helper word, locals and a variable suits a crowded stack.
 
 A file that `OPEN-FILE` opens stays open until `CLOSE-FILE` closes it, and memory from `ALLOCATE` stays until `FREE` gives it back. Each word that leaves something to release says so in its help, along with the word that releases it. The words ending in `-EXECUTE`, such as `OPEN-FILE-EXECUTE`, and `CLOSE-LATER` and `FREE-LATER`, release it for you, even when something throws, and [Memory and Resources](Memory.md) shows how.
 

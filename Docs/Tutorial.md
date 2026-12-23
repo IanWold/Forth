@@ -299,11 +299,11 @@ Once you have words worth keeping, put them in a file. Save this as `table.fth`:
 \ Prints a multiplication table.
 
 : ROW ( n -- )
-  6 1 DO  DUP I * 4 .R  LOOP
-  DROP CR ;
+    6 1 DO  DUP I * 4 .R  LOOP
+    DROP CR ;
 
 : TIMES-TABLE ( -- )
-  6 1 DO  I ROW  LOOP ;
+    6 1 DO  I ROW  LOOP ;
 
 TIMES-TABLE
 ```
@@ -347,8 +347,8 @@ A program can read what comes after its file on the command line. `NEXT-ARG` tak
 ```forth greet.fth
 #!/usr/bin/env ians-forth
 : GREET ( -- )
-  BEGIN  NEXT-ARG DUP WHILE  ." Hello, " TYPE ." !" CR  REPEAT
-  2DROP ;
+    BEGIN  NEXT-ARG DUP WHILE  ." Hello, " TYPE ." !" CR  REPEAT
+    2DROP ;
 
 GREET
 ```

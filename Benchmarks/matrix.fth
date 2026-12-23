@@ -16,5 +16,5 @@ N N * CELLS ALLOCATE THROW CONSTANT C
 : SQUARES ( -- n )  N 1- N * N 2* 1- * 6 / ;
 : EXPECTED ( -- n )  N N * SQUARES *  N 1- N * 2/ DUP * N * - ;
 : BENCHMARK ( n -- )
-  FILL-A FILL-B
-  0 ?DO  MULTIPLY  TOTAL EXPECTED <> ABORT" Wrong product"  LOOP ;
+    FILL-A FILL-B
+    0 ?DO  MULTIPLY  TOTAL EXPECTED <> ABORT" Wrong product"  LOOP ;

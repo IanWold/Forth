@@ -1,16 +1,16 @@
 \ Sizes: 1000 10000000
 
 INTERFACE
-  SELECTOR AREA ( shape -- n )
+    SELECTOR AREA ( shape -- n )
 END-INTERFACE SHAPE
 
 BEGIN-IMPLEMENTATION SQUARE
-  SHAPE IMPLEMENTATION
-  : AREA ( side -- n )  DUP * ;
+    SHAPE IMPLEMENTATION
+    : AREA ( side -- n )  DUP * ;
 END-IMPLEMENTATION
 
 3 SQUARE VALUE TILE
 
 : BENCHMARK ( n -- )
-  0 OVER 0 ?DO  TILE AREA +  LOOP
-  SWAP 9 * <> ABORT" Wrong total" ;
+    0 OVER 0 ?DO  TILE AREA +  LOOP
+    SWAP 9 * <> ABORT" Wrong total" ;

@@ -6,7 +6,7 @@ S" ../../forth-standard-test-suite/src/ttester.fs" INCLUDED
 
 SET-NEAR
 
-: S= COMPARE 0= ;
-: THROWN ['] EVALUATE CATCH DUP IF NIP NIP THEN ;
+: S= ( addr1 u1 addr2 u2 -- flag )  COMPARE 0= ;
+: THROWN ( i*x addr u -- j*x n )  ['] EVALUATE CATCH DUP IF NIP NIP THEN ;
 
 CR .( End of tester) CR
