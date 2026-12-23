@@ -71,7 +71,7 @@ internal class ForthSystem(State state, Instance instance) : FileSystem {
         var job = state.Job;
         var mount = job.Mount;
 
-        memory.TryAllocate(text.Length, out var address);
+        var address = memory.Allocate(text.Length);
 
         if (mount is not null && ReferenceEquals(mount.System, this)) {
             job.Mount = mount.Outer;

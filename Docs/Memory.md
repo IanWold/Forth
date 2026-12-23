@@ -94,6 +94,24 @@ ORDERS FREE THROW
 
 Strings go from task to task as copies, as `SEND$` sends them, so each task gives back its own.
 
+## After it's given back
+
+Once `FREE` has given memory back, its address stays wrong for good. Ian's Forth never hands out the same address twice, so a word that uses an old one throws -9 rather than reading whatever was allocated after it, and `FREE` and `RESIZE` refuse it:
+
+```forth
+100 ALLOCATE THROW VALUE SCORES
+SCORES FREE THROW
+100 ALLOCATE THROW VALUE TOTALS
+SCORES TOTALS = .  \ 0
+SCORES ' @ CATCH NIP .  \ -9
+SCORES FREE .  \ -60
+TOTALS FREE THROW
+```
+
+That's where these addresses differ from C's. C's `malloc` gives a freed address to the next block that fits, so a pointer kept after `free` quietly reads someone else's data. An address from `ALLOCATE` is a number that Ian's Forth checks each time it's used, rather than a place in the computer's memory, so C can't use one, and memory from `NATIVE-ALLOCATE`, which C can use, follows C's rules instead. It works the same for handles: a table that's been given back stays given back, even once another table has been made.
+
+There's a limit, but it's far off. When no address is left, `ALLOCATE` gives -59, as it does when the computer has no memory to give, and that takes about 8,000 years of a program doing nothing but allocating and freeing blocks of one cell, or about 60 years for blocks of 256 cells. `RESIZE` makes a block bigger or smaller in place, so its address never changes either.
+
 ## Finding what's left
 
 `ians-forth --test` lists the memory that each test file left allocated and the files it left open, with the word that made each, as the [testing guide](Testing.md#what-the-tests-leave-behind) shows. A word that forgets to give something back still passes its tests, so that list is where it shows up.

@@ -6,16 +6,18 @@ namespace Forth;
 
 internal class Memory(int reserved) {
     public const int Limit = 1 << 24;
-    private const int SegmentShift = 26;
-    private const long OffsetMask = (1L << SegmentShift) - 1;
-    private const int SlotBits = 24;
-    private const long SlotMask = (1L << SlotBits) - 1;
-    private const int GenerationShift = SegmentShift + SlotBits;
-    private const int GenerationMask = (1 << (63 - GenerationShift)) - 1;
+    private const int SlotShift = 39;
+    private const int Slots = 1 << 24;
+    private const long Room = (1L << SlotShift) - 1 - Limit;
+
+    private readonly (int Slots, long Room) bounds =
+        Environment.GetEnvironmentVariable("IANS_FORTH_TEST_ADDRESSES")?.Split(',') is [var slots, var room] && int.TryParse(slots, out var most) && long.TryParse(room, out var last)
+            ? (Math.Clamp(most, 2, Slots), Math.Clamp(last, 0, Room))
+            : (Slots, Room);
 
     private long[] cells = new long[Math.Max(4096, reserved)];
-    private readonly List<long[]?> segments = [null];
-    private readonly List<int> generations = [0];
+    private Place[] places = new Place[64];
+    private int used = 1;
     private readonly List<bool> handed = [false];
     private readonly Stack<int> released = new();
     private readonly Dictionary<long, object> handles = [];
@@ -54,13 +56,22 @@ internal class Memory(int reserved) {
             return true;
         }
 
-        return TryGetSegment(address, out var segment) && (address & OffsetMask) <= segment.Length - length;
+        var places = this.places;
+        var slot = Slot(address);
+
+        if ((uint)slot >= (uint)places.Length || places[slot].Segment is not { } segment) {
+            return false;
+        }
+
+        var offset = address - places[slot].Start;
+
+        return offset >= 0 && offset <= segment.Length - length;
     }
 
     public Span<long> Span(long address, int length) =>
         (ulong)address < (ulong)cells.Length
             ? cells.AsSpan((int)address, length)
-            : segments[Slot(address)].AsSpan((int)(address & OffsetMask), length);
+            : places[Slot(address)].Segment.AsSpan(checked((int)(address - places[Slot(address)].Start)), length);
 
     public void Add(long value) {
         Grow(1);
@@ -100,25 +111,35 @@ internal class Memory(int reserved) {
             return false;
         }
 
+        var segment = new long[size];
         int slot;
 
         if (released.Count > 0) {
             slot = released.Pop();
         }
-        else if (segments.Count <= SlotMask) {
-            slot = segments.Count;
-            segments.Add(null);
-            generations.Add(0);
+        else if (used < bounds.Slots) {
+            slot = used++;
+
+            if (slot == places.Length) {
+                Array.Resize(ref places, Math.Min(places.Length * 2, Slots));
+            }
+
+            places[slot].Start = places[slot].End = (long)slot << SlotShift;
             handed.Add(false);
         }
         else {
             return false;
         }
 
-        segments[slot] = new long[size];
-        address = (long)generations[slot] << GenerationShift | (long)slot << SegmentShift;
+        ref var place = ref places[slot];
+        place.Segment = segment;
+        address = place.Start;
+        place.End = address + size + 1;
         return true;
     }
+
+    public long Allocate(long size) =>
+        TryAllocate(size, out var address) ? address : throw new OutOfMemoryException();
 
     public bool TryHand(long size, out long address) {
         if (!TryAllocate(size, out address)) {
@@ -135,13 +156,10 @@ internal class Memory(int reserved) {
     }
 
     public bool IsHanded(long address) =>
-        (address & OffsetMask) == 0 && TryGetSegment(address, out _) && handed[Slot(address)];
+        TryGetBlock(address, out _) && handed[Slot(address)];
 
     public long Attach(object handle) {
-        if (!TryAllocate(0, out var address)) {
-            return 0;
-        }
-
+        var address = Allocate(0);
         handles[address] = handle;
 
         return address;
@@ -149,10 +167,7 @@ internal class Memory(int reserved) {
 
     public long Hand(object handle) {
         var address = Attach(handle);
-
-        if (address != 0) {
-            Hand(address);
-        }
+        Hand(address);
 
         return address;
     }
@@ -167,20 +182,24 @@ internal class Memory(int reserved) {
         (handle = handles.GetValueOrDefault(address) as T) is not null;
 
     public bool TryFree(long address) {
-        if ((address & OffsetMask) != 0 || !TryGetSegment(address, out _)) {
+        if (!TryGetBlock(address, out _)) {
             return false;
         }
 
         var slot = Slot(address);
-        segments[slot] = null;
-        generations[slot] = (generations[slot] + 1) & GenerationMask;
+        ref var place = ref places[slot];
+        place.Segment = null;
+        place.Start = place.End;
+
+        if (place.End - ((long)slot << SlotShift) <= bounds.Room) {
+            released.Push(slot);
+        }
 
         if (handed[slot]) {
             handed[slot] = false;
             Leaks?.Freed(address);
         }
 
-        released.Push(slot);
         handles.Remove(address);
 
         return true;
@@ -193,13 +212,15 @@ internal class Memory(int reserved) {
         IsHanded(address) && !handles.ContainsKey(address) && TryResize(address, size);
 
     public bool TryResize(long address, long size) {
-        if (size is < 0 or > Limit || (address & OffsetMask) != 0 || !TryGetSegment(address, out var segment)) {
+        if (size is < 0 or > Limit || !TryGetBlock(address, out var segment)) {
             return false;
         }
 
+        ref var place = ref places[Slot(address)];
         Array.Resize(ref segment, (int)size);
         
-        segments[Slot(address)] = segment;
+        place.Segment = segment;
+        place.End = Math.Max(place.End, address + size + 1);
 
         return true;
     }
@@ -207,7 +228,7 @@ internal class Memory(int reserved) {
     public bool TryGetSize(long address, out long size) {
         size = 0;
 
-        if ((address & OffsetMask) != 0 || !TryGetSegment(address, out var segment)) {
+        if (!TryGetBlock(address, out var segment)) {
             return false;
         }
 
@@ -222,8 +243,8 @@ internal class Memory(int reserved) {
             length++;
         }
 
-        if (TryGetSegment(address, out var segment) && segment.Length < length) {
-            TryResize(address, Math.Max(length, Math.Min(segment.Length * 2L, Limit)));
+        if (TryGetSize(address, out var size) && size < length) {
+            TryResize(address, Math.Max(length, Math.Min(size * 2, Limit)));
         }
 
         var index = address;
@@ -235,19 +256,21 @@ internal class Memory(int reserved) {
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private ref long Segment(long address) =>
-        ref segments[Slot(address)]![address & OffsetMask];
+    private ref long Segment(long address) {
+        ref var place = ref places[Slot(address)];
+        return ref place.Segment![address - place.Start];
+    }
 
-    public static long Block(long address) =>
-        Slot(address) == 0 ? 0 : address & ~OffsetMask;
+    public long Block(long address) =>
+        Spans(address, 0) && Slot(address) is not 0 and var slot ? places[slot].Start : 0;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int Slot(long address) =>
-        (int)((address >> SegmentShift) & SlotMask);
+        (int)((ulong)address >> SlotShift);
 
-    private bool TryGetSegment(long address, out long[] segment) {
+    private bool TryGetBlock(long address, out long[] segment) {
         var slot = Slot(address);
-        segment = slot > 0 && slot < segments.Count && generations[slot] == address >> GenerationShift ? segments[slot]! : null!;
+        segment = slot > 0 && slot < used && places[slot].Start == address ? places[slot].Segment! : null!;
         return segment is not null;
     }
 
@@ -255,5 +278,11 @@ internal class Memory(int reserved) {
         if (Here + count > cells.Length) {
             Array.Resize(ref cells, (int)Math.Max(cells.Length * 2L, Here + count));
         }
+    }
+
+    private struct Place {
+        public long[]? Segment;
+        public long Start;
+        public long End;
     }
 }

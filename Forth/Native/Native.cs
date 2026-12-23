@@ -131,7 +131,7 @@ internal static unsafe class Native {
             return;
         }
 
-        state.Memory.Detach(value);
+        state.Memory.TryFree(value);
         handle.Type.Live.Remove(handle.Pointer);
     }
 }

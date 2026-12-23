@@ -982,7 +982,7 @@ internal static partial class Words {
                 var memory = state.Memory;
                 var capacity = 256L;
 
-                memory.TryAllocate(capacity, out var line);
+                var line = memory.Allocate(capacity);
 
                 try {
                     var code = file.Read();

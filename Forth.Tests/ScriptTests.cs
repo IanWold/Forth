@@ -28,6 +28,9 @@ public partial class ScriptTests {
     [GeneratedRegex(@"^\\ Exit code: (?<code>-?\d+)\r?$", RegexOptions.Multiline)]
     private static partial Regex ExitCode();
 
+    [GeneratedRegex(@"^\\ Environment: (?<name>\w+)=(?<value>.*?)\r?$", RegexOptions.Multiline)]
+    private static partial Regex Variable();
+
     [GeneratedRegex(@"^ *(?<calls>\d+)  +(?<working>[0-9.]+ [nµm]?s)  +(?:(?<waiting>[0-9.]+ [nµm]?s)  )?(?<word>\S+)$")]
     private static partial Regex ProfileRow();
     
@@ -54,6 +57,10 @@ public partial class ScriptTests {
 
         foreach (var argument in CommandLine().Match(text) is { Success: true } line ? Argument().Matches(line.Groups["arguments"].Value).Select(match => match.Groups["argument"].Value) : [file]) {
             start.ArgumentList.Add(argument);
+        }
+
+        foreach (Match variable in Variable().Matches(text)) {
+            start.Environment[variable.Groups["name"].Value] = variable.Groups["value"].Value;
         }
 
         using var forth = Process.Start(start)!;

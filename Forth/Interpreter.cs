@@ -666,7 +666,7 @@ internal partial class Interpreter : IDebugger {
             }
 
             var memory = state.Memory;
-            memory.TryAllocate(256, out var line);
+            var line = memory.Allocate(256);
 
             try {
                 for (var number = 1; input.ReadLine() is string text; number++) {

@@ -125,7 +125,7 @@ internal class Blocks(Memory memory, string path) {
 
     private long Address(int index) {
         if (buffers == 0) {
-            memory.TryAllocate(Count * Size, out buffers);
+            buffers = memory.Allocate(Count * Size);
         }
 
         return buffers + index * Size;

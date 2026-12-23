@@ -180,7 +180,14 @@ For anything else, such as PAD, a string that S" left, or memory that was alread
 PAD FREE .  \ -60
 ```
 
-An address stays wrong after its memory is given back, even once the memory is reused, so a word that uses an old address throws rather than reading someone else's data.
+An address that FREE has given back never becomes valid again in the same run, whatever is allocated after it, so a word that uses an old address throws rather than reading someone else's data.
+That holds because ALLOCATE never hands out an address twice: each of the 16 million places where a block can live has its own range of addresses, and each block there takes the next addresses along, as many as it has cells and one more, rather than the ones the last block had.
+RESIZE grows a block in place, so its address never changes.
+A place whose addresses run out is retired, letting go of its memory and any handle in it, and when no place is left, ALLOCATE gives -59, as it does when the system has no memory to give.
+That's far off: at the fastest a program can allocate and free, it takes about 8,000 years of nothing but 1-cell blocks, or about 60 years of 256-cell ones.
+The promise covers the memory from ALLOCATE and the words whose help says to FREE it, and the handles in it, such as tables and channels.
+It doesn't cover C's memory from NATIVE-ALLOCATE, whose addresses C reuses as soon as they're freed and Ian's Forth can't check, numbers made up to look like addresses, or data space, which follows the standard's rules.
+
 `ians-forth --test` lists the memory and files each test file left allocated or open, with the word that made each, as `--cover` lists the definitions that didn't run.
 The guide to [memory and resources](Memory.md) shows all of this at work.
 
