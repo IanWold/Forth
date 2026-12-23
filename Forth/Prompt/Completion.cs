@@ -1,3 +1,3 @@
 namespace Forth;
 
-public record Completion(int Start, IReadOnlyList<Candidate> Candidates);
+internal record Completion(int Start, IReadOnlyList<Candidate> Candidates);

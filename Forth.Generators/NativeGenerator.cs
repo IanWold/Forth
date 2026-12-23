@@ -26,7 +26,7 @@ public class NativeGenerator : IIncrementalGenerator {
 
         text.AppendLine("namespace Forth;");
         text.AppendLine();
-        text.AppendLine("public static unsafe partial class Calls {");
+        text.AppendLine("internal static unsafe partial class Calls {");
 
         foreach (var (name, registers) in new[] { ("SystemV", 6), ("Arm64", 8) }) {
             foreach (var result in new[] { "long", "double" }) {
@@ -101,7 +101,7 @@ public class NativeGenerator : IIncrementalGenerator {
         text.AppendLine();
         text.AppendLine("namespace Forth;");
         text.AppendLine();
-        text.AppendLine("public static unsafe partial class Callbacks {");
+        text.AppendLine("internal static unsafe partial class Callbacks {");
         text.AppendLine($"    public const int Pool = {Pool};");
         text.AppendLine($"    public const int SmallPool = {SmallPool};");
         text.AppendLine($"    public const int Slots = {CallbackSlots};");

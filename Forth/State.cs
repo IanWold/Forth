@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace Forth;
 
-public class State {
+internal class State {
     public const int BufferSize = 256;
     public const int PadBuffer = 0;
     public const int ParseBuffer = PadBuffer + BufferSize;
@@ -823,6 +823,15 @@ public class State {
                 catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException) {
                 }
             }
+        }
+    }
+
+    public void CloseFiles() {
+        foreach (var id in files.Keys.Where(id => id > StandardError).ToList()) {
+            try {
+                CloseFile(id);
+            }
+            catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException) { }
         }
     }
 

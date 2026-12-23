@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Leaks(State state) {
+internal class Leaks(State state) {
     private readonly Dictionary<long, (long Order, string Place)> blocks = [];
     private readonly Dictionary<long, (long Order, string Place)> files = [];
     private readonly Dictionary<long, (Source Source, int Start, string Word)> made = [];

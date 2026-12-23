@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class JsonWriter {
+internal class JsonWriter {
     public long Length { get; private set; }
     public Stack<char> Open { get; } = new();
     public long Last { get; private set; }

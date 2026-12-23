@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class LibrarySource(Library library) : Source {
+internal class LibrarySource(Library library) : Source {
     private readonly string[] lines = library.Text.Split('\n');
     private int line;
 

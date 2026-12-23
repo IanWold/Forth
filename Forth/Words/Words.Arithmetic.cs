@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet ArithmeticWords() => new("Arithmetic") {
         // Constants
         ["TRUE", """

@@ -50,7 +50,7 @@ public abstract partial class Suite {
         }
     }
 
-    public static List<string> FindFailures(string path, Result result, string output) {
+    internal static List<string> FindFailures(string path, Result result, string output) {
         var failed = Failed().Matches(output).Select(match => match.Value.Trim()).ToList();
 
         if (result is Error error) {

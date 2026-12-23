@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 
 namespace Forth;
 
-public class Stack<T> : IEnumerable<T> where T : struct {
+internal class Stack<T> : IEnumerable<T> where T : struct {
     private T[] items = new T[64];
     private int count;
 

@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class TemplateSource : Source {
+internal class TemplateSource : Source {
     private string[] lines = [];
     private int index;
     private int first;

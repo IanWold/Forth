@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum PathKind {
+internal enum PathKind {
     None,
     File,
     Folder,

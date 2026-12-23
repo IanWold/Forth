@@ -1,3 +1,3 @@
 namespace Forth;
 
-public record Dependency(string Name, string Url, string Tag);
+internal record Dependency(string Name, string Url, string Tag);

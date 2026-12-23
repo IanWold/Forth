@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum CKind {
+internal enum CKind {
     Void,
     Null,
     Int8,

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Forth;
 
-public class Job(long address, string name) {
+internal class Job(long address, string name) {
     public const int TransientSize = 64;
     public const int LargeTransient = 4096;
 

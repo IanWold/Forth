@@ -3,7 +3,7 @@ using Microsoft.Win32;
 
 namespace Forth;
 
-public abstract class SerialStream(Scheduler scheduler) : Stream {
+internal abstract class SerialStream(Scheduler scheduler) : Stream {
     public override bool CanRead => true;
     public override bool CanSeek => false;
     public override bool CanWrite => true;

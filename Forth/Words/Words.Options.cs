@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet OptionWords() => new("Options") {
         ["SWITCH", """
             ( addr1 u1 addr2 u2 "name" -- )
@@ -551,7 +551,7 @@ public static partial class Words {
 
     private static string? Setting(State state, Option option) {
         foreach (var form in option.Forms) {
-            if (form.StartsWith("--") && FindOption(state, form) == option) {
+            if (form.StartsWith("--", StringComparison.Ordinal) && FindOption(state, form) == option) {
                 return form[2..];
             }
         }
@@ -563,7 +563,7 @@ public static partial class Words {
         string? shown = null;
 
         foreach (var form in option.Forms) {
-            if (FindOption(state, form) == option && (shown is null || form.StartsWith("--") && !shown.StartsWith("--"))) {
+            if (FindOption(state, form) == option && (shown is null || form.StartsWith("--", StringComparison.Ordinal) && !shown.StartsWith("--", StringComparison.Ordinal))) {
                 shown = form;
             }
         }
@@ -611,7 +611,7 @@ public static partial class Words {
             };
 
             if (placeholder.Length > 0) {
-                shown.Append(last.StartsWith("--") ? '=' : ' ').Append(placeholder);
+                shown.Append(last.StartsWith("--", StringComparison.Ordinal) ? '=' : ' ').Append(placeholder);
             }
 
             forms.Add(shown.ToString());

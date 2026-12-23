@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Reading(HashSet<string>? names = null) {
+internal class Reading(HashSet<string>? names = null) {
     private readonly List<HashSet<string>> locals = [[with(StringComparer.OrdinalIgnoreCase)]];
 
     public HashSet<string> Names { get; } = names ?? [with(StringComparer.OrdinalIgnoreCase)];

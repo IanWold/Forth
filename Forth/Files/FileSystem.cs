@@ -1,6 +1,6 @@
 namespace Forth;
 
-public abstract class FileSystem {
+internal abstract class FileSystem {
     private static long made;
 
     public long Number { get; } = Interlocked.Increment(ref made);

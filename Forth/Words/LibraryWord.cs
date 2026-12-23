@@ -1,6 +1,6 @@
 namespace Forth;
 
-public record LibraryWord : Word {
+internal record LibraryWord : Word {
     public LibraryWord(Library library, int index, string name, string description, string text) : base((Instruction)null!) {
         Library = library;
         Index = index;

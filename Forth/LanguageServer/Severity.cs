@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum Severity {
+internal enum Severity {
     Error = 1,
     Warning = 2,
     Information = 3,

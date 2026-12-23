@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum AttributeKind {
+internal enum AttributeKind {
     Plain,
     Url,
     Script,

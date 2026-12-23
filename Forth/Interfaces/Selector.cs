@@ -1,6 +1,6 @@
 namespace Forth;
 
-public record Selector : Word {
+internal record Selector : Word {
     private readonly bool checks;
     private readonly bool floats;
     private readonly int change;

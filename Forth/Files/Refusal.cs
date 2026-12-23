@@ -1,3 +1,3 @@
 namespace Forth;
 
-public class Refusal(Error error) : Interruption(error);
+internal class Refusal(Error error) : Interruption(error);

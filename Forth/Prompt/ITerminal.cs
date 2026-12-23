@@ -1,6 +1,6 @@
 namespace Forth;
 
-public interface ITerminal {
+internal interface ITerminal {
     int Width { get; }
     int Height { get; }
     bool KeyAvailable { get; }

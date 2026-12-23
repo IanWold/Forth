@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet HashWords() => new("Hashes and checksums") {
         ["SHA256", """
             ( addr1 u1 -- addr2 u2 )

@@ -1,6 +1,6 @@
 namespace Forth;
 
-public record Lifetime(LifetimeKind Kind, string Sentence, string? Release = null) {
+internal record Lifetime(LifetimeKind Kind, string Sentence, string? Release = null) {
     public const string Ring = "this task has made eight more short-lived strings, or has ended";
 
     public static Lifetime Caller(string thing, string release) =>

@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Draft(string opener, int line, int start) {
+internal class Draft(string opener, int line, int start) {
     public string Opener { get; } = opener;
     public int Line { get; } = line;
     public int Start { get; } = start;

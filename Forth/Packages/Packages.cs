@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace Forth;
 
-public static partial class Packages {
+internal static partial class Packages {
     private record Source(string Url, string Git, string? Local, string By);
 
     private record Request(Dependency Dependency, string? From, string By);

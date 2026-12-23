@@ -3,7 +3,7 @@ using System.Net.Sockets;
 
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static readonly Lazy<HttpClient> Web = new(() => new(new SocketsHttpHandler { UseCookies = false }) { Timeout = Timeout.InfiniteTimeSpan });
 
     private static WordSet NetWords() => new("Networking", "NET") {

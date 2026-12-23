@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class CallContext(State state, bool blocking, CallContext? outer) {
+internal class CallContext(State state, bool blocking, CallContext? outer) {
     [ThreadStatic]
     private static CallContext? current;
 

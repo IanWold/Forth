@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Forth;
 
-public class XmlElement(string name) {
+internal class XmlElement(string name) {
     public string Name { get; } = name;
     public List<string>? Attributes { get; set; }
     public List<object>? Children { get; set; }

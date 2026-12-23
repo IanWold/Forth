@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet CompressionWords() => new("Compression and archives") {
         ["DEFLATE", """
             ( addr1 u1 -- addr2 u2 )

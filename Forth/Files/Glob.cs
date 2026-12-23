@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static class Glob {
+internal static class Glob {
     public static SortedSet<string> Find(string pattern, string start, Func<bool> stop) {
         var root = Path.GetPathRoot(pattern) ?? "";
         var segments = Split(pattern[root.Length..]);

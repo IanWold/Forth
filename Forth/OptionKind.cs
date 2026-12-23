@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum OptionKind {
+internal enum OptionKind {
     Switch,
     Number,
     Duration,

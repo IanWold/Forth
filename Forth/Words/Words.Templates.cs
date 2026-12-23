@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet TemplateWords() => new("Templates") {
         ["TEMPLATE", """
             ( addr u -- xt )

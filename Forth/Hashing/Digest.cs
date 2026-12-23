@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 
 namespace Forth;
 
-public abstract class Digest(int blockSize, int size) {
+internal abstract class Digest(int blockSize, int size) {
     private readonly byte[] block = new byte[blockSize];
     private int filled;
     private long length;

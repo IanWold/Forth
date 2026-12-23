@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Hmac {
+internal class Hmac {
     private readonly Digest inner;
     private readonly Digest outer;
     private readonly Digest innerStart;

@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Forth;
 
-public partial class ConsoleTerminal : ITerminal {
+internal partial class ConsoleTerminal : ITerminal {
     private ConsoleTerminal() { }
 
     public int Width => Console.WindowWidth is > 0 and var width ? width : 80;

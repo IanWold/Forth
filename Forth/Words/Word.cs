@@ -2,7 +2,7 @@ global using Instruction = System.Func<Forth.State, Forth.Result>;
 
 namespace Forth;
 
-public record Word(Instruction Action, bool Immediate = false) {
+internal record Word(Instruction Action, bool Immediate = false) {
     public Instruction Action { get; set; } = Action;
     public bool Immediate { get; set; } = Immediate;
     public string Name { get; set; } = "";

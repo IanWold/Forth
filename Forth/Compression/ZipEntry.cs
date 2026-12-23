@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class ZipEntry(string name, long offset, long packed, long size, uint crc, int method, int flags) {
+internal class ZipEntry(string name, long offset, long packed, long size, uint crc, int method, int flags) {
     public string Name => name;
     public long Offset => offset;
     public long Packed => packed;

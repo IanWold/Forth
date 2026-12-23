@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum Wait {
+internal enum Wait {
     None,
     Sleep,
     Stop,

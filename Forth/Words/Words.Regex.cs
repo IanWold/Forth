@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet RegexWords() => new("Regular expressions") {
         ["MATCH?", """
             ( addr1 u1 addr2 u2 -- flag )

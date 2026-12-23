@@ -2,7 +2,7 @@ using System.Net.Sockets;
 
 namespace Forth;
 
-public class SocketStream(Socket socket, Scheduler scheduler) : NetworkStream(socket, ownsSocket: true) {
+internal class SocketStream(Socket socket, Scheduler scheduler) : NetworkStream(socket, ownsSocket: true) {
     public override int Read(byte[] buffer, int offset, int count) {
         using var cancel = new CancellationTokenSource();
         var read = ReadAsync(buffer, offset, count, cancel.Token);

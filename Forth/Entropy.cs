@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Forth;
 
-public static unsafe partial class Entropy {
+internal static unsafe partial class Entropy {
     public static bool TryFill(Span<byte> bytes) {
         if (bytes.IsEmpty) {
             return true;

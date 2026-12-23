@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Group(Job owner, Group? outer) {
+internal class Group(Job owner, Group? outer) {
     public Job Owner { get; } = owner;
     public Group? Outer { get; } = outer;
     public HashSet<Job> Members { get; } = [];

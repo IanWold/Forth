@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Inflater(Stream input) {
+internal class Inflater(Stream input) {
     private static int[]? fixedLiterals;
     private static int[]? fixedDistances;
 

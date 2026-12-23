@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet XmlWords() => new("XML", "XML") {
         ["XML", """
             ( -- )

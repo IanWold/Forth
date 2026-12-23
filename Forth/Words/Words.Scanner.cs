@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet ScannerWords() => new("Scanner") {
         ["SCANNER", """
             ( addr u -- scanner )

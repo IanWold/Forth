@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static class Checker {
+internal static class Checker {
     public static Effect EffectOf(Word word) => word.Effect ??= word switch {
         Value or Created => Effect.Push,
         DoubleValue => Effect.PushPair,

@@ -1,3 +1,3 @@
 namespace Forth;
 
-public record JsonNumber(string Text);
+internal record JsonNumber(string Text);

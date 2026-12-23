@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class StringFid(long[] text) : Fid {
+internal class StringFid(long[] text) : Fid {
     private long position;
 
     public override long Position {

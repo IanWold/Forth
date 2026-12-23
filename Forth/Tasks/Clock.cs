@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Forth;
 
-public class Clock {
+internal class Clock {
     public const long Earliest = -62_135_596_800;
     public const long Latest = 253_402_300_799;
 

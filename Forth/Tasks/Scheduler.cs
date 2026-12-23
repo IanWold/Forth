@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Forth;
 
-public class Scheduler(State state) {
+internal class Scheduler(State state) {
     private const int StackSize = 16 * 1024 * 1024;
 
     private static readonly TimeSpan Nap = TimeSpan.FromMilliseconds(10);
@@ -26,6 +26,7 @@ public class Scheduler(State state) {
     public bool CanRun => ring.Any(job => Waiting(job) || Runnable(job));
     public Action<Job, Error>? Failed { get; set; }
     public Bye? Leaving { get; private set; }
+    public bool Abandoned { get; private set; }
     public int Unjoined => lost + jobs.Values.Count(job => job.Failure is not null && !job.Joined);
 
     public void Name(long address, string name) =>
@@ -213,6 +214,23 @@ public class Scheduler(State state) {
         return AwaitAll();
     }
 
+    public void Abandon() {
+        Leaving ??= Bye.Instance;
+        state.Press();
+    }
+
+    public void Stay() =>
+        Leaving = null;
+
+    public void EndAll() {
+        Abandoned = true;
+        Abandon();
+
+        while (ring.First is { } next) {
+            Switch(Operator, next.Value);
+        }
+    }
+
     public Result Pause() {
         Waited();
 
@@ -393,7 +411,7 @@ public class Scheduler(State state) {
     public Result Check() {
         var me = state.Job;
 
-        if (Leaving is not null && me == Operator) {
+        if (Ends(me)) {
             return Leave();
         }
 
@@ -404,6 +422,10 @@ public class Scheduler(State state) {
             }
 
             Switch(me, Operator);
+
+            if (Ends(me)) {
+                return Leave();
+            }
         }
 
         if (Expired(me)) {
@@ -466,7 +488,7 @@ public class Scheduler(State state) {
         var me = state.Job;
         Job? next;
 
-        if (Leaving is not null && me == Operator) {
+        if (Ends(me)) {
             return Leave();
         }
 
@@ -494,7 +516,7 @@ public class Scheduler(State state) {
             Switch(me, next);
         }
 
-        if (me == Operator && Leaving is not null) {
+        if (Ends(me)) {
             return Leave();
         }
 
@@ -641,6 +663,9 @@ public class Scheduler(State state) {
     private Error Leave() =>
         new(Errors.Leaving, "Leaving.") { Leaving = Leaving };
 
+    private bool Ends(Job job) =>
+        Leaving is not null && (job == Operator || Abandoned);
+
     private Error Deadlock() {
         deadlocked = false;
 
@@ -664,7 +689,7 @@ public class Scheduler(State state) {
         var stopped = false;
 
         try {
-            var called = job.Cancelled ? Landed() : word.Call(state);
+            var called = Ends(job) ? Leave() : job.Cancelled ? Landed() : word.Call(state);
 
             if (called is Ok && state.Compiler.Definition is { } open) {
                 called = open.Unclosed();
@@ -689,7 +714,7 @@ public class Scheduler(State state) {
 
         job.Cancelled = false;
         job.Outcome = result switch {
-            Error { Code: Errors.Cancelled } => TaskState.Cancelled,
+            Error { Code: Errors.Cancelled } or Error { Leaving: not null } => TaskState.Cancelled,
             Error { Code: not Errors.Quit } => TaskState.Failed,
             _ => TaskState.Ended,
         };
@@ -699,7 +724,7 @@ public class Scheduler(State state) {
             state.Wake();
         }
 
-        if (result is Error { Code: not (Errors.Quit or Errors.Cancelled) } error) {
+        if (result is Error { Code: not (Errors.Quit or Errors.Cancelled), Leaving: null } error) {
             job.Failure = error with { Task = job.Name };
 
             if (job.Group is { Open: true } group) {

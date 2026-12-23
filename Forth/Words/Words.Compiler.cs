@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet CompilerWords() => new("Compiler") {
         // Definitions
         [":", """
@@ -1942,7 +1942,7 @@ public static partial class Words {
             new(_ => new Error(Errors.Quit, "")),
     };
 
-    private static Error Thrown(State state, long code) =>
+    public static Error Thrown(State state, long code) =>
         code <= Errors.FirstException && Errors.FirstException - code < state.Exceptions.Count
             ? new Error(code, state.Exceptions[(int)(Errors.FirstException - code)])
             : Errors.Thrown(code);

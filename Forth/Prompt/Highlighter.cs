@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Forth;
 
-public static partial class Highlighter {
+internal static partial class Highlighter {
     [GeneratedRegex("\"(?<item>[^\"]*)\"(?<more>\\s+\\.\\.\\.)?")]
     private static partial Regex Quoted();
 

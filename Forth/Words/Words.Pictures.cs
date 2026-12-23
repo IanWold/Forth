@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet PictureWords() => new("Pictures") {
         ["PLOT", """
             ( xt -- ) ( F: r1 r2 -- )

@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 
 namespace Forth;
 
-public class WordList(long id, string? name, Dictionary<string, Word> builtins) {
+internal class WordList(long id, string? name, Dictionary<string, Word> builtins) {
     private readonly Dictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> words =
         new Dictionary<string, Word>(builtins, StringComparer.OrdinalIgnoreCase).GetAlternateLookup<ReadOnlySpan<char>>();
     private readonly List<Word> history = [];

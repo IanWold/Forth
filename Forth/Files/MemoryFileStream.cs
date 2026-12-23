@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class MemoryFileStream(MemoryFile file, FileAccess access) : Stream {
+internal class MemoryFileStream(MemoryFile file, FileAccess access) : Stream {
     private long position;
 
     public override bool CanRead => (access & FileAccess.Read) != 0;

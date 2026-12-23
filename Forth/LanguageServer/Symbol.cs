@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Symbol(string name, string definer, string file, int line, int start, int end, int opened) {
+internal class Symbol(string name, string definer, string file, int line, int start, int end, int opened) {
     public string Name { get; } = name;
     public string Definer { get; } = definer;
     public string File { get; } = file;

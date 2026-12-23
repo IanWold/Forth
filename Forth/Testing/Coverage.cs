@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Coverage {
+internal class Coverage {
     private class Watched(Instruction action) {
         public Instruction Action { get; } = action;
         public bool Ran { get; set; }

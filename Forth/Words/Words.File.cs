@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private const long ReadOnly = 0;
     private const long WriteOnly = 1;
     private const long ReadWrite = 2;

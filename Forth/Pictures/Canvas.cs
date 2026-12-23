@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Canvas(int columns, int rows) {
+internal class Canvas(int columns, int rows) {
     private readonly int[] cells = new int[columns * rows];
 
     public int Width => columns * 2;

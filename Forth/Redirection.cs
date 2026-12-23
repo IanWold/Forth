@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Forth;
 
-public class Redirection(State state, Fid? file = null) {
+internal class Redirection(State state, Fid? file = null) {
     private readonly StringBuilder? text = file is null ? new() : null;
     private readonly Redirection? outer = state.Job.Redirect;
     private bool midLine;

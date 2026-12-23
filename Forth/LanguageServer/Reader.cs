@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Reader(Func<string, string[]?> open) {
+internal class Reader(Func<string, string[]?> open) {
     private readonly HashSet<string> reading = [];
 
     public Analysis Read(string path) {

@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Option(OptionKind kind, string[] forms, string description, string shown, long address) {
+internal class Option(OptionKind kind, string[] forms, string description, string shown, long address) {
     public OptionKind Kind => kind;
     public string[] Forms => forms;
     public string Description => description;

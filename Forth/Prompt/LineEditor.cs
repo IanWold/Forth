@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace Forth;
 
-public partial class LineEditor(ITerminal terminal, Func<string, int, Completion> complete, Func<Background>? idle = null, Func<string, int, Annotation>? annotate = null) {
+internal partial class LineEditor(ITerminal terminal, Func<string, int, Completion> complete, Func<Background>? idle = null, Func<string, int, Annotation>? annotate = null) {
     private class Menu(int start, string typed, IReadOnlyList<Candidate> candidates) {
         public int Start { get; } = start;
         public string Typed { get; } = typed;

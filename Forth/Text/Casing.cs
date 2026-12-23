@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Forth;
 
-public static class Casing {
+internal static class Casing {
     public static int Upper(long code, Span<long> into) {
         if (code is >= 'a' and <= 'z') {
             into[0] = code - 32;

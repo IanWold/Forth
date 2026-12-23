@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet DoubleWords() => new("Double-cell numbers") {
         // Mixed arithmetic
         ["S>D", """

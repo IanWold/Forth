@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Forth;
 
-public class Xml(XmlElement root) {
+internal class Xml(XmlElement root) {
     private XmlElement? lastParent;
     private string? lastName;
     private int lastMatch;

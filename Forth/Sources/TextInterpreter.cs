@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class TextInterpreter(Memory memory, Compiler compiler) {
+internal class TextInterpreter(Memory memory, Compiler compiler) {
     public List<Source> Sources { get; } = [];
     public Source Source { get; set; } = null!;
     public Tokenizer Tokens { get; } = new(memory);

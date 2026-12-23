@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static class Contract {
+internal static class Contract {
     public static Effect? Parse(ReadOnlySpan<char> text) {
         const int Most = 8;
         Span<int> takes = stackalloc int[2];

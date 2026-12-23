@@ -1,6 +1,6 @@
 namespace Forth;
 
-public record Error(long Code, string Text) {
+internal record Error(long Code, string Text) {
     private const int ChainLimit = 8;
     private const int TraceLimit = 32;
 
@@ -54,7 +54,7 @@ public record Error(long Code, string Text) {
         Located || Task is not { } task ? this : this with { Trace = new Frame("", null, null, 0, Trace) { Task = task }, Task = null };
 
     public Error Reworded(string label) =>
-        this with { Labels = [(label.EndsWith('.') && !label.EndsWith("..") ? label[..^1] : label, Trace?.Depth ?? 0), .. Labels ?? []] };
+        this with { Labels = [(label.EndsWith('.') && !label.EndsWith("..", StringComparison.Ordinal) ? label[..^1] : label, Trace?.Depth ?? 0), .. Labels ?? []] };
 
     public Error IncludedFrom(string place) =>
         Included is { } included ? this with { Included = [.. included, place] } : this;

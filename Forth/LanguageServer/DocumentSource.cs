@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class DocumentSource(string path, string[] lines) : FileSource(0, path, Stream.Null) {
+internal class DocumentSource(string path, string[] lines) : FileSource(0, path, Stream.Null) {
     private int line;
 
     public override int Line => line;
@@ -10,7 +10,7 @@ public class DocumentSource(string path, string[] lines) : FileSource(0, path, S
             return false;
         }
 
-        Load(line == 0 && lines[0].StartsWith("#!") ? "" : lines[line]);
+        Load(line == 0 && lines[0].StartsWith("#!", StringComparison.Ordinal) ? "" : lines[line]);
         line++;
 
         return true;

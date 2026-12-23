@@ -1,6 +1,6 @@
 namespace Forth;
 
-public record Implementation : Word {
+internal record Implementation : Word {
     private Interface[] interfaces = [];
     private Word?[][] methods = [];
 

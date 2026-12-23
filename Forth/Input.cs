@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Input(TextReader reader, Action? waiting = null) {
+internal class Input(TextReader reader, Action? waiting = null) {
     public const long SpecialKey = 1L << 32;
     public const long ShiftMask = 1L << 33;
     public const long ControlMask = 1L << 34;

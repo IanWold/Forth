@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static class Checksum {
+internal static class Checksum {
     private static uint[]? crcTable;
 
     public static uint Crc32(ReadOnlySpan<byte> bytes, uint crc = 0) {

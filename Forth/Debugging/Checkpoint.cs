@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Forth;
 
-public record Checkpoint(long[] Stack, double[] Floats, BigInteger[] Bigs, long[] Returns, int Loops, int LocalBase, int LocalTop, Definition? Definition, int Control, bool Compiling) {
+internal record Checkpoint(long[] Stack, double[] Floats, BigInteger[] Bigs, long[] Returns, int Loops, int LocalBase, int LocalTop, Definition? Definition, int Control, bool Compiling) {
     public static Checkpoint Take(State state) =>
         new([.. state.Stack], [.. state.Floats], [.. state.Bigs], [.. state.ReturnStack], state.Loops.Count, state.LocalBase, state.LocalTop, state.Compiler.Definition, state.Compiler.Control.Count, state.IsCompiling);
 

@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum Place {
+internal enum Place {
     Int,
     Float,
     Stack,

@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static class Normalization {
+internal static class Normalization {
     private const int SBase = 0xAC00;
     private const int LBase = 0x1100;
     private const int VBase = 0x1161;

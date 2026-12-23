@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class DiskSystem(State state) : FileSystem {
+internal class DiskSystem(State state) : FileSystem {
     public static readonly long Address = -16L << 32;
 
     public Bundle? Bundle { get; set; }

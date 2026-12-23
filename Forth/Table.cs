@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Table {
+internal class Table {
     private readonly Dictionary<string, int> slots;
     private readonly Dictionary<string, int>.AlternateLookup<ReadOnlySpan<char>> lookup;
     private readonly List<string?> keys = [];

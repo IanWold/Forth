@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Pass {
+internal class Pass {
     private static readonly HashSet<string> Declaratives = [
         with(StringComparer.OrdinalIgnoreCase),
         "VARIABLE", "2VARIABLE", "FVARIABLE", "CONSTANT", "2CONSTANT", "FCONSTANT", "VALUE", "2VALUE", "FVALUE",
@@ -85,7 +85,7 @@ public class Pass {
                 document.Ticks[line] = analysis.Tick;
                 reading.Line = line;
 
-                if (line == 0 && current.StartsWith("#!")) {
+                if (line == 0 && current.StartsWith("#!", StringComparison.Ordinal)) {
                     document.Marks[0].Add(new(0, current.Length, Role.Comment));
                     continue;
                 }

@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Forth;
 
-public record Branch : Word {
+internal record Branch : Word {
     public Branch(Jump kind, string name) : base(_ => throw new UnreachableException()) {
         Kind = kind;
         Name = name;

@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Forth;
 
-public class Picture(int width, int height) {
+internal class Picture(int width, int height) {
     private class Mark {
         public double[]? Points { get; init; }
         public string? Text { get; init; }

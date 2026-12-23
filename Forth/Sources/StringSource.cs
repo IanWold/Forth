@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class StringSource : Source {
+internal class StringSource : Source {
     public StringSource(string text, long address) {
         Address = address;
         Load(text);

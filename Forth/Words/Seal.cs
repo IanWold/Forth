@@ -2,7 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Forth;
 
-public class Seal(int at) {
+internal class Seal(int at) {
     private readonly Dictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> recent =
         new Dictionary<string, Word>(StringComparer.OrdinalIgnoreCase).GetAlternateLookup<ReadOnlySpan<char>>();
     private readonly List<Word> added = [];

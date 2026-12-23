@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class CInterface {
+internal class CInterface {
     public List<Callback> Callbacks { get; } = [];
     public string LibraryError { get; set; } = "";
 }

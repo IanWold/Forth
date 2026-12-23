@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Forth;
 
-public class Escaper(Output output) {
+internal class Escaper(Output output) {
     private const string Unsafe = "ZgotmplZ";
     private const string Hex = "0123456789ABCDEF";
 

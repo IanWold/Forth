@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Forth;
 
-public record CFunction : Word {
+internal record CFunction : Word {
     public CFunction(Signature signature, nint function, bool pointer) : base((Instruction)null!) {
         Signature = signature;
         Function = function;

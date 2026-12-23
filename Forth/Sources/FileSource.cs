@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Forth;
 
-public class FileSource(long id, string path, Stream stream, string? folder = null, FileSystem? system = null) : Source {
+internal class FileSource(long id, string path, Stream stream, string? folder = null, FileSystem? system = null) : Source {
     private readonly long start = stream.CanSeek ? stream.Position : 0;
     private StreamReader reader = Open(stream);
     private int line;
@@ -21,7 +21,7 @@ public class FileSource(long id, string path, Stream stream, string? folder = nu
         }
 
         line++;
-        Load(line == 1 && start == 0 && text.StartsWith("#!") ? "" : text);
+        Load(line == 1 && start == 0 && text.StartsWith("#!", StringComparison.Ordinal) ? "" : text);
         return true;
     }
 

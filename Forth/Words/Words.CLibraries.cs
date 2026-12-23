@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet CLibraryWords() => new("C libraries") {
         ["C-LIBRARY", """
             ( "name" -- )

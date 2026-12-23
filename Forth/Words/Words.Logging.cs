@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static readonly string[] LogLevels = ["DEBUG", "INFO", "WARN", "ERROR"];
 
     private static WordSet LoggingWords() => new("Logging") {
