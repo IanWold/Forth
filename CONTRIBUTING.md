@@ -32,7 +32,7 @@ dotnet run BuildWebsite.cs
 
 Anything after `--` goes to `ians-forth` itself, so `dotnet run --project Forth -- --help dup` shows DUP's help, and `dotnet run --project Forth -- program.fth` runs a program.
 
-`dotnet run BuildWebsite.cs` writes the site to WebsiteOutput, from the pages in Docs and the help of every word.
+`dotnet run BuildWebsite.cs` writes the site to WebsiteOutput, from the pages in Docs and the help of every word. It also writes each reference page as Markdown, from the same help, for coding agents to read, and fails if a link in one of those pages names a page that the site doesn't have.
 
 A release of Ian's Forth is one binary, built with Native AOT for each platform. Building one needs the [Native AOT prerequisites](https://learn.microsoft.com/dotnet/core/deploying/native-aot/#prerequisites) for your system, and takes longer than an ordinary build:
 

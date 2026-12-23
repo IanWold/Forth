@@ -58,6 +58,10 @@ Reading an error, watching the stack with `~~`, stopping where a program failed 
 
 Setting up VS Code, Neovim and Helix with Ian's Forth's language server, for colors, help on hover, completion and warnings as you type, and checking programs in CI with `--check`.
 
+### [Programming with Coding Agents](CodingAgents.md)
+
+Writing Ian's Forth with a coding agent: finding out what's installed, looking words up rather than guessing, a loop of small definitions, the checker and tests, the mistakes agents make, and where to run the code they write.
+
 ### [Interfaces](Interfaces.md)
 
 Declaring words that different kinds of value each do in their own way, implementing them more than once, choosing an implementation while a program runs, and standing in for one in tests.
