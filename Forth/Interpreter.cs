@@ -258,7 +258,7 @@ public partial class Interpreter : IDebugger {
     }
 
     public string? NextArgument() =>
-        state.NextArgument();
+        state.OptionsParsed ? null : state.NextArgument();
 
     public void ReportWarnings() =>
         state.ReportWarnings();

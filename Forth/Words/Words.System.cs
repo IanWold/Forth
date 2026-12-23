@@ -36,7 +36,7 @@ public static partial class Words {
             When you run ians-forth greet.fth Ada, 1 ARG leaves Ada in greet.fth.
             It leaves 0 0 if there's no argument with that number.
 
-            When a program ends, Ian's Forth runs any arguments that are left as programs too.
+            When a program ends, Ian's Forth runs any arguments that are left as programs too, unless the program ran PARSE-OPTIONS or PARSE-SETTINGS.
             Use them up with NEXT-ARG or SHIFT-ARGS, or end your program with BYE.
 
             ARG isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -64,6 +64,7 @@ public static partial class Words {
             Each time, the argument after the one it used up becomes 1 ARG.
 
             When a program ends, Ian's Forth runs any arguments that are left as programs too, so use up all the arguments that are meant for your program.
+            Once the program has run PARSE-OPTIONS or PARSE-SETTINGS, the arguments that are left are the program's, and Ian's Forth doesn't run them.
 
             NEXT-ARG isn't part of the Forth 2012 standard, so other Forths may not have it.
 

@@ -52,4 +52,42 @@ FORGET-OPTIONS
 
 T{ S\" Options:\n  -h, --help  Print this help\n" USAGE? -> TRUE }T
 
+TESTING MANDATORY
+
+T{ ' MANDATORY CATCH -> -24 }T
+
+MARKER FORGET-SETTINGS
+
+S" Tide station" S" " S" -s --station" TEXT-OPTION STATION  MANDATORY
+S" Days to show" 3 S" -d --days" NUMBER-OPTION DAYS  MANDATORY
+S" Row spacing" 3600000 S" --every" DURATION-OPTION EVERY
+S" Heights in feet" S" --feet" SWITCH FEET?
+
+T{ ' MANDATORY CATCH -> -24 }T
+T{ S\" Options:\n  -s, --station=TEXT  Tide station (required)\n  -d, --days=N        Days to show (required)\n  --every=DURATION    Row spacing (default 1h)\n  --feet              Heights in feet\n  -h, --help          Print this help\n" USAGE? -> TRUE }T
+
+TESTING PARSE-SETTINGS
+
+S\" {\"station\": \"9414290\", \"days\": 7, \"every\": \"30m\", \"units\": \"metric\"}" S" tides.json" SPIT-FILE
+S" true" S" TIDES_FEET" SETENV
+
+T{ S" tides.json" S" TIDES" PARSE-SETTINGS -> }T
+T{ STATION S" 9414290" S= DAYS EVERY FEET? -> TRUE 7 1800000 TRUE }T
+T{ S\" Options:\n  -s, --station=TEXT  Tide station (required)\n  -d, --days=N        Days to show (required)\n  --every=DURATION    Row spacing (default 1h)\n  --feet              Heights in feet\n  --config=FILE       Where to read settings from (default tides.json)\n  -h, --help          Print this help\n\nSettings come from tides.json, then environment variables such as TIDES_STATION, then these options, each overriding the one before.\n" USAGE? -> TRUE }T
+
+S" " S" TIDES_FEET" SETENV
+
+T{ S" missing.json" S" " PARSE-SETTINGS STATION NIP DAYS -> 7 7 }T
+T{ S\" Options:\n  -s, --station=TEXT  Tide station (required)\n  -d, --days=N        Days to show (required)\n  --every=DURATION    Row spacing (default 1h)\n  --feet              Heights in feet\n  --config=FILE       Where to read settings from (default missing.json)\n  -h, --help          Print this help\n\nSettings come from missing.json, then these options, each overriding the one before.\n" USAGE? -> TRUE }T
+T{ PARSE-OPTIONS -> }T
+T{ S\" Options:\n  -s, --station=TEXT  Tide station (required)\n  -d, --days=N        Days to show (required)\n  --every=DURATION    Row spacing (default 1h)\n  --feet              Heights in feet\n  -h, --help          Print this help\n" USAGE? -> TRUE }T
+
+FORGET-SETTINGS
+
+T{ S" tides.json" DELETE-FILE -> 0 }T
+
+TESTING EXECUTABLE-PATH
+
+T{ EXECUTABLE-PATH NIP 0> -> TRUE }T
+
 CR .( End of option tests) CR

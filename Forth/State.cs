@@ -128,6 +128,9 @@ public class State {
     }
     public List<string> Exceptions { get; } = [];
     public List<Option> Options { get; } = [];
+    public string SettingsFile { get; set; } = "";
+    public string SettingsPrefix { get; set; } = "";
+    public bool OptionsParsed { get; set; }
     public List<string> Included { get; } = [];
     public HashSet<string> Loaded { get; } = [];
     public DiskSystem Disk { get; }

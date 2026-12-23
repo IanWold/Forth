@@ -7,8 +7,6 @@ S" How long to wait between readings" 1000 S" --every" DURATION-OPTION EVERY
 S" How many readings to take, or 0 to keep going" 0 S" -n --count" NUMBER-OPTION TAKE
 PARSE-OPTIONS
 
-: USAGE-ERROR ( addr u -- )
-  STDERR WRITE-LINE THROW  [: CR .USAGE ;] STDERR OUTFILE-EXECUTE  2 (BYE) ;
 NEXT-ARG DUP [IF] S" Unexpected argument %s." FORMAT USAGE-ERROR [ELSE] 2DROP [THEN]
 TAKE 0< [IF] TAKE S" --count needs a number of 0 or more, not %d." FORMAT USAGE-ERROR [THEN]
 
