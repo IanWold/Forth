@@ -1,6 +1,6 @@
 namespace Forth;
 
-public interface IDebugger {
+internal interface IDebugger {
     bool CanBreak { get; }
     bool Debugging { get; }
     void Stopping();

@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace Forth;
 
-public static class Platform {
+internal static class Platform {
     public static Abi Abi {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => RuntimeInformation.ProcessArchitecture switch {

@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class FidStream(Fid file, Action closing) : ReadOnlyStream(closing) {
+internal class FidStream(Fid file, Action closing) : ReadOnlyStream(closing) {
     public override bool CanSeek => file.CanSeek;
 
     public override long Length => file.Length;

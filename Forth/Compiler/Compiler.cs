@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Forth;
 
-public class Compiler(WordList current) {
+internal class Compiler(WordList current) {
     private readonly List<Word> code = [];
     private readonly List<int> positions = [];
     private readonly StringBuilder text = new();

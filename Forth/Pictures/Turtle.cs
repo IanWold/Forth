@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Turtle {
+internal class Turtle {
     public List<(double X1, double Y1, double X2, double Y2)> Lines { get; } = [];
     public double X { get; private set; }
     public double Y { get; private set; }

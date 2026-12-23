@@ -3,7 +3,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Forth;
 
-public class Blocks(Memory memory, string path) {
+internal class Blocks(Memory memory, string path) {
     public const int Size = 1024;
     public const int LineLength = 64;
     private const int Count = 8;

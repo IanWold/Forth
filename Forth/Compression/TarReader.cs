@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Forth;
 
-public class TarReader(Stream input) {
+internal class TarReader(Stream input) {
     private readonly byte[] header = new byte[512];
     private long skip;
     private long left;

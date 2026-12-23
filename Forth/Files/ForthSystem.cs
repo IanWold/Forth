@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Forth;
 
-public class ForthSystem(State state, Instance instance) : FileSystem {
+internal class ForthSystem(State state, Instance instance) : FileSystem {
     private readonly List<List<string>> listings = [];
     private Word? collector;
 

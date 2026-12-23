@@ -1,3 +1,3 @@
 namespace Forth;
 
-public class Corrupt(string message) : IOException(message);
+internal class Corrupt(string message) : IOException(message);

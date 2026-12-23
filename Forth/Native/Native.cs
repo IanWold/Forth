@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Forth;
 
-public static unsafe class Native {
+internal static unsafe class Native {
     public const long Lowest = 65536;
 
     public static long Allocate(long size) {

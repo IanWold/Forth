@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Forth;
 
-public unsafe partial class UnixSerialStream : SerialStream {
+internal unsafe partial class UnixSerialStream : SerialStream {
     private static readonly bool Linux = OperatingSystem.IsLinux();
     private static readonly int WouldBlock = Linux ? 11 : 35;
 

@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace Forth;
 
-public class Memory(int reserved) {
+internal class Memory(int reserved) {
     public const int Limit = 1 << 24;
     private const int SegmentShift = 26;
     private const long OffsetMask = (1L << SegmentShift) - 1;

@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Scanner(string text, long length) {
+internal class Scanner(string text, long length) {
     private int lineIndex;
     private long line = 1;
     private int lineStart;

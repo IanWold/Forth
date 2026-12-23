@@ -1,6 +1,6 @@
 namespace Forth;
 
-public readonly record struct Release(int Major, int Minor, int Patch, string Label) : IComparable<Release> {
+internal readonly record struct Release(int Major, int Minor, int Patch, string Label) : IComparable<Release> {
     public static Release? Current { get; } = AppContext.GetData("IansForth.Release") is string { Length: > 0 } text ? Parse(text, tagged: false) : null;
 
     public static Release? Parse(string text, bool tagged) {

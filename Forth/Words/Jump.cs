@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum Jump {
+internal enum Jump {
     Always,
     Unless,
     Of,

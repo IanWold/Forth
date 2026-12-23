@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static class Errors {
+internal static class Errors {
     public const long Abort = -1;
     public const long AbortMessage = -2;
     public const long StackUnderflow = -4;

@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Project(string folder) {
+internal class Project(string folder) {
     public const string FileName = "project.fth";
 
     private static readonly WordList Comments = new(0, "COMMENTS", new(StringComparer.OrdinalIgnoreCase) {

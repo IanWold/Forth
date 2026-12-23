@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Home(string start, string? folder, bool user, bool bundled, string packages, Scope scope, Dictionary<string, Locked> locked, DateTime projectTime, DateTime lockTime) {
+internal class Home(string start, string? folder, bool user, bool bundled, string packages, Scope scope, Dictionary<string, Locked> locked, DateTime projectTime, DateTime lockTime) {
     public string Start => start;
     public string? Folder => folder;
     public bool User => user;

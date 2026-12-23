@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace Forth;
 
-public class Sha1() : Digest(64, 20) {
+internal class Sha1() : Digest(64, 20) {
     private readonly uint[] hash = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0];
     private readonly uint[] schedule = new uint[80];
 

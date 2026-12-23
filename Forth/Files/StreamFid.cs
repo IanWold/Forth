@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Forth;
 
-public class StreamFid(Stream stream, bool binary, string? path = null) : Fid {
+internal class StreamFid(Stream stream, bool binary, string? path = null) : Fid {
     private readonly byte[] buffer = new byte[4096];
     private int start;
     private int end;

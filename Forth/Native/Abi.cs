@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum Abi {
+internal enum Abi {
     SystemV,
     Arm64,
     Apple,

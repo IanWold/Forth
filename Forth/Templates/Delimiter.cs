@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum Delimiter {
+internal enum Delimiter {
     None,
     DoubleQuote,
     SingleQuote,

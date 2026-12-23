@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Library {
+internal class Library {
     public Library(int number, string file, string text, Func<Library, LibraryWord[]> words) {
         Number = number;
         File = file;

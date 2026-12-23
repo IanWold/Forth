@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class UserSource(Func<string?> read) : Source {
+internal class UserSource(Func<string?> read) : Source {
     private int line;
 
     public override long Id => 0;

@@ -1,19 +1,19 @@
 namespace Forth;
 
-public abstract record Control(string Opener);
+internal abstract record Control(string Opener);
 
-public record Orig(string Opener, Branch Branch) : Control(Opener);
+internal record Orig(string Opener, Branch Branch) : Control(Opener);
 
-public record Dest(string Opener, int Target) : Control(Opener);
+internal record Dest(string Opener, int Target) : Control(Opener);
 
-public record DoSys(int Body, List<Branch> Exits) : Control("DO");
+internal record DoSys(int Body, List<Branch> Exits) : Control("DO");
 
-public record CaseSys(List<Branch> Exits) : Control("CASE");
+internal record CaseSys(List<Branch> Exits) : Control("CASE");
 
-public record OfSys(Branch Branch) : Control("OF");
+internal record OfSys(Branch Branch) : Control("OF");
 
-public record ColonSys(Definition Definition) : Control(":");
+internal record ColonSys(Definition Definition) : Control(":");
 
-public record QuotationSys(Definition Definition, int Position) : Control("[:");
+internal record QuotationSys(Definition Definition, int Position) : Control("[:");
 
-public record AssertSys(string Opener, string Message) : Control(Opener);
+internal record AssertSys(string Opener, string Message) : Control(Opener);

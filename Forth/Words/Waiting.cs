@@ -1,6 +1,6 @@
 namespace Forth;
 
-public record Waiting(string Sentence) {
+internal record Waiting(string Sentence) {
     private const string Stopped = "which is where Ctrl+C, TIMEOUT-EXECUTE and KILL can stop it";
 
     public static Waiting Always { get; } = new($"Other tasks take turns while it waits, {Stopped}.");

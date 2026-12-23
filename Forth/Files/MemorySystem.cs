@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class MemorySystem(State state) : FileSystem {
+internal class MemorySystem(State state) : FileSystem {
     private readonly Dictionary<string, MemoryFile> files = [];
     private readonly HashSet<string> folders = [""];
 

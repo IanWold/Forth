@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Signature {
+internal class Signature {
     public const int MostSlots = 32;
     public const int MostCallbackBytes = Callbacks.Slots * 8;
     public const int MostX86CallbackBytes = Callbacks.X86Slots * 4;

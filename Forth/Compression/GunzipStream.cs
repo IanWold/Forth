@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class GunzipStream(Stream input) : ReadOnlyStream(input.Dispose) {
+internal class GunzipStream(Stream input) : ReadOnlyStream(input.Dispose) {
     private readonly Inflater inflater = new(input);
     private uint crc;
     private uint size;

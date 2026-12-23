@@ -1,3 +1,3 @@
 namespace Forth;
 
-public record Mount(FileSystem System, Mount? Outer);
+internal record Mount(FileSystem System, Mount? Outer);

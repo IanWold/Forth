@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class ForthFid(State state, Instance instance) : Fid {
+internal class ForthFid(State state, Instance instance) : Fid {
     private const int Chunk = 4096;
 
     private long[]? buffer;

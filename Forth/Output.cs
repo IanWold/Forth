@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Forth;
 
-public class Output(TextWriter writer, bool terminal = false) {
+internal class Output(TextWriter writer, bool terminal = false) {
     private class Indenter : TextWriter {
         private readonly TextWriter inner;
         private bool lineStart = true;

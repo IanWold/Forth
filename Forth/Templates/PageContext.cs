@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Forth;
 
-public class PageContext {
+internal class PageContext {
     private const string Spaces = " \t\n\f\r";
     private static readonly string[] Specials = ["script", "style", "textarea", "title"];
     private static readonly string[] Preceders = ["break", "case", "continue", "delete", "do", "else", "finally", "in", "instanceof", "return", "throw", "try", "typeof", "void"];

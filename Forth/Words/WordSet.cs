@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class WordSet(string heading, string? list = null, Library? library = null) {
+internal class WordSet(string heading, string? list = null, Library? library = null) {
     private readonly List<Word> words = [];
 
     public string Heading { get; } = heading;

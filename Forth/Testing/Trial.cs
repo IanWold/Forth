@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Trial(int depth, int floats, Source source, string line, int start, int number) {
+internal class Trial(int depth, int floats, Source source, string line, int start, int number) {
     public int Depth { get; } = depth;
     public int Floats { get; } = floats;
     public Source Source { get; } = source;

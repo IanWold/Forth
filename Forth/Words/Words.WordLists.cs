@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet WordListWords() => new("Word lists") {
         ["FORTH-WORDLIST", """
             ( -- wid )

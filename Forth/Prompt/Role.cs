@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum Role {
+internal enum Role {
     Plain,
     Immediate,
     Parsing,

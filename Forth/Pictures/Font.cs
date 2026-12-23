@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static class Font {
+internal static class Font {
     public const int Width = 10;
     public const int Height = 20;
     public const int Ascent = 16;

@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum NumberKind {
+internal enum NumberKind {
     None,
     Cell,
     DoubleCell,

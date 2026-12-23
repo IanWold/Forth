@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Forth;
 
-public class Json(object? root) {
+internal class Json(object? root) {
     public const int MaxDepth = 1000;
 
     private static readonly object True = true;

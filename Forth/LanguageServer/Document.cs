@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Document(string path, string[] lines, bool package) {
+internal class Document(string path, string[] lines, bool package) {
     public string Path { get; } = path;
     public string[] Lines { get; } = lines;
     public bool Package { get; } = package;

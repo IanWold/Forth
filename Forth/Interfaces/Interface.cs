@@ -1,6 +1,6 @@
 namespace Forth;
 
-public record Interface : Word {
+internal record Interface : Word {
     public static readonly Interface Reader = Declare(1, "READER", "READ-FILE ( addr u1 fileid -- u2 ior )");
     public static readonly Interface Writer = Declare(2, "WRITER", "WRITE-FILE ( addr u fileid -- ior )", "FLUSH-FILE ( fileid -- ior )");
     public static readonly Interface Closer = Declare(3, "CLOSER", "CLOSE-FILE ( fileid -- ior )");
@@ -65,7 +65,7 @@ public record Interface : Word {
         for (var i = 0; i < selectors.Length; i++) {
             var space = selectors[i].IndexOf(' ');
             var comment = selectors[i][(space + 1)..];
-            var taken = comment[1..comment.IndexOf("--")].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var taken = comment[1..comment.IndexOf("--", StringComparison.Ordinal)].Split(' ', StringSplitOptions.RemoveEmptyEntries);
             var position = Kinds.Of(taken[^1]) is "xt" ? 1 : 0;
 
             owner.Selectors.Add(new Selector(owner, i, comment, taken[^(position + 1)], position, true, Contract.Parse(comment) ?? Effect.Unknown) { Name = selectors[i][..space] });

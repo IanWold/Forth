@@ -3,7 +3,7 @@ using System.Globalization;
 
 namespace Forth;
 
-public class Profile {
+internal class Profile {
     private class Watched(Word word, Instruction action) {
         public Word Word { get; } = word;
         public Instruction Action { get; } = action;

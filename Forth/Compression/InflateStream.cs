@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class InflateStream(Stream input, bool zlib) : ReadOnlyStream(input.Dispose) {
+internal class InflateStream(Stream input, bool zlib) : ReadOnlyStream(input.Dispose) {
     private readonly Inflater inflater = new(input);
     private uint adler = 1;
     private bool started;

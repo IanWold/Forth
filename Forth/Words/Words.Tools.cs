@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet ToolWords() => new("Tools") {
         // Tools
         ["?", """
@@ -248,8 +248,8 @@ public static partial class Words {
                         }
 
                         return heading ? Theme.Paint(line, Role.Heading)
-                            : line.StartsWith("    ") ? paint(line)
-                            : line.StartsWith("See also:") ? $"{Theme.Paint("See also:", Role.Faint)}{line[9..]}"
+                            : line.StartsWith("    ", StringComparison.Ordinal) ? paint(line)
+                            : line.StartsWith("See also:", StringComparison.Ordinal) ? $"{Theme.Paint("See also:", Role.Faint)}{line[9..]}"
                             : line;
                     });
 
@@ -771,7 +771,7 @@ public static partial class Words {
     };
 
     internal static string Shown(string path) =>
-        Path.GetRelativePath(Environment.CurrentDirectory, path) is var relative && !relative.StartsWith("..") && !Path.IsPathRooted(relative) ? relative : path;
+        Path.GetRelativePath(Environment.CurrentDirectory, path) is var relative && !relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative) ? relative : path;
 
     public static string Duration(double seconds) {
         var rounded = seconds > 0 ? Math.Round(seconds, Math.Clamp(2 - (int)Math.Floor(Math.Log10(seconds)), 0, 15)) : 0;

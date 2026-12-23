@@ -1,3 +1,3 @@
 namespace Forth;
 
-public record Background(string Printed, bool Busy, bool Interrupted);
+internal record Background(string Printed, bool Busy, bool Interrupted);

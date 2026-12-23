@@ -2,7 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Forth;
 
-public class Channel(long capacity) {
+internal class Channel(long capacity) {
     private readonly Queue<Message> buffer = [];
     private readonly List<Message> waiting = [];
 

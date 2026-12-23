@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Forth;
 
-public class LanguageServer(Stream input, Stream output) {
+internal class LanguageServer(Stream input, Stream output) {
     private static readonly string[] TokenTypes = ["keyword", "function", "type", "number", "string", "comment"];
     private static readonly string[] TokenModifiers = ["declaration", "defaultLibrary"];
 

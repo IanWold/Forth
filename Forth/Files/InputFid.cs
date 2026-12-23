@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class InputFid(Input input) : Fid {
+internal class InputFid(Input input) : Fid {
     public override bool CanRead => true;
 
     public override long Read() =>

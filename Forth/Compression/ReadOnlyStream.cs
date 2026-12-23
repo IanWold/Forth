@@ -1,6 +1,6 @@
 namespace Forth;
 
-public abstract class ReadOnlyStream(Action closing) : Stream {
+internal abstract class ReadOnlyStream(Action closing) : Stream {
     public override bool CanRead => true;
     public override bool CanSeek => false;
     public override bool CanWrite => false;

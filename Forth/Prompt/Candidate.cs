@@ -1,3 +1,3 @@
 namespace Forth;
 
-public record Candidate(string Text, string Note = "", bool Finished = true);
+internal record Candidate(string Text, string Note = "", bool Finished = true);

@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 
 namespace Forth;
 
-public class Tokenizer(Memory memory) {
+internal class Tokenizer(Memory memory) {
     private const int Index = State.In;
 
     private string text = "";

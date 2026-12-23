@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static class Theme {
+internal static class Theme {
     private static readonly Lazy<bool> Supported = new(() => ConsoleTerminal.EnableEscapes());
     private static readonly Lazy<bool> SupportedOnErrors = new(() => ConsoleTerminal.EnableEscapes(errors: true));
 

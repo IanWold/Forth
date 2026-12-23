@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class TarSystem : FileSystem {
+internal class TarSystem : FileSystem {
     private readonly State state;
     private readonly long id;
     private readonly HashSet<string> files = [];

@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Forth;
 
-public record CType(CKind Kind, bool Out = false, bool Release = false, HandleType? Handle = null) {
+internal record CType(CKind Kind, bool Out = false, bool Release = false, HandleType? Handle = null) {
     public static readonly CType Void = new(CKind.Void);
 
     public bool IsFloat => !Out && Kind is CKind.Float or CKind.Double;

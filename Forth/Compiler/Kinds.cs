@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static class Kinds {
+internal static class Kinds {
     public static readonly string[] All = [
         "x", "xd", "n", "+n", "u", "d", "ud", "flag", "true", "false", "char", "xchar",
         "addr", "a-addr", "xt", "nt", "wid", "ior", "r", "fileid", "fam",

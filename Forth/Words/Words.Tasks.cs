@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet TaskWords() => new("Tasks") {
         ["TASK", """
             ( "name" -- )

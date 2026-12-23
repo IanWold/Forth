@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Forth;
 
-public class Definition(Word word, bool named, List<Word> code, List<int> positions, StringBuilder text, Definition? enclosing = null) {
+internal class Definition(Word word, bool named, List<Word> code, List<int> positions, StringBuilder text, Definition? enclosing = null) {
     private Dictionary<string, int>.AlternateLookup<ReadOnlySpan<char>>? locals;
     private Source? source;
     private int start;

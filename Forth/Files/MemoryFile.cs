@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class MemoryFile {
+internal class MemoryFile {
     private byte[] data = [];
 
     public long Length { get; private set; }

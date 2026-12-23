@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace Forth;
 
-public partial class Interpreter : IDebugger {
+internal partial class Interpreter : IDebugger {
     public const string Prompt = "||> ";
     public const string Continuation = "... ";
     public const string Margin = "    ";
@@ -55,6 +55,8 @@ public partial class Interpreter : IDebugger {
     public bool CanBreak => terminal is not null || prompting || Debugging;
 
     public bool IsDefining => state.Compiler.IsDefining;
+
+    public State State => state;
 
     public IEnumerable<string> Loaded => state.Loaded;
 
@@ -636,6 +638,14 @@ public partial class Interpreter : IDebugger {
         return result;
     }
 
+    public Result Run(Func<Result> run) {
+        var result = Finish(Closed(Guard(run)));
+
+        state.ReportWarnings();
+
+        return result;
+    }
+
     public Result EachLine(string code) {
         user.Enter($":NONAME {code}");
         state.Reload();
@@ -1026,7 +1036,7 @@ public partial class Interpreter : IDebugger {
     private Result Closed(Result result) =>
         result is Ok && state.Compiler.Definition is { } definition ? definition.Unclosed() : result;
 
-    private Error Placed(Error error) =>
+    public Error Placed(Error error) =>
         error.Located || state.Reading() is null || state.Location() is not { } place ? error : error.At(place, included: false);
 
     private Result Finish(Result result) {

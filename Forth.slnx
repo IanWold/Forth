@@ -7,4 +7,6 @@
   <Project Path="Forth/Forth.csproj" />
   <Project Path="Forth.Generators/Forth.Generators.csproj" />
   <Project Path="Forth.Tests/Forth.Tests.csproj" />
+  <Project Path="Examples/alerts/Alerts.csproj" />
+  <Project Path="Examples/alerts/tests/Alerts.Tests.csproj" />
 </Solution>

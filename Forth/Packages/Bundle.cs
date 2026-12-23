@@ -6,7 +6,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Forth;
 
-public class Bundle(string executable, string main, SafeFileHandle handle, Dictionary<string, int> files, long[] offsets, int[] lengths) {
+internal class Bundle(string executable, string main, SafeFileHandle handle, Dictionary<string, int> files, long[] offsets, int[] lengths) {
     private const int Tail = sizeof(long) + 16;
 
     private HashSet<string>? folders;

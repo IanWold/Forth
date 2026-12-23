@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class BlockSource : Source {
+internal class BlockSource : Source {
     private readonly Func<long, string?> read;
 
     public BlockSource(long block, string text, Func<long, string?> read) {

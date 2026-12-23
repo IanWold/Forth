@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static class Bootstrap {
+internal static class Bootstrap {
     public static readonly Library[] Order = [Libraries.Statistics];
 
     public static void Run(State state, IReadOnlyList<Library> libraries) {

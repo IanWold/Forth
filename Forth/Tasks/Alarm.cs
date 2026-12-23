@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Forth;
 
-public class Alarm : IDisposable {
+internal class Alarm : IDisposable {
     private const double Longest = uint.MaxValue - 1;
 
     private readonly State state;

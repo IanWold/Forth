@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet RandomWords() => new("Random numbers") {
         ["RANDOM", """
             ( -- u )

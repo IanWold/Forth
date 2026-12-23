@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum ReturnKind {
+internal enum ReturnKind {
     Int,
     Float,
     Long,

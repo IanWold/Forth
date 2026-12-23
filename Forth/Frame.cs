@@ -1,6 +1,6 @@
 namespace Forth;
 
-public record Frame(string Name, Word? Word, Word[]? Code, int Index, Frame? Inner) {
+internal record Frame(string Name, Word? Word, Word[]? Code, int Index, Frame? Inner) {
     public Body? Body { get; init; }
     public string? Task { get; init; }
     public int Count { get; init; } = 1;

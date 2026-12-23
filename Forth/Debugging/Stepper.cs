@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 
 namespace Forth;
 
-public class Stepper(State state) {
+internal class Stepper(State state) {
     public const string Legend = "Enter: next, I: into, O: out, C: continue, Q: quit, or type words to run them";
 
     public static readonly Word Marker = new(_ => Result.Ok) { Name = "BREAK:", Effect = Effect.None };

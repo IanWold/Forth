@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum VerdictKind {
+internal enum VerdictKind {
     Agreed,
     Disagreed,
     Unchecked,

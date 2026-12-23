@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet StatisticWords() => new("Statistics", library: Libraries.Statistics) {
         ["FSUM", """
             ( addr u -- ) ( F: -- r )

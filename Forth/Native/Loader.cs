@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Forth;
 
-public static class Loader {
+internal static class Loader {
     private static readonly Lock Gate = new();
     private static nint standard;
     private static readonly Dictionary<string, (string Path, nint Handle)> Loaded = new(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);

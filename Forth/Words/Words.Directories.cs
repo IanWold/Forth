@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     private static WordSet DirectoryWords() => new("Directories and paths") {
         ["GET-DIR", """
             ( addr1 u1 -- addr2 u2 )

@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum Markup {
+internal enum Markup {
     Text,
     Tag,
     AttributeName,

@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class AppendFid(Func<ReadOnlySpan<long>, Result> append) : Fid {
+internal class AppendFid(Func<ReadOnlySpan<long>, Result> append) : Fid {
     public override bool CanWrite => true;
 
     public override void Write(ReadOnlySpan<long> text) {

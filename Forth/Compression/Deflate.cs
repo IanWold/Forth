@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 
 namespace Forth;
 
-public static class Deflate {
+internal static class Deflate {
     private class BitWriter(int capacity) {
         private byte[] bytes = new byte[Math.Max(capacity, 16)];
         private int count;

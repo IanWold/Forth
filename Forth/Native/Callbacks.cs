@@ -1,6 +1,6 @@
 namespace Forth;
 
-public static unsafe partial class Callbacks {
+internal static unsafe partial class Callbacks {
     private static readonly Lock Gate = new();
     private static readonly Callback?[]?[] Pools = new Callback?[]?[32];
 

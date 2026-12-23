@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Forth;
 
-public class ProgramStream : Stream {
+internal class ProgramStream : Stream {
     private readonly Process process;
     private readonly Scheduler scheduler;
     private readonly bool reading;

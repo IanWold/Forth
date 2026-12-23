@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum TaskState {
+internal enum TaskState {
     Made = 1,
     Running,
     Waiting,

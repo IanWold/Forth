@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Effect(int takes, int leaves, int floatsTaken = 0, int floatsLeft = 0, bool floats = false, Effect? otherwise = null) {
+internal class Effect(int takes, int leaves, int floatsTaken = 0, int floatsLeft = 0, bool floats = false, Effect? otherwise = null) {
     public static readonly Effect Unknown = new(0, 0);
     public static readonly Effect Ends = new(0, 0);
     public static readonly Effect Jump = new(0, 0);

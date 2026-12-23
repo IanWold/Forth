@@ -5,7 +5,7 @@ using System.Text;
 
 namespace Forth;
 
-public static class Number {
+internal static class Number {
     public const int MaxLength = 129;
     public const int MaxFloatLength = 350;
     public const long MaxBigBits = Memory.Limit - 1;

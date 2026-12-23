@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Forth;
 
-public static partial class Words {
+internal static partial class Words {
     public static readonly (string Alias, string Name)[] Aliases = [
         ("SQRT", "FSQRT"),
         ("POW", "F**"),

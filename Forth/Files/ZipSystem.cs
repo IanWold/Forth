@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class ZipSystem : FileSystem {
+internal class ZipSystem : FileSystem {
     private readonly State state;
     private readonly long id;
     private readonly Dictionary<string, ZipEntry> files = [];

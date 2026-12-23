@@ -1,6 +1,6 @@
 namespace Forth;
 
-public abstract class Source {
+internal abstract class Source {
     public string Text { get; private set; } = "";
     public bool Plain { get; private set; } = true;
     public long Position { get; set; }

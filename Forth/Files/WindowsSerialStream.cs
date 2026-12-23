@@ -3,7 +3,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Forth;
 
-public unsafe partial class WindowsSerialStream : SerialStream {
+internal unsafe partial class WindowsSerialStream : SerialStream {
     private readonly SafeFileHandle port;
 
     public WindowsSerialStream(string name, int baud, Scheduler scheduler) : base(scheduler) {

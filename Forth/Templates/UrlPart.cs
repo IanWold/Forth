@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum UrlPart {
+internal enum UrlPart {
     Start,
     Path,
     Query,

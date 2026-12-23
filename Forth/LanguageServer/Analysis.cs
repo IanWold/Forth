@@ -1,6 +1,6 @@
 namespace Forth;
 
-public class Analysis(string main, State state) {
+internal class Analysis(string main, State state) {
     public string Main { get; } = main;
     public State State { get; } = state;
     public Dictionary<string, Document> Documents { get; } = [];

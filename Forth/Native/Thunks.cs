@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Forth;
 
-public static unsafe partial class Thunks {
+internal static unsafe partial class Thunks {
     private const int Page = 4096;
     private const int X86Size = 16;
 

@@ -1,4 +1,4 @@
 namespace Forth;
 
 [AttributeUsage(AttributeTargets.Method)]
-public class InlineAttribute : Attribute;
+internal class InlineAttribute : Attribute;

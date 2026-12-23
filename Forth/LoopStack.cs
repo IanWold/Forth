@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 
 namespace Forth;
 
-public class LoopStack {
+internal class LoopStack {
     public struct Frame {
         public long Index;
         public long Limit;

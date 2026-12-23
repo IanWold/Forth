@@ -1,6 +1,6 @@
 namespace Forth;
 
-public enum LifetimeKind {
+internal enum LifetimeKind {
     Caller,
     Owner,
     ShortLived,
