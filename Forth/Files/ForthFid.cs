@@ -67,7 +67,7 @@ internal class ForthFid(State state, Instance instance) : Fid {
         Settle();
 
         var memory = state.Memory;
-        memory.TryAllocate(text.Length, out var address);
+        var address = memory.Allocate(text.Length);
 
         try {
             text.CopyTo(memory.Span(address, text.Length));
@@ -93,7 +93,7 @@ internal class ForthFid(State state, Instance instance) : Fid {
 
     private bool Fill() {
         var memory = state.Memory;
-        memory.TryAllocate(Chunk, out var address);
+        var address = memory.Allocate(Chunk);
 
         try {
             Call(Interface.Reader, 0, 1, address, Chunk);

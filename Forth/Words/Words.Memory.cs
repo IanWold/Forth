@@ -520,6 +520,7 @@ internal static partial class Words {
                 SCORES FREE THROW
 
             Don't use the memory after that.
+            Its address never becomes valid again, even once ALLOCATE has handed out more memory, so a word that uses it throws -9 rather than reading someone else's data.
             FREE gives -60 for memory that was already given back, and for memory that Ian's Forth owns, such as PAD or a string that S" leaves, instead of giving it back.
 
                 SCORES FREE .  \ -60

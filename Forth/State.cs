@@ -407,7 +407,7 @@ internal class State {
 
     public long NameAddress(Word word) {
         if (!names.TryGetValue(word, out var address)) {
-            Memory.TryAllocate(word.Name.Length, out address);
+            address = Memory.Allocate(word.Name.Length);
             Memory.Store(address, word.Name);
             names[word] = address;
         }
@@ -578,8 +578,7 @@ internal class State {
 
         if (!source.Materialized) {
             if (source.Buffer < 0) {
-                Memory.TryAllocate(Math.Max(source.Text.Length, 80), out var buffer);
-                source.Buffer = buffer;
+                source.Buffer = Memory.Allocate(Math.Max(source.Text.Length, 80));
             }
 
             Memory.Store(source.Buffer, source.Text);
@@ -678,7 +677,7 @@ internal class State {
 
     public long Permanent(string text, out long length) {
         if (!permanent.TryGetValue(text, out var placed)) {
-            Memory.TryAllocate(Math.Max(text.Length, 1), out var address);
+            var address = Memory.Allocate(Math.Max(text.Length, 1));
             placed = permanent[text] = (address, Memory.Store(address, text));
         }
 
@@ -976,8 +975,6 @@ internal class State {
         IsCompiling = false;
     }
 
-    private long Buffer() {
-        Memory.TryAllocate(BufferSize, out var address);
-        return address;
-    }
+    private long Buffer() =>
+        Memory.Allocate(BufferSize);
 }

@@ -46,7 +46,7 @@ internal class Scheduler(State state) {
         state.Memory.Span(address, State.UserSize).Clear();
         state.Memory[address] = 10;
 
-        if (Memory.Block(address) is not 0 and var block) {
+        if (state.Memory.Block(address) is not 0 and var block) {
             if (!held.TryGetValue(block, out var tasks)) {
                 held[block] = tasks = [];
             }

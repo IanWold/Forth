@@ -387,7 +387,7 @@ internal static partial class Words {
                 }
 
                 var memory = state.Memory;
-                memory.TryAllocate(256, out var buffer);
+                var buffer = memory.Allocate(256);
 
                 try {
                     foreach (var path in found) {

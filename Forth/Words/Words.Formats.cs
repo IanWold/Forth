@@ -1319,7 +1319,7 @@ internal static partial class Words {
         var capacity = 256L;
         var ends = new List<long>();
 
-        memory.TryAllocate(capacity, out var buffer);
+        var buffer = memory.Allocate(capacity);
 
         try {
             var code = file.Read();
