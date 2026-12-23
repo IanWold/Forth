@@ -40,6 +40,9 @@ public partial class Interpreter : IDebugger {
             Bundle = bundle,
             Version = version is null ? Release.Current : Release.Parse(version, tagged: false),
         };
+
+        Bootstrap.Run(state, Bootstrap.Order);
+
         state.Scheduler.Failed = (job, error) => Report(string.Join('\n', Placed(error with { Task = job.Name }).Lines()));
         editor = terminal is null ? null : new LineEditor(terminal, Complete, Idle, Annotate);
         user = typing = new UserSource(ReadMore);

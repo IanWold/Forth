@@ -29,6 +29,7 @@ T{ LOCATE DEV-PRICE S\" devprogram.fth:10\n100 VALUE DEV-PRICE\n" PRINTS -> TRUE
 T{ LOCATE DEV-SAME S\" devprogram.fth:15\nSYNONYM DEV-SAME DEV-CUBE\n" PRINTS -> TRUE }T
 T{ LOCATE DEV-EVALUATED S\" devprogram.fth:19\nS\" : DEV-EVALUATED ( -- )  DEV-SCORE @ DROP ;\" EVALUATE\n" PRINTS -> TRUE }T
 T{ LOCATE DUP S\" DUP is built in, in the Stack word set.\nhttps://ian.wold.guru/Forth/reference-stack.html#DUP\n" PRINTS -> TRUE }T
+T{ LOCATE FMEDIAN S\" FMEDIAN is built in, in the Statistics word set.\nhttps://ian.wold.guru/Forth/reference-statistics.html#FMEDIAN\n" PRINTS -> TRUE }T
 T{ ." x" LOCATE DUP S\" x\nDUP is built in, in the Stack word set.\nhttps://ian.wold.guru/Forth/reference-stack.html#DUP\n" PRINTS -> TRUE }T
 T{ S" LOCATE DEV-MISSING" ' EVALUATE CATCH NIP NIP -> -13 }T
 
@@ -85,4 +86,9 @@ T{ -1 ' PROFILE CATCH NIP -> -256 }T
 T{ ' DEV-NAP PROFILE PRINTED S\" ^Calls +Working +Waiting  Word\n +1 +[0-9.]+ .s +[0-9.]+ .?s  DEV-NAP\n" MATCH? -> TRUE }T
 T{ ' DEV-NAP PROFILE PRINTED S\" \n +1 +[0-9.]+ .s +DEV-SQUARES\n" MATCH? -> TRUE }T
 T{ ' DEV-LATER PROFILE PRINTED S\" \n +1 +[0-9.]+ .s +DEV-DEFINED\n" MATCH? -> TRUE }T
+
+CREATE DEV-READINGS  3 FLOATS ALLOT
+1E DEV-READINGS F!  3E DEV-READINGS FLOAT+ F!  2E DEV-READINGS 2 FLOATS + F!
+: DEV-MIDDLE ( -- )  DEV-READINGS 3 FMEDIAN FDROP ;
+T{ ' DEV-MIDDLE PROFILE PRINTED S\" ^Calls +Working +Waiting  Word\n +1 +[0-9.]+ .s +DEV-MIDDLE\n$" MATCH? -> TRUE }T
 T{ ' DEV-RUN ' PROFILE PROFILE PRINTED S\" ^Calls +Working +Waiting  Word\n +1 +[0-9.]+ .s +DEV-RUN\n([^\n]*\n){4}Calls +Working +Waiting  Word\n +1 +[0-9.]+ .s +DEV-RUN\n" MATCH? -> TRUE }T

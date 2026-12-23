@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace Forth;
 
 public static partial class Words {
-    private static WordSet StatisticWords() => new("Statistics") {
+    private static WordSet StatisticWords() => new("Statistics", library: Libraries.Statistics) {
         ["FSUM", """
             ( addr u -- ) ( F: -- r )
 
@@ -30,64 +30,6 @@ public static partial class Words {
         ] =
             Region((state, address, length) =>
                 state.Floats.Push(Sum(MemoryMarshal.Cast<long, double>(state.Memory.Span(address, length))))),
-
-        ["FMEAN", """
-            ( addr u -- ) ( F: -- r )
-
-            Leaves the mean of the u floating-point numbers in the cells starting at addr, which is their sum divided by u.
-
-                VECTOR VALUE TIMES
-                2.5E TIMES FPUSH  3.5E TIMES FPUSH  4.5E TIMES FPUSH
-                TIMES CELL+ TIMES @ FMEAN F.  \ 3.5
-
-            It adds them up as FSUM does, so it's the same as Python's statistics.fmean.
-            It throws exception -24 if u is 0, since nothing has no mean.
-
-            FMEAN isn't part of the Forth 2012 standard, so other Forths may not have it.
-
-            See also: FMEDIAN, FSTDDEV, FSUM, FPUSH
-            """
-        ] =
-            Region((state, address, length) => {
-                if (length == 0) {
-                    return Errors.Argument("Requires at least 1 number.");
-                }
-
-                state.Floats.Push(Sum(MemoryMarshal.Cast<long, double>(state.Memory.Span(address, length))) / length);
-
-                return Result.Ok;
-            }),
-
-        ["FMEDIAN", """
-            ( addr u -- ) ( F: -- r )
-
-            Leaves the median of the u floating-point numbers in the cells starting at addr: the middle one once they're sorted, or halfway between the middle two when u is even.
-
-                VECTOR VALUE TIMES
-                3E TIMES FPUSH  1E TIMES FPUSH  100E TIMES FPUSH  2E TIMES FPUSH
-                TIMES CELL+ TIMES @ FMEDIAN F.  \ 2.5
-                TIMES CELL+ TIMES @ FMEAN F.  \ 26.5
-
-            A few numbers far from the rest, such as the 100 there, move the mean a long way but the median hardly at all, so the median is the better middle for things such as times and prices.
-            It's the same as 50E FPERCENTILE, and as Python's statistics.median.
-            It sorts a copy of the numbers, so they stay in their order, and it leaves NaN if any of them is NaN.
-
-            It throws exception -24 if u is 0.
-
-            FMEDIAN isn't part of the Forth 2012 standard, so other Forths may not have it.
-
-            See also: FPERCENTILE, FMEAN, FSORT
-            """
-        ] =
-            Region((state, address, length) => {
-                if (length == 0) {
-                    return Errors.Argument("Requires at least 1 number.");
-                }
-
-                state.Floats.Push(Percentile(state.Memory.Span(address, length), 50));
-
-                return Result.Ok;
-            }),
 
         ["FSTDDEV", """
             ( addr u -- ) ( F: -- r )
@@ -149,54 +91,6 @@ public static partial class Words {
                 }
 
                 state.Floats.Push(Math.ScaleB(Math.Sqrt(Math.Max(0, Sum(scaled) - offset * offset / length) / (length - 1)), exponent));
-
-                return Result.Ok;
-            }),
-
-        ["FPERCENTILE", """
-            ( addr u -- ) ( F: r1 -- r2 )
-
-            Leaves the r1th percentile of the u floating-point numbers in the cells starting at addr: the number that r1 percent of them are below, for r1 from 0 to 100.
-
-                VECTOR VALUE TIMES
-                : TIME ( F: r -- )  TIMES FPUSH ;
-                120E TIME 80E TIME 95E TIME 300E TIME 101E TIME
-                TIMES CELL+ TIMES @ 90E FPERCENTILE F.  \ 228.
-
-            0E leaves the smallest number, 100E the largest, and 50E the median.
-            Between two of the numbers, it goes the right part of the way from one to the other, as NumPy's percentile and PERCENTILE.INC in spreadsheets do.
-            That example falls 60% of the way from 120 to 300.
-            It sorts a copy of the numbers, so they stay in their order, and it leaves NaN if any of them is NaN.
-
-            It throws exception -24 if u is 0, or if r1 is below 0, above 100, or NaN.
-
-            FPERCENTILE isn't part of the Forth 2012 standard, so other Forths may not have it.
-
-            See also: FMEDIAN, HISTOGRAM, FSORT
-            """
-        ] =
-            new(state => {
-                if (state.Stack.Count < 2) {
-                    return Errors.Underflow(2);
-                }
-
-                if (state.Floats.Count < 1) {
-                    return Errors.FloatsUnderflow(1);
-                }
-
-                if (!TryPopRegion(state, out var address, out var length)) {
-                    return Errors.Range();
-                }
-
-                if (length == 0) {
-                    return Errors.Argument("Requires at least 1 number.");
-                }
-
-                if (state.Floats.Peek() is not (>= 0.0 and <= 100.0)) {
-                    return Errors.Argument($"Requires a percentage from 0 to 100, not {state.Floats.Peek()}.");
-                }
-
-                state.Floats.Push(Percentile(state.Memory.Span(address, length), state.Floats.Pop()));
 
                 return Result.Ok;
             }),
@@ -305,35 +199,6 @@ public static partial class Words {
         }
 
         return total;
-    }
-
-    private static double Percentile(ReadOnlySpan<long> cells, double percent) {
-        var sorted = cells.ToArray();
-        SortFloats(sorted);
-
-        var values = MemoryMarshal.Cast<long, double>(sorted.AsSpan());
-
-        if (double.IsNaN(values[^1])) {
-            return double.NaN;
-        }
-
-        var position = percent / 100 * (values.Length - 1);
-        var index = (int)Math.Floor(position);
-        var fraction = position - index;
-        var a = values[index];
-        var b = values[Math.Min(index + 1, values.Length - 1)];
-
-        if (fraction == 0 || a == b) {
-            return a;
-        }
-
-        if (fraction == 0.5) {
-            return double.IsFinite((a + b) / 2) ? (a + b) / 2 : a / 2 + b / 2;
-        }
-
-        var value = fraction < 0.5 ? a + (b - a) * fraction : b - (b - a) * (1 - fraction);
-
-        return double.IsFinite(value) || !double.IsFinite(a) || !double.IsFinite(b) ? value : a * (1 - fraction) + b * fraction;
     }
 
     private static void SortFloats(Span<long> cells) {

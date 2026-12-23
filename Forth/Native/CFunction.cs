@@ -13,7 +13,7 @@ public record CFunction : Word {
         var comment = signature.Comment(pointer);
 
         Description = comment;
-        Effect = Checker.Parse(comment);
+        Effect = Contract.Parse(comment);
     }
 
     public Signature Signature { get; }

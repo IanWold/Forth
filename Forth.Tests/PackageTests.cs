@@ -97,6 +97,40 @@ public class PackageTests {
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task PackagesSeeWordsWrittenInForth() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagesSeeWordsWrittenInForth)));
+
+        await Install(workspace, [
+            ("app/packages/readings/readings.fth", """
+                CREATE READINGS  3 FLOATS ALLOT
+                1E READINGS F!  3E READINGS FLOAT+ F!  2E READINGS 2 FLOATS + F!
+                READINGS 3 FMEDIAN FCONSTANT MIDDLE
+                : TYPICAL ( addr u -- ) ( F: -- r )  FMEAN ;
+
+                """),
+            ("app/main.fth", """
+                0 WARNINGS !
+                : FMEAN ( addr u -- ) ( F: -- r )  2DROP 0E ;
+                : FPERCENTILE ( addr u -- ) ( F: r1 -- r2 )  2DROP FDROP 0E ;
+                -1 WARNINGS !
+                REQUIRE readings
+                MIDDLE F.  READINGS 3 TYPICAL F.  READINGS 3 FMEDIAN F.  READINGS 3 FMEAN F. CR
+                PAD 0 TYPICAL
+
+                """),
+        ], cancellation);
+
+        Assert.Equal(
+            (1, "2. 2. 2. 0. \n", "main.fth:7:7: error: readings: FMEAN: Requires at least 1 number. [-24]\n  at TYPICAL (packages/readings/readings.fth:4:38)\n"),
+            await Run(workspace, "app", "main.fth")
+        );
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task TasksLoadPackagesWhileOthersDefineWords() {
         var cancellation = TestContext.Current.CancellationToken;
 

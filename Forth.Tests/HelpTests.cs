@@ -105,7 +105,7 @@ public partial class HelpTests : IDisposable {
         var counted = line.Contains(" ... ");
         var others = false;
 
-        Assert.True(Checker.Parse(line) is not null, $"{line} isn't a stack effect.");
+        Assert.True(Forth.Contract.Parse(line) is not null, $"{line} isn't a stack effect.");
 
         foreach (Match group in Group().Matches(line)) {
             var items = group.Groups["items"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);

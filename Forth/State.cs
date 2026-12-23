@@ -164,6 +164,7 @@ public class State {
     public Action<string, string, string, int, int>? Warned { get; set; }
     public IDebugger? Debugger { get; set; }
     public Profile? Profile { get; set; }
+    public Word[]?[] LibraryTargets { get; set; } = [];
 
     public Source Source => text.Source;
 
@@ -244,7 +245,10 @@ public class State {
     }
 
     public bool TryFind(WordList list, ReadOnlySpan<char> name, [MaybeNullWhen(false)] out Word word) =>
-        list.TryGet(name, out word);
+        list.TryGet(name, out word) && (Compiler.Library is null || IsLoaded(word));
+
+    private bool IsLoaded(Word word) =>
+        word is not LibraryWord { Library.Number: var number } || LibraryTargets.ElementAtOrDefault(number) is not null;
 
     public IEnumerable<Word> Contents(WordList list, bool hidden = false) {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -268,7 +272,31 @@ public class State {
     private void SetOrder(TextInterpreter text, IEnumerable<WordList> lists) {
         text.Order.Clear();
         text.Order.AddRange(lists);
-        text.SimpleOrder = text.Order is [var only] && only == Forth;
+        text.SimpleOrder = text.Compiler.Library is null && text.Order is [var only] && only == Forth;
+    }
+
+    public Result Interpret(TextInterpreter other, Func<Result> run) {
+        var previous = text;
+        var job = Job;
+        var held = job.Text;
+
+        previous.In = Memory[In];
+        previous.Blk = Memory[Blk];
+        text = other;
+        job.Text = other;
+        Memory[Compiling] = other.Compiling ? -1 : 0;
+        Tokens.Reset(other.Source);
+
+        try {
+            return run();
+        }
+        finally {
+            text = previous;
+            job.Text = held;
+            Memory[In] = previous.In;
+            Memory[Blk] = previous.Blk;
+            Memory[Compiling] = previous.Compiling ? -1 : 0;
+        }
     }
 
     public TextInterpreter Inherit() {
@@ -356,7 +384,7 @@ public class State {
         }
 
         foreach (var word in tokenWords) {
-            if (word.Body is { Owner: var owner } && (owner.Name.Length == 0 || named.Contains(owner)) && !named.Contains(word)) {
+            if (word.Body is { Library: null, Owner: var owner } && (owner.Name.Length == 0 || named.Contains(owner)) && !named.Contains(word)) {
                 yield return word;
             }
         }
@@ -479,6 +507,8 @@ public class State {
             errors.WriteLine(line);
         }
     }
+
+    public IReadOnlyList<string> Unreported => warnings;
 
     public void ReportWarnings() {
         if (warnings.Count == 0) {

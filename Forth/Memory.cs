@@ -20,7 +20,7 @@ public class Memory(int reserved) {
     private readonly Stack<int> released = new();
     private readonly Dictionary<long, object> handles = [];
 
-    public int Reserved { get; } = reserved;
+    public int Floor { get; private set; } = reserved;
     public Leaks? Leaks { get; set; }
     public long[] Cells => cells;
     public int Here { get; private set; } = reserved;
@@ -68,7 +68,7 @@ public class Memory(int reserved) {
     }
 
     public bool TryAllot(long count) {
-        if (count < Reserved - Here || count > Limit - Here) {
+        if (count < Floor - Here || count > Limit - Here) {
             return false;
         }
 
@@ -81,7 +81,12 @@ public class Memory(int reserved) {
         return true;
     }
 
+    public void Protect() =>
+        Floor = Here;
+
     public void Restore(int here) {
+        here = Math.Max(here, Floor);
+
         if (here < Here) {
             cells.AsSpan(here, Here - here).Clear();
         }

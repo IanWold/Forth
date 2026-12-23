@@ -26,6 +26,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <AdditionalFiles Include="Library/*.fth" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../Forth.Generators/Forth.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 

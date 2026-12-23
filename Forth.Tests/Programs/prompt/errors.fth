@@ -227,6 +227,15 @@ INTERFACE                           \ Error: INTERFACE: Cannot be used inside an
 BEGIN-IMPLEMENTATION INSIDE         \ Error: BEGIN-IMPLEMENTATION: Cannot be used inside an implementation.
 END-IMPLEMENTATION
 
+FMEAN                               \ Error: FMEAN: Requires 2 values on the stack.
+PAD 0 FPERCENTILE                   \ Error: FPERCENTILE: Requires 1 value on the float stack.
+-1 5 FMEDIAN                        \ Error: FMEDIAN: Invalid address range.
+PAD 0 FMEAN                         \ Error: FMEAN: Requires at least 1 number.
+PAD 3 101E FPERCENTILE              \ Error: FPERCENTILE: Requires a percentage from 0 to 100, not 101.
+PAD 3 -1E-5 FPERCENTILE             \ Error: FPERCENTILE: Requires a percentage from 0 to 100, not -1E-05.
+: MIDDLE ( -- ) ( F: -- r )  PAD 0 FMEDIAN ;
+MIDDLE                              \ Error: MIDDLE: FMEDIAN: Requires at least 1 number.
+
 S" 1 0 /" EVALUATE                  \ Error: EVALUATE: /: Division by zero.
 INCLUDE missing.fth                 \ Error: INCLUDE: File not found: missing.fth
 INCLUDE included/broken.fth         \ Error: included/broken.fth:2:5: error: /: Division by zero. [-10]

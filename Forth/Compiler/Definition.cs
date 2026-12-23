@@ -28,6 +28,7 @@ public class Definition(Word word, bool named, List<Word> code, List<int> positi
     public int? Does { get; set; }
     public Effect Made { get; set; } = Effect.Unknown;
     public List<string> Pending { get; } = [];
+    public Library? Library { get => Enclosing?.Library ?? field; init; }
     public int Here => Code.Count;
     public int Origin => Enclosing?.Origin ?? first;
     public int Column {
@@ -101,6 +102,6 @@ public class Definition(Word word, bool named, List<Word> code, List<int> positi
     public Body Seal(int end, string? package) {
         Exit.Target = Code.Count;
         Compiled = [.. Code];
-        return new Body(Compiled, [.. Positions], end, Owner, Origin) { Package = package };
+        return new Body(Compiled, [.. Positions], end, Owner, Origin) { Package = package, Library = Library };
     }
 }

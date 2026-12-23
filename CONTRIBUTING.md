@@ -44,7 +44,7 @@ Put your own platform in place of linux-x64, such as osx-arm64 or win-x64.
 
 ## Where things are
 
-The interpreter is in [Forth](Forth), in feature folders such as Files, Compiler, Packages, Prompt, Tasks and Words. Each word set is a file in Forth/Words, named for its topic, as Words.Stack.cs and Words.Json.cs are, and each word is an entry in its dictionary.
+The interpreter is in [Forth](Forth), in feature folders such as Files, Compiler, Packages, Prompt, Tasks and Words. Each word set is a file in Forth/Words, named for its topic, as Words.Stack.cs and Words.Json.cs are, and each word is an entry in its dictionary. The words that are written in Forth are in [Forth/Library](Forth/Library), in a file for each word set, such as Statistics.fth, and the set's C# file names its library.
 
 Forth.Generators is a source generator. A helper marked `[Inline]` has its body copied into each word that calls it, so the word runs without a delegate call. Mark a helper `[Inline]` when it builds a run-time word from one lambda that captures nothing. A lambda that does capture gets warning FORTH001, and the word falls back to the plain helper.
 
@@ -56,7 +56,7 @@ Forth.Generators is a source generator. A helper marked `[Inline]` has its body 
 
 ### Help
 
-A word's help is the key of its dictionary entry, and it's used by HELP, `ians-forth --help` and the site's reference. Its first line is the word's stack effect, which the checker uses, so it's a contract rather than a comment. Then come a description, examples indented four spaces, and a `See also:` line that names related words. DUP's help, in Forth/Words/Words.Stack.cs, is a good one to copy:
+A word's help is the key of its dictionary entry, and it's used by HELP, `ians-forth --help` and the site's reference. A word in Forth/Library has its help in its Forth instead, as the next section says. Its first line is the word's stack effect, which the checker uses, so it's a contract rather than a comment. Then come a description, examples indented four spaces, and a `See also:` line that names related words. DUP's help, in Forth/Words/Words.Stack.cs, is a good one to copy:
 
 ```
 ( x -- x x )
@@ -73,6 +73,23 @@ This squares a number by multiplying it by a copy of itself:
 
 See also: ?DUP, OVER, 2DUP
 ```
+
+### Words written in Forth
+
+Each file in Forth/Library holds the Forth for one word set, and [Statistics.fth](Forth/Library/Statistics.fth) is a good one to copy. An `\ Exports:` line names the words that programs can use, and every other definition in the file is private to it. An exported word looks like this:
+
+```
+\ Exports: FMEAN
+
+: FMEAN ( addr u -- ) ( F: -- r )  SOME TUCK FSUM S>F F/ ;
+\G Leaves the mean of the u floating-point numbers in the cells starting at addr, which is their sum divided by u.
+\G
+\G See also: FMEDIAN, FSUM
+```
+
+The definition starts with `:` at the start of a line and ends with `;` at the end of one. Its stack comments come straight after its name, with one for each stack that it uses, and the word checks that its inputs are there before it runs. A comment with a varying number of items, such as `( i*x xt -- j*x )`, can't be checked, so the word's own code has to report what's missing. The `\G` lines come straight after the definition, with no blank line between. The build stops with an error from FORTH002 to FORTH006 at the line where any of this is wrong.
+
+A new file also needs its place in `Bootstrap.Order`, after any library whose words it uses, and `library: Libraries.Name` in its set's C# file. It loads each time the interpreter starts, so code outside its definitions is only for making definitions and filling in the data they need, such as a table. Bootstrap.cs checks for the likely slips: warnings, output, items left on a stack, tasks, and changes to the search order or to a setting such as `BASE` or `PRECISION` all stop the interpreter from starting. The checks aren't a sandbox, since these files are part of Ian's Forth, so the rule holds for what they don't catch too. Several tasks can be inside a word at once, so keep what a call works on in locals, on the stacks or in memory from `ALLOCATE-EXECUTE` rather than in a `VARIABLE` or `VALUE`.
 
 ### Examples check their own output
 

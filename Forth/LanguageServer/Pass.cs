@@ -421,7 +421,7 @@ public class Pass {
     private Word Placeholder(Draft definition, Symbol symbol) {
         var comment = definition.Comment;
         var word = new Word(_ => Result.Ok) {
-            Effect = comment is null ? Effect.Unknown : Checker.Parse(comment) ?? Effect.Unknown,
+            Effect = comment is null ? Effect.Unknown : Contract.Parse(comment) ?? Effect.Unknown,
             Verdict = comment is null ? Verdict.Uncommented : Verdict.Unchecked,
             Source = comment is null ? $": {symbol.Name}" : $": {symbol.Name} {comment}",
         };
