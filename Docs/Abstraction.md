@@ -1,13 +1,15 @@
-Ian's Forth has several ways to write something once and use it for many things: a word that takes the difference as an argument, a quotation or an execution token, a deferred word, an interface, a defining word, and code that runs while a program compiles. This guide, part of Idiomatic Ian's Forth, says what each one is for, what it costs, and when an ordinary word does the job better, which is most of the time. It assumes you've read the [tutorial](Tutorial.md).
+When you find yourself writing nearly the same word twice, Ian's Forth gives you several ways to write it once instead: a word that takes the difference as an argument, a quotation or an execution token, a deferred word, an interface, a defining word, and code that runs while a program compiles. Each of them costs something, in what a reader has to follow or what the tools can check, and an ordinary word does the job better more often than you might expect. This guide, part of Idiomatic Ian's Forth, says what each one is for and what it costs. It assumes you've read the [tutorial](Tutorial.md).
 
 ## Start with a word
 
-Two words that differ only in a number or a string are one word that takes it. That's the abstraction to reach for first, since it's the one a reader, `HELP` and the checker all understand without knowing anything more:
+Two words that differ only in a number or a string are one word that takes it. That's the abstraction to reach for first, since it's the one a reader, `HELP` and the checker all understand without knowing anything more. These two differ only in the time of day:
 
 ```forth
 : .MORNING ( addr u -- )  ." Good morning, " TYPE ;
 : .EVENING ( addr u -- )  ." Good evening, " TYPE ;
 ```
+
+So the time of day becomes an argument, and one word does both:
 
 ```forth
 : .GREETING ( addr1 u1 addr2 u2 -- )  ." Good " TYPE ." , " TYPE ;
@@ -18,12 +20,14 @@ The rest of this guide is for when what differs is code rather than data.
 
 ## Quotations
 
-A word that runs code it's given takes an execution token, last, as `EACH-LINE`, `SORT` and the `-EXECUTE` words do, so that a quotation can follow the data it works on and read like a block. A quotation is for code that's short and used in one place, a phrase or two that would be harder to read with a name of its own somewhere else. Once one grows past that, it reads better as a word:
+A word that runs code it's given takes an execution token, last, as `EACH-LINE`, `SORT` and the `-EXECUTE` words do, so that a quotation can follow the data it works on and read like a block. A quotation is for code that's short and used in one place, a phrase or two that would be harder to read with a name of its own somewhere else. Once one grows past that, it reads better as a word. This quotation is a whole step of its own, testing a line's length and printing it:
 
 ```forth
 : .LONG-LINES ( addr u -- )
     S>FILE DUP [: DUP 20 > IF  2DUP TYPE ."  (" DUP 0 .R ." )" CR  THEN  2DROP ;] EACH-LINE  CLOSE-FILE THROW ;
 ```
+
+Given a name of its own, the step is a word, and `.LONG-LINES` fits on one line:
 
 ```forth
 : .LONG ( addr u -- )  DUP 20 > IF  2DUP TYPE ."  (" DUP 0 .R ." )" CR  THEN  2DROP ;
@@ -134,6 +138,8 @@ For a few units, ordinary definitions are just as short to write, and every tool
 : PARCEL ( -- mg )  2 KILOGRAMS 500 GRAMS + ;
 ```
 
+This time `--check` has nothing to say:
+
 ```console
 $ ians-forth --check plain-units.fth
 ```
@@ -165,4 +171,4 @@ An ordinary word does the same thing, works everywhere, and is checked:
 3 SQUARED .  \ 9
 ```
 
-A call costs little, and Ian's Forth measures before it makes anything faster, so a program should too. `PROFILE` and `BENCH`, which the [guide to finding bugs](Debugging.md#finding-whats-slow) shows, say whether a word is worth the trouble. Code that runs while compiling earns its place in a parsing word for a little language, which reads the text after it, and in `[IF]` for loading one thing or another, which [Standard Forth and Ian's Forth](Portability.md) uses.
+A call costs little, so measure before you make anything faster, as Ian's Forth itself does. `PROFILE` and `BENCH`, which the [guide to finding bugs](Debugging.md#finding-whats-slow) shows, say whether a word is worth the trouble. Code that runs while compiling earns its place in a parsing word for a little language, which reads the text after it, and in `[IF]` for loading one thing or another, which [Standard Forth and Ian's Forth](Portability.md) uses.

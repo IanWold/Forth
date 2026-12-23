@@ -1,4 +1,4 @@
-A program's words fail in the same few ways that Ian's Forth's own words do, so whoever calls them knows what to check. This guide, part of Idiomatic Ian's Forth, is about failing well: choosing between a flag, an ior and an exception, catching an error only where something can be done about it, leaving nothing half done when a word fails partway, and giving back what a word opened, whether it fails or not. It assumes you've read the [tutorial](Tutorial.md), and [Memory and Resources](Memory.md) explains the words for giving things back.
+Every program meets things that go wrong: a key that isn't in a table, a file that isn't there, a number out of range. When your words fail in the same few ways that Ian's Forth's own words do, whoever calls them knows what to check. This guide, part of Idiomatic Ian's Forth, is about failing well: choosing between a flag, an ior and an exception, catching an error only where something can be done about it, leaving nothing half done when a word fails partway, and giving back what a word opened, whether it fails or not. It assumes you've read the [tutorial](Tutorial.md), and [Memory and Resources](Memory.md) explains the words for giving things back.
 
 ## How a word fails
 
@@ -80,13 +80,15 @@ When the order can't be changed, such as when a word writes a file that a reader
 
 ## Who owns what
 
-Each thing a word opens or allocates has one owner, who gives it back, and every word that leaves something says in its help who that is, and how. Give a thing back with a scope, which gives it back however the word ends. Here `LONGEST` opens a file and closes it at the end, so if anything between those throws, the file stays open:
+Each thing a word opens or allocates has one owner, who gives it back, and every word that leaves something says in its help who that is, and how. Give a thing back with a scope, which gives it back however the word ends. To see why, save this as `poem.txt`:
 
 ```text poem.txt
 Shall I compare thee
 to a summer day
 Thou art more lovely and more temperate
 ```
+
+This `LONGEST` opens the file, finds the length of its longest line, and closes it at the end, so if anything in between throws, the file stays open:
 
 ```forth
 : LONGEST ( addr u -- u )

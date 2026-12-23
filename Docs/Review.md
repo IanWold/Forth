@@ -1,4 +1,4 @@
-This is the last of the guides in Idiomatic Ian's Forth: a short list of what to look for when you review a program or a package, your own or someone else's, with a link to the guide that says why for each. Start by running the tools, so the review can spend its time on what they can't see. `ians-forth --check` reports unknown words, unclosed structures and stack comments that disagree with their code, without running anything, and `ians-forth --test --cover tests/*.fth` runs the tests, and lists the definitions they never ran and anything they left allocated or open.
+When you review a program or a package, your own or someone else's, a list helps, so that nothing gets past because it looked familiar. This is that list, the last of the guides in Idiomatic Ian's Forth, with a link from each group to the guide that says why. Start by running the tools, so you can spend the review on what they can't see. `ians-forth --check` reports unknown words, unclosed structures and stack comments that disagree with their code, without running anything, and `ians-forth --test --cover tests/*.fth` runs the tests, and lists the definitions they never ran and anything they left allocated or open.
 
 ## Layout
 
@@ -31,7 +31,7 @@ From [Word Lists and Packages](WordLists.md):
 ## Errors and resources
 
 From [Errors and Resources](Failure.md):
-- A word fails as the library's words do: a flag for what may not be there, an ior from the outside world, and an exception for a mistake.
+- A word fails as Ian's Forth's own words do: a flag for what may not be there, an ior from the outside world, and an exception for a mistake.
 - A `CATCH` does something about what it catches, and one that rewords an error uses `THROW$`, so the reason is kept.
 - A word that fails partway leaves nothing half done, or its help says what's left.
 - Everything opened or allocated is given back by a scope or an `-EXECUTE` word, registered as soon as it's opened.

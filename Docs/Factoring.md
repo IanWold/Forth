@@ -1,4 +1,4 @@
-A Forth program is a vocabulary of small words, each built from the ones before it, until the last few words read like a description of the job. This guide, part of Idiomatic Ian's Forth, is about choosing those words: keeping each one small enough that its name and stack effect say what it does, ordering its inputs so that the data flows from word to word, and what to reach for when the stack gets crowded, whether that's a helper word, a local or a variable. It assumes you've read the [tutorial](Tutorial.md).
+When a word gets hard to read, or you find yourself shuffling items with `SWAP` and `ROT` to keep track of them, it's usually doing too much. A Forth program reads best as a vocabulary of small words, each built from the ones before it, until the last few words read like a description of the job. This guide, part of Idiomatic Ian's Forth, is about choosing those words: keeping each one small enough that its name and stack effect say what it does, ordering its inputs so that the data flows from word to word, and what to reach for when the stack gets crowded, whether that's a helper word, a local or a variable. It assumes you've read the [tutorial](Tutorial.md).
 
 ## One thing to a word
 
@@ -96,6 +96,8 @@ A local reads better when a word uses four or more items, when it uses them in a
 ```forth
 : AREA ( width height -- n )  {: width height :} width height * ;
 ```
+
+Without them, the word is one step long:
 
 ```forth
 : AREA ( width height -- n )  * ;

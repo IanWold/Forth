@@ -1,8 +1,8 @@
-Most of a program can be tested without its input and output, if it's divided so that the words that compute are apart from the words that read and write. This guide, part of Idiomatic Ian's Forth, shows that division, the stand-ins that test the parts that do read and write, and how four common kinds of program are put together: a command-line tool, a data tool, a service for a device, and a network service. It assumes you've read the [tutorial](Tutorial.md) and the [testing guide](Testing.md).
+A program that reads files, talks to a device or prints to the terminal can be awkward to test, since each test needs the file, the device, or a way to read what was printed. Most of a program needs none of them, though, if the words that compute are kept apart from the words that read and write. This guide, part of Idiomatic Ian's Forth, shows that division, the stand-ins that test the parts that do read and write, and how four common kinds of program are put together: a command-line tool, a data tool, a service for a device, and a network service. It assumes you've read the [tutorial](Tutorial.md) and the [testing guide](Testing.md).
 
 ## Computing apart from input and output
 
-A word that computes takes values and leaves values, and a word at the edge of the program reads them and writes them out. Then the words that compute can be tried at the prompt and tested with `T{` and `}T`, and the edges are thin enough to need little testing. Here one word opens a file of numbers, adds them up and prints the total, so the only way to test it is with a file on the disk, and the only way to check it is to read what it printed:
+A word that computes takes values and leaves values, and a word at the edge of the program reads them and writes them out. Then the words that compute can be tried at the prompt and tested with `T{` and `}T`, and the edges are thin enough to need little testing. Here's a file of amounts to add up, with one line that isn't a number:
 
 ```text amounts.txt
 3
@@ -10,6 +10,8 @@ A word that computes takes values and leaves values, and a word at the edge of t
 not a number
 5
 ```
+
+This `.TOTAL` opens the file, adds up its lines and prints the total, all in one word, so the only way to test it is with a file on the disk, and the only way to check it is to read what it printed:
 
 ```forth
 : .TOTAL ( addr u -- )
@@ -44,7 +46,7 @@ For anything else outside, such as a device or a service, the program talks to i
 
 ## A command-line tool
 
-A command-line tool's main file declares its options at the top, reads them with `PARSE-OPTIONS`, or `PARSE-SETTINGS` when they can come from a file and the environment too, checks what the options can't check themselves, and then runs one word. The words that do the work are in files of their own, as [Laying Out Source](Layout.md#a-projects-files) has it. This one prints a table of temperatures:
+A command-line tool's main file declares its options at the top, reads them with `PARSE-OPTIONS`, or `PARSE-SETTINGS` when they can come from a file and the environment too, checks what the options can't check themselves, and then runs one word. The words that do the work are in files of their own, as [Laying Out Source](Layout.md#a-projects-files) has it. This one prints a table of temperatures, and the words that make the table go in `temps/table.fth`:
 
 ```forth temps/table.fth
 : C>F ( celsius -- fahrenheit )  9 5 */ 32 + ;
@@ -54,6 +56,8 @@ A command-line tool's main file declares its options at the top, reads them with
     {: first last step :}
     last 1+ first ?DO  I .ROW  step +LOOP ;
 ```
+
+The main file, `temps/temps.fth`, declares the options, checks the step, which its option can't check for itself, and runs `.TEMPERATURES`:
 
 ```forth temps/temps.fth
 REQUIRE table.fth
@@ -91,12 +95,14 @@ What the program prints goes to standard output, and its errors, warnings and lo
 
 ## A data tool
 
-A data tool reads records, works something out from them, and writes the result. It reads a line or a row at a time, with `EACH-LINE` or `EACH-ROW`, so it works on input of any size, and it reads standard input and writes standard output, so it fits in a pipeline. The work for each record is a word that takes the record, and the word that goes through them takes a file id, so its tests give it a string. This one adds up a column of rainfall from a CSV file, and skips the header row, whose second field isn't a number:
+A data tool reads records, works something out from them, and writes the result. It reads a line or a row at a time, with `EACH-LINE` or `EACH-ROW`, so it works on input of any size, and it reads standard input and writes standard output, so it fits in a pipeline. The work for each record is a word that takes the record, and the word that goes through them takes a file id, so its tests give it a string. This one adds up a column of rainfall from a CSV file, and skips the header row, whose second field isn't a number. Its words go in `rain/totals.fth`:
 
 ```forth rain/totals.fth
 : ADD-ROW ( mm addr1 u1 addr2 u2 n -- mm )  DROP S>N? 0= IF  DROP 0  THEN  >R 2DROP R> + ;
 : RAINFALL ( fileid -- mm )  0 SWAP ['] ADD-ROW EACH-ROW ;
 ```
+
+The main file, `rain/rain.fth`, gives them standard input:
 
 ```forth rain/rain.fth
 REQUIRE totals.fth
@@ -104,12 +110,16 @@ REQUIRE totals.fth
 ." Rainfall: " STDIN RAINFALL . ." mm" CR
 ```
 
+Here's some rainfall to try it on, as `rain/rain.csv`:
+
 ```text rain/rain.csv
 date,mm
 2026-12-01,4
 2026-12-02,11
 2026-12-03,0
 ```
+
+Given the file on standard input, it skips the header and adds up the rest:
 
 ```console
 $ cd rain

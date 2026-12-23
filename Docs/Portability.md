@@ -1,4 +1,4 @@
-Most programs written for Ian's Forth use what it adds to standard Forth freely, since that's what it's there for. Some code is worth keeping to the standard, though, such as a library that people using other Forths might want, or an algorithm you'd like to run elsewhere. This guide, part of Idiomatic Ian's Forth, is about telling the two apart, keeping the portable part portable, and the differences between Forths that catch code out. It assumes you know some Forth, and [Standard Conformance](Conformance.md) says what Ian's Forth has from the standard.
+Most of the time, you can use what Ian's Forth adds to standard Forth freely, since that's what it's there for. Some code is worth keeping to the standard, though, such as a library that people using other Forths might want, or an algorithm you'd like to run elsewhere. This guide, part of Idiomatic Ian's Forth, is about telling the two apart, keeping the portable part portable, and the differences between Forths that catch code out. It assumes you know some Forth, and [Standard Conformance](Conformance.md) says what Ian's Forth has from the standard.
 
 ## Telling them apart
 
@@ -15,11 +15,13 @@ Some of the words Ian's Forth adds come from Gforth or from the next standard, a
 
 ## Keeping the portable part apart
 
-Portable words go in files of their own that use only standard words, and the rest of the program uses Ian's Forth's words around them. That's the same division as [The Shape of a Program](Programs.md)'s, since most of what Ian's Forth adds is for reading and writing: the portable part takes values and leaves values, and the edges are Ian's Forth's. Here a word that counts the vowels in a file reads the file itself, so none of it can go to another Forth:
+Portable words go in files of their own that use only standard words, and the rest of the program uses Ian's Forth's words around them. That's the same division as [The Shape of a Program](Programs.md)'s, since most of what Ian's Forth adds is for reading and writing: the portable part takes values and leaves values, and the edges are Ian's Forth's. Here a word counts the vowels in a file, `words.txt`:
 
 ```text words.txt
 The rain in Spain
 ```
+
+It reads the file itself, with `SLURP-FILE` and a scope, so none of it can go to another Forth:
 
 ```forth
 : VOWEL? ( char -- flag )  {: c :}  FALSE  S" aeiouAEIOU" OVER + SWAP ?DO  I C@ c = OR  LOOP ;
