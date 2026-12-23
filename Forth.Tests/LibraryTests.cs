@@ -49,41 +49,77 @@ public class LibraryTests {
     [InlineData("1 >R", "Tides.fth: Leaves items on a stack.")]
     [InlineData("1E", "Tides.fth: Leaves items on a stack.")]
     [InlineData("1 >BIG", "Tides.fth: Leaves items on a stack.")]
-    [InlineData("HEX", "Tides.fth: Changes BASE, WARNINGS or the search order.")]
-    [InlineData("0 WARNINGS !", "Tides.fth: Changes BASE, WARNINGS or the search order.")]
-    [InlineData("ALSO", "Tides.fth: Changes BASE, WARNINGS or the search order.")]
+    [InlineData("HEX", "Tides.fth: Changes a setting, such as BASE or PRECISION.")]
+    [InlineData("4 SET-PRECISION", "Tides.fth: Changes a setting, such as BASE or PRECISION.")]
+    [InlineData("0 WARNINGS !", "Tides.fth: Changes a setting, such as BASE or PRECISION.")]
+    [InlineData("7 TO SEED", "Tides.fth: Changes a setting, such as BASE or PRECISION.")]
+    [InlineData("SET-NEAR", "Tides.fth: Changes a setting, such as BASE or PRECISION.")]
+    [InlineData("ALSO", "Tides.fth: Changes the search order.")]
     [InlineData(": HIGH ( -- n )  ;", "Tides.fth: HIGH says ( -- n ) but leaves no items.")]
     [InlineData(": HIGH ( -- )  ;\n: HIGH ( -- )  ;", "Tides.fth: HIGH replaces an earlier definition.")]
     [InlineData(".( Hello)", "Tides.fth: Prints as it loads.")]
     [InlineData("' PAUSE EXECUTE-TASK DROP", "Tides.fth: Starts tasks or loads files.")]
     [InlineData(": LOW ( -- )  ;", "Tides.fth: Doesn't define HIGH.")]
-    [InlineData(": LOW ( -- )  HIGH ;\n: HIGH ( -- )  ;", "Tides.fth: LOW uses HIGH, which Tides.fth hasn't defined yet.")]
+    [InlineData(": LOW ( -- )  HIGH ;\n: HIGH ( -- )  ;", "Tides.fth:1: HIGH: Unable to recognize word.")]
     public void BrokenLibrariesStopTheStart(string text, string message) {
         var error = Assert.Throws<InvalidOperationException>(() => Started(Tides(text, "HIGH")));
 
         Assert.StartsWith(message, error.Message);
     }
 
+    [Theory]
+    [InlineData(": USES ( -- n )  {0} ;")]
+    [InlineData(": USES ( -- n )  ['] {0} EXECUTE ;")]
+    [InlineData(": USES ( -- n )  [: {0} ;] EXECUTE ;")]
+    [InlineData("' {0} CONSTANT FOUND  : USES ( -- n )  FOUND EXECUTE ;")]
+    [InlineData(": COMPILES ( -- )  POSTPONE {0} ; IMMEDIATE")]
+    [InlineData("SYNONYM USES {0}")]
+    [InlineData("ONLY FORTH  ' {0} DROP", "Changes the search order.")]
+    public void LibrariesSeeOnlyTheOnesBeforeThem(string uses, string? otherwise = null) {
+        string[] names = ["LOWEST", "MIDDLE", "HIGHEST"];
+
+        for (var user = 0; user < names.Length; user++) {
+            for (var used = 0; used < names.Length; used++) {
+                var libraries = names.Select((name, number) => new Library(
+                    number,
+                    $"{name}.fth",
+                    $"{(number == user ? string.Format(uses, names[used]) : "")}\n: {name} ( -- n )  5 ;",
+                    library => [new LibraryWord(library, 0, name, "( -- n )\n", "")]
+                )).ToList();
+                var state = Fresh();
+
+                foreach (var library in libraries) {
+                    state.Forth.Add(library.Words[0]);
+                }
+
+                var message = Record.Exception(() => Bootstrap.Run(state, libraries))?.Message;
+
+                if (used < user) {
+                    Assert.Equal(otherwise is null ? null : $"{names[user]}.fth: {otherwise}", message);
+                }
+                else {
+                    Assert.StartsWith($"{names[user]}.fth:1: ", message);
+                    Assert.Contains(names[used], message![$"{names[user]}.fth:1: ".Length..]);
+                    Assert.Contains("Unable to recognize", message);
+                }
+            }
+        }
+    }
+
     [Fact]
-    public void LibrariesUseTheOnesBeforeThem() {
+    public void LibrariesRunTheOnesBeforeThem() {
         var tides = Tides(": HIGH ( -- n )  5 ;", "HIGH");
-        var charts = new Library(1, "Charts.fth", ": HIGHER ( -- n )  HIGH 1+ ;", library => [new LibraryWord(library, 0, "HIGHER", "( -- n )\n", "")]);
+        var charts = new Library(1, "Charts.fth", ": HIGHER ( -- n )  ['] HIGH EXECUTE 1+ ;", library => [new LibraryWord(library, 0, "HIGHER", "( -- n )\n", "")]);
         var state = Fresh();
-        var early = Fresh();
 
         foreach (var word in tides.Words.Concat(charts.Words)) {
             state.Forth.Add(word);
-            early.Forth.Add(word);
         }
 
         Bootstrap.Run(state, [tides, charts]);
 
         Assert.IsType<Ok>(Run(state, "HIGHER").Value);
         Assert.Equal([6], state.Stack);
-
-        var error = Assert.Throws<InvalidOperationException>(() => Bootstrap.Run(early, [charts, tides]));
-
-        Assert.Equal("Charts.fth: HIGHER uses HIGH, which Tides.fth hasn't defined yet.", error.Message);
     }
 
     [Fact]

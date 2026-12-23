@@ -245,7 +245,10 @@ public class State {
     }
 
     public bool TryFind(WordList list, ReadOnlySpan<char> name, [MaybeNullWhen(false)] out Word word) =>
-        list.TryGet(name, out word);
+        list.TryGet(name, out word) && (Compiler.Library is null || IsLoaded(word));
+
+    private bool IsLoaded(Word word) =>
+        word is not LibraryWord { Library.Number: var number } || LibraryTargets.ElementAtOrDefault(number) is not null;
 
     public IEnumerable<Word> Contents(WordList list, bool hidden = false) {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -269,7 +272,7 @@ public class State {
     private void SetOrder(TextInterpreter text, IEnumerable<WordList> lists) {
         text.Order.Clear();
         text.Order.AddRange(lists);
-        text.SimpleOrder = text.Order is [var only] && only == Forth;
+        text.SimpleOrder = text.Compiler.Library is null && text.Order is [var only] && only == Forth;
     }
 
     public Result Interpret(TextInterpreter other, Func<Result> run) {
