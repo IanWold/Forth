@@ -1,15 +1,17 @@
 namespace Forth;
 
-public class WordSet(string heading, string? list = null) {
+public class WordSet(string heading, string? list = null, Library? library = null) {
+    private readonly List<Word> words = [];
+
     public string Heading { get; } = heading;
     public string? List { get; } = list;
-    public List<Word> Words { get; } = [];
+    public IEnumerable<Word> Words => library is null ? words : words.Concat(library.Words);
 
     public Word this[string name, string description] {
         set {
             value.Name = name;
             value.Description = description;
-            Words.Add(value);
+            words.Add(value);
         }
     }
 

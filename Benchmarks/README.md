@@ -55,6 +55,7 @@ The next ones time the words that the guides lean on.
 read-line and each-line count the lines of a file of a million lines with `READ-LINE` and `EACH-LINE`, and regex adds up a number that `MATCH?` and `GROUP` find on each of them.
 json reads a file of 500,000 readings with `S>JSON`, about 14 MB, which is near the most that one string can hold.
 format makes a row of a table a million times with `FORMAT`.
+statistics finds the sum, mean, median, standard deviation and 95th percentile of 1,000 readings as many times as its size says, which times FMEAN, FMEDIAN and FPERCENTILE, written in Forth, with the C# words they're built on.
 call-selector and call-direct do the same work through an interface's selector and through an ordinary definition, so the two can be compared, and call-c calls `labs` from C's standard library.
 
 The task benchmarks time the multitasking words.

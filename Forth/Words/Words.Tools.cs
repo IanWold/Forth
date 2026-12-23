@@ -309,18 +309,19 @@ public static partial class Words {
                 : SQUARE ( n -- n*n )  DUP * ;
                 SEE SQUARE  \ : SQUARE ( n -- n*n )  DUP * ;
 
-            Built-in words don't have a definition to show, so use HELP to find out about them.
+            Most built-in words don't have a definition to show, so use HELP to find out about them.
 
             See also: HELP, WORDS, LOCATE
             """
         ] =
             new(state => Find(state, word => {
                 var paint = Highlighter.Painter(state);
+                var source = word.Source ?? (word as LibraryWord)?.Text;
 
                 state.Output.EndLine();
 
-                foreach (var line in word.Source?.Split('\n') ?? [$"{word.Name} is built in."]) {
-                    state.Output.WriteLine(word.Source is null ? line : paint(line));
+                foreach (var line in source?.Split('\n') ?? [$"{word.Name} is built in."]) {
+                    state.Output.WriteLine(source is null ? line : paint(line));
                 }
 
                 return Result.Ok;
@@ -340,7 +341,7 @@ public static partial class Words {
             Then come the lines of the file that hold the definition, as they are now, which is where EDIT would take you.
             A word from a package was loaded from the package's file, under packages.
 
-            A built-in word doesn't have a definition to show, so LOCATE names its word set and its page in the reference instead:
+            A built-in word doesn't have a file to show, so LOCATE names its word set and its page in the reference instead:
 
                 LOCATE DUP
                 \ DUP is built in, in the Stack word set.

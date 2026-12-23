@@ -44,7 +44,7 @@ Put your own platform in place of linux-x64, such as osx-arm64 or win-x64.
 
 ## Where things are
 
-The interpreter is in [Forth](Forth), in feature folders such as Files, Compiler, Packages, Prompt, Tasks and Words. Each word set is a file in Forth/Words, named for its topic, as Words.Stack.cs and Words.Json.cs are, and each word is an entry in its dictionary.
+The interpreter is in [Forth](Forth), in feature folders such as Files, Compiler, Packages, Prompt, Tasks and Words. Each word set is a file in Forth/Words, named for its topic, as Words.Stack.cs and Words.Json.cs are, and each word is an entry in its dictionary. The words that are written in Forth are in [Forth/Library](Forth/Library), in a file for each word set, such as Statistics.fth, and the set's C# file names its library.
 
 Forth.Generators is a source generator. A helper marked `[Inline]` has its body copied into each word that calls it, so the word runs without a delegate call. Mark a helper `[Inline]` when it builds a run-time word from one lambda that captures nothing. A lambda that does capture gets warning FORTH001, and the word falls back to the plain helper.
 
@@ -56,7 +56,7 @@ Forth.Generators is a source generator. A helper marked `[Inline]` has its body 
 
 ### Help
 
-A word's help is the key of its dictionary entry, and it's used by HELP, `ians-forth --help` and the site's reference. Its first line is the word's stack effect, which the checker uses, so it's a contract rather than a comment. Then come a description, examples indented four spaces, and a `See also:` line that names related words. DUP's help, in Forth/Words/Words.Stack.cs, is a good one to copy:
+A word's help is the key of its dictionary entry, and it's used by HELP, `ians-forth --help` and the site's reference. A word in Forth/Library has its stack effect in the comment after its name instead, and the rest of its help in `\G` lines after its definition. Its first line is the word's stack effect, which the checker uses, so it's a contract rather than a comment. Then come a description, examples indented four spaces, and a `See also:` line that names related words. DUP's help, in Forth/Words/Words.Stack.cs, is a good one to copy:
 
 ```
 ( x -- x x )

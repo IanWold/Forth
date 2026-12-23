@@ -421,6 +421,24 @@ A database is one, which is why SQLite will come as a first-party package.
 A word is written in C# when it reaches something Forth can't, when it's measured to be hot, or when it's part of the core language.
 Otherwise it's a candidate for being written in Forth, which shows that Ian's Forth's abstractions are enough to build real libraries with.
 
+A library word written in Forth may be up to 2× slower than its C#, measured by its set's benchmark.
+A loop over every item that can't meet that stays a primitive in C#, for the words written in Forth to build on.
+Statistics is written that way: FMEAN, FMEDIAN and FPERCENTILE are Forth, over FSUM and FSORT, which stay C#.
+
+A word written in Forth is still built in.
+Its set's Forth loads the first time a program uses one of its words, so start-up doesn't pay for it.
+HELP, LOCATE, the reference and packages see it as they see any other built-in word, its errors read like theirs, and SEE shows its Forth.
+
+Each set that stays C# has a reason.
+The core language is what the rest is written in.
+Directories and paths, File systems, Terminal, System, Dates and times, C libraries, Networking and Serial ports reach the system.
+Regular expressions and Scanner use .NET's regex engine, Big integers uses .NET's BigInteger, and Text uses Unicode's tables for case, normalization and widths.
+JSON, XML, Data formats, Hashes and checksums, and Compression and archives loop over every byte or character, as FSUM, FSTDDEV and FSORT loop over every number and most of Collections over every item.
+Project files and Testing serve parts of `ians-forth` that are C#, since REQUIRE and `--get` read project files and `--test` counts the tests.
+RANDOM and FRANDOM are the generator that the other random words build on.
+
+Nothing needs the rest to be C#, so they're candidates for Forth: Options, Logging, Turtle graphics, Pictures' charts and Templates, the other random words, and Collections' REVERSE, BINARY-SEARCH, INSERT-NTH, REMOVE-NTH and heap words.
+
 ## Code runs with your authority
 
 A program runs with your authority, and so does every package it loads.
@@ -489,4 +507,4 @@ Before a word or a facility goes in, it should answer these questions:
 
 These principles are how Ian's Forth will work by version 1.0, and the work towards it shortens this list:
 - The words that read data from outside have few limits, such as how deeply JSON nests, and none of them is tested with random input yet.
-- Every word is written in C#, and every word set is in the binary whatever its layer.
+- Most of the words that could be written in Forth are still C#, and every word set is in the binary whatever its layer.

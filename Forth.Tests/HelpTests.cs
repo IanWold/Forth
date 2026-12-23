@@ -23,6 +23,9 @@ public partial class HelpTests : IDisposable {
     public static TheoryData<string> Names =>
         [.. Words.Lists.Values.SelectMany(words => words.Keys)];
 
+    public static TheoryData<string> LibraryFiles =>
+        [.. Libraries.All.Select(library => library.File)];
+
     public void Dispose() {
         Environment.CurrentDirectory = previous;
         GC.SuppressFinalize(this);
@@ -87,6 +90,19 @@ public partial class HelpTests : IDisposable {
                 );
             }
         }
+    }
+
+    [Theory]
+    [MemberData(nameof(LibraryFiles))]
+    public void LibraryAgreesWithItsComments(string file) {
+        var library = Libraries.All.Single(candidate => candidate.File == file);
+        var printed = new StringWriter();
+        var interpreter = new Interpreter(new Output(printed), new Input(TextReader.Null), errors: printed);
+
+        Assert.IsType<Ok>(interpreter.Interpret("WORDLIST >R GET-ORDER R@ SWAP 1+ SET-ORDER R> SET-CURRENT").Value);
+        Assert.IsType<Ok>(interpreter.Evaluate(library.Text).Value);
+        Assert.False(interpreter.IsDefining);
+        Assert.Equal("", printed.ToString());
     }
 
     [GeneratedRegex(@"^: (?<name>\S+).*\n\\G", RegexOptions.Multiline)]

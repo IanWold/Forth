@@ -164,6 +164,9 @@ public class State {
     public Action<string, string, string, int, int>? Warned { get; set; }
     public IDebugger? Debugger { get; set; }
     public Profile? Profile { get; set; }
+    public Word[]?[] Forwards { get; } = new Word[]?[Libraries.All.Length];
+    public long[] ForwardsFrom { get; } = new long[Libraries.All.Length];
+    public HashSet<Word[]> LibraryCode { get; } = new(ReferenceEqualityComparer.Instance);
 
     public Source Source => text.Source;
 
@@ -269,6 +272,30 @@ public class State {
         text.Order.Clear();
         text.Order.AddRange(lists);
         text.SimpleOrder = text.Order is [var only] && only == Forth;
+    }
+
+    public Result Interpret(TextInterpreter other, Func<Result> run) {
+        var previous = text;
+        var job = Job;
+        var held = job.Text;
+
+        previous.In = Memory[In];
+        previous.Blk = Memory[Blk];
+        text = other;
+        job.Text = other;
+        Memory[Compiling] = other.Compiling ? -1 : 0;
+        Tokens.Reset(other.Source);
+
+        try {
+            return run();
+        }
+        finally {
+            text = previous;
+            job.Text = held;
+            Memory[In] = previous.In;
+            Memory[Blk] = previous.Blk;
+            Memory[Compiling] = previous.Compiling ? -1 : 0;
+        }
     }
 
     public TextInterpreter Inherit() {
@@ -855,6 +882,12 @@ public class State {
     }
 
     public void Restore(Snapshot snapshot) {
+        for (var i = 0; i < Forwards.Length; i++) {
+            if (ForwardsFrom[i] >= snapshot.Here) {
+                Forwards[i] = null;
+            }
+        }
+
         Scheduler.Forget(snapshot.Here);
         Memory.Restore(snapshot.Here);
         Compiler.Latest = snapshot.Latest;
