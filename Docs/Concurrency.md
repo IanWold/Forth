@@ -1,4 +1,4 @@
-Tasks let a program wait for several things at once, and a program with tasks reads well when they're put together so that each one finishes, fails and stops in a way that the rest of the program can see. This guide, part of Idiomatic Ian's Forth, is about that: starting tasks inside a group, handing them their work and taking their results through channels, keeping what one task uses from another, and cancelling them and giving them deadlines. It assumes you've read the [tasks guide](Tasks.md), which explains the words.
+Once a program has several tasks, the hard part isn't starting them. It's knowing that each one has finished, failed or stopped, and that none is still running when the word that started it returns. This guide, part of Idiomatic Ian's Forth, is about putting tasks together so that the rest of the program can see all of that: starting tasks inside a group, handing them their work and taking their results through channels, keeping what one task uses from another, and cancelling them and giving them deadlines. It assumes you've read the [tasks guide](Tasks.md), which explains the words.
 
 ## Tasks are for waiting
 
@@ -28,7 +28,7 @@ S" The dish burnt." EXCEPTION CONSTANT BURNT
 
 It works once, but the dish goes to the task through a value that every task shares, the channel stays closed afterwards so there can't be a second dinner, and if the waiter is stopped while it waits, the cook carries on alone.
 
-With a group, the cook gets the dish and the channel on its stack from `START-TASK-WITH`, the channel is made for each dinner by `CHANNEL-EXECUTE` and given back after it, and an exception in the cook cancels the waiter and comes out of `DINNER`:
+We can fix all three with a group. The cook gets the dish and the channel on its stack from `START-TASK-WITH`, the channel is made for each dinner by `CHANNEL-EXECUTE` and given back after it, and an exception in the cook cancels the waiter and comes out of `DINNER`:
 
 ```forth
 : PREPARE ( dish pass -- )  OVER 0= IF  BURNT THROW  THEN  OVER 10 * MS  TUCK SEND  CLOSE-CHANNEL ;
@@ -91,6 +91,8 @@ Cancelling a task with `KILL`, or a group cancelling its tasks, throws -299 at t
 ```forth
 : TRY ( xt -- )  CATCH ?DUP IF  ." Failed with " .  THEN ;
 ```
+
+This `TRY` throws those three again, and reports the rest:
 
 ```forth
 : STOPPING? ( n -- flag )  DUP -299 =  OVER -292 = OR  SWAP -28 = OR ;

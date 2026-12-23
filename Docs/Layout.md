@@ -1,25 +1,29 @@
-This is the first of the guides in Idiomatic Ian's Forth, which are about writing programs that read well, and that read like each other, so that a program someone else wrote is easy to find your way around. This one is about how source is laid out: where a definition breaks its lines, how control structures are indented, stack comments and other comments, blank lines, names, and how a project's files are laid out. It assumes you've read the [tutorial](Tutorial.md).
+Forth doesn't mind where a line ends or how far it's indented, so two programs that do the same thing can look nothing alike, and a program that someone else wrote can take a while to find your way around. Idiomatic Ian's Forth is a series of guides about writing programs that read well, and that read like each other. This first one is about how source is laid out: where a definition breaks its lines, how control structures are indented, stack comments and other comments, blank lines, names, and how a project's files are laid out. It assumes you've read the [tutorial](Tutorial.md).
 
-Each convention here is advice, with the reason for it and an example before and after. Nothing enforces them. The checker and `--check` warn about what a program does, never about how it's laid out, so a program that lays itself out another way still runs and still gets the same warnings.
+Each convention here is advice, with the reason for it and an example before and after, so you can see what it changes and decide for yourself. Nothing enforces them: the checker and `--check` warn about what a program does, never about how it's laid out, so a program laid out another way still runs and gets the same warnings. They're the conventions that Ian's Forth's own guides and examples follow, though, so code written with them looks like the code you'll read there.
 
 ## One line or several
 
-A short definition goes on one line: its name, its stack comment, two spaces, and its code. Inside it, two spaces go between phrases, where a phrase is the few words that do one step, so that you can see where each step ends without working out the stack:
+A short definition goes on one line: its name, its stack comment, two spaces, and its code. Inside it, two spaces go between phrases, where a phrase is the few words that do one step. Here's one with single spaces throughout, where you have to work out the stack to see where one step ends and the next begins:
 
 ```forth
 : .BOTH ( celsius -- ) DUP . ." C is " 9 * 5 / 32 + . ." F" ;
 ```
+
+With two spaces after the stack comment and between the phrases, its two steps, printing the temperature in Celsius and printing it in Fahrenheit, stand apart:
 
 ```forth
 : .BOTH ( celsius -- )  DUP . ." C is "  9 * 5 / 32 + . ." F" ;
 20 .BOTH  \ 20 C is 68 F
 ```
 
-When a definition no longer reads at a glance, break it into lines. The name and the stack comment stay on the first line, each step after it goes on a line of its own, indented four spaces, and the semicolon goes at the end of the last line. Forth doesn't mind where lines end, so they're free to show the steps:
+When a definition no longer reads at a glance, break it into lines. This one prints a receipt, and on one line it's hard to see where each part of the receipt is printed:
 
 ```forth
 : .RECEIPT ( loaves rolls -- ) ." Loaves: " OVER . CR ." Rolls: " DUP . CR ." Total: " SWAP 300 * SWAP 80 * + . CR ;
 ```
+
+Broken into lines, the name and the stack comment stay on the first line, each step goes on a line of its own, and the semicolon ends the last line, as it ends a definition on one line. Since Forth doesn't mind where lines end, they're free to show the steps. I indent the steps four spaces, as Ian's Forth's guides and examples do:
 
 ```forth
 : .RECEIPT ( loaves rolls -- )
@@ -35,7 +39,7 @@ There's no limit on how long a line or a definition can be. A definition that ne
 
 ## Control structures
 
-A short `IF`, loop or `CASE` stays on the line it's part of. When it's longer than that, its body goes on the lines after it, indented four spaces more than the line that opened it, and the word that closes it lines up with that line, so the indentation shows what runs inside the structure and what runs after it:
+A short `IF`, loop or `CASE` stays on the line it's part of. When it's longer than that, its body goes on the lines after it, indented four spaces more than the line that opened it, and the word that closes it lines up with that line, so the indentation shows what runs inside the structure and what runs after it. In this one, every line after the first starts in the same column, so you can't see where the loop's body or the `IF` ends without reading every word:
 
 ```forth
 : .LEVELS ( n -- )
@@ -47,6 +51,8 @@ A short `IF`, loop or `CASE` stays on the line it's part of. When it's longer th
     THEN
     LOOP ;
 ```
+
+Indented, the loop's body sits under `?DO`, with `LOOP` back in line with it, and the `IF` turns out to be short enough for one line:
 
 ```forth
 : .LEVELS ( n -- )
@@ -72,11 +78,13 @@ A loop whose test comes first keeps `BEGIN`, the test and `WHILE` on one line, w
 
 ## Locals
 
-A definition that breaks its lines puts its locals on the first line of its body, by themselves. Locals are written in lowercase, so they read apart from words, and they have the names that the stack comment gives the items they hold:
+A definition that breaks its lines puts its locals on the first line of its body, by themselves, so you've read their names before the code that uses them. Locals are written in lowercase, so they read apart from words, and they have the names that the stack comment gives the items they hold. In this one, the locals are in capitals and run straight into the code, so they look like more words:
 
 ```forth
 : SPLIT-BILL ( total people tip -- share ) {: TOTAL PEOPLE TIP :} TOTAL TIP 100 */ TOTAL + PEOPLE / ;
 ```
+
+On a line of their own and in lowercase, they're plainly names, and the arithmetic reads as what it does with the total, the people and the tip:
 
 ```forth
 : SPLIT-BILL ( total people tip -- share )
@@ -96,6 +104,8 @@ HELP PER-HOUR
 \ It has no stack comment.
 ```
 
+With one, `HELP` shows it, along with what the checker found when it compared the comment with the code:
+
 ```forth
 : PER-HOUR ( minutes -- hours )  60 / ;
 HELP PER-HOUR
@@ -105,12 +115,14 @@ HELP PER-HOUR
 
 The comment is there for three readers. The checker compares it with the code and warns when they disagree, `HELP` shows it with what the checker found, and someone reading the program can follow the data from word to word without reading each body.
 
-An item can be a kind, such as `n`, `u`, `flag`, `xt` or `fileid`, or a name of your own, which says more when the item is a number that means something, as `minutes` does. [Design Principles](Design.md#comments-and-contracts) lists the kinds. Two items of the same kind get digits, as in `n1 n2`. A string takes two items, so it's `addr u`, and a name of its own for a string would count as one item:
+An item can be a kind, such as `n`, `u`, `flag`, `xt` or `fileid`, or a name of your own, which says more when the item is a number that means something, as `minutes` does. [Design Principles](Design.md#comments-and-contracts) lists the kinds. Two items of the same kind get digits, as in `n1 n2`. A string takes two items, so it's `addr u`. Give a string a name of its own, and the checker counts it as one item and warns:
 
 ```forth
 : GREET ( name -- )  ." Hello, " TYPE ;
 \ Warning: GREET says ( name -- ) but takes 2 items and leaves none.
 ```
+
+Written as `addr u`, the comment agrees with the code, and there's no warning:
 
 ```forth
 : GREET ( addr u -- )  ." Hello, " TYPE ;
@@ -121,7 +133,7 @@ Items on the floating-point stack go in a group of their own after `F:`, as in `
 
 ## Comments that say why
 
-A word's name and its stack comment say what it does, so a comment that says it again is one more thing to keep up to date, and it's the first thing to go out of date. Save comments for what the code can't say: where a number comes from, why things happen in an order that matters, or why the obvious way doesn't work. A comment goes on a line of its own, above the code it's about and indented with it. Save these as `sensor-before.fth` and `sensor.fth`:
+A word's name and its stack comment say what it does, so a comment that says it again is one more thing to keep up to date, and it's the first thing to go out of date. Save comments for what the code can't say: where a number comes from, why things happen in an order that matters, or why the obvious way doesn't work. A comment goes on a line of its own, above the code it's about and indented with it, so you read it just before the code it explains. Here are two versions of the same word, one with a comment that says what the code does, and one with a comment that says where its numbers come from. Save them as `sensor-before.fth` and `sensor.fth`:
 
 ```forth sensor-before.fth
 \ Divides the reading by 16 and takes away 40.
@@ -148,7 +160,7 @@ A package's public words are different, since the people who use them read their
 
 ## Blank lines and order
 
-A file starts with what it `REQUIRE`s, then its constants, variables, values and exceptions, and then its definitions, each after the words it uses, as Forth needs. Definitions that go together sit together, a blank line separates one group from the next, and a definition that takes several lines has a blank line before and after it. A definition never has a blank line inside it, since one that needs a gap to be read has become several words:
+A file starts with what it `REQUIRE`s, so you can see what it depends on before you read any of it, then its constants, variables, values and exceptions, and then its definitions, each after the words it uses, as Forth needs. Definitions that go together sit together, a blank line separates one group from the next, and a definition that takes several lines has a blank line before and after it. A definition never has a blank line inside it, since one that needs a gap to be read has become several words. This scoreboard has its definitions in no particular order, with a gap in the middle of `LEADER`:
 
 ```forth
 VARIABLE HOME-POINTS
@@ -163,6 +175,8 @@ VARIABLE AWAY-POINTS
 : .SCORE ( -- )  HOME-POINTS @ .  ." - "  AWAY-POINTS @ . ;
 : NEW-GAME ( -- )  0 HOME-POINTS !  0 AWAY-POINTS ! ;
 ```
+
+In order, the variables come first, then the words that change them, then `LEADER` with a blank line on each side, and the word that prints the score last:
 
 ```forth
 VARIABLE HOME-POINTS
@@ -184,13 +198,15 @@ NEW-GAME  3 SCORE-HOME  7 SCORE-AWAY  .SCORE LEADER TYPE  \ 3 - 7 away
 
 Names are written in capitals, as the built-in words are in their help and in these guides, with a hyphen between the words of a name. Forth doesn't mind case, so this is only for readers, but capitals keep a program's words looking like the words they're built from, and leave lowercase for locals.
 
-A word that does the same kind of thing as a built-in word takes the same prefix or suffix, so its name says how to use it. A word that leaves a flag ends in `?`, a word that prints starts with `.`, a conversion has `>` in it, a word that runs an xt on each item starts with `EACH-`, a word that runs an xt with something set up around it ends in `-EXECUTE`, and a string variable starts with `$`. [Design Principles](Design.md#names) has the whole list:
+A word that does the same kind of thing as a built-in word takes the same prefix or suffix, so its name says how to use it. A word that leaves a flag ends in `?`, a word that prints starts with `.`, a conversion has `>` in it, a word that runs an xt on each item starts with `EACH-`, a word that runs an xt with something set up around it ends in `-EXECUTE`, and a string variable starts with `$`. [Design Principles](Design.md#names) has the whole list. These names say what the words do, but not in the built-in words' terms:
 
 ```forth
 : CHECK-EMPTY ( addr u -- flag )  NIP 0= ;
 : PRINT-TOTAL ( n -- )  ." Total: " . ;
 : CONVERT-TO-INCHES ( mm -- in )  10 * 254 / ;
 ```
+
+Named the way the built-in words are, they're shorter, and if you know what `?`, `.` and `>` mean, you know how to use each one without reading it:
 
 ```forth
 : EMPTY? ( addr u -- flag )  NIP 0= ;
@@ -201,7 +217,7 @@ S" " EMPTY? .  \ -1
 254 MM>INCHES .  \ 10
 ```
 
-A structure's fields are named for the structure and the field, with a dot between them, as `POINT.X` is in `FIELD:`'s help, so two structures with a field of the same name don't clash, and a field reads as part of its structure:
+I name a structure's fields for the structure and the field, with a dot between them, as `POINT.X` is in `FIELD:`'s help and `p.x` is in the standard's own examples. Then two structures with a field of the same name don't clash, and a field reads as part of its structure. A `>` in place of the dot, as in `READING>TIME`, would read wrongly, since in a name it means a conversion, as in `MM>INCHES`. These fields could belong to anything:
 
 ```forth
 BEGIN-STRUCTURE READING
@@ -209,6 +225,8 @@ BEGIN-STRUCTURE READING
     FIELD: HUM
 END-STRUCTURE
 ```
+
+Named for their structure, each one says whose it is:
 
 ```forth
 BEGIN-STRUCTURE READING
@@ -223,7 +241,7 @@ A name that a built-in word already has gets a warning, as the [tutorial](Tutori
 
 ## A project's files
 
-A program in more than one file is a project: a folder with a `project.fth`, whose first line is a comment that says what the program is, then `MAIN` with the name of its main file, and `DEPENDS` for each package it uses. Here's a small one, which works out the tip on a bill:
+A program in more than one file is a project: a folder with a `project.fth`, whose first line is a comment that says what the program is, so that whoever opens the folder knows before reading any code, then `MAIN` with the name of its main file, and `DEPENDS` for each package it uses. Here's a small one, which works out the tip on a bill:
 
 ```forth tip/project.fth
 \ Works out the tip on a bill
@@ -264,6 +282,8 @@ Tip: 600
 $ ians-forth --test tests/*.fth
 2 tests passed.
 ```
+
+Both tests pass, and since `bill-test.fth` only `REQUIRE`s `bill.fth`, running them never reads an option or prints a tip.
 
 A `README.md` beside `project.fth` says what the program does and how to run, test and build it. The [weather station](https://github.com/IanWold/Forth/tree/main/Examples/weather) in Examples is laid out this way, with a file for the station, one for the task that samples it, the program itself, and their tests.
 
