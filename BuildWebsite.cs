@@ -12,9 +12,13 @@ using Metalsharp.LiquidTemplates;
 
 Directory.SetCurrentDirectory((string)AppContext.GetData("EntryPointFileDirectoryPath")!);
 
-var link = new Regex(@"\]\((\w+)\.md\)");
+var link = new Regex(@"\]\((\w+)\.md(#[\w-]*)?\)");
 var block = new Regex(@"<pre><code(?: class=""language-(?<language>[\w-]+)"")?>(?<code>[^<]*)</code></pre>");
 var stack = new Regex(@"\S+");
+var misread = new Regex(@"^(?:>|#{1,6}(?: |$)|[+*](?: |$)|-$|```|~~~|<[A-Za-z/!?]|[-*_=](?: *[-*_=]){2,} *$|=+ *$)");
+var numbered = new Regex(@"^(\d{1,9})([.)])(?= |$)");
+var fenced = new Regex(@"^```[\s\S]*?^```", RegexOptions.Multiline);
+var markdownLink = new Regex(@"\]\((?<target>[^)#\s]*)[^)]*\)");
 
 new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutput")
     .AddInput("Docs", "./")
@@ -30,7 +34,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 "README" => "index",
                 var name => name.ToLowerInvariant()
             };
-            file.Contents = Encoding.UTF8.GetBytes(link.Replace(file.Text, match => $"]({match.Groups[1].Value.ToLowerInvariant()}.html)"));
+            file.Contents = Encoding.UTF8.GetBytes(link.Replace(file.Text, match => $"]({match.Groups[1].Value.ToLowerInvariant()}.html{match.Groups[2].Value})"));
         }
     })
     .Use(project => {
@@ -55,6 +59,10 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
         var links = sections
             .SelectMany(section => section.Entries)
             .ToDictionary(entry => entry.Name, entry => entry.Link);
+
+        var pages = sections
+            .SelectMany(section => section.Entries.Select(entry => (entry.Name, section.Page)))
+            .ToDictionary(entry => entry.Name, entry => entry.Page);
 
         project.AddOutput(new MetalsharpFile("", "./reference.html", new() {
             ["template"] = "reference",
@@ -103,8 +111,34 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 $"./{section.Page}.html",
                 new() {
                     ["parent"] = "Reference",
+                    ["markdown"] = $"{section.Page}.md",
                 }
             ));
+
+            var markdown = new StringBuilder($"# {section.Heading}\n\nThese are the words in the {section.Heading} word set of Ian's Forth, with the help that `ians-forth --help` prints for each one.\n");
+
+            if (section.List is { } named) {
+                markdown.Append($"\nApart from `{named}` itself, these words are in the {named} word list, so type `ALSO {named}` before using them.\n");
+            }
+
+            foreach (var entry in section.Entries) {
+                var blocks = entry.Help[(entry.Name.Length + 1)..].Split("\n\n");
+
+                markdown.Append($"\n## `{entry.Name} {blocks[0]}`\n");
+
+                foreach (var block in blocks.Skip(1)) {
+                    var lines = block.Split('\n');
+
+                    markdown.Append('\n').Append(block switch {
+                        ['-', ' ', ..] => block,
+                        _ when block.StartsWith("    ") => $"```forth\n{string.Join('\n', lines.Select(line => line[4..]))}\n```",
+                        _ when block.StartsWith("See also") => $"See also: {string.Join(", ", block[10..].Split(", ").Select(name => $"[`{name}`]({pages[name]}.md)"))}",
+                        _ => string.Join('\n', lines.Select(line => numbered.Replace(misread.IsMatch(line) ? $"\\{line}" : line, "$1\\$2"))),
+                    }).Append('\n');
+                }
+            }
+
+            project.AddOutput(new MetalsharpFile(markdown.ToString(), $"./{section.Page}.md"));
         }
     })
     .UseMarkdown()
@@ -171,6 +205,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 <title>Ian's Forth</title>
                 <link rel="icon" href="icon.ico" sizes="32x32">
                 <link rel="icon" href="logo.svg" type="image/svg+xml">
+                {% if markdown %}<link rel="alternate" type="text/markdown" href="{{ markdown }}">{% endif %}
                 <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300italic,700,700italic&amp;display=swap">
                 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300..700&amp;display=swap">
                 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/normalize.css@8.0.1/normalize.min.css">
@@ -267,6 +302,21 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             """
     ))
     .UseLiquidTemplates("templates", loadFromFilesystem: false)
+    .Use(project => {
+        var files = project.OutputFiles.Select(file => Path.GetFileName(file.FilePath)).ToHashSet();
+        var broken = project.OutputFiles
+            .Where(file => file.FilePath.EndsWith(".md"))
+            .SelectMany(file => markdownLink.Matches(fenced.Replace(file.Text, ""))
+                .Select(match => match.Groups["target"].Value)
+                .Where(target => !files.Contains(target))
+                .Select(target => $"{Path.GetFileName(file.FilePath)} links to {target}, which isn't on the site."))
+            .ToList();
+
+        if (broken.Count > 0) {
+            Console.Error.WriteLine(string.Join('\n', broken));
+            Environment.Exit(1);
+        }
+    })
     .Build();
 
 record Section(string Heading, string Page, string? List, Entry[] Entries);
