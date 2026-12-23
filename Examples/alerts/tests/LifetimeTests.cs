@@ -71,6 +71,34 @@ public class LifetimeTests {
     }
 
     [Fact]
+    public async Task WordsWrittenInForthRunSideBySide() {
+        var stations = Enumerable.Range(1, 8).ToList();
+        var together = await Task.WhenAll(stations.Select(station => Task.Factory.StartNew(() => Summary(station), Stop, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
+
+        Assert.Equal(stations.Select(station => $"0 {2 * station}. {3 * station}. "), together);
+
+        static string Summary(int station) {
+            var output = new StringWriter();
+            using var forth = new Interpreter(new InterpreterOptions { Output = output, Errors = output });
+
+            Assert.Null(forth.Evaluate($$"""
+                CREATE GUSTS  3 FLOATS ALLOT
+                {{station}}E GUSTS F!  {{3 * station}}E GUSTS FLOAT+ F!  {{2 * station}}E GUSTS 2 FLOATS + F!
+                VARIABLE WRONG
+                : TYPICAL ( -- ) ( F: -- r )  GUSTS 3 FMEDIAN ;
+                : STRONGEST ( -- ) ( F: -- r )  GUSTS 3 100E FPERCENTILE ;
+                : AGREES ( -- flag )  TYPICAL {{2 * station}}E F=  STRONGEST {{3 * station}}E F=  AND ;
+                : CHECK ( n -- )  0 ?DO  AGREES 0= IF  1 WRONG +!  THEN  LOOP ;
+                10000 CHECK  WRONG ?  TYPICAL F.  STRONGEST F.
+                """,
+                Stop
+            ));
+
+            return output.ToString();
+        }
+    }
+
+    [Fact]
     public async Task CancelStopsASpinningRule() {
         using var host = new AlertHost(Quiet());
         var started = Signal(host.Interpreter);
