@@ -25,7 +25,7 @@ It reads the file itself, with `SLURP-FILE` and a scope, so none of it can go to
 
 ```forth
 : VOWEL? ( char -- flag )  {: c :}  FALSE  S" aeiouAEIOU" OVER + SWAP ?DO  I C@ c = OR  LOOP ;
-: VOWELS-IN ( addr u -- n )  SLURP-FILE  OVER FREE-LATER  0 -ROT  OVER + SWAP ?DO  I C@ VOWEL? IF  1+  THEN  LOOP ;
+: VOWELS-IN ( addr u -- n )  SLURP-FILE  OVER FREE-LATER DROP  0 -ROT  OVER + SWAP ?DO  I C@ VOWEL? IF  1+  THEN  LOOP ;
 S" words.txt" ' VOWELS-IN SCOPE-EXECUTE .  \ 6
 ```
 

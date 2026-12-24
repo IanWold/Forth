@@ -91,7 +91,8 @@ internal static partial class Words {
             S>JSON-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: S>JSON, JSON$@, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("JSON", "freed")
         ] =
             Scoped("S>JSON", Releasing("S>JSON-EXECUTE", "FREE"), ior: false),
 
@@ -357,7 +358,7 @@ internal static partial class Words {
 
             See also: JSON-COUNT, JSON-KEY@, S>JSON, EACH-KEY
             """,
-            Lifetime.ShortLived("The path")
+            Lifetime.Owner("The path", "EACH-JSON's", "the word finishes, since EACH-JSON uses the same memory for the next path")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -393,28 +394,13 @@ internal static partial class Words {
                     return new Error(Errors.TypeMismatch, $"Requires {Json.Where(path)} to be an array or an object, not {Json.Describe(value)}.");
                 }
 
-                for (var i = 0; i < count; i++) {
-                    var key = members?.GetAt(i).Key;
-                    var each = key is null
-                        ? $"{path}[{i}]"
-                        : key.Length == 0 || key.AsSpan().IndexOfAny('.', '[') >= 0
-                            ? $"{path}[\"{key.Replace("\\", "\\\\").Replace("\"", "\\\"")}\"]"
-                            : path.Length == 0
-                                ? key
-                                : $"{path}.{key}";
-
-                    if (state.Transient(each, out var at, out var size) is Error full) {
-                        return full;
-                    }
-
-                    stateStack.Push(at, size);
-
-                    if (visit.Call(state) is not Ok and var result) {
-                        return result;
-                    }
-                }
-
-                return Result.Ok;
+                return EachText(state, Enumerable.Range(0, count).Select(i => members?.GetAt(i).Key is { } key
+                    ? key.Length == 0 || key.AsSpan().IndexOfAny('.', '[') >= 0
+                        ? $"{path}[\"{key.Replace("\\", "\\\\").Replace("\"", "\\\"")}\"]"
+                        : path.Length == 0
+                            ? key
+                            : $"{path}.{key}"
+                    : $"{path}[{i}]"), visit);
             }),
 
         ["JSON-TYPE", """

@@ -239,12 +239,12 @@ public class LifetimeTests {
                     TASK STUBBORN  STUBBORN CONSTRUCT
                     TASK SPINNER  SPINNER CONSTRUCT
 
-                    : RECEIVING ( -- )  1 ['] RELEASED EXECUTE-LATER  NOTHING RECEIVE 2DROP ;
-                    : SLEEPING ( -- )  2 ['] RELEASED EXECUTE-LATER  BEGIN  10 MS  AGAIN ;
-                    : CARRYING-ON ( -- )  3 ['] RELEASED EXECUTE-LATER  BEGIN  [: BEGIN  10 MS  AGAIN ;] CATCH DROP  AGAIN ;
-                    : SPINNING ( -- )  4 ['] RELEASED EXECUTE-LATER  STARTED  BEGIN AGAIN ;
+                    : RECEIVING ( -- )  1 ['] RELEASED EXECUTE-LATER DROP  NOTHING RECEIVE 2DROP ;
+                    : SLEEPING ( -- )  2 ['] RELEASED EXECUTE-LATER DROP  BEGIN  10 MS  AGAIN ;
+                    : CARRYING-ON ( -- )  3 ['] RELEASED EXECUTE-LATER DROP  BEGIN  [: BEGIN  10 MS  AGAIN ;] CATCH DROP  AGAIN ;
+                    : SPINNING ( -- )  4 ['] RELEASED EXECUTE-LATER DROP  STARTED  BEGIN AGAIN ;
 
-                    0 ' RELEASED EXECUTE-LATER
+                    0 ' RELEASED EXECUTE-LATER DROP
                     S" {{file}}" W/O CREATE-FILE THROW VALUE LOG
                     S" Logged." LOG WRITE-LINE THROW
 
@@ -421,6 +421,48 @@ public class LifetimeTests {
 
         forth.Stacks.Push(12345);
         Assert.Equal(ErrorCodes.InvalidToken, Assert.Throws<ForthException>(() => forth.Stacks.PopXt()).Code);
+    }
+
+    [Fact]
+    public void PushedStringsLastUntilTheNextCallReturns() {
+        var output = new StringWriter();
+        using var forth = new Interpreter(new InterpreterOptions { Output = output, Errors = output });
+
+        Assert.Null(forth.Evaluate("""
+            : SAME-AFTER-MAKING ( addr1 u1 addr2 u2 -- flag )  1 N>S 2DROP  COMPARE 0= ;
+            : FIRST-OF-NINE ( addr1 u1 ... addr9 u9 -- flag )  8 0 DO 2DROP LOOP  S" s0" COMPARE 0= ;
+            2VARIABLE KEPT
+            : KEEP ( addr u -- )  KEPT 2! ;
+            """,
+            Stop
+        ));
+
+        forth.Stacks.Push("rain");
+        forth.Stacks.Push("rain");
+        Assert.Null(forth.Execute(forth.Find("SAME-AFTER-MAKING")!.Value, Stop));
+        Assert.True(forth.Stacks.PopFlag());
+
+        foreach (var i in Enumerable.Range(0, 9)) {
+            forth.Stacks.Push($"s{i}");
+        }
+
+        Assert.Null(forth.Execute(forth.Find("FIRST-OF-NINE")!.Value, Stop));
+        Assert.True(forth.Stacks.PopFlag());
+
+        forth.Stacks.Push("hail");
+        Assert.Null(forth.Execute(forth.Find("KEEP")!.Value, Stop));
+        Assert.Equal(ErrorCodes.InvalidAddress, forth.Evaluate("KEPT 2@ DROP C@", Stop)?.Code);
+        Assert.Equal(0, forth.Stacks.Depth);
+
+        forth.Define("TWO-NAMES", "( -- addr1 u1 addr2 u2 )\n\nLeaves the names of two stations.", stacks => {
+            stacks.Push("hill");
+            stacks.Push("roof");
+        });
+        output.GetStringBuilder().Clear();
+
+        Assert.Null(forth.Evaluate("TWO-NAMES COMPARE .  HELP TWO-NAMES", Stop));
+        Assert.StartsWith("-1 ", output.ToString());
+        Assert.Contains("Leaves the names of two stations.\nEach string is short-lived", output.ToString());
     }
 
     [Fact]

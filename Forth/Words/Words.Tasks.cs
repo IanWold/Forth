@@ -306,7 +306,7 @@ internal static partial class Words {
 
                 TASK TIDY  TIDY CONSTRUCT
                 : DROPPED ( x -- )  DROP ." tidied up" ;
-                : FOREVER ( -- )  0 ['] DROPPED EXECUTE-LATER  BEGIN PAUSE AGAIN ;
+                : FOREVER ( -- )  0 ['] DROPPED EXECUTE-LATER DROP  BEGIN PAUSE AGAIN ;
                 ' FOREVER TIDY START-TASK
                 PAUSE TIDY KILL  \ tidied up
 
@@ -944,7 +944,8 @@ internal static partial class Words {
             CHANNEL-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CHANNEL, SEND, RECEIVE, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("channel", "freed")
         ] =
             Scoped("CHANNEL", Releasing("CHANNEL-EXECUTE", "FREE"), ior: false),
 

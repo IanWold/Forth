@@ -45,9 +45,14 @@ internal class Job(long address, string name) {
     public long Deadline { get; set; } = long.MaxValue;
     public Clock? Clock { get; set; }
     public bool Outside { get; set; }
-    public List<(long Value, Word Release)> Later { get; set; } = [];
+    public List<Registration> Later { get; set; } = [];
+    public List<int> Scopes { get; } = [];
+    public List<Registration> Given { get; } = [];
     public long[]? Transient { get; set; }
     public int NextTransient { get; set; }
+    public List<long> Lent { get; } = [];
+    public long[]? Literals { get; set; }
+    public int NextLiteral { get; set; }
     public TextInterpreter? Text { get; set; }
     public Seal[]? Seals { get; set; }
     public string? PackageFolder { get; set; }
@@ -88,6 +93,8 @@ internal class Job(long address, string name) {
         Clock = null;
         Outside = false;
         Later.Clear();
+        Scopes.Clear();
+        Given.Clear();
         Seals = null;
         PackageFolder = null;
         Scope = null;

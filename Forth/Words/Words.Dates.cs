@@ -747,7 +747,8 @@ internal static partial class Words {
             TICKER-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: TICKER, ALARM-EXECUTE, CHANNEL-EXECUTE, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("channel", "freed")
         ] =
             Scoped("TICKER", Releasing("TICKER-EXECUTE", "FREE"), ior: false),
 
@@ -797,7 +798,8 @@ internal static partial class Words {
             ALARM-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ALARM, TICKER-EXECUTE, CHANNEL-EXECUTE, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("channel", "freed")
         ] =
             Scoped("ALARM", Releasing("ALARM-EXECUTE", "FREE"), ior: false),
 

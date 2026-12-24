@@ -19,7 +19,8 @@ internal static partial class Words {
             GET-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SET-DIR, OPEN-DIR, PAD
-            """
+            """,
+            Lifetime.View("The string", "the buffer it was given")
         ] =
             Region((state, address, capacity) => {
                 try {
@@ -118,7 +119,8 @@ internal static partial class Words {
             OPEN-DIR-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OPEN-DIR, CLOSE-DIR, READ-DIR, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("folder id", "closed")
         ] =
             Scoped("OPEN-DIR", Releasing("OPEN-DIR-EXECUTE", "CLOSE-DIR")),
 
@@ -429,7 +431,8 @@ internal static partial class Words {
             It's the same as Gforth's BASENAME.
 
             See also: DIRNAME, EXTENSION, PATH-JOIN
-            """
+            """,
+            Lifetime.View()
         ] =
             Region((state, address, length) => {
                 var start = LastSeparator(state.Memory.Span(address, length)) + 1;
@@ -454,7 +457,8 @@ internal static partial class Words {
             It's the same as Gforth's DIRNAME, which keeps the / at the end too.
 
             See also: BASENAME, PATH-JOIN, GET-DIR
-            """
+            """,
+            Lifetime.View()
         ] =
             Region((state, address, length) => state.Stack.Push(address, LastSeparator(state.Memory.Span(address, length)) + 1)),
 
@@ -476,7 +480,8 @@ internal static partial class Words {
             EXTENSION isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: BASENAME, DIRNAME, STRING-SUFFIX?
-            """
+            """,
+            Lifetime.View()
         ] =
             Region((state, address, length) => {
                 var path = state.Memory.Span(address, length);

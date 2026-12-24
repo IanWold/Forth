@@ -205,7 +205,8 @@ internal static partial class Words {
             VECTOR-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: VECTOR, TABLE-EXECUTE, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("vector", "freed")
         ] =
             Scoped("VECTOR", Releasing("VECTOR-EXECUTE", "FREE"), ior: false),
 
@@ -325,7 +326,8 @@ internal static partial class Words {
             NTH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: PUSH, INSERT-NTH, REMOVE-NTH, VECTOR, @, !
-            """
+            """,
+            Lifetime.Owner("The address", "the vector's", "the vector changes or is freed")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -866,7 +868,8 @@ internal static partial class Words {
             TABLE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: TABLE, VECTOR-EXECUTE, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("table", "freed")
         ] =
             Scoped("TABLE", Releasing("TABLE-EXECUTE", "FREE"), ior: false),
 
@@ -992,7 +995,7 @@ internal static partial class Words {
 
             See also: TABLE, TABLE@, #KEYS, SORT-TABLE, SORT-KEYS, EACH
             """,
-            Lifetime.ShortLived("The key's string")
+            Lifetime.Owner("The key's string", "EACH-KEY's", "the word finishes, since EACH-KEY uses the same memory for the next key")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -1008,19 +1011,23 @@ internal static partial class Words {
                     return NotTable();
                 }
 
-                foreach (var (key, value) in table.ToArray()) {
-                    if (state.Transient(key, out var address, out var length) is Error error) {
-                        return error;
+                var memory = state.Memory;
+                var buffer = memory.Allocate(Job.TransientSize);
+
+                try {
+                    foreach (var (key, value) in table.ToArray()) {
+                        stateStack.Push(buffer, memory.Store(buffer, key), value);
+
+                        if (visit.Call(state) is not Ok and var result) {
+                            return result;
+                        }
                     }
 
-                    stateStack.Push(address, length, value);
-
-                    if (visit.Call(state) is not Ok and var result) {
-                        return result;
-                    }
+                    return Result.Ok;
                 }
-
-                return Result.Ok;
+                finally {
+                    memory.TryFree(buffer);
+                }
             }),
 
         ["SORT-TABLE", """

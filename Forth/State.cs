@@ -50,6 +50,7 @@ internal class State {
     private readonly List<string> warnings = [];
     private readonly TextWriter errors;
     private long nextFile = StandardError + 1;
+    private long registrations;
     private TextInterpreter text;
     private Seal[]? seals;
     private volatile bool interrupted;
@@ -597,7 +598,20 @@ internal class State {
         return source.Buffer;
     }
 
-    public Result Transient(ReadOnlySpan<char> text, out long address, out long length) {
+    public bool Strict { get; set; }
+
+    public long Registrations => registrations;
+
+    public long Register() =>
+        ++registrations;
+
+    public Result Transient(ReadOnlySpan<char> text, out long address, out long length) =>
+        Lend(text, false, out address, out length);
+
+    public Result Literal(ReadOnlySpan<char> text, out long address, out long length) =>
+        Lend(text, true, out address, out length);
+
+    private Result Lend(ReadOnlySpan<char> text, bool literal, out long address, out long length) {
         address = length = 0;
 
         if (text.Length > Memory.Limit) {
@@ -610,11 +624,17 @@ internal class State {
             }
         }
 
-        if (!TryLend(Math.Min(text.Length, Memory.Limit), out address)) {
+        var size = Math.Min(text.Length, Memory.Limit);
+
+        if (!(literal ? TryLendLiteral(size, out address) : TryLend(size, out address))) {
             return Errors.Thrown(-59);
         }
 
         length = Memory.Store(address, text);
+
+        if (Strict && !literal) {
+            Retire(address);
+        }
 
         return Result.Ok;
     }
@@ -631,6 +651,10 @@ internal class State {
         }
 
         codes.CopyTo(Memory.Span(address, codes.Length));
+
+        if (Strict) {
+            Retire(address);
+        }
 
         return Result.Ok;
     }
@@ -652,15 +676,43 @@ internal class State {
             cells[i] = bytes[i];
         }
 
+        if (Strict) {
+            Retire(address);
+        }
+
         return Result.Ok;
     }
 
     private bool TryLend(int length, out long address) {
+        Memory.Leaks?.Lent();
+
+        if (Strict) {
+            return Memory.TryAllocate(Math.Max(length, 1), out address);
+        }
+
         var job = Job;
         var slots = job.Transient ??= new long[8];
-        ref var slot = ref slots[job.NextTransient];
-        job.NextTransient = (job.NextTransient + 1) % slots.Length;
+        var index = job.NextTransient;
+        job.NextTransient = (index + 1) % slots.Length;
 
+        return TryTake(ref slots[index], length, out address);
+    }
+
+    private bool TryLendLiteral(int length, out long address) {
+        var job = Job;
+        var slots = job.Literals ??= new long[8];
+        var index = job.NextLiteral;
+        job.NextLiteral = (index + 1) % slots.Length;
+
+        if (Strict && slots[index] != 0) {
+            Memory.TryFree(slots[index]);
+            slots[index] = 0;
+        }
+
+        return TryTake(ref slots[index], length, out address);
+    }
+
+    private bool TryTake(ref long slot, int length, out long address) {
         if (slot == 0) {
             if (!Memory.TryAllocate(Math.Max(length, Job.TransientSize), out slot)) {
                 slot = 0;
@@ -677,11 +729,20 @@ internal class State {
             }
         }
 
-        Memory.Leaks?.Lent();
-
         address = slot;
 
         return true;
+    }
+
+    private void Retire(long address) {
+        var lent = Job.Lent;
+
+        foreach (var old in lent) {
+            Memory.TryFree(old);
+        }
+
+        lent.Clear();
+        lent.Add(address);
     }
 
     public long Permanent(string text, out long length) {

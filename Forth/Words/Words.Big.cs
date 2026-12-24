@@ -133,7 +133,7 @@ internal static partial class Words {
                 BIG 2 64 B** B>S TYPE  \ 18446744073709551616
 
             It's the text that B. prints, without the space after it.
-            To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
+            To keep it for longer, copy it with SAVE-MEM, or keep it in a variable with $!.
 
             B>S isn't part of the Forth 2012 standard, so other Forths may not have it.
 

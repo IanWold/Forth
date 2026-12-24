@@ -199,9 +199,9 @@ internal static partial class Words {
 
             Leaves a new UUID of version 7, which starts with the time in milliseconds, so the names sort in the order they were made.
             That keeps a database's index in order when they're its keys.
-            Each one sorts after the one before, even in the same millisecond:
+            Each one sorts after the one before, even in the same millisecond, as comparing two shows, with the first copied by SAVE-MEM since it's short-lived:
 
-                UUID7 UUID7 COMPARE .  \ -1
+                UUID7 SAVE-MEM OVER FREE-LATER DROP  UUID7 COMPARE .  \ -1
 
             The rest is random, so no other thing will have the same one.
 

@@ -76,7 +76,7 @@ internal static partial class Words {
 
             A row ends at a line break that isn't in quotes, whether it's written \n, \r\n or \r.
             A blank line is a row with one empty field, and a byte order mark at the start of the file, which Excel writes, is skipped.
-            Copy them with MOVE or $! if you need them for longer.
+            Copy them with SAVE-MEM or $! if you need them for longer.
             CSV-SEPARATOR and CSV-QUOTE choose the characters it reads in place of the comma and the double quote.
             It throws exception -37 if it can't read the file.
 
@@ -133,7 +133,7 @@ internal static partial class Words {
 
             It reads fields the way EACH-ROW does, so a row with a line break in quotes still counts as one row.
             EACH-ROW gives a whole row at once, and can read STDIN.
-            Copy it with MOVE or $! if you need it for longer.
+            Copy it with SAVE-MEM or $! if you need it for longer.
             It throws exception -38 if there's no file with that name, or -37 if it can't read it.
 
             Under FILE-SYSTEM-EXECUTE, it reads the file from that file system instead of the disk.
@@ -1479,6 +1479,30 @@ internal static partial class Words {
         state.Stack.Push(address, length);
 
         return Result.Ok;
+    }
+
+    private static Result EachText(State state, IEnumerable<string> texts, Word visit) {
+        var memory = state.Memory;
+        var buffer = memory.Allocate(Job.TransientSize);
+
+        try {
+            foreach (var text in texts) {
+                state.Stack.Push(buffer, memory.Store(buffer, text));
+
+                if (visit.Call(state) is not Ok and var result) {
+                    return result;
+                }
+
+                if (state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
+                    return interrupted;
+                }
+            }
+
+            return Result.Ok;
+        }
+        finally {
+            memory.TryFree(buffer);
+        }
     }
 
     private static Result PushCodes(State state, ReadOnlySpan<long> codes) {

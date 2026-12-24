@@ -82,7 +82,7 @@ internal static partial class Words {
 
             See also: OPEN-SERIAL, EACH-LINE
             """,
-            Lifetime.ShortLived("The name")
+            Lifetime.Owner("The name", "EACH-SERIAL-PORT's", "the word finishes, since EACH-SERIAL-PORT uses the same memory for the next name")
         ] =
             new(state => {
                 if (state.Stack.Count < 1) {
@@ -93,17 +93,7 @@ internal static partial class Words {
                     return Errors.Token();
                 }
 
-                foreach (var name in SerialStream.Names()) {
-                    if (PushText(state, name) is not Ok and var failed) {
-                        return failed;
-                    }
-
-                    if (visit.Call(state) is not Ok and var result) {
-                        return result;
-                    }
-                }
-
-                return Result.Ok;
+                return EachText(state, SerialStream.Names(), visit);
             }),
     };
 }

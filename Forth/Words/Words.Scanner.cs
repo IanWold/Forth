@@ -57,7 +57,8 @@ internal static partial class Words {
             SCANNER-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SCANNER, SCAN?, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("scanner", "freed")
         ] =
             Scoped("SCANNER", Releasing("SCANNER-EXECUTE", "FREE"), ior: false),
 

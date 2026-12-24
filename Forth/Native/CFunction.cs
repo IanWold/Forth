@@ -14,6 +14,7 @@ internal record CFunction : Word {
 
         Description = comment;
         Effect = Contract.Parse(comment);
+        Lifetime = signature.Result.Kind is CKind.String or CKind.WideString ? Lifetime.ShortLived() : null;
     }
 
     public Signature Signature { get; }

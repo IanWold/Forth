@@ -1,7 +1,7 @@
 namespace Forth;
 
 internal record Lifetime(LifetimeKind Kind, string Sentence, string? Release = null) {
-    public const string Ring = "this task has made eight more short-lived strings, or has ended";
+    public const string Next = "this task runs another word that may make a short-lived string, or ends";
 
     public static Lifetime Caller(string thing, string release) =>
         new(LifetimeKind.Caller, release is "FREE" or "$FREE" or "NATIVE-FREE"
@@ -11,8 +11,23 @@ internal record Lifetime(LifetimeKind Kind, string Sentence, string? Release = n
     public static Lifetime Owner(string thing, string owner, string until) =>
         new(LifetimeKind.Owner, $"{thing} is {owner}, and lasts until {until}.");
 
-    public static Lifetime ShortLived(string thing = "The string", string until = Ring) =>
+    public static Lifetime ShortLived(string thing = "The string", string until = Next) =>
         new(LifetimeKind.ShortLived, $"{thing} is short-lived, and lasts until {until}.");
+
+    public static Lifetime Literal() =>
+        new(LifetimeKind.Literal, "Outside a definition, the string lasts until this task has interpreted eight more strings with S\" or S\\\", or has ended.");
+
+    public static Lifetime View(string thing = "The string", string of = "the one it was given") =>
+        new(LifetimeKind.View, $"{thing} is part of {of}, and lasts as long as that one does.");
+
+    public static Lifetime Lent(string thing, string release) =>
+        new(LifetimeKind.Lent, $"The word borrows the {thing}, which is {release} as the word ends, so it mustn't keep it.");
+
+    public static Lifetime Registered(string release) =>
+        new(LifetimeKind.Registered, $"The scope around it {release} when it ends, unless HAND-OVER, GIVE or DISMISS moves the registration first.");
+
+    public static Lifetime Permanent(string thing = "The string") =>
+        new(LifetimeKind.Permanent, $"{thing} lasts as long as the program does.");
 
     public string Place(string help) =>
         Place(help, Sentence);

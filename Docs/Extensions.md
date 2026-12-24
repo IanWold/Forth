@@ -28,7 +28,7 @@ Channels pass numbers and strings from one task to another, as Go's do. `CHANNEL
 
 ## Memory and resources
 
-`SCOPE-EXECUTE` runs a word, and when the word ends, whether it returns or throws, gives back what `FREE-LATER`, `CLOSE-LATER` and `EXECUTE-LATER` registered inside it, as Go's `defer` does. `OPEN-FILE-EXECUTE`, `ALLOCATE-EXECUTE`, `TABLE-EXECUTE` and the other words like them open something for a word and give it back when the word ends. Every word that leaves something says in its help how long it lasts: until you give it back, as long as what it came from, or, for a short-lived string, until its task has made eight more or has ended. [Memory and Resources](Memory.md) goes through them.
+`SCOPE-EXECUTE` runs a word, and when the word ends, whether it returns or throws, gives back what `FREE-LATER`, `CLOSE-LATER` and `EXECUTE-LATER` registered inside it, as Go's `defer` does. `OPEN-FILE-EXECUTE`, `ALLOCATE-EXECUTE`, `TABLE-EXECUTE` and the other words like them open something for a word and give it back when the word ends. Each of those three leaves a registration, which `HAND-OVER` moves to the scope around this one, `GIVE` moves to another task, and `DISMISS` cancels. Every word that leaves something says in its help how long it lasts: until you give it back, as long as what it came from, or, for a short-lived string, until its task runs another word that might make one, or ends. [Memory and Resources](Memory.md) goes through them.
 
 ## Scripting
 

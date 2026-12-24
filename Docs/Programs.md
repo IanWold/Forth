@@ -15,7 +15,7 @@ This `.TOTAL` opens the file, adds up its lines and prints the total, all in one
 
 ```forth
 : .TOTAL ( addr u -- )
-    R/O OPEN-FILE THROW  DUP CLOSE-LATER
+    R/O OPEN-FILE THROW  DUP CLOSE-LATER DROP
     0 SWAP [: S>N? 0= IF  DROP 0  THEN  + ;] EACH-LINE
     ." Total: " . ;
 S" amounts.txt" ' .TOTAL SCOPE-EXECUTE  \ Total: 12

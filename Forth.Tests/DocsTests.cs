@@ -21,6 +21,8 @@ public partial class DocsTests {
         var printed = new StringWriter();
         var interpreter = new Interpreter(new Output(printed), new Input(TextReader.Null), errors: printed);
 
+        interpreter.CheckLifetimes();
+
         foreach (var name in (string[])["ians-forth.dll", "ians-forth.runtimeconfig.json", "ians-forth.deps.json"]) {
             File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(workspace, name));
         }

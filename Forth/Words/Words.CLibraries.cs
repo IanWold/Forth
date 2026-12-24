@@ -319,6 +319,7 @@ internal static partial class Words {
                 state.Define(name, new Word(s => s.Inspecting ? Errors.Inspecting() : Native.Push(s, type, type.Read(address))) {
                     Description = $"{comment}\n\nThe value of {symbol} in C.",
                     Source = $"C-VALUE {name} {symbol} -- {token}",
+                    Lifetime = type.Kind is CKind.String or CKind.WideString ? Lifetime.ShortLived() : null,
                 });
 
                 return Result.Ok;
@@ -668,7 +669,8 @@ internal static partial class Words {
             NATIVE-ALLOCATE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: NATIVE-ALLOCATE, NATIVE-FREE, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("native memory", "given back")
         ] =
             Scoped("NATIVE-ALLOCATE", Releasing("NATIVE-ALLOCATE-EXECUTE", "NATIVE-FREE")),
 

@@ -81,8 +81,13 @@ internal partial class Interpreter : IDebugger {
         return profile.Table();
     }
 
-    public void Track() =>
+    public void Track() {
         state.Memory.Leaks = new Leaks(state);
+        state.Strict = true;
+    }
+
+    public void CheckLifetimes() =>
+        state.Strict = true;
 
     public List<string> Leaked(string name) =>
         state.Memory.Leaks?.Describe(name) ?? [];
@@ -121,7 +126,7 @@ internal partial class Interpreter : IDebugger {
     }
 
     public Result End(Result result) {
-        var ended = Guard(() => Words.EndScope(state, 0, result));
+        var ended = Guard(() => Words.EndTask(state, result));
 
         state.ReportWarnings();
 

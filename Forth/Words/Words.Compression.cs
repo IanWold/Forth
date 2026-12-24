@@ -172,7 +172,8 @@ internal static partial class Words {
             OPEN-GUNZIP-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OPEN-GUNZIP, OPEN-FILE-EXECUTE, EACH-LINE, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("new file id", "closed")
         ] =
             Scoped("OPEN-GUNZIP", Releasing("OPEN-GUNZIP-EXECUTE", "CLOSE-FILE")),
 
@@ -189,7 +190,7 @@ internal static partial class Words {
                 \ css/style.css
 
             Names of files in folders have / between the parts, as zip files keep them, and folders aren't listed on their own.
-            Copy it with MOVE or $! if you need it for longer.
+            Copy it with SAVE-MEM or $! if you need it for longer.
             It throws exception -38 if there's no zip file with that name, -289 if it isn't a zip file or is damaged, or -37 if it can't read it.
 
             Under FILE-SYSTEM-EXECUTE, it reads the zip file from that file system instead of the disk, and ZIP-SYSTEM makes a zip file a file system of its own.
@@ -198,7 +199,7 @@ internal static partial class Words {
 
             See also: UNZIP-FILE, EACH-TAR-FILE
             """,
-            Lifetime.ShortLived("The name")
+            Lifetime.Owner("The name", "EACH-ZIP-FILE's", "the word finishes, since EACH-ZIP-FILE uses the same memory for the next name")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -225,25 +226,7 @@ internal static partial class Words {
                     return ArchiveError(name, exception);
                 }
 
-                foreach (var entry in entries) {
-                    if (entry.Name.EndsWith('/')) {
-                        continue;
-                    }
-
-                    if (PushText(state, entry.Name) is Error error) {
-                        return error;
-                    }
-
-                    if (visit.Call(state) is not Ok and var result) {
-                        return result;
-                    }
-
-                    if (state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
-                        return interrupted;
-                    }
-                }
-
-                return Result.Ok;
+                return EachText(state, entries.Where(entry => !entry.Name.EndsWith('/')).Select(entry => entry.Name), visit);
             }),
 
         ["UNZIP-FILE", """
@@ -310,7 +293,7 @@ internal static partial class Words {
 
             It reads a tar file compressed with gzip, such as a .tar.gz or .tgz file, as well as one that isn't.
             Names of files in folders have / between the parts, and folders and links aren't listed.
-            Copy it with MOVE or $! if you need it for longer.
+            Copy it with SAVE-MEM or $! if you need it for longer.
             It throws exception -38 if there's no tar file with that name, -289 if it isn't a tar file or is damaged, or -37 if it can't read it.
 
             Under FILE-SYSTEM-EXECUTE, it reads the tar file from that file system instead of the disk, and TAR-SYSTEM makes a tar file a file system of its own.
@@ -319,7 +302,7 @@ internal static partial class Words {
 
             See also: UNTAR-FILE, EACH-ZIP-FILE
             """,
-            Lifetime.ShortLived("The name")
+            Lifetime.Owner("The name", "EACH-TAR-FILE's", "the word finishes, since EACH-TAR-FILE uses the same memory for the next name")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -339,27 +322,16 @@ internal static partial class Words {
 
                 try {
                     using var stream = TarReader.Open(state.FileSystem.Read(name));
-                    var reader = new TarReader(stream);
 
-                    while (reader.Next()) {
-                        if (!reader.IsFile) {
-                            continue;
-                        }
+                    return EachText(state, Files(new TarReader(stream)), visit);
 
-                        if (PushText(state, reader.Name) is Error error) {
-                            return error;
-                        }
-
-                        if (visit.Call(state) is not Ok and var result) {
-                            return result;
-                        }
-
-                        if (state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
-                            return interrupted;
+                    static IEnumerable<string> Files(TarReader reader) {
+                        while (reader.Next()) {
+                            if (reader.IsFile) {
+                                yield return reader.Name;
+                            }
                         }
                     }
-
-                    return Result.Ok;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException) {
                     return ArchiveError(name, exception);

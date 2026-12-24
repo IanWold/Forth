@@ -552,7 +552,7 @@ Here two tasks fetch web pages at the same time. Each one takes an address from 
 ALSO NET
 2 CHANNEL VALUE ADDRESSES
 2 CHANNEL VALUE PAGES
-: FETCH ( -- )  ADDRESSES RECEIVE$ DROP  OVER FREE-LATER  HTTP-GET DROP  OVER FREE-LATER  PAGES SEND$ ;
+: FETCH ( -- )  ADDRESSES RECEIVE$ DROP  OVER FREE-LATER DROP  HTTP-GET DROP  OVER FREE-LATER DROP  PAGES SEND$ ;
 TASK FETCHER-1  FETCHER-1 CONSTRUCT  ' FETCH FETCHER-1 START-TASK
 TASK FETCHER-2  FETCHER-2 CONSTRUCT  ' FETCH FETCHER-2 START-TASK
 S" http://localhost:8765/slow" ADDRESSES SEND$
@@ -564,7 +564,7 @@ SHOW-PAGE SHOW-PAGE  \ Hello, world!
 
 `ALSO NET` makes the networking words available. The addresses belong to a test server that Ian's Forth's tests start, as in the [networking guide](Networking.md), so put real ones in their place to try it. The page at `/slow` takes two seconds, so the page from `/hello` arrives first, although it was asked for second, because both tasks wait at the same time.
 
-`HTTP-GET` leaves the page in memory that you give back with `FREE` too. `FREE-LATER` gives back a string's memory when the task's word ends, rather than straight away, so `FETCH` uses it as soon as it has each string, and the address is given back even if `HTTP-GET` throws an exception because the server can't be reached. The [memory guide](Memory.md) has more on how long things last.
+`HTTP-GET` leaves the page in memory that you give back with `FREE` too. `FREE-LATER` gives back a string's memory when the task's word ends, rather than straight away, so `FETCH` uses it as soon as it has each string, and the address is given back even if `HTTP-GET` throws an exception because the server can't be reached. It leaves a number for what it registered, which `FETCH` drops, since it has no other use for it. The [memory guide](Memory.md) has more on how long things last.
 
 `CLOSE-CHANNEL` tells the tasks that receive that nothing more is coming, and `WAIT-CHANNELS` waits, with a time limit, for whichever of several channels has something first. The [tasks guide](Tasks.md) has more: starting tasks with values on their stacks, groups that wait for every task a word starts, what happens when a task fails or is cancelled, and a pool of workers.
 

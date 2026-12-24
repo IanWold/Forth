@@ -240,7 +240,8 @@ internal static partial class Words {
 
             Leaves true if the two strings are the same, comparing them in constant time, so it takes as long however much of them matches.
 
-                S" GET /orders" S" secret" HMAC-SHA256  S" GET /orders" S" secret" HMAC-SHA256  DIGEST? .  \ -1
+                S" GET /orders" S" secret" HMAC-SHA256 SAVE-MEM  OVER FREE-LATER DROP
+                S" GET /orders" S" secret" HMAC-SHA256  DIGEST? .  \ -1
 
             Use it to check a signature, a key or a token that someone sent.
             COMPARE stops at the first difference, so the time it took would tell someone who's guessing how much of a guess was right.

@@ -70,7 +70,7 @@ internal static partial class Words {
             In the word that EACH-MATCH runs, it gives the captures of the match that EACH-MATCH has reached.
 
             The text is copied when MATCH? runs, so changing the string afterwards doesn't change what GROUP gives.
-            To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
+            To keep it for longer, copy it with SAVE-MEM, or keep it in a variable with $!.
 
             GROUP isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -252,7 +252,7 @@ internal static partial class Words {
             It leaves a copy of the first string as it is if the pattern doesn't match.
             It throws exception -268 if the pattern isn't valid, as MATCH? does.
 
-            To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
+            To keep it for longer, copy it with SAVE-MEM, or keep it in a variable with $!.
 
             REPLACE-ALL isn't part of the Forth 2012 standard, so other Forths may not have it.
 
