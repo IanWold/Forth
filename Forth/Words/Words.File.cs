@@ -257,6 +257,7 @@ internal static partial class Words {
 
             The item x is always 0 in Ian's Forth.
             Other Forths might use it for information about the file.
+            A link counts as what it leads to, so a link to nothing isn't there.
 
             Under FILE-SYSTEM-EXECUTE, it looks in that file system instead of the disk.
 
@@ -362,7 +363,7 @@ internal static partial class Words {
             With it, a program can do its work again only when a file has changed since it last looked, as make does.
             It works on folders too, which change when a file in them is made, deleted or renamed.
 
-            It leaves -285 under FILE-SYSTEM-EXECUTE with any file system but DISK.
+            It leaves -285 under FILE-SYSTEM-EXECUTE with any file system but DISK and a MEMORY-SYSTEM.
 
             FILE-MODIFIED isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -397,7 +398,7 @@ internal static partial class Words {
 
             On Windows, files only have a read-only setting, so it leaves 444 in octal for a read-only file and 666 for any other.
 
-            It leaves -286 under FILE-SYSTEM-EXECUTE with any file system but DISK.
+            It leaves -286 under FILE-SYSTEM-EXECUTE with any file system but DISK and a MEMORY-SYSTEM.
 
             FILE-MODE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -433,7 +434,7 @@ internal static partial class Words {
 
             On Windows, files only have a read-only setting, so it makes the file read-only when u doesn't let the owner write to it, and lets anyone write to it otherwise.
 
-            It leaves -287 under FILE-SYSTEM-EXECUTE with any file system but DISK.
+            It leaves -287 under FILE-SYSTEM-EXECUTE with any file system but DISK and a MEMORY-SYSTEM.
 
             SET-FILE-MODE isn't part of the Forth 2012 standard, so other Forths may not have it.
 

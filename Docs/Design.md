@@ -335,6 +335,15 @@ FLUSH-FILE on a layer flushes the stream beneath it too, and closing a layer lea
 OPEN-GUNZIP reads the bytes beneath any layer and always gives bytes, so a compressed text file is read through OPEN-TEXT over it.
 COPY-FID copies the bytes exactly as they are when both of its file ids carry bytes beneath their text, unless one is a UTF8 STRICT layer, which checks what it copies, and it decodes or encodes only where one end is a string from S>FILE or $>FILE.
 
+## Paths are text to the file words
+
+The file words take a path as text, and clean it as PATH-CLEAN does before the system sees it, as .NET and Go's filepath.Clean do, so `notes/drafts/..` is `notes` to them whatever drafts is.
+A program that RUN starts gets its arguments as they are, and the system follows a link before the `..` after it, so when drafts is a link to a folder elsewhere, the program's `notes/drafts/..` is that folder's parent.
+REAL-PATH asks the system instead, link by link, so a path that goes both to the file words and to a program names one place for both once it has been through REAL-PATH.
+FULL-PATH, RELATIVE-PATH and PATH-CLEAN work on the text alone, as the file words do, so they never touch the disk and the files don't need to exist.
+EACH-PATH doesn't follow links and gives each one as PATH-LINK, so a walk can't loop, or leave the folder it was given.
+The other file systems have no links, and refuse a path that starts with / or has .. in it, so a path can't lead out of them.
+
 ## Comments and contracts
 
 A stack comment on your definition documents it.

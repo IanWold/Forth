@@ -142,6 +142,7 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -302 THROW                          \ Error: Task isn't running.
 -303 THROW                          \ Error: Uncaught exception -303.
 -304 THROW                          \ Error: TLS unavailable.
+-306 THROW                          \ Error: Unable to read a folder.
 S" Too cold." EXCEPTION THROW       \ Error: Too cold.
 -24 S" Too windy." THROW$           \ Error: Too windy.
 SPLITS                              \ Error: SPLITS: REWORDS: Unable to share the bill: OUTER: INNER: /: Division by zero.

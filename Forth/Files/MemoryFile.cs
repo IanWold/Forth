@@ -1,9 +1,13 @@
 namespace Forth;
 
-internal class MemoryFile {
+internal class MemoryFile(Func<long> clock) {
     private byte[] data = [];
 
     public long Length { get; private set; }
+
+    public long Modified { get; set; } = clock();
+
+    public long Mode { get; set; } = 0x1A4;
 
     public Span<byte> Bytes => data.AsSpan(0, (int)Length);
 
@@ -26,6 +30,10 @@ internal class MemoryFile {
         }
 
         input.CopyTo(data.AsSpan((int)position));
+
+        if (!input.IsEmpty) {
+            Modified = clock();
+        }
     }
 
     public void Resize(long length) {
@@ -41,5 +49,6 @@ internal class MemoryFile {
         }
 
         Length = length;
+        Modified = clock();
     }
 }

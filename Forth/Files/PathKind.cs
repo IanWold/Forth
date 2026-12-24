@@ -4,4 +4,5 @@ internal enum PathKind {
     None,
     File,
     Folder,
+    Link,
 }

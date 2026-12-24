@@ -2,7 +2,7 @@ namespace Forth;
 
 internal class MemorySystem(State state) : FileSystem {
     private readonly Dictionary<string, MemoryFile> files = [];
-    private readonly HashSet<string> folders = [""];
+    private readonly Dictionary<string, MemoryFolder> folders = new() { [""] = new(Clock.Seconds(state.Job.Clock)) };
 
     public override long Open(string path, bool binary) =>
         state.OpenFile(Fid.Of(new MemoryFileStream(Find(path), FileAccess.Read), binary));
@@ -13,27 +13,27 @@ internal class MemorySystem(State state) : FileSystem {
     public override IReadOnlyList<string> List(string folder) {
         var clean = Inside(folder);
 
-        if (!folders.Contains(clean)) {
+        if (!folders.ContainsKey(clean)) {
             throw files.ContainsKey(clean) ? new IOException($"Requires a folder, but {folder} is a file.") : new DirectoryNotFoundException();
         }
 
-        return Children(files.Keys.Concat(folders), clean);
+        return Children(files.Keys.Concat(folders.Keys), clean);
     }
 
     public override PathKind Status(string path) {
         var clean = Inside(path);
 
-        return files.ContainsKey(clean) ? PathKind.File : folders.Contains(clean) ? PathKind.Folder : PathKind.None;
+        return files.ContainsKey(clean) ? PathKind.File : folders.ContainsKey(clean) ? PathKind.Folder : PathKind.None;
     }
 
     public override Stream Create(string path, FileMode mode, FileAccess access) {
         var clean = Inside(path);
 
-        if (folders.Contains(clean)) {
+        if (folders.ContainsKey(clean)) {
             throw new UnauthorizedAccessException($"Requires a file, but {path} is a folder.");
         }
 
-        if (!folders.Contains(Parent(clean))) {
+        if (!folders.ContainsKey(Parent(clean))) {
             throw new DirectoryNotFoundException();
         }
 
@@ -42,7 +42,8 @@ internal class MemorySystem(State state) : FileSystem {
                 throw new FileNotFoundException();
             }
 
-            files[clean] = file = new MemoryFile();
+            files[clean] = file = new MemoryFile(Now);
+            Touch(Parent(clean));
         }
 
         if (mode == FileMode.Create) {
@@ -53,9 +54,13 @@ internal class MemorySystem(State state) : FileSystem {
     }
 
     public override void Delete(string path) {
-        if (!files.Remove(Inside(path))) {
+        var clean = Inside(path);
+
+        if (!files.Remove(clean)) {
             throw new FileNotFoundException();
         }
+
+        Touch(Parent(clean));
     }
 
     public override void Rename(string from, string to) {
@@ -66,16 +71,18 @@ internal class MemorySystem(State state) : FileSystem {
             throw new FileNotFoundException();
         }
 
-        if (files.ContainsKey(target) || folders.Contains(target)) {
+        if (files.ContainsKey(target) || folders.ContainsKey(target)) {
             throw new IOException($"Requires a new name, but there's already {to}.");
         }
 
-        if (!folders.Contains(Parent(target))) {
+        if (!folders.ContainsKey(Parent(target))) {
             throw new DirectoryNotFoundException();
         }
 
         files.Remove(source);
         files[target] = file;
+        Touch(Parent(source));
+        Touch(Parent(target));
     }
 
     public override void MakeFolder(string path) {
@@ -89,14 +96,19 @@ internal class MemorySystem(State state) : FileSystem {
                 throw new IOException($"Requires a folder, but {folder} is a file.");
             }
 
-            made.Add(folder);
+            if (!folders.ContainsKey(folder)) {
+                made.Add(folder);
+            }
 
             if (end < 0) {
                 break;
             }
         }
 
-        folders.UnionWith(made);
+        foreach (var folder in made) {
+            folders[folder] = new MemoryFolder(Now());
+            Touch(Parent(folder));
+        }
     }
 
     public override void DeleteFolder(string path, bool recursive) {
@@ -106,12 +118,12 @@ internal class MemorySystem(State state) : FileSystem {
             throw new IOException("Requires a folder inside the file system, not its top.");
         }
 
-        if (!folders.Contains(clean)) {
+        if (!folders.ContainsKey(clean)) {
             throw new DirectoryNotFoundException();
         }
 
         var prefix = $"{clean}/";
-        var inside = files.Keys.Concat(folders).Where(entry => entry.StartsWith(prefix, StringComparison.Ordinal)).ToList();
+        var inside = files.Keys.Concat(folders.Keys).Where(entry => entry.StartsWith(prefix, StringComparison.Ordinal)).ToList();
 
         if (inside.Count > 0 && !recursive) {
             throw new IOException($"Requires an empty folder, but {path} has files or folders in it.");
@@ -123,6 +135,81 @@ internal class MemorySystem(State state) : FileSystem {
         }
 
         folders.Remove(clean);
+        Touch(Parent(clean));
+    }
+
+    public override void Copy(string from, string to) {
+        var source = Find(from);
+        var target = Inside(to);
+
+        if (folders.ContainsKey(target)) {
+            throw new UnauthorizedAccessException($"Requires a file, but {to} is a folder.");
+        }
+
+        if (!folders.ContainsKey(Parent(target))) {
+            throw new DirectoryNotFoundException();
+        }
+
+        if (!files.TryGetValue(target, out var copy)) {
+            files[target] = copy = new MemoryFile(Now);
+            Touch(Parent(target));
+        }
+        else if (ReferenceEquals(copy, source)) {
+            throw new IOException($"Requires two different files, but {from} and {to} are the same.");
+        }
+
+        copy.Resize(0);
+        copy.Write(0, source.Bytes);
+        
+        copy.Modified = source.Modified;
+        copy.Mode = source.Mode;
+    }
+
+    public override long Modified(string path) {
+        var clean = Inside(path);
+
+        return files.TryGetValue(clean, out var file)
+            ? file.Modified
+            : folders.TryGetValue(clean, out var folder)
+                ? folder.Modified
+                : throw new FileNotFoundException();
+    }
+
+    public override long Mode(string path) {
+        var clean = Inside(path);
+
+        return files.TryGetValue(clean, out var file)
+            ? file.Mode
+            : folders.TryGetValue(clean, out var folder)
+                ? folder.Mode
+                : throw new FileNotFoundException();
+    }
+
+    public override void SetMode(string path, long mode) {
+        var clean = Inside(path);
+
+        if (mode is < 0 or > 0xFFF) {
+            throw new IOException($"Requires permissions from 0 to 7777 in octal, not {mode}.");
+        }
+
+        if (files.TryGetValue(clean, out var file)) {
+            file.Mode = mode;
+        }
+        else if (folders.TryGetValue(clean, out var folder)) {
+            folder.Mode = mode;
+        }
+        else {
+            throw new FileNotFoundException();
+        }
+    }
+
+    private long Now() =>
+        Clock.Seconds(state.Job.Clock);
+
+    private void Touch(string folder) {
+        if (folders.TryGetValue(folder, out var entry)) {
+            entry.Modified = Now();
+        }
     }
 
     private MemoryFile Find(string path) {
@@ -130,7 +217,7 @@ internal class MemorySystem(State state) : FileSystem {
 
         return files.TryGetValue(clean, out var file)
             ? file
-            : folders.Contains(clean)
+            : folders.ContainsKey(clean)
                 ? throw new UnauthorizedAccessException($"Requires a file, but {path} is a folder.")
                 : throw new FileNotFoundException();
     }

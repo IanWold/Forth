@@ -1,3 +1,5 @@
+using System.IO.Enumeration;
+
 namespace Forth;
 
 internal class DiskSystem(State state) : FileSystem {
@@ -28,16 +30,52 @@ internal class DiskSystem(State state) : FileSystem {
                 .Order(StringComparer.Ordinal)
             ];
 
-    public override PathKind Status(string path) =>
-        Bundle?.EmbeddedFile(path) is not null
-        ? PathKind.File
-        : Bundle?.EmbeddedFolder(path) is not null
-            ? PathKind.Folder
-            : File.Exists(path)
-                ? PathKind.File
-                : Directory.Exists(path)
+    public override IReadOnlyList<PathEntry> Entries(string folder) {
+        if (Bundle?.EmbeddedFolder(folder) is not null) {
+            return base.Entries(folder);
+        }
+
+        var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false };
+        var entries = new FileSystemEnumerable<PathEntry>(folder, (ref entry) => new(entry.FileName.ToString(), Kind(ref entry)), options).ToList();
+
+        entries.Sort((first, second) => string.CompareOrdinal(first.Name, second.Name));
+
+        return entries;
+
+        static PathKind Kind(ref FileSystemEntry entry) =>
+            (OperatingSystem.IsWindows() ? (entry.Attributes & FileAttributes.ReparsePoint) != 0 && entry.ToFileSystemInfo().LinkTarget is not null : new FileInfo(entry.ToFullPath()).LinkTarget is not null)
+                ? PathKind.Link
+                : entry.IsDirectory
                     ? PathKind.Folder
-                    : PathKind.None;
+                    : PathKind.File;
+    }
+
+    public override PathKind Status(string path) {
+        if (Bundle?.EmbeddedFile(path) is not null) {
+            return PathKind.File;
+        }
+
+        if (Bundle?.EmbeddedFolder(path) is not null) {
+            return PathKind.Folder;
+        }
+
+        var file = new FileInfo(path);
+
+        if (!file.Exists) {
+            return Directory.Exists(path) ? PathKind.Folder : PathKind.None;
+        }
+
+        if ((file.Attributes & FileAttributes.ReparsePoint) == 0) {
+            return PathKind.File;
+        }
+
+        try {
+            return file.ResolveLinkTarget(returnFinalTarget: true) is { Exists: false } ? PathKind.None : PathKind.File;
+        }
+        catch (IOException) {
+            return PathKind.None;
+        }
+    }
 
     public override SortedSet<string> Glob(string pattern, Func<bool> stop) =>
         Bundle?.Glob(pattern) ?? Forth.Glob.Find(pattern, ".", stop);

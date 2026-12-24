@@ -33,11 +33,11 @@ internal static partial class Words {
                 FAKE ' ANSWER FILE-SYSTEM-EXECUTE  \ 42
                 S" answer.txt" FILE-EXISTS? .  \ 0
 
-            OPEN-FILE, SLURP-FILE, READ-CSV, TEMPLATE-FILE, INCLUDED, REQUIRE, GLOB, OPEN-DIR, FILE-STATUS, FILE-EXISTS?, DIR-EXISTS?, COPY-FILE and the archive words such as UNZIP-FILE all use it, so a word written for files on the disk works on any file system.
+            OPEN-FILE, SLURP-FILE, READ-CSV, TEMPLATE-FILE, INCLUDED, REQUIRE, GLOB, EACH-PATH, OPEN-DIR, FILE-STATUS, FILE-EXISTS?, DIR-EXISTS?, COPY-FILE and the archive words such as UNZIP-FILE all use it, so a word written for files on the disk works on any file system.
             The words that change files, such as CREATE-FILE, SPIT-FILE, DELETE-FILE and MAKE-DIR, give their ior or throw unless fs is DISK or a MEMORY-SYSTEM, since the others only read.
-            FILE-MODIFIED, FILE-MODE and SET-FILE-MODE work only on DISK.
+            FILE-MODIFIED, FILE-MODE and SET-FILE-MODE work only on DISK and a MEMORY-SYSTEM.
             Paths in other file systems start at the file system's top folder and have / between folders, and one that starts with / or has .. in it is refused, so a path can't lead out of the file system.
-            Packages still come from the disk, and SET-DIR, PROGRAM-PATH, TEMP-FILE and the words that run commands still work on the disk.
+            Packages still come from the disk, and SET-DIR, PROGRAM-PATH, FULL-PATH, REAL-PATH, TEMP-FILE and the words that run commands still work on the disk.
 
             Afterwards, the words use the file system they used before, even if the word throws an exception.
             Only the task that runs it changes file systems, so other tasks keep theirs.
@@ -89,6 +89,8 @@ internal static partial class Words {
                 S" todo" NOTES ' .NAME FS-DIR THROW  \ today.txt
 
             CREATE-FILE, OPEN-FILE, SPIT-FILE, COPY-FILE, DELETE-FILE, RENAME-FILE, MAKE-DIR, DELETE-DIR, DELETE-TREE and HTTP-SAVE change its files as they change the disk's, so a file can't be made in a folder that isn't there yet.
+            FILE-MODIFIED gives the time by the clock of the task that last changed the file or folder, so under FAKE-CLOCK-EXECUTE it's the fake time, which a test can check.
+            FILE-MODE and SET-FILE-MODE keep the permissions of each file and folder, which start as 644 and 755 in octal, but nothing checks them, so a file that only its owner may read can still be read.
             Its files go when the file system does.
 
             MEMORY-SYSTEM isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -307,7 +309,7 @@ internal static partial class Words {
 
             Runs the word with the execution token xt on the name of each file and folder in the folder named by the string in the file system fs.
             The word takes ( addr2 u2 -- ), and gets the names in sorted order, by the numbers of their characters.
-            The ior is 0 if it worked or -263 if there's no folder with that name.
+            The ior is 0 if it worked, -263 if there's no folder with that name, or -306 if there is but it can't be read, as when only another user may read it.
 
                 S" site.zip" R/O BIN OPEN-FILE THROW VALUE SITE-ZIP
                 SITE-ZIP ZIP-SYSTEM VALUE SITE
@@ -320,7 +322,7 @@ internal static partial class Words {
 
             It's the selector of FILE-SYSTEM, so it also lists a folder in a file system made in Forth.
             The method gets the path with . for the top folder, and runs the word on each name in any order, since FS-DIR sorts them.
-            OPEN-DIR, READ-DIR and GLOB use it to read a file system's folders.
+            OPEN-DIR, READ-DIR, GLOB and EACH-PATH use it to read a file system's folders.
 
             FS-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -345,7 +347,8 @@ internal static partial class Words {
                 }
 
                 var name = ReadText(state, address, length).ToString();
-                IReadOnlyList<string> names;
+                IReadOnlyList<string>? names;
+                long ior;
 
                 if (!state.TryGetSystem(value, out var system)) {
                     stateStack.Push(Errors.InvalidHandle);
@@ -353,17 +356,14 @@ internal static partial class Words {
                 }
 
                 try {
-                    names = system.List(name);
-                }
-                catch (Refusal refusal) {
-                    stateStack.Push(refusal.Error.Code);
-                    return Result.Ok;
+                    ior = Listed(system, name, system.List, out names);
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
                 }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
-                    stateStack.Push(Errors.OpenDirFailed);
+
+                if (names is null) {
+                    stateStack.Push(ior);
                     return Result.Ok;
                 }
 
@@ -381,6 +381,7 @@ internal static partial class Words {
 
             Tests whether there's a file or folder with the name in the string in the file system fs, as FILE-STATUS does.
             The flag is true for a folder and false for a file, and the ior is 0 if there's either or -67 if there's neither.
+            A link counts as what it leads to, so a link to nothing is neither.
 
                 S" site.zip" R/O BIN OPEN-FILE THROW VALUE SITE-ZIP
                 SITE-ZIP ZIP-SYSTEM VALUE SITE
@@ -391,7 +392,7 @@ internal static partial class Words {
 
             It's the selector of FILE-SYSTEM, so it also tests a path in a file system made in Forth.
             The method gets the path with . for the top folder, and leaves an ior for a path that isn't there.
-            FILE-STATUS, FILE-EXISTS?, DIR-EXISTS? and GLOB use it.
+            FILE-STATUS, FILE-EXISTS?, DIR-EXISTS?, GLOB and EACH-PATH use it.
 
             FS-STATUS isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -463,6 +464,21 @@ internal static partial class Words {
         ] =
             Interface.FileSystem,
     };
+
+    private static long Listed<T>(FileSystem system, string folder, Func<string, T> read, out T? listed) where T : class {
+        listed = null;
+
+        try {
+            listed = read(folder);
+            return 0;
+        }
+        catch (Refusal refusal) {
+            return refusal.Error.Code;
+        }
+        catch (Exception exception) when (exception is (IOException and not Interruption) or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+            return system.Unlisted(folder);
+        }
+    }
 
     private static Result Archive(State state, long id, string kind, Func<Fid, FileSystem> read) {
         if (!state.TryGetFile(id, out var file)) {
