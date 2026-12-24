@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace Forth;
 
 internal static partial class Words {
@@ -5,6 +7,8 @@ internal static partial class Words {
     private const long WriteOnly = 1;
     private const long ReadWrite = 2;
     private const long Binary = 4;
+    private const long Utf8 = 1;
+    private const long Strict = 2;
 
     private static WordSet FileWords() => new("Files") {
         // File access
@@ -68,7 +72,10 @@ internal static partial class Words {
                 PAD C@ . PAD CHAR+ C@ .  \ 195 169
                 EXAMPLE CLOSE-FILE THROW
 
-            See also: R/O, W/O, R/W, OPEN-FILE, >UTF8
+            A file opened without BIN is a layer of text, as OPEN-TEXT makes, over the file's bytes, and >BYTES leaves the bytes beneath it.
+            Sockets, serial ports and programs' pipes always carry bytes, so OPEN-PIPE and OPEN-PROGRAM take BIN and it changes nothing.
+
+            See also: R/O, W/O, R/W, OPEN-FILE, OPEN-TEXT, >BYTES, >UTF8
             """
         ] =
             Operator(a => a | Binary),
@@ -557,7 +564,7 @@ internal static partial class Words {
             ( addr u1 fileid -- u2 ior )
 
             Reads up to u1 characters from a file, and stores them in memory at addr.
-            The number u2 is how many it read, which is less than u1 if it reached the end of the file.
+            The number u2 is how many it read, and it's 0 only at the end of the file.
             The ior is 0 if it worked or -70 if it didn't.
 
                 S" example.txt" R/W CREATE-FILE THROW VALUE EXAMPLE
@@ -566,26 +573,77 @@ internal static partial class Words {
                 PAD 80 EXAMPLE READ-FILE THROW PAD SWAP TYPE  \ Hello
                 EXAMPLE CLOSE-FILE THROW
 
+            A file, a string from S>FILE or a file in a file system has all its data already, so READ-FILE reads all u1 characters unless it reaches the end.
+            A socket, a pipe, a serial port or standard input leaves what has arrived, which can be fewer, and the next read leaves more, so use READ-EXACTLY to wait for all u1.
             In a file opened without BIN, bytes that aren't UTF-8 read as U+FFFD, the replacement character.
 
-            It's the selector of READER, so it also reads a file id made in Forth.
+            It's the selector of READER, so it also reads a file id made in Forth, and then leaves what one READ-FILE of the value left.
 
-            See also: READ-LINE, OPEN-FILE, WRITE-FILE, READER
+            See also: READ-EXACTLY, READ-LINE, OPEN-FILE, WRITE-FILE, READER
+            """,
+            Waiting.When("When fileid is a socket, a pipe or a serial port, it waits until something arrives.")
+        ] =
+            Transferring(-70, (state, file, address, length) => state.Stack.Push(Receive(state, file, address, length, exact: false)), 1),
+
+        ["READ-EXACTLY", """
+            ( addr u1 fileid -- u2 ior )
+
+            Reads u1 characters from a file, waiting for more until it has them all, and stores them in memory at addr.
+            The number u2 is how many it read, which is u1 unless the file ended first.
+            The ior is 0 if it worked, -39 if the file ended first, or -70 if it couldn't read.
+
+                S" abcdef" S>FILE VALUE LETTERS
+                PAD 4 LETTERS READ-EXACTLY THROW  PAD SWAP TYPE  \ abcd
+                PAD 4 LETTERS READ-EXACTLY .  PAD SWAP TYPE  \ -39 ef
+                LETTERS CLOSE-FILE THROW
+
+            It's how a program reads a message whose length comes before it from a socket, a pipe or a serial port, where READ-FILE leaves what has arrived.
+            If Ctrl+C, TIMEOUT-EXECUTE or KILL stops it while it waits, what it had read stays in the file for the next read.
+
+            READ-EXACTLY isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: READ-FILE, READ-LINE, READ-SOCKET
             """,
             Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
         ] =
-            Transferring(
-                -70,
-                (state, file, address, length) => {
-                    var count = 0;
-                    while (count < length && file.Read() is var code && code >= 0) {
-                        state.Memory[address + count++] = code;
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                var id = stateStack.Pop();
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                if (!state.TryGetFile(id, out var file)) {
+                    stateStack.Push(0, -70);
+                    return Result.Ok;
+                }
+
+                file.Mark();
+
+                try {
+                    var count = Receive(state, file, address, length, exact: true);
+
+                    stateStack.Push(count, count < length ? Errors.EndOfFile : 0);
+                }
+                catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) {
+                    file.Rewind();
+
+                    if (exception is Interruption and not Refusal) {
+                        return ((Interruption)exception).Error;
                     }
 
-                    state.Stack.Push(count);
-                },
-                1
-            ),
+                    stateStack.Push(0, exception is Refusal refusal ? refusal.Error.Code : -70);
+                }
+                finally {
+                    file.Unmark();
+                }
+
+                return Result.Ok;
+            }),
 
         ["READ-LINE", """
             ( addr u1 fileid -- u2 flag ior )
@@ -611,6 +669,8 @@ internal static partial class Words {
                 EXAMPLE .LINES  \ One Two
                 EXAMPLE CLOSE-FILE THROW
 
+            A line ends at a line feed, a carriage return, or both, and READ-LINE doesn't wait for a line feed after a carriage return, so a device that ends its lines with a carriage return is answered at once.
+            If Ctrl+C, TIMEOUT-EXECUTE or KILL stops it while it waits, the part of the line it had read stays in the file for the next read.
             In other Forths, the memory might need room for two more characters than u1.
 
             See also: READ-FILE, EACH-LINE, OPEN-FILE, WRITE-LINE
@@ -620,28 +680,41 @@ internal static partial class Words {
             Transferring(
                 -71,
                 (state, file, address, length) => {
-                    var atEnd = length == 0 && file.Peek() < 0;
-                    var count = 0;
+                    file.Mark();
 
-                    while (count < length) {
-                        var code = file.Read();
-                        if (code is < 0 or '\n') {
-                            atEnd = code < 0 && count == 0;
-                            break;
-                        }
-
-                        if (code == '\r') {
-                            if (file.Peek() == '\n') {
-                                file.Read();
-                            }
-
-                            break;
-                        }
-
-                        state.Memory[address + count++] = code;
+                    try {
+                        Line(state, file, address, length);
+                    }
+                    catch {
+                        file.Rewind();
+                        throw;
+                    }
+                    finally {
+                        file.Unmark();
                     }
 
-                    state.Stack.Push(count, Flag(!atEnd));
+                    static void Line(State state, Fid file, long address, int length) {
+                        var bytes = Bytes(file);
+                        var atEnd = length == 0 && file.Peek() < 0;
+                        var count = 0;
+
+                        while (count < length) {
+                            var code = bytes is not null && bytes.Ascii(out var ascii) ? ascii : file.Read();
+                            if (code is < 0 or '\n') {
+                                atEnd = code < 0 && count == 0;
+                                break;
+                            }
+
+                            if (code == '\r') {
+                                AfterReturn(file);
+                                break;
+                            }
+
+                            state.Memory[address + count++] = code;
+                        }
+
+                        state.Stack.Push(count, Flag(!atEnd));
+                    }
                 },
                 2
             ),
@@ -657,7 +730,7 @@ internal static partial class Words {
                 EXAMPLE CLOSE-FILE THROW
 
             Use WRITE-LINE instead to end the line after the string.
-            In a file opened with BIN, each character is a byte, and one above 255 throws exception -12 before anything is written.
+            In a file opened with BIN, a socket, a serial port or a pipe, each character is a byte, and one above 255 throws exception -12 before anything is written, so put OPEN-TEXT over it to write UTF-8 text.
 
             It's a selector of WRITER, so it also writes to a file id made in Forth.
 
@@ -677,17 +750,26 @@ internal static partial class Words {
                 S" Hello" EXAMPLE WRITE-LINE THROW
                 EXAMPLE CLOSE-FILE THROW
 
-            In a file opened with BIN, each character is a byte, and one above 255 throws exception -12 before anything is written.
+            It writes the string and the line feed together, so a socket sends them as one.
+            In a file opened with BIN, a socket, a serial port or a pipe, each character is a byte, and one above 255 throws exception -12 before anything is written, so put OPEN-TEXT over it to write UTF-8 text.
 
-            See also: WRITE-FILE, CREATE-FILE, READ-LINE
+            See also: WRITE-FILE, CREATE-FILE, READ-LINE, OPEN-TEXT
             """,
             Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
         ] =
             Transferring(
                 -76,
                 (state, file, address, length) => {
-                    file.Write(state.Memory.Span(address, length));
-                    file.Write(['\n']);
+                    var line = ArrayPool<long>.Shared.Rent(length + 1);
+
+                    try {
+                        state.Memory.Span(address, length).CopyTo(line);
+                        line[length] = '\n';
+                        file.Write(line.AsSpan(0, length + 1));
+                    }
+                    finally {
+                        ArrayPool<long>.Shared.Return(line);
+                    }
                 },
                 0
             ),
@@ -709,7 +791,7 @@ internal static partial class Words {
             Waiting.When("If another task is still loading the same file, it waits until that's done.")
         ] =
             Take((state, id) =>
-                state.TryGetFile(id, out var file) && file is StreamFid { Path: string path }
+                state.TryGetFile(id, out var file) && file.Beneath is StreamFid { Path: string path }
                     ? Interpreter.IncludeFile(state, id, path)
                     : new Error(Errors.FileError, "Invalid file.")),
 
@@ -875,7 +957,7 @@ internal static partial class Words {
 
                 try {
                     using var stream = state.FileSystem.Create(name, FileMode.Create, FileAccess.Write);
-                    new StreamFid(stream, binary: false).Write(state.Memory.Span(text, length));
+                    Fid.Of(stream, binary: false).Write(state.Memory.Span(text, length));
 
                     return Result.Ok;
                 }
@@ -895,8 +977,8 @@ internal static partial class Words {
                 EXAMPLE SLURP-FID  2DUP TYPE  DROP FREE THROW  \ Hello
                 EXAMPLE CLOSE-FILE THROW
 
-            STDIN SLURP-FID reads everything that's piped into Ian's Forth.
-            It reads text, or bytes if the file was opened with BIN.
+            STDIN SLURP-FID reads everything that's piped into Ian's Forth as text, and STDIN >BYTES SLURP-FID reads it as bytes.
+            It reads text from a file opened without BIN, and bytes from a socket, a pipe, a serial port or a file opened with BIN.
             It throws exception -37 if it can't read the file.
 
             SLURP-FID isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -953,6 +1035,7 @@ internal static partial class Words {
             When you run ians-forth count.fth < notes.txt, and count.fth uses COUNT-LINES ., it prints how many lines notes.txt has.
 
             Copy it with MOVE if you need it for longer.
+            It doesn't wait for a line feed after a carriage return, as READ-LINE doesn't.
             It throws exception -37 if it can't read the file.
 
             EACH-LINE isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -981,6 +1064,7 @@ internal static partial class Words {
 
                 var memory = state.Memory;
                 var capacity = 256L;
+                var bytes = Bytes(file);
 
                 var line = memory.Allocate(capacity);
 
@@ -990,7 +1074,7 @@ internal static partial class Words {
                     while (code >= 0) {
                         var length = 0L;
 
-                        for (; code is >= 0 and not ('\n' or '\r'); code = file.Read()) {
+                        for (; code is >= 0 and not ('\n' or '\r'); code = bytes is not null && bytes.Ascii(out var ascii) ? ascii : file.Read()) {
                             if (length == capacity && !memory.TryResize(line, capacity *= 2)) {
                                 return capacity > Memory.Limit ? Errors.TooLong() : Errors.Thrown(-59);
                             }
@@ -998,8 +1082,8 @@ internal static partial class Words {
                             memory[line + length++] = code;
                         }
 
-                        if (code == '\r' && file.Peek() == '\n') {
-                            file.Read();
+                        if (code == '\r') {
+                            AfterReturn(file);
                         }
 
                         stateStack.Push(line, length);
@@ -1048,7 +1132,8 @@ internal static partial class Words {
 
             It works with READ-LINE, READ-FILE, EACH-LINE, EACH-ROW, SLURP-FID, COPY-FID and OPEN-GUNZIP, so they read text from HTTP-GET or SH-GET as they read a file.
             FILE-POSITION, REPOSITION-FILE and FILE-SIZE count characters, from 0 at the start of the string.
-            It gives the characters as they are, so it reads text, and the bytes from HEX> or BASE64>, alike.
+            It gives the characters as they are, so it reads text, and the bytes from HEX> or BASE64>, alike, and OPEN-TEXT over it reads those bytes as UTF-8.
+            A cell that isn't a character, such as -1, throws exception -12 when it's read.
             Writing to it fails with the usual ior, and INCLUDE-FILE throws exception -37, so use EVALUATE to run a string instead.
             Since it reads a copy, the string can change or be given back with FREE straight away.
             CLOSE-FILE gives back the copy.
@@ -1166,8 +1251,9 @@ internal static partial class Words {
                 EXAMPLE CLOSE-FILE THROW
 
             Either file can be a socket, a pipe from OPEN-PIPE, or a string from S>FILE or $>FILE, so it saves a download to a file, or sends a file down a socket, without a loop.
-            It copies characters as it reads them, so text stays text, and bytes stay as they are when both files were opened with BIN.
-            Text copied into a file opened with BIN throws exception -12 when it comes to a character above 255.
+            When both files carry bytes, as files, sockets, pipes and serial ports do, beneath any text from OPEN-TEXT or a file opened without BIN, it copies the bytes exactly as they are.
+            Otherwise it copies characters, so text from S>FILE becomes UTF-8 in a file opened without BIN, and throws exception -12 at a character above 255 in a file opened with BIN or a socket.
+            A layer from UTF8 STRICT is copied a character at a time too, so the copy is checked.
             It doesn't close either file.
 
             COPY-FID isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -1191,7 +1277,7 @@ internal static partial class Words {
                 }
 
                 try {
-                    if (from is StreamFid input && to is StreamFid output && input.Binary == output.Binary) {
+                    if (Raw(from) is { } input && Raw(to) is { } output) {
                         var bytes = new byte[1 << 16];
 
                         for (var read = input.ReadBytes(bytes); read > 0; read = input.ReadBytes(bytes)) {
@@ -1200,29 +1286,9 @@ internal static partial class Words {
                     }
                     else {
                         var codes = new long[4096];
-                        var ended = false;
 
-                        while (!ended) {
-                            var count = 0;
-
-                            while (count < codes.Length) {
-                                var code = from.Read();
-
-                                if (code < 0) {
-                                    ended = true;
-                                    break;
-                                }
-
-                                codes[count++] = code;
-
-                                if (from is StreamFid { Buffered: false } or ForthFid { Buffered: false }) {
-                                    break;
-                                }
-                            }
-
-                            if (count > 0) {
-                                to.Write(codes.AsSpan(0, count));
-                            }
+                        for (var read = from.Read(codes); read > 0; read = from.Read(codes)) {
+                            to.Write(codes.AsSpan(0, read));
                         }
                     }
 
@@ -1234,9 +1300,160 @@ internal static partial class Words {
                 catch (Interruption interruption) {
                     return interruption.Error;
                 }
-                catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException) {
+                catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) {
                     stateStack.Push(Errors.CopyFidFailed);
                 }
+
+                return Result.Ok;
+            }),
+
+        ["OPEN-TEXT", """
+            ( fileid1 encoding -- fileid2 ior )
+
+            Puts a layer of text over the file id fileid1, and leaves fileid2 for it, which decodes the bytes it reads as text and encodes the text written to it as bytes.
+            The encoding comes from UTF8, which puts U+FFFD, the replacement character, in place of bytes that aren't UTF-8, or UTF8 STRICT, which leaves -273 for them instead.
+
+                S" 636166c3a9" HEX> S>FILE VALUE PRINTED
+                PRINTED UTF8 OPEN-TEXT THROW VALUE CAFE
+                PAD 80 CAFE READ-FILE THROW  PAD SWAP TYPE  \ café
+                CAFE CLOSE-FILE THROW  PRINTED CLOSE-FILE THROW
+
+            Sockets, serial ports and programs' pipes carry bytes, so OPEN-TEXT is how a program reads and writes UTF-8 text on them, where é is two bytes.
+            The layer reads from the buffer of fileid1 and never ahead of what it gives, so a program can read a header through it as text and the rest from fileid1 as bytes.
+            Its FILE-POSITION, REPOSITION-FILE and FILE-SIZE are those of fileid1, in bytes, so it's a value of SEEKER only when fileid1 is.
+            Over a file opened without BIN, it puts the new layer over the file's bytes.
+
+            The file id fileid1 stays yours and stays open, as it does for OPEN-GUNZIP, so close fileid2 first and then fileid1.
+            The ior is 0 if it worked, -21 for STDIN, STDOUT or STDERR, which are text already, -37 if fileid1 isn't open, and -269 if fileid1 neither reads nor writes.
+            Then fileid2 is 0.
+            It throws exception -24 if encoding didn't come from UTF8.
+
+            OPEN-TEXT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: UTF8, STRICT, OPEN-TEXT-EXECUTE, >BYTES, BIN, OPEN-GUNZIP
+            """,
+            Lifetime.Caller("The new file id", "CLOSE-FILE")
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var encoding = stateStack.Pop();
+                var id = stateStack.Pop();
+
+                if ((encoding & ~Strict) != Utf8) {
+                    return Errors.Argument($"Requires an encoding from UTF8, not {encoding}.");
+                }
+
+                if (!state.TryGetFile(id, out var file)) {
+                    stateStack.Push(0, Errors.FileError);
+                }
+                else if (id is >= State.StandardInput and <= State.StandardError) {
+                    stateStack.Push(0, Errors.Unsupported);
+                }
+                else if (!file.CanRead && !file.CanWrite) {
+                    stateStack.Push(0, Errors.InvalidHandle);
+                }
+                else {
+                    stateStack.Push(state.OpenFile(new TextFid(file is TextFid text ? text.Inner : file, (encoding & Strict) != 0, owns: false)), 0);
+                }
+
+                return Result.Ok;
+            }),
+        ["OPEN-TEXT-EXECUTE", """
+            ( i*x fileid1 encoding xt -- j*x )
+
+            Puts a layer of text over fileid1, as OPEN-TEXT does, runs the word with the execution token xt with the new file id on top of the stack, and closes the layer when xt ends, whether it returns or throws.
+            The word takes ( i*x fileid2 -- j*x ).
+
+                : FIRST-LINE ( fileid -- )  PAD 80 ROT READ-LINE THROW DROP  PAD SWAP TYPE ;
+                : AS-TEXT ( fileid -- )  UTF8 ['] FIRST-LINE OPEN-TEXT-EXECUTE ;
+                S" 636166c3a90a" HEX> ' AS-TEXT S>FILE-EXECUTE  \ café
+
+            The file id fileid1 stays open, as it does for OPEN-TEXT, so close it afterwards, as S>FILE-EXECUTE does here.
+            It throws OPEN-TEXT's ior if it can't make the layer.
+
+            OPEN-TEXT-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-TEXT, UTF8, OPEN-GUNZIP-EXECUTE, SCOPE-EXECUTE
+            """
+        ] =
+            Scoped("OPEN-TEXT", Releasing("OPEN-TEXT-EXECUTE", "CLOSE-FILE")),
+
+        ["UTF8", """
+            ( -- encoding )
+
+            Leaves the encoding that tells OPEN-TEXT to read and write UTF-8, in which a character takes from one to four bytes.
+
+                S" 636166c3a9" HEX> S>FILE VALUE PRINTED
+                PRINTED UTF8 OPEN-TEXT THROW VALUE CAFE
+                CAFE SLURP-FID  2DUP TYPE  DROP FREE THROW  \ café
+                CAFE CLOSE-FILE THROW  PRINTED CLOSE-FILE THROW
+
+            Reading puts U+FFFD, the replacement character, in place of each sequence of bytes that isn't UTF-8, as a file opened without BIN does, so one bad byte doesn't stop a program reading the rest.
+            Writing puts U+FFFD in place of a cell that isn't a character, such as a surrogate, as TYPE does.
+            STRICT after it checks the text instead.
+
+            UTF8 isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-TEXT, STRICT, UTF8>, >UTF8
+            """
+        ] =
+            Constant(Utf8),
+
+        ["STRICT", """
+            ( encoding1 -- encoding2 )
+
+            Goes after UTF8 to make OPEN-TEXT check the text, as UTF8> does, rather than put U+FFFD in place of bad bytes.
+
+                S" 636166c328" HEX> S>FILE VALUE GARBLED
+                GARBLED UTF8 STRICT OPEN-TEXT THROW VALUE CHECKED
+                PAD 80 CHECKED READ-FILE THROW  PAD SWAP TYPE  \ caf
+                PAD 80 CHECKED READ-FILE . .  \ -273 0
+                CHECKED CLOSE-FILE THROW  GARBLED CLOSE-FILE THROW
+
+            READ-FILE leaves the text before the first bad byte with an ior of 0, and the next read leaves 0 and -273, with the bad bytes still in the file beneath.
+            READ-LINE leaves -273 for a line with a bad byte in it, and both leave -39 when the file ends partway through a character.
+            Writing a cell that isn't a character, such as a surrogate or a number above $10FFFF, throws exception -12 and writes nothing.
+
+            STRICT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: UTF8, OPEN-TEXT, UTF8>
+            """
+        ] =
+            Operator(encoding => encoding | Strict),
+
+        [">BYTES", """
+            ( fileid1 -- fileid2 )
+
+            Leaves a file id for the bytes beneath the text of fileid1, so a program can read or write them as they are.
+
+                S" café" S" menu.txt" SPIT-FILE
+                S" menu.txt" R/O OPEN-FILE THROW VALUE MENU
+                PAD 80 MENU >BYTES READ-FILE THROW .  \ 5
+                MENU CLOSE-FILE THROW
+
+            A file opened without BIN, a layer from OPEN-TEXT, and STDIN, STDOUT and STDERR read and write text over bytes, as Python's text files do over their buffer, and fileid2 is those bytes.
+            So STDIN >BYTES SLURP-FID reads what's piped into Ian's Forth as bytes, for SHA256 or GUNZIP, and STDOUT >BYTES writes bytes to standard output as they are.
+            Any other file id carries bytes, or characters as they are, already, so fileid2 is fileid1.
+            The text and the bytes share one buffer, so a program can read the start of a file as text and the rest as bytes.
+            Close fileid1, not fileid2, when you've finished with both, since CLOSE-FILE on a fileid2 that isn't fileid1 does nothing and leaves 0.
+            It throws exception -37 if fileid1 isn't open.
+
+            >BYTES isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-TEXT, BIN, STDIN, STDOUT, SLURP-FID
+            """,
+            Lifetime.Owner("The file id", "fileid1's", "fileid1 is closed")
+        ] =
+            Take((state, id) => {
+                if (!state.TryGetFile(id, out var file)) {
+                    return new Error(Errors.FileError, "Invalid file.");
+                }
+
+                state.Stack.Push(ReferenceEquals(file.Beneath, file) ? id : state.View(id, file.Beneath));
 
                 return Result.Ok;
             }),
@@ -1259,6 +1476,7 @@ internal static partial class Words {
             The method stores up to u1 characters at addr, and leaves how many it stored, with 0 for the end of the file.
             It can store fewer than u1 and more the next time, so it suits text that arrives in pieces.
             The words that read the value ask for a few thousand characters at a time, and keep what they don't use yet for the next read.
+            READ-FILE on the value leaves what one call of the method left, so a value that reads a socket passes on each piece as it arrives.
             A nonzero ior from the method comes out of READ-FILE and READ-LINE as their ior, and words without one, such as EACH-LINE, throw it.
 
             READER isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -1326,7 +1544,7 @@ internal static partial class Words {
                 S" Hello" S>FILE VALUE GREETING
                 GREETING SLURP-FID TYPE  GREETING REWIND  GREETING SLURP-FID TYPE  \ HelloHello
 
-            A value of an implementation of SEEKER in Forth is one too.
+            A layer from OPEN-TEXT is one when the file id beneath it is, and a value of an implementation of SEEKER in Forth is one too.
             The words that read it keep what they've read ahead, so FILE-POSITION leaves where the next read starts, and REPOSITION-FILE and writing drop what was read ahead.
 
             SEEKER isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -1384,7 +1602,7 @@ internal static partial class Words {
             }
             else {
                 var stream = state.FileSystem.Create(name, mode, access);
-                stateStack.Push(state.OpenFile(new StreamFid(stream, binary, (stream as FileStream)?.Name)), 0);
+                stateStack.Push(state.OpenFile(Fid.Of(stream, binary, (stream as FileStream)?.Name)), 0);
             }
         }
         catch (Refusal refusal) {
@@ -1420,7 +1638,7 @@ internal static partial class Words {
             catch (Interruption interruption) {
                 return interruption.Error;
             }
-            catch (Exception exception) when (exception is IOException or NotSupportedException) {
+            catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException) {
             }
         }
 
@@ -1458,7 +1676,7 @@ internal static partial class Words {
         catch (Interruption interruption) {
             return interruption.Error;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or ObjectDisposedException) {
             stateStack.Push(failure);
         }
 
@@ -1492,7 +1710,7 @@ internal static partial class Words {
             catch (Interruption interruption) {
                 return interruption.Error;
             }
-            catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException) { }
+            catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) { }
 
             while (stateStack.Count > depth) {
                 stateStack.Pop();
@@ -1543,25 +1761,85 @@ internal static partial class Words {
         var codes = new long[4096];
         var count = 0;
 
-        for (var code = file.Read(); code >= 0; code = file.Read()) {
+        while (true) {
             if (count == codes.Length) {
                 if (count == Memory.Limit) {
-                    return Errors.TooLong();
+                    return file.Read(new long[1]) == 0 ? Done() : Errors.TooLong();
                 }
 
                 Array.Resize(ref codes, Math.Min(count * 2, Memory.Limit));
             }
 
-            codes[count++] = code;
+            var read = file.Read(codes.AsSpan(count));
+
+            if (read == 0) {
+                return Done();
+            }
+
+            count += read;
         }
 
-        if (!state.Memory.TryHand(count, out var address)) {
-            return Errors.Thrown(-59);
+        Result Done() {
+            if (!state.Memory.TryHand(count, out var address)) {
+                return Errors.Thrown(-59);
+            }
+
+            codes.AsSpan(0, count).CopyTo(state.Memory.Span(address, count));
+            state.Stack.Push(address, count);
+
+            return Result.Ok;
         }
-
-        codes.AsSpan(0, count).CopyTo(state.Memory.Span(address, count));
-        state.Stack.Push(address, count);
-
-        return Result.Ok;
     }
+
+    private static int Receive(State state, Fid file, long address, int length, bool exact) {
+        var chunk = ArrayPool<long>.Shared.Rent(Math.Clamp(length, 1, 1 << 16));
+
+        try {
+            var count = 0;
+
+            while (count < length) {
+                int read;
+
+                try {
+                    read = file.Read(chunk.AsSpan(0, Math.Min(length - count, chunk.Length)));
+                }
+                catch (Refusal) when (count > 0 && !exact) {
+                    break;
+                }
+
+                if (read == 0) {
+                    break;
+                }
+
+                chunk.AsSpan(0, read).CopyTo(state.Memory.Span(address + count, read));
+                count += read;
+
+                if (!exact && !file.Fills && !(read == chunk.Length && file.Ready)) {
+                    break;
+                }
+            }
+
+            return count;
+        }
+        finally {
+            ArrayPool<long>.Shared.Return(chunk);
+        }
+    }
+
+    private static void AfterReturn(Fid file) {
+        if (file.Fills || file.Ready) {
+            if (file.Peek() == '\n') {
+                file.Read();
+            }
+        }
+        else {
+            file.Returned = true;
+        }
+    }
+
+    private static StreamFid? Bytes(Fid file) =>
+        file as StreamFid ?? (file as TextFid)?.Inner as StreamFid;
+
+    private static StreamFid? Raw(Fid file) =>
+        file is not TextFid { Strict: true } && file.Beneath is StreamFid stream ? stream : null;
 }

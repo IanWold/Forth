@@ -10,8 +10,14 @@ internal class FidStream(Fid file, Action closing) : ReadOnlyStream(closing) {
         set => file.Position = value;
     }
 
-    public override int Read(Span<byte> output) =>
-        file.ReadBytes(output);
+    public override int Read(Span<byte> output) {
+        try {
+            return file.ReadBytes(output);
+        }
+        catch (ObjectDisposedException) {
+            throw new IOException("Requires the file it reads to stay open.");
+        }
+    }
 
     public override long Seek(long offset, SeekOrigin origin) =>
         Position = origin switch {

@@ -1,24 +1,26 @@
 using System.Buffers;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Forth;
 
-internal class StreamFid(Stream stream, bool binary, string? path = null) : Fid {
-    private readonly byte[] buffer = new byte[4096];
+internal class StreamFid(Stream stream, string? path = null) : Fid {
+    private byte[] buffer = new byte[4096];
     private int start;
     private int end;
+    private int mark = -1;
+    private bool returned;
+    private bool marked;
 
     public string? Path => path;
-
-    public bool Binary => binary;
-
-    public bool Buffered => start < end;
 
     public override long Position {
         get => stream.Position - (end - start);
         set {
             stream.Position = value;
             start = end = 0;
+            mark = mark < 0 ? -1 : 0;
+            returned = false;
         }
     }
 
@@ -34,72 +36,91 @@ internal class StreamFid(Stream stream, bool binary, string? path = null) : Fid 
     public override bool CanSeek =>
         stream.CanSeek;
 
+    public override bool Fills =>
+        stream.CanSeek;
+
+    public override bool Ready =>
+        start < end && !(returned && end - start == 1 && buffer[start] == '\n');
+
+    public override bool Returned {
+        get => returned;
+        set => returned = value;
+    }
+
+    public override ReadOnlySpan<byte> Held =>
+        buffer.AsSpan(start, end - start);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool Ascii(out long code) {
+        if (start < end && buffer[start] < 0x80 && !returned) {
+            code = buffer[start++];
+            return true;
+        }
+
+        code = 0;
+        return false;
+    }
+
+    public bool Character(out long code) {
+        if (!returned && Rune.DecodeFromUtf8(buffer.AsSpan(start, end - start), out var rune, out var size) == OperationStatus.Done) {
+            code = rune.Value;
+            start += size;
+            return true;
+        }
+
+        code = 0;
+        return false;
+    }
+
     public override long Read() {
-        if (start < end && (binary || buffer[start] < 0x80)) {
+        if (start < end && !returned) {
             return buffer[start++];
         }
 
-        var code = Decode(out var size);
-        start += size;
+        Resume();
 
-        return code;
+        return start < end || Fill(1) ? buffer[start++] : -1;
     }
 
-    public override long Peek() =>
-        start < end && (binary || buffer[start] < 0x80) ? buffer[start] : Decode(out _);
-
-    public override void Write(ReadOnlySpan<long> text) {
-        if (binary) {
-            for (var i = 0; i < text.Length; i++) {
-                if ((ulong)text[i] > 255) {
-                    throw new Interruption(new Error(Errors.TypeMismatch, $"Requires bytes from 0 to 255 in a file opened with BIN, not {text[i]} at index {i}, so use >UTF8 first for text."));
-                }
-            }
+    public override long Peek() {
+        if (start < end && !returned) {
+            return buffer[start];
         }
 
-        Settle();
+        Resume();
 
-        var bytes = ArrayPool<byte>.Shared.Rent(binary ? text.Length : text.Length * 4);
-        var count = 0;
-
-        if (binary) {
-            foreach (var code in text) {
-                bytes[count++] = (byte)code;
-            }
-        }
-        else {
-            foreach (var code in text) {
-                if (code is >= 0 and < 0x80) {
-                    bytes[count++] = (byte)code;
-                }
-                else {
-                    count += ToRune(code).EncodeToUtf8(bytes.AsSpan(count));
-                }
-            }
-        }
-
-        try {
-            stream.Write(bytes, 0, count);
-        }
-        finally {
-            ArrayPool<byte>.Shared.Return(bytes);
-        }
+        return start < end || Fill(1) ? buffer[start] : -1;
     }
 
-    public override void Resize(long length) {
-        Settle();
-        stream.SetLength(length);
+    public override int Read(Span<long> output) {
+        Resume();
+
+        if (output.IsEmpty || (start == end && !Fill(1))) {
+            return 0;
+        }
+
+        var count = Math.Min(output.Length, end - start);
+
+        for (var i = 0; i < count; i++) {
+            output[i] = buffer[start + i];
+        }
+
+        start += count;
+
+        return count;
     }
-
-    public override void Flush() =>
-        stream.Flush();
-
-    public override void Close() =>
-        stream.Dispose();
 
     public override int ReadBytes(Span<byte> output) {
+        Resume();
+
         if (start == end) {
-            return stream.Read(output);
+            if (mark < 0 && output.Length >= buffer.Length) {
+                return stream.Read(output);
+            }
+
+            if (!Fill(1)) {
+                return 0;
+            }
         }
 
         var count = Math.Min(output.Length, end - start);
@@ -110,8 +131,67 @@ internal class StreamFid(Stream stream, bool binary, string? path = null) : Fid 
         return count;
     }
 
-    public void WriteBytes(ReadOnlySpan<byte> bytes) =>
+    public override ReadOnlySpan<byte> Ahead(int count) {
+        Resume();
+        Fill(count);
+
+        return Held;
+    }
+
+    public override void Skip(int count) =>
+        start += count;
+
+    public override void Write(ReadOnlySpan<long> text) {
+        for (var i = 0; i < text.Length; i++) {
+            if ((ulong)text[i] > 255) {
+                throw new Interruption(new Error(Errors.TypeMismatch, $"Requires bytes from 0 to 255, not {text[i]} at index {i}, so use >UTF8 first, or OPEN-TEXT, for text."));
+            }
+        }
+
+        var bytes = ArrayPool<byte>.Shared.Rent(text.Length);
+
+        try {
+            for (var i = 0; i < text.Length; i++) {
+                bytes[i] = (byte)text[i];
+            }
+
+            Settle().Write(bytes, 0, text.Length);
+        }
+        finally {
+            ArrayPool<byte>.Shared.Return(bytes);
+        }
+    }
+
+    public override void WriteBytes(ReadOnlySpan<byte> bytes) =>
         Settle().Write(bytes);
+
+    public override void Resize(long length) {
+        Settle();
+        stream.SetLength(length);
+    }
+
+    public override void Mark() {
+        if (mark < 0) {
+            mark = start;
+            marked = returned;
+        }
+    }
+
+    public override void Rewind() {
+        if (mark >= 0) {
+            start = mark;
+            returned = marked;
+        }
+    }
+
+    public override void Unmark() =>
+        mark = -1;
+
+    public override void Flush() =>
+        stream.Flush();
+
+    public override void Close() =>
+        stream.Dispose();
 
     public Stream Settle() {
         if (start < end && stream.CanSeek) {
@@ -122,36 +202,12 @@ internal class StreamFid(Stream stream, bool binary, string? path = null) : Fid 
         return stream;
     }
 
-    private long Decode(out int size) {
-        size = 0;
-        if (!Fill(1)) {
-            return -1;
-        }
+    private void Resume() {
+        if (returned) {
+            returned = false;
 
-        int first = buffer[start];
-        size = 1;
-
-        if (binary || first < 0x80) {
-            return first;
-        }
-
-        var needed = first switch {
-            < 0xC2 => 1,
-            < 0xE0 => 2,
-            < 0xF0 => 3,
-            < 0xF5 => 4,
-            _ => 1,
-        };
-
-        for (var count = Math.Min(needed, end - start); ; count++) {
-            var status = Rune.DecodeFromUtf8(buffer.AsSpan(start, count), out var rune, out size);
-
-            if (status == OperationStatus.Done) {
-                return rune.Value;
-            }
-
-            if (status == OperationStatus.InvalidData || count == needed || !Fill(count + 1)) {
-                return 0xFFFD;
+            if ((start < end || Fill(1)) && buffer[start] == '\n') {
+                start++;
             }
         }
     }
@@ -161,14 +217,23 @@ internal class StreamFid(Stream stream, bool binary, string? path = null) : Fid 
             return true;
         }
 
-        if (start > 0) {
-            buffer.AsSpan(start, end - start).CopyTo(buffer);
-            end -= start;
-            start = 0;
+        var keep = mark >= 0 ? mark : start;
+
+        if (keep > 0) {
+            buffer.AsSpan(keep, end - keep).CopyTo(buffer);
+            
+            end -= keep;
+            start -= keep;
+            mark = mark >= 0 ? 0 : -1;
         }
 
-        while (end < count) {
+        if (start + count > buffer.Length || end == buffer.Length) {
+            Array.Resize(ref buffer, Math.Max(buffer.Length * 2, start + count));
+        }
+
+        while (end - start < count) {
             var read = stream.Read(buffer, end, buffer.Length - end);
+
             if (read == 0) {
                 return false;
             }

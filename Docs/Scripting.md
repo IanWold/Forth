@@ -233,7 +233,7 @@ S" shopping.txt" R/O ' SHOUT OPEN-FILE-EXECUTE  \ - milk!
 
 [Memory and Resources](Memory.md) has more words like it, for memory, tables and the other things that a program gives back.
 
-The standard file words, such as `OPEN-FILE`, `READ-LINE`, and `WRITE-LINE`, work too. Files are UTF-8 text, unless they're opened with `BIN`, which reads and writes one byte at a time.
+The standard file words, such as `OPEN-FILE`, `READ-LINE`, and `WRITE-LINE`, work too. Files are UTF-8 text, unless they're opened with `BIN`, which reads and writes one byte at a time, and [Streams](#streams) shows how sockets, serial ports and other programs carry bytes.
 
 `COPY-FILE` copies a file, and `COPY-FID` copies the rest of an open file into another, which could be `STDOUT`, a socket or a pipe:
 
@@ -471,7 +471,7 @@ SHOUTER SLURP-FID  2DUP TYPE  DROP FREE THROW  \ HELLO
 SHOUTER CLOSE-PIPE THROW .  \ 0
 ```
 
-What the program prints is read as it comes, so a program can write as much as it likes to the file before it reads anything back.
+What the program prints is read as it comes, so a program can write as much as it likes to the file before it reads anything back. A pipe carries bytes rather than text, which makes no difference to ASCII text such as this, and the next section shows how to read and write other text through one.
 
 Other tasks take their turns while a command or program runs, and while reading or writing waits for one, so several tasks can run commands at once. Each task has its own `$?`.
 
@@ -484,6 +484,52 @@ Other tasks take their turns while a command or program runs, and while reading 
 ```
 
 The limit stops loops, `MS`, sockets, HTTP requests and the regex words too. Ctrl+C throws -28 instead, so `CATCH` can tell the two apart.
+
+## Streams
+
+Files, sockets, serial ports and programs all carry bytes, and a program says when they're text. A file opened without `BIN` is text already, as [Files](#files) shows, but a socket, a serial port and a program's pipe give each byte as a character from 0 to 255, and take one byte for each character, so a binary protocol or a compressed download reads exactly what was sent. Text that only has ASCII characters is the same as its bytes, so a program that sends and reads ASCII lines, as most devices and many protocols do, reads them as lines either way:
+
+```forth
+S" printf" S" humidity 52\n" 2 R/O OPEN-PROGRAM THROW VALUE READING
+PAD 80 READING READ-LINE THROW DROP  PAD SWAP TYPE  \ humidity 52
+READING CLOSE-PIPE THROW DROP
+```
+
+`OPEN-TEXT` puts a layer of text over any file id. It decodes UTF-8 as it reads and encodes it as it writes, so é is two bytes in the stream and one character to the program. `UTF8` puts U+FFFD in place of bytes that aren't UTF-8, as a file opened without `BIN` does, and `OPEN-TEXT-EXECUTE` closes the layer when its word ends:
+
+```forth
+: FIRST-LINE ( fileid -- )  PAD 80 ROT READ-LINE THROW DROP  PAD SWAP TYPE ;
+: AS-TEXT ( fileid -- )  UTF8 ['] FIRST-LINE OPEN-TEXT-EXECUTE ;
+S" printf" S" caf\303\251\n" 2 R/O ' AS-TEXT OPEN-PROGRAM-EXECUTE  \ café
+```
+
+Without the layer, `FIRST-LINE` would leave the five bytes of café, and `TYPE` would show the last two as Ã©. Writing without one sends each character as a byte, so é goes as the single byte 233, which isn't UTF-8, and ☕, which is above 255, throws exception -12 before anything is written. `UTF8 STRICT` checks the text instead of replacing it: `READ-FILE` leaves the text before the first bad byte, and the next read leaves 0 and -273, with the bad bytes still in the stream.
+
+The layer reads from the stream's own buffer and never ahead of what it gives, so a program can read a header as text and the rest from the stream itself as bytes, as an HTTP response or a file format with a text header needs. Closing the layer closes only the layer, so close the stream afterwards, or open both with `-EXECUTE` words, as above, or register both with `CLOSE-LATER` in a scope, which closes the newest first. `OPEN-GUNZIP` works the same way, and always gives bytes, so a compressed text file needs `OPEN-TEXT` over it too.
+
+Standard input, output and error stay text, since that's what a pipeline passes along, and `>BYTES` leaves the bytes beneath them, or beneath any text file id, so a script can hash or unpack what's piped into it. Save this as `hash.fth`:
+
+```forth hash.fth
+STDIN >BYTES SLURP-FID  2DUP SHA256 >HEX TYPE CR  DROP FREE THROW
+```
+
+```console
+$ printf 'hello' | ians-forth hash.fth
+2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
+```
+
+The file id that `>BYTES` leaves belongs to the one it was given, so close only that one, when you've finished with both.
+
+A read from a socket, a pipe or a serial port leaves what has arrived, which can be less than was asked for, and the next read leaves more. `READ-LINE`, `EACH-LINE` and `SLURP-FID` put the pieces together, and `READ-LINE` ends a line at a carriage return without waiting to see whether a line feed follows, so a device that ends its lines with a carriage return is answered at once. `READ-EXACTLY` waits for as many characters as it's asked for, which a protocol with a length in front of each message needs, and leaves -39 if the stream ends first. A `TRICKLE` value, from [Making a file id in Forth](#making-a-file-id-in-forth), shows both:
+
+```forth
+S" abcdef" S>FILE TRICKLE TO SHOPPING
+PAD 6 SHOPPING READ-FILE THROW .  \ 4
+PAD 2 SHOPPING READ-EXACTLY THROW .  \ 2
+SHOPPING CLOSE-FILE THROW
+```
+
+A file, a string or a file in a file system has the rest of its data already, so `READ-FILE` on one leaves as much as it's asked for until the end, as the standard says.
 
 ## Watching a program as you write it
 

@@ -34,6 +34,7 @@ S" bytetest.fth" INCLUDED
 S" datetest.fth" INCLUDED
 S" nettest.fth" INCLUDED
 S" serialtest.fth" INCLUDED
+S" streamtest.fth" INCLUDED
 S" termtest.fth" INCLUDED
 S" picturetest.fth" INCLUDED
 S" devtest.fth" INCLUDED

@@ -51,6 +51,7 @@ internal class Output(TextWriter writer, bool terminal = false) {
     }
 
     public Job? Job { get; set; }
+    public Stream? Raw { get; init; }
     public bool IsConsole => Direct && original == Console.Out && !Console.IsOutputRedirected;
     public bool IsMarked => position == Position.Marked;
     public bool IsTerminal => Direct && (terminal || IsConsole && Theme.Escapes);
@@ -110,6 +111,22 @@ internal class Output(TextWriter writer, bool terminal = false) {
 
         target.Write(text);
         position = text[^1] == '\n' ? Position.LineStart : Position.MidLine;
+    }
+
+    public bool WriteRaw(ReadOnlySpan<byte> bytes) {
+        if (Raw is not { } raw || target != original) {
+            return false;
+        }
+
+        target.Flush();
+        raw.Write(bytes);
+        raw.Flush();
+
+        if (!bytes.IsEmpty) {
+            position = bytes[^1] == '\n' ? Position.LineStart : Position.MidLine;
+        }
+
+        return true;
     }
 
     public void WriteLine(string text = "") {

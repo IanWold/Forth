@@ -65,7 +65,7 @@ The stack-effect checker knows what each selector does from its comment, so it c
 
 ## A station on a serial port
 
-The real station is a board on a serial port. It answers `humidity` with the humidity, and `log` with each reading it has taken, one to a line, and then an empty line. It runs on a battery, and answers `battery` with how full it is, in percent.
+The real station is a board on a serial port. It answers `humidity` with the humidity, and `log` with each reading it has taken, one to a line, and then an empty line. It runs on a battery, and answers `battery` with how full it is, in percent. A serial port carries bytes, and the board speaks ASCII, which is the same as its bytes, so the program reads and writes its lines as they are.
 
 The battery is something that only some stations have, so it goes in an interface of its own, rather than in `STATION`:
 

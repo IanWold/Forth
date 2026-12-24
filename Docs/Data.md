@@ -595,7 +595,7 @@ S" 636166c3" HEX> ' UTF8> CATCH .  2DROP  \ -39
 S" 636166c328" HEX> UTF8>  \ UTF8>: Requires UTF-8, not the malformed character at index 3.
 ```
 
-Reading text is more forgiving. A file opened without `BIN`, a socket, or the output of another program puts the replacement character, `�`, in place of each broken sequence, so one bad byte in a log doesn't stop a program reading the rest. Open the file with `BIN` and use `UTF8>` to find out whether its bytes are good instead.
+Reading text is more forgiving. A file opened without `BIN`, or a `UTF8` layer from `OPEN-TEXT` over a socket or a program's output, puts the replacement character, `�`, in place of each broken sequence, so one bad byte in a log doesn't stop a program reading the rest. To find out whether the bytes are good instead, read them through `UTF8 STRICT`, which leaves -273 at the first bad one, or open the file with `BIN` and use `UTF8>`.
 
 `SHA256` leaves the hash as 32 bytes, so `>HEX` shows it as the digits that `sha256sum` prints, and `SHA256` of a file opened with `BIN` gives the same hash. `>BASE64URL` writes the kind of base64 that goes in URLs and JSON Web Tokens, and `BASE64>` reads either kind. `HMAC-SHA256` signs a message with a secret key, as many web services ask you to, and leaves bytes too, so the signature can be written however the service wants it:
 
@@ -664,6 +664,8 @@ S" 010300000001" HEX> REQUEST SWAP MOVE
 REQUEST 6 CRC16-MODBUS  REQUEST 6 CHARS + 2 LE!
 REQUEST 8 >HEX TYPE  \ 010300000001840a
 ```
+
+A serial port carries bytes as they are, so `REQUEST 8 PORT WRITE-FILE THROW` sends the message, CRC and all, to a device on the port that `OPEN-SERIAL` left in `PORT`.
 
 `CRC16-XMODEM` is the one that XMODEM and YMODEM file transfers use.
 

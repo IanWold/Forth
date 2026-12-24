@@ -3,7 +3,7 @@ namespace Forth;
 internal static class Kinds {
     public static readonly string[] All = [
         "x", "xd", "n", "+n", "u", "d", "ud", "flag", "true", "false", "char", "xchar",
-        "addr", "a-addr", "xt", "nt", "wid", "ior", "r", "fileid", "fam",
+        "addr", "a-addr", "xt", "nt", "wid", "ior", "r", "fileid", "fam", "encoding",
         "$addr", "a", "b", "dirid", "fs", "server", "interface", "value",
         "vector", "table", "channel", "scanner", "json", "xml", "lib", "color",
     ];

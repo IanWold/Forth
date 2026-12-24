@@ -124,9 +124,9 @@ internal static partial class Words {
             The file id fileid1 comes from OPEN-FILE, OPEN-PIPE, S>FILE or a socket, or is a file id made in Forth.
             It stays yours and stays open, as Go's gzip.NewReader leaves the file it reads, so close fileid2 first and then fileid1, and don't read fileid1 yourself in between.
             The ior is 0 if it worked, so you can use THROW after it.
-            It's -21 for STDIN, STDOUT or STDERR, -37 if fileid1 isn't open, and -269 if fileid1 doesn't read, as a file opened with W/O doesn't.
+            It's -21 for STDIN, STDOUT or STDERR, so use STDIN >BYTES for what's piped in, -37 if fileid1 isn't open, and -269 if fileid1 doesn't read, as a file opened with W/O doesn't.
             Then fileid2 is 0, and fileid1 stays open.
-            The new file reads text, or bytes if fileid1 was opened with BIN.
+            It reads the bytes beneath any text in fileid1, as >BYTES leaves them, and the new file gives bytes, so put OPEN-TEXT over it to read UTF-8 text with characters beyond ASCII.
             Reading it fails with the usual ior, or exception -37, if the data isn't gzip or is damaged.
 
             OPEN-GUNZIP isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -141,7 +141,7 @@ internal static partial class Words {
                     return Result.Ok;
                 }
 
-                if (file is not (StreamFid or StringFid or ForthFid)) {
+                if (id is >= State.StandardInput and <= State.StandardError) {
                     state.Stack.Push(0, Errors.Unsupported);
                     return Result.Ok;
                 }
@@ -151,7 +151,7 @@ internal static partial class Words {
                     return Result.Ok;
                 }
 
-                state.Stack.Push(state.OpenFile(new StreamFid(new GunzipStream(new FidStream(file, () => { })), file is StreamFid { Binary: true })), 0);
+                state.Stack.Push(state.OpenFile(new StreamFid(new GunzipStream(new FidStream(file.Beneath, () => { })))), 0);
 
                 return Result.Ok;
             }),

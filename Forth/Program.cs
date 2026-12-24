@@ -5,8 +5,8 @@ using var writer = Console.IsOutputRedirected
     ? new StreamWriter(Console.OpenStandardOutput(), Console.OutputEncoding, bufferSize: 16384)
     : Console.Out;
 
-var output = new Output(writer);
-var input = new Input(Console.In, output.Flush);
+var output = new Output(writer) { Raw = Console.OpenStandardOutput() };
+var input = new Input(Console.IsInputRedirected ? new FidReader(Fid.Of(Console.OpenStandardInput(), binary: false)) : Console.In, output.Flush);
 
 if (Bundle.Read(Environment.ProcessPath) is { } bundle) {
     var name = OperatingSystem.IsWindows() ? Path.GetFileNameWithoutExtension(Environment.ProcessPath) : Path.GetFileName(Environment.ProcessPath);

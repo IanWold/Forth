@@ -3,11 +3,14 @@ namespace Forth;
 internal class ForthFid(State state, Instance instance) : Fid {
     private const int Chunk = 4096;
 
-    private long[]? buffer;
+    private long[] buffer = [];
+    private byte[] bytes = [];
     private int start;
     private int end;
-
-    public bool Buffered => start < end;
+    private int clean;
+    private int mark = -1;
+    private bool returned;
+    private bool marked;
 
     public override bool CanRead => instance.Methods(Interface.Reader) is not null;
 
@@ -17,6 +20,13 @@ internal class ForthFid(State state, Instance instance) : Fid {
 
     public override bool CanClose => instance.Methods(Interface.Closer) is not null;
 
+    public override bool Ready => start < end && !(returned && end - start == 1 && buffer[start] == '\n');
+
+    public override bool Returned {
+        get => returned;
+        set => returned = value;
+    }
+
     public override long Position {
         get {
             Call(Interface.Seeker, 0, 2);
@@ -24,7 +34,8 @@ internal class ForthFid(State state, Instance instance) : Fid {
         }
         set {
             Call(Interface.Seeker, 1, 0, value, 0);
-            start = end = 0;
+            start = end = clean = 0;
+            returned = false;
         }
     }
 
@@ -35,13 +46,51 @@ internal class ForthFid(State state, Instance instance) : Fid {
         }
     }
 
-    public override long Read() =>
-        start < end || Fill() ? buffer![start++] : -1;
+    public override ReadOnlySpan<byte> Held {
+        get {
+            if (clean < start) {
+                clean = start;
+            }
 
-    public override long Peek() =>
-        start < end || Fill() ? buffer![start] : -1;
+            while (clean < end && buffer[clean] is >= 0 and <= 255 and var code) {
+                bytes[clean++] = (byte)code;
+            }
+
+            return bytes.AsSpan(start, clean - start);
+        }
+    }
+
+    public override long Read() {
+        Resume();
+
+        return start < end || Fill() ? buffer[start++] : -1;
+    }
+
+    public override long Peek() {
+        Resume();
+
+        return start < end || Fill() ? buffer[start] : -1;
+    }
+
+    public override int Read(Span<long> output) {
+        Resume();
+
+        if (output.IsEmpty || (start == end && !Fill())) {
+            return 0;
+        }
+
+        var count = Math.Min(output.Length, end - start);
+
+        buffer.AsSpan(start, count).CopyTo(output);
+
+        start += count;
+
+        return count;
+    }
 
     public override int ReadBytes(Span<byte> output) {
+        Resume();
+
         if (start == end && !Fill()) {
             return 0;
         }
@@ -49,7 +98,7 @@ internal class ForthFid(State state, Instance instance) : Fid {
         var count = Math.Min(output.Length, end - start);
 
         for (var i = 0; i < count; i++) {
-            var code = buffer![start + i];
+            var code = buffer[start + i];
 
             if (code is < 0 or > 255) {
                 throw new Corrupt($"Requires bytes from 0 to 255, not {code}.");
@@ -62,6 +111,29 @@ internal class ForthFid(State state, Instance instance) : Fid {
 
         return count;
     }
+
+    public override ReadOnlySpan<byte> Ahead(int count) {
+        Resume();
+
+        var held = Held;
+
+        while (held.Length < count) {
+            if (clean < end) {
+                throw NotByte(buffer[clean]);
+            }
+
+            if (!Fill()) {
+                break;
+            }
+
+            held = Held;
+        }
+
+        return held;
+    }
+
+    public override void Skip(int count) =>
+        start += count;
 
     public override void Write(ReadOnlySpan<long> text) {
         Settle();
@@ -83,15 +155,49 @@ internal class ForthFid(State state, Instance instance) : Fid {
         Call(Interface.Seeker, 3, 0, length, 0);
     }
 
+    public override void Mark() {
+        if (mark < 0) {
+            mark = start;
+            marked = returned;
+        }
+    }
+
+    public override void Rewind() {
+        if (mark >= 0) {
+            start = mark;
+            returned = marked;
+        }
+    }
+
+    public override void Unmark() =>
+        mark = -1;
+
     public override void Flush() =>
         Call(Interface.Writer, 1, 0);
 
     public override void Close() {
-        start = end = 0;
+        start = end = clean = 0;
         Call(Interface.Closer, 0, 0);
     }
 
     private bool Fill() {
+        var keep = mark >= 0 ? mark : start;
+
+        if (keep > 0) {
+            buffer.AsSpan(keep, end - keep).CopyTo(buffer);
+            bytes.AsSpan(keep, Math.Max(clean - keep, 0)).CopyTo(bytes);
+            
+            end -= keep;
+            start -= keep;
+            clean = Math.Max(clean - keep, 0);
+            mark = mark >= 0 ? 0 : -1;
+        }
+
+        if (buffer.Length - end < Chunk) {
+            Array.Resize(ref buffer, Math.Max(buffer.Length * 2, end + Chunk));
+            Array.Resize(ref bytes, buffer.Length);
+        }
+
         var memory = state.Memory;
         var address = memory.Allocate(Chunk);
 
@@ -108,17 +214,23 @@ internal class ForthFid(State state, Instance instance) : Fid {
                 throw new Interruption(Errors.Address());
             }
 
-            buffer ??= new long[Chunk];
-            
-            memory.Span(address, (int)count).CopyTo(buffer);
+            memory.Span(address, (int)count).CopyTo(buffer.AsSpan(end));
+            end += (int)count;
 
-            start = 0;
-            end = (int)count;
-
-            return end > 0;
+            return count > 0;
         }
         finally {
             memory.TryFree(address);
+        }
+    }
+
+    private void Resume() {
+        if (returned) {
+            returned = false;
+
+            if ((start < end || Fill()) && buffer[start] == '\n') {
+                start++;
+            }
         }
     }
 

@@ -10,6 +10,15 @@ internal class Input(TextReader reader, Action? waiting = null) {
 
     public bool Interactive => reader == Console.In && !Console.IsInputRedirected;
 
+    public bool? Ready =>
+        ahead is not null
+        ? true
+        : reader is FidReader shared
+            ? shared.Ready
+            : null;
+
+    public Fid? Bytes => (reader as FidReader)?.Bytes;
+
     public bool KeyAvailable {
         get {
             waiting?.Invoke();

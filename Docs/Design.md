@@ -204,11 +204,42 @@ S" café" >UTF8 >HEX TYPE  \ 636166c3a9
 S" 636166c3a9" HEX> UTF8> TYPE  \ café
 ```
 
-Everywhere else that text leaves or enters the program, it's UTF-8: files opened without BIN, sockets, pipes, other programs, the terminal, and C's `s` type.
-C's `ws` type is the platform's wide characters, and `b` passes bytes as they are.
->UTF8, >UTF16 and >URL throw -12 for a cell that isn't a character, such as a surrogate or a number above $10FFFF, while TYPE, a file opened without BIN and an HTTP request's body write U+FFFD for one, since output shouldn't fail over a character it can't show.
+Streams carry bytes as they are.
+A socket, a serial port, a program's pipe, a file opened with BIN and what OPEN-GUNZIP unpacks give each byte as a character from 0 to 255, and take characters from 0 to 255, so a framed protocol, a compressed download or a hash reads exactly what was sent.
+On them every length and position counts bytes, and writing a character above 255 throws -12 before anything is written, as it does for a file opened with BIN.
 
-Data that a program decodes is checked, and text that it reads isn't.
+Text is a layer over a stream, chosen on purpose.
+OPEN-TEXT puts one over any READER or WRITER, which decodes UTF-8 as it reads and encodes it as it writes, so its READ-FILE and READ-LINE count characters:
+
+```forth
+S" 636166c3a9" HEX> S>FILE VALUE PRINTED
+PRINTED UTF8 OPEN-TEXT THROW VALUE CAFE
+PAD 80 CAFE READ-FILE THROW  PAD SWAP TYPE  \ café
+CAFE CLOSE-FILE THROW  PRINTED CLOSE-FILE THROW
+```
+
+UTF8 puts U+FFFD, the replacement character, in place of each malformed sequence, as Unicode recommends, so one bad byte in a log doesn't stop a program reading the rest of it.
+UTF8 STRICT checks the text as the decoders do: READ-FILE leaves the characters before the first bad byte, and the next read leaves -273 with the bad bytes still in the stream, or -39 when the stream ends partway through a character.
+A character cut off by a short read waits for the rest of it, under either rule.
+The layer decodes from the stream's own buffer and never reads ahead of what it gives, so its positions are the stream's, in bytes, it's a SEEKER only when the stream is, and a program can read a header as text and go on reading the stream itself as bytes:
+
+```forth
+S\" size 3\nabc" S>FILE VALUE MESSAGE
+MESSAGE UTF8 OPEN-TEXT THROW VALUE HEADER
+PAD 80 HEADER READ-LINE THROW DROP  PAD SWAP TYPE  \ size 3
+PAD 3 MESSAGE READ-EXACTLY THROW  PAD SWAP TYPE  \ abc
+HEADER CLOSE-FILE THROW  MESSAGE CLOSE-FILE THROW
+```
+
+A file opened without BIN is the same layer over the file's bytes, which closing it closes too, and so are SLURP-FILE and SPIT-FILE, so text files read as they always have, counting characters as they read and bytes in their positions.
+Standard input, output and error are text over bytes too, since pipelines and the terminal expect text, and >BYTES leaves the bytes beneath any text file id, so `STDIN >BYTES SLURP-FID SHA256` hashes what's piped in, as Python's `sys.stdin.buffer` would.
+The file id that >BYTES leaves is fileid1's, and lasts until fileid1 is closed, so a program closes only fileid1.
+S>FILE and $>FILE carry a string's characters as they are, so they're bytes when the string holds bytes and text that's already decoded when it doesn't, and their positions count characters.
+A layer over a stream that gives a character above 255, such as S>FILE of text, throws -12 when it comes to it.
+C's `s` type is UTF-8, `ws` is the platform's wide characters, and `b` passes bytes as they are.
+>UTF8, >UTF16 and >URL throw -12 for a cell that isn't a character, such as a surrogate or a number above $10FFFF, while TYPE, a UTF8 layer and an HTTP request's body write U+FFFD for one, since output shouldn't fail over a character it can't show, and a UTF8 STRICT layer throws -12 as >UTF8 does.
+
+Data that a program decodes is checked, and text that it reads is checked only when it asks.
 A decoder, such as UTF8>, UTF16>, HEX>, BASE64> or URL>, throws -273 for input that's malformed and -39 for input that ends partway through, and its message gives the index where the bad part starts:
 
 ```forth
@@ -219,7 +250,7 @@ S" 636166c328" HEX> UTF8>  \ UTF8>: Requires UTF-8, not the malformed character 
 
 -39 means that more data could make the input whole, so a program reading a protocol from a socket waits for more bytes on -39 and gives up on -273.
 SLICE, VARINT@ and the words that read numbers from bytes throw -39 too, rather than read past the end of what they were given.
-Text read from a file opened without BIN, a socket or another program never fails over bad bytes, and has U+FFFD, the replacement character, in place of each malformed sequence, as Unicode recommends, so one bad byte in a log doesn't stop a program reading the rest of it.
+Text read through UTF8 never fails over bad bytes, and text read through UTF8 STRICT fails as the decoders do.
 
 Case and normalization follow Unicode 16, from tables in the binary, so they're the same on every system.
 UPPER, LOWER and CASEFOLD use the full mappings, in which one character can become two, as ß becomes SS, and CAPSCOMPARE compares text as CASEFOLD leaves it.
@@ -230,6 +261,32 @@ Ian's Forth leaves out what needs a locale or much larger tables: Turkish and Li
 A string holds at most 16,777,216 characters, about 16 MB of ASCII text, and a word that would make a longer one, such as SLURP-FILE, EACH-LINE or $+!, throws -59 with a message that gives the limit.
 A string variable holds one character fewer, since it keeps its length in its first cell.
 Bigger data is read a line or a block at a time, with EACH-LINE or READ-FILE.
+
+## Every stream reads alike
+
+Every file id keeps the same contract for reading and writing, whatever it carries.
+READ-FILE waits until something has arrived, and then leaves what's there, up to u1, so a read of 0 is the end and nothing else is.
+A file, a string or a file in a file system has all its data already, so READ-FILE leaves u1 unless it reaches the end, as the standard says, while a socket, a pipe, a serial port, standard input and a file id made in Forth can leave fewer.
+READ-EXACTLY waits for all u1, or leaves -39 if the stream ends first, which is what a protocol with a length before each message needs.
+READ-LINE ends a line at a line feed, a carriage return or both, and doesn't wait for the character after a carriage return, so a device that ends its lines with one is answered at once.
+WRITE-FILE and WRITE-LINE write everything or leave an ior, after which part of it may have gone, and WRITE-LINE writes the line and its end together.
+A read or write that waits lets other tasks run, and is where Ctrl+C, TIMEOUT-EXECUTE and KILL stop it.
+A READ-LINE or READ-EXACTLY stopped halfway leaves what it had read in the stream for the next read, except on a program's pipe, since stopping a wait for a program stops the program.
+A failure keeps the ior of the stream it came from, through every layer above it.
+READER, WRITER and CLOSER are what streams share, so a word that moves about in one checks for SEEKER with IMPLEMENTS? first.
+One task reads a stream and one writes it at a time, which can be two tasks, as with a socket that one task listens to while another sends.
+
+A layer doesn't take over what it wraps, so closing OPEN-TEXT's or OPEN-GUNZIP's file id closes only the layer, and the stream beneath stays its owner's to close afterwards.
+A scope closes them in the right order, since it releases the newest first:
+
+```forth
+: DECODED-LINE ( addr u -- )  S>FILE DUP CLOSE-LATER  UTF8 OPEN-TEXT THROW DUP CLOSE-LATER  PAD 80 ROT READ-LINE THROW DROP  PAD SWAP TYPE ;
+S" 636166c3a90a" HEX> ' DECODED-LINE SCOPE-EXECUTE  \ café
+```
+
+FLUSH-FILE on a layer flushes the stream beneath it too, and closing a layer leaves the stream open.
+OPEN-GUNZIP reads the bytes beneath any layer and always gives bytes, so a compressed text file is read through OPEN-TEXT over it.
+COPY-FID copies the bytes exactly as they are when both of its file ids carry bytes beneath their text, unless one is a UTF8 STRICT layer, which checks what it copies, and it decodes or encodes only where one end is a string from S>FILE or $>FILE.
 
 ## Comments and contracts
 
@@ -268,7 +325,7 @@ A double-cell number takes two cells, and it's `d` if it's signed or `ud` if it 
 A flag, which is true or false, is `flag`, and a flag that's always true or always false is `true` or `false`.
 An `ior` is 0 if something worked, or an exception number if it didn't.
 An execution token is `xt`, a name token is `nt`, and a word list is `wid`.
-A file id, which reads or writes a stream of bytes, is `fileid`, and how to open a file, from R/O, W/O or R/W, is `fam`.
+A file id, which reads or writes a stream of bytes, or text over one, is `fileid`, and how to open a file, from R/O, W/O or R/W, is `fam`.
 A connection over the network, a pipe and a serial port are all file ids, since they're streams of bytes.
 
 Memory and text have kinds from the standard too.
@@ -282,7 +339,7 @@ A folder that OPEN-DIR opened is a `dirid`, a file system is an `fs`, and a serv
 A `vector`, a `table`, a `channel` and a `scanner` are what VECTOR, TABLE, CHANNEL and SCANNER make.
 JSON read by S>JSON is `json`, and XML read by S>XML is `xml`.
 An `interface` is an interface, and a `value` is a value of an implementation of one.
-A C library from OPEN-LIB is a `lib`, and a color for the terminal is a `color`.
+A C library from OPEN-LIB is a `lib`, a color for the terminal is a `color`, and how OPEN-TEXT turns bytes into text, from UTF8, is an `encoding`.
 
 Items on other stacks go in a group of their own after the data stack's.
 A floating-point number is `r`, in a group after `F:`, as in `( addr -- ) ( F: -- r )`.

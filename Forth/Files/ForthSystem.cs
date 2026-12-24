@@ -23,13 +23,13 @@ internal class ForthSystem(State state, Instance instance) : FileSystem {
         state.TryGetFile(id, out var file);
 
         if (file!.CanSeek) {
-            return new FidStream(file, () => state.CloseFile(id));
+            return new FidStream(file.Beneath, () => state.CloseFile(id));
         }
 
         var copy = new MemoryStream();
 
         try {
-            new FidStream(file, () => { }).CopyTo(copy);
+            new FidStream(file.Beneath, () => { }).CopyTo(copy);
         }
         finally {
             state.CloseFile(id);

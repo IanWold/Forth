@@ -403,7 +403,7 @@ internal static partial class Words {
             CLOSE-FILE closes it too, but doesn't leave the exit status.
 
             The command runs in sh on Linux and macOS, and in cmd on Windows, as it does for SYSTEM.
-            Add BIN after R/O or W/O to read or write bytes instead of text.
+            The pipe carries bytes, one to a character, so put UTF8 OPEN-TEXT over it for a command that reads or prints text beyond ASCII, and BIN after R/O or W/O changes nothing.
             It doesn't work with R/W, but OPEN-PROGRAM does.
             The ior is 0 if it worked or -69 if it didn't, so you can use THROW after it.
             A command that doesn't exist still opens, because the shell starts, and then CLOSE-PIPE leaves an exit status that isn't 0.
@@ -411,7 +411,7 @@ internal static partial class Words {
 
             OPEN-PIPE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CLOSE-PIPE, OPEN-PROGRAM, SH-GET, SYSTEM, READ-LINE, WRITE-LINE
+            See also: CLOSE-PIPE, OPEN-PROGRAM, OPEN-TEXT, SH-GET, SYSTEM, READ-LINE, WRITE-LINE
             """,
             Lifetime.Caller("The pipe", "CLOSE-PIPE")
         ] =
@@ -528,7 +528,7 @@ internal static partial class Words {
                 \ pear
 
             It's how a program hands text to a tool such as sort or jq and reads the answer.
-            The text goes to the program as UTF-8, as WRITE-FILE writes it.
+            The text goes to the program as UTF-8, as WRITE-FILE writes it to a file opened without BIN.
             Afterwards, $? leaves the program's exit status.
             It throws exception -291 if it can't find the program or start it.
 
@@ -550,7 +550,7 @@ internal static partial class Words {
 
                 var input = new MemoryStream();
 
-                new StreamFid(input, binary: false).Write(state.Memory.Span(address, length));
+                Fid.Of(input, binary: false).Write(state.Memory.Span(address, length));
 
                 return Collect(state, start, name, input.ToArray(), errors: false);
             }),
@@ -597,7 +597,7 @@ internal static partial class Words {
 
             With R/O, the file id only reads, and the program reads Ian's Forth's own standard input, as OPEN-PIPE's commands do.
             With W/O, it only writes, and what the program prints goes to the screen.
-            Add BIN to read or write bytes instead of text.
+            The file id carries bytes, one to a character, so put UTF8 OPEN-TEXT over it for a program that reads or prints text beyond ASCII, and BIN after fam changes nothing.
 
             CLOSE-PIPE waits for the program to finish and leaves its exit status.
             CLOSE-FILE closes it too, but doesn't leave the exit status.
@@ -606,7 +606,7 @@ internal static partial class Words {
 
             OPEN-PROGRAM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CLOSE-INPUT, CLOSE-PIPE, RUN, OPEN-PIPE, READ-LINE, WRITE-LINE
+            See also: CLOSE-INPUT, CLOSE-PIPE, RUN, OPEN-PIPE, OPEN-TEXT, READ-LINE, WRITE-LINE
             """,
             Lifetime.Caller("The file id", "CLOSE-PIPE")
         ] =
@@ -764,11 +764,12 @@ internal static partial class Words {
 
             When you run echo Hello | ians-forth shout.fth, and shout.fth uses SHOUT, it prints Hello! and then stops at the end of the input.
             KEY and ACCEPT read from standard input too, so they can be mixed with READ-LINE and READ-FILE.
+            It reads UTF-8 text, and STDIN >BYTES reads the same input as bytes, so STDIN >BYTES SLURP-FID SHA256 hashes what's piped in.
             CLOSE-FILE leaves it open.
 
             STDIN isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: STDOUT, STDERR, EACH-LINE, SLURP-FID, READ-LINE, ACCEPT
+            See also: STDOUT, STDERR, EACH-LINE, SLURP-FID, READ-LINE, ACCEPT, >BYTES
             """
         ] =
             Constant(State.StandardInput),
@@ -787,11 +788,12 @@ internal static partial class Words {
                 STDOUT GREET-TO  \ Hello
 
             OUTFILE-EXECUTE and >STRING-EXECUTE send what TYPE and . print somewhere else, but what's written to STDOUT still goes to standard output.
+            It writes UTF-8 text, and STDOUT >BYTES writes bytes as they are, for a program whose output is an image or an archive.
             CLOSE-FILE leaves it open.
 
             STDOUT isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: STDERR, STDIN, WRITE-LINE, TYPE, OUTFILE-EXECUTE
+            See also: STDERR, STDIN, WRITE-LINE, TYPE, OUTFILE-EXECUTE, >BYTES
             """
         ] =
             Constant(State.StandardOutput),
@@ -1054,11 +1056,11 @@ internal static partial class Words {
             printed.Position = 0;
             problems.Position = 0;
 
-            if (Slurp(state, new StreamFid(printed, binary: false)) is Error tooLong) {
+            if (Slurp(state, Fid.Of(printed, binary: false)) is Error tooLong) {
                 return tooLong;
             }
 
-            if (errors && Slurp(state, new StreamFid(problems, binary: false)) is Error failed) {
+            if (errors && Slurp(state, Fid.Of(problems, binary: false)) is Error failed) {
                 state.Stack.Pop();
                 state.Memory.TryFree(state.Stack.Pop());
 
@@ -1084,7 +1086,7 @@ internal static partial class Words {
 
         var stream = new ProgramStream(process, state.Scheduler, reading, writing);
 
-        state.Stack.Push(state.OpenFile(new PipeFid(stream, (method & Binary) != 0, !reading && start.RedirectStandardOutput ? state.Output : null)), 0);
+        state.Stack.Push(state.OpenFile(new PipeFid(stream, !reading && start.RedirectStandardOutput ? state.Output : null)), 0);
         
         return Result.Ok;
     }
