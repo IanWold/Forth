@@ -317,6 +317,51 @@ public class LifetimeTests {
     }
 
     [Fact]
+    public void MainTaskRunsOnTheCallingThread() {
+        using var forth = new Interpreter(Quiet());
+        List<int> threads = [];
+        int? worker = null;
+        ForthError? error = null;
+
+        forth.Define("NOTE-THREAD", "( -- )\n\nTells the test which thread runs the word.", _ => threads.Add(Environment.CurrentManagedThreadId));
+
+        Assert.Null(forth.Evaluate("NOTE-THREAD", Stop));
+
+        var thread = new Thread(() => {
+            worker = Environment.CurrentManagedThreadId;
+            error = forth.Evaluate("NOTE-THREAD  TASK HELPER  HELPER CONSTRUCT  ' NOTE-THREAD HELPER START-TASK  HELPER JOIN", Stop);
+        });
+
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(error);
+        Assert.Equal(3, threads.Count);
+        Assert.Equal(Environment.CurrentManagedThreadId, threads[0]);
+        Assert.Equal(worker, threads[1]);
+        Assert.DoesNotContain(threads[2], (int[])[threads[0], threads[1]]);
+    }
+
+    [Fact]
+    public void XtKeepsItsWordUntilMarkerForgetsIt() {
+        using var forth = new Interpreter(Quiet());
+
+        Assert.Null(forth.Evaluate("MARKER FORGET-RULES  : LEVEL ( -- n )  1 ;", Stop));
+
+        var level = forth.Find("LEVEL")!.Value;
+
+        Assert.Null(forth.Evaluate(": LEVEL ( -- n )  2 ;  : OTHER ( -- )  ;", Stop));
+        Assert.NotEqual(level, forth.Find("LEVEL"));
+        Assert.Null(forth.Execute(level, Stop));
+        Assert.Equal(1, forth.Stacks.Pop());
+        Assert.Null(forth.Execute(forth.Find("LEVEL")!.Value, Stop));
+        Assert.Equal(2, forth.Stacks.Pop());
+        Assert.Null(forth.Evaluate("FORGET-RULES", Stop));
+        Assert.Null(forth.Find("LEVEL"));
+        Assert.Null(forth.Find("OTHER"));
+    }
+
+    [Fact]
     public void ByeSetsTheExitStatus() {
         using var main = new Interpreter(Quiet());
         using var task = new Interpreter(Quiet());

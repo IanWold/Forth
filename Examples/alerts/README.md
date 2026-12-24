@@ -2,7 +2,7 @@
 
 This is a .NET program that runs Ian's Forth inside it. It reads two weather stations, one on a roof and one in a garden, and raises alerts when their readings call for one, such as frost or a gale. The stations and the alerts are C#, and the rules that decide when to raise an alert are Forth, in `rules.fth`, so whoever looks after the stations can change the rules without building the program again.
 
-It's the example for embedding Ian's Forth in a .NET program, and it uses only what the `Forth.Embedding` namespace makes public.
+It's the example for embedding Ian's Forth in a .NET program, and it uses only what the `Forth.Embedding` namespace makes public. It's the host from the [embedding guide](../../Docs/Embedding.md) grown into a program.
 
 ## Running it
 
