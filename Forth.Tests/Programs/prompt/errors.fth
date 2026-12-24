@@ -141,6 +141,7 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -301 THROW                          \ Error: Registration not in this scope.
 -302 THROW                          \ Error: Task isn't running.
 -303 THROW                          \ Error: Uncaught exception -303.
+-304 THROW                          \ Error: TLS unavailable.
 S" Too cold." EXCEPTION THROW       \ Error: Too cold.
 -24 S" Too windy." THROW$           \ Error: Too windy.
 SPLITS                              \ Error: SPLITS: REWORDS: Unable to share the bill: OUTER: INNER: /: Division by zero.

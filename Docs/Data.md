@@ -767,7 +767,7 @@ S" 0190a4f2-7c1e-7a3b-9d44-5e6f7a8b9c0d" S>UUID? .  >BASE64 TYPE  \ -1 AZCk8nwee
 S" 0190a4f2" S>UUID? . 2DROP  \ 0
 ```
 
-A program shouldn't store passwords, but a key made from each one. `PBKDF2-SHA256` makes a key from a password and a salt, which is a few random bytes kept with the key. It takes many rounds, so that someone who gets the keys can't try passwords quickly. To check a password, make its key again and compare the keys with `DIGEST?`, which takes as long however much of them matches:
+A program shouldn't store passwords, but a key made from each one. A new program does that best with `PASSWORD-HASH` from the `crypto` package below, which uses Argon2id. `PBKDF2-SHA256` is built in for the formats and systems that already keep keys made with PBKDF2. It makes a key from a password and a salt, which is a few random bytes kept with the key, and takes many rounds, so that someone who gets the keys can't try passwords quickly. To check a password, make its key again and compare the keys with `DIGEST?`, which takes as long however much of them matches:
 
 ```forth
 600000 CONSTANT ROUNDS
@@ -779,7 +779,7 @@ S" correct horse" PASSWORD? .  \ -1
 S" Correct horse" PASSWORD? .  \ 0
 ```
 
-The 600,000 rounds take about a quarter of a second, which nobody signing in will notice, but which makes guessing slow.
+The 600,000 rounds take about a quarter of a second, which nobody signing in will notice, but which makes guessing slow. OpenSSL's PBKDF2 does them about four times faster, since it uses the processor's SHA instructions and Ian's Forth's own doesn't, so in the same quarter of a second a program using OpenSSL affords four times the rounds, which is one more reason to use Argon2id for new passwords.
 
 The six-digit codes that authenticator apps show for two-factor sign-in come from `HMAC-SHA1` of the time, counted in steps of 30 seconds, with a secret key that the app got in base32. This works one out:
 

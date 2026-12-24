@@ -87,6 +87,7 @@ internal static class Errors {
     public const long Released = -300;
     public const long NotRegistered = -301;
     public const long NotRunning = -302;
+    public const long TlsUnavailable = -304;
     public const long Leaving = long.MinValue;
     public const long FirstException = -2048;
 
@@ -226,6 +227,7 @@ internal static class Errors {
         new(code, code switch {
             < 0 and >= -79 => Standard[-code - 1],
             <= InvalidToken when InvalidToken - code < Extended.Length => Extended[InvalidToken - code],
+            TlsUnavailable => "TLS unavailable.",
             _ => $"Uncaught exception {code}.",
         });
 
