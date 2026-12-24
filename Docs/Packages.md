@@ -104,7 +104,7 @@ The program's project file is the one in the folder that holds its main file, or
 
 The first time `REQUIRE` loads a package, it checks the package's files against the hash in `project.lock`. It stops if they've changed, if the package isn't in `packages`, or if `project.lock` doesn't have the version that the project file asks for, and the message says what to do, which is usually to run `ians-forth --get`.
 
-A few packages come with Ian's Forth, such as `turtle` for turtle graphics. They need no `DEPENDS` line, no `--get` and no entry in `project.lock`, since they're part of `ians-forth` and have its version, so `REQUIRE turtle` works in any program, script or prompt. A project whose project file names a package of the same name gets its own instead. HELP and `--help` know their words before they're loaded, and a program that uses one too early is told which package to `REQUIRE`.
+A few packages come with Ian's Forth, such as `turtle` for turtle graphics and `iotest` for testing streams. They need no `DEPENDS` line, no `--get` and no entry in `project.lock`, since they're part of `ians-forth` and have its version, so `REQUIRE turtle` works in any program, script or prompt. A project whose project file names a package of the same name gets its own instead. HELP and `--help` know their words before they're loaded, and a program that uses one too early is told which package to `REQUIRE`.
 
 ## Packages for scripts
 

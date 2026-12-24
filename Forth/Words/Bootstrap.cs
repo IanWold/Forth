@@ -1,7 +1,7 @@
 namespace Forth;
 
 internal static class Bootstrap {
-    public static readonly Library[] Order = [Libraries.Statistics];
+    public static readonly Library[] Order = [Libraries.Statistics, Libraries.Files];
 
     public static void Run(State state, IReadOnlyList<Library> libraries) {
         var printed = new StringWriter();

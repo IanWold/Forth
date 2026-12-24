@@ -1,0 +1,17 @@
+\ Sizes: 1000 1000000
+
+0 VALUE LINES
+0 VALUE COPY
+
+: READING ( n -- addr u )  DUP 7 MOD  OVER 30 MOD 40 +  S" Reading %d from station %d: humidity %d%%" FORMAT ;
+: SETUP ( n -- )
+    S" lines.txt" W/O CREATE-FILE THROW TO LINES
+    0 ?DO  I READING LINES WRITE-LINE THROW  LOOP
+    LINES CLOSE-FILE THROW ;
+: SIZE-OF ( addr u -- u )  R/O BIN OPEN-FILE THROW  DUP FILE-SIZE THROW D>S  SWAP CLOSE-FILE THROW ;
+: BENCHMARK ( n -- )
+    DROP
+    S" lines.txt" R/O BIN OPEN-FILE THROW TO LINES
+    S" copy.txt" W/O BIN CREATE-FILE THROW TO COPY
+    LINES COPY COPY-FID THROW  LINES CLOSE-FILE THROW  COPY CLOSE-FILE THROW
+    S" lines.txt" SIZE-OF  S" copy.txt" SIZE-OF  <> ABORT" Wrong size of copy" ;

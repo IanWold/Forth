@@ -60,6 +60,8 @@ internal abstract class Fid {
     public virtual void Skip(int count) =>
         throw new NotSupportedException();
 
+    public virtual int Line(Span<long> output) => 0;
+
     public virtual void Write(ReadOnlySpan<long> text) =>
         throw new NotSupportedException();
 

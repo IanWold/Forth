@@ -119,6 +119,25 @@ internal class TextFid(Fid inner, bool strict, bool owns) : Fid {
         return 1;
     }
 
+    public override int Line(Span<long> output) {
+        if (inner.Returned) {
+            return 0;
+        }
+
+        var held = inner.Held;
+        var most = Math.Min(held.Length, output.Length);
+        var count = 0;
+
+        while (count < most && held[count] is < 0x80 and not ((byte)'\n' or (byte)'\r')) {
+            output[count] = held[count];
+            count++;
+        }
+
+        inner.Skip(count);
+
+        return count;
+    }
+
     public override int ReadBytes(Span<byte> output) =>
         inner.ReadBytes(output);
 

@@ -335,6 +335,15 @@ FLUSH-FILE on a layer flushes the stream beneath it too, and closing a layer lea
 OPEN-GUNZIP reads the bytes beneath any layer and always gives bytes, so a compressed text file is read through OPEN-TEXT over it.
 COPY-FID copies the bytes exactly as they are when both of its file ids carry bytes beneath their text, unless one is a UTF8 STRICT layer, which checks what it copies, and it decodes or encodes only where one end is a string from S>FILE or $>FILE.
 
+The stream adapters are layers too, written in Forth over READER, WRITER, CLOSER and SEEKER, so they work over a file id made in Forth as over a file.
+OPEN-LIMIT, OPEN-SLICE, OPEN-CONCAT, OPEN-TEE, OPEN-FANOUT, OPEN-COUNTING and OPEN-BUFFERED each leave a new file id over the ones they're given, which stay open and their owner's, as OPEN-TEXT's does, and each has an -EXECUTE form.
+They read only what they're asked for, so a tee or a count holds exactly what its reader has had, while READ-LINE, EACH-LINE and OPEN-TEXT above them read up to a block ahead to find where a line or a character ends, as they do over any stream.
+The words that read lines take a file id made in Forth a block at a time, in C# that all of them share, so a chain of adapters costs a call to each method for each block rather than for each character.
+OPEN-BUFFERED is the one buffer a program adds, and only where it chooses: a socket or a program's pipe writes each WRITE-FILE as it comes, so that its ior covers what it wrote, and OPEN-BUFFERED refuses a file id that seeks with -21, since a file has a buffer already and a second one only slows it down.
+OPEN-HASH is a writer over one of the hashes, in C# beside them, and DIGEST leaves the hash of what it has been given so far.
+MEMORY-PIPE joins two tasks through room for u characters, as they are, and its waits are a channel's, so TIMEOUT-EXECUTE, KILL, the fake clock and deadlock detection work on it.
+It has no -EXECUTE form, since its two ends usually belong to two tasks, and each closes its own: closing the writing end lets the reader finish, and closing the reading end makes the next write leave -76, as a socket's peer closing does.
+
 ## Comments and contracts
 
 A stack comment on your definition documents it.
@@ -525,7 +534,7 @@ The **core language** is the standard's word sets, with quotations, interfaces a
 The **standard library** is what most applications need beyond the language.
 Its sets are Directories and paths, File systems, Terminal, System, Options, Logging, Project files, Text, Regular expressions, Scanner, Collections, Statistics, Random numbers, Dates and times, JSON, XML, Data formats, Hashes and checksums, Compression and archives, Big integers, Pictures, Templates, Testing, C libraries, Networking and Serial ports.
 
-The **official packages** ship with Ian's Forth for work that fewer programs do, such as Turtle graphics.
+The **official packages** ship with Ian's Forth for work that fewer programs do, such as Turtle graphics and the stream test kit.
 Each is Forth source in Packages/, written as anyone's package is, which the binary carries and REQUIRE loads with no DEPENDS line, and only these need REQUIRE.
 The common statistics words stay in the standard library, and anything more advanced would be a package.
 
