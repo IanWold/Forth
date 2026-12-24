@@ -1,0 +1,59 @@
+REQUIRE parse.fth
+REQUIRE inputs.fth
+
+VARIABLE REQUESTS
+VARIABLE OTHERS
+VARIABLE EARLIEST
+VARIABLE LATEST
+CREATE CLASSES  5 CELLS ALLOT
+0 VALUE CLIENTS
+0 VALUE PATHS
+0 VALUE TIMES
+
+: START-SUMMARY ( -- )
+    0 REQUESTS !  0 OTHERS !  -1 1 RSHIFT EARLIEST !  -1 1 RSHIFT INVERT LATEST !  CLASSES 5 CELLS ERASE
+    TABLE DUP FREE-LATER DROP TO CLIENTS
+    TABLE DUP FREE-LATER DROP TO PATHS
+    VECTOR DUP FREE-LATER DROP TO TIMES ;
+
+: COUNT-KEY ( addr u table -- )  >R  2DUP R@ TABLE@ DROP 1+  -ROT R> TABLE! ;
+: COUNTED ( n -- )
+    1 REQUESTS +!
+    DUP EARLIEST @ MIN EARLIEST !  LATEST @ MAX LATEST !
+    REQUEST-CLIENT CLIENTS COUNT-KEY
+    REQUEST-PATH PATHS COUNT-KEY
+    1  REQUEST-STATUS 100 / 1- CELLS CLASSES +  +!
+    REQUEST-MS S>F TIMES FPUSH ;
+: TALLY ( addr u -- )
+    REQUEST? IF  REQUEST-TIME IF  COUNTED EXIT  THEN  DROP  THEN  1 OTHERS +! ;
+: TALLY-LINES ( fileid -- )
+    ['] TALLY ['] EACH-LINE CATCH ?DUP IF
+        NIP NIP  REQUESTS @ OTHERS @ + 1+  S" Stopped reading at line %d." FORMAT THROW$
+    THEN ;
+
+: .SPAN ( -- )
+    ." Requests: " REQUESTS @ 0 .R
+    REQUESTS @ IF  ." , from " EARLIEST @ S" " TIME>S TYPE  ."  to " LATEST @ S" " TIME>S TYPE  THEN  CR ;
+: .CLASSES ( -- )
+    ." Statuses:"  FALSE  5 0 DO
+        CLASSES I CELLS + @ ?DUP IF  SWAP IF  ." ,"  THEN  I 1+ SPACE 0 .R ." xx " 0 .R  TRUE  THEN
+    LOOP  DROP CR ;
+: PERCENTILE ( F: r1 -- r2 )  TIMES CELL+ TIMES @ FPERCENTILE ;
+: .MS ( F: r -- )  FROUND F>S 0 .R ." ms" ;
+: .TIMES ( -- )
+    ." Times: median " 50E PERCENTILE .MS  ." , 95th percentile " 95E PERCENTILE .MS  ." , slowest " 100E PERCENTILE .MS  CR ;
+: .PATH ( u1 addr u2 n -- u3 )  -ROT  3 PICK IF  S" %7d %s" FORMAT TYPE CR  1-  ELSE  DROP 2DROP  THEN ;
+: .PATHS ( u -- )
+    DUP 0= IF  DROP EXIT  THEN
+    ." Busiest paths:" CR  PATHS SORT-KEYS  PATHS ['] > SORT-TABLE  PATHS ['] .PATH EACH-KEY  DROP ;
+: .OTHERS ( -- )  OTHERS @ ?DUP IF  ." Other lines: " 0 .R CR  THEN ;
+: .SUMMARY ( u -- )
+    .SPAN
+    REQUESTS @ IF  ." Clients: " CLIENTS #KEYS 0 .R CR  .CLASSES .TIMES  DUP .PATHS  THEN  DROP
+    .OTHERS ;
+
+: SUMMARIZE ( fileid u1 flag u2 -- )
+    {: limit checked top :}
+    limit checked OPEN-LINES  START-SUMMARY  TALLY-LINES
+    limit .BYTES  top .SUMMARY ;
+: REPORT ( fileid u1 flag u2 -- )  ['] SUMMARIZE SCOPE-EXECUTE ;

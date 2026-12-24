@@ -29,7 +29,7 @@ internal static partial class Words {
 
             SHA256 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: HMAC-SHA256, SHA1, SHA512, >HEX, >BASE64, SLURP-FID
+            See also: HMAC-SHA256, SHA1, SHA512, OPEN-HASH, >HEX, >BASE64, SLURP-FID
             """,
             Lifetime.ShortLived()
         ] =
@@ -240,6 +240,118 @@ internal static partial class Words {
                 }
 
                 return PushBytes(state, result);
+            }),
+
+        ["OPEN-HASH", """
+            ( xt -- fileid )
+
+            Leaves a file id, fileid, that hashes what's written to it with the word whose execution token is xt, which is ' SHA256, ' SHA1, ' SHA512 or ' MD5.
+            DIGEST leaves the hash so far, which is what xt gives for the same bytes, however they were split:
+
+                ' SHA256 OPEN-HASH VALUE HASHER
+                S" ab" HASHER WRITE-FILE THROW  S" c" HASHER WRITE-FILE THROW
+                HASHER DIGEST >HEX TYPE  \ ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+                HASHER CLOSE-FILE THROW
+
+            So a download or a log is hashed as it's copied, through COPY-FID or OPEN-TEE, without holding all of it in memory:
+
+                S" abc" S>FILE VALUE DOWNLOAD
+                ' SHA256 OPEN-HASH VALUE HASHER
+                DOWNLOAD HASHER COPY-FID THROW
+                HASHER DIGEST >HEX TYPE  \ ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+                HASHER CLOSE-FILE THROW  DOWNLOAD CLOSE-FILE THROW
+
+            It's a value of WRITER and CLOSER, and each character written is a byte, so one above 255 throws exception -12 before any of the string is hashed, and OPEN-TEXT over it hashes text as UTF-8.
+            It throws exception -24 if xt isn't one of those four words.
+
+            OPEN-HASH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: DIGEST, OPEN-HASH-EXECUTE, SHA256, OPEN-TEE, COPY-FID
+            """,
+            Lifetime.Caller("The new file id", "CLOSE-FILE")
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 1) {
+                    return Errors.Underflow(1);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var word)) {
+                    return Errors.Token();
+                }
+
+                Func<Digest>? make = word.Name switch {
+                    "SHA256" => () => new Sha256(),
+                    "SHA1" => () => new Sha1(),
+                    "SHA512" => () => new Sha512(),
+                    "MD5" => () => new Md5(),
+                    _ => null,
+                };
+
+                if (make is null || !ReferenceEquals(word, BuiltIn(word.Name))) {
+                    return Errors.Argument($"Requires the execution token of SHA256, SHA1, SHA512 or MD5, not of {word.Name}.");
+                }
+
+                stateStack.Push(state.OpenFile(new HashFid(make)));
+
+                return Result.Ok;
+            }),
+
+        ["OPEN-HASH-EXECUTE", """
+            ( i*x xt1 xt2 -- j*x )
+
+            Makes a file id that hashes with xt1, as OPEN-HASH does, runs the word with the execution token xt2 with the file id on top of the stack, and closes the file id when xt2 ends, whether it returns or throws.
+            The word takes ( i*x fileid -- j*x ), and uses DIGEST before it ends:
+
+                : HASH-OF ( addr u -- )  ['] SHA1 [: >R  R@ WRITE-FILE THROW  R> DIGEST >HEX TYPE ;] OPEN-HASH-EXECUTE ;
+                S" abc" HASH-OF  \ a9993e364706816aba3e25717850c26c9cd0d89d
+
+            It throws exception -24 if xt1 isn't the execution token of SHA256, SHA1, SHA512 or MD5.
+
+            OPEN-HASH-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-HASH, DIGEST, SCOPE-EXECUTE
+            """,
+            Lifetime.Lent("file id", "closed")
+        ] =
+            Scoped("OPEN-HASH", Releasing("OPEN-HASH-EXECUTE", "CLOSE-FILE"), ior: false),
+
+        ["DIGEST", """
+            ( fileid -- addr u )
+
+            Leaves the hash of what has been written so far to the file id fileid from OPEN-HASH, as a string of bytes, 32 for SHA256, 20 for SHA1, 64 for SHA512 and 16 for MD5.
+            The file id goes on hashing what's written after it, so a program can check a hash at each step:
+
+                ' MD5 OPEN-HASH VALUE HASHER
+                HASHER DIGEST >HEX TYPE  \ d41d8cd98f00b204e9800998ecf8427e
+                S" abc" HASHER WRITE-FILE THROW
+                HASHER DIGEST >HEX TYPE  \ 900150983cd24fb0d6963f7d28e17f72
+                HASHER CLOSE-FILE THROW
+
+            It throws exception -37 if fileid isn't open, and -269 if it didn't come from OPEN-HASH.
+            DIGEST? compares two hashes in a time that doesn't depend on where they differ.
+
+            DIGEST isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-HASH, DIGEST?, >HEX, SHA256
+            """,
+            Lifetime.ShortLived()
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 1) {
+                    return Errors.Underflow(1);
+                }
+
+                if (!state.TryGetFile(stateStack.Pop(), out var file)) {
+                    return new Error(Errors.FileError, "Invalid file.");
+                }
+
+                if (file is not HashFid hash) {
+                    return new Error(Errors.InvalidHandle, "Requires a file id from OPEN-HASH.");
+                }
+
+                return PushBytes(state, hash.Sum());
             }),
 
         ["DIGEST?", """

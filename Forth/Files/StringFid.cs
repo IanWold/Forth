@@ -109,6 +109,24 @@ internal class StringFid(long[] text) : Fid {
     public override void Skip(int count) =>
         position += count;
 
+    public override int Line(Span<long> output) {
+        if (returned || position >= text.Length) {
+            return 0;
+        }
+
+        var rest = text.AsSpan((int)position, (int)Math.Min(text.Length - position, output.Length));
+        var count = 0;
+
+        while (count < rest.Length && rest[count] is >= 0 and not ('\n' or '\r')) {
+            count++;
+        }
+
+        rest[..count].CopyTo(output);
+        position += count;
+
+        return count;
+    }
+
     public override void Mark() {
         if (mark < 0) {
             mark = position;

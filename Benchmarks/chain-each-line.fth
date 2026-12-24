@@ -1,0 +1,18 @@
+\ Sizes: 1000 1000000
+
+0 VALUE LINES
+VARIABLE PASSED
+
+: READING ( n -- addr u )  DUP 7 MOD  OVER 30 MOD 40 +  S" Reading %d from station %d: humidity %d%%" FORMAT ;
+: SETUP ( n -- )
+    S" lines.txt" W/O CREATE-FILE THROW TO LINES
+    0 ?DO  I READING LINES WRITE-LINE THROW  LOOP
+    LINES CLOSE-FILE THROW ;
+: LATER ( fileid -- fileid )  DUP CLOSE-LATER DROP ;
+: CHAINED ( -- fileid )
+    S" lines.txt" R/O OPEN-FILE THROW LATER
+    1 OPEN-CONCAT THROW LATER  -1 1 RSHIFT OPEN-LIMIT THROW LATER  0 PASSED !  PASSED OPEN-COUNTING THROW LATER ;
+: COUNT-LINE ( n1 addr u -- n2 )  2DROP 1+ ;
+: COUNT-CHAINED ( -- n )  0 CHAINED ['] COUNT-LINE EACH-LINE ;
+: BENCHMARK ( n -- )
+    ['] COUNT-CHAINED SCOPE-EXECUTE  <> ABORT" Wrong count of lines" ;
