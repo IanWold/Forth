@@ -397,338 +397,169 @@ internal static partial class Words {
 
                 state.Output.Write(bars);
             }),
-    };
 
-    private static WordSet TurtleWords() => new("Turtle graphics", "TURTLE") {
-        ["TURTLE", """
-            ( -- )
+        ["DRAWING-SIZE", """
+            ( n -- u1 u2 )
 
-            Replaces the first word list in the search order with the TURTLE word list, which holds the words for turtle graphics.
-            Use it after ALSO, so the words in FORTH can still be found:
+            Leaves the columns u1 and rows u2 of characters that a drawing can fill, keeping n columns free beside it for labels.
 
-                ALSO TURTLE ORDER
-                \ Search order: TURTLE FORTH
-                \ Compilation: FORTH
+                0 DRAWING-SIZE . .  \ 16 60
 
-            The turtle carries a pen around a page.
-            FORWARD and BACK move it, LEFT and RIGHT turn it, and it draws a line wherever it goes while its pen is down.
-            DRAW shows the drawing, and SAVE-SVG and SAVE-PNG save it as a picture:
+            In a terminal, it's as large as the screen allows, and otherwise, such as when the output goes to a file, it's 60 columns by 16 rows, so a drawing comes out the same every time.
+            In a terminal, u1 is at least 4 and u2 at least 2, however small the screen.
+            DRAW and PLOT fit their drawings to it.
 
-                : SQUARE ( n -- )  4 0 DO  DUP FORWARD  90 RIGHT  LOOP  DROP ;
-                : SQUARES ( -- )  36 0 DO  100 SQUARE  10 RIGHT  LOOP ;
+            It throws exception -24 if n is negative.
 
-            PREVIOUS takes the TURTLE word list out of the search order again.
-            HELP explains the words in it even when it isn't in the search order.
+            DRAWING-SIZE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            It throws exception -50 if the search order is empty.
-
-            TURTLE isn't part of the Forth 2012 standard, so other Forths may not have it.
-
-            See also: FORWARD, RIGHT, DRAW, SAVE-SVG, SAVE-PNG, ALSO, PREVIOUS
+            See also: BRAILLE-LINES, FORM
             """
         ] =
-            new(state => Replace(state, state.WordLists.First(list => list.Name == "TURTLE"))),
+            Take((state, margin) => {
+                if (margin < 0) {
+                    return Errors.Argument("Requires a number of columns that isn't negative.");
+                }
 
-        ["FORWARD", """
-            ( n -- )
+                var (columns, rows) = PictureSize(state, (int)Math.Min(margin, int.MaxValue / 2));
 
-            Moves the turtle n steps the way it's facing, and draws a line along the way if its pen is down.
+                state.Stack.Push(columns, rows);
 
-                100 FORWARD  90 RIGHT  50 FORWARD
+                return Result.Ok;
+            }),
 
-            The turtle starts in the middle of the page, facing up, with its pen down.
-            Steps are whole numbers, as in Logo.
-            DRAW fits the drawing to the screen whatever its size, and SAVE-SVG and SAVE-PNG make each step a pixel.
-            A negative n moves the turtle backward.
+        ["BRAILLE-LINES", """
+            ( addr1 u1 addr2 u2 u3 -- ) ( F: r1 r2 r3 r4 -- )
 
-            FORWARD isn't part of the Forth 2012 standard, so other Forths may not have it.
+            Draws the u1 lines at addr1 as lines of dots, in the u2 characters at addr2, which are rows of u3 characters each.
+            Each line is four floats, the x and y of one end and then of the other, and a point lands on the dot at column (x - r1) × r3 and row (y - r2) × r4, rounded to the nearest.
 
-            See also: BACK, RIGHT, LEFT, PEN-UP, DRAW, TURTLE
-            """
-        ] =
-            Take((state, distance) => state.Graphics.Turtle.Move(distance)),
+                CREATE ROWS  20 CHARS ALLOT  ROWS 20 BL FILL
+                CREATE ENDS  4 FLOATS ALLOT
+                0E ENDS F!  0E ENDS FLOAT+ F!  1E ENDS 2 FLOATS + F!  1E ENDS 3 FLOATS + F!
+                ENDS 1 ROWS 20 10  0E 0E 19E 7E BRAILLE-LINES
+                ROWS 10 TYPE CR ROWS 10 + 10 TYPE
+                \ ⠉⠒⠢⢄⣀
+                \      ⠉⠑⠢⠤⣀
 
-        ["BACK", """
-            ( n -- )
+            Each character is a braille character, with two columns of four dots, so the u2 characters are 2 × u3 dots across and 4 × u2 / u3 dots down, counting from 0 at the top left.
+            A character that isn't a braille character, such as a space, has no dots, so start with spaces, as BL FILL does there.
+            The dots of a line join the ones already there, and dots that would fall outside are left out.
+            Braille characters show in any terminal and in most fonts, so it's a way to draw in more detail than whole characters allow, as DRAW and PLOT do.
 
-            Moves the turtle n steps backward, without turning it around, and draws a line along the way if its pen is down.
+            It throws exception -24 if u3 is 0, or if a dot's column or row is beyond 2147483647 either way, and -9 if the u1 lines aren't all in memory.
 
-                100 FORWARD  50 BACK
+            BRAILLE-LINES isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            BACK isn't part of the Forth 2012 standard, so other Forths may not have it.
-
-            See also: FORWARD, HOME, TURTLE
-            """
-        ] =
-            Take((state, distance) => state.Graphics.Turtle.Move(-(double)distance)),
-
-        ["LEFT", """
-            ( n -- )
-
-            Turns the turtle n degrees to the left, which is counterclockwise.
-
-                : TRIANGLE ( n -- )  3 0 DO  DUP FORWARD  120 LEFT  LOOP  DROP ;
-
-            90 LEFT makes a quarter turn and 360 LEFT a whole one.
-            Degrees are whole numbers, as in Logo, and a negative n turns the turtle right.
-
-            LEFT isn't part of the Forth 2012 standard, so other Forths may not have it.
-
-            See also: RIGHT, FORWARD, HOME, TURTLE
-            """
-        ] =
-            Take((state, degrees) => state.Graphics.Turtle.Turn(-(degrees % 360))),
-
-        ["RIGHT", """
-            ( n -- )
-
-            Turns the turtle n degrees to the right, which is clockwise.
-
-                : SQUARE ( n -- )  4 0 DO  DUP FORWARD  90 RIGHT  LOOP  DROP ;
-
-            90 RIGHT makes a quarter turn and 360 RIGHT a whole one.
-            Degrees are whole numbers, as in Logo, and a negative n turns the turtle left.
-
-            RIGHT isn't part of the Forth 2012 standard, so other Forths may not have it.
-
-            See also: LEFT, FORWARD, HOME, TURTLE
-            """
-        ] =
-            Take((state, degrees) => state.Graphics.Turtle.Turn(degrees)),
-
-        ["PEN-UP", """
-            ( -- )
-
-            Lifts the turtle's pen, so it moves without drawing until PEN-DOWN.
-
-                : GAP ( n -- )  PEN-UP FORWARD PEN-DOWN ;
-                : DASHES ( -- )  5 0 DO  10 FORWARD  5 GAP  LOOP ;
-
-            PEN-UP isn't part of the Forth 2012 standard, so other Forths may not have it.
-
-            See also: PEN-DOWN, FORWARD, TURTLE
-            """
-        ] =
-            Write(state => state.Graphics.Turtle.PenDown = false),
-
-        ["PEN-DOWN", """
-            ( -- )
-
-            Puts the turtle's pen down after PEN-UP, so it draws as it moves again.
-
-                : GAP ( n -- )  PEN-UP FORWARD PEN-DOWN ;
-
-            The pen starts down.
-
-            PEN-DOWN isn't part of the Forth 2012 standard, so other Forths may not have it.
-
-            See also: PEN-UP, FORWARD, TURTLE
-            """
-        ] =
-            Write(state => state.Graphics.Turtle.PenDown = true),
-
-        ["HOME", """
-            ( -- )
-
-            Moves the turtle back to the middle of the page, facing up, where it started.
-
-                100 FORWARD  90 RIGHT  100 FORWARD  HOME
-
-            As in Logo, it draws a line on the way if the pen is down, so that example draws a triangle.
-            Lift the pen first to go back without drawing:
-
-                PEN-UP HOME PEN-DOWN
-
-            HOME isn't part of the Forth 2012 standard, so other Forths may not have it.
-
-            See also: ERASE-DRAWING, PEN-UP, TURTLE
-            """
-        ] =
-            Write(state => state.Graphics.Turtle.Home()),
-
-        ["DRAW", """
-            ( -- )
-
-            Shows the turtle's drawing.
-            This draws a star:
-
-                : STAR ( n -- )  18 RIGHT  5 0 DO  DUP FORWARD  144 RIGHT  LOOP  DROP ;
-                100 STAR DRAW
-                \                 ⡜⡄
-                \                ⢰⠁⢱
-                \                ⡇  ⢇
-                \               ⡸   ⠘⡄
-                \              ⢠⠃    ⢱
-                \              ⡎      ⢇
-                \ ⠙⠫⡉⠉⠉⠉⠉⠉⠉⠉⠉⠉⡹⠉⠉⠉⠉⠉⠉⠉⠙⡍⠉⠉⠉⠉⠉⠉⠉⠉⠉⡩⠛⠁
-                \   ⠈⠑⠤⡀     ⢠⠃        ⢱      ⣀⠔⠉
-                \      ⠈⠒⢄   ⡜          ⢇  ⢀⠤⠊
-                \         ⠉⠢⢴⠁          ⢘⡤⠒⠁
-                \          ⢀⠇⠑⠢⣀      ⡠⠔⠁⢱
-                \          ⡜    ⠑⠤⡀⢀⠔⠊    ⢇
-                \         ⢰⠁    ⢀⠤⠊⠓⢄⡀    ⠘⡄
-                \         ⡇   ⡠⠒⠁    ⠈⠢⢄   ⢱
-                \        ⡸ ⣀⠔⠉          ⠉⠢⣀ ⢇
-                \       ⢠⠧⠊                ⠑⠼⡄
-
-            The drawing is made of braille characters, which have eight dots each, so it's more detailed than letters would be.
-            It's scaled to fit: in a terminal, as large as the screen allows, and otherwise in 60 characters by 16 lines, so it comes out the same every time.
-            DRAW leaves the drawing as it is, so the turtle can carry on and DRAW can show it again.
-            It prints nothing if nothing has been drawn.
-
-            DRAW isn't part of the Forth 2012 standard, so other Forths may not have it.
-
-            See also: SAVE-SVG, SAVE-PNG, ERASE-DRAWING, FORWARD, PLOT, TURTLE
+            See also: DRAWING-SIZE, STROKE, DRAW, PLOT
             """
         ] =
             new(state => {
-                var turtle = state.Graphics.Turtle;
+                var stack = state.Stack;
+                var floats = state.Floats;
 
-                if (turtle.Lines.Count == 0) {
-                    return Result.Ok;
+                if (stack.Count < 5) {
+                    return Errors.Underflow(5);
                 }
 
-                var (left, bottom, right, top) = turtle.Bounds();
-                var (columns, rows) = PictureSize(state, margin: 0);
-                var scale = Math.Min(
-                    right > left ? (columns * 2 - 1) / (right - left) : double.PositiveInfinity,
-                    top > bottom ? (rows * 4 - 1) / (top - bottom) : double.PositiveInfinity
-                );
-                var canvas = new Canvas(((int)Math.Round((right - left) * scale) + 2) / 2, ((int)Math.Round((top - bottom) * scale) + 4) / 4);
-
-                foreach (var (x1, y1, x2, y2) in turtle.Lines) {
-                    canvas.Line(
-                        (int)Math.Round((x1 - left) * scale),
-                        (int)Math.Round((top - y1) * scale),
-                        (int)Math.Round((x2 - left) * scale),
-                        (int)Math.Round((top - y2) * scale)
-                    );
+                if (floats.Count < 4) {
+                    return Errors.FloatsUnderflow(4);
                 }
 
-                state.Output.EndLine();
+                var columns = stack.Pop();
 
-                for (var row = 0; row < canvas.Rows; row++) {
-                    state.Output.WriteLine(canvas.Row(row));
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                var count = stack.Pop();
+                var lines = stack.Pop();
+                var (down, across, top, left) = (floats.Pop(), floats.Pop(), floats.Pop(), floats.Pop());
+
+                if ((ulong)count > int.MaxValue / 4 || !state.Memory.Contains(lines, count * 4)) {
+                    return Errors.Range();
+                }
+
+                if (columns <= 0) {
+                    return Errors.Argument("Requires at least 1 character a row.");
+                }
+
+                var rows = columns > length ? 0 : length / columns;
+                var cells = state.Memory.Span(address, (int)(rows * columns));
+                var points = MemoryMarshal.Cast<long, double>(state.Memory.Span(lines, (int)count * 4));
+
+                for (var index = 0; index < points.Length; index += 4) {
+                    var (x1, y1, x2, y2) = (Math.Round((points[index] - left) * across), Math.Round((points[index + 1] - top) * down), Math.Round((points[index + 2] - left) * across), Math.Round((points[index + 3] - top) * down));
+
+                    if (!(Math.Max(Math.Max(Math.Abs(x1), Math.Abs(y1)), Math.Max(Math.Abs(x2), Math.Abs(y2))) <= int.MaxValue)) {
+                        return Errors.Argument("Requires dots from -2147483647 to 2147483647.");
+                    }
+
+                    if (rows > 0 && !(x1 < 0 && x2 < 0 || y1 < 0 && y2 < 0 || x1 >= columns * 2 && x2 >= columns * 2 || y1 >= rows * 4 && y2 >= rows * 4)) {
+                        Canvas.Line(cells, (int)columns, (long)x1, (long)y1, (long)x2, (long)y2);
+                    }
                 }
 
                 return Result.Ok;
             }),
 
-        ["SAVE-SVG", """
-            ( addr u -- )
+        ["STROKE", """
+            ( u1 addr u2 u3 -- ) ( F: r1 r2 r3 r4 r5 -- )
 
-            Saves the turtle's drawing in the file named by the string, as an SVG picture, which web browsers and drawing programs can open.
+            Draws a line r5 pixels wide, from the point at x r1 and y r2 to the one at x r3 and y r4, in the gray u1, on the picture in the u2 cells at addr, which are rows of u3 pixels each.
 
-                50 FORWARD  90 RIGHT  50 FORWARD
-                S" corner.svg" SAVE-SVG
-                S" corner.svg" SLURP-FILE  2DUP TYPE  DROP FREE THROW
-                \ <svg xmlns="http://www.w3.org/2000/svg" width="54" height="54" viewBox="-2 -52 54 54">
-                \   <rect x="-2" y="-52" width="54" height="54" fill="white"/>
-                \   <path d="M0 0 L0 -50 L50 -50" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                \ </svg>
+                CREATE PICTURE  64 CELLS ALLOT  PICTURE 64 255 FILL
+                : .ROW ( u -- )  8 * PICTURE +  8 0 DO  DUP I + @ .  LOOP DROP ;
+                0 PICTURE 64 8  1E 4E 7E 4E 2E STROKE
+                3 .ROW  \ 53 0 0 0 0 0 0 53
 
-            Each step is a pixel, and the lines are black and 2 pixels wide on a white background.
-            The picture is as large as the drawing, so it can be scaled to any size without getting blurry.
-            If there's no file with that name, it makes one, and otherwise it replaces what was in it.
+            Each cell is one pixel's gray, from 0 for black to 255 for white, and x and y count pixels from 0 at the top left, so the middle of the first pixel is at 0.5E 0.5E.
+            The line has round ends, and its edges are smoothed, so a pixel that it only partly covers is drawn partly gray, which makes lines look smooth rather than jagged.
+            A line only darkens pixels, so where lines cross, the darker one shows, and parts that fall outside the picture are left out.
+            Fill the cells with 255 first for a white picture, as that example does.
 
-            It throws exception -37 if it can't write the file.
+            It throws exception -24 if u1 is more than 255, or u3 is 0.
 
-            SAVE-SVG isn't part of the Forth 2012 standard, so other Forths may not have it.
+            STROKE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: SAVE-PNG, DRAW, ERASE-DRAWING, TURTLE
+            See also: BRAILLE-LINES, SAVE-PNG
             """
         ] =
-            Region((state, address, length) => {
-                static string Number(double value) =>
-                    (Math.Round(value, 2) + 0.0).ToString("0.##", CultureInfo.InvariantCulture);
+            new(state => {
+                var stack = state.Stack;
 
-                var name = ReadText(state, address, length).ToString();
-                var turtle = state.Graphics.Turtle;
-                var (left, bottom, right, top) = turtle.Bounds();
-                var (x, y, width, height) = (Number(left - 2), Number(-top - 2), Number(right - left + 4), Number(top - bottom + 4));
-                var svg = new StringBuilder();
-
-                svg.Append($"""
-                    <svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="{x} {y} {width} {height}">
-                      <rect x="{x}" y="{y}" width="{width}" height="{height}" fill="white"/>
-
-                    """
-                );
-
-                if (turtle.Lines.Count > 0) {
-                    var path = new StringBuilder();
-                    (double, double)? end = null;
-
-                    foreach (var (x1, y1, x2, y2) in turtle.Lines) {
-                        if (end != (x1, y1)) {
-                            path.Append($"M{Number(x1)} {Number(-y1)} ");
-                        }
-
-                        path.Append($"L{Number(x2)} {Number(-y2)} ");
-                        end = (x2, y2);
-                    }
-
-                    svg.Append($"""
-                          <path d="{path.ToString().TrimEnd()}" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-
-                        """
-                    );
+                if (stack.Count < 4) {
+                    return Errors.Underflow(4);
                 }
 
-                svg.Append("</svg>\n");
+                if (state.Floats.Count < 5) {
+                    return Errors.FloatsUnderflow(5);
+                }
 
-                return SavePicture(state, name, Encoding.UTF8.GetBytes(svg.ToString()));
+                var width = stack.Pop();
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                var gray = stack.Pop();
+                var floats = state.Floats;
+                var (thickness, y2, x2, y1, x1) = (floats.Pop(), floats.Pop(), floats.Pop(), floats.Pop(), floats.Pop());
+
+                if ((ulong)gray > 255) {
+                    return Errors.Argument("Requires a gray from 0 to 255.");
+                }
+
+                if (width <= 0) {
+                    return Errors.Argument("Requires at least 1 pixel a row.");
+                }
+
+                if (length >= width) {
+                    Picture.Stroke(state.Memory.Span(address, (int)(length / width * width)), (int)width, x1, y1, x2, y2, thickness, gray);
+                }
+
+                return Result.Ok;
             }),
-
-        ["SAVE-PNG", """
-            ( addr u -- )
-
-            Saves the turtle's drawing in the file named by the string, as a PNG picture, which any program that shows pictures can open.
-
-                50 FORWARD  90 RIGHT  50 FORWARD
-                S" corner.png" SAVE-PNG
-
-            It draws what SAVE-SVG does: each step is a pixel, and the lines are black and 2 pixels wide on a white background, with a margin of 2 pixels.
-            A PNG has a fixed number of pixels, so it gets blurry when it's scaled up, which an SVG doesn't.
-            If there's no file with that name, it makes one, and otherwise it replaces what was in it.
-
-            It throws exception -24 if the picture would have more than 16777216 pixels, and exception -37 if it can't write the file.
-
-            SAVE-PNG isn't part of the Forth 2012 standard, so other Forths may not have it.
-
-            See also: SAVE-SVG, SAVE-CHART, DRAW, TURTLE
-            """
-        ] =
-            Text((state, name) => {
-                var turtle = state.Graphics.Turtle;
-                var (left, bottom, right, top) = turtle.Bounds();
-
-                if ((right - left + 4) * (top - bottom + 4) > Picture.MaxPixels) {
-                    return Errors.Argument($"Requires a drawing of at most {Picture.MaxPixels} pixels, so save it with SAVE-SVG instead.");
-                }
-
-                var picture = new Picture((int)Math.Ceiling(right - left + 4), (int)Math.Ceiling(top - bottom + 4));
-
-                foreach (var (x1, y1, x2, y2) in turtle.Lines) {
-                    picture.Path([x1 - left + 2, top - y1 + 2, x2 - left + 2, top - y2 + 2], 2, 0);
-                }
-
-                return SavePicture(state, name, picture.ToPng());
-            }),
-
-        ["ERASE-DRAWING", """
-            ( -- )
-
-            Erases the turtle's drawing, and puts the turtle back in the middle of the page, facing up, with its pen down, ready to start a new one.
-
-                100 FORWARD  ERASE-DRAWING  DRAW
-
-            ERASE-DRAWING isn't part of the Forth 2012 standard, so other Forths may not have it.
-
-            See also: HOME, DRAW, TURTLE
-            """
-        ] =
-            Write(state => state.Graphics.Turtle.Erase()),
     };
 
     private static Result Plot(State state, ReadOnlySpan<double> values, int columns, int rows, string empty) {

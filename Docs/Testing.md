@@ -132,7 +132,7 @@ scratch-test.fth left 1 block of memory allocated:
 scratch-test.fth:2: SCRATCH
 ```
 
-What FREE-LATER and CLOSE-LATER registered outside any SCOPE-EXECUTE is released at the end of each file, before the list is made, so it isn't listed.
+What FREE-LATER and CLOSE-LATER registered outside any SCOPE-EXECUTE is released at the end of each file, before the list is made, so it isn't listed. Nor is memory that a package allocates while it loads, such as the room for turtle's drawing, since the package keeps it for as long as the program runs.
 
 ## Strings used too late
 

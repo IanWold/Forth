@@ -1,0 +1,51 @@
+using System.Diagnostics.CodeAnalysis;
+
+namespace Forth;
+
+internal static class FirstParty {
+    private static readonly Dictionary<string, FirstPartyFile> files = FirstPartyPackages.Files.ToDictionary(file => file.Path, StringComparer.Ordinal);
+
+    private static readonly Dictionary<string, (Word Word, string Package)> words = FirstPartyPackages.Words.ToDictionary(
+        word => word.Name,
+        word => (new Word(_ => Errors.Unknown(word.Name)) { Name = word.Name, Description = word.Description }, word.Package),
+        StringComparer.OrdinalIgnoreCase
+    );
+
+    public static IEnumerable<FirstPartyFile> Files =>
+        FirstPartyPackages.Files;
+
+    public static IEnumerable<(Word Word, string Package)> Words =>
+        words.Values;
+
+    public static IEnumerable<(string Heading, string Package, Word[] Words)> Sets() =>
+        FirstPartyPackages.Packages.Select(package => (package.Heading, package.Name, words.Values.Where(word => word.Package == package.Name).Select(word => word.Word).ToArray()));
+
+    public static bool IsPackage(string name) =>
+        files.ContainsKey($"{name}/{name}.fth");
+
+    public static string? Text(string path) =>
+        files.TryGetValue(path, out var file) ? file.Text : null;
+
+    public static bool TryGetWord(string name, [MaybeNullWhen(false)] out Word word, out string package) {
+        if (words.TryGetValue(name, out var found)) {
+            (word, package) = found;
+            return true;
+        }
+
+        (word, package) = (null, "");
+        return false;
+    }
+
+    public static string Needed(string name, string package) =>
+        $"{name} is in the {package} package, so REQUIRE {package} first.";
+
+    public static string Help(Word word, string package) {
+        var help = word.Help;
+        var also = help.LastIndexOf("\nSee also:", StringComparison.Ordinal);
+        var needed = Needed(word.Name, package);
+
+        return also < 0
+            ? $"{help.TrimEnd()}\n\n{needed}"
+            : $"{help[..also].TrimEnd()}\n\n{needed}\n\n{help[(also + 1)..]}";
+    }
+}

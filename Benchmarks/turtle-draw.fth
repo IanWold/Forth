@@ -1,0 +1,9 @@
+\ Sizes: 1 2000
+
+REQUIRE turtle
+
+: SQUARE ( n -- )  4 0 DO  DUP FORWARD  90 RIGHT  LOOP  DROP ;
+: FLOWER ( -- )  36 0 DO  100 SQUARE  10 RIGHT  LOOP ;
+: BENCHMARK ( n -- )
+    FLOWER
+    0 ?DO  ['] DRAW >STRING-EXECUTE  DUP 480 <> ABORT" Wrong drawing"  DROP FREE THROW  LOOP ;

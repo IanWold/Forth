@@ -200,6 +200,8 @@ public class TerminalTests {
             VARAIBLE X
             ' SQAURE
             FROBNICATE
+            10 FORWRAD
+            OPEN-SOCKT
             1 0 /
             1 2 + + +
             : BROKEN 1 0 / ; 3 BROKEN
@@ -232,6 +234,15 @@ public class TerminalTests {
                 "<0>",
                 "||> FROBNICATE",
                 "    FROBNICATE: Unable to recognize word.",
+                "<0>",
+                "||> 10 FORWRAD",
+                "       ^^^^^^^",
+                "    FORWRAD: Unable to recognize word.",
+                "    Did you mean FORWARD (in the turtle package)?",
+                "<0>",
+                "||> OPEN-SOCKT",
+                "    OPEN-SOCKT: Unable to recognize word.",
+                "    Did you mean OPEN-SOCKET (in the NET word list)?",
                 "<0>",
                 "||> 1 0 /",
                 "        ^",
@@ -360,7 +371,7 @@ public class TerminalTests {
         Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
 
         var cancellation = TestContext.Current.CancellationToken;
-        using var session = InTerminal("-e \"' FSIN 0E 6E PLOT ALSO TURTLE 10 FORWARD DRAW BYE\"", setup: "stty cols 50 rows 12; ");
+        using var session = InTerminal("-e \"' FSIN 0E 6E PLOT REQUIRE turtle 10 FORWARD DRAW BYE\"", setup: "stty cols 50 rows 12; ");
 
         try {
             var lines = (await session.StandardOutput.ReadToEndAsync(cancellation)).ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);

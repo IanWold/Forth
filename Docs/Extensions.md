@@ -145,7 +145,7 @@ CREATE TEMPS  12 , 15 , 19 , 23 , 21 , 16 ,
 TEMPS 6 SPARKLINE  \ ▁▃▅█▇▄
 ```
 
-`PLOT-DATA`, `HISTOGRAM` and `BAR-CHART` draw charts of the numbers that a program has, and `SAVE-CHART` saves the last chart as a PNG or SVG picture. The `TURTLE` word list has turtle graphics, as in Logo, which draw in the terminal and save pictures as SVG or PNG. [The Terminal](Terminal.md) has more about all of these.
+`PLOT-DATA`, `HISTOGRAM` and `BAR-CHART` draw charts of the numbers that a program has, and `SAVE-CHART` saves the last chart as a PNG or SVG picture. The `turtle` package, which comes with Ian's Forth, has turtle graphics, as in Logo, which draw in the terminal and save pictures as SVG or PNG, after `REQUIRE turtle`. [The Terminal](Terminal.md) has more about all of these.
 
 ## Numbers
 

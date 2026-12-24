@@ -91,16 +91,15 @@ S" times.png" SAVE-CHART
 
 ## Turtle graphics
 
-The `TURTLE` word list has turtle graphics, as in Logo. The turtle carries a pen around a page. `FORWARD` and `BACK` move it, `LEFT` and `RIGHT` turn it, and `PEN-UP` and `PEN-DOWN` lift and lower its pen.
+Turtle graphics, as in Logo, are in the `turtle` package, which comes with Ian's Forth, so `REQUIRE turtle` loads them in any program without fetching anything first. The turtle carries a pen around a page. `FORWARD` and `BACK` move it, `LEFT` and `RIGHT` turn it, and `PEN-UP` and `PEN-DOWN` lift and lower its pen.
 
 `DRAW` shows the drawing in the terminal, and `SAVE-SVG` saves it as a picture that web browsers can open. This draws a flower out of squares and saves it:
 
 ```forth
-ALSO TURTLE
+REQUIRE turtle
 : SQUARE ( n -- )  4 0 DO  DUP FORWARD  90 RIGHT  LOOP  DROP ;
 : FLOWER ( -- )  36 0 DO  100 SQUARE  10 RIGHT  LOOP ;
 FLOWER  S" flower.svg" SAVE-SVG
-PREVIOUS
 ```
 
 `SAVE-PNG` saves the same drawing as a PNG, for programs that can't open an SVG. A PNG has a fixed number of pixels, so it gets blurry when it's scaled up, which an SVG doesn't.

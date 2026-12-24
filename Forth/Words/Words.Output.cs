@@ -62,6 +62,25 @@ internal static partial class Words {
         ] =
             Write(state => state.Output.WriteLine()),
 
+        ["FRESH-LINE", """
+            ( -- )
+
+            Starts a new line of output, unless the output is already at the start of one.
+
+                ." One" FRESH-LINE FRESH-LINE ." Two"
+                \ One
+                \ Two
+
+            Use it before printing something that takes whole lines, such as a table or a drawing, so it starts on a line of its own without leaving an empty line before it.
+            DRAW and PLOT start that way.
+
+            FRESH-LINE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CR, DRAW
+            """
+        ] =
+            Write(state => state.Output.EndLine()),
+
         ["SPACE", """
             ( -- )
 

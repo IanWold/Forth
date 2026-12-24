@@ -45,7 +45,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     .Where(alias => set.Words.Any(word => word.Name == alias.Name))
                     .Select(alias => Words.Dictionary[alias.Alias]);
 
-                return new Section(set.Heading, page, set.List, [
+                return new Section(set.Heading, page, set.List, null, [
                     .. set.Words.Concat(aliases).Select(word => new Entry(
                         word.Name,
                         word.Help.ReplaceLineEndings("\n"),
@@ -53,6 +53,17 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     )),
                 ]);
             })
+            .Concat(FirstParty.Sets().Select(set => {
+                var page = $"reference-{set.Heading.ToLowerInvariant().Replace(' ', '-')}";
+
+                return new Section(set.Heading, page, null, set.Package, [
+                    .. set.Words.Select(word => new Entry(
+                        word.Name,
+                        word.Help.ReplaceLineEndings("\n"),
+                        $"{page}.html#{Uri.EscapeDataString(word.Name)}"
+                    )),
+                ]);
+            }))
             .OrderBy(s => s.Heading)
             .ToArray();
 
@@ -105,6 +116,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 $"""
                 <h2>{section.Heading}</h2>
                 {(section.List is { } list ? $"<p>Apart from <code>{list}</code> itself, these words are in the {list} word list, so type <code>ALSO {list}</code> before using them.</p>" : "")}
+                {(section.Package is { } package ? $"<p>These words are in the {package} package, which comes with Ian's Forth, so type <code>REQUIRE {package}</code> before using them.</p>" : "")}
                 {string.Join('\n', entryHtmls)}
                 """
                 ,
@@ -119,6 +131,10 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
 
             if (section.List is { } named) {
                 markdown.Append($"\nApart from `{named}` itself, these words are in the {named} word list, so type `ALSO {named}` before using them.\n");
+            }
+
+            if (section.Package is { } required) {
+                markdown.Append($"\nThese words are in the {required} package, which comes with Ian's Forth, so type `REQUIRE {required}` before using them.\n");
             }
 
             foreach (var entry in section.Entries) {
@@ -319,6 +335,6 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
     })
     .Build();
 
-record Section(string Heading, string Page, string? List, Entry[] Entries);
+record Section(string Heading, string Page, string? List, string? Package, Entry[] Entries);
 
 record Entry(string Name, string Help, string Link);

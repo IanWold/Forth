@@ -134,8 +134,8 @@ public class LineEditorTests {
 
     [Fact]
     public void CompletesTheOnlyMatch() {
-        Assert.Equal("DROP ", Read(new Screen().Type("DR\t\r")));
-        Assert.Equal("1 DROP 2", Read(new Screen().Type("1 DR 2").Press(ConsoleKey.LeftArrow).Press(ConsoleKey.LeftArrow).Type("\t\r")));
+        Assert.Equal("DROP ", Read(new Screen().Type("DRO\t\r")));
+        Assert.Equal("1 DROP 2", Read(new Screen().Type("1 DRO 2").Press(ConsoleKey.LeftArrow).Press(ConsoleKey.LeftArrow).Type("\t\r")));
     }
 
     [Fact]
