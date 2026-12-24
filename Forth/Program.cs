@@ -22,6 +22,10 @@ switch (args) {
         output.WriteWrapped(word.Help);
         return 0;
 
+    case ["--help", var name] when FirstParty.TryGetWord(name, out var word, out var package):
+        output.WriteWrapped(FirstParty.Help(word, package));
+        return 0;
+
     case ["--help", var name]:
         ReportError(output, Errors.Unknown(name).Message);
         return 1;

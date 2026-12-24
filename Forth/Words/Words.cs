@@ -75,7 +75,6 @@ internal static partial class Words {
         NetWords(),
         SerialWords(),
         PictureWords(),
-        TurtleWords(),
     ];
 
     public static bool TryGetBuiltIn(string name, [MaybeNullWhen(false)] out Word word, out string list) {
@@ -91,6 +90,13 @@ internal static partial class Words {
 
         return false;
     }
+
+    public static string? Whereabouts(string name) =>
+        TryGetBuiltIn(name, out var word, out var list)
+            ? $"{word.Name} is in the {list} word list, so ALSO {list} first."
+            : FirstParty.TryGetWord(name, out word, out var package)
+                ? FirstParty.Needed(word.Name, package)
+                : null;
 
     public static (string Heading, string Page)? Reference(string name, string list) {
         var original = Aliases.FirstOrDefault(alias => alias.Alias.Equals(name, StringComparison.OrdinalIgnoreCase)).Name ?? name;
@@ -858,7 +864,7 @@ internal static partial class Words {
             return Errors.Name();
         }
 
-        return state.TryFind(name, out var word) || builtIn && TryGetBuiltIn(name.ToString(), out word, out _) ? use(word) : Errors.Unknown(name);
+        return state.TryFind(name, out var word) || builtIn && (TryGetBuiltIn(name.ToString(), out word, out _) || FirstParty.TryGetWord(name.ToString(), out word, out _)) ? use(word) : Errors.Unknown(name);
     }
 
     private static Word Packaging(bool keep, Action<State, WordList> action) => new(state => {

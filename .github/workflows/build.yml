@@ -114,6 +114,8 @@ jobs:
         shell: bash
     steps:
     - uses: actions/checkout@v7
+      with:
+        submodules: true
     - name: Select Xcode 26
       if: matrix.platform == 'osx-x64'
       run: sudo xcode-select -s /Applications/Xcode_26.3.app
@@ -130,3 +132,9 @@ jobs:
         ${{ matrix.compile }} -o Forth.Tests/Programs/lib/${{ matrix.platform }}/${{ format(matrix.library, 'z') }} Forth.Tests/Programs/clib/z.c
     - name: Test
       run: output/ians-forth --test Forth.Tests/Programs/clibtest.fth
+    - name: Test the hashes against published vectors
+      run: output/ians-forth --test Forth.Tests/Programs/vectortest.fth
+    - name: Compare the hashes with .NET's
+      env:
+        IANS_FORTH: ${{ github.workspace }}/output/ians-forth
+      run: dotnet test --project Forth.Tests --filter-class Forth.Tests.HashComparisonTests

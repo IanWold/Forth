@@ -148,6 +148,7 @@ internal class State {
     public Dictionary<string, Scope> PackageScopes { get; } = [];
     public Home? PackageHome { get; set; }
     public Dictionary<string, WordList> PackageLists { get; } = [];
+    public FirstPartySystem FirstParty => field ??= new(this);
     public Dictionary<string, Job> Loading { get; } = [];
     public int BuiltInLists { get; }
     public Dictionary<string, string> Replacements { get; } = [with(StringComparer.OrdinalIgnoreCase)];

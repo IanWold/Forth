@@ -79,7 +79,7 @@ internal class Picture(int width, int height) {
     }
 
     public byte[] ToPng() {
-        var pixels = new byte[width * height];
+        var pixels = new long[width * height];
         pixels.AsSpan().Fill(255);
 
         foreach (var mark in marks) {
@@ -87,7 +87,7 @@ internal class Picture(int width, int height) {
                 for (var i = 0; i + 1 < points.Length; i += 2) {
                     var from = Math.Max(i - 2, 0);
 
-                    Stroke(pixels, points[from], points[from + 1], points[i], points[i + 1], mark.Thickness / 2 + 0.5, mark.Gray);
+                    Stroke(pixels, width, points[from], points[from + 1], points[i], points[i + 1], mark.Thickness, mark.Gray);
                 }
             }
             else if (mark.Text is { } text) {
@@ -106,7 +106,7 @@ internal class Picture(int width, int height) {
                     for (var row = 0; row < Font.Height; row++) {
                         for (var column = 0; column < Font.Width; column++) {
                             if ((glyph[row] >> (Font.Width - 1 - column) & 1) != 0) {
-                                Paint(pixels, left + column, top + row, 1, 0);
+                                Paint(pixels, width, left + column, top + row, 1, 0);
                             }
                         }
                     }
@@ -119,7 +119,7 @@ internal class Picture(int width, int height) {
 
                 for (var y = Math.Max(0, (int)Math.Floor(y1)); y < Math.Min(height, (int)Math.Ceiling(y2)); y++) {
                     for (var x = Math.Max(0, (int)Math.Floor(x1)); x < Math.Min(width, (int)Math.Ceiling(x2)); x++) {
-                        Paint(pixels, x, y, (Math.Min(x + 1, x2) - Math.Max(x, x1)) * (Math.Min(y + 1, y2) - Math.Max(y, y1)), mark.Gray);
+                        Paint(pixels, width, x, y, (Math.Min(x + 1, x2) - Math.Max(x, x1)) * (Math.Min(y + 1, y2) - Math.Max(y, y1)), mark.Gray);
                     }
                 }
             }
@@ -128,7 +128,9 @@ internal class Picture(int width, int height) {
         var raw = new byte[(width + 1) * height];
 
         for (var y = 0; y < height; y++) {
-            pixels.AsSpan(y * width, width).CopyTo(raw.AsSpan(y * (width + 1) + 1));
+            for (var x = 0; x < width; x++) {
+                raw[y * (width + 1) + 1 + x] = (byte)pixels[y * width + x];
+            }
         }
 
         var compressed = Deflate.Zlib(raw);
@@ -153,14 +155,16 @@ internal class Picture(int width, int height) {
         return png;
     }
 
-    private void Stroke(byte[] pixels, double x1, double y1, double x2, double y2, double reach, byte gray) {
+    public static void Stroke(Span<long> pixels, int width, double x1, double y1, double x2, double y2, double thickness, long gray) {
+        var height = pixels.Length / width;
+        var reach = thickness / 2 + 0.5;
         var (dx, dy) = (x2 - x1, y2 - y1);
         var squared = dx * dx + dy * dy;
         var spread = dy == 0 ? double.PositiveInfinity : reach * (Math.Abs(dx) + Math.Abs(dy)) / Math.Abs(dy) + 1;
-        var top = Math.Max(0, (int)Math.Floor(Math.Min(y1, y2) - reach));
-        var bottom = Math.Min(height - 1, (int)Math.Ceiling(Math.Max(y1, y2) + reach));
+        var top = Math.Max(0, Math.Floor(Math.Min(y1, y2) - reach));
+        var bottom = Math.Min(height - 1, Math.Ceiling(Math.Max(y1, y2) + reach));
 
-        for (var y = top; y <= bottom; y++) {
+        for (var y = (int)top; y <= bottom; y++) {
             var center = dy == 0 ? x1 : x1 + dx * Math.Clamp((y + 0.5 - y1) / dy, 0, 1);
             var left = (int)Math.Max(Math.Max(0, Math.Floor(Math.Min(x1, x2) - reach)), Math.Floor(center - spread));
             var right = (int)Math.Min(Math.Min(width - 1, Math.Ceiling(Math.Max(x1, x2) + reach)), Math.Ceiling(center + spread));
@@ -170,15 +174,15 @@ internal class Picture(int width, int height) {
                 var along = squared == 0 ? 0 : Math.Clamp((px * dx + py * dy) / squared, 0, 1);
                 var distance = Math.Sqrt((px - along * dx) * (px - along * dx) + (py - along * dy) * (py - along * dy));
 
-                Paint(pixels, x, y, Math.Clamp(reach - distance, 0, 1), gray);
+                Paint(pixels, width, x, y, Math.Clamp(reach - distance, 0, 1), gray);
             }
         }
     }
 
-    private void Paint(byte[] pixels, int x, int y, double coverage, byte gray) {
-        if (x >= 0 && x < width && y >= 0 && y < height && coverage > 0) {
+    private static void Paint(Span<long> pixels, int width, int x, int y, double coverage, long gray) {
+        if (x >= 0 && x < width && y >= 0 && y < pixels.Length / width && coverage > 0) {
             ref var pixel = ref pixels[y * width + x];
-            pixel = (byte)Math.Min(pixel, Math.Round(255 - coverage * (255 - gray)));
+            pixel = (long)Math.Min(pixel, Math.Round(255 - coverage * (255 - gray)));
         }
     }
 

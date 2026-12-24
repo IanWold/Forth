@@ -83,6 +83,7 @@ StyleCopReport.xml
 *.pgc
 *.pgd
 *.rsp
+!Forth.Tests/Programs/vectors/nist/*.rsp
 *.sbr
 *.tlb
 *.tli
@@ -204,6 +205,7 @@ PublishScripts/
 !**/[Pp]ackages/build/
 !Forth.Tests/Programs/packages/*
 !Forth/Packages/*
+!/Packages/*
 !AgentTasks/**/packages/*
 # Uncomment if necessary however generally it will be regenerated when needed
 #!**/[Pp]ackages/repositories.config

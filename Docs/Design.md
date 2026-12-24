@@ -421,7 +421,7 @@ Only what the system keeps per process belongs to the process: the terminal, the
 |---|---|
 | The process | The terminal, the working directory and the environment variables |
 | The interpreter | Memory and the dictionary, word lists, the scheduler, interfaces and implementations, packages and the project, the disk and blocks, exception messages and options |
-| The interpreter's subsystems | Testing's counts and coverage; the C interface's callbacks and the last library error; and graphics' turtle and last chart |
+| The interpreter's subsystems | Testing's counts and coverage; the C interface's callbacks and the last library error; and graphics' last chart |
 | A task | Its stacks, loops and locals, BASE and its other user variables, PAD and pictured numeric output, its text interpreter, what it caught, the test it's partway through, the last regex match, HTTP headers, log fields, its file system and redirected output, the last command's status and errno |
 | A running word | Nothing of its own, since its place, its loops and its locals are on its task's stacks |
 
@@ -523,9 +523,10 @@ Every word set belongs to one of four layers, which say what a program can count
 The **core language** is the standard's word sets, with quotations, interfaces and tasks: Stack, Arithmetic, Memory, Output, Compiler, Input source, Strings, Double-cell numbers, Floating point, Structures, Interfaces, Word lists, Tools, Files, Blocks, Keyboard and Tasks.
 
 The **standard library** is what most applications need beyond the language.
-Its sets are Directories and paths, File systems, Terminal, System, Options, Logging, Project files, Text, Regular expressions, Scanner, Collections, Statistics, Random numbers, Dates and times, JSON, Data formats, Hashes and checksums, Compression and archives, Testing, C libraries, Networking and Serial ports.
+Its sets are Directories and paths, File systems, Terminal, System, Options, Logging, Project files, Text, Regular expressions, Scanner, Collections, Statistics, Random numbers, Dates and times, JSON, XML, Data formats, Hashes and checksums, Compression and archives, Big integers, Pictures, Templates, Testing, C libraries, Networking and Serial ports.
 
-The **official packages** ship with Ian's Forth for work that fewer programs do: Turtle graphics, Pictures, Big integers, XML and Templates.
+The **official packages** ship with Ian's Forth for work that fewer programs do, such as Turtle graphics.
+Each is Forth source in Packages/, written as anyone's package is, which the binary carries and REQUIRE loads with no DEPENDS line, and only these need REQUIRE.
 The common statistics words stay in the standard library, and anything more advanced would be a package.
 
 **Everyone else's packages** are for specialized domains, such as a binding for one web service's API or one instrument's protocol.
@@ -560,7 +561,8 @@ JSON, XML, Data formats, Hashes and checksums, and Compression and archives loop
 Project files and Testing serve parts of `ians-forth` that are C#, since REQUIRE and `--get` read project files and `--test` counts the tests.
 RANDOM and FRANDOM are the generator that the other random words build on.
 
-Nothing needs the rest to be C#, so they're candidates for Forth: Options, Logging, Turtle graphics, Pictures' charts and Templates, the other random words, and Collections' REVERSE, BINARY-SEARCH, INSERT-NTH, REMOVE-NTH and heap words.
+Nothing needs the rest to be C#, so they're candidates for Forth: Options, Logging, Pictures' charts and Templates, the other random words, and Collections' REVERSE, BINARY-SEARCH, INSERT-NTH, REMOVE-NTH and heap words.
+Turtle graphics is written that way, as a package over Pictures' BRAILLE-LINES and STROKE, which stay C# since they loop over every dot and every pixel.
 
 ## Code runs with your authority
 
@@ -659,6 +661,35 @@ An address on a stack means something only in its own interpreter's memory, and 
 
 An embedded interpreter runs with its host's authority, as the section before says, so it's for code the host trusts, and it's no sandbox for code it doesn't.
 
+## Data from outside can be wrong
+
+The standard library treats data from outside the program as possibly malformed, whether it comes from a file, a socket, a download or an archive, since it can be damaged, cut short, or made to cause trouble.
+Each format states its limits and its failures in its words' help: how deep it nests, how much it reads and makes, how many entries it holds, and which exception each failure throws, with where the trouble starts.
+Input that ends partway through is told apart from input that's malformed, as -39 is from -273 for the decoders, so a program reading from a socket knows whether to wait for more.
+Neither leaves an unhandled .NET error, a hang, memory still allocated, or half a result.
+
+A length, an offset or a count that the input gives is checked against what's really there, and against the format's limit, before anything is allocated or sliced, so a header can't make a word allocate gigabytes or read past the end.
+Anything that would reach outside the input does nothing unless the program asks for it.
+XML skips a DOCTYPE, so it expands no entities and fetches nothing, and nothing extracts an archive to disk by its entries' names.
+If a word ever does, it will keep each entry inside the folder it's given.
+The limits that a program might need to change are settings, and the rest are fixed.
+
+## Security code is checked as if someone else maintained it
+
+Code whose mistakes are security problems is either maintained elsewhere, by people who specialize in it, or verified as rigorously as if it were.
+Encryption and signatures come from libsodium, through the crypto package, and HTTPS uses the system's TLS through .NET, which on Linux is OpenSSL's libssl.
+On a Linux system without libssl, the HTTP words throw -304 for an https:// URL rather than ending the program.
+
+The hashes, HMAC and PBKDF2 are Ian's Forth's own code, and the tests check them on every platform that Ian's Forth ships for, against NIST's and Wycheproof's published vectors, the RFCs' examples, and .NET's results for random inputs.
+They stay Ian's Forth's own, as Go, Java and Zig keep theirs, for three reasons.
+They're fixed algorithms with no parsing in them, so a system library's stream of fixes rarely touches them, and the code is short, memory-safe, and takes the same time whatever the data.
+.NET's would add about a millisecond to every run that hashes, which includes every project with packages, since REQUIRE checks the lock file's hashes.
+And on Linux, .NET's would make libssl something a built-in word needs from the system, and without it the process ends before any CATCH sees why.
+
+The cost is speed on large inputs, where OpenSSL uses the processor's SHA instructions and runs up to seven times faster, though below a few hundred kilobytes in a run, Ian's Forth's code finishes before OpenSSL would have loaded.
+PBKDF2 is where speed is part of security, since slower code affords fewer rounds in the same time, so PBKDF2-SHA256 is for the formats that already use it, and new passwords go to the crypto package's Argon2id.
+As .NET exposes the processor's SHA instructions, Ian's Forth's own code uses them, with the plain code kept and tested beside each one.
+
 ## Everything explains itself
 
 Every word has help, with examples that the tests run, and HELP, `ians-forth --help` and the [reference](https://ian.wold.guru/Forth/reference.html) show the same text.
@@ -701,7 +732,7 @@ Before a word or a facility goes in, it should answer these questions:
 ## Where Ian's Forth doesn't follow these yet
 
 These principles are how Ian's Forth will work by version 1.0, and the work towards it shortens this list:
-- The words that read data from outside have few limits, such as how deeply JSON nests, and none of them is tested with random input yet.
+- The words that read data from outside have few limits, such as how deeply XML nests, and none of them is tested with random input yet.
 - Most of the words that could be written in Forth are still C#, and every word set is in the binary whatever its layer.
 - An xt that a program or a host keeps still runs its word after MARKER forgets it, even when MARKER has given the word's data back, rather than failing as a freed address does.
 - A C function that calls a disposed interpreter's callback ends the process, and the callback's slot keeps the interpreter reachable until another callback takes it.

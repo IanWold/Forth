@@ -23,6 +23,9 @@ public partial class HelpTests : IDisposable {
     public static TheoryData<string> Names =>
         [.. Words.Lists.Values.SelectMany(words => words.Keys)];
 
+    public static TheoryData<string> PackageNames =>
+        [.. FirstParty.Words.Select(word => word.Word.Name)];
+
     public void Dispose() {
         Environment.CurrentDirectory = previous;
         GC.SuppressFinalize(this);
@@ -156,23 +159,7 @@ public partial class HelpTests : IDisposable {
         }
 
         interpreter.Track();
-
-        foreach (Match example in Example().Matches(description)) {
-            printed.GetStringBuilder().Clear();
-
-            if (interpreter.Interpret(example.Groups["code"].Value) is Error error) {
-                Assert.Fail($"{example.Value.Trim()}: {error.Message}");
-            }
-
-            interpreter.ReportWarnings();
-
-            Assert.Equal(
-                example.Groups["output"].Captures.Select(capture => capture.Value.Trim()),
-                Suite.ExampleTime(printed.ToString()).Trim().Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            );
-        }
-
-        Assert.False(interpreter.IsDefining);
+        Run(interpreter, printed, description);
 
         if (word.Lifetime?.Release is { } release) {
             Assert.True(Words.TryGetBuiltIn(release, out _, out _), $"{release} isn't a word.");
@@ -194,7 +181,66 @@ public partial class HelpTests : IDisposable {
         Assert.True(silent.Count == 0, string.Join('\n', silent));
 
         if (description.Split('\n')[^1] is var last && last.StartsWith(SeeAlso)) {
-            Assert.All(last[SeeAlso.Length..].Split(", "), link => Assert.True(Words.TryGetBuiltIn(link, out _, out _), $"{link} isn't a word."));
+            Assert.All(last[SeeAlso.Length..].Split(", "), link => Assert.True(Words.TryGetBuiltIn(link, out _, out _) || FirstParty.TryGetWord(link, out _, out _), $"{link} isn't a word."));
         }
+    }
+
+    [Theory]
+    [MemberData(nameof(PackageNames))]
+    public void PackageWordHelp(string name) {
+        Assert.True(FirstParty.TryGetWord(name, out var word, out var package));
+
+        var description = word.Description.ReplaceLineEndings("\n");
+        var printed = new StringWriter();
+        var interpreter = new Interpreter(new Output(printed), new Input(TextReader.Null), errors: printed);
+
+        Assert.StartsWith("( ", description);
+        Contract(description.Split('\n')[0]);
+        Assert.IsType<Ok>(interpreter.Interpret($"HELP {name}").Value);
+        Assert.Contains($"{name} is in the {package} package, so REQUIRE {package} first.", printed.ToString());
+
+        interpreter.Track();
+        printed.GetStringBuilder().Clear();
+        Assert.IsType<Ok>(interpreter.Interpret($"REQUIRE {package} HELP {name}").Value);
+        Assert.StartsWith(word.Help.Split("\nSee also:")[0].TrimEnd(), printed.ToString().ReplaceLineEndings("\n").Trim());
+
+        Run(interpreter, printed, description);
+
+        if (description.Split('\n')[^1] is var last && last.StartsWith(SeeAlso)) {
+            Assert.All(last[SeeAlso.Length..].Split(", "), link => Assert.True(Words.TryGetBuiltIn(link, out _, out _) || FirstParty.TryGetWord(link, out _, out _), $"{link} isn't a word."));
+        }
+    }
+
+    [Fact]
+    public void PackagesExportWhatTheyDocument() {
+        foreach (var (_, package, words) in FirstParty.Sets()) {
+            var printed = new StringWriter();
+            var interpreter = new Interpreter(new Output(printed), new Input(TextReader.Null), errors: printed);
+
+            Assert.IsType<Ok>(interpreter.Interpret($"REQUIRE {package}  : SHOWN ( nt -- flag )  NAME>STRING TYPE SPACE TRUE ;  ' SHOWN GET-ORDER DROP DROP TRAVERSE-WORDLIST").Value);
+            Assert.Equal(
+                words.Select(word => word.Name).Order(),
+                printed.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(name => !name.EndsWith("-PARTS")).Order()
+            );
+        }
+    }
+
+    private static void Run(Interpreter interpreter, StringWriter printed, string description) {
+        foreach (Match example in Example().Matches(description)) {
+            printed.GetStringBuilder().Clear();
+
+            if (interpreter.Interpret(example.Groups["code"].Value) is Error error) {
+                Assert.Fail($"{example.Value.Trim()}: {error.Message}");
+            }
+
+            interpreter.ReportWarnings();
+
+            Assert.Equal(
+                example.Groups["output"].Captures.Select(capture => capture.Value.Trim()),
+                Suite.ExampleTime(printed.ToString()).Trim().Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            );
+        }
+
+        Assert.False(interpreter.IsDefining);
     }
 }
