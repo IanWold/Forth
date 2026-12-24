@@ -810,6 +810,123 @@ public class PackageTests {
         Assert.False(File.Exists(read));
     }
 
+    [Fact(Timeout = 60_000)]
+    public async Task TurtleComesWithIansForth() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(TurtleComesWithIansForth)));
+        var elsewhere = Directory.CreateDirectory(Path.Combine(workspace, "elsewhere")).FullName;
+        var line = new string('⠉', 60) + "\n";
+
+        await Install(workspace, [
+            ("own/project.fth", "\\ A project with a turtle of its own\n"),
+            ("own/packages/turtle/turtle.fth", ": FORWARD ( n -- )  .\" The project's turtle walks \" . CR ;\n"),
+            ("own/main.fth", "REQUIRE turtle\n10 FORWARD\n"),
+        ], cancellation);
+        await Write(workspace, [
+            ("app/project.fth", "\\ A project that draws, with no DEPENDS line for turtle\n"),
+            ("app/main.fth", "REQUIRE turtle\n90 RIGHT 100 FORWARD DRAW ORDER\n"),
+            ("plain/project.fth", "\\ A project that doesn't draw\n"),
+            ("plain/main.fth", "[DEFINED] FORWARD . CR\n10 FORWARD\n"),
+            ("loose/script.fth", "REQUIRE turtle\n90 RIGHT 100 FORWARD DRAW\n"),
+            ("built/project.fth", "MAIN main.fth\nOUTPUT drawing\n"),
+            ("built/main.fth", "REQUIRE turtle\n90 RIGHT 100 FORWARD DRAW\n"),
+        ], cancellation);
+
+        Assert.Equal((0, $"{line}Search order: FORTH turtle\nCompilation: FORTH\n", ""), await Run(workspace, "app", "main.fth"));
+        Assert.Equal((0, line, ""), await Run(workspace, "loose", "script.fth"));
+        Assert.Equal((0, line, ""), await Run(workspace, "elsewhere", "-e", "REQUIRE turtle  ALSO TURTLE 90 RIGHT 100 FORWARD PREVIOUS  DRAW"));
+        Assert.Equal((1, "0 \n", "main.fth:2:4: error: FORWARD: Unable to recognize word. FORWARD is in the turtle package, so REQUIRE turtle first. [-13]\n"), await Run(workspace, "plain", "main.fth"));
+        Assert.Equal((0, "The project's turtle walks 10 \n", ""), await Run(workspace, "own", "main.fth"));
+        Assert.Equal((1, "", "REQUIRE: File not found: turtle/missing.fth\n"), await Run(workspace, "app", "-e", "REQUIRE turtle/missing.fth"));
+
+        Assert.Equal((0, "", ""), await Run(workspace, "built", "--build"));
+
+        foreach (var name in (string[])["ians-forth.dll", "ians-forth.runtimeconfig.json", "ians-forth.deps.json"]) {
+            File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(elsewhere, name));
+        }
+
+        File.Move(Path.Combine(workspace, "built/drawing"), Path.Combine(elsewhere, "drawing"));
+
+        Assert.Equal((0, line, ""), await Run(workspace, "elsewhere", [], program: Path.Combine(elsewhere, "drawing")));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task TurtleLoadsOnItsOwn() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(TurtleLoadsOnItsOwn)));
+        var line = new string('⠉', 60) + "\n";
+
+        await Write(workspace, [
+            ("app/project.fth", "\\ A project whose words share names with turtle's parts\n"),
+            ("app/main.fth", """
+                0 WARNINGS !
+                : MOVE ( addr1 addr2 u -- )  DROP 2DROP ;
+                : FSINCOS ( F: r1 -- r2 r3 )  FDROP 0E 0E ;
+                : ALLOCATE ( u -- addr ior )  -1 ;
+                : LINES ( -- )  ;
+                -1 WARNINGS !
+                REQUIRE turtle
+                90 RIGHT 100 FORWARD DRAW
+                [DEFINED] STEPS . [DEFINED] AT-X . CR
+                ONLY FORTH REQUIRE turtle ORDER
+
+                """),
+            ("app/hidden.fth", ": DRAW ( -- )  .\" My own drawing\" CR ;\nREQUIRE turtle\n100 FORWARD DRAW\n"),
+        ], cancellation);
+
+        Assert.Equal((0, $"{line}0 0 \nSearch order: FORTH turtle\nCompilation: FORTH\n", ""), await Run(workspace, "app", "main.fth"));
+        Assert.Equal((0, "My own drawing\n", "hidden.fth:2:1: warning: DRAW in turtle is hidden by DRAW in FORTH. [hidden-word]\n"), await Run(workspace, "app", "hidden.fth"));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task TurtleIsKnownBeforeItLoads() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(TurtleIsKnownBeforeItLoads)));
+        var note = "PEN-UP is in the turtle package, so REQUIRE turtle first.\n";
+
+        await Write(workspace, [
+            ("app/project.fth", "\\ A project that checks its drawing\n"),
+            ("app/main.fth", "REQUIRE turtle\n: STRIDE ( n -- )  DUP FORWARD FORWARD FORWARD ;\n"),
+        ], cancellation);
+
+        var help = await Run(workspace, "app", "--help", "PEN-UP");
+
+        Assert.Equal((0, ""), (help.Status, help.Errors));
+        Assert.StartsWith("PEN-UP ( -- )\n", help.Output);
+        Assert.Contains(note, help.Output);
+        Assert.Contains(note, (await Run(workspace, "app", "-e", "HELP PEN-UP")).Output);
+        Assert.Equal((1, "", "': Unable to recognize FORWARD. FORWARD is in the turtle package, so REQUIRE turtle first.\n"), await Run(workspace, "app", "-e", "' FORWARD"));
+        Assert.Equal((0, "", "main.fth:2:1: warning: STRIDE says ( n -- ) but takes 2 items and leaves none. [stack-comment]\n"), await Run(workspace, "app", "--check", "main.fth"));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task PackagesAllocateAsTheyLoadWithoutLeaking() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagesAllocateAsTheyLoadWithoutLeaking)));
+
+        await Install(workspace, [
+            ("app/project.fth", "\\ A project whose package keeps memory from its load\n"),
+            ("app/packages/samples/samples.fth", "CREATE SAMPLES  100 CELLS ALLOCATE THROW ,\n: SAMPLE ( n -- addr )  CELLS SAMPLES @ + ;\n"),
+            ("app/tests/drawing-test.fth", "REQUIRE turtle\nREQUIRE samples\nT{ 100 FORWARD 90 RIGHT 100 FORWARD -> }T\nT{ 7 3 SAMPLE !  3 SAMPLE @ -> 7 }T\n"),
+            ("app/tests/forgetful-test.fth", "REQUIRE turtle\nT{ 100 FORWARD 16 ALLOCATE NIP -> 0 }T\n"),
+        ], cancellation);
+
+        Assert.Equal((0, "2 tests passed.\n", ""), await Run(workspace, "app", "--test", "tests/drawing-test.fth"));
+        Assert.Equal((0, "1 test passed.\ntests/forgetful-test.fth left 1 block of memory allocated:\ntests/forgetful-test.fth:2: ALLOCATE\n", ""), await Run(workspace, "app", "--test", "tests/forgetful-test.fth"));
+    }
+
     private static async Task Install(string workspace, (string Name, string Text)[] files, CancellationToken cancellation) {
         List<(string Name, string Text)> written = [];
         Dictionary<string, List<string>> projects = [];

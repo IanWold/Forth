@@ -421,7 +421,7 @@ Only what the system keeps per process belongs to the process: the terminal, the
 |---|---|
 | The process | The terminal, the working directory and the environment variables |
 | The interpreter | Memory and the dictionary, word lists, the scheduler, interfaces and implementations, packages and the project, the disk and blocks, exception messages and options |
-| The interpreter's subsystems | Testing's counts and coverage; the C interface's callbacks and the last library error; and graphics' turtle and last chart |
+| The interpreter's subsystems | Testing's counts and coverage; the C interface's callbacks and the last library error; and graphics' last chart |
 | A task | Its stacks, loops and locals, BASE and its other user variables, PAD and pictured numeric output, its text interpreter, what it caught, the test it's partway through, the last regex match, HTTP headers, log fields, its file system and redirected output, the last command's status and errno |
 | A running word | Nothing of its own, since its place, its loops and its locals are on its task's stacks |
 
@@ -523,9 +523,10 @@ Every word set belongs to one of four layers, which say what a program can count
 The **core language** is the standard's word sets, with quotations, interfaces and tasks: Stack, Arithmetic, Memory, Output, Compiler, Input source, Strings, Double-cell numbers, Floating point, Structures, Interfaces, Word lists, Tools, Files, Blocks, Keyboard and Tasks.
 
 The **standard library** is what most applications need beyond the language.
-Its sets are Directories and paths, File systems, Terminal, System, Options, Logging, Project files, Text, Regular expressions, Scanner, Collections, Statistics, Random numbers, Dates and times, JSON, Data formats, Hashes and checksums, Compression and archives, Testing, C libraries, Networking and Serial ports.
+Its sets are Directories and paths, File systems, Terminal, System, Options, Logging, Project files, Text, Regular expressions, Scanner, Collections, Statistics, Random numbers, Dates and times, JSON, XML, Data formats, Hashes and checksums, Compression and archives, Big integers, Pictures, Templates, Testing, C libraries, Networking and Serial ports.
 
-The **official packages** ship with Ian's Forth for work that fewer programs do: Turtle graphics, Pictures, Big integers, XML and Templates.
+The **official packages** ship with Ian's Forth for work that fewer programs do, such as Turtle graphics.
+Each is Forth source in Packages/, written as anyone's package is, which the binary carries and REQUIRE loads with no DEPENDS line, and only these need REQUIRE.
 The common statistics words stay in the standard library, and anything more advanced would be a package.
 
 **Everyone else's packages** are for specialized domains, such as a binding for one web service's API or one instrument's protocol.
@@ -560,7 +561,8 @@ JSON, XML, Data formats, Hashes and checksums, and Compression and archives loop
 Project files and Testing serve parts of `ians-forth` that are C#, since REQUIRE and `--get` read project files and `--test` counts the tests.
 RANDOM and FRANDOM are the generator that the other random words build on.
 
-Nothing needs the rest to be C#, so they're candidates for Forth: Options, Logging, Turtle graphics, Pictures' charts and Templates, the other random words, and Collections' REVERSE, BINARY-SEARCH, INSERT-NTH, REMOVE-NTH and heap words.
+Nothing needs the rest to be C#, so they're candidates for Forth: Options, Logging, Pictures' charts and Templates, the other random words, and Collections' REVERSE, BINARY-SEARCH, INSERT-NTH, REMOVE-NTH and heap words.
+Turtle graphics is written that way, as a package over Pictures' BRAILLE-LINES and STROKE, which stay C# since they loop over every dot and every pixel.
 
 ## Code runs with your authority
 

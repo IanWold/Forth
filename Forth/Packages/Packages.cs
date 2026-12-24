@@ -33,8 +33,23 @@ internal static partial class Packages {
     public static bool IsPackage(string path) =>
         Project.IsName(path);
 
-    public static Location? FirstParty(string name, string[] inner) =>
-        null;
+    public static Location? FirstParty(State state, string name, string[] inner) {
+        if (!Forth.FirstParty.IsPackage(name)) {
+            return null;
+        }
+
+        var path = string.Join('/', [name, .. inner.Length > 0 ? inner : [$"{name}.fth"]]);
+
+        if (state.FirstParty.Kind(path) != PathKind.File) {
+            return null;
+        }
+
+        if (!state.PackageScopes.ContainsKey(name)) {
+            state.PackageScopes[name] = new(name, name, [], null);
+        }
+
+        return new(path, false, name, state.FirstParty);
+    }
 
     public static bool TryFind(State state, string path, out Location? found) {
         found = null;
@@ -58,7 +73,7 @@ internal static partial class Packages {
             return true;
         }
 
-        if (FirstParty(name, parts[1..]) is { } first) {
+        if (FirstParty(state, name, parts[1..]) is { } first) {
             found = first;
             return true;
         }
@@ -305,7 +320,7 @@ internal static partial class Packages {
         state.Stack = new();
         state.Compiler.Declaring = null;
         state.Compiler.Implementing = null;
-        job.PackageFolder = found.Bundled ? Path.Combine(state.Bundle!.Executable, root) : root;
+        job.PackageFolder = found.FileSystem is not null ? null : found.Bundled ? Path.Combine(state.Bundle!.Executable, root) : root;
         job.Scope = package;
 
         Result result;

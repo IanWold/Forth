@@ -10,6 +10,10 @@ internal class Leaks(State state) {
     private long order;
 
     public void Made(long address) {
+        if (state.Job.Scope is not null) {
+            return;
+        }
+
         blocks[address] = (order++, Place());
         Note(made, address);
     }

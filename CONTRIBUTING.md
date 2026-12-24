@@ -44,7 +44,7 @@ Put your own platform in place of linux-x64, such as osx-arm64 or win-x64.
 
 ## Where things are
 
-The interpreter is in [Forth](Forth), in feature folders such as Files, Compiler, Packages, Prompt, Tasks and Words. Each word set is a file in Forth/Words, named for its topic, as Words.Stack.cs and Words.Json.cs are, and each word is an entry in its dictionary. The words that are written in Forth are in [Forth/Library](Forth/Library), in a file for each word set, such as Statistics.fth, and the set's C# file names its library.
+The interpreter is in [Forth](Forth), in feature folders such as Files, Compiler, Packages, Prompt, Tasks and Words. Each word set is a file in Forth/Words, named for its topic, as Words.Stack.cs and Words.Json.cs are, and each word is an entry in its dictionary. The words that are written in Forth are in [Forth/Library](Forth/Library), in a file for each word set, such as Statistics.fth, and the set's C# file names its library. The packages that come with Ian's Forth, such as turtle, are in [Packages](Packages), a folder each.
 
 Forth.Generators is a source generator. A helper marked `[Inline]` has its body copied into each word that calls it, so the word runs without a delegate call. Mark a helper `[Inline]` when it builds a run-time word from one lambda that captures nothing. A lambda that does capture gets warning FORTH001, and the word falls back to the plain helper.
 
@@ -92,6 +92,17 @@ The definition starts with `:` at the start of a line and ends with `;` at the e
 A new file also needs its place in `Bootstrap.Order`, after any library whose words it uses, and `library: Libraries.Name` in its set's C# file. A library sees only the built-in words and the libraries before it in that order, so a word from one after it is an unknown word there. A file that's missing from the order doesn't load at all, and its words throw exception -21, `Name.fth isn't loaded.`
 
 A library loads each time the interpreter starts, before the program does anything, so whatever it leaves behind would be there at the start of every program. Code outside its definitions is only for making definitions and filling in the data they need, such as a table. Bootstrap.cs checks for the likely slips, and finding one stops the interpreter from starting: `ians-forth` ends with an unhandled `InvalidOperationException` before it runs anything, and the tests fail with the same message. An error while the file loads gives the line it's on, as in `Name.fth:12: NO-SUCH-WORD: Unable to recognize word.` Any other slip gives the file and one of `Has an unclosed definition.`, `Leaves items on a stack.`, `Changes a setting, such as BASE or PRECISION.`, `Changes the search order.`, `Prints as it loads.` or `Starts tasks or loads files.`, as in `Name.fth: Leaves items on a stack.` A warning stops it too, with the warning's own text, which is how a stack comment that disagrees with its code shows up, as in `Name.fth: FMEAN says ( addr u -- ) ( F: -- r ) but leaves 1 item.` The checks aren't a sandbox, since these files are part of Ian's Forth, so the rule holds for what they don't catch too. Several tasks can be inside a word at once, so keep what a call works on in locals, on the stacks or in memory from `ALLOCATE-EXECUTE` rather than in a `VARIABLE` or `VALUE`.
+
+### Packages that come with Ian's Forth
+
+Each folder in [Packages](Packages) is a package that comes with Ian's Forth, and [turtle.fth](Packages/turtle/turtle.fth) is a good one to copy. The binary carries the folder as it is, and `REQUIRE` loads it by the folder's name, with no `DEPENDS` line, under the same rules as anyone's package, so it uses nothing that someone else's package couldn't. Its main file has the folder's name and starts with two lines, a heading up to a colon, which names the package's page in the reference, and an `\ Exports:` line:
+
+```
+\ Turtle graphics: a turtle carries a pen around a page and draws wherever it goes, as in Logo.
+\ Exports: TURTLE FORWARD BACK LEFT RIGHT PEN-UP PEN-DOWN HOME ERASE-DRAWING DRAW SAVE-SVG SAVE-PNG
+```
+
+Each exported word is written with its stack comments and `\G` help as a library's word is, and the build checks it with the same errors, FORTH002 to FORTH006. It also makes an index of them, so HELP, `--help` and `--check` know the words before the package loads, and a program that uses one too early is told which package to `REQUIRE`. HelpTests runs each word's examples after `REQUIRE`, and checks that the package's word list has exactly the words that its `\ Exports:` line names. Unlike a library, a package loads only when a program asks for it, so what it allocates as it loads is its own for as long as the program runs, and `--test` doesn't count it as a leak.
 
 ### Examples check their own output
 

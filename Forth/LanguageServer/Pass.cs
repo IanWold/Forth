@@ -366,7 +366,7 @@ internal class Pass {
             definition.Safe = false;
         }
 
-        Report(line, mark.Start, mark.End, $"{token}: Unable to recognize word.", Errors.Undefined);
+        Report(line, mark.Start, mark.End, $"{token}: {Errors.Unrecognized("Unable to recognize word.", token)}", Errors.Undefined);
     }
 
     private void Declare(Word word, string definer, Mark mark, Meaning? meaning = null) {
@@ -687,11 +687,13 @@ internal class Pass {
             return;
         }
 
-        if (location.Bundled || location.FileSystem is not null) {
+        var embedded = location.FileSystem is FirstPartySystem;
+
+        if (location.Bundled || location.FileSystem is not null && !embedded) {
             return;
         }
 
-        if (!analysis.Reads(location.Path)) {
+        if (!embedded && !analysis.Reads(location.Path)) {
             Report(line, start, end, $"{word}: Not read, since {name} is outside {analysis.Area}.", Severity.Warning, "outside-folder");
             analysis.Guessing = true;
             return;
@@ -703,7 +705,7 @@ internal class Pass {
             return;
         }
 
-        var key = Interpreter.Key(location.Path, false);
+        var key = Interpreter.Key(location.Path, false, location.FileSystem);
 
         if (require && state.Included.Contains(key)) {
             return;
@@ -713,7 +715,7 @@ internal class Pass {
             state.Included.Add(key);
         }
 
-        if (reader.Lines(key) is not { } text) {
+        if ((embedded ? FirstParty.Text(location.Path)?.ReplaceLineEndings("\n").Split('\n') : reader.Lines(key)) is not { } text) {
             Report(line, start, end, $"{word}: Unable to read {name}", Errors.FileError);
             return;
         }

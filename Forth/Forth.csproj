@@ -27,6 +27,8 @@
 
   <ItemGroup>
     <AdditionalFiles Include="Library/*.fth" />
+    <AdditionalFiles Include="../Packages/**/*.fth" FirstParty="%(RecursiveDir)" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="FirstParty" />
   </ItemGroup>
 
   <ItemGroup>

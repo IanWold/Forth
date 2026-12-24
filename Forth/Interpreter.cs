@@ -371,10 +371,12 @@ internal partial class Interpreter : IDebugger {
         }
 
         var limit = name.Length <= 5 ? 1 : 2;
-        List<string> close = [];
+        List<(string Name, string Where)> close = [];
+        var outside = Words.Lists.Where(list => !state.Order.Any(order => order.Name.Equals(list.Key, StringComparison.OrdinalIgnoreCase))).SelectMany(list => list.Value.Values.Select(word => (word.Name, Where: $" (in the {list.Key} word list)")));
+        var packaged = FirstParty.Words.Where(word => !state.TryFind(word.Word.Name, out _)).Select(word => (word.Word.Name, Where: $" (in the {word.Package} package)"));
 
-        foreach (var word in state.Order.SelectMany(list => state.Contents(list))) {
-            var distance = Distance(name, word.Name, limit);
+        foreach (var (word, where) in state.Order.SelectMany(list => state.Contents(list)).Select(word => (word.Name, Where: "")).Concat(outside).Concat(packaged)) {
+            var distance = Distance(name, word, limit);
 
             if (distance < limit) {
                 limit = distance;
@@ -382,12 +384,12 @@ internal partial class Interpreter : IDebugger {
             }
 
             if (distance == limit) {
-                close.Add(word.Name);
+                close.Add((word, where));
             }
         }
 
         var lower = name.Any(char.IsLower) && !name.Any(char.IsUpper);
-        var names = close.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).Take(3).Select(match => lower ? match.ToLowerInvariant() : match).ToList();
+        var names = close.DistinctBy(match => match.Name, StringComparer.OrdinalIgnoreCase).OrderBy(match => match.Name, StringComparer.OrdinalIgnoreCase).Take(3).Select(match => (lower ? match.Name.ToLowerInvariant() : match.Name) + match.Where).ToList();
 
         return names switch {
             [] => null,
@@ -756,7 +758,11 @@ internal partial class Interpreter : IDebugger {
 
         if (found.FileSystem is { } system) {
             try {
-                return IncludeFile(state, Open(state, system, found.Path), found.Path, system: system);
+                var opened = Open(state, system, found.Path);
+
+                return found.Package is null
+                    ? IncludeFile(state, opened, found.Path, system: system)
+                    : Packages.Load(state, found, () => IncludeFile(state, opened, found.Path, system: system));
             }
             catch (Interruption interruption) {
                 return interruption.Error;
@@ -980,7 +986,7 @@ internal partial class Interpreter : IDebugger {
             NumberKind.Cell => Literal(state, (long)number),
             NumberKind.DoubleCell => Literal(state, Words.Literal((long)number, (long)(number >> 64)), Effect.PushPair),
             NumberKind.Float => Literal(state, Words.FloatLiteral(real), Effect.PushFloat),
-            _ => new Error(Errors.Undefined, "Unable to recognize word.") { Unknown = token.ToString() },
+            _ => new Error(Errors.Undefined, Errors.Unrecognized("Unable to recognize word.", token.ToString())) { Unknown = token.ToString() },
         };
     }
 

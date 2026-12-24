@@ -262,7 +262,10 @@ internal static class Errors {
         new(ControlMismatch, message);
 
     public static Error Unknown(ReadOnlySpan<char> name) =>
-        new(Undefined, $"Unable to recognize {name}.") { Unknown = name.ToString() };
+        new(Undefined, Unrecognized($"Unable to recognize {name}.", name.ToString())) { Unknown = name.ToString() };
+
+    public static string Unrecognized(string text, string name) =>
+        Words.Whereabouts(name) is { } where ? $"{text} {where}" : text;
 
     public static Error Token() =>
         new(InvalidToken, "Invalid execution token.");
