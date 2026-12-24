@@ -31,6 +31,7 @@ S" formattest.fth" INCLUDED
 S" templatetest.fth" INCLUDED
 S" compresstest.fth" INCLUDED
 S" bytetest.fth" INCLUDED
+S" vectortest.fth" INCLUDED
 S" datetest.fth" INCLUDED
 S" nettest.fth" INCLUDED
 S" serialtest.fth" INCLUDED

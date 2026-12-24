@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
-using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
@@ -93,7 +92,7 @@ internal class Bundle(string executable, string main, SafeFileHandle handle, Dic
         
         Fill(handle, bytes, offsets[files[name]]);
 
-        var folder = Path.Combine(Words.CacheFolder(), "ians-forth", "lib", Convert.ToHexStringLower(SHA256.HashData(bytes))[..16]);
+        var folder = Path.Combine(Words.CacheFolder(), "ians-forth", "lib", Convert.ToHexStringLower(new Sha256().Hash(bytes))[..16]);
         var target = Path.Combine(folder, Path.GetFileName(name));
 
         if (!File.Exists(target)) {

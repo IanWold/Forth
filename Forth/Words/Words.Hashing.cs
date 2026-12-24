@@ -54,6 +54,7 @@ internal static partial class Words {
                 \ 6bd0d883e5f6f8f3f42f0347104132fe08fffe164cca645694f3cbeccc19eca8
 
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
+            It works on a copy of the key outside Forth's memory, and doesn't clear the copy afterwards, so the key can stay in the process's memory until that memory is reused.
 
             HMAC-SHA256 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -71,8 +72,8 @@ internal static partial class Words {
 
                 S" abc" SHA1 >HEX TYPE  \ a9993e364706816aba3e25717850c26c9cd0d89d
 
-            SHA-1 is broken for security, because people can make two strings with the same hash, so use SHA256 for that.
-            It's still fine for finding damaged data, and for the protocols that ask for it.
+            SHA1 is for compatibility with the formats and protocols that already use SHA-1, not for new security, since people can make two strings with the same SHA-1 hash.
+            Use SHA256 for anything new that someone might try to forge.
             Git names each file that it stores by the SHA-1 of the file after a short header:
 
                 S\" blob 6\zhello\n" SHA1 >HEX TYPE  \ ce013625030ba8dba906f756967f9e9ca394464a
@@ -97,6 +98,7 @@ internal static partial class Words {
             SHA-1's weakness doesn't make HMAC-SHA1 unsafe, and older web services still sign requests with it.
             The six-digit codes that authenticator apps show for two-factor sign-in come from it, with the time as the message and a secret key that BASE32> reads.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
+            It works on a copy of the key outside Forth's memory, and doesn't clear the copy afterwards, so the key can stay in the process's memory until that memory is reused.
 
             HMAC-SHA1 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -134,6 +136,7 @@ internal static partial class Words {
 
             Some web services, such as cryptocurrency exchanges, sign requests with it.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
+            It works on a copy of the key outside Forth's memory, and doesn't clear the copy afterwards, so the key can stay in the process's memory until that memory is reused.
 
             HMAC-SHA512 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -151,8 +154,8 @@ internal static partial class Words {
 
                 S" abc" MD5 >HEX TYPE  \ 900150983cd24fb0d6963f7d28e17f72
 
-            MD5 is broken for security, because people can make two strings with the same hash, so use SHA256 for that.
-            It's still fine for finding damaged data, and for the older file formats and protocols that ask for it.
+            MD5 is for compatibility with the older file formats and protocols that already use it, not for new security, since people can make two strings with the same MD5 hash in seconds.
+            Use SHA256 for anything new that someone might try to forge, and CRC32 where only accidental damage matters.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 
             MD5 isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -167,14 +170,18 @@ internal static partial class Words {
             ( addr1 u1 addr2 u2 u -- addr3 u3 )
 
             Leaves a key of 32 bytes made from the password addr1 u1 and the salt addr2 u2, with u rounds of HMAC-SHA256.
+            The example uses 1000 rounds to stay quick, and a real key needs far more:
 
                 S" correct horse" S" salt" 1000 PBKDF2-SHA256 >HEX TYPE  \ 6e8453a042a842bdb62de0d3c870ec1241e90ec0ce4f2589ab5e87927122c1e5
 
+            PBKDF2-SHA256 is for compatibility with the formats and systems that already keep keys made with PBKDF2, and the key is the same as the one Python's hashlib.pbkdf2_hmac makes with SHA-256.
+            For new passwords, use PASSWORD-HASH from the crypto package, which uses Argon2id, as OWASP recommends first.
             The rounds make it slow on purpose, so that someone who gets the keys can't try many passwords to find one that makes them.
+            OWASP recommends 600000 rounds, which take about a quarter of a second on a recent laptop.
+            That's about four times as long as OpenSSL's PBKDF2 takes, since Ian's Forth doesn't use the processor's SHA instructions, so in the same time a program affords a quarter of the rounds, which makes guessing four times cheaper.
             Store the key rather than the password, and check a password by making its key again and comparing them with DIGEST?.
             Each password needs a salt of its own, such as 16 bytes from RANDOM-BYTES, kept with the key, so that two people with the same password don't get the same key.
-            OWASP recommends 600000 rounds.
-            The key is the same as the one Python's hashlib.pbkdf2_hmac makes with SHA-256.
+            It works on copies of the password and the salt outside Forth's memory, and doesn't clear the copies afterwards, so the password can stay in the process's memory until that memory is reused.
             It throws exception -24 if u is less than 1, and -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 
             PBKDF2-SHA256 isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -266,6 +273,8 @@ internal static partial class Words {
 
                 S" 123456789" CRC32 HEX.  \ $CBF43926
 
+            A checksum isn't a cryptographic hash.
+            It finds accidental damage, such as a cut-off download or a flipped bit, but anyone can change the bytes and make the CRC-32 match, so use SHA256 or HMAC-SHA256 where someone might change them on purpose.
             It's the same as Python's zlib.crc32.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 
@@ -358,6 +367,7 @@ internal static partial class Words {
                 S" Wikipedia" ADLER32 HEX.  \ $11E60398
 
             It's quicker to work out than CRC32, but finds less damage in short strings.
+            Like CRC32, it's a checksum rather than a cryptographic hash, so it finds accidental damage but not changes made on purpose.
             It's the same as Python's zlib.adler32.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 

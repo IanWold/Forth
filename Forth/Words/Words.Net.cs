@@ -4,7 +4,7 @@ using System.Net.Sockets;
 namespace Forth;
 
 internal static partial class Words {
-    private static readonly Lazy<HttpClient> Web = new(() => new(new SocketsHttpHandler { UseCookies = false }) { Timeout = Timeout.InfiniteTimeSpan });
+    private static readonly Lazy<HttpClient> Web = new(() => new(new SocketsHttpHandler { UseCookies = false, ConnectCallback = Tls.Connect }) { Timeout = Timeout.InfiniteTimeSpan });
 
     private static WordSet NetWords() => new("Networking", "NET") {
         ["NET", """
@@ -46,6 +46,7 @@ internal static partial class Words {
 
             It follows redirects, and HTTP-HEADER adds headers to the request.
             It throws exception -274 if it can't reach the server, -292 if the server doesn't answer within HTTP-TIMEOUT, and -275 if the URL isn't right.
+            HTTPS on Linux needs OpenSSL's libssl, which most systems have, and on a system without it, it throws -304 for an https:// URL or a redirect to one.
 
             HTTP-GET isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -70,7 +71,7 @@ internal static partial class Words {
                 S\" {\"name\":\"Ada\"}" S" http://localhost:8765/echo" HTTP-POST .  2DUP TYPE  DROP FREE THROW  \ 200 POST {"name":"Ada"}
 
             The rest works as it does for HTTP-GET, and a status of 400 or above isn't an exception.
-            It throws exception -274 if it can't reach the server, and -275 if the URL isn't right.
+            It throws exception -274 if it can't reach the server, -275 if the URL isn't right, and -304 for HTTPS on a Linux system without libssl, as HTTP-GET explains.
 
             HTTP-POST isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -89,7 +90,7 @@ internal static partial class Words {
                 S" Ada" S" http://localhost:8765/echo" HTTP-PUT .  2DUP TYPE  DROP FREE THROW  \ 200 PUT Ada
 
             It leaves the server's answer as a string, and the HTTP status.
-            It throws exception -274 if it can't reach the server, and -275 if the URL isn't right.
+            It throws exception -274 if it can't reach the server, -275 if the URL isn't right, and -304 for HTTPS on a Linux system without libssl, as HTTP-GET explains.
 
             HTTP-PUT isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -108,7 +109,7 @@ internal static partial class Words {
                 S" Ada" S" http://localhost:8765/echo" HTTP-PATCH .  2DUP TYPE  DROP FREE THROW  \ 200 PATCH Ada
 
             It leaves the server's answer as a string, and the HTTP status.
-            It throws exception -274 if it can't reach the server, and -275 if the URL isn't right.
+            It throws exception -274 if it can't reach the server, -275 if the URL isn't right, and -304 for HTTPS on a Linux system without libssl, as HTTP-GET explains.
 
             HTTP-PATCH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -127,7 +128,7 @@ internal static partial class Words {
                 S" http://localhost:8765/echo" HTTP-DELETE .  2DUP TYPE  DROP FREE THROW  \ 200 DELETE
 
             It leaves the server's answer as a string, and the HTTP status.
-            It throws exception -274 if it can't reach the server, and -275 if the URL isn't right.
+            It throws exception -274 if it can't reach the server, -275 if the URL isn't right, and -304 for HTTPS on a Linux system without libssl, as HTTP-GET explains.
 
             HTTP-DELETE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -153,7 +154,7 @@ internal static partial class Words {
                 S" " S" http://localhost:8765/hello" S" HEAD" HTTP-REQUEST .  DROP FREE THROW  \ 200
                 S" Content-Length" HTTP-HEADER@ TYPE  \ 13
 
-            It throws exception -274 if it can't reach the server, and -275 if the URL isn't right or the method has characters other than letters in it.
+            It throws exception -274 if it can't reach the server, -275 if the URL isn't right or the method has characters other than letters in it, and -304 for HTTPS on a Linux system without libssl, as HTTP-GET explains.
 
             HTTP-REQUEST isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -191,7 +192,7 @@ internal static partial class Words {
             Use it for pictures, archives and other files that aren't text, which HTTP-GET can't keep exactly, and for big files, since it writes them as they arrive.
             It replaces anything that was in the file, and writes what the server sent whatever the status, so check that it's 200 before you use the file.
             HTTP-TIMEOUT limits the whole download, so make it 0 for a file that takes longer than that.
-            It throws exception -274 if it can't reach the server, -275 if the URL isn't right, and -37 if it can't write the file.
+            It throws exception -274 if it can't reach the server, -275 if the URL isn't right, -37 if it can't write the file, and -304 for HTTPS on a Linux system without libssl, as HTTP-GET explains.
 
             Under FILE-SYSTEM-EXECUTE, it saves the file to that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
 
@@ -835,6 +836,7 @@ internal static partial class Words {
 
         return task.IsCompletedSuccessfully ? Result.Ok
             : task.IsCanceled ? new Error(Errors.TimeLimit, $"{failure}: Timed out after {state.Memory[State.HttpTimeout]} ms, which HTTP-TIMEOUT sets.")
+            : task.Exception!.InnerException?.GetBaseException() is TlsUnavailableException missing ? new Error(Errors.TlsUnavailable, $"{failure}: {missing.Message}")
             : new Error(Errors.NetworkFailure, $"{failure}: {task.Exception!.GetBaseException().Message}");
     }
 

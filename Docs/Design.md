@@ -596,6 +596,35 @@ Each release has a file named SHA256SUMS that lists the SHA-256 checksum of ever
 A checksum shows that a download is whole but not who built it, so GitHub also attests where each release's files, and the binaries inside its archives, were built, and `gh attestation verify` shows the commit and the workflow.
 The [install page](Install.md) shows how to check both, and [SECURITY.md](https://github.com/IanWold/Forth/blob/main/SECURITY.md) says how to report a problem privately and which releases get fixes.
 
+## Data from outside can be wrong
+
+The standard library treats data from outside the program as possibly malformed, whether it comes from a file, a socket, a download or an archive, since it can be damaged, cut short, or made to cause trouble.
+Each format states its limits and its failures in its words' help: how deep it nests, how much it reads and makes, how many entries it holds, and which exception each failure throws, with where the trouble starts.
+Input that ends partway through is told apart from input that's malformed, as -39 is from -273 for the decoders, so a program reading from a socket knows whether to wait for more.
+Neither leaves an unhandled .NET error, a hang, memory still allocated, or half a result.
+
+A length, an offset or a count that the input gives is checked against what's really there, and against the format's limit, before anything is allocated or sliced, so a header can't make a word allocate gigabytes or read past the end.
+Anything that would reach outside the input does nothing unless the program asks for it.
+XML skips a DOCTYPE, so it expands no entities and fetches nothing, and nothing extracts an archive to disk by its entries' names.
+If a word ever does, it will keep each entry inside the folder it's given.
+The limits that a program might need to change are settings, and the rest are fixed.
+
+## Security code is checked as if someone else maintained it
+
+Code whose mistakes are security problems is either maintained elsewhere, by people who specialize in it, or verified as rigorously as if it were.
+Encryption and signatures come from libsodium, through the crypto package, and HTTPS uses the system's TLS through .NET, which on Linux is OpenSSL's libssl.
+On a Linux system without libssl, the HTTP words throw -304 for an https:// URL rather than ending the program.
+
+The hashes, HMAC and PBKDF2 are Ian's Forth's own code, and the tests check them on every platform that Ian's Forth ships for, against NIST's and Wycheproof's published vectors, the RFCs' examples, and .NET's results for random inputs.
+They stay Ian's Forth's own, as Go, Java and Zig keep theirs, for three reasons.
+They're fixed algorithms with no parsing in them, so a system library's stream of fixes rarely touches them, and the code is short, memory-safe, and takes the same time whatever the data.
+.NET's would add about a millisecond to every run that hashes, which includes every project with packages, since REQUIRE checks the lock file's hashes.
+And on Linux, .NET's would make libssl something a built-in word needs from the system, and without it the process ends before any CATCH sees why.
+
+The cost is speed on large inputs, where OpenSSL uses the processor's SHA instructions and runs up to seven times faster, though below a few hundred kilobytes in a run, Ian's Forth's code finishes before OpenSSL would have loaded.
+PBKDF2 is where speed is part of security, since slower code affords fewer rounds in the same time, so PBKDF2-SHA256 is for the formats that already use it, and new passwords go to the crypto package's Argon2id.
+As .NET exposes the processor's SHA instructions, Ian's Forth's own code uses them, with the plain code kept and tested beside each one.
+
 ## Everything explains itself
 
 Every word has help, with examples that the tests run, and HELP, `ians-forth --help` and the [reference](https://ian.wold.guru/Forth/reference.html) show the same text.
@@ -638,5 +667,5 @@ Before a word or a facility goes in, it should answer these questions:
 ## Where Ian's Forth doesn't follow these yet
 
 These principles are how Ian's Forth will work by version 1.0, and the work towards it shortens this list:
-- The words that read data from outside have few limits, such as how deeply JSON nests, and none of them is tested with random input yet.
+- The words that read data from outside have few limits, such as how deeply XML nests, and none of them is tested with random input yet.
 - Most of the words that could be written in Forth are still C#, and every word set is in the binary whatever its layer.

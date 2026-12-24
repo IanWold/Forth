@@ -79,6 +79,11 @@ public static class WebServer {
                     response.RedirectLocation = "/hello";
                     body = [];
                     break;
+                case ["redirect", "https"]:
+                    status = 302;
+                    response.RedirectLocation = "https://localhost:8765/hello";
+                    body = [];
+                    break;
                 case ["status", var code]:
                     status = int.Parse(code);
                     body = Encoding.UTF8.GetBytes($"Status {code}");
