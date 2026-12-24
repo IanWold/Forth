@@ -36,7 +36,7 @@ public partial class DocsTests {
                 switch (block.Groups["info"].Value.Split(' ')) {
                     case [_, var file]:
                         Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(workspace, file))!);
-                        await File.WriteAllTextAsync(Path.Combine(workspace, file), body, cancellation);
+                        await File.WriteAllTextAsync(Path.Combine(workspace, file), file.EndsWith(".csproj", StringComparison.Ordinal) ? Reference().Replace(body, _ => $"Include=\"{Path.Combine(Suite.Root, "Forth", "Forth.csproj")}\"") : body, cancellation);
                         break;
 
                     case ["forth"]:
@@ -90,6 +90,7 @@ public partial class DocsTests {
             start.Environment["XDG_DATA_HOME"] = Path.Combine(workspace, ".home");
             start.Environment["GIT_CONFIG_GLOBAL"] = Path.Combine(workspace, ".gitconfig");
             start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+            start.Environment["DOTNET_NOLOGO"] = "1";
             start.Environment["GIT_AUTHOR_NAME"] = start.Environment["GIT_COMMITTER_NAME"] = "Ada Lovelace";
             start.Environment["GIT_AUTHOR_EMAIL"] = start.Environment["GIT_COMMITTER_EMAIL"] = "ada@example.com";
 
@@ -111,4 +112,7 @@ public partial class DocsTests {
 
     [GeneratedRegex(@"^\$ (?<command>.*)\n(?<output>(?:(?!\$ ).*\n)*)", RegexOptions.Multiline)]
     private static partial Regex Command();
+
+    [GeneratedRegex(@"Include=""[^""]*Forth/Forth\.csproj""")]
+    private static partial Regex Reference();
 }

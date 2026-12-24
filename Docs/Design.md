@@ -598,6 +598,69 @@ Each release has a file named SHA256SUMS that lists the SHA-256 checksum of ever
 A checksum shows that a download is whole but not who built it, so GitHub also attests where each release's files, and the binaries inside its archives, were built, and `gh attestation verify` shows the commit and the workflow.
 The [install page](Install.md) shows how to check both, and [SECURITY.md](https://github.com/IanWold/Forth/blob/main/SECURITY.md) says how to report a problem privately and which releases get fixes.
 
+## Interpreters in a .NET program
+
+Ian's Forth is a .NET library as well as a program, so a program written in C#, its host, can run Forth inside it, as the [guide to embedding](Embedding.md) shows.
+The host's API is the seven types in the Forth.Embedding namespace: Interpreter, InterpreterOptions, Stacks, Xt, ForthError, ForthException and ErrorCodes.
+Every other type is internal, and a test checks that nothing else is public, so a host, the weather alerts in Examples included, can use only what the API offers.
+The API's types and members have XML doc comments, which a host's editor shows, and they're the reference for each member.
+A host refers to the project in this repository, and the ians-forth binary is the same whether or not anything embeds it.
+
+Interpreters share nothing.
+Each has every built-in word, and its own dictionary, memory, stacks, files, tasks and exception codes, so two in one process behave as two runs of ians-forth would.
+What they share is what the process holds, as [State has an owner](#state-has-an-owner) says: the terminal, the working directory and the environment variables, along with the C libraries that the C interface has loaded and the slots that its callbacks take.
+An xt belongs to the interpreter it came from, and another one refuses it with ArgumentException.
+Numbers, case and comparisons don't depend on the host's culture.
+An interpreter writes and reads where its InterpreterOptions say, which is the console unless the host gives it writers and a reader of its own.
+
+A call runs on the thread that makes it, one call at a time.
+Evaluate, Include, Execute and AwaitTasks run the main task on the calling thread, and return when it's done.
+There's no asynchronous form of a call, by design, so a host with a user interface, or a server, makes its calls from a worker thread.
+Any thread may make a call, but a call while another is running throws InvalidOperationException, and so do Stacks, Find, Define and Exception from another thread meanwhile.
+Inside a call, a word written in C# runs on the thread of the task that runs it, with that task's stacks.
+It can run another word on them with Stacks.Execute, and it can call another interpreter, but a call into its own throws InvalidOperationException, which fails the word with -21.
+Between calls, the stacks are the main task's, so a host pushes a word's arguments, runs it and pops its results.
+
+A program's tasks take turns only during a call, when the main task waits or PAUSEs, and in AwaitTasks.
+Between calls they're paused, and AwaitTasks lets them run until every one has ended, as the end of a file does for ians-forth, or returns -261 when each is waiting for another.
+A task's failure that nothing joins is written to InterpreterOptions.Errors and then passed to TaskFailed, which runs on the failing task's thread while the other tasks wait, so it mustn't call back into the interpreter.
+
+A call returns what the program did, and throws only for a mistake in the host.
+Evaluate, Include, Execute and AwaitTasks return null when the Forth succeeds, and a ForthError when it fails, which holds what ians-forth would print for the same error: its code, its message and its lines, the file, line and column of an error in a file the program included, and the task's name for a task's failure.
+After an error, the stacks are emptied, as they are at the prompt.
+A wrong argument, a call at the wrong time or from the wrong thread, and any use after Dispose throw ArgumentException, InvalidOperationException or ObjectDisposedException.
+A failing program is an ordinary result for its host, not an exceptional one, so it's returned rather than thrown, and a host that wants to stop checks the error and throws.
+A word written in C# fails by throwing ForthException, which works as THROW does, so CATCH catches it with its code, from Interpreter.Exception or ErrorCodes.
+Any other .NET exception from one fails the word with -21 and keeps the exception in ForthError.Exception, apart from OutOfMemoryException, which is -59.
+Stacks throws ForthException when a value is missing or isn't what was asked for, so a C# word can let it through as its own error.
+
+Cancelling lands once.
+Cancel, from any thread, and a call's CancellationToken make the running call fail with -28 at its next loop or wait, as Ctrl+C does for ians-forth, and CATCH can catch it.
+Cancel does nothing when no call is running, each call starts without an interrupt left over from before, and a call given a token that's already cancelled returns -28 without running.
+A C# word defined with waits set can wait with Stacks.Wait while other tasks take turns, and a cancel ends the wait with its error and cancels the token that the work was given.
+Stacks.Wait from any other C# word throws InvalidOperationException.
+A C# word that computes, or a C function declared BLOCKING, can't be stopped partway, so a cancel lands when it returns.
+
+Dispose is the hard stop.
+From any thread, it ends the running call, which returns -28 with the message "The interpreter was disposed.", and cancels the program's tasks as KILL does, so their cleanup runs.
+A task still running after half of InterpreterOptions.DisposeTimeout ends without its CATCHes running.
+Then Dispose runs the main task's releases, such as what FREE-LATER registered, and closes every file the program opened.
+It returns within DisposeTimeout, five seconds unless the host sets another, and a task inside a C# word or a C function ends when that returns.
+After Dispose, every call throws ObjectDisposedException.
+An interpreter has no finalizer, and each task is a thread, so one that's dropped without Dispose keeps the threads of its paused tasks, and a host disposes every interpreter it makes.
+BYE ends the program from any task: the call that ran it returns null, ExitStatus holds its status, and the interpreter takes no more calls.
+
+Values cross between C# and Forth as copies, and each says how long it lasts, by the rules of [Who owns what](#who-owns-what).
+A number or a flag is copied.
+A string that the host pushes between calls is copied into the interpreter's memory and lasts until the next call returns, however many the host pushes, and using it after that throws -9.
+A string that a C# word pushes is that word's short-lived result, and Define writes the lifetime sentence into the help of a C# word whose stack effect leaves a string.
+PopString copies the text out, so the .NET string is the host's.
+An xt lasts until MARKER forgets its word or the interpreter is disposed, and it keeps the word it was found as, so a later definition of the same name doesn't change what it runs.
+A ForthError is a copy, which the host may keep after the interpreter is gone.
+An address on a stack means something only in its own interpreter's memory, and follows that memory's rules.
+
+An embedded interpreter runs with its host's authority, as the section before says, so it's for code the host trusts, and it's no sandbox for code it doesn't.
+
 ## Data from outside can be wrong
 
 The standard library treats data from outside the program as possibly malformed, whether it comes from a file, a socket, a download or an archive, since it can be damaged, cut short, or made to cause trouble.
@@ -671,3 +734,5 @@ Before a word or a facility goes in, it should answer these questions:
 These principles are how Ian's Forth will work by version 1.0, and the work towards it shortens this list:
 - The words that read data from outside have few limits, such as how deeply XML nests, and none of them is tested with random input yet.
 - Most of the words that could be written in Forth are still C#, and every word set is in the binary whatever its layer.
+- An xt that a program or a host keeps still runs its word after MARKER forgets it, even when MARKER has given the word's data back, rather than failing as a freed address does.
+- A C function that calls a disposed interpreter's callback ends the process, and the callback's slot keeps the interpreter reachable until another callback takes it.

@@ -70,6 +70,10 @@ Declaring words that different kinds of value each do in their own way, implemen
 
 Declaring the functions of a C library and calling them, strings, structs and other memory that C uses, callbacks, handles, functions that wait, and packages that bind a library.
 
+### [Embedding in .NET](Embedding.md)
+
+Running Ian's Forth inside a program written in C#: making an interpreter, running Forth from a string or a file and reading its errors, words written in C#, handing Forth's words to C#, cancelling and waiting, tasks and threads, and disposing of an interpreter.
+
 ## Idiomatic Ian's Forth
 
 ### [Laying Out Source](Layout.md)
