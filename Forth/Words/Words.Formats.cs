@@ -260,11 +260,11 @@ internal static partial class Words {
                 S" 63c3" HEX> ' UTF8> CATCH . 2DROP  \ -39
 
             It throws exception -12 if a character is above 255, since it isn't a byte.
-            A file opened without BIN reads UTF-8 without throwing, and puts the replacement character, $FFFD, in place of each bad character instead.
+            A file opened without BIN, or a UTF8 layer from OPEN-TEXT, reads UTF-8 without throwing, and puts the replacement character, $FFFD, in place of each bad character instead, while a UTF8 STRICT layer checks as UTF8> does.
 
             UTF8> isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: >UTF8, UTF16>, BASE64>, HEX>, BIN
+            See also: >UTF8, UTF16>, BASE64>, HEX>, BIN, OPEN-TEXT
             """,
             Lifetime.ShortLived()
         ] =
@@ -1375,8 +1375,8 @@ internal static partial class Words {
                     code = file.Read();
                 }
 
-                if (code == '\r' && file.Peek() == '\n') {
-                    file.Read();
+                if (code == '\r') {
+                    AfterReturn(file);
                 }
 
                 if (visit(buffer, ends, row) is not Ok and var result) {
@@ -1410,7 +1410,7 @@ internal static partial class Words {
 
     private static byte[] ToUtf8(ReadOnlySpan<long> text) {
         var stream = new MemoryStream();
-        new StreamFid(stream, binary: false).Write(text);
+        Fid.Of(stream, binary: false).Write(text);
 
         return stream.ToArray();
     }

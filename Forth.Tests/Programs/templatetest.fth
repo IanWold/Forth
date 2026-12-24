@@ -70,7 +70,7 @@ TESTING HTML-ESCAPE RAW-TYPE
 : SCRIPT-END ( -- addr u )  S" </script>" ;
 : OBJECT ( -- addr u )  S\" {\"a\":\"</b>\"}" ;
 : TRICKY ( -- addr u )  S\" it's \"x\" \\ ${y}" ;
-: STRICT ( -- addr u )  S" red; background: url(x)" ;
+: HOSTILE-STYLE ( -- addr u )  S" red; background: url(x)" ;
 : CHECKED ( -- addr u )  S" checked" ;
 : CLICK ( -- addr u )  S" onclick" ;
 : EF ( -- addr u )  S" ef" ;
@@ -123,7 +123,7 @@ T{ S\" <script>// {{ DISH TYPE }}\n/* {{ DISH TYPE }} */</script>" TEMPLATE S\" 
 T{ S" <button onclick='greet({{ TRICKY TYPE }})'>" TEMPLATE S" <button onclick='greet(&quot;it\u0027s \u0022x\u0022 \\ ${y}&quot;)'>" RENDERS -> TRUE }T
 
 T{ S" <style>p { color: {{ REDDISH TYPE }}; }</style>" TEMPLATE S" <style>p { color: red; }</style>" RENDERS -> TRUE }T
-T{ S" <style>p { color: {{ STRICT TYPE }}; }</style>" TEMPLATE S" <style>p { color: ZgotmplZ; }</style>" RENDERS -> TRUE }T
+T{ S" <style>p { color: {{ HOSTILE-STYLE TYPE }}; }</style>" TEMPLATE S" <style>p { color: ZgotmplZ; }</style>" RENDERS -> TRUE }T
 T{ S" <p style='font-family: {{ QUOTES TYPE }}'>" TEMPLATE S" <p style='font-family: ZgotmplZ'>" RENDERS -> TRUE }T
 T{ S\" <style>p::after { content: \"{{ TRICKY TYPE }}\"; }</style>" TEMPLATE S\" <style>p::after { content: \"it\\27 s \\22 x\\22  \\\\ $\\7b y\\7d \"; }</style>" RENDERS -> TRUE }T
 

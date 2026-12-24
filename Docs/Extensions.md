@@ -123,9 +123,9 @@ A vector is a list that grows as you add to it, and a table keeps a value under 
 
 `HTTP-GET` fetches a web page, over HTTP or HTTPS, and the words for the other methods, such as `HTTP-POST`, talk to web services.
 
-Sockets make TCP connections that the file words read and write, and `SERVE` runs a word on every connection to a port, so a server only takes a few lines. These words are in the `NET` word list, and [Networking](Networking.md) shows them at work.
+Sockets make TCP connections that the file words read and write as bytes, `OPEN-TEXT` puts a layer of UTF-8 text over one, and `SERVE` runs a word on every connection to a port, so a server only takes a few lines. These words are in the `NET` word list, and [Networking](Networking.md) shows them at work.
 
-`OPEN-SERIAL` opens a serial port, which is how a computer talks to a microcontroller board such as an Arduino, and the file words read and write it like a socket. `EACH-SERIAL-PORT` finds the ports a computer has, and [Networking](Networking.md) has an example of each.
+`OPEN-SERIAL` opens a serial port, which is how a computer talks to a microcontroller board such as an Arduino, and the file words read and write its bytes like a socket's. `EACH-SERIAL-PORT` finds the ports a computer has, and [Networking](Networking.md) has an example of each.
 
 ## The terminal
 

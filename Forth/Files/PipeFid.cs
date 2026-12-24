@@ -1,6 +1,6 @@
 namespace Forth;
 
-internal class PipeFid(ProgramStream stream, bool binary, Output? echo) : StreamFid(stream, binary) {
+internal class PipeFid(ProgramStream stream, Output? echo) : StreamFid(stream) {
     public int Status { get; private set; }
 
     public void CloseInput() =>

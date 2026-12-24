@@ -5,7 +5,7 @@ internal class MemorySystem(State state) : FileSystem {
     private readonly HashSet<string> folders = [""];
 
     public override long Open(string path, bool binary) =>
-        state.OpenFile(new StreamFid(new MemoryFileStream(Find(path), FileAccess.Read), binary));
+        state.OpenFile(Fid.Of(new MemoryFileStream(Find(path), FileAccess.Read), binary));
 
     public override Stream Read(string path) =>
         new MemoryFileStream(Find(path), FileAccess.Read);

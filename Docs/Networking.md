@@ -54,6 +54,19 @@ PAD 80 WEB READ-LINE THROW DROP  PAD SWAP TYPE  \ HTTP/1.1 200 OK
 WEB CLOSE-SOCKET
 ```
 
+A socket carries bytes, each one a character from 0 to 255, so ASCII text such as this request goes as it is. `OPEN-TEXT` puts a layer of UTF-8 text over a socket for text that isn't ASCII, and since the layer never reads ahead, the headers can be read through it too. This asks the test server to search for café, and reads the answer's body as text:
+
+```forth
+S" localhost" 8765 OPEN-SOCKET TO WEB
+S\" GET /search?q=caf%C3%A9 HTTP/1.0\r\nHost: localhost\r\n\r\n" WEB WRITE-SOCKET
+WEB UTF8 OPEN-TEXT THROW VALUE REPLY
+: SKIP-HEADERS ( fileid -- )  BEGIN PAD 80 2 PICK READ-LINE THROW AND WHILE REPEAT DROP ;
+REPLY SKIP-HEADERS  REPLY SLURP-FID  2DUP TYPE  DROP FREE THROW  \ café
+REPLY CLOSE-FILE THROW  WEB CLOSE-SOCKET
+```
+
+Without the layer, the body would be the five bytes of café. Closing the layer leaves the socket open, so close the socket afterwards.
+
 ## Servers
 
 `CREATE-SERVER` listens on a port, and `ACCEPT-SOCKET` waits for a connection to it. `SERVE` does both, and runs a word on each connection, one after another, closing it afterwards, so a server can be a few lines:
@@ -70,14 +83,14 @@ Other tasks get a turn while a network word waits, so a task can run a server, o
 
 ## Serial ports
 
-A microcontroller board, such as an Arduino, usually talks to the computer over a serial port. `OPEN-SERIAL` opens one at a speed in baud, which has to match the board's, and leaves a number that the file words read and write, as they do a socket. Opening the port restarts many Arduino boards, so open it once and keep it in a value:
+A microcontroller board, such as an Arduino, usually talks to the computer over a serial port. `OPEN-SERIAL` opens one at a speed in baud, which has to match the board's, and leaves a number that the file words read and write, as they do a socket. The port carries bytes, as a socket does, so the ASCII lines that most boards send read as they are, and `OPEN-TEXT` reads and writes UTF-8 text through it. Opening the port restarts many Arduino boards, so open it once and keep it in a value:
 
 ```forth
 0 VALUE BOARD
 : ASK ( addr u -- )  BOARD WRITE-LINE THROW  PAD 80 BOARD READ-LINE THROW DROP  PAD SWAP TYPE ;
 ```
 
-Open the port with `S" /dev/ttyACM0" 115200 OPEN-SERIAL TO BOARD`, and give the board a moment to start. Then `S" led on" ASK` sends a line and prints the line the board answers with. `READ-LINE` understands the line ends that Arduino's `println` sends.
+Open the port with `S" /dev/ttyACM0" 115200 OPEN-SERIAL TO BOARD`, and give the board a moment to start. Then `S" led on" ASK` sends a line and prints the line the board answers with. `READ-LINE` understands the line ends that Arduino's `println` sends, and doesn't wait for more after a carriage return, so a board that ends its lines with one is answered at once.
 
 Ports have names such as `/dev/ttyACM0` on Linux, `/dev/cu.usbmodem101` on macOS and `COM3` on Windows. `:NONAME TYPE CR ; EACH-SERIAL-PORT` prints the names of the ports the computer has, and the board's is the one that appears when you plug it in. On Linux, you usually need to be in the `dialout` group to use them.
 

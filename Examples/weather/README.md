@@ -16,7 +16,7 @@ $ ians-forth weather.fth --count 3
 
 The log goes to standard error, as Ian's Forth's logs do. `--every` sets the time between readings, such as `--every 5m`, and `--help` lists the options.
 
-`--port` names the serial port of a real station, such as `--port /dev/ttyACM0`, and `--baud` its speed, which is 9600 unless you say otherwise. The board answers each line that says `humidity` with a line holding the humidity in percent, as the board in the Interfaces guide does.
+`--port` names the serial port of a real station, such as `--port /dev/ttyACM0`, and `--baud` its speed, which is 9600 unless you say otherwise. The board answers each line that says `humidity` with a line holding the humidity in percent, as the board in the Interfaces guide does. The port carries bytes and the board speaks ASCII, so its lines read as they are.
 
 ## How it works
 

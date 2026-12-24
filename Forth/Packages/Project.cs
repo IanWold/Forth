@@ -34,7 +34,7 @@ internal class Project(string folder) {
         var project = state.Project = new Project(folder);
 
         try {
-            return (project, Interpreter.RunFile(state, state.OpenFile(new StreamFid(stream, binary: false, path)), path, bundled, Interpret));
+            return (project, Interpreter.RunFile(state, state.OpenFile(Fid.Of(stream, binary: false, path)), path, bundled, Interpret));
         }
         finally {
             state.Project = previous;

@@ -769,7 +769,7 @@ internal partial class Interpreter : IDebugger {
             return new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}");
         }
 
-        var id = state.OpenFile(new StreamFid(stream, binary: false, found.Path));
+        var id = state.OpenFile(Fid.Of(stream, binary: false, found.Path));
 
         return found.Package is null
             ? IncludeFile(state, id, found.Path, found.Bundled)
@@ -816,7 +816,7 @@ internal partial class Interpreter : IDebugger {
     }
 
     public static Result RunFile(State state, long id, string path, bool bundled = false, Func<State, Result>? interpret = null, FileSystem? system = null) {
-        if (!state.TryGetFile(id, out var opened) || opened is not StreamFid file) {
+        if (!state.TryGetFile(id, out var opened) || opened.Beneath is not StreamFid file) {
             return new Error(Errors.FileError, "Invalid file.");
         }
 
@@ -929,7 +929,7 @@ internal partial class Interpreter : IDebugger {
     private static long Open(State state, FileSystem system, string path) {
         var id = system.Open(path, binary: false);
 
-        if (state.TryGetFile(id, out var file) && file is StreamFid) {
+        if (state.TryGetFile(id, out var file) && file.Beneath is StreamFid) {
             return id;
         }
 
@@ -944,7 +944,7 @@ internal partial class Interpreter : IDebugger {
             state.CloseFile(id);
         }
 
-        return state.OpenFile(new StreamFid(new MemoryStream(Encoding.UTF8.GetBytes(text.ToString()), writable: false), binary: false, path));
+        return state.OpenFile(Fid.Of(new MemoryStream(Encoding.UTF8.GetBytes(text.ToString()), writable: false), binary: false, path));
     }
 
     public static Result Execute(State state, ReadOnlySpan<char> token) {

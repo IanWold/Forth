@@ -328,12 +328,12 @@ internal static partial class Words {
                 CALLER CLOSE-SOCKET  ANSWERER CLOSE-SOCKET  SERVER CLOSE-SERVER
 
             The name can also be an address, such as 127.0.0.1 or ::1.
-            What goes over the connection is UTF-8 text, as in a file opened without BIN.
+            What goes over the connection is bytes, one to a character, so a character from 128 to 255 goes as one byte, one above 255 throws exception -12, and UTF8 OPEN-TEXT puts a layer of UTF-8 text over the connection.
             It throws exception -274 if it can't connect, as when nothing listens on the port, and -24 if n isn't from 1 to 65535.
 
             OPEN-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CLOSE-SOCKET, CREATE-SERVER, ACCEPT-SOCKET, READ-SOCKET, WRITE-SOCKET, HTTP-GET
+            See also: CLOSE-SOCKET, CREATE-SERVER, ACCEPT-SOCKET, READ-SOCKET, WRITE-SOCKET, OPEN-TEXT, HTTP-GET
             """,
             Lifetime.Caller("The connection", "CLOSE-SOCKET"),
             Waiting.Always
@@ -541,10 +541,10 @@ internal static partial class Words {
                 ANSWERER PAD 80 READ-SOCKET .  DROP  \ 0
                 ANSWERER CLOSE-SOCKET  SERVER CLOSE-SERVER
 
-            Unlike READ-FILE, it doesn't wait for all u1 characters, so it suits messages that don't end with a line break.
+            It reads what has arrived, as READ-FILE does on a socket, so it suits messages that don't end with a line break.
             The connection comes first, as in Gforth.
             Gforth's READ-SOCKET gives up after a while and leaves an empty string, but this one waits until something arrives or the connection closes.
-            The connection can also be a file id made in Forth, a value of READER, and then it reads what the value's READ-FILE gives at once.
+            The connection can be any file id that reads, such as a string from S>FILE, a layer from OPEN-TEXT or a file id made in Forth, and then it reads what one READ-FILE of it leaves.
             It throws exception -37 if it can't read from the connection.
 
             READ-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -563,25 +563,22 @@ internal static partial class Words {
                     return Errors.Range();
                 }
 
-                if (!state.TryGetFile(stateStack.Pop(), out var file) || file is not (StreamFid or ForthFid)) {
+                if (!state.TryGetFile(stateStack.Pop(), out var file) || !file.CanRead) {
                     return new Error(Errors.FileError, "Invalid file.");
                 }
 
                 var count = 0;
 
                 try {
-                    while (count < length && file.Read() is >= 0 and var code) {
-                        state.Memory[address + count++] = code;
+                    var codes = new long[Math.Min(length, 1 << 16)];
 
-                        if (file is StreamFid { Buffered: false } or ForthFid { Buffered: false }) {
-                            break;
-                        }
-                    }
+                    count = file.Read(codes);
+                    codes.AsSpan(0, count).CopyTo(state.Memory.Span(address, count));
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
                 }
-                catch (Exception exception) when (exception is IOException or NotSupportedException) {
+                catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException) {
                     return new Error(Errors.FileError, $"Unable to read from the connection: {exception.Message}");
                 }
 
@@ -602,7 +599,7 @@ internal static partial class Words {
                 ANSWERER PAD 80 READ-SOCKET TYPE  \ Hi
                 CALLER CLOSE-SOCKET  ANSWERER CLOSE-SOCKET  SERVER CLOSE-SERVER
 
-            It sends the text as UTF-8, and doesn't add a line break, so use WRITE-LINE for a line.
+            It sends each character as a byte, as WRITE-FILE does, so put UTF8 OPEN-TEXT over the connection to send UTF-8 text, and it doesn't add a line break, so use WRITE-LINE for a line.
             The connection can also be a file id made in Forth, a value of WRITER, and then it runs the value's WRITE-FILE and FLUSH-FILE.
             It throws exception -37 if it can't send, as when the connection has broken.
 
@@ -637,7 +634,7 @@ internal static partial class Words {
                 catch (Interruption interruption) {
                     return interruption.Error;
                 }
-                catch (Exception exception) when (exception is IOException or NotSupportedException) {
+                catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException) {
                     return new Error(Errors.FileError, $"Unable to write to the connection: {exception.Message}");
                 }
             }),
@@ -756,7 +753,7 @@ internal static partial class Words {
                 return failure;
             }
 
-            if (Slurp(state, new StreamFid(new MemoryStream(read.Result), binary: false)) is Error tooLong) {
+            if (Slurp(state, Fid.Of(new MemoryStream(read.Result), binary: false)) is Error tooLong) {
                 return tooLong;
             }
 
@@ -885,7 +882,7 @@ internal static partial class Words {
 
     private static long Connected(State state, Socket socket) {
         socket.NoDelay = true;
-        return state.OpenFile(new StreamFid(new SocketStream(socket, state.Scheduler), binary: false));
+        return state.OpenFile(new StreamFid(new SocketStream(socket, state.Scheduler)));
     }
 
     private static Result Server(State state, long id, out Socket server) {

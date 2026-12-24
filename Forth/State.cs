@@ -42,6 +42,7 @@ internal class State {
     private readonly Dictionary<Word, int> wordTokens = [with(ReferenceEqualityComparer.Instance)];
     private readonly Dictionary<Word, long> names = [with(ReferenceEqualityComparer.Instance)];
     private readonly Dictionary<long, Fid> files = [];
+    private readonly Dictionary<long, long> views = [];
     private readonly Dictionary<long, Queue<string>> folders = [];
     private readonly List<string> arguments;
     private readonly Dictionary<string, (long Address, long Length)> permanent = [];
@@ -746,6 +747,19 @@ internal class State {
         return nextFile++;
     }
 
+    public long View(long owner, Fid file) {
+        foreach (var (view, of) in views) {
+            if (of == owner) {
+                return view;
+            }
+        }
+
+        files[nextFile] = file;
+        views[nextFile] = owner;
+
+        return nextFile++;
+    }
+
     public bool IsOpen(long id) =>
         files.ContainsKey(id);
 
@@ -787,12 +801,19 @@ internal class State {
         folders.Remove(id);
 
     public bool CloseFile(long id) {
-        if (id <= StandardError) {
+        if (id <= StandardError || views.ContainsKey(id)) {
             return files.ContainsKey(id);
         }
 
         if (files.Remove(id, out var file)) {
             Memory.Leaks?.Closed(id);
+
+            foreach (var (view, of) in views) {
+                if (of == id) {
+                    views.Remove(view);
+                    files.Remove(view);
+                }
+            }
 
             try {
                 file.Close();

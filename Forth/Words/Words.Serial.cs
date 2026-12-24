@@ -19,7 +19,7 @@ internal static partial class Words {
             Ports have names such as /dev/ttyUSB0 or /dev/ttyACM0 on Linux, /dev/cu.usbmodem101 on macOS, and COM3 on Windows, and EACH-SERIAL-PORT lists them.
             The speed has to match the device's, and 9600 and 115200 are the most common.
             The port carries 8 bits at a time, with no parity, one stop bit and no flow control, which is what most boards expect.
-            What goes over it is UTF-8 text, as in a file opened without BIN.
+            What goes over it is bytes, one to a character, as on a socket, so the ASCII text that most boards send reads as it is, and UTF8 OPEN-TEXT puts a layer of UTF-8 text over the port for anything beyond ASCII.
             Opening the port restarts many Arduino boards, so they can take a moment to answer.
 
             While a word waits for the device, other tasks take turns, which is where Ctrl+C, TIMEOUT-EXECUTE and KILL can stop it.
@@ -29,7 +29,7 @@ internal static partial class Words {
             OPEN-SERIAL isn't part of the Forth 2012 standard, so other Forths may not have it.
             Gforth has it in unix/serial.fs, where the speed is a constant such as B115200 rather than the number.
 
-            See also: EACH-SERIAL-PORT, CLOSE-FILE, READ-LINE, WRITE-LINE, READ-SOCKET
+            See also: EACH-SERIAL-PORT, CLOSE-FILE, READ-LINE, WRITE-LINE, READ-SOCKET, OPEN-TEXT
             """,
             Lifetime.Caller("The port", "CLOSE-FILE")
         ] =
@@ -56,7 +56,7 @@ internal static partial class Words {
                 var name = ReadText(state, address, length).ToString();
 
                 try {
-                    stateStack.Push(state.OpenFile(new StreamFid(SerialStream.Open(name, (int)baud, state.Scheduler), binary: false)));
+                    stateStack.Push(state.OpenFile(new StreamFid(SerialStream.Open(name, (int)baud, state.Scheduler))));
                 }
                 catch (IOException exception) {
                     return new Error(Errors.SerialFailure, exception.Message);

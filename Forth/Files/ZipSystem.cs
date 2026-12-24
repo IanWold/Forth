@@ -10,7 +10,7 @@ internal class ZipSystem : FileSystem {
         this.state = state;
         this.id = id;
 
-        foreach (var entry in Zip.Entries(new FidStream(file, () => { }))) {
+        foreach (var entry in Zip.Entries(new FidStream(file.Beneath, () => { }))) {
             if (Clean(entry.Name) is not { Length: > 0 } name) {
                 continue;
             }
@@ -26,7 +26,7 @@ internal class ZipSystem : FileSystem {
     }
 
     public override long Open(string path, bool binary) =>
-        state.OpenFile(new StreamFid(Read(path), binary));
+        state.OpenFile(Fid.Of(Read(path), binary));
 
     public override Stream Read(string path) {
         var clean = Inside(path);
@@ -39,7 +39,7 @@ internal class ZipSystem : FileSystem {
             throw new IOException("Requires the zip file to be open, but it's been closed.");
         }
 
-        return new MemoryStream(Zip.Extract(new FidStream(file, () => { }), entry, Memory.Limit), writable: false);
+        return new MemoryStream(Zip.Extract(new FidStream(file.Beneath, () => { }), entry, Memory.Limit), writable: false);
     }
 
     public override IReadOnlyList<string> List(string folder) {

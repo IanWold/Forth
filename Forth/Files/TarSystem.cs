@@ -29,7 +29,7 @@ internal class TarSystem : FileSystem {
     }
 
     public override long Open(string path, bool binary) =>
-        state.OpenFile(new StreamFid(Read(path), binary));
+        state.OpenFile(Fid.Of(Read(path), binary));
 
     public override Stream Read(string path) {
         var clean = Inside(path);
@@ -76,5 +76,5 @@ internal class TarSystem : FileSystem {
     }
 
     private static FidStream Rewound(Fid file) =>
-        new(file, () => { }) { Position = 0 };
+        new(file.Beneath, () => { }) { Position = 0 };
 }

@@ -39,6 +39,8 @@ Words are case-insensitive, so `dup` and `DUP` are the same word.
 
 Files are UTF-8 text, unless they're opened with `BIN`, which reads and writes one byte for each character. The Block word set keeps its blocks in `blocks.blk`, in the folder where Ian's Forth was started.
 
+In a text file, `READ-FILE`, `READ-LINE` and `WRITE-FILE` count characters, while `FILE-POSITION`, `REPOSITION-FILE`, `FILE-SIZE` and `RESIZE-FILE` count bytes, so `FILE-SIZE` is the size in characters that the standard describes only for a file opened with `BIN` or one of ASCII text. `READ-FILE` leaves fewer than u1 characters before the end only on a file id that the standard doesn't describe, such as a socket, a pipe or standard input. An ior is the exception code that the standard gives the word, such as -70 for `READ-FILE`, or a more exact one, such as -273 for text that a `UTF8 STRICT` layer finds malformed.
+
 ## More than the standard
 
 A few words that the standard doesn't have come with Ian's Forth anyway, such as `CLEAR`, which empties the stack. Many more are for everyday programming, such as scripting, JSON and networking, and [Beyond the Standard](Extensions.md) describes them.

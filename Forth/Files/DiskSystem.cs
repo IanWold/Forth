@@ -7,12 +7,12 @@ internal class DiskSystem(State state) : FileSystem {
 
     public override long Open(string path, bool binary) {
         if (Bundle?.EmbeddedFile(path) is string embedded) {
-            return state.OpenFile(new StreamFid(Bundle.Open(embedded), binary, Path.GetFullPath(path)));
+            return state.OpenFile(Fid.Of(Bundle.Open(embedded), binary, Path.GetFullPath(path)));
         }
 
         var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
-        return state.OpenFile(new StreamFid(stream, binary, stream.Name));
+        return state.OpenFile(Fid.Of(stream, binary, stream.Name));
     }
 
     public override Stream Read(string path) =>

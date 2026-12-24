@@ -1,7 +1,12 @@
 namespace Forth;
 
 internal class OutputFid(Output output, TextWriter? target = null) : Fid {
+    private Fid? bytes;
+
     public override bool CanWrite => true;
+
+    public override Fid Beneath =>
+        bytes ??= new StreamFid(new OutputStream(output, target));
 
     public override void Write(ReadOnlySpan<long> text) {
         Span<char> chars = stackalloc char[256];
