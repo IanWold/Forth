@@ -84,6 +84,9 @@ internal static class Errors {
     public const long LibraryTwice = -297;
     public const long MethodMismatch = -298;
     public const long Cancelled = -299;
+    public const long Released = -300;
+    public const long NotRegistered = -301;
+    public const long NotRunning = -302;
     public const long Leaving = long.MinValue;
     public const long FirstException = -2048;
 
@@ -214,6 +217,9 @@ internal static class Errors {
         "Library loaded twice.",
         "Method disagrees with its selector.",
         "Task cancelled.",
+        "Registration already released.",
+        "Registration not in this scope.",
+        "Task isn't running.",
     ];
 
     public static Error Thrown(long code) =>

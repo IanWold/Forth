@@ -197,11 +197,11 @@ internal static partial class Words {
                 : SHOUT ( "text" -- )  [CHAR] ! PARSE TYPE ." !!!" ;
                 SHOUT Hello!  \ Hello!!!
 
-            Copy it if you need it for longer.
+            Copy it with SAVE-MEM if you need it for longer.
 
             See also: PARSE-NAME, WORD, S"
             """,
-            Lifetime.ShortLived("The string", "the next line is read")
+            Lifetime.Owner("The string", "part of the line being read", "the next line is read")
         ] =
             Delimited((state, delimiter) => {
                 state.Tokens.ReadUntil(delimiter, out _);
@@ -219,11 +219,11 @@ internal static partial class Words {
                 PARSE-NAME hello TYPE  \ hello
 
             If there's no more text on the line, the length is 0.
-            Copy it if you need it for longer.
+            Copy it with SAVE-MEM if you need it for longer.
 
             See also: PARSE, CHAR, INCLUDE
             """,
-            Lifetime.ShortLived("The string", "the next line is read")
+            Lifetime.Owner("The string", "part of the line being read", "the next line is read")
         ] =
             new(state => {
                 state.Tokens.Next();
@@ -246,7 +246,7 @@ internal static partial class Words {
 
             See also: PARSE, PARSE-NAME, COUNT
             """,
-            Lifetime.ShortLived("The string", "the next time you use WORD")
+            Lifetime.Owner("The string", "WORD's", "the next time you use WORD")
         ] =
             Delimited((state, delimiter) => {
                 var text = delimiter == ' ' ? state.Tokens.Next() : state.Tokens.Next(delimiter);
@@ -280,7 +280,8 @@ internal static partial class Words {
             Digits are read in the current number base.
 
             See also: >FLOAT, BASE, EVALUATE
-            """
+            """,
+            Lifetime.View()
         ] =
             new(state => {
                 var stateStack = state.Stack;

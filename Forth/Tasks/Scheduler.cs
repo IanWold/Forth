@@ -707,10 +707,10 @@ internal class Scheduler(State state) {
                 }
             }
 
-            result = Words.EndScope(state, 0, called);
+            result = Words.EndTask(state, called);
         }
         catch (OutOfMemoryException) {
-            result = Words.EndScope(state, 0, Errors.OutOfMemory().Within(word));
+            result = Words.EndTask(state, Errors.OutOfMemory().Within(word));
         }
         catch (Exception exception) {
             result = new Error(Errors.Unsupported, $"Internal error: {exception.Message}");
@@ -919,15 +919,16 @@ internal class Scheduler(State state) {
             state.Memory.TryFree(pictured);
         }
 
-        foreach (var slot in job.Transient ?? []) {
+        foreach (var slot in (job.Transient ?? []).Concat(job.Literals ?? []).Concat(job.Lent)) {
             if (slot != 0) {
                 state.Memory.TryFree(slot);
             }
         }
 
         job.Pad = job.Pictured = null;
-        job.Transient = null;
-        job.NextTransient = 0;
+        job.Transient = job.Literals = null;
+        job.NextTransient = job.NextLiteral = 0;
+        job.Lent.Clear();
         job.Text = null;
         job.Reset();
     }

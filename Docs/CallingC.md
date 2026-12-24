@@ -41,7 +41,7 @@ S" héllo" STRING-LENGTH .  \ 6
 
 The `é` takes two bytes in UTF-8, so there are six. C mustn't keep the copy's pointer after it returns, since the copy is freed then.
 
-As a result, `s` copies the string C gives back into a temporary string, as `S"` makes outside a definition. `strerror` gives the message for an error number:
+As a result, `s` copies the string C gives back into a short-lived string, as `FORMAT` leaves, which lasts until your task runs another word that might make one. `strerror` gives the message for an error number:
 
 ```forth
 C-LIBRARY errors

@@ -117,7 +117,8 @@ internal static partial class Words {
             CREATE-FILE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CREATE-FILE, OPEN-FILE-EXECUTE, CLOSE-LATER, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("file id", "closed")
         ] =
             Scoped("CREATE-FILE", Releasing("CREATE-FILE-EXECUTE", "CLOSE-FILE")),
 
@@ -162,7 +163,8 @@ internal static partial class Words {
             OPEN-FILE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OPEN-FILE, CREATE-FILE-EXECUTE, CLOSE-LATER, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("file id", "closed")
         ] =
             Scoped("OPEN-FILE", Releasing("OPEN-FILE-EXECUTE", "CLOSE-FILE")),
 
@@ -1034,7 +1036,7 @@ internal static partial class Words {
 
             When you run ians-forth count.fth < notes.txt, and count.fth uses COUNT-LINES ., it prints how many lines notes.txt has.
 
-            Copy it with MOVE if you need it for longer.
+            Copy it with SAVE-MEM if you need it for longer.
             It doesn't wait for a line feed after a carriage return, as READ-LINE doesn't.
             It throws exception -37 if it can't read the file.
 
@@ -1161,7 +1163,8 @@ internal static partial class Words {
             S>FILE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: S>FILE, $>FILE-EXECUTE, CLOSE-LATER, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("file id", "closed")
         ] =
             Scoped("S>FILE", Releasing("S>FILE-EXECUTE", "CLOSE-FILE"), ior: false),
 
@@ -1235,7 +1238,8 @@ internal static partial class Words {
             $>FILE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: $>FILE, S>FILE-EXECUTE, OUTFILE-EXECUTE, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("file id", "closed")
         ] =
             Scoped("$>FILE", Releasing("$>FILE-EXECUTE", "CLOSE-FILE"), ior: false),
 
@@ -1378,7 +1382,8 @@ internal static partial class Words {
             OPEN-TEXT-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OPEN-TEXT, UTF8, OPEN-GUNZIP-EXECUTE, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("new file id", "closed")
         ] =
             Scoped("OPEN-TEXT", Releasing("OPEN-TEXT-EXECUTE", "CLOSE-FILE")),
 

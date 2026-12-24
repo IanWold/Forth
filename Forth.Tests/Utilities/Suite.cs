@@ -87,6 +87,7 @@ public abstract partial class Suite {
         using var reader = new StreamReader(File.Open("output.txt", FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
         
         var interpreter = new Interpreter(new Output(writer), new Input(new StringReader("Text for ACCEPT to read\n")), errors: writer);
+        interpreter.CheckLifetimes();
         string? stuck = null;
 
         foreach (var file in Files(runner)) {

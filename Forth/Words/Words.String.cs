@@ -14,11 +14,11 @@ internal static partial class Words {
                 S" Hello" TYPE  \ Hello
 
             Inside a definition, the string is permanent instead.
-            To keep one from outside a definition for longer, copy it somewhere else with MOVE.
+            To keep one from outside a definition for longer, copy it with SAVE-MEM.
 
             See also: S\", C", TYPE, MOVE
             """,
-            Lifetime.ShortLived("Outside a definition, the string")
+            Lifetime.Literal()
         ] =
             Immediate(state => StringLiteral(state, state.Tokens.ReadUntil('"', out _))),
 
@@ -49,7 +49,7 @@ internal static partial class Words {
 
             See also: S", TYPE
             """,
-            Lifetime.ShortLived("Outside a definition, the string")
+            Lifetime.Literal()
         ] =
             Immediate(state => {
                 var raw = state.Tokens.ReadUntil('"', '\\', out _);
@@ -135,7 +135,8 @@ internal static partial class Words {
             A counted string is stored in memory as its length, followed by its characters.
 
             See also: C", WORD, TYPE
-            """
+            """,
+            Lifetime.View("The string", "the counted string it was given")
         ] =
             Address((state, address) => state.Stack.Push(address + 1, state.Memory[address])),
 
@@ -177,7 +178,8 @@ internal static partial class Words {
             Capital letters are different from small ones.
 
             See also: COMPARE, /STRING
-            """
+            """,
+            Lifetime.View("The string", "the first one it was given")
         ] =
             Regions((state, text, textLength, pattern, patternLength) => {
                 var memory = state.Memory;
@@ -209,7 +211,8 @@ internal static partial class Words {
                 S" hello   " -TRAILING TYPE ." !"  \ hello!
 
             See also: BLANK, /STRING
-            """
+            """,
+            Lifetime.View()
         ] =
             Region((state, address, length) => {
                 while (length > 0 && state.Memory[address + length - 1] == ' ') {
@@ -230,7 +233,8 @@ internal static partial class Words {
             It doesn't check how long the string is, so don't remove more characters than there are, or use SLICE, which checks.
 
             See also: SLICE, -TRAILING, +X/STRING, SEARCH
-            """
+            """,
+            Lifetime.View()
         ] =
             Require((s, n, length, address) => s.Push(address + n, length - n)),
 
@@ -252,7 +256,7 @@ internal static partial class Words {
 
             See also: /STRING, BE@, FBE@, SEARCH
             """,
-            Lifetime.Owner("The string", "part of the one it was given", "that one is freed or reused")
+            Lifetime.View()
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -347,7 +351,8 @@ internal static partial class Words {
             Names that haven't been set don't change, and %% becomes a single %.
 
             See also: REPLACES, UNESCAPE
-            """
+            """,
+            Lifetime.View("The string", "the buffer it was given")
         ] =
             Regions((state, source, sourceLength, target, capacity) => {
                 var text = ReadText(state, source, sourceLength).ToString();
@@ -406,7 +411,8 @@ internal static partial class Words {
             It can be up to twice as long as the original.
 
             See also: SUBSTITUTE, REPLACES
-            """
+            """,
+            Lifetime.View("The string", "the buffer it was given")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -536,7 +542,8 @@ internal static partial class Words {
             It doesn't check how long the string is, so make sure that it isn't empty.
 
             See also: X\STRING-, /STRING
-            """
+            """,
+            Lifetime.View()
         ] =
             Require((s, length, address) => s.Push(address + 1, length - 1)),
 
@@ -550,7 +557,8 @@ internal static partial class Words {
             It doesn't check how long the string is, so make sure that it isn't empty.
 
             See also: +X/STRING, -TRAILING
-            """
+            """,
+            Lifetime.View()
         ] =
             Require((s, length, address) => s.Push(address, length - 1)),
 
@@ -564,7 +572,8 @@ internal static partial class Words {
             Every character takes up one cell in Ian's Forth, so there can't be only part of one, and the string never changes.
 
             See also: X\STRING-, -TRAILING
-            """
+            """,
+            Lifetime.View()
         ] =
             Require((s, length, address) => s.Push(address, length)),
 
@@ -613,7 +622,8 @@ internal static partial class Words {
                 PAD 1 TYPE  \ H
 
             See also: XC!+, XC-SIZE
-            """
+            """,
+            Lifetime.View("The string", "the buffer it was given")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -670,7 +680,7 @@ internal static partial class Words {
 
     private static Result StringLiteral(State state, ReadOnlySpan<char> text) {
         if (!state.IsCompiling) {
-            if (state.Transient(text, out var address, out var count) is Error error) {
+            if (state.Literal(text, out var address, out var count) is Error error) {
                 return error;
             }
 

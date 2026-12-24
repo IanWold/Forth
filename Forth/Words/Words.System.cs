@@ -42,7 +42,8 @@ internal static partial class Words {
             ARG isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: NEXT-ARG, ARGC, SHIFT-ARGS
-            """
+            """,
+            Lifetime.Permanent()
         ] =
             Take((state, index) => {
                 long length = 0;
@@ -69,7 +70,8 @@ internal static partial class Words {
             NEXT-ARG isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ARG, ARGC, SHIFT-ARGS
-            """
+            """,
+            Lifetime.Permanent()
         ] =
             new(state => {
                 long length = 0;
@@ -109,7 +111,7 @@ internal static partial class Words {
 
             Environment variables are settings that every program can read, such as PATH, which lists the folders where the operating system looks for commands.
 
-            To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
+            To keep it for longer, copy it with SAVE-MEM, or keep it in a variable with $!.
 
             GETENV isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -450,7 +452,8 @@ internal static partial class Words {
             OPEN-PIPE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OPEN-PIPE, CLOSE-PIPE, $?, OPEN-PROGRAM-EXECUTE, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("pipe", "closed")
         ] =
             Scoped("OPEN-PIPE", Releasing("OPEN-PIPE-EXECUTE", "CLOSE-PIPE", status: true)),
 
@@ -649,7 +652,8 @@ internal static partial class Words {
             OPEN-PROGRAM-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OPEN-PROGRAM, CLOSE-PIPE, $?, OPEN-PIPE-EXECUTE, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("pipe", "closed")
         ] =
             Scoped("OPEN-PROGRAM", Releasing("OPEN-PROGRAM-EXECUTE", "CLOSE-PIPE", status: true)),
 

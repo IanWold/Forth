@@ -134,6 +134,24 @@ scratch-test.fth:2: SCRATCH
 
 What FREE-LATER and CLOSE-LATER registered outside any SCOPE-EXECUTE is released at the end of each file, before the list is made, so it isn't listed.
 
+## Strings used too late
+
+A short-lived string lasts until your task runs another word that might make one, as [Memory and Resources](Memory.md#how-long-things-last) explains. A normal run often keeps it for longer, so a word that uses one too late can seem to work for a long time. `--test` gives each short-lived string back as soon as its time is up, so a test of that word fails straight away with -9. This word makes its second string before it's done with the first:
+
+```forth label-test.fth
+: SAME-LABEL? ( n1 n2 -- flag )  N>S ROT N>S COMPARE 0= ;
+T{ 7 7 SAME-LABEL? -> TRUE }T
+```
+
+```console
+$ ians-forth --test label-test.fth
+label-test.fth:2:8: error: COMPARE: Invalid address range. [-9]
+  at SAME-LABEL? (label-test.fth:1:46)
+0 tests passed, 1 failed.
+```
+
+Copying the first string with `SAVE-MEM`, as `N>S SAVE-MEM OVER FREE-LATER DROP` does, makes it last until the file ends, and the test passes.
+
 ## Properties
 
 A test with `T{` tries one input that you chose. `FOR-ALL` tries a property with many random inputs, which finds the ones you wouldn't have thought of. It takes how many times to try, a word that makes an input, and a word that takes the input and leaves true if the property holds. This checks that the average of a number and itself is the number:

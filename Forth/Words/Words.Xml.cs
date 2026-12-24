@@ -85,7 +85,8 @@ internal static partial class Words {
             S>XML-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: S>XML, XML$@, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("XML", "freed")
         ] =
             Scoped("S>XML", Releasing("S>XML-EXECUTE", "FREE"), ior: false),
 

@@ -27,6 +27,7 @@ public class Interpreter : IDisposable {
     private readonly Action<ForthError>? failed;
     private readonly TimeSpan timeout;
     private readonly ManualResetEventSlim ended = new();
+    private readonly List<long> pushed = [];
     private int busy;
     private int disposing;
     private volatile bool disposed;
@@ -137,7 +138,11 @@ public class Interpreter : IDisposable {
 
         state.Define(name, new Word(Adapt(name, action, waits)) {
             Description = description,
-            Lifetime = LeavesString(effect) ? Lifetime.ShortLived() : null,
+            Lifetime = StringsLeft(effect) switch {
+                0 => null,
+                1 => Lifetime.ShortLived(),
+                _ => Lifetime.ShortLived("Each string"),
+            },
             Waiting = waits ? Waiting.Always : null,
         });
         state.ReportWarnings();
@@ -207,6 +212,12 @@ public class Interpreter : IDisposable {
         return state;
     }
 
+    internal bool InWord =>
+        Running() is not null;
+
+    internal void Pushed(long address) =>
+        pushed.Add(address);
+
     internal HostCall Inside() {
         if (Running() is { } call) {
             return call;
@@ -273,6 +284,11 @@ public class Interpreter : IDisposable {
             return disposed ? new ForthError(new Error(Errors.UserInterrupt, "The interpreter was disposed.")) : Returned(result);
         }
         finally {
+            foreach (var address in pushed) {
+                state.Memory.TryFree(address);
+            }
+
+            pushed.Clear();
             Exit();
         }
     }
@@ -398,15 +414,16 @@ public class Interpreter : IDisposable {
         return left < TimeSpan.Zero ? TimeSpan.Zero : left > Longest ? Longest : left;
     }
 
-    private static bool LeavesString(string effect) {
+    private static int StringsLeft(string effect) {
         var tokens = effect[(effect.LastIndexOf("--", StringComparison.Ordinal) + 2)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var strings = 0;
 
         for (var i = 1; i < tokens.Length; i++) {
-            if (tokens[i - 1].EndsWith("addr", StringComparison.Ordinal) && tokens[i] == "u") {
-                return true;
+            if (tokens[i - 1].AsSpan().TrimEnd("0123456789").EndsWith("addr", StringComparison.Ordinal) && tokens[i].AsSpan().TrimEnd("0123456789") is "u") {
+                strings++;
             }
         }
 
-        return false;
+        return strings;
     }
 }

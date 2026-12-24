@@ -358,11 +358,12 @@ S" .." SET-DIR THROW
 
 `OPEN-DIR`, `READ-DIR`, and `CLOSE-DIR` list a folder one name at a time, `DELETE-DIR` deletes an empty folder, and `FILENAME-MATCH?` checks a name against a pattern.
 
-`DELETE-TREE` deletes a folder with everything in it, so use it with care. `TEMP-DIR` makes a new, empty folder that only you can read, which suits files that a program makes while it works and deletes afterwards:
+`DELETE-TREE` deletes a folder with everything in it, so use it with care. `TEMP-DIR` makes a new, empty folder that only you can read, which suits files that a program makes while it works and deletes afterwards. Its name is short-lived, as the other names that Ian's Forth reads from outside are, so copy it with `SAVE-MEM` to use it more than once:
 
 ```forth
-TEMP-DIR 2DUP S" scratch.txt" PATH-JOIN  S" Working" 2SWAP SPIT-FILE
-DELETE-TREE THROW
+TEMP-DIR SAVE-MEM 2CONSTANT WORKSPACE
+S" Working" WORKSPACE S" scratch.txt" PATH-JOIN SPIT-FILE
+WORKSPACE DELETE-TREE THROW  WORKSPACE DROP FREE THROW
 ```
 
 ## File systems

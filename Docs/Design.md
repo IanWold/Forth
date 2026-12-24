@@ -147,15 +147,45 @@ Prefixes and suffixes mean the same thing everywhere:
 ## Who owns what
 
 A word that leaves something says how long it lasts, in one standard sentence of its help that's made from a property of the word, so it can't be left out.
-There are three lifetimes: the caller's, until the word that the sentence names releases it; the owner's, as long as the scanner, string variable or run of an xt that it came from; and short-lived, until an event that the sentence names.
+Every resource has one owner at a time, and something handed over to a new owner is no longer released for the old one.
+
+There are three lifetimes.
+The caller's lasts until the word that the sentence names releases it.
+The owner's lasts as long as the scanner, string variable, collection or run of an xt that it came from, and ends when that owner changes or ends, so the key that EACH-KEY gives its xt lasts until the xt returns.
+Short-lived lasts until this task runs another word that may make a short-lived string, or ends.
+A view, such as what /STRING, TRIM and SLICE leave, is part of what it was given and lasts as long as that does, and a few strings, such as ARG's, last as long as the program.
+Two more words say what happens to a resource: it's handed over when it moves to a new owner, who releases it from then on, and shared when several users hold it under a rule that its help states, as the file id from >BYTES shares a text file's bytes and closes with it.
+
+The words that may make a short-lived string are those whose help says they leave one, the words that run an xt or interpret text, such as EXECUTE, EVALUATE and EACH-LINE, and any definition that uses one of these.
+A word given a short-lived string uses it before it makes one of its own, so a short-lived string can always be passed to the next word, as `S" abc" UPPER >HEX` passes UPPER's to >HEX.
+A definition that makes a string before it's done with one it was given copies that one first, and a word that needs two at once copies the first with SAVE-MEM:
+
+```forth
+: SAME-HASH? ( addr1 u1 addr2 u2 -- flag )
+    2SWAP SHA256 SAVE-MEM  OVER FREE-LATER DROP
+    2SWAP SHA256 COMPARE 0= ;
+S" one" S" one" SAME-HASH? .  \ -1
+```
+
+A wait doesn't end a short-lived string, since each task has its own, but another task never gets one: a string goes to another task as a copy, as SEND$ sends it, or in memory from SAVE-MEM whose registration GIVE moves to that task.
+Ian's Forth may keep a short-lived string for longer than this, but `ians-forth --test` doesn't, so a test that uses one too late fails there with -9.
+
+A string that S" or S\" leaves outside a definition has places of its own, and lasts until this task has interpreted eight more of them, or ends, which is more than the two that the standard promises.
+One compiled into a definition lasts as long as the definition does.
+A string that a .NET program pushes between calls lasts until the next call returns, however many it pushes.
 
 Whatever a word reads from outside the program, from a file, the network, another program or a channel, is the caller's, since it can be any size. A short name or setting read from outside, such as GETENV's, HOSTNAME's or a directory's names, is short-lived instead, since its size is bounded.
-Whatever a word computes from strings it was given is short-lived, and lasts until its task has made eight more short-lived strings, or has ended, so FORMAT, >BASE64, GZIP and TABULATE leave nothing to free.
+Whatever a word computes from strings it was given is short-lived, so FORMAT, >BASE64, GZIP and TABULATE leave nothing to free.
+What a word keeps, it copies, as TEMPLATE, $! and LOG-FIELD do, so Ian's Forth never keeps a short-lived string across a wait, a callback or a library's first load, and a package keeps what it makes as it loads in data space, a string variable or memory from SAVE-MEM.
 Each thing has one owner, so a word that wraps a file id, as OPEN-GUNZIP and ZIP-SYSTEM do, leaves it open for its owner to close, and closing a file id made in Forth gives back its value too.
 
-A word that throws releases what it took, and a word that sets something up around an xt releases it on the way out, even when the xt throws.
+A word that throws releases what it took, and a word that sets something up around an xt releases it on the way out, even when the xt throws, so the xt borrows what it's given and mustn't keep it.
+A channel carries cells, so sending an address or a handle shares the value, not the responsibility for releasing it.
+A handle passed to another task, through a channel or otherwise, is the receiving task's to release from then on, and GIVE moves the release that a scope registered for it to that task at once, so it can't be lost on the way.
 Strings cross from one task to another as copies.
-A handle passed to another task, through a channel or otherwise, is the receiving task's to release from then on.
+
+Each word's lifetime lives in its metadata in Forth/Words/Lifetime.cs, which its help is made from.
+The checker counts stack items and doesn't track who owns what.
 
 ## Memory and resources
 
@@ -163,12 +193,29 @@ A program releases what it opens or allocates, with the word whose help names it
 SCOPE-EXECUTE runs an xt, and when the xt ends, whether it returns or throws, it runs what FREE-LATER, CLOSE-LATER and EXECUTE-LATER registered inside it, newest first, as Go's defer does:
 
 ```forth
-: FIRST-LINE ( addr u -- )  S>FILE DUP CLOSE-LATER  PAD 80 ROT READ-LINE THROW DROP  PAD SWAP TYPE ;
+: FIRST-LINE ( addr u -- )  S>FILE DUP CLOSE-LATER DROP  PAD 80 ROT READ-LINE THROW DROP  PAD SWAP TYPE ;
 S\" one\ntwo" ' FIRST-LINE SCOPE-EXECUTE  \ one
 ```
 
 Each task's word is a scope of its own, and the whole program is the main task's, so what's registered outside any SCOPE-EXECUTE is released when the program ends.
 Each opening that one word closes or frees has a form that opens it, runs an xt with it on top of the stack, and releases it as the xt ends, such as OPEN-FILE-EXECUTE, ALLOCATE-EXECUTE and TABLE-EXECUTE.
+
+FREE-LATER, CLOSE-LATER and EXECUTE-LATER each leave a registration, a number for what they registered, which a word drops when it has no other use for it.
+HAND-OVER gives a registration to the scope around the current one when the current one returns, so a word can open something inside a scope of its own, to have it released if the word fails, and still return it:
+
+```forth
+: OPEN-NOTES ( -- fileid )  S" notes.txt" W/O CREATE-FILE THROW  DUP CLOSE-LATER HAND-OVER  S" Notes" 2 PICK WRITE-LINE THROW ;
+: NOTE-TWICE ( -- )  ['] OPEN-NOTES SCOPE-EXECUTE  S" More" ROT WRITE-LINE THROW ;
+' NOTE-TWICE SCOPE-EXECUTE
+S" notes.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW
+\ Notes
+\ More
+```
+
+If the scope throws instead, what was handed over is released there with the rest, so a hand-over never half happens, and two in a row, such as a text layer's and then its file's, move together and keep their order.
+DISMISS cancels a registration, for something the program releases itself or keeps for good, and GIVE moves one to another task at once, which releases it when its word ends.
+Registrations are numbered from one counter that never goes back, so a live one is told apart from one that was released, dismissed or given away, which HAND-OVER, DISMISS and GIVE refuse with -300, and from one that isn't this scope's or this task's, or was never a registration, which they refuse with -301.
+GIVE throws -302 for a task that isn't running, and leaves the registration where it was.
 
 When the xt and a release both fail, the xt's exception is the one thrown, since it's usually the cause, and the release's is printed as a warning.
 A release that fails after the xt returned is thrown, so a file that couldn't be closed doesn't go unnoticed.
@@ -280,7 +327,7 @@ A layer doesn't take over what it wraps, so closing OPEN-TEXT's or OPEN-GUNZIP's
 A scope closes them in the right order, since it releases the newest first:
 
 ```forth
-: DECODED-LINE ( addr u -- )  S>FILE DUP CLOSE-LATER  UTF8 OPEN-TEXT THROW DUP CLOSE-LATER  PAD 80 ROT READ-LINE THROW DROP  PAD SWAP TYPE ;
+: DECODED-LINE ( addr u -- )  S>FILE DUP CLOSE-LATER DROP  UTF8 OPEN-TEXT THROW DUP CLOSE-LATER DROP  PAD 80 ROT READ-LINE THROW DROP  PAD SWAP TYPE ;
 S" 636166c3a90a" HEX> ' DECODED-LINE SCOPE-EXECUTE  \ café
 ```
 
@@ -340,6 +387,7 @@ A `vector`, a `table`, a `channel` and a `scanner` are what VECTOR, TABLE, CHANN
 JSON read by S>JSON is `json`, and XML read by S>XML is `xml`.
 An `interface` is an interface, and a `value` is a value of an implementation of one.
 A C library from OPEN-LIB is a `lib`, a color for the terminal is a `color`, and how OPEN-TEXT turns bytes into text, from UTF8, is an `encoding`.
+A registration from FREE-LATER, CLOSE-LATER or EXECUTE-LATER, which HAND-OVER, GIVE and DISMISS take, is a `reg`.
 
 Items on other stacks go in a group of their own after the data stack's.
 A floating-point number is `r`, in a group after `F:`, as in `( addr -- ) ( F: -- r )`.
@@ -411,6 +459,7 @@ A task that CONSTRUCT has made hasn't started, and START-TASK makes it running, 
 It's waiting while it waits for something other than its turn, such as MS, a channel, a mutex or JOIN.
 Its word then ends in one of three ways: it returns and the task has ended, it throws an exception it doesn't catch and the task has failed and keeps the exception for JOIN, or KILL or MARKER cancels it.
 START-TASK can start it again from any of the three, TASK-STATE says which state it's in, and its PAD, pictured numeric output and short-lived strings are given back as each run ends.
+What GIVE gave it is released then too, after what its word registered, however the word ended.
 A task in memory from ALLOCATE, as EXECUTE-TASK makes, is forgotten when FREE gives the memory back, which FREE refuses while the task is running.
 
 Cancelling throws -299 once, at the task's next wait, or before its word starts if it hasn't had a turn, so a CATCH that keeps going after -299 keeps the task going.

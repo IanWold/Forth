@@ -220,12 +220,11 @@ internal static partial class Words {
             In tides-test.fth, EXECUTABLE-PATH S" tides.fth" PROGRAM-PATH S" --days=5" 3 RUN runs tides.fth with --days=5, and leaves what it printed.
             In a built command, the command runs its own program, so its tests give it only the arguments.
 
-            It lasts as long as the program does, so there's no need to copy it.
-
             EXECUTABLE-PATH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: RUN, RUN-ERRORS, PROGRAM-PATH, ARG
-            """
+            """,
+            Lifetime.Permanent()
         ] =
             new(state => {
                 var address = state.Permanent(Environment.ProcessPath ?? "", out var length);

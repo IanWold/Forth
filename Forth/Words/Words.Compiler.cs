@@ -1715,6 +1715,7 @@ internal static partial class Words {
                 var calls = state.Depth;
                 var sources = state.Sources.Count;
                 var later = job.Later.Count;
+                var scopes = job.Scopes.Count;
                 Result result;
 
                 try {
@@ -1726,7 +1727,7 @@ internal static partial class Words {
                     }
 
                     state.Depth = calls;
-                    result = EndScope(state, later, Errors.OutOfMemory().Within(word));
+                    result = Unwind(state, later, scopes, Errors.OutOfMemory().Within(word), false);
                 }
 
                 if (result is Ok) {

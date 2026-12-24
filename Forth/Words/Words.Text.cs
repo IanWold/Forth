@@ -15,7 +15,7 @@ internal static partial class Words {
                 255 HEX N>S DECIMAL TYPE  \ FF
 
             It's the text that . prints, without the space after it.
-            To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
+            To keep it for longer, copy it with SAVE-MEM, or keep it in a variable with $!.
 
             N>S isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -220,12 +220,12 @@ internal static partial class Words {
                 S"   hello  " TRIM TYPE ." !"  \ hello!
 
             It also removes tabs, line breaks and the other characters that only make space.
-            It leaves part of the same string rather than a copy, as -TRAILING does.
 
             TRIM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: -TRAILING, /STRING, SPLIT
-            """
+            """,
+            Lifetime.View()
         ] =
             Region((state, address, length) => {
                 static bool IsBlank(long code) =>
@@ -261,7 +261,7 @@ internal static partial class Words {
             It leaves everything else as it is.
             To compare two strings without caring about capitals, use CAPSCOMPARE instead.
 
-            To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
+            To keep it for longer, copy it with SAVE-MEM, or keep it in a variable with $!.
 
             UPPER isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -282,7 +282,7 @@ internal static partial class Words {
             The Turkish capital İ becomes an i with a combining dot above it, $307, which is two characters, and Σ always becomes σ, even at the end of a word, where Greek writes ς.
             To compare two strings without caring about capitals, use CAPSCOMPARE or CASEFOLD instead.
 
-            To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
+            To keep it for longer, copy it with SAVE-MEM, or keep it in a variable with $!.
 
             LOWER isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -329,10 +329,10 @@ internal static partial class Words {
                 ACCENTED 2 >NFC DROP C@ .  \ 233
 
             The same text can be written in more than one way: é is the one character $E9, or an e followed by the combining accent $301.
-            They look the same, but COMPARE finds them different, so put text from different places through >NFC before comparing it:
+            They look the same, but COMPARE finds them different, so put text from different places through >NFC before comparing it, copying the first with SAVE-MEM since it's short-lived:
 
                 S" é" ACCENTED 2 COMPARE 0= .  \ 0
-                S" é" >NFC ACCENTED 2 >NFC COMPARE 0= .  \ -1
+                S" é" >NFC SAVE-MEM OVER FREE-LATER DROP  ACCENTED 2 >NFC COMPARE 0= .  \ -1
 
             Most text is already in this form, so it usually leaves the same characters.
             It doesn't change characters that only look alike, such as ﬁ and fi.
@@ -526,7 +526,6 @@ internal static partial class Words {
 
             The pieces don't include the character.
             Two of them in a row leave an empty piece in between, so there's always one more piece than there are characters that split them.
-            Each piece is part of the same string rather than a copy.
 
             The word can also use what's under the string on the stack, so this counts the words in a sentence:
 
@@ -536,7 +535,8 @@ internal static partial class Words {
             SPLIT isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SPLIT-MATCHES, TRIM, SEARCH, EACH-LINE
-            """
+            """,
+            Lifetime.View("Each piece", "the string it was given")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -590,7 +590,8 @@ internal static partial class Words {
             It's the same as Gforth's SCAN, and SCANNER makes a scanner that reads text with regular expressions instead.
 
             See also: SKIP, SEARCH, SPLIT, SCANNER
-            """
+            """,
+            Lifetime.View()
         ] =
             new(state => {
                 if (state.Stack.Count < 3) {
@@ -626,7 +627,8 @@ internal static partial class Words {
             It's the same as Gforth's SKIP.
 
             See also: SCAN, TRIM, SPACE?
-            """
+            """,
+            Lifetime.View()
         ] =
             new(state => {
                 if (state.Stack.Count < 3) {
@@ -698,7 +700,7 @@ internal static partial class Words {
             NaN and the infinities are NaN, Infinity and -Infinity with %r.
             It throws exception -24 if a % in the string isn't followed by one of those letters.
 
-            To keep it for longer, copy it somewhere else with MOVE, or keep it in a variable with $!.
+            To keep it for longer, copy it with SAVE-MEM, or keep it in a variable with $!.
 
             FORMAT isn't part of the Forth 2012 standard, so other Forths may not have it.
 

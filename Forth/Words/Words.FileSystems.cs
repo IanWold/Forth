@@ -117,7 +117,8 @@ internal static partial class Words {
             MEMORY-SYSTEM-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: MEMORY-SYSTEM, FILE-SYSTEM-EXECUTE, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("file system", "freed")
         ] =
             Scoped("MEMORY-SYSTEM", Releasing("MEMORY-SYSTEM-EXECUTE", "FREE"), ior: false),
 
@@ -162,7 +163,8 @@ internal static partial class Words {
             ZIP-SYSTEM-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ZIP-SYSTEM, TAR-SYSTEM-EXECUTE, FILE-SYSTEM-EXECUTE, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("file system", "freed")
         ] =
             Scoped("ZIP-SYSTEM", Releasing("ZIP-SYSTEM-EXECUTE", "FREE"), ior: false),
 
@@ -208,7 +210,8 @@ internal static partial class Words {
             TAR-SYSTEM-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: TAR-SYSTEM, ZIP-SYSTEM-EXECUTE, FILE-SYSTEM-EXECUTE, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("file system", "freed")
         ] =
             Scoped("TAR-SYSTEM", Releasing("TAR-SYSTEM-EXECUTE", "FREE"), ior: false),
 
@@ -294,7 +297,8 @@ internal static partial class Words {
             FS-OPEN-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: FS-OPEN, OPEN-FILE-EXECUTE, SCOPE-EXECUTE
-            """
+            """,
+            Lifetime.Lent("file id", "closed")
         ] =
             Scoped("FS-OPEN", Releasing("FS-OPEN-EXECUTE", "CLOSE-FILE")),
 
@@ -322,7 +326,7 @@ internal static partial class Words {
 
             See also: OPEN-DIR, GLOB, FS-OPEN, FS-STATUS, FILE-SYSTEM
             """,
-            Lifetime.ShortLived("Each name")
+            Lifetime.Owner("Each name", "FS-DIR's", "the word finishes, since FS-DIR uses the same memory for the next name")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -363,18 +367,8 @@ internal static partial class Words {
                     return Result.Ok;
                 }
 
-                foreach (var entry in names) {
-                    if (PushText(state, entry) is Error error) {
-                        return error;
-                    }
-
-                    if (visit.Call(state) is not Ok and var result) {
-                        return result;
-                    }
-
-                    if (state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
-                        return interrupted;
-                    }
+                if (EachText(state, names, visit) is not Ok and var stopped) {
+                    return stopped;
                 }
 
                 stateStack.Push(0);

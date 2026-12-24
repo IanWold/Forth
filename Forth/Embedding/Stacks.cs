@@ -46,15 +46,30 @@ public class Stacks {
 
     /// <summary>
     /// Copies the text into the interpreter and pushes its address and length, as addr u.
-    /// The copy is short-lived, as the interpreter's other short-lived strings are, so a program or a C# word that needs it longer should copy it.
+    /// Between calls, the copy lasts until the next call returns, however many strings are pushed before it.
+    /// Inside a word written in C#, it's that word's short-lived result, which lasts until the task runs another word that may make a short-lived string.
+    /// A program that needs it for longer copies it, as SAVE-MEM does.
     /// </summary>
     public void Push(string text) {
         ArgumentNullException.ThrowIfNull(text);
 
         var state = owner.Using();
+        long address;
+        long length;
 
-        if (state.Transient(text, out var address, out var length) is Error error) {
-            throw new ForthException(error);
+        if (owner.InWord) {
+            if (state.Transient(text, out address, out length) is Error error) {
+                throw new ForthException(error);
+            }
+        }
+        else {
+            if (!state.Memory.TryAllocate(Math.Max(text.Length, 1), out address)) {
+                throw new ForthException(Errors.OutOfMemory());
+            }
+
+            length = state.Memory.Store(address, text);
+            
+            owner.Pushed(address);
         }
 
         state.Stack.Push(address);

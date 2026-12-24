@@ -480,8 +480,8 @@ public partial class ScriptTests {
                 T{ SCRATCH FREE -> 0 }T
                 S" notes.fth" R/O OPEN-FILE THROW CONSTANT NOTES
                 TABLE CONSTANT NAMES
-                10 ALLOCATE THROW FREE-LATER
-                S" notes.fth" R/O OPEN-FILE THROW CLOSE-LATER
+                10 ALLOCATE THROW FREE-LATER DROP
+                S" notes.fth" R/O OPEN-FILE THROW CLOSE-LATER DROP
                 TASK HELPER  HELPER CONSTRUCT
                 : ASSIST ( -- )  SCRATCH DROP ;
                 ' ASSIST HELPER START-TASK PAUSE
@@ -490,7 +490,7 @@ public partial class ScriptTests {
             (
                 "rounds-test.fth",
                 """
-                : ONE-ROUND ( -- )  100 ALLOCATE THROW FREE-LATER  TABLE FREE-LATER  S" x" SCANNER FREE-LATER  S" text" S>FILE CLOSE-LATER  S" abc" ['] TYPE >STRING-EXECUTE DROP FREE-LATER  S" abc" GZIP 2DROP ;
+                : ONE-ROUND ( -- )  100 ALLOCATE THROW FREE-LATER DROP  TABLE FREE-LATER DROP  S" x" SCANNER FREE-LATER DROP  S" text" S>FILE CLOSE-LATER DROP  S" abc" ['] TYPE >STRING-EXECUTE DROP FREE-LATER DROP  S" abc" GZIP 2DROP ;
                 : ROUNDS ( n -- )  0 ?DO ['] ONE-ROUND SCOPE-EXECUTE LOOP ;
                 T{ 1000 ROUNDS -> }T
                 T{ 1000 ALLOCATE THROW FREE -> 0 }T
@@ -515,9 +515,34 @@ public partial class ScriptTests {
                 END-IMPLEMENTATION
                 T{ S" x" S>FILE QUIET-FILE CLOSE-FILE -> 0 }T
                 1 CHANNEL VALUE HANDOFF
-                : RECEIVER ( -- )  HANDOFF RECEIVE DROP FREE-LATER ;
+                : RECEIVER ( -- )  HANDOFF RECEIVE DROP FREE-LATER DROP ;
                 T{ ' RECEIVER SPENDER START-TASK  TABLE HANDOFF SEND  PAUSE -> }T
                 T{ HANDOFF FREE -> 0 }T
+                """
+            ),
+            (
+                "handed-test.fth",
+                """
+                : OPENED ( -- addr )  10 ALLOCATE THROW  DUP FREE-LATER HAND-OVER ;
+                : USE-OPENED ( -- )  ['] OPENED SCOPE-EXECUTE DROP ;
+                T{ ' USE-OPENED SCOPE-EXECUTE -> }T
+                TASK HOLDER  HOLDER CONSTRUCT
+                1 CHANNEL VALUE PASSED
+                : KEEP-GIFT ( -- )  PASSED RECEIVE 2DROP ;
+                : PASS-ON ( -- )  ['] KEEP-GIFT HOLDER START-TASK  20 ALLOCATE THROW FREE-LATER  DUP HOLDER GIVE  PASSED SEND  HOLDER JOIN ;
+                T{ ' PASS-ON SCOPE-EXECUTE -> }T
+                : FREED-BY-HAND ( -- )  30 ALLOCATE THROW  DUP FREE-LATER DISMISS  FREE THROW ;
+                T{ ' FREED-BY-HAND SCOPE-EXECUTE -> }T
+                : KEPT-FOR-GOOD ( -- )  40 ALLOCATE THROW  FREE-LATER DISMISS ;
+                T{ ' KEPT-FOR-GOOD SCOPE-EXECUTE -> }T
+                T{ PASSED FREE -> 0 }T
+                """
+            ),
+            (
+                "late-test.fth",
+                """
+                T{ 3 N>S SAVE-MEM OVER FREE-LATER DROP  4 N>S 2DROP  S" 3" COMPARE -> 0 }T
+                T{ 3 N>S  4 N>S 2DROP  S" 3" COMPARE -> 0 }T
                 """
             ),
         ]) {
@@ -526,6 +551,9 @@ public partial class ScriptTests {
 
         Assert.Equal(("2 tests passed.\n", "", 0), await Test("--test", "rounds-test.fth"));
         Assert.Equal(("7 tests passed.\n", "", 0), await Test("--test", "lifetimes-test.fth"));
+        Assert.Equal(("5 tests passed.\nhanded-test.fth left 1 block of memory allocated:\nhanded-test.fth:12: SCOPE-EXECUTE\n", "", 0), await Test("--test", "handed-test.fth"));
+        Assert.Equal(("1 test passed, 1 failed.\n", "late-test.fth:2:30: error: COMPARE: Invalid address range. [-9]\n", 1), await Test("--test", "late-test.fth"));
+        Assert.Equal(("0 \n", "", 0), await Test("late-test.fth", "-e", "#ERRORS @ . CR BYE"));
         Assert.Equal(
             ("2 tests passed.\nleak-test.fth left 3 blocks of memory allocated and 1 file open:\nleak-test.fth:2: SCRATCH\nleak-test.fth:4: OPEN-FILE\nleak-test.fth:5: TABLE\nleak-test.fth:10: PAUSE in task HELPER\n", "", 0),
             await Test("--test", "leak-test.fth")
@@ -835,7 +863,7 @@ public partial class ScriptTests {
         var program = """
             TASK SERVER  SERVER CONSTRUCT
             : CLOSED ( x -- )  DROP ." Closed" CR ;
-            : SERVE-FOREVER ( -- )  0 ['] CLOSED EXECUTE-LATER  BEGIN 50 MS AGAIN ;
+            : SERVE-FOREVER ( -- )  0 ['] CLOSED EXECUTE-LATER DROP  BEGIN 50 MS AGAIN ;
             ' SERVE-FOREVER SERVER START-TASK
 
             """;

@@ -54,13 +54,15 @@ READINGS FREE THROW
 
 A channel that holds 0 items hands each number straight from one task to another, so `SEND` waits until a task takes it. Sending down a closed channel throws -293, and so does a `SEND` that's waiting when the channel closes. `SEND$` and `RECEIVE$` pass copies of strings, and `WAIT-CHANNELS` waits for whichever of several channels has something first. It always takes the first ready one in the order you gave them, so put the channel that matters most first.
 
+A table or memory sent down a channel is the receiving task's to give back from then on. If the sender registered it with `FREE-LATER`, `GIVE` moves the registration to the receiving task, as [Memory and Resources](Memory.md#tasks) shows, so the sender's scope doesn't give it back while the other task still uses it.
+
 ## Groups
 
 `TASK-GROUP-EXECUTE` runs a word, and then waits for every task that the word started, and every task that those started in turn, so that none of them outlives it. Here three tasks each wait a tenth of a second, at the same time, and the group returns once they all have:
 
 ```forth
 : SLOW-HELLO ( -- )  100 MS ." Hello " ;
-: GREETINGS ( -- )  3 0 DO  ['] SLOW-HELLO EXECUTE-TASK FREE-LATER  LOOP ;
+: GREETINGS ( -- )  3 0 DO  ['] SLOW-HELLO EXECUTE-TASK FREE-LATER DROP  LOOP ;
 : ALL-GREETINGS ( -- )  [: ['] GREETINGS TASK-GROUP-EXECUTE ;] SCOPE-EXECUTE ;
 ALL-GREETINGS  \ Hello Hello Hello
 ```
@@ -99,7 +101,7 @@ A group joins its tasks for you, as above. When nothing joins a task that fails,
 ```forth
 TASK WATCHER  WATCHER CONSTRUCT
 : STOPPED ( x -- )  DROP ." Stopped watching" ;
-: WATCH-FOREVER ( -- )  0 ['] STOPPED EXECUTE-LATER  BEGIN  100 MS  AGAIN ;
+: WATCH-FOREVER ( -- )  0 ['] STOPPED EXECUTE-LATER DROP  BEGIN  100 MS  AGAIN ;
 ' WATCH-FOREVER WATCHER START-TASK
 PAUSE  WATCHER KILL  \ Stopped watching
 ```

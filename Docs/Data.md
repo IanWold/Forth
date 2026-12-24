@@ -56,7 +56,7 @@ CHAR € XC-CATEGORY TYPE  \ Sc
 CHAR 7 DIGIT? . .  \ -1 7
 ```
 
-The strings that `S"` makes outside a definition don't last, and neither do the ones that `FORMAT`, `N>S` and `UPPER` leave: each is replaced once your task has made eight more, as [Memory and Resources](Memory.md) explains. To keep a string, or to build one up a piece at a time, keep it in a variable. `$!` stores a copy of a string in a variable, `$+!` adds to the end of it, and `$@` gives it back:
+The strings that `S"` makes outside a definition don't last, and neither do the ones that `FORMAT`, `N>S` and `UPPER` leave, as [Memory and Resources](Memory.md) explains: one from `S"` lasts until your task has read eight more, and the others until it runs another word that might make one. To keep a string, copy it with `SAVE-MEM`, or keep it in a variable, which also builds one up a piece at a time. `$!` stores a copy of a string in a variable, `$+!` adds to the end of it, and `$@` gives it back:
 
 ```forth
 VARIABLE GREETING
@@ -614,10 +614,10 @@ S" dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11" SHA1 >BASE64 TY
 
 ## Numbers in bytes
 
-File formats and network protocols keep each number in a few bytes. `BE@` reads a number from the bytes most significant first, as most of them write it, and `LE@` reads one least significant first, as zip files and WAV sounds do. `SLICE` takes the bytes that a number is in, by where they start and how many there are, and throws exception -39 if they'd go past the end, so a short or damaged file can't make a program read what isn't there. A PNG picture has its width and height in 4 bytes each, 16 bytes into the file:
+File formats and network protocols keep each number in a few bytes. `BE@` reads a number from the bytes most significant first, as most of them write it, and `LE@` reads one least significant first, as zip files and WAV sounds do. `SLICE` takes the bytes that a number is in, by where they start and how many there are, and throws exception -39 if they'd go past the end, so a short or damaged file can't make a program read what isn't there. A PNG picture has its width and height in 4 bytes each, 16 bytes into the file, and `SAVE-MEM` keeps the short-lived bytes that `HEX>` leaves for the lines after:
 
 ```forth
-S" 89504e470d0a1a0a0000000d494844520000012c000000c8" HEX> 2CONSTANT PNG
+S" 89504e470d0a1a0a0000000d494844520000012c000000c8" HEX> SAVE-MEM 2CONSTANT PNG
 PNG 16 4 SLICE BE@ .  \ 300
 PNG 20 4 SLICE BE@ .  \ 200
 PNG 24 4 ' SLICE CATCH .  2DROP 2DROP  \ -39
@@ -679,7 +679,7 @@ It's easy to make strings that have the same `FNV1A`, so use `SHA256` wherever s
 
 ## Compressed files and archives
 
-`GZIP` compresses bytes in the format that the `gzip` command uses, and `GUNZIP` unpacks them, checking their CRC32 on the way. Both leave a short-lived string, as `FORMAT` does, so write it out or copy it before you make eight more. Write the bytes to a file opened with `BIN`, so that they go into it as they are:
+`GZIP` compresses bytes in the format that the `gzip` command uses, and `GUNZIP` unpacks them, checking their CRC32 on the way. Both leave a short-lived string, as `FORMAT` does, so write it out or copy it with `SAVE-MEM` before your task runs another word that might make one. Write the bytes to a file opened with `BIN`, so that they go into it as they are:
 
 ```forth
 VARIABLE LOG

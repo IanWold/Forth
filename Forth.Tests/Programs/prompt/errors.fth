@@ -137,7 +137,10 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -297 THROW                          \ Error: Library loaded twice.
 -298 THROW                          \ Error: Method disagrees with its selector.
 -299 THROW                          \ Error: Task cancelled.
--300 THROW                          \ Error: Uncaught exception -300.
+-300 THROW                          \ Error: Registration already released.
+-301 THROW                          \ Error: Registration not in this scope.
+-302 THROW                          \ Error: Task isn't running.
+-303 THROW                          \ Error: Uncaught exception -303.
 S" Too cold." EXCEPTION THROW       \ Error: Too cold.
 -24 S" Too windy." THROW$           \ Error: Too windy.
 SPLITS                              \ Error: SPLITS: REWORDS: Unable to share the bill: OUTER: INNER: /: Division by zero.
