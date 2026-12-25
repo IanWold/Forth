@@ -83,9 +83,10 @@ Other tasks get a turn while a network word waits, so a task can run a server, o
 
 ## Serial ports
 
-A microcontroller board, such as an Arduino, usually talks to the computer over a serial port. `OPEN-SERIAL` opens one at a speed in baud, which has to match the board's, and leaves a number that the file words read and write, as they do a socket. The port carries bytes, as a socket does, so the ASCII lines that most boards send read as they are, and `OPEN-TEXT` reads and writes UTF-8 text through it. Opening the port restarts many Arduino boards, so open it once and keep it in a value:
+A microcontroller board, such as an Arduino, usually talks to the computer over a serial port. The words for serial ports are in the `serial` package, which comes with Ian's Forth, so `REQUIRE serial` loads them without fetching anything. `OPEN-SERIAL` opens one at a speed in baud, which has to match the board's, and leaves a number that the file words read and write, as they do a socket. The port carries bytes, as a socket does, so the ASCII lines that most boards send read as they are, and `OPEN-TEXT` reads and writes UTF-8 text through it. Opening the port restarts many Arduino boards, so open it once and keep it in a value:
 
 ```forth
+REQUIRE serial
 0 VALUE BOARD
 : ASK ( addr u -- )  BOARD WRITE-LINE THROW  PAD 80 BOARD READ-LINE THROW DROP  PAD SWAP TYPE ;
 ```

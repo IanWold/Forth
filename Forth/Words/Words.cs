@@ -73,7 +73,6 @@ internal static partial class Words {
         TestingWords(),
         CLibraryWords(),
         NetWords(),
-        SerialWords(),
         PictureWords(),
     ];
 

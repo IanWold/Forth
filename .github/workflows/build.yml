@@ -131,7 +131,11 @@ jobs:
         ${{ matrix.compile }} -o Forth.Tests/Programs/lib/${{ matrix.platform }}/${{ format(matrix.library, 'ctest') }} Forth.Tests/Programs/clib/ctest.c
         ${{ matrix.compile }} -o Forth.Tests/Programs/lib/${{ matrix.platform }}/${{ format(matrix.library, 'z') }} Forth.Tests/Programs/clib/z.c
     - name: Test
+      env:
+        EXPECTED_PLATFORM: ${{ matrix.platform }}
       run: output/ians-forth --test Forth.Tests/Programs/clibtest.fth
+    - name: Test the serial package
+      run: output/ians-forth --test Forth.Tests/Programs/serialtest.fth
     - name: Test the hashes against published vectors
       run: output/ians-forth --test Forth.Tests/Programs/vectortest.fth
     - name: Test the readers of untrusted input

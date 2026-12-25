@@ -607,10 +607,11 @@ Every word set belongs to one of four layers, which say what a program can count
 The **core language** is the standard's word sets, with quotations, interfaces and tasks: Stack, Arithmetic, Memory, Output, Compiler, Input source, Strings, Double-cell numbers, Floating point, Structures, Interfaces, Word lists, Tools, Files, Blocks, Keyboard and Tasks.
 
 The **standard library** is what most applications need beyond the language.
-Its sets are Directories and paths, File systems, Terminal, System, Options, Logging, Project files, Text, Regular expressions, Scanner, Collections, Statistics, Random numbers, Dates and times, JSON, XML, Data formats, Hashes and checksums, Compression and archives, Big integers, Pictures, Templates, Testing, C libraries, Networking and Serial ports.
+Its sets are Directories and paths, File systems, Terminal, System, Options, Logging, Project files, Text, Regular expressions, Scanner, Collections, Statistics, Random numbers, Dates and times, JSON, XML, Data formats, Hashes and checksums, Compression and archives, Big integers, Pictures, Templates, Testing, C libraries and Networking.
 
-The **official packages** ship with Ian's Forth for work that fewer programs do, such as Turtle graphics and the stream test kit.
+The **official packages** ship with Ian's Forth for work that fewer programs do, such as Turtle graphics, Serial ports and the stream test kit.
 Each is Forth source in Packages/, written as anyone's package is, which the binary carries and REQUIRE loads with no DEPENDS line, and only these need REQUIRE.
+A set that binds a device or a C library of the system's, as Serial ports does, is a package over the C interface, and an official one binds only what the system has, so it needs nothing installed.
 The common statistics words stay in the standard library, and anything more advanced would be a package.
 
 **Everyone else's packages** are for specialized domains, such as a binding for one web service's API or one instrument's protocol.
@@ -639,7 +640,7 @@ Statistics is written that way: FMEAN, FMEDIAN and FPERCENTILE are Forth, over F
 
 Each set that stays C# has a reason.
 The core language is what the rest is written in.
-Directories and paths, File systems, Terminal, System, Dates and times, C libraries, Networking and Serial ports reach the system.
+Directories and paths, File systems, Terminal, System, Dates and times, C libraries and Networking reach the system.
 Regular expressions and Scanner use .NET's regex engine, Big integers uses .NET's BigInteger, and Text uses Unicode's tables for case, normalization and widths.
 JSON, XML, Data formats, Hashes and checksums, and Compression and archives loop over every byte or character, as FSUM, FSTDDEV and FSORT loop over every number and most of Collections over every item.
 Project files and Testing serve parts of `ians-forth` that are C#, since REQUIRE and `--get` read project files and `--test` counts the tests.
@@ -650,6 +651,8 @@ Collections' words that run a word on each item were measured in Forth too: a Fo
 
 Nothing needs the rest to be C#, so they're candidates for Forth: Options, Logging and Templates, the other random words, and Collections' REVERSE, BINARY-SEARCH, INSERT-NTH, REMOVE-NTH and heap words.
 Turtle graphics is written that way, as a package over Pictures' BRAILLE-LINES and STROKE, which stay C# since they loop over every dot and every pixel.
+Serial ports moved from C# to a package over the C interface, with one binding of libc's termios and poll for Linux and macOS, whose constants ENVIRONMENT? PLATFORM chooses, and one of kernel32's comm functions for Windows.
+Over a pair of pseudo-terminals, a line there and back takes as long as it did in C#, and a stream of lines or bytes takes 1.4× to 2.5× as long, which still moves megabytes a second, far more than a serial line carries.
 
 ## Code runs with your authority
 
