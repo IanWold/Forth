@@ -42,6 +42,8 @@ Run File, Run Tests in File and Build Project run as tasks, so they save your fi
 
 For Forth files, the extension sets `editor.tabSize` to 4, `editor.insertSpaces` to true and `editor.formatOnSave` to true, so saving a file indents it four spaces for each structure and evens out the spaces between words, as `ians-forth --format` does, without changing a word or where a line ends. Set `editor.formatOnSave` to false under `[forth]` in your settings to format only when you ask, with Format Document or Format Selection.
 
+`iansForth.markNonStandardWords` marks each word that isn't part of the Forth 2012 standard, such as Ian's Forth's own words, a package's words and words tied to a platform, as `ians-forth --portability` lists them, for code meant to run on other Forths. It's false unless you change it.
+
 `iansForth.trace.server` shows the messages between VS Code and the server in the Ian's Forth output, which helps when reporting a problem with the server.
 
 ## Colors

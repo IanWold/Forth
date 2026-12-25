@@ -10,6 +10,7 @@ export async function run(): Promise<void> {
     await hovers(vscode.Uri.joinPath(folder, "rainfall.fth"));
     await colors(vscode.Uri.joinPath(folder, "rainfall.fth"));
     await opensPackageSource(vscode.Uri.joinPath(folder, "drawing.fth"));
+    await marksNonStandardWords(vscode.Uri.joinPath(folder, "drawing.fth"));
     await runs(vscode.Uri.joinPath(folder, "greet.fth"), "iansForth.runFile", "Run greet.fth");
     await runs(vscode.Uri.joinPath(folder, "greet-tests.fth"), "iansForth.testFile", "Test greet-tests.fth");
     await sends(": STATUS ( -- n )\n  3 ;\nSTATUS (BYE)");
@@ -69,6 +70,27 @@ async function opensPackageSource(uri: vscode.Uri): Promise<void> {
     assert.match(source.getText(), /^: FORWARD \( n -- \)/m);
 }
 
+async function marksNonStandardWords(uri: vscode.Uri): Promise<void> {
+    const settings = vscode.workspace.getConfiguration("iansForth");
+    const marked = diagnosed(uri, diagnostics => diagnostics.length > 0);
+
+    await settings.update("markNonStandardWords", true, vscode.ConfigurationTarget.Global);
+
+    assert.deepEqual(
+        (await marked).map(diagnostic => [diagnostic.range.start.line, diagnostic.range.start.character, diagnostic.severity, diagnostic.message, diagnostic.code]),
+        [
+            [0, 0, vscode.DiagnosticSeverity.Information, "REQUIRE turtle loads the turtle package, which isn't part of the Forth 2012 standard.", "non-standard"],
+            [1, 4, vscode.DiagnosticSeverity.Information, "FORWARD is in the turtle package, and isn't part of the Forth 2012 standard.", "non-standard"],
+            [1, 16, vscode.DiagnosticSeverity.Information, "RIGHT is in the turtle package, and isn't part of the Forth 2012 standard.", "non-standard"],
+        ],
+    );
+
+    const cleared = diagnosed(uri, diagnostics => diagnostics.length === 0);
+
+    await settings.update("markNonStandardWords", false, vscode.ConfigurationTarget.Global);
+    await cleared;
+}
+
 async function runs(uri: vscode.Uri, command: string, name: string): Promise<void> {
     const ended = waitFor<number | undefined>(resolve => vscode.tasks.onDidEndTaskProcess(event => {
         if (event.execution.task.name === name) {
@@ -94,6 +116,16 @@ async function sends(code: string): Promise<void> {
     await vscode.commands.executeCommand("iansForth.sendSelection");
 
     assert.equal(await closed, 3, "The prompt should run what it was sent, and leave with the status it gave (BYE).");
+}
+
+function diagnosed(uri: vscode.Uri, done: (diagnostics: vscode.Diagnostic[]) => boolean): Promise<vscode.Diagnostic[]> {
+    return waitFor<vscode.Diagnostic[]>(resolve => vscode.languages.onDidChangeDiagnostics(event => {
+        const diagnostics = vscode.languages.getDiagnostics(uri);
+
+        if (event.uris.some(changed => changed.toString() === uri.toString()) && done(diagnostics)) {
+            resolve(diagnostics);
+        }
+    }));
 }
 
 function waitFor<T>(listen: (resolve: (value: T) => void) => vscode.Disposable): Promise<T> {

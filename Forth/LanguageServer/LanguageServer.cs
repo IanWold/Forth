@@ -20,6 +20,7 @@ internal class LanguageServer(Stream input, Stream output) {
     private object? asking;
     private bool shutdown;
     private bool serves;
+    private bool marking;
 
     public static int Serve() {
         using var input = Console.OpenStandardInput();
@@ -53,7 +54,7 @@ internal class LanguageServer(Stream input, Stream output) {
             var analysis = new Reader(Disk).Read(file);
             var order = analysis.Documents.Keys.ToList();
 
-            foreach (var diagnostic in analysis.Diagnostics.Where(diagnostic => !analysis.Documents[diagnostic.File].Package).OrderBy(diagnostic => order.IndexOf(diagnostic.File)).ThenBy(diagnostic => diagnostic.Line).ThenBy(diagnostic => diagnostic.Start)) {
+            foreach (var diagnostic in analysis.Diagnostics.Where(diagnostic => analysis.Documents[diagnostic.File].Package is null).OrderBy(diagnostic => order.IndexOf(diagnostic.File)).ThenBy(diagnostic => diagnostic.Line).ThenBy(diagnostic => diagnostic.Start)) {
                 var place = $"{Words.Shown(diagnostic.File)}:{diagnostic.Line + 1}:{diagnostic.Start + 1}";
                 var (kind, role) = diagnostic.Severity switch {
                     Severity.Error => ("error", Role.Error),
@@ -138,6 +139,7 @@ internal class LanguageServer(Stream input, Stream output) {
         switch (method) {
             case "initialize":
                 serves = Get(Get(Get(parameters, "capabilities"), "workspace"), "textDocumentContent") is OrderedDictionary<string, object?>;
+                marking = Get(Get(Get(parameters, "initializationOptions"), "iansForth"), "markNonStandardWords") is true;
 
                 return Of(
                     ("capabilities", Of(
@@ -159,7 +161,18 @@ internal class LanguageServer(Stream input, Stream output) {
                     ("serverInfo", Of(("name", "ians-forth"), ("version", Release.Current?.ToString() ?? "")))
                 );
 
-            case "initialized" or "$/setTrace" or "$/cancelRequest" or "textDocument/didSave" or "workspace/didChangeConfiguration" or "workspace/didChangeWatchedFiles":
+            case "initialized" or "$/setTrace" or "$/cancelRequest" or "textDocument/didSave" or "workspace/didChangeWatchedFiles":
+                return null;
+
+            case "workspace/didChangeConfiguration":
+                if (Get(Get(parameters, "settings"), "iansForth") is OrderedDictionary<string, object?> settings && Get(settings, "markNonStandardWords") is true != marking) {
+                    marking = !marking;
+
+                    foreach (var (path, document) in open.ToList()) {
+                        Publish(document.Uri, path);
+                    }
+                }
+
                 return null;
 
             case "shutdown":
@@ -227,21 +240,25 @@ internal class LanguageServer(Stream input, Stream output) {
         open[path] = (uri, Reader.Split(text));
         analyses.Remove(path);
 
-        if (Superseded(uri)) {
-            return;
+        if (!Superseded(uri)) {
+            Publish(uri, path);
         }
+    }
 
+    private void Publish(string uri, string path) {
         Analysis analysis;
 
         try {
-            analysis = Analyze(path);
+            analysis = analyses.TryGetValue(path, out var known) ? known : Analyze(path);
         }
         catch (OperationCanceledException) {
             return;
         }
 
+        var reported = analysis.Diagnostics.Where(diagnostic => diagnostic.File == path).ToList();
+        var found = marking ? Portability.Find(analysis, path).Where(finding => !reported.Any(diagnostic => diagnostic.Line == finding.Line && diagnostic.Start == finding.Start)).Select(finding => new Diagnostic(path, finding.Line, finding.Start, finding.End, Severity.Information, finding.Message, "non-standard")) : [];
         List<object?> diagnostics = [..
-            analysis.Diagnostics.Where(diagnostic => diagnostic.File == path).Select(diagnostic => Of(
+            reported.Concat(found).Select(diagnostic => Of(
                 ("range", Range(diagnostic.Line, diagnostic.Start, diagnostic.Line, diagnostic.End)),
                 ("severity", Number((int)diagnostic.Severity)),
                 ("code", long.TryParse(diagnostic.Code, CultureInfo.InvariantCulture, out var code) ? Number(code) : diagnostic.Code),

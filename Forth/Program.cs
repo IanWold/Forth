@@ -55,6 +55,9 @@ switch (args) {
     case ["--check", ..]:
         return LanguageServer.Check(args[1..]);
 
+    case ["--portability", ..]:
+        return PortabilityCommand.Run(args[1..]);
+
     case ["--format", ..]:
         return FormatCommand.Run(args[1..]);
 

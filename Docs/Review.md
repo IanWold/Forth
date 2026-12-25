@@ -54,4 +54,4 @@ From [The Shape of a Program](Programs.md) and [Standard Forth and Ian's Forth](
 - The words that read and write are tested with stand-ins, and a test of a word that waits uses a fake clock.
 - There's a test of at least one failure.
 - Output goes to standard output, errors and logs to standard error, and a mistake in how the program is run leaves exit status 2.
-- Code meant to run on other Forths uses only standard words, and keeps what it needs from Ian's Forth at the edges.
+- Code meant to run on other Forths uses only standard words, and keeps what it needs from Ian's Forth at the edges, which `ians-forth --portability` on its files shows.

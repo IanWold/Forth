@@ -73,13 +73,13 @@ $ ians-forth -e 'S" 42" S>N? . .'
 -1 42
 ```
 
-An agent that would rather read JSON can add `--json` to `--version`, `--help`, `--search` and `--words`, and get one JSON document on standard output in place of the text, as [Output for other programs](Scripting.md#output-for-other-programs) describes. A word's record there also says which word list and layer it's in, whether it's in the standard, and what the checker found, and an unknown name's document has the suggestions in it.
+An agent that would rather read JSON can add `--json` to `--version`, `--help`, `--search`, `--words` and `--portability`, and get one JSON document on standard output in place of the text, as [Output for other programs](Scripting.md#output-for-other-programs) describes. A word's record there also says which word list and layer it's in, whether it's in the standard, and what the checker found, and an unknown name's document has the suggestions in it.
 
 A program's project file names the packages it uses. Each `DEPENDS` line in `project.fth` names a package and the version to use, an `IANS-FORTH` line names the oldest Ian's Forth the program works with, and `project.lock` records exactly what was fetched. Use the packages and the versions that the project names, rather than adding a package or changing a version, unless that's what you were asked to do. `ians-forth --get --check` checks the `packages` folder against the lock without git or the network, and the [Packages guide](Packages.md) covers the rest.
 
 ## Standard words and extensions
 
-Ian's Forth has every word of the Forth 2012 standard, and a great many of its own. The help of a word that isn't in the standard says so near its end, the help of one that comes from another Forth says which, and some say what other Forths call a word like it:
+Ian's Forth has nearly every word of the Forth 2012 standard, and a great many of its own. The help of a word that isn't in the standard says so near its end, the help of one that comes from another Forth says which, and some say what other Forths call a word like it:
 
 ```console
 $ ians-forth --help EXECUTE-TASK | tail -5
@@ -90,7 +90,7 @@ Gforth's Cilk library also has SPAWN, which runs a word in a worker task.
 See also: START-TASK, TASK-GROUP-EXECUTE, JOIN, FREE, START-TASK-WITH
 ```
 
-A standard word's help, such as `2DROP`'s above, says nothing of the kind. So a program that's meant to run on other Forths as well keeps to the words whose help doesn't say it, and an extension's help often shows how to do the same with standard words, as `CLAMP`'s does. [Standard Conformance](Conformance.md) says what the standard leaves to each system, and [Beyond the Standard](Extensions.md) is a tour of what Ian's Forth adds.
+A standard word's help, such as `2DROP`'s above, says nothing of the kind. So a program that's meant to run on other Forths as well keeps to the words whose help doesn't say it, and an extension's help often shows how to do the same with standard words, as `CLAMP`'s does. `ians-forth --portability` asks about a whole program at once, and lists each word it uses that's outside the standard, with where it's used. [Standard Conformance](Conformance.md) says which few standard words Ian's Forth leaves out and what the standard leaves to each system, and [Beyond the Standard](Extensions.md) is a tour of what Ian's Forth adds.
 
 ## A loop that works
 

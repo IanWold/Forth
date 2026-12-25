@@ -2,7 +2,7 @@ Most of the time, you can use what Ian's Forth adds to standard Forth freely, si
 
 ## Telling them apart
 
-The help of every word that isn't in the 2012 standard says so, in the same sentence each time, so `HELP` or `--help` answers the question for any word:
+Every word that isn't in the 2012 standard says so in its help, so `HELP` or `--help` answers the question for any word:
 
 ```console
 $ ians-forth --help each-line | grep standard
@@ -12,6 +12,37 @@ $ ians-forth --help dup | grep -c standard
 ```
 
 Some of the words Ian's Forth adds come from Gforth or from the next standard, and keep their names, so another Forth may have them too, as [Beyond the Standard](Extensions.md) describes. Code that has to run on any standard Forth can't count on them, though.
+
+For a whole program, `ians-forth --portability` asks about every word at once. It reads the program's files without running them, as `--check` does, including the branches of `[IF]` for every platform, and lists each word they use that isn't in the 2012 standard, with every place it's used. This program charts the day's rain with the `turtle` package. Save it as `rain.fth`:
+
+```forth rain.fth
+REQUIRE turtle
+
+: BAR ( mm -- )  10 * FORWARD  90 RIGHT ;
+: SHOW ( addr u -- )  SLURP-FILE  OVER FREE-LATER DROP  TYPE ;
+S" rain.txt" ' SHOW SCOPE-EXECUTE
+```
+
+```console
+$ ians-forth --portability rain.fth
+Words in rain.fth that aren't part of the Forth 2012 standard:
+
+Ian's Forth's own:
+  FREE-LATER     rain.fth:4:40
+  SCOPE-EXECUTE  rain.fth:5:21
+  SLURP-FILE     rain.fth:4:23
+
+The turtle package:
+  REQUIRE turtle  rain.fth:1:1
+  FORWARD         rain.fth:3:23
+  RIGHT           rain.fth:3:35
+
+Behavior that the standard leaves to each system, such as the size of a cell, isn't in this report: https://ian.wold.guru/Forth/portability.html#differences-that-catch-code-out
+```
+
+The report groups the words by where they come from: Ian's Forth's own, a package's, or tied to a platform, which is the C interface, signals, the shell that `SYSTEM` runs commands in, and any package that uses them, such as `serial`. `REQUIRE turtle` is listed with its package, since another Forth's `REQUIRE` would look for a file named `turtle`, but the program's own words, such as `BAR`, aren't listed, since what they're made of already is. A word that's in the next standard, or in `ttester.fs`, which the standard's own tests load, says so beside its name.
+
+A word that the report can't work out without running the program, such as one that a defining word of the program's own makes, or one that Ian's Forth doesn't have in a branch of `[IF]` for another platform, is listed as not known rather than left out, so the report never says that a program is portable, only what it found. It doesn't cover the [differences](#differences-that-catch-code-out) in what the standard leaves to each Forth, either, since a word can be standard and a use of it still not portable. The language server can mark the same words as you type, once you turn on its setting, as [Editing Ian's Forth](Editing.md#marking-words-outside-the-standard) shows, and `--json` gives the report as a JSON document, as [Output for other programs](Scripting.md#output-for-other-programs) describes.
 
 ## Keeping the portable part apart
 
@@ -29,11 +60,22 @@ It reads the file itself, with `SLURP-FILE` and a scope, so none of it can go to
 S" words.txt" ' VOWELS-IN SCOPE-EXECUTE .  \ 6
 ```
 
-Counting the vowels in a string uses only standard words, so it can go in a file that any Forth loads, and reading the file is left to the word that calls it:
+Counting the vowels in a string uses only standard words, so it can go in a file that any Forth loads, and reading the file is left to the word that calls it. Save this as `vowels.fth`:
 
-```forth
-: VOWELS ( addr u -- n )  0 -ROT  OVER + SWAP ?DO  I C@ VOWEL? IF  1+  THEN  LOOP ;
-S" The rain in Spain" VOWELS .  \ 6
+```forth vowels.fth
+: VOWEL? ( char -- flag )  {: c :}  FALSE  S" aeiouAEIOU" OVER + SWAP ?DO  I C@ c = OR  LOOP ;
+: VOWELS ( addr u -- n )  {: addr u :}  0  addr u + addr ?DO  I C@ VOWEL? IF  1+  THEN  LOOP ;
+```
+
+Given the string, it counts the same vowels, and `--portability` finds nothing in it from outside the standard:
+
+```console
+$ ians-forth vowels.fth -e 'S" The rain in Spain" VOWELS .'
+6
+$ ians-forth --portability vowels.fth
+ians-forth found no words outside the Forth 2012 standard in vowels.fth.
+
+Behavior that the standard leaves to each system, such as the size of a cell, isn't in this report: https://ian.wold.guru/Forth/portability.html#differences-that-catch-code-out
 ```
 
 ## Filling a gap
@@ -59,9 +101,27 @@ S" words.txt" ' VOWELS-IN SCOPE-EXECUTE .  \ 6
 
 Keep shims like this to the words the program needs, and in one place, at the top of the file or in a file of their own, so it's clear what the program expects of a Forth.
 
+Whether a shim fills the gap depends on the Forth that loads it, so `--portability` can't tell. It lists a word that the program tests for with `[DEFINED]` or `[UNDEFINED]` in a group of its own, rather than as Ian's Forth's, as a word the program may define where it's missing. Here a program uses the shim, saved as `show.fth`:
+
+```forth show.fth
+INCLUDE slurp.fth
+: SHOW ( addr u -- )  SLURP-FILE  OVER SWAP TYPE  FREE THROW ;
+S" words.txt" SHOW
+```
+
+```console
+$ ians-forth --portability show.fth
+Words in show.fth that aren't part of the Forth 2012 standard:
+
+Tested for with [DEFINED] or [UNDEFINED], so the program may define them where they're missing:
+  SLURP-FILE  show.fth:2:23
+
+Behavior that the standard leaves to each system, such as the size of a cell, isn't in this report: https://ian.wold.guru/Forth/portability.html#differences-that-catch-code-out
+```
+
 ## Differences that catch code out
 
-The standard leaves some things to each Forth, and portable code doesn't count on any one answer.
+The standard leaves some things to each Forth, and portable code doesn't count on any one answer. These are in how a program uses standard words rather than in which words it uses, so `--portability` can't find them.
 
 Memory is counted in cells in Ian's Forth, where a cell and a character each take one address, and a character is a whole Unicode character, so a string's length counts characters rather than bytes. In many Forths a cell takes eight addresses and a character one byte. Portable code writes `CELLS`, `CELL+`, `CHARS` and `CHAR+` rather than numbers, and doesn't count on a string's length being its size in bytes:
 

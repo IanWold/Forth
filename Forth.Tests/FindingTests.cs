@@ -79,6 +79,8 @@ public partial class FindingTests {
     [InlineData(1, "--json", "--test", "weather.fth")]
     [InlineData(1, "--json", "-e", "1 .")]
     [InlineData(1, "--check", "weather.fth", "--json")]
+    [InlineData(1, "--json", "--portability")]
+    [InlineData(1, "--portability", "weather.fth", "--json")]
     public async Task PrintsOneDocument(int status, params string[] arguments) {
         var workspace = Suite.CreateWorkspace(nameof(PrintsOneDocument));
         var (exit, output, errors) = await Run(workspace, arguments);

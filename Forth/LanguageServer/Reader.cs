@@ -24,7 +24,7 @@ internal class Reader(Func<string, string[]?> open) {
 
         if (open(full) is { } text) {
             try {
-                new Pass(this, analysis, full, text, false).Run();
+                new Pass(this, analysis, full, text, null).Run();
             }
             catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) {
             }

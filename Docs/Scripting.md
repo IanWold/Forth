@@ -818,7 +818,7 @@ In a project, all three know the words of the packages that `project.fth` names 
 
 ## Output for other programs
 
-With `--json`, `--version`, `--help`, `--search` and `--words` print one JSON document on one line in place of their text, for a script or a coding agent to read. `--json` can go before or after the rest, as in `ians-forth --help DUP --json`. Standard output has nothing else on it, even when the command line is wrong, and the exit status is the one the command leaves without `--json`.
+With `--json`, `--version`, `--help`, `--search`, `--words` and `--portability` print one JSON document on one line in place of their text, for a script or a coding agent to read. `--json` can go before or after the rest, as in `ians-forth --help DUP --json`. Standard output has nothing else on it, even when the command line is wrong, and the exit status is the one the command leaves without `--json`.
 
 Every document starts with `format` and `release`, and ends with `diagnostics`. `format` is 1, and changes only when a document changes in a way that could break a program that reads it. `release` is the release of Ian's Forth that printed the document, such as `"0.11.0"`, or null for a build without a version. `diagnostics` lists what went wrong, each with a `severity` of `error` or `warning`, a `message`, and a `code`, which is the error's exception number, or null when it has none.
 
@@ -832,6 +832,7 @@ Between them, each command gives its own members:
 | `--words SET` | `set`, and the records of its words in `words` |
 | `--help` | `options`, with the `usage` and what it `does` for each line that `ians-forth --help` prints |
 | `--version` | `sets` and `options` |
+| `--portability FILE...` | `files`, with the files it read, `words`, with a record for each use of a word from outside the standard, in the order that the text lists them, and `complete`, which is false when some of the program can't be followed without running it, so there may be more |
 
 A word's record is what its help says, in parts:
 
@@ -852,6 +853,8 @@ A word's record is what its help says, in parts:
 | `file` and `line` | Where its package defines it, or null for a built-in word |
 
 A set has its `name`, `layer`, `wordList` and `package`, and a `count` of its words. When a package of the project's can't be read, its `count` is null, and `problem` says why.
+
+A record of `--portability`'s has the word's `name`, its `group`, which is `ians-forth`, `package`, `platform`, `tested` or `unknown`, for the headings of the text, the `package` and the `platform` it comes from, or null, the `file`, `line` and `column` where it's used, and the `message` that the language server shows for it.
 
 ## Building a program to share
 

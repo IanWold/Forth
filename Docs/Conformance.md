@@ -1,5 +1,7 @@
 Ian's Forth follows the [2012 Forth Standard](https://forth-standard.org/standard/index). It has the Core word set and its extensions, and all twelve of the optional word sets: Block, Double-Number, Exception, Facility, File-Access, Floating-Point, Locals, Memory-Allocation, Programming-Tools, Search-Order, String, and Extended-Character.
 
+Of the Programming-Tools extensions, it leaves out five words: `;CODE`, `ASSEMBLER` and `CODE`, which write words in machine code, `EDITOR`, which reaches an editor's words, and `FORGET`, which the standard keeps only for older programs, since `MARKER` does the same job.
+
 ## Testing
 
 The standard comes with its own [test suite](https://github.com/Forth-Standard/forth-standard-test-suite). Ian's Forth's repository includes it, and `dotnet test` runs all of it, floating-point tests included.
@@ -44,3 +46,5 @@ In a text file, `READ-FILE`, `READ-LINE` and `WRITE-FILE` count characters, whil
 ## More than the standard
 
 A few words that the standard doesn't have come with Ian's Forth anyway, such as `CLEAR`, which empties the stack. Many more are for everyday programming, such as scripting, JSON and networking, and [Beyond the Standard](Extensions.md) describes them.
+
+To find which of them a program uses, `ians-forth --portability` reads it and lists each word that isn't in the 2012 standard, with where it's used, as [Standard Forth and Ian's Forth](Portability.md) shows.

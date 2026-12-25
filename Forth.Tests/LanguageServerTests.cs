@@ -186,6 +186,55 @@ public partial class LanguageServerTests {
         Array.FindIndex(await File.ReadAllLinesAsync(Path.Combine(Suite.Root, $"Packages/{package}/{package}.fth"), TestContext.Current.CancellationToken), text => text.StartsWith($": {word} "));
 
     [Fact(Timeout = 30_000)]
+    public async Task MarksWordsOutsideTheStandardWhenAsked() {
+        var cancellation = TestContext.Current.CancellationToken;
+        string[] unknown = ["6:1 1 -13 NOON: Unable to recognize word."];
+        string[] marked = [
+            "0:1 3 non-standard REQUIRE turtle loads the turtle package, which isn't part of the Forth 2012 standard.",
+            "1:1 3 non-standard REQUIRE serial loads the serial package, which is tied to the platform through serial ports.",
+            "2:23 3 non-standard SLURP-FILE is Ian's Forth's own, and isn't part of the Forth 2012 standard.",
+            "3:5 3 non-standard FORWARD is in the turtle package, and isn't part of the Forth 2012 standard.",
+            "4:23 3 non-standard OPEN-SERIAL is tied to the platform through serial ports, in the serial package, and isn't part of the Forth 2012 standard.",
+            "5:4 3 non-standard SQRT isn't part of the Forth 2012 standard, which calls it FSQRT.",
+        ];
+
+        static IEnumerable<string> Shown(JsonArray diagnostics) =>
+            diagnostics.Select(diagnostic => $"{(int)diagnostic!["range"]!["start"]!["line"]!}:{(int)diagnostic["range"]!["start"]!["character"]! + 1} {(int)diagnostic["severity"]!} {diagnostic["code"]} {diagnostic["message"]}").Order(StringComparer.Ordinal);
+
+        static JsonObject Marking(bool on) =>
+            new() { ["iansForth"] = new JsonObject { ["markNonStandardWords"] = on } };
+
+        await using (var server = await LanguageClient.Start(Folder, cancellation)) {
+            Assert.Equal(unknown, Shown(await server.Open("scratch.fth", Station)));
+
+            await server.Notify("workspace/didChangeConfiguration", new JsonObject { ["settings"] = Marking(true) });
+
+            Assert.Equal([.. marked, .. unknown], Shown(await server.Diagnostics("scratch.fth")));
+
+            await server.Notify("workspace/didChangeConfiguration", new JsonObject { ["settings"] = Marking(false) });
+
+            Assert.Equal(unknown, Shown(await server.Diagnostics("scratch.fth")));
+            Assert.Equal(0, await server.Exit());
+        }
+
+        await using (var server = await LanguageClient.Start(Folder, cancellation, options: Marking(true))) {
+            Assert.Equal([.. marked, .. unknown], Shown(await server.Open("scratch.fth", Station)));
+            Assert.Equal(0, await server.Exit());
+        }
+    }
+
+    private const string Station = """
+        REQUIRE turtle
+        REQUIRE serial
+        : SHOW ( addr u -- )  SLURP-FILE TYPE ;
+        100 FORWARD
+        S" /dev/ttyACM0" 9600 OPEN-SERIAL DROP
+        2E SQRT F.  [UNDEFINED] EACH-LINE [IF] [THEN]
+        NOON
+
+        """;
+
+    [Fact(Timeout = 30_000)]
     public async Task AnswersAboutTheRestOfABrokenFile() {
         await using var server = await LanguageClient.Start(Folder, TestContext.Current.CancellationToken);
         var lines = await Open(server, "broken-unknown-word.fth");

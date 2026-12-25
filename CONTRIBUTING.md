@@ -76,6 +76,8 @@ This squares a number by multiplying it by a copy of itself:
 See also: ?DUP, OVER, 2DUP
 ```
 
+The help of a word that isn't in the Forth 2012 standard says so, as EACH-LINE's does with `EACH-LINE isn't part of the Forth 2012 standard, so other Forths may not have it.`, or `is new in the next version of the Forth standard` for a word from the next one. `ians-forth --portability` has its own list of the standard's words, by word set, in Forth/Portability/Standard.cs, and PortabilityTests checks that the list and the help agree, so a new word outside the standard needs the sentence.
+
 ### Words written in Forth
 
 Each file in Forth/Library holds the Forth for one word set, and [Statistics.fth](Forth/Library/Statistics.fth) is a good one to copy. An `\ Exports:` line names the words that programs can use, and every other definition in the file is private to it. An exported word looks like this:

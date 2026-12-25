@@ -68,7 +68,7 @@ internal class Pass {
     private readonly HashSet<long> settings = [];
     private readonly List<Choice> choices = [];
 
-    public Pass(Reader reader, Analysis analysis, string path, string[] lines, bool package) {
+    public Pass(Reader reader, Analysis analysis, string path, string[] lines, string? package) {
         this.reader = reader;
         this.analysis = analysis;
         this.path = path;
@@ -365,7 +365,7 @@ internal class Pass {
             }
 
             if (!(name is "TO" or "IS" or "ACTION-OF" && reading.IsLocal(token))) {
-                Reference(mark, token, report: name is not ("[DEFINED]" or "[UNDEFINED]"));
+                Reference(mark, token, report: name is not ("[DEFINED]" or "[UNDEFINED]"), tested: name is "[DEFINED]" or "[UNDEFINED]");
 
                 if (name == "TO") {
                     Assign(token);
@@ -406,9 +406,9 @@ internal class Pass {
         }
     }
 
-    private void Reference(Mark mark, string token, bool report) {
+    private void Reference(Mark mark, string token, bool report, bool tested = false) {
         if (state.TryFind(token, out var word)) {
-            document.Uses[line].Add(new(line, mark.Start, mark.End, word));
+            document.Uses[line].Add(new(line, mark.Start, mark.End, word, Tested: tested));
         }
         else if (report) {
             Unknown(mark, token);
@@ -421,6 +421,7 @@ internal class Pass {
         }
 
         if (analysis.Elsewhere > 0) {
+            document.Elsewhere.Add((line, mark.Start, mark.End));
             return;
         }
 
@@ -499,6 +500,9 @@ internal class Pass {
 
                     if (analysis.Elsewhere == 0 || framed.Code != Errors.Undefined) {
                         Report(row - 1, column - 1, Reader.End(lines, row - 1, column - 1), framed.Headline, framed.Code);
+                    }
+                    else {
+                        document.Elsewhere.Add((row - 1, column - 1, Reader.End(lines, row - 1, column - 1)));
                     }
 
                     return Result.Ok;
@@ -1000,7 +1004,12 @@ internal class Pass {
             return;
         }
 
+        var owner = location.Package is { } root ? state.PackageScopes.TryGetValue(root, out var scope) && scope.Name is { } title ? title : Path.GetFileName(root) : null;
         var embedded = location.FileSystem is FirstPartySystem;
+
+        if (owner is not null) {
+            document.Requires.Add((line, start, end, owner));
+        }
 
         if (location.Bundled || location.FileSystem is not null && !embedded) {
             return;
@@ -1036,7 +1045,7 @@ internal class Pass {
         }
 
         var saved = floor;
-        var package = document.Package || location.Package is not null;
+        var package = owner ?? document.Package;
         var doubts = analysis.Doubts.ToArray();
 
         analysis.Depth++;

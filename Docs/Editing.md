@@ -98,6 +98,38 @@ roots = ["project.fth"]
 
 `hx --health forth` checks that Helix can find `ians-forth`. Helix colors Forth with its own grammar, and gets the rest from the server: diagnostics, help on hover with Space k, completion, going to a definition with g d, finding uses with g r, and formatting with `:format`. Adding `auto-format = true` to the `[[language]]` section formats a file each time you save it.
 
+## Marking words outside the standard
+
+For code you mean to run on other Forths, as [Standard Forth and Ian's Forth](Portability.md) describes, the server can also mark each word that isn't part of the 2012 standard, the same words that `ians-forth --portability` lists. It's off unless you turn it on, since most programs use Ian's Forth's words freely. Each mark is information rather than a warning, and says where the word comes from, such as Ian's Forth itself, a package, or the platform.
+
+In VS Code, this in your settings turns it on, and turning it off again takes the marks away:
+
+```json
+{
+  "iansForth.markNonStandardWords": true
+}
+```
+
+In Neovim, add `init_options` to the server's configuration in `init.lua`:
+
+```lua
+vim.lsp.config("ians_forth", {
+  cmd = { "ians-forth", "--lsp" },
+  filetypes = { "forth" },
+  root_markers = { "project.fth", ".git" },
+  init_options = { iansForth = { markNonStandardWords = true } },
+})
+```
+
+In Helix, add `config` to the server's section of `languages.toml`:
+
+```toml
+[language-server.ians-forth]
+command = "ians-forth"
+args = ["--lsp"]
+config = { iansForth = { markNonStandardWords = true } }
+```
+
 ## Checking programs in CI
 
 `ians-forth --check` reports what the server would, for the files you name and the files they include, without running anything. It prints each problem with the file, line and column it's on, and exits with status 1 if one of them is an error, so it can stop a CI job, while warnings are printed but don't fail it. Save this as `station.fth`:
