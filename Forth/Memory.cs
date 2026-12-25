@@ -26,6 +26,7 @@ internal class Memory(int reserved) {
     public Leaks? Leaks { get; set; }
     public long[] Cells => cells;
     public int Here { get; private set; } = reserved;
+    public long Moves { get; private set; }
 
     public ref long this[long address] {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -190,6 +191,7 @@ internal class Memory(int reserved) {
         ref var place = ref places[slot];
         place.Segment = null;
         place.Start = place.End;
+        Moves++;
 
         if (place.End - ((long)slot << SlotShift) <= bounds.Room) {
             released.Push(slot);
@@ -221,6 +223,7 @@ internal class Memory(int reserved) {
         
         place.Segment = segment;
         place.End = Math.Max(place.End, address + size + 1);
+        Moves++;
 
         return true;
     }
@@ -263,6 +266,27 @@ internal class Memory(int reserved) {
 
     public long Block(long address) =>
         Spans(address, 0) && Slot(address) is not 0 and var slot ? places[slot].Start : 0;
+
+    public long[]? SegmentOf(long address, out long offset) {
+        offset = address;
+
+        if ((ulong)address < (ulong)Here) {
+            return null;
+        }
+
+        ref var place = ref places[Slot(address)];
+        offset = address - place.Start;
+
+        return place.Segment;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool Holds(long address, long[] segment) {
+        var slot = Slot(address);
+        var places = this.places;
+
+        return (uint)slot < (uint)places.Length && ReferenceEquals(places[slot].Segment, segment);
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int Slot(long address) =>

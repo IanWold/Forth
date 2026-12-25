@@ -27,6 +27,7 @@ internal static partial class Words {
 
             The cells can hold anything that the word can compare, such as the addresses of strings.
             If the word throws an exception, SORT passes it on and leaves the cells as they were.
+            The word mustn't change the cells, and SORT throws exception -9 if it gives them back before SORT is done.
 
             SORT isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -54,6 +55,10 @@ internal static partial class Words {
 
                 if (MergeSort(state, ref items, before, null) is not Ok and var result) {
                     return result;
+                }
+
+                if (!state.Memory.Contains(address, count)) {
+                    return Gone("SORT");
                 }
 
                 items.CopyTo(state.Memory.Span(address, items.Length));
@@ -98,6 +103,7 @@ internal static partial class Words {
             Each comparison halves the cells left to look through, so it finds x among a million cells with about 20 of them.
             Use the same word that sorted the cells, so cells sorted with ' > need ' > here too.
             If several cells are the same as x, it leaves the position of the first.
+            The word mustn't change the cells, and BINARY-SEARCH throws exception -9 if it gives them back before BINARY-SEARCH is done.
 
             The position where x would go is where INSERT-NTH puts it to keep a vector sorted:
 
@@ -132,12 +138,21 @@ internal static partial class Words {
 
                 var low = 0L;
                 var high = count;
+                var moves = memory.Moves;
 
                 while (low < high) {
                     var middle = low + (high - low) / 2;
 
                     if (Precedes(state, before, memory[address + middle], item, out var earlier) is not Ok and var result) {
                         return result;
+                    }
+
+                    if (memory.Moves != moves) {
+                        if (!memory.Contains(address, count)) {
+                            return Gone("BINARY-SEARCH");
+                        }
+
+                        moves = memory.Moves;
                     }
 
                     if (earlier) {
@@ -152,6 +167,10 @@ internal static partial class Words {
 
                 if (low < count && Precedes(state, before, item, memory[address + low], out later) is not Ok and var outcome) {
                     return outcome;
+                }
+
+                if (memory.Moves != moves && !memory.Contains(address, count)) {
+                    return Gone("BINARY-SEARCH");
                 }
 
                 stateStack.Push(low, Flag(!later));
@@ -459,8 +478,12 @@ internal static partial class Words {
 
                 0 SIZES ' + EACH .  \ 8
 
-            EACH goes through the items that were in the vector when it started, so the word can change the vector without upsetting it.
-            A vector made with CREATE works too, as long as nothing adds to it:
+            The word mustn't change the vector, since EACH reads each item from the vector itself when it gets to it.
+            EACH throws exception -21 if the vector gains or loses items, or is given back, before EACH is done.
+            If the word stores over an item that EACH hasn't reached yet, EACH may give it the old value or the new one.
+            To change a vector as you go through it, collect the changes and make them afterwards, or make a new vector with MAP or FILTER.
+
+            A vector made with CREATE works too:
 
                 CREATE PRIMES  4 , 2 , 3 , 5 , 7 ,
                 PRIMES ' . EACH  \ 2 3 5 7
@@ -480,15 +503,21 @@ internal static partial class Words {
                     return Errors.Token();
                 }
 
-                if (!TryGetItems(state, stateStack.Pop(), out var items)) {
+                var memory = state.Memory;
+
+                if (!Walk.TryStart(memory, stateStack.Pop(), out var walk)) {
                     return NotVector();
                 }
 
-                foreach (var item in items) {
-                    stateStack.Push(item);
+                for (var index = 0L; index < walk.Length; index++) {
+                    stateStack.Push(walk.Item(memory, index));
 
                     if (visit.Call(state) is not Ok and var result) {
                         return result;
+                    }
+
+                    if (!walk.Unchanged(memory)) {
+                        return Changed("vector", "EACH");
                     }
                 }
 
@@ -508,7 +537,8 @@ internal static partial class Words {
                 DOUBLED ' . EACH  \ 20 50
 
             vector1 stays as it was.
-            If the word throws an exception, MAP gives back the new vector's memory and passes the exception on.
+            The word mustn't change vector1, as EACH's mustn't: MAP throws exception -21 if vector1 gains or loses items, or is given back, before MAP is done.
+            If the word throws an exception, or MAP throws -21, MAP gives back the new vector's memory before passing the exception on.
 
             MAP isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -526,22 +556,27 @@ internal static partial class Words {
                     return Errors.Token();
                 }
 
-                if (!TryGetItems(state, stateStack.Pop(), out var items)) {
+                var memory = state.Memory;
+
+                if (!Walk.TryStart(memory, stateStack.Pop(), out var walk)) {
                     return NotVector();
                 }
 
-                var memory = state.Memory;
-                if (!memory.TryAllocate(Math.Max(8, 1 + items.Length), out var mapped)) {
+                if (!memory.TryAllocate(Math.Max(8, 1 + walk.Length), out var mapped)) {
                     return Errors.Thrown(-59);
                 }
 
-                for (var index = 0; index < items.Length; index++) {
-                    stateStack.Push(items[index]);
+                for (var index = 0L; index < walk.Length; index++) {
+                    stateStack.Push(walk.Item(memory, index));
 
                     var result = transform.Call(state);
 
                     if (result is Ok && stateStack.Count < 1) {
                         result = Errors.Underflow(1);
+                    }
+
+                    if (result is Ok && !walk.Unchanged(memory)) {
+                        result = Changed("vector", "MAP");
                     }
 
                     if (result is not Ok) {
@@ -552,7 +587,7 @@ internal static partial class Words {
                     memory[mapped + 1 + index] = stateStack.Pop();
                 }
 
-                memory[mapped] = items.Length;
+                memory[mapped] = walk.Length;
                 memory.Hand(mapped);
                 stateStack.Push(mapped);
 
@@ -572,7 +607,8 @@ internal static partial class Words {
                 ADULTS ' . EACH  \ 34 56
 
             vector1 stays as it was.
-            If the word throws an exception, FILTER gives back the new vector's memory and passes the exception on.
+            The word mustn't change vector1, as EACH's mustn't: FILTER throws exception -21 if vector1 gains or loses items, or is given back, before FILTER is done.
+            If the word throws an exception, or FILTER throws -21, FILTER gives back the new vector's memory before passing the exception on.
 
             FILTER isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -590,24 +626,30 @@ internal static partial class Words {
                     return Errors.Token();
                 }
 
-                if (!TryGetItems(state, stateStack.Pop(), out var items)) {
+                var memory = state.Memory;
+
+                if (!Walk.TryStart(memory, stateStack.Pop(), out var walk)) {
                     return NotVector();
                 }
 
-                var memory = state.Memory;
-                if (!memory.TryAllocate(Math.Max(8, 1 + items.Length), out var kept)) {
+                if (!memory.TryAllocate(Math.Max(8, 1 + walk.Length), out var kept)) {
                     return Errors.Thrown(-59);
                 }
 
-                var count = 0;
+                var count = 0L;
 
-                foreach (var item in items) {
+                for (var index = 0L; index < walk.Length; index++) {
+                    var item = walk.Item(memory, index);
                     stateStack.Push(item);
 
                     var result = keep.Call(state);
 
                     if (result is Ok && stateStack.Count < 1) {
                         result = Errors.Underflow(1);
+                    }
+
+                    if (result is Ok && !walk.Unchanged(memory)) {
+                        result = Changed("vector", "FILTER");
                     }
 
                     if (result is not Ok) {
@@ -641,6 +683,7 @@ internal static partial class Words {
                 0 SCORES ' MAX REDUCE .  \ 9
 
             It leaves x1 if the vector is empty.
+            The word mustn't change the vector, as EACH's mustn't: REDUCE throws exception -21 if the vector gains or loses items, or is given back, before REDUCE is done.
 
             REDUCE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -657,15 +700,21 @@ internal static partial class Words {
                     return Errors.Token();
                 }
 
-                if (!TryGetItems(state, stateStack.Pop(), out var items)) {
+                var memory = state.Memory;
+
+                if (!Walk.TryStart(memory, stateStack.Pop(), out var walk)) {
                     return NotVector();
                 }
 
-                foreach (var item in items) {
-                    stateStack.Push(item);
+                for (var index = 0L; index < walk.Length; index++) {
+                    stateStack.Push(walk.Item(memory, index));
 
                     if (combine.Call(state) is not Ok and var result) {
                         return result;
+                    }
+
+                    if (!walk.Unchanged(memory)) {
+                        return Changed("vector", "REDUCE");
                     }
                 }
 
@@ -691,6 +740,7 @@ internal static partial class Words {
             EACH goes through the items in the heap's order, which only puts the first one in its place.
             The vector has to be in memory reserved by ALLOCATE, as PUSH needs, so that it can grow.
             If the word throws an exception, HEAP-PUSH passes it on and leaves the vector as it was.
+            The word mustn't change the vector, and HEAP-PUSH throws exception -21 if it gains or loses items, or is given back, before HEAP-PUSH is done.
 
             HEAP-PUSH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -715,11 +765,18 @@ internal static partial class Words {
                 }
 
                 var memory = state.Memory;
-                var length = memory[vector];
+                Walk.TryStart(memory, vector, out var walk);
+                var length = walk.Length;
                 var index = length;
 
                 while (index > 1) {
-                    if (Precedes(state, before, item, memory[vector + index / 2], out var earlier) is not Ok and var result) {
+                    var result = Precedes(state, before, item, memory[vector + index / 2], out var earlier);
+
+                    if (!walk.Unchanged(memory)) {
+                        return result is Ok ? Changed("vector", "HEAP-PUSH") : result;
+                    }
+
+                    if (result is not Ok) {
                         memory[vector] = length - 1;
                         return result;
                     }
@@ -759,6 +816,7 @@ internal static partial class Words {
             When two items tie, either can come first, so unlike SORT it doesn't keep them in the order they were added.
             It throws exception -4 if the vector is empty, as POP does.
             If the word throws an exception, HEAP-POP passes it on and leaves the vector as it was.
+            The word mustn't change the vector, and HEAP-POP throws exception -21 if it gains or loses items, or is given back, before HEAP-POP is done.
 
             HEAP-POP isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -776,16 +834,18 @@ internal static partial class Words {
                 }
 
                 var vector = stateStack.Pop();
+                var memory = state.Memory;
 
-                if (!TryGetVector(state, vector, out var length)) {
+                if (!Walk.TryStart(memory, vector, out var walk)) {
                     return NotVector();
                 }
+
+                var length = walk.Length;
 
                 if (length == 0) {
                     return new Error(Errors.StackUnderflow, "Requires a vector with at least 1 item.");
                 }
 
-                var memory = state.Memory;
                 var last = memory[vector + length];
                 var index = 1L;
 
@@ -797,6 +857,10 @@ internal static partial class Words {
                             return result;
                         }
 
+                        if (!walk.Unchanged(memory)) {
+                            return Changed("vector", "HEAP-POP");
+                        }
+
                         if (right) {
                             child++;
                         }
@@ -804,6 +868,10 @@ internal static partial class Words {
 
                     if (Precedes(state, before, memory[vector + child], last, out var earlier) is not Ok and var outcome) {
                         return outcome;
+                    }
+
+                    if (!walk.Unchanged(memory)) {
+                        return Changed("vector", "HEAP-POP");
                     }
 
                     if (!earlier) {
@@ -989,7 +1057,17 @@ internal static partial class Words {
                 : .AGE ( addr u n -- )  -ROT TYPE ." : " . ;
                 AGES ' .AGE EACH-KEY  \ Ada: 36 Grace: 85
 
-            EACH-KEY goes through the keys that were in the table when it started, so the word can store and remove keys without upsetting it.
+            The word mustn't change the table, since EACH-KEY goes through the table itself rather than a copy of it.
+            EACH-KEY throws exception -21 if anything is stored in the table or removed from it, or the table is sorted or given back, before EACH-KEY is done.
+            That includes storing under a key the table already has, even though it adds no key.
+            To remove keys as you go, collect them in a second table and remove them afterwards:
+
+                TABLE VALUE STOCK  TABLE VALUE EMPTY
+                12 S" apples" STOCK TABLE!  0 S" pears" STOCK TABLE!  3 S" plums" STOCK TABLE!
+                : ?EMPTY ( addr u n -- )  0= IF  0 -ROT EMPTY TABLE!  ELSE  2DROP  THEN ;
+                : UNSTOCK ( addr u n -- )  DROP STOCK REMOVE ;
+                STOCK ' ?EMPTY EACH-KEY  EMPTY ' UNSTOCK EACH-KEY
+                STOCK #KEYS .  \ 2
 
             EACH-KEY isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -1007,19 +1085,30 @@ internal static partial class Words {
                     return Errors.Token();
                 }
 
-                if (!state.Memory.TryGetHandle<Table>(stateStack.Pop(), out var table)) {
+                var handle = stateStack.Pop();
+                var memory = state.Memory;
+
+                if (!memory.TryGetHandle<Table>(handle, out var table)) {
                     return NotTable();
                 }
 
-                var memory = state.Memory;
+                var version = table.Version;
                 var buffer = memory.Allocate(Job.TransientSize);
 
                 try {
-                    foreach (var (key, value) in table.ToArray()) {
+                    for (var slot = 0; slot < table.Slots; slot++) {
+                        if (!table.TryGetSlot(slot, out var key, out var value)) {
+                            continue;
+                        }
+
                         stateStack.Push(buffer, memory.Store(buffer, key), value);
 
                         if (visit.Call(state) is not Ok and var result) {
                             return result;
+                        }
+
+                        if (!Unchanged(memory, handle, table, version)) {
+                            return Changed("table", "EACH-KEY");
                         }
                     }
 
@@ -1047,6 +1136,7 @@ internal static partial class Words {
             Keys with the same value stay in the order they were in, so SORT-KEYS first leaves the ties in alphabetical order.
             A key stored afterwards goes at the end, as it would have before.
             If the word throws an exception, SORT-TABLE passes it on and leaves the table as it was.
+            The word mustn't change the table: SORT-TABLE throws exception -21, and leaves the keys in the order they were in, if anything is stored in the table or removed from it, or the table is sorted or given back, before SORT-TABLE is done.
 
             SORT-TABLE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -1063,10 +1153,13 @@ internal static partial class Words {
                     return Errors.Token();
                 }
 
-                if (!state.Memory.TryGetHandle<Table>(stateStack.Pop(), out var table)) {
+                var handle = stateStack.Pop();
+
+                if (!state.Memory.TryGetHandle<Table>(handle, out var table)) {
                     return NotTable();
                 }
 
+                var version = table.Version;
                 var entries = table.ToArray();
                 var values = new long[entries.Length];
                 var items = new long[entries.Length];
@@ -1078,6 +1171,10 @@ internal static partial class Words {
 
                 if (MergeSort(state, ref items, before, values) is not Ok and var result) {
                     return result;
+                }
+
+                if (!Unchanged(state.Memory, handle, table, version)) {
+                    return Changed("table", "SORT-TABLE");
                 }
 
                 var order = new string[items.Length];
@@ -1221,18 +1318,6 @@ internal static partial class Words {
         return length >= 0 && memory.Contains(vector + 1, length);
     }
 
-    private static bool TryGetItems(State state, long vector, out long[] items) {
-        items = [];
-
-        if (!TryGetVector(state, vector, out var length)) {
-            return false;
-        }
-
-        items = state.Memory.Span(vector + 1, (int)length).ToArray();
-
-        return true;
-    }
-
     [Inline]
     private static Word Keyed(int depth, Action<State, Table, ReadOnlySpan<char>> action) => new(state => {
         var stateStack = state.Stack;
@@ -1272,6 +1357,15 @@ internal static partial class Words {
 
         return Result.Ok;
     }
+
+    private static bool Unchanged(Memory memory, long handle, Table table, long version) =>
+        table.Version == version && memory.TryGetHandle<Table>(handle, out var now) && now == table;
+
+    private static Error Changed(string collection, string word) =>
+        new(Errors.Unsupported, $"Requires a {collection} that doesn't change until {word} is done.");
+
+    private static Error Gone(string word) =>
+        new(Errors.InvalidAddress, $"Requires cells that stay in memory until {word} is done.");
 
     private static Error NoItem(long length) =>
         Errors.Argument(length == 0 ? "Requires a vector with at least 1 item." : $"Requires an index from 0 to {length - 1}.");
