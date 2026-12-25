@@ -14,6 +14,7 @@ internal record Error(long Code, string Text) {
     public (int Line, int Column)? Opened { get; init; }
     public Bye? Leaving { get; init; }
     public (string Text, int Depth)[]? Labels { get; init; }
+    public Word? Gone { get; init; }
 
     public Error Within(ReadOnlySpan<char> context) =>
         Located ? this : Add(context.ToString(), null, null, 0);
@@ -31,6 +32,10 @@ internal record Error(long Code, string Text) {
         word.Body is { } body ? In(body) : this;
 
     private Error Add(string name, Word? word, Word[]? code, int index) {
+        if (Gone is { } gone && ReferenceEquals(word, gone)) {
+            return this with { Gone = null };
+        }
+
         var error = word is null ? this : In(word);
 
         if (error.Trace is { } last && code is not null && last.Repeats(code, index)) {

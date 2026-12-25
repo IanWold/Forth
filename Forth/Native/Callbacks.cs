@@ -92,7 +92,7 @@ internal static unsafe partial class Callbacks {
         Pools[shape]?[index] ?? Fail<Callback>("A C function called a callback that Ian's Forth never made.");
 
     private static CallContext Check(Callback callback) {
-        if (callback.Removed) {
+        if (callback.Removed && !callback.Forgotten) {
             return Fail<CallContext>($"A C function called a callback that {callback.Name} made for {Label(callback)}, which MARKER removed.", callback.State);
         }
 

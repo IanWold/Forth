@@ -3,6 +3,7 @@ namespace Forth;
 internal class Coverage {
     private class Watched(Instruction action) {
         public Instruction Action { get; } = action;
+        public Instruction? Wrapper { get; set; }
         public bool Ran { get; set; }
     }
     
@@ -38,7 +39,9 @@ internal class Coverage {
 
     public void Stop() {
         foreach (var (word, index) in watched) {
-            word.Action = entries[index].Action;
+            if (ReferenceEquals(word.Action, entries[index].Wrapper)) {
+                word.Action = entries[index].Action;
+            }
         }
     }
 
@@ -102,7 +105,7 @@ internal class Coverage {
         
         entries.Add(entry);
 
-        word.Action = state => {
+        word.Action = entry.Wrapper = state => {
             entry.Ran = true;
             return entry.Action(state);
         };

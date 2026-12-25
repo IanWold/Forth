@@ -935,7 +935,53 @@ internal class State {
         Included.Count,
         Interfaces.Count,
         Implementations.Count,
-        Native.Callbacks.Count);
+        Native.Callbacks.Count,
+        tokenWords.Count);
+
+    public HashSet<Word> MadeSince(Snapshot snapshot) {
+        var made = new HashSet<Word>(ReferenceEqualityComparer.Instance);
+
+        for (var i = 0; i < WordLists.Count; i++) {
+            var history = WordLists[i].History;
+
+            for (var j = i < snapshot.WordListCount ? snapshot.Counts[i] : 0; j < history.Count; j++) {
+                made.Add(history[j]);
+            }
+        }
+
+        for (var i = snapshot.Tokens; i < tokenWords.Count; i++) {
+            if (tokenWords[i] is { Name.Length: 0, Body.Library: null } word and not Forgotten) {
+                made.Add(word);
+            }
+        }
+
+        return made;
+    }
+
+    public void Forget(Snapshot snapshot, HashSet<Word> words, string marker) {
+        foreach (var word in words) {
+            word.Action = _ => Forgotten.Fail(word, marker, word);
+
+            if (wordTokens.TryGetValue(word, out var token)) {
+                var forgotten = new Forgotten(word, marker);
+
+                tokenWords[token - 1] = forgotten;
+                wordTokens[forgotten] = token;
+            }
+        }
+
+        foreach (var callback in Native.Callbacks) {
+            if (words.Contains(callback.Word)) {
+                callback.Forgotten = true;
+            }
+        }
+
+        foreach (var job in Scheduler.Jobs) {
+            if (job.Text is { Compiler: { Latest: { } latest } compiler } && words.Contains(latest)) {
+                compiler.Latest = snapshot.Latest;
+            }
+        }
+    }
 
     public void Save(Job job) {
         job.Stack = Stack;

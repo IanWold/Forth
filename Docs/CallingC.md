@@ -126,7 +126,7 @@ NUMBERS NATIVE-L@ .  NUMBERS 4 + NATIVE-L@ .  NUMBERS 8 + NATIVE-L@ .  \ 10 20 3
 
 The function pointers come from a pool that's compiled into Ian's Forth, so there are only so many. Making one for the same xt again gives the same pointer, so a word can make one each time it runs, and `MARKER` gives back the ones made since it.
 
-A `THROW` out of the xt can't pass through C, so the callback gives back 0, and the `THROW` happens when the C function returns to Forth. A callback has to come from the thread that called into C, which is where Forth is waiting. Some libraries call their callbacks from threads of their own, and Forth can't run there, so that ends the program with a message. Those libraries usually have other ways in, as audio libraries have blocking reads and writes beside the callback they run on their audio thread.
+A `THROW` out of the xt can't pass through C, so the callback gives back 0, and the `THROW` happens when the C function returns to Forth, which is also how a callback whose word `MARKER` has forgotten throws -305. A callback has to come from the thread that called into C, which is where Forth is waiting. Some libraries call their callbacks from threads of their own, and Forth can't run there, so that ends the program with a message. Those libraries usually have other ways in, as audio libraries have blocking reads and writes beside the callback they run on their audio thread.
 
 ## Handles
 

@@ -3,7 +3,7 @@ namespace Forth.Embedding;
 /// <summary>
 /// An execution token: a word that a host can run or push.
 /// It belongs to the interpreter it came from, and works only there.
-/// It lasts until MARKER forgets the word or the interpreter is disposed.
+/// It lasts until MARKER forgets the word or the interpreter is disposed, and once MARKER has forgotten the word, running it fails with <see cref="ErrorCodes.Forgotten"/>, even after a new word takes the name.
 /// </summary>
 public readonly record struct Xt {
     internal Xt(Interpreter owner, long token, string name) {

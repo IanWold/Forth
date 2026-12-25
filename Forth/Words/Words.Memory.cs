@@ -684,6 +684,10 @@ internal static partial class Words {
                     return Errors.Token();
                 }
 
+                if (word is Forgotten forgotten) {
+                    return forgotten.Fail();
+                }
+
                 stateStack.Push(Register(state, stateStack.Pop(), word));
 
                 return Result.Ok;

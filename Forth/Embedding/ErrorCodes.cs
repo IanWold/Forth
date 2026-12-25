@@ -2,7 +2,7 @@ namespace Forth.Embedding;
 
 /// <summary>
 /// The error codes a host meets most often, as CATCH leaves them.
-/// Codes -1 to -79 are the Forth 2012 standard's, and codes -256 to -304 are Ian's Forth's own.
+/// Codes -1 to -79 are the Forth 2012 standard's, and codes -256 to -305 are Ian's Forth's own.
 /// </summary>
 public static class ErrorCodes {
     /// <summary>
@@ -64,6 +64,11 @@ public static class ErrorCodes {
     /// KILL, or Dispose, cancelled a task.
     /// </summary>
     public const long Cancelled = -299;
+
+    /// <summary>
+    /// An execution token whose word MARKER has forgotten.
+    /// </summary>
+    public const long Forgotten = -305;
 
     /// <summary>
     /// The first code that EXCEPTION and <see cref="Interpreter.Exception"/> make.
