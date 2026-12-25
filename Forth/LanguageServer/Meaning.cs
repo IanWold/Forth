@@ -5,6 +5,7 @@ internal class Meaning(string maker) {
     public long[] Cells { get; set; } = [];
     public double[] Floats { get; init; } = [];
     public bool Known { get; set; }
+    public Doubt Doubt { get; set; }
     public long? Offset { get; init; }
     public long? Cell { get; init; }
     public WordList? List { get; init; }

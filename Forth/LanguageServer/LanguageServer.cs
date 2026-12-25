@@ -403,13 +403,16 @@ internal class LanguageServer(Stream input, Stream output) {
         }
 
         var effect = symbol.Comment ?? Highlighter.Effect(word);
-        var value = symbol.Meaning is { Constant: true, Known: true } constant
+        var value = symbol.Meaning is { Constant: true, Known: true, Doubt: Doubt.None } constant
             ? string.Concat(constant.Cells.Select(cell => $"{Forth.Number.Format(cell, 10)} ").Concat(constant.Floats.Select(real => $"{Forth.Number.FormatScientific(real, 17, engineering: false)} ")))
             : "";
 
         builder.Append("```forth\n").Append($"{value}{symbol.Definer} {symbol.Name} {effect}".TrimEnd()).Append("\n```\n");
 
-        if (symbol.Meaning is { Known: false, Maker: "CONSTANT" or "2CONSTANT" or "FCONSTANT" or "VALUE" or "2VALUE" or "FVALUE" }) {
+        if (symbol.Meaning is { Constant: true, Known: true, Doubt: Doubt.Platform }) {
+            builder.Append("\nIts value depends on the platform that the program runs on.\n");
+        }
+        else if (symbol.Meaning is { Known: false, Maker: "CONSTANT" or "2CONSTANT" or "FCONSTANT" } or { Constant: true, Doubt: not Doubt.None } or { Maker: "VALUE" or "2VALUE" or "FVALUE" }) {
             builder.Append("\nIts value isn't known without running the program.\n");
         }
 

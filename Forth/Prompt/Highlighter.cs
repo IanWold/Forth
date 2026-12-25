@@ -30,6 +30,7 @@ internal static partial class Highlighter {
             var flag = reading.Flag;
 
             reading.Flag = null;
+            reading.Skip = null;
 
             if (reading.IsLocal(token) || state.Compiler.Definition?.TryGetLocal(token, out _) == true || reading.Names.Contains(token)) {
                 Add(new(start, end, Role.Plain));
@@ -93,14 +94,17 @@ internal static partial class Highlighter {
                     break;
 
                 case "[IF]":
-                    if (flag == 0) {
+                    if (reading.Skip ?? flag == 0) {
                         index = Skip(line, index, reading, new("[IF]", Role.Comment, "[THEN]", reading.Line, start + 1, Skipping: true, ToElse: true), Add);
                     }
 
                     break;
 
                 case "[ELSE]":
-                    index = Skip(line, index, reading, new("[ELSE]", Role.Comment, "[THEN]", reading.Line, start + 1, Skipping: true), Add);
+                    if (reading.Skip ?? true) {
+                        index = Skip(line, index, reading, new("[ELSE]", Role.Comment, "[THEN]", reading.Line, start + 1, Skipping: true), Add);
+                    }
+
                     break;
 
                 case "TRUE":

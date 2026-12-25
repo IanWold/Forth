@@ -23,8 +23,11 @@ internal class Analysis(string main, State state) {
     public CancellationToken Cancellation { get; init; }
     public string[] Roots { get; init; } = [];
     public string Area { get; init; } = "";
-    public List<bool> Doubts { get; } = [];
+    public List<Doubt> Doubts { get; } = [];
     public int Depth { get; set; }
+    public int Elsewhere { get; set; }
+    public int Branches { get; set; }
+    public Dictionary<string, Doubt> Conditional { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public void Spend(long count) {
         steps += count;
