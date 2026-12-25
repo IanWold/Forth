@@ -730,6 +730,8 @@ internal class Pass {
             state.Included.Add(key);
         }
 
+        var file = embedded ? location.Path : key;
+
         if ((embedded ? FirstParty.Text(location.Path)?.ReplaceLineEndings("\n").Split('\n') : reader.Lines(key)) is not { } text) {
             Report(line, start, end, $"{word}: Unable to read {name}", Errors.FileError);
             return;
@@ -743,17 +745,21 @@ internal class Pass {
 
         try {
             if (location.Package is null) {
-                new Pass(reader, analysis, key, text, package).Run();
+                new Pass(reader, analysis, file, text, package).Run();
             }
             else {
                 At(line, start, () => Packages.Load(state, location, () => {
-                    new Pass(reader, analysis, key, text, package).Run();
+                    new Pass(reader, analysis, file, text, package).Run();
                     state.Stack.Clear();
                     return Result.Ok;
                 }));
 
                 analysis.Doubts.Clear();
                 analysis.Doubts.AddRange(doubts);
+
+                if (embedded && state.PackageLists.TryGetValue(location.Package, out var list) && list.TryGet(list.Name, out var named) && analysis.Defined.TryGetValue(named, out var symbol)) {
+                    symbol.Meaning = new("PACKAGE") { List = list };
+                }
             }
         }
         finally {
@@ -851,7 +857,7 @@ internal class Pass {
     }
 
     private Result At(int row, int start, Func<Result> action) {
-        var source = new DocumentSource(path, lines);
+        var source = new DocumentSource(path, lines, FirstParty.IsFile(path) ? state.FirstParty : null);
 
         state.Push(source);
 

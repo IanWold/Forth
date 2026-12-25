@@ -1,0 +1,3 @@
+REQUIRE turtle
+REQUIRE iotest
+: SQUARE ( n -- )  4 0 DO  DUP FORWARD  90 RIGHT  LOOP  DROP ;

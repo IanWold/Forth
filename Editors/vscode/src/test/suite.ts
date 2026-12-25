@@ -9,6 +9,7 @@ export async function run(): Promise<void> {
     await reportsDiagnostics(vscode.Uri.joinPath(folder, "rainfall.fth"));
     await hovers(vscode.Uri.joinPath(folder, "rainfall.fth"));
     await colors(vscode.Uri.joinPath(folder, "rainfall.fth"));
+    await opensPackageSource(vscode.Uri.joinPath(folder, "drawing.fth"));
     await runs(vscode.Uri.joinPath(folder, "greet.fth"), "iansForth.runFile", "Run greet.fth");
     await runs(vscode.Uri.joinPath(folder, "greet-tests.fth"), "iansForth.testFile", "Test greet-tests.fth");
     await sends(": STATUS ( -- n )\n  3 ;\nSTATUS (BYE)");
@@ -51,6 +52,21 @@ async function colors(uri: vscode.Uri): Promise<void> {
     assert.deepEqual(legend.tokenTypes, ["keyword", "function", "type", "number", "string", "comment"]);
     assert.deepEqual(legend.tokenModifiers, ["declaration", "defaultLibrary"]);
     assert.deepEqual([...tokens.data.slice(0, 10)], [0, 0, 1, 1, 2, 0, 2, 6, 2, 1]);
+}
+
+async function opensPackageSource(uri: vscode.Uri): Promise<void> {
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
+
+    const found = await vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>("vscode.executeDefinitionProvider", uri, new vscode.Position(1, 5));
+    const target = found.map(location => "targetUri" in location ? location.targetUri : location.uri)[0];
+
+    assert.ok(target, "Going to FORWARD's definition should find it.");
+    assert.equal(target.toString(), "ians-forth:/turtle/turtle.fth");
+
+    const source = await vscode.workspace.openTextDocument(target);
+
+    assert.equal(source.languageId, "forth");
+    assert.match(source.getText(), /^: FORWARD \( n -- \)/m);
 }
 
 async function runs(uri: vscode.Uri, command: string, name: string): Promise<void> {
