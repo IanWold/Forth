@@ -17,7 +17,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <RuntimeHostConfigurationOption Include="System.GC.LOHThreshold" Value="16777216" />
+    <RuntimeHostConfigurationOption Include="System.GC.LOHThreshold" Value="16777216" Condition="'$(RuntimeIdentifier)' != 'win-x86'" />
+    <RuntimeHostConfigurationOption Include="System.GC.LOHThreshold" Value="4194304" Condition="'$(RuntimeIdentifier)' == 'win-x86'" />
     <RuntimeHostConfigurationOption Include="IansForth.Release" Value="$(IansForthRelease)" Condition="'$(IansForthRelease)' != ''" />
   </ItemGroup>
 
