@@ -787,7 +787,17 @@ SITE ' .PAGE FILE-SYSTEM-EXECUTE  \ <h1>Hello</h1>
 SITE FREE THROW  SITE-TAR CLOSE-FILE THROW
 ```
 
-Reading a file in a tar file means reading the tar file from the start up to it, so `ZIP-SYSTEM`, which does the same for a zip file, finds each file more quickly.
+`ZIP-SYSTEM` does the same for a zip file. A file opened in either is read from the archive as the program reads it, so it can be bigger than memory, and two can be open at once. Reaching a file in a `.tar.gz` means unpacking the tar file from its start, though, so for every file in turn, `EACH-TAR-ENTRY` is quicker. It reads the tar file once, from start to end, and runs a word on each file with its name and a file id that reads what's in it:
+
+```forth
+: .SIZE ( addr u fileid -- )  SLURP-FID  DUP .  DROP FREE THROW  TYPE CR ;
+S" site.tar.gz" R/O BIN OPEN-FILE THROW VALUE SITE-ENTRIES
+SITE-ENTRIES ' .SIZE EACH-TAR-ENTRY  \ 14 site/index.html
+\ 18 site/css/style.css
+SITE-ENTRIES CLOSE-FILE THROW
+```
+
+`EACH-TAR-ENTRY` closes the file id when the word returns, and skips whatever the word didn't read. It never goes back, so the tar file can come from a pipe, a socket or `STDIN >BYTES`, as [Streams](Scripting.md#streams) shows.
 
 `EACH-ZIP-FILE` and `UNZIP-FILE` work the same way for zip files. A spreadsheet saved as `.xlsx` is a zip file of XML, and the text in its cells is in the file `xl/sharedStrings.xml`, so this word runs a word on each piece of text in a spreadsheet:
 
@@ -830,7 +840,7 @@ S" 636166c328" HEX> ' UTF8> CATCH .  2DROP  \ -273
 
 Each reader also has limits, so that a few bytes of input can't make it nest forever, fill memory or work for minutes: JSON and XML nest up to 1,000 deep, a CSV row has up to 65,536 fields, a zip file lists up to 1,000,000 files, and `JSON@` refuses a number written with more than 4,300 digits. Each word's help gives its limits. A regular expression stops matching after `REGEX-TIMEOUT` milliseconds, 5,000 unless you change it, since some patterns backtrack for hours on text made for them, and `TIMEOUT-EXECUTE` puts a limit on everything a word does.
 
-Archives keep each file's name as it was written, and the person who made one can write any name, such as `../../.profile`. `EACH-ZIP-FILE` and `EACH-TAR-FILE` give you those names as they are, so check one before you write a file by it on the disk. `ZIP-SYSTEM` and `TAR-SYSTEM` leave out names that start with `/` or have `..` in them, so a word that reads through them can't reach outside the archive. `EACH-TAR-FILE` reads a tar file as it goes, so it runs your word on the files before any damage further on, and a program that should only act on a whole, sound archive runs it once to check, then again to act.
+Archives keep each file's name as it was written, and the person who made one can write any name, such as `../../.profile`. `EACH-ZIP-FILE` and `EACH-TAR-FILE` give you those names as they are, so check one before you write a file by it on the disk. `ZIP-SYSTEM`, `TAR-SYSTEM` and `EACH-TAR-ENTRY` leave out names that start with `/` or have `..` in them, so a word that reads through them can't reach outside the archive. `EACH-TAR-FILE` and `EACH-TAR-ENTRY` read a tar file as they go, so they run your word on the files before any damage further on, and a program that should only act on a whole, sound archive runs one once to check, then again to act.
 
 ## Secrets
 

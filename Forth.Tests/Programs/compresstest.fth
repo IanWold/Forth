@@ -210,7 +210,56 @@ T{ S" checksum.tar" ' ADD-NAME ' EACH-TAR-FILE CATCH NIP NIP NIP S" checksum.tar
 T{ S" site.tar" ' FIRST-NAME ' EACH-TAR-FILE CATCH NIP NIP NIP NAMES $@ S" tarred/index.html" S= -> 1 TRUE }T
 T{ S" site.tar" 0 ' EACH-TAR-FILE CATCH NIP NIP NIP -> -256 }T
 T{ 1 2 ' EACH-TAR-FILE CATCH NIP NIP -> -4 }T
-T{ NAMES $FREE -> }T
+
+TESTING EACH-TAR-ENTRY
+
+CREATE PIECE 4096 CHARS ALLOT
+VARIABLE PIECE-SIZE
+VARIABLE GOT$
+VARIABLE KEPT
+: ADD-ENTRY ( addr u fileid -- )  SLURP-FID SWAP FREE THROW >R  NAMES $+!  R> S" :%d " FORMAT NAMES $+! ;
+: ENTRIES-OF ( fileid -- addr u )  S" " NAMES $!  ['] ADD-ENTRY EACH-TAR-ENTRY  NAMES $@ ;
+: TAR-ENTRIES ( addr u -- addr2 u2 )  R/O BIN ['] ENTRIES-OF OPEN-FILE-EXECUTE ;
+: PIPED-ENTRIES ( addr u -- addr2 u2 )  R/O OPEN-PIPE THROW  DUP >R ENTRIES-OF  R> CLOSE-PIPE THROW DROP ;
+: GUNZIPPED-ENTRIES ( fileid -- addr u )  OPEN-GUNZIP THROW  DUP >R ENTRIES-OF  R> CLOSE-FILE THROW ;
+: PIECES ( fileid u -- addr u2 )  S" " GOT$ $!  BEGIN  PIECE OVER 3 PICK READ-FILE THROW  ?DUP WHILE  PIECE SWAP GOT$ $+!  REPEAT  2DROP GOT$ $@ ;
+: ADD-PIECES ( addr u fileid -- )  >R NAMES $+!  S" =" NAMES $+!  R> PIECE-SIZE @ PIECES NAMES $+!  S" |" NAMES $+! ;
+: PIECES-OF ( fileid -- addr u )  S" " NAMES $!  ['] ADD-PIECES EACH-TAR-ENTRY  NAMES $@ ;
+: IN-PIECES ( addr u n -- addr2 u2 )  PIECE-SIZE !  R/O BIN ['] PIECES-OF OPEN-FILE-EXECUTE ;
+: ADD-START ( addr u fileid -- )  >R NAMES $+!  S" =" NAMES $+!  PIECE 3 R> READ-FILE THROW PIECE SWAP NAMES $+!  S" |" NAMES $+! ;
+: STARTS-OF ( fileid -- addr u )  S" " NAMES $!  ['] ADD-START EACH-TAR-ENTRY  NAMES $@ ;
+: ADD-NUMBER ( n -- )  N>S NAMES $+!  S"  " NAMES $+! ;
+: ENDS ( addr u fileid -- )  NIP NIP  DUP KEPT !  >R  PIECE 100 R@ READ-EXACTLY SWAP ADD-NUMBER ADD-NUMBER  PIECE 100 R> READ-FILE SWAP ADD-NUMBER ADD-NUMBER ;
+: ALL-ENDS ( fileid -- addr u )  S" " NAMES $!  ['] ENDS EACH-TAR-ENTRY  NAMES $@ ;
+: KIND ( addr u fileid -- )  NIP NIP  DUP KEPT !  DUP READER IMPLEMENTS? ADD-NUMBER  SEEKER IMPLEMENTS? ADD-NUMBER ;
+: KINDS ( fileid -- addr u )  S" " NAMES $!  ['] KIND EACH-TAR-ENTRY  NAMES $@ ;
+: KEEP-THROW ( addr u fileid -- )  KEPT !  2DROP  7 THROW ;
+: GONE? ( fileid -- flag )  PIECE 1 ROT READ-FILE NIP 0<> ;
+
+T{ S" site.tar" TAR-ENTRIES S" tarred/index.html:14 tarred/css/style.css:7 tarred/café.txt:5 tarred/nothing.txt:0 tarred/index.html:4 " S= -> TRUE }T
+T{ S" site.tgz" TAR-ENTRIES S" index.html:14 css/style.css:7 " S= -> TRUE }T
+T{ S" cat site.tgz" PIPED-ENTRIES S" index.html:14 css/style.css:7 " S= -> TRUE }T
+T{ S" site.tgz" R/O BIN ' GUNZIPPED-ENTRIES OPEN-FILE-EXECUTE S" index.html:14 css/style.css:7 " S= -> TRUE }T
+T{ S" site.tgz" 1 IN-PIECES S" index.html=<h1>Hello</h1>|css/style.css=body {}|" S= -> TRUE }T
+T{ S" site.tgz" 7 IN-PIECES S" index.html=<h1>Hello</h1>|css/style.css=body {}|" S= -> TRUE }T
+T{ S" site.tgz" 4096 IN-PIECES S" index.html=<h1>Hello</h1>|css/style.css=body {}|" S= -> TRUE }T
+T{ S" site.tgz" R/O BIN ' STARTS-OF OPEN-FILE-EXECUTE S" index.html=<h1|css/style.css=bod|" S= -> TRUE }T
+T{ S" site.tgz" R/O BIN ' ALL-ENDS OPEN-FILE-EXECUTE S" 14 -39 0 0 7 -39 0 0 " S=  KEPT @ GONE? -> TRUE TRUE }T
+T{ S" site.tgz" R/O BIN ' KINDS OPEN-FILE-EXECUTE S" -1 0 -1 0 " S=  KEPT @ GONE? -> TRUE TRUE }T
+T{ S" site.tgz" R/O BIN OPEN-FILE THROW DUP ' KEEP-THROW ' EACH-TAR-ENTRY CATCH NIP NIP SWAP CLOSE-FILE THROW  KEPT @ GONE? -> 7 TRUE }T
+
+T{ S" short.tar" ' TAR-ENTRIES CATCH NIP NIP  NAMES $@ S" tarred/index.html:14 " S= -> -289 TRUE }T
+T{ S" shorter.tar" ' TAR-ENTRIES CATCH NIP NIP -> -289 }T
+T{ S" short.tgz" ' TAR-ENTRIES CATCH NIP NIP -> -289 }T
+T{ S" tarred/index.html" ' TAR-ENTRIES CATCH NIP NIP -> -289 }T
+T{ S" written.tar" W/O CREATE-FILE THROW DUP ' ADD-ENTRY ' EACH-TAR-ENTRY CATCH NIP NIP SWAP CLOSE-FILE THROW  S" written.tar" DELETE-FILE -> -269 0 }T
+T{ 123456 ' ADD-ENTRY ' EACH-TAR-ENTRY CATCH NIP NIP -> -37 }T
+T{ STDIN ' ADD-ENTRY ' EACH-TAR-ENTRY CATCH NIP NIP  STDOUT ' ADD-ENTRY ' EACH-TAR-ENTRY CATCH NIP NIP  STDERR ' ADD-ENTRY ' EACH-TAR-ENTRY CATCH NIP NIP -> -21 -21 -21 }T
+T{ S" site.tar" R/O BIN OPEN-FILE THROW DUP 0 ' EACH-TAR-ENTRY CATCH NIP NIP SWAP CLOSE-FILE THROW -> -256 }T
+T{ 1 ' EACH-TAR-ENTRY CATCH NIP -> -4 }T
+: NEWEST ( -- u )  S" tarred/index.html" SLURP-FILE SWAP FREE THROW ;
+T{ S" site.tar" R/O BIN OPEN-FILE THROW DUP TAR-SYSTEM DUP ' NEWEST FILE-SYSTEM-EXECUTE SWAP FREE THROW SWAP CLOSE-FILE THROW -> 4 }T
+T{ NAMES $FREE GOT$ $FREE -> }T
 T{ S" tarred" DELETE-TREE -> 0 }T
 T{ S" site.tar" DELETE-FILE S" site.tgz" DELETE-FILE S" short.tar" DELETE-FILE S" shorter.tar" DELETE-FILE S" short.tgz" DELETE-FILE -> 0 0 0 0 0 }T
 
@@ -267,6 +316,21 @@ T{ S" words.txt" S" bzip2.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -21 }T
 
 T{ S" head -c 16777217 /dev/zero > zipped/zeros.bin && cd zipped && zip -qX ../bomb.zip zeros.bin" SYSTEM $? -> 0 }T
 T{ S" zeros.bin" S" bomb.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -59 }T
+
+CREATE CHUNK 65536 CHARS ALLOT
+VARIABLE BIG-SIZE
+: COUNT-BYTES ( fileid -- u )  0  BEGIN  CHUNK 65536 3 PICK READ-FILE THROW  ?DUP WHILE  +  REPEAT  NIP ;
+: ZEROS-SIZE ( -- ud u )  S" zeros.bin" R/O BIN OPEN-FILE THROW  DUP FILE-SIZE THROW  ROT DUP COUNT-BYTES  SWAP CLOSE-FILE THROW ;
+: BIG-IN ( addr u xt -- ud u )  >R  R/O BIN OPEN-FILE THROW  DUP R> EXECUTE  DUP ['] ZEROS-SIZE FILE-SYSTEM-EXECUTE  >R 2>R  FREE THROW  CLOSE-FILE THROW  2R> R> ;
+: BIG-ENTRY ( addr u fileid -- )  COUNT-BYTES BIG-SIZE !  2DROP ;
+: BIG-ENTRIES ( fileid -- u )  0 BIG-SIZE !  ['] BIG-ENTRY EACH-TAR-ENTRY  BIG-SIZE @ ;
+
+T{ S" bomb.zip" ' ZIP-SYSTEM BIG-IN -> 16777217 0 16777217 }T
+T{ S" tar cf big.tar -C zipped zeros.bin && tar czf big.tgz -C zipped zeros.bin" SYSTEM $? -> 0 }T
+T{ S" big.tar" ' TAR-SYSTEM BIG-IN -> 16777217 0 16777217 }T
+T{ S" big.tgz" ' TAR-SYSTEM BIG-IN -> 16777217 0 16777217 }T
+T{ S" big.tgz" R/O BIN ' BIG-ENTRIES OPEN-FILE-EXECUTE -> 16777217 }T
+T{ S" big.tar" DELETE-FILE S" big.tgz" DELETE-FILE -> 0 0 }T
 
 T{ S" cd zipped && zip -qX0 ../lying.zip stored.txt && zip -qX0 ../damaged.zip stored.txt" SYSTEM $? -> 0 }T
 T{ 2 77 S" lying.zip" DAMAGE  CHAR X 40 S" damaged.zip" DAMAGE -> }T

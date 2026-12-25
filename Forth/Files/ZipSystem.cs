@@ -39,7 +39,7 @@ internal class ZipSystem : FileSystem {
             throw new IOException("Requires the zip file to be open, but it's been closed.");
         }
 
-        return new MemoryStream(Zip.Extract(new FidStream(file.Beneath, () => { }), entry, Memory.Limit), writable: false);
+        return Zip.Open(new FidStream(file.Beneath, () => { }), entry, TarReader.Checking(state));
     }
 
     public override IReadOnlyList<string> List(string folder) {

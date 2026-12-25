@@ -647,6 +647,20 @@ $ printf 'hello' | ians-forth hash.fth
 
 The file id that `>BYTES` leaves belongs to the one it was given, so close only that one, when you've finished with both.
 
+`EACH-TAR-ENTRY` reads a tar file, compressed with gzip or not, from start to end in one pass, so it reads one that's piped in, where `TAR-SYSTEM` needs a file it can seek in. It runs a word on each file in the tar file, with the file's name and a file id that reads what's in it. Like `OPEN-GUNZIP`, it takes `STDIN >BYTES` rather than `STDIN`, so it reads the bytes that are piped in. Save this as `sizes.fth`:
+
+```forth sizes.fth
+: .SIZE ( addr u fileid -- )  SLURP-FID  DUP 6 .R SPACE  DROP FREE THROW  TYPE CR ;
+STDIN >BYTES ' .SIZE EACH-TAR-ENTRY
+```
+
+```console
+$ mkdir -p readings && printf 'temp,12\n' > readings/monday.csv && printf 'temp,14\ntemp,9\n' > readings/tuesday.csv
+$ tar czf - readings/monday.csv readings/tuesday.csv | ians-forth sizes.fth
+     8 readings/monday.csv
+    15 readings/tuesday.csv
+```
+
 A read from a socket, a pipe or a serial port leaves what has arrived, which can be less than was asked for, and the next read leaves more. `READ-LINE`, `EACH-LINE` and `SLURP-FID` put the pieces together, and `READ-LINE` ends a line at a carriage return without waiting to see whether a line feed follows, so a device that ends its lines with a carriage return is answered at once. `READ-EXACTLY` waits for as many characters as it's asked for, which a protocol with a length in front of each message needs, and leaves -39 if the stream ends first. A `TRICKLE` value, from [Making a file id in Forth](#making-a-file-id-in-forth), shows both:
 
 ```forth

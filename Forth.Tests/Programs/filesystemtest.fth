@@ -163,6 +163,36 @@ TAR-TREE TO EXAMINED
 T{ TREE-TOP S" css index.html " S= TREE-STYLE -> 0 TRUE TRUE }T
 T{ ' TREE-WALK ON-EXAMINED S" css/ css/style.css index.html " S= -> 0 TRUE }T
 
+TESTING ZIP-SYSTEM and TAR-SYSTEM read their files as they're read
+
+: ENTRY ( addr u -- fileid )  R/O BIN EXAMINED FS-OPEN THROW ;
+: READS? ( u fileid addr u2 -- flag )  2>R  PAD -ROT READ-FILE THROW  PAD SWAP 2R> S= ;
+: TREE-TOGETHER ( -- flag1 flag2 flag3 flag4 )
+    S" index.html" ENTRY  S" css/style.css" ENTRY {: page style :}
+    3 page S" <h1" READS?  3 style S" bod" READS?  100 page S" >Hello</h1>" READS?  100 style S" y {}" READS?
+    page CLOSE-FILE THROW  style CLOSE-FILE THROW ;
+: TREE-SEEKS ( -- ud ior flag1 flag2 flag3 flag4 flag5 flag6 )
+    S" index.html" ENTRY {: page :}
+    page FILE-SIZE  5 page S" <h1>H" READS?
+    1 0 page REPOSITION-FILE THROW  3 page S" h1>" READS?
+    10 0 page REPOSITION-FILE THROW  100 page S" /h1>" READS?
+    20 0 page REPOSITION-FILE THROW  100 page S" " READS?
+    0 0 page REPOSITION-FILE THROW  page FILE-POSITION THROW D0=  100 page S" <h1>Hello</h1>" READS?
+    page CLOSE-FILE THROW ;
+: CLOSED-READ ( addr u xt -- ior )
+    >R  R/O BIN OPEN-FILE THROW  DUP R> EXECUTE {: archive tree :}
+    S" index.html" R/O BIN tree FS-OPEN THROW {: page :}
+    archive CLOSE-FILE THROW  PAD 100 page READ-FILE NIP
+    page CLOSE-FILE THROW  tree FREE THROW ;
+
+ZIP-TREE TO EXAMINED
+T{ TREE-TOGETHER TREE-SEEKS -> TRUE TRUE TRUE TRUE 14 0 0 TRUE TRUE TRUE TRUE TRUE TRUE }T
+TGZ-TREE TO EXAMINED
+T{ TREE-TOGETHER TREE-SEEKS -> TRUE TRUE TRUE TRUE 14 0 0 TRUE TRUE TRUE TRUE TRUE TRUE }T
+TAR-TREE TO EXAMINED
+T{ TREE-TOGETHER TREE-SEEKS -> TRUE TRUE TRUE TRUE 14 0 0 TRUE TRUE TRUE TRUE TRUE TRUE }T
+T{ S" fstree.zip" ' ZIP-SYSTEM CLOSED-READ  S" fstree.tgz" ' TAR-SYSTEM CLOSED-READ  S" fstree.tar" ' TAR-SYSTEM CLOSED-READ -> -70 -70 -70 }T
+
 TESTING the same words on a file system made in Forth
 
 FORTH-TREE TO EXAMINED
@@ -359,6 +389,8 @@ T{ CLOSED-TREE ' CLOSED-SLURP FILE-SYSTEM-EXECUTE  CLOSED-TREE FREE -> -37 0 }T
 T{ S" mkdir -p unsafe && cd unsafe && echo hi > notes.txt && echo hi > ok.txt && ln -sf ok.txt link.txt && tar cf ../unsafe.tar --transform 's,^,../,' notes.txt 2>/dev/null && tar rPf ../unsafe.tar --transform 's,^,/tmp/,' notes.txt && tar rf ../unsafe.tar link.txt ok.txt" SYSTEM $? -> 0 }T
 T{ S" unsafe.tar" R/O BIN OPEN-FILE THROW TO UNSAFE-FILE  UNSAFE-FILE TAR-SYSTEM TO UNSAFE-TREE -> }T
 T{ S" " TREE-NAMES $!  S" ." UNSAFE-TREE ' ADD-TREE-NAME FS-DIR  TREE-LISTED S" ok.txt " S= -> 0 TRUE }T
+: UNSAFE-ENTRY ( addr u fileid -- )  DROP ADD-TREE-NAME ;
+T{ S" " TREE-NAMES $!  0 0 UNSAFE-FILE REPOSITION-FILE  UNSAFE-FILE ' UNSAFE-ENTRY EACH-TAR-ENTRY  TREE-LISTED S" ok.txt " S= -> 0 TRUE }T
 T{ UNSAFE-TREE FREE UNSAFE-FILE CLOSE-FILE -> 0 0 }T
 
 TESTING HELP and SEE
