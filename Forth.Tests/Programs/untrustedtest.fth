@@ -86,9 +86,9 @@ T{ XML-INPUT S" xml/valid/catalog.xml xml/valid/minimal.xml xml/valid/text.xml x
 T{ CSV-INPUT S" csv/valid/harvest.csv csv/valid/harvest-crlf.csv csv/valid/empty.csv csv/valid/no-final-line-break.csv" VALID -> 0 }T
 T{ GZIP-INPUT S" gzip/valid/note.txt.gz gzip/valid/poem.gz gzip/valid/stored.gz gzip/valid/empty.gz gzip/valid/two-members.gz gzip/valid/every-field.gz gzip/valid/written.gz gzip/valid/written-flushed.gz" VALID -> 0 }T
 T{ DEFLATE-INPUT S" deflate/valid/hello.zz deflate/valid/poem.zz deflate/valid/stored.zz deflate/valid/empty.zz deflate/valid/fast.zz deflate/valid/written.zz" VALID -> 0 }T
-T{ ZIP-INPUT S" zip/valid/site.zip zip/valid/empty.zip zip/valid/commented.zip zip/valid/odd-names.zip" VALID -> 0 }T
-T{ TAR-INPUT S" tar/valid/garden.tar tar/valid/garden.tar.gz tar/valid/long-name.tar tar/valid/pax.tar tar/valid/empty.tar" VALID -> 0 }T
-T{ TAR-STREAM-INPUT S" tar/valid/garden.tar tar/valid/garden.tar.gz tar/valid/long-name.tar tar/valid/pax.tar tar/valid/empty.tar" VALID -> 0 }T
+T{ ZIP-INPUT S" zip/valid/site.zip zip/valid/empty.zip zip/valid/commented.zip zip/valid/odd-names.zip zip/valid/written.zip" VALID -> 0 }T
+T{ TAR-INPUT S" tar/valid/garden.tar tar/valid/garden.tar.gz tar/valid/long-name.tar tar/valid/pax.tar tar/valid/empty.tar tar/valid/written.tar tar/valid/written.tar.gz" VALID -> 0 }T
+T{ TAR-STREAM-INPUT S" tar/valid/garden.tar tar/valid/garden.tar.gz tar/valid/long-name.tar tar/valid/pax.tar tar/valid/empty.tar tar/valid/written.tar tar/valid/written.tar.gz" VALID -> 0 }T
 T{ PEM-INPUT S" pem/valid/certificate.pem pem/valid/chain.pem pem/valid/crlf.pem pem/valid/empty-block.pem" VALID -> 0 }T
 T{ BASE64-INPUT S" base64/valid/hello.b64 base64/valid/wrapped.b64 base64/valid/url.b64 base64/valid/empty.b64 base64/valid/written.b64" VALID -> 0 }T
 T{ BASE32-INPUT S" base32/valid/hello.b32 base32/valid/long.b32 base32/valid/unpadded.b32" VALID -> 0 }T
@@ -192,6 +192,31 @@ T{ ' AS-IS FALSE WRITTEN-BY DEFLATE  S" deflate/valid/written.zz" DEFLATE-INPUT 
 T{ ' OPEN-BASE64-EXECUTE TRUE WRITTEN-BY  S" base64/valid/written.b64" BASE64-INPUT MATCHES-CORPUS? -> TRUE }T
 T{ ' OPEN-HEX-EXECUTE TRUE WRITTEN-BY  S" hex/valid/written.hex" HEX-INPUT MATCHES-CORPUS? -> TRUE }T
 T{ ' AS-IS FALSE WRITTEN-BY  GZIP-INPUT ACTIVE !  S" gzip/valid/written-flushed.gz" LOADED OVER >R GUNZIP COMPARE 0=  R> FREE THROW  WRITTEN$ $FREE -> TRUE }T
+
+TESTING the zip and tar files that CREATE-ZIP-SYSTEM and CREATE-TAR-SYSTEM made, which they still make byte for byte
+
+VARIABLE MADE-ARCHIVE$
+: STATION-ARCHIVE ( -- )
+    S" readings" MAKE-DIR THROW
+    S\" station,time,celsius\nws-07,2026-12-24T06:00,21.5\nws-07,2026-12-24T07:00,21.7\n" S" readings/ws-07.csv" SPIT-FILE
+    S" readings/ws-08.csv" W/O BIN CREATE-FILE THROW >R  77 S>D R@ RESIZE-FILE THROW
+    S\" station,time,celsius\nws-08,2026-12-24T06:00,19.0\nws-08,2026-12-24T07:00,19.2\n" R@ WRITE-FILE THROW  R> CLOSE-FILE THROW
+    S" " S" readings/empty.csv" SPIT-FILE
+    S\" #!/bin/sh\nsed 's/,/ /g' readings/*.csv\n" S" tools/convert.sh" SPIT-FILE  493 S" tools/convert.sh" SET-FILE-MODE THROW
+    S\" Wind from the north\n" S" notes/café.txt" SPIT-FILE
+    S\" ws-07,2026-12-25T00:00,20.9\n" S" history/2026/december/coastal-stations/ws-07/hourly/readings-for-the-twenty-fifth-of-december.csv" SPIT-FILE ;
+: ZIP-INTO ( fileid -- )  CREATE-ZIP-SYSTEM  DUP ['] STATION-ARCHIVE FILE-SYSTEM-EXECUTE  FREE THROW ;
+: TAR-INTO ( fileid -- )  CREATE-TAR-SYSTEM  DUP ['] STATION-ARCHIVE FILE-SYSTEM-EXECUTE  FREE THROW ;
+: TGZ-INTO ( fileid -- )  ['] TAR-INTO OPEN-GZIP-EXECUTE ;
+: ARCHIVE-MADE-BY ( xt -- addr u )  S" " MADE-ARCHIVE$ $!  MADE-ARCHIVE$ $>FILE  DUP >R  SWAP  1798235398 SWAP FAKE-CLOCK-EXECUTE  R> CLOSE-FILE THROW  MADE-ARCHIVE$ $@ ;
+: WRITTEN-NAMES ( -- addr u )  S" readings/ws-07.csv|readings/ws-08.csv|readings/empty.csv|tools/convert.sh|notes/café.txt|history/2026/december/coastal-stations/ws-07/hourly/readings-for-the-twenty-fifth-of-december.csv|" ;
+
+T{ ' ZIP-INTO ARCHIVE-MADE-BY  S" zip/valid/written.zip" ZIP-INPUT MATCHES-CORPUS? -> TRUE }T
+T{ ' TAR-INTO ARCHIVE-MADE-BY  S" tar/valid/written.tar" TAR-INPUT MATCHES-CORPUS? -> TRUE }T
+T{ ' TGZ-INTO ARCHIVE-MADE-BY  S" tar/valid/written.tar.gz" TAR-INPUT MATCHES-CORPUS?  MADE-ARCHIVE$ $FREE -> TRUE }T
+T{ S" zip/valid/written.zip" ZIP-NAMES WRITTEN-NAMES COMPARE  S" tar/valid/written.tar" TAR-NAMES WRITTEN-NAMES COMPARE -> 0 0 }T
+T{ S" zip/valid/written.zip" ZIP-TOP S" history|notes|readings|tools|" COMPARE  S" tar/valid/written.tar.gz" TAR-TOP S" history|notes|readings|tools|" COMPARE -> 0 0 }T
+T{ S" tar/valid/written.tar" ENTRIES-AGREE?  S" tar/valid/written.tar.gz" ENTRIES-AGREE?  TAR-PATH $FREE  STREAMED-NAMES $FREE -> TRUE TRUE }T
 
 TESTING the malformed files in the corpus, each with its code and where it goes wrong
 

@@ -26,6 +26,35 @@ internal static class TemporaryFiles {
         }
     }
 
+    public static FileStream Spill() {
+        for (var tries = 0; ; tries++) {
+            var path = Path.Combine(Path.GetTempPath(), Name(Prefix, ".tmp"));
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.ReadWrite, BufferSize = 1 << 16 };
+
+            if (OperatingSystem.IsWindows()) {
+                options.Options = FileOptions.DeleteOnClose;
+            }
+            else {
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            }
+
+            FileStream stream;
+
+            try {
+                stream = new FileStream(path, options);
+            }
+            catch (IOException) when (tries < 9 && Path.Exists(path)) {
+                continue;
+            }
+
+            if (!OperatingSystem.IsWindows()) {
+                File.Delete(path);
+            }
+
+            return stream;
+        }
+    }
+
     public static string MakeFolder() =>
         Directory.CreateTempSubdirectory(Prefix).FullName;
 

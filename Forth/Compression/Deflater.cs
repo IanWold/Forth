@@ -82,6 +82,13 @@ internal class Deflater {
         output(writer.Take());
     }
 
+    public void Reset() {
+        count = position = blockStart = tokens = waitingLength = waitingDistance = 0;
+        waiting = unflushed = false;
+
+        head.AsSpan().Fill(-1);
+    }
+
     private void Compress(bool final) {
         var window = data.AsSpan(0, count);
         var end = final ? count : count - Lookahead + 1;

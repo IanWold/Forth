@@ -471,7 +471,7 @@ LIST-SHOPPING  \ - milk
 
 `SPIT-FILE`, `MAKE-DIR`, `DELETE-FILE` and the other words that change files change a memory file system's files as they would the disk's, so the test can look at what the word wrote too. `FILE-MODIFIED` and `FILE-MODE` work on them as well, with times from the clock of the task that wrote each file, so a test under `FAKE-CLOCK-EXECUTE` sees the fake time. Its files last until `FREE` gives it back.
 
-Afterwards, the words go back to the file system they used before, even if the word throws an exception. Only the task that runs `FILE-SYSTEM-EXECUTE` changes file systems, and `DISK` leaves the disk, so a word can still reach it with another `FILE-SYSTEM-EXECUTE`. `ZIP-SYSTEM` and `TAR-SYSTEM` read an open zip or tar file as a file system, as [Compressed files and archives](Data.md#compressed-files-and-archives) shows.
+Afterwards, the words go back to the file system they used before, even if the word throws an exception. Only the task that runs `FILE-SYSTEM-EXECUTE` changes file systems, and `DISK` leaves the disk, so a word can still reach it with another `FILE-SYSTEM-EXECUTE`. `ZIP-SYSTEM` and `TAR-SYSTEM` read an open zip or tar file as a file system, and `CREATE-ZIP-SYSTEM` and `CREATE-TAR-SYSTEM` write one, as [Compressed files and archives](Data.md#compressed-files-and-archives) shows.
 
 A file system is a value of the [interface](Interfaces.md) `FILE-SYSTEM`, whose selectors are `FS-OPEN`, `FS-DIR` and `FS-STATUS`, so a program can make one of its own. This one shows only the `notes` folder, with paths inside it, by passing each path on to the disk with `notes/` in front of it:
 

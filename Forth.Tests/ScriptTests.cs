@@ -148,6 +148,11 @@ public partial class ScriptTests {
             S" 2026-12-25 ws-07 19.5" READINGS WRITE-LINE THROW
             S" readings.b64" W/O BIN CREATE-FILE THROW OPEN-BASE64 THROW OPEN-GZIP THROW UTF8 OPEN-TEXT THROW VALUE ENCODED
             S" 2026-12-25 ws-08 −3.5" ENCODED WRITE-LINE THROW
+            : STATION ( addr1 u1 addr2 u2 -- )  W/O CREATE-FILE THROW WRITE-LINE THROW ;
+            S" stations.zip" W/O BIN CREATE-FILE THROW CREATE-ZIP-SYSTEM VALUE STATIONS
+            S" 2026-12-25 ws-12 4.0" S" ws-12.txt" STATIONS ' STATION FILE-SYSTEM-EXECUTE
+            S" stations.tar.gz" W/O BIN CREATE-FILE THROW OPEN-GZIP THROW CREATE-TAR-SYSTEM VALUE ARCHIVED
+            S" 2026-12-25 ws-15 −1.0" S" ws-15.txt" ARCHIVED ' STATION FILE-SYSTEM-EXECUTE
             {ending}
             """,
             cancellation
@@ -162,7 +167,7 @@ public partial class ScriptTests {
             Assert.Equal(0, writer.ExitCode);
         }
 
-        using var reader = Process.Start(new ProcessStartInfo(forth, ["-e", """S" readings.txt.gz" R/O BIN OPEN-FILE THROW OPEN-GUNZIP THROW STDOUT COPY-FID THROW  S" readings.b64" SLURP-FILE BASE64> GUNZIP UTF8> TYPE BYE"""]) {
+        using var reader = Process.Start(new ProcessStartInfo(forth, ["-e", """S" readings.txt.gz" R/O BIN OPEN-FILE THROW OPEN-GUNZIP THROW STDOUT COPY-FID THROW  S" readings.b64" SLURP-FILE BASE64> GUNZIP UTF8> TYPE  S" ws-12.txt" S" stations.zip" UNZIP-FILE UTF8> TYPE  S" ws-15.txt" S" stations.tar.gz" UNTAR-FILE UTF8> TYPE BYE"""]) {
             WorkingDirectory = workspace,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -172,7 +177,7 @@ public partial class ScriptTests {
 
         await reader.WaitForExitAsync(cancellation);
 
-        Assert.Equal(("2026-12-25 ws-07 19.5\n2026-12-25 ws-08 −3.5\n", "", 0), (await printed, await errors, reader.ExitCode));
+        Assert.Equal(("2026-12-25 ws-07 19.5\n2026-12-25 ws-08 −3.5\n2026-12-25 ws-12 4.0\n2026-12-25 ws-15 −1.0\n", "", 0), (await printed, await errors, reader.ExitCode));
     }
 
     [Fact(Timeout = 30_000)]
