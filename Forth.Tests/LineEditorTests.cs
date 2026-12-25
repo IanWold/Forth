@@ -256,6 +256,8 @@ public class LineEditorTests {
         Assert.Equal(["||> 1 2 SWAP  3", "    SWAP ( x1 x2 -- x2 x1 )  Swaps the top two items on the stack."], Pause(new Screen(80).Type("1 2 SWAP  3").Press(ConsoleKey.LeftArrow).Press(ConsoleKey.LeftArrow)).Lines);
         Assert.Equal(["||> DUP SWAP", "    DUP ( x -- x x )  Copies the top item on the stack."], Pause(new Screen(80).Type("DUP SWAP").Press(ConsoleKey.Home)).Lines);
         Assert.Equal(["||> 5 SQUARE", "    SQUARE ( n -- n*n )"], Pause(new Screen(80).Type("5 SQUARE"), ": SQUARE ( n -- n*n )  DUP * ;").Lines);
+        Assert.Equal(["||> 3 2E SCALE", "    SCALE ( n1 -- n2 ) ( F: r1 -- r2 )"], Pause(new Screen(80).Type("3 2E SCALE"), ": SCALE ( n1 -- n2 ) ( F: r1 -- r2 )  2* FDUP F+ ;").Lines);
+        Assert.Equal(["||> 3 2E OFFSET", "    OFFSET ( F: r1 -- r2 ) ( n -- )  Drops a count and adds one."], Pause(new Screen(80).Type("3 2E OFFSET"), ": OFFSET ( F: r1 -- r2 ) ( n -- )  DROP 1E F+ ;\n\\G Drops a count and adds one.").Lines);
     }
 
     [Fact]

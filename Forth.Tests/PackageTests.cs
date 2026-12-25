@@ -131,6 +131,50 @@ public class PackageTests {
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task PackageHelpKeepsEveryStackGroup() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackageHelpKeepsEveryStackGroup)));
+
+        await Install(workspace, [
+            ("app/packages/gauges/gauges.fth", """
+                : SCALED ( n -- ) ( F: r1 -- r2 )  S>F F* ;
+                \G Multiplies a reading by a whole number.
+                : SHIFTED ( F: r1 -- r2 ) ( n -- )  S>F F+ ;
+                \G Adds a whole number to a reading.
+
+                """),
+            ("app/main.fth", """
+                REQUIRE gauges
+                HELP SCALED
+                HELP SHIFTED
+                2.5E 2 SCALED 1 SHIFTED F. CR
+
+                """),
+        ], cancellation);
+
+        Assert.Equal(
+            (0, "SCALED ( n -- ) ( F: r1 -- r2 )\n\nMultiplies a reading by a whole number.\n\nIts stack comment agrees with its code.\nSHIFTED ( F: r1 -- r2 ) ( n -- )\n\nAdds a whole number to a reading.\n\nIts stack comment agrees with its code.\n6. \n", ""),
+            await Run(workspace, "app", "main.fth")
+        );
+
+        await using var server = await LanguageClient.Start(Path.Combine(workspace, "app"), cancellation);
+
+        Assert.Empty(await server.Open("main.fth"));
+        Assert.StartsWith(
+            "```forth\n: SCALED ( n -- ) ( F: r1 -- r2 )\n```\n\nMultiplies a reading by a whole number.\n\nIts stack comment agrees with its code.\n",
+            (string)(await server.Ask("textDocument/hover", "main.fth", 3, 7))!["contents"]!["value"]!
+        );
+        Assert.StartsWith(
+            "```forth\n: SHIFTED ( F: r1 -- r2 ) ( n -- )\n```\n\nAdds a whole number to a reading.\n\nIts stack comment agrees with its code.\n",
+            (string)(await server.Ask("textDocument/hover", "main.fth", 3, 16))!["contents"]!["value"]!
+        );
+        Assert.Equal(0, await server.Exit());
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task TasksLoadPackagesWhileOthersDefineWords() {
         var cancellation = TestContext.Current.CancellationToken;
 

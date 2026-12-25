@@ -82,6 +82,34 @@ public partial class LanguageServerTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task ShowsEveryStackGroup() {
+        await using var server = await LanguageClient.Start(Folder, TestContext.Current.CancellationToken);
+
+        await server.Open("scratch.fth", """
+            : SCALE ( n1 -- n2 ) ( F: r1 -- r2 )  2* FDUP F+ ;
+            \G Doubles a reading and its float.
+            : OFFSET ( F: r1 -- r2 ) ( n -- )  DROP 1E F+ ;
+            : STASH ( n -- n ) ( R: -- )  DUP >R DROP R> ;
+            3 2E SCALE OFFSET STASH
+            SCA
+
+            """);
+
+        async Task<string> Hover(int character) =>
+            (string)(await server.Ask("textDocument/hover", "scratch.fth", 4, character))!["contents"]!["value"]!;
+
+        Assert.StartsWith("```forth\n: SCALE ( n1 -- n2 ) ( F: r1 -- r2 )\n```\n\nDoubles a reading and its float.\n\nIts stack comment agrees with its code.\n", await Hover(5));
+        Assert.StartsWith("```forth\n: OFFSET ( F: r1 -- r2 ) ( n -- )\n```\n\nIts stack comment agrees with its code.\n", await Hover(11));
+        Assert.StartsWith("```forth\n: STASH ( n -- n ) ( R: -- )\n```\n\nIts stack comment agrees with its code, but its R: group couldn't be checked.\n", await Hover(18));
+        Assert.Contains(("SCALE", "( n1 -- n2 ) ( F: r1 -- r2 )"), await Labels(server, "scratch.fth", 5, 3));
+        Assert.Equal(
+            ["( n1 -- n2 ) ( F: r1 -- r2 )", "( F: r1 -- r2 ) ( n -- )", "( n -- n ) ( R: -- )"],
+            (await server.Ask("textDocument/documentSymbol", "scratch.fth"))!.AsArray().Select(symbol => (string)symbol!["detail"]!)
+        );
+        Assert.Equal(0, await server.Exit());
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task AnswersAboutTheRestOfABrokenFile() {
         await using var server = await LanguageClient.Start(Folder, TestContext.Current.CancellationToken);
         var lines = await Open(server, "broken-unknown-word.fth");

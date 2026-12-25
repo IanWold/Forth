@@ -61,7 +61,9 @@ internal static class Checker {
             return;
         }
 
-        word.Verdict = Verdict.Agreed;
+        var others = Others(comment);
+
+        word.Verdict = others.Length == 0 ? Verdict.Agreed : new(VerdictKind.Agreed, $"Its stack comment agrees with its code, but {others}.");
 
         if (!declared.Floats && (inferred.FloatsTaken > 0 || inferred.FloatsLeft > 0) && Problem(declared.Takes, declared.Leaves, inferred.Takes + inferred.FloatsTaken, inferred.Leaves + inferred.FloatsLeft, "") is null) {
             word.Effect = inferred;
@@ -84,11 +86,41 @@ internal static class Checker {
             _ => ("", ""),
         };
 
-        word.Verdict = new(VerdictKind.Disagreed, $"Its stack comment says {sentence}.");
+        word.Verdict = new(VerdictKind.Disagreed, others.Length == 0 ? $"Its stack comment says {sentence}." : $"Its stack comment says {sentence}, and {others}.");
         state.Warn($"{label} says {string.Join(' ', comment.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))} but {warning}.", "stack-comment", definition.Owner.Line, definition.Column);
 
         static string Name(Word word) =>
             word.Name.Length > 0 ? word.Name : ":NONAME";
+
+        static string Others(ReadOnlySpan<char> comment) {
+            if (comment.IndexOf(':') < 0) {
+                return "";
+            }
+
+            List<string> labels = [];
+
+            foreach (var group in comment.ToString().Split(')')) {
+                var open = group.IndexOf('(');
+
+                if (open < 0 || Contract.Parse($"{group[open..]})") is null) {
+                    continue;
+                }
+
+                foreach (var token in group[(open + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries)) {
+                    var label = token.ToUpperInvariant();
+
+                    if (label is [not ('S' or 'F'), ':'] && !labels.Contains(label)) {
+                        labels.Add(label);
+                    }
+                }
+            }
+
+            return labels switch {
+                [] => "",
+                [var only] => $"its {only} group couldn't be checked",
+                [.. var first, var last] => $"its {string.Join(", ", first)} and {last} groups couldn't be checked",
+            };
+        }
 
         static (string Warning, string Sentence)? Problem(int saysTakes, int saysLeaves, int takes, int leaves, string where) {
             if (takes > saysTakes) {

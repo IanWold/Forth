@@ -1,6 +1,34 @@
 namespace Forth;
 
 internal static class Contract {
+    public static string Groups(string text, int start) {
+        var end = text.IndexOf(')', start);
+
+        if (end < 0) {
+            return "";
+        }
+
+        var groups = text.Substring(start, end + 1 - start);
+
+        while (true) {
+            start = end + 1;
+
+            while (start < text.Length && char.IsWhiteSpace(text[start])) {
+                start++;
+            }
+
+            if (start + 1 >= text.Length || text[start] != '(' || !char.IsWhiteSpace(text[start + 1]) || (end = text.IndexOf(')', start)) < 0) {
+                return groups;
+            }
+
+            var group = text.Substring(start, end + 1 - start);
+
+            if (Parse(group.AsSpan()) is not null) {
+                groups = $"{groups} {group}";
+            }
+        }
+    }
+
     public static Effect? Parse(ReadOnlySpan<char> text) {
         const int Most = 8;
         Span<int> takes = stackalloc int[2];
