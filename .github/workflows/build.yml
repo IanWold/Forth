@@ -136,6 +136,11 @@ jobs:
       run: output/ians-forth --test Forth.Tests/Programs/clibtest.fth
     - name: Test the serial package
       run: output/ians-forth --test Forth.Tests/Programs/serialtest.fth
+    - name: Leave the packages out of coverage
+      run: |
+        report=$(output/ians-forth --test --cover Forth.Tests/Programs/scripts/cover-packages.fth)
+        echo "$report"
+        grep -q "The one definition ran." <<< "$report"
     - name: Test the hashes against published vectors
       run: output/ians-forth --test Forth.Tests/Programs/vectortest.fth
     - name: Test the readers of untrusted input

@@ -1,6 +1,6 @@
 namespace Forth;
 
-internal class DocumentSource(string path, string[] lines) : FileSource(0, path, Stream.Null) {
+internal class DocumentSource(string path, string[] lines, FileSystem? system = null) : FileSource(0, path, Stream.Null, system is null ? null : FileSystem.Parent(path), system) {
     private int line;
 
     public override int Line => line;

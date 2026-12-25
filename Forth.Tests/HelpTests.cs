@@ -197,7 +197,11 @@ public partial class HelpTests : IDisposable {
         Assert.StartsWith("( ", description);
         Contract(description.Split('\n')[0]);
         Assert.IsType<Ok>(interpreter.Interpret($"HELP {name}").Value);
-        Assert.Contains($"{name} is in the {package} package, so REQUIRE {package} first.", printed.ToString());
+
+        var needed = $"{name} is in the {package} package, so REQUIRE {package} first.";
+
+        Assert.DoesNotContain(needed, word.Help);
+        Assert.Equal(1, Regex.Count(printed.ToString(), Regex.Escape(needed)));
 
         interpreter.Track();
         printed.GetStringBuilder().Clear();

@@ -277,7 +277,6 @@ PUBLIC
 \G The ior is 0 if it worked, or -269 if fileid1 isn't open or is neither a READER nor a WRITER, and then fileid2 is 0.
 \G It throws exception -24 if u is 0.
 \G
-\G OPEN-TRICKLE is in the iotest package, so REQUIRE iotest first.
 \G It's the same as Go's iotest.OneByteReader when u is 1.
 \G
 \G See also: OPEN-SLOW, OPEN-FAILING, CHECK-READER, READ-EXACTLY
@@ -302,8 +301,6 @@ PUBLIC
 \G The ior is 0 if it worked, or -269 if fileid1 isn't open or is neither a READER nor a WRITER, and then fileid2 is 0.
 \G Other tasks take turns while it waits, which is where Ctrl+C, TIMEOUT-EXECUTE and KILL can stop it.
 \G
-\G OPEN-SLOW is in the iotest package, so REQUIRE iotest first.
-\G
 \G See also: OPEN-TRICKLE, OPEN-FAILING, FAKE-CLOCK-EXECUTE, TIMEOUT-EXECUTE, MS
 
 : OPEN-FAILING ( fileid1 u n -- fileid2 ior )
@@ -325,7 +322,6 @@ PUBLIC
 \G The ior is 0 if it worked, or -269 if fileid1 isn't open or is neither a READER nor a WRITER, and then fileid2 is 0.
 \G It throws exception -24 if n is 0, since that would be an end, which OPEN-LIMIT gives.
 \G
-\G OPEN-FAILING is in the iotest package, so REQUIRE iotest first.
 \G It's like Go's iotest.ErrReader and iotest.TimeoutReader.
 \G
 \G See also: OPEN-TRICKLE, OPEN-SLOW, OPEN-LIMIT
@@ -344,8 +340,6 @@ PUBLIC
 \G For a SEEKER, it checks FILE-POSITION, FILE-SIZE and REPOSITION-FILE as well, when the string is ASCII, so that its characters and its bytes agree.
 \G A package's own READER passes it when it's right, so a test of the package can use it as it uses T{ and }T.
 \G
-\G CHECK-READER is in the iotest package, so REQUIRE iotest first.
-\G
 \G See also: CHECK-WRITER, CHECK-FILE-SYSTEM, OPEN-TRICKLE, READER
 
 : CHECK-WRITER ( xt1 xt2 -- )  ['] WRITER-CHECKS SCOPE-EXECUTE ;
@@ -362,8 +356,6 @@ PUBLIC
 \G It writes with WRITE-FILE 0 characters and then pieces of 1, 2 and more, a line with WRITE-LINE, and 5000 characters at once, flushes it with FLUSH-FILE, and closes it with CLOSE-FILE, checking that each ior is 0.
 \G For a SEEKER, it checks FILE-POSITION after the writes as well.
 \G The text is ASCII, so it reads the same as bytes and as UTF-8.
-\G
-\G CHECK-WRITER is in the iotest package, so REQUIRE iotest first.
 \G
 \G See also: CHECK-READER, CHECK-FILE-SYSTEM, OPEN-BUFFERED, WRITER
 
@@ -388,8 +380,6 @@ PUBLIC
 \G It checks that FS-STATUS knows each name, that FS-DIR of a file fails, and that a missing file is missing.
 \G Then it opens each file with FS-OPEN and checks it with CHECK-READER against what SLURP-FID reads from it.
 \G So a FILE-SYSTEM written in Forth, or one from ZIP-SYSTEM or TAR-SYSTEM over a new archive, is checked by one word.
-\G
-\G CHECK-FILE-SYSTEM is in the iotest package, so REQUIRE iotest first.
 \G
 \G See also: CHECK-READER, FILE-SYSTEM, FS-DIR, FS-OPEN, FS-STATUS
 

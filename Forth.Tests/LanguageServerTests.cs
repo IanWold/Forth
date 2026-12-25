@@ -117,21 +117,73 @@ public partial class LanguageServerTests {
     [Fact(Timeout = 30_000)]
     public async Task HoversOverAPackagesWordsWithTheirHelp() {
         await using var server = await LanguageClient.Start(Folder, TestContext.Current.CancellationToken);
-        var line = Array.FindIndex(await File.ReadAllLinesAsync(Path.Combine(Suite.Root, "Packages/turtle/turtle.fth"), TestContext.Current.CancellationToken), text => text.StartsWith(": FORWARD ")) + 1;
 
-        await server.Open("scratch.fth", """
-            REQUIRE turtle
-            100 FORWARD
+        await server.Open("scratch.fth", PackageWords);
 
-            """
-        );
+        async Task<string> Hover(int line, string word) =>
+            (string)(await server.Ask("textDocument/hover", "scratch.fth", line, Column(PackageWords.Split('\n')[line], word)))!["contents"]!["value"]!;
 
-        var hover = (string)(await server.Ask("textDocument/hover", "scratch.fth", 1, 4))!["contents"]!["value"]!;
+        var forward = await Hover(2, "FORWARD");
+        var serial = await Hover(3, "OPEN-SERIAL");
 
-        Assert.StartsWith("```forth\n: FORWARD ( n -- )\n```\n\nMoves the turtle n steps the way it's facing, and draws a line along the way if its pen is down.\n\n    100 FORWARD  90 RIGHT  50 FORWARD\n", hover);
-        Assert.EndsWith($"turtle/turtle.fth:{line}\n", hover);
+        Assert.StartsWith("```forth\n: FORWARD ( n -- )\n```\n\nMoves the turtle n steps the way it's facing, and draws a line along the way if its pen is down.\n\n    100 FORWARD  90 RIGHT  50 FORWARD\n", forward);
+        Assert.EndsWith($"\n\nturtle/turtle.fth:{await Defined("turtle", "FORWARD") + 1}\n", forward);
+        Assert.StartsWith("```forth\n: OPEN-SERIAL ( addr u n -- fileid )\n```\n\nOpens the serial port named in the string at a speed of n baud", serial);
+        Assert.EndsWith($"\n\nserial/serial.fth:{await Defined("serial", "OPEN-SERIAL") + 1}\n", serial);
         Assert.Equal(0, await server.Exit());
     }
+
+    [Fact(Timeout = 30_000)]
+    public async Task GoesToAPackagesWordsInTheSourceItServes() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var reads = new JsonObject { ["workspace"] = new JsonObject { ["textDocumentContent"] = new JsonObject { ["dynamicRegistration"] = true } } };
+        var lines = PackageWords.Split('\n');
+
+        await using (var server = await LanguageClient.Start(Folder, cancellation, reads)) {
+            await server.Open("scratch.fth", PackageWords);
+
+            Assert.Equal(["ians-forth"], server.Capabilities!["workspace"]!["textDocumentContent"]!["schemes"]!.AsArray().Select(scheme => (string)scheme!));
+
+            foreach (var (package, line, word) in new[] { ("turtle", 2, "FORWARD"), ("serial", 3, "OPEN-SERIAL") }) {
+                var definition = (await server.Ask("textDocument/definition", "scratch.fth", line, Column(lines[line], word)))!;
+                var uri = (string)definition["uri"]!;
+                var served = await server.Request("workspace/textDocumentContent", new JsonObject { ["uri"] = uri });
+                var source = await File.ReadAllTextAsync(Path.Combine(Suite.Root, $"Packages/{package}/{package}.fth"), cancellation);
+
+                Assert.Equal($"ians-forth:/{package}/{package}.fth", uri);
+                Assert.Equal(await Defined(package, word), (int)definition["range"]!["start"]!["line"]!);
+                Assert.Equal(2, (int)definition["range"]!["start"]!["character"]!);
+                Assert.Equal(source.ReplaceLineEndings("\n"), (string)served!["text"]!);
+            }
+
+            var uses = (await server.Ask("textDocument/references", "scratch.fth", 2, Column(lines[2], "FORWARD"), new JsonObject { ["context"] = new JsonObject { ["includeDeclaration"] = true } }))!.AsArray();
+
+            Assert.Contains(server.Uri("scratch.fth"), uses.Select(use => (string)use!["uri"]!));
+            Assert.Contains("ians-forth:/turtle/turtle.fth", uses.Select(use => (string)use!["uri"]!));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => server.Request("workspace/textDocumentContent", new JsonObject { ["uri"] = "ians-forth:/turtle/missing.fth" }));
+            Assert.Equal(0, await server.Exit());
+        }
+
+        await using (var server = await LanguageClient.Start(Folder, cancellation)) {
+            await server.Open("scratch.fth", PackageWords);
+
+            Assert.Null(await server.Ask("textDocument/definition", "scratch.fth", 2, Column(lines[2], "FORWARD")));
+            Assert.Null(await server.Ask("textDocument/definition", "scratch.fth", 3, Column(lines[3], "OPEN-SERIAL")));
+            Assert.Equal([(2, Column(lines[2], "FORWARD"))], await References(server, "scratch.fth", 2, Column(lines[2], "FORWARD"), declarations: true));
+            Assert.Equal(0, await server.Exit());
+        }
+    }
+
+    private const string PackageWords = """
+        REQUIRE turtle
+        REQUIRE serial
+        100 FORWARD
+        S" /dev/ttyACM0" 9600 OPEN-SERIAL
+
+        """;
+
+    private static async Task<int> Defined(string package, string word) =>
+        Array.FindIndex(await File.ReadAllLinesAsync(Path.Combine(Suite.Root, $"Packages/{package}/{package}.fth"), TestContext.Current.CancellationToken), text => text.StartsWith($": {word} "));
 
     [Fact(Timeout = 30_000)]
     public async Task AnswersAboutTheRestOfABrokenFile() {

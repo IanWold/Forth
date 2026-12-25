@@ -16,6 +16,8 @@ To learn what your files declare, the server runs Ian's Forth's own declaring wo
 
 The server reads only the files in the project's folder, which holds its `packages` folder, or for a file that isn't in a project, the files in that file's folder and your own packages folder. An `INCLUDE` of a file anywhere else, such as `INCLUDE ../shared/units.fth`, is a warning that says the file wasn't read, and the words it would define are hints rather than errors. A file that would take too long to check, such as a generated one with millions of words, is checked as far as the server got, with a note where it stopped, and the server stops checking a file as soon as you change it again.
 
+The packages that come with Ian's Forth, such as `turtle`, are inside `ians-forth` rather than in a folder of yours, so the server reads them from there. Hovering over one of their words shows its help and the place in the package it comes from, such as `turtle/turtle.fth`, and in VS Code, going to its definition opens the package's source, which you can read but not change. Neovim and Helix only open files that are on disk, so for them a package's word has no definition to go to.
+
 ## VS Code
 
 Install the Ian's Forth extension from the Visual Studio Marketplace, or from Open VSX for editors such as VSCodium, by searching for Ian's Forth in the Extensions view. Each release also has the extension as a `.vsix` file, which the Extensions view's menu installs with Install from VSIX. Its id is `IanWold.ians-forth`, so this installs it from the command line too:

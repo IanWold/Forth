@@ -11,5 +11,5 @@ REQUIRE iotest
 \ Error:   at READER-CHECKS (iotest/iotest.fth:177:63)
 \ Error:   at ALLOCATE-EXECUTE (built in)
 \ Error:   at READS-ALIKE (iotest/iotest.fth:181:84)
-\ Error:   at CHECK-READER (iotest/iotest.fth:333:34)
+\ Error:   at CHECK-READER (iotest/iotest.fth:329:34)
 \ Exit code: 1

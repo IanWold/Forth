@@ -9,6 +9,7 @@ internal class LanguageServer(Stream input, Stream output) {
 
     public const long Largest = 64 * 1024 * 1024;
     private const int MaxHeader = 4096;
+    private const string Scheme = "ians-forth";
 
     private readonly Dictionary<string, (string Uri, string[] Lines)> open = [];
     private readonly Dictionary<string, Analysis> analyses = [];
@@ -18,6 +19,7 @@ internal class LanguageServer(Stream input, Stream output) {
     private (object? Id, string? Uri, CancellationTokenSource Source)? working;
     private object? asking;
     private bool shutdown;
+    private bool serves;
 
     public static int Serve() {
         using var input = Console.OpenStandardInput();
@@ -135,6 +137,8 @@ internal class LanguageServer(Stream input, Stream output) {
 
         switch (method) {
             case "initialize":
+                serves = Get(Get(Get(parameters, "capabilities"), "workspace"), "textDocumentContent") is OrderedDictionary<string, object?>;
+
                 return Of(
                     ("capabilities", Of(
                         ("positionEncoding", "utf-16"),
@@ -149,7 +153,8 @@ internal class LanguageServer(Stream input, Stream output) {
                         ("semanticTokensProvider", Of(
                             ("legend", Of(("tokenTypes", List(TokenTypes)), ("tokenModifiers", List(TokenModifiers)))),
                             ("full", true)
-                        ))
+                        )),
+                        ("workspace", Of(("textDocumentContent", Of(("schemes", List([Scheme]))))))
                     )),
                     ("serverInfo", Of(("name", "ians-forth"), ("version", Release.Current?.ToString() ?? "")))
                 );
@@ -200,6 +205,11 @@ internal class LanguageServer(Stream input, Stream output) {
 
             case "textDocument/formatting" or "textDocument/rangeFormatting":
                 return Format(parameters, method == "textDocument/rangeFormatting");
+
+            case "workspace/textDocumentContent":
+                return Get(parameters, "uri") is string uri && Uri.TryCreate(uri, UriKind.Absolute, out var parsed) && parsed.Scheme == Scheme && FirstParty.Text(Uri.UnescapeDataString(parsed.AbsolutePath.TrimStart('/'))) is { } text
+                    ? Of(("text", text))
+                    : throw new FileNotFoundException($"File not found: {Get(parameters, "uri")}");
 
             default:
                 known = false;
@@ -507,8 +517,8 @@ internal class LanguageServer(Stream input, Stream output) {
         foreach (var (file, other) in analysis.Documents) {
             foreach (var uses in other.Uses) {
                 foreach (var found in uses) {
-                    if (ReferenceEquals(found.Word, use.Word) && (declarations || !found.Declares)) {
-                        locations.Add(Location(file, found.Line, found.Start, found.End));
+                    if (ReferenceEquals(found.Word, use.Word) && (declarations || !found.Declares) && Location(file, found.Line, found.Start, found.End) is { } location) {
+                        locations.Add(location);
                     }
                 }
             }
@@ -629,8 +639,14 @@ internal class LanguageServer(Stream input, Stream output) {
         return edits;
     }
 
-    private OrderedDictionary<string, object?> Location(string path, int line, int start, int end) =>
-        Of(("uri", open.TryGetValue(path, out var document) ? document.Uri : new Uri(path).AbsoluteUri), ("range", Range(line, start, line, end)));
+    private OrderedDictionary<string, object?>? Location(string path, int line, int start, int end) {
+        var uri = open.TryGetValue(path, out var document) ? document.Uri
+            : !FirstParty.IsFile(path) ? new Uri(path).AbsoluteUri
+            : serves ? $"{Scheme}:/{string.Join('/', path.Split('/').Select(Uri.EscapeDataString))}"
+            : null;
+
+        return uri is null ? null : Of(("uri", uri), ("range", Range(line, start, line, end)));
+    }
 
     private static OrderedDictionary<string, object?> Range(int line, int start, int lastLine, int end) =>
         Of(("start", Of(("line", Number(line)), ("character", Number(start)))), ("end", Of(("line", Number(lastLine)), ("character", Number(end)))));
