@@ -1085,14 +1085,15 @@ internal static partial class Words {
                 DELETE-FILE THROW
 
             Use it for a file that a program only needs while it runs, such as one to hand to a command.
-            Delete it when you've finished with it, because nothing else will.
+            Delete it when you've finished with it, because nothing else will, or let TEMP-FILE-EXECUTE or DELETE-LATER delete it for you.
             On Linux and macOS, only you can read it or write to it.
+            Its name starts with ians-forth- and ends with .tmp, such as /tmp/ians-forth-k3x9a2.tmp on Linux, so a file left behind is easy to find.
 
             It throws exception -37 if it can't make the file.
 
             TEMP-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: TEMP-DIR, DELETE-FILE
+            See also: TEMP-FILE-EXECUTE, TEMP-DIR, DELETE-FILE, DELETE-LATER
             """,
             Lifetime.ShortLived()
         ] =
@@ -1102,11 +1103,56 @@ internal static partial class Words {
                 }
 
                 try {
-                    return PushText(state, Path.GetTempFileName());
+                    return PushText(state, TemporaryFiles.MakeFile());
                 }
-                catch (IOException exception) {
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
                     return new Error(Errors.FileError, $"Unable to make a temporary file: {exception.Message}");
                 }
+            }),
+        ["TEMP-FILE-EXECUTE", """
+            ( i*x xt -- j*x )
+
+            Makes a new empty file for temporary files, as TEMP-FILE does, runs the word with the execution token xt with the file's path on top of the stack, and deletes the file when xt ends, whether it returns or throws.
+            The word takes ( i*x addr u -- j*x ).
+
+                : SORTED ( addr u -- )  S\" pear\napple\n" 2OVER SPIT-FILE  S" sort" 2SWAP 2 RUN  2DUP TYPE  DROP FREE THROW ;
+                ' SORTED TEMP-FILE-EXECUTE  \ apple
+                \ pear
+
+            The path lasts until xt ends, as the file does.
+            If xt has already deleted or renamed the file, there's nothing to delete, and if the file can't be deleted, it throws -64 as SCOPE-EXECUTE throws any release's error.
+            A task stopped by KILL or TIMEOUT-EXECUTE deletes the file as it ends, but a program stopped by SIGKILL leaves it, since nothing runs then.
+            It throws -37 if it can't make the file.
+
+            TEMP-FILE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TEMP-FILE, TEMP-DIR-EXECUTE, DELETE-LATER, SCOPE-EXECUTE
+            """,
+            Lifetime.Lent("file", "deleted")
+        ] =
+            new(state => {
+                if (state.Stack.Count < 1) {
+                    return Errors.Underflow(1);
+                }
+
+                if (!state.TryGetWord(state.Stack.Pop(), out var word)) {
+                    return Errors.Token();
+                }
+
+                if (state.Inspecting) {
+                    return Errors.Inspecting();
+                }
+
+                string path;
+
+                try {
+                    path = TemporaryFiles.MakeFile();
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+                    return new Error(Errors.FileError, $"Unable to make a temporary file: {exception.Message}");
+                }
+
+                return Lending(state, "TEMP-FILE-EXECUTE", path, word);
             }),
 
         ["TEMP-DIR", """
@@ -1117,14 +1163,15 @@ internal static partial class Words {
                 TEMP-DIR 2DUP DIR-EXISTS? .  \ -1
                 DELETE-TREE THROW
 
-            Use it for files that a program only needs while it runs, and delete it and everything in it with DELETE-TREE when you've finished.
+            Use it for files that a program only needs while it runs, and delete it and everything in it with DELETE-TREE when you've finished, or let TEMP-DIR-EXECUTE or DELETE-LATER delete it for you.
             On Linux and macOS, only you can see what's in it.
+            Its name starts with ians-forth-, as TEMP-FILE's does.
 
             It throws exception -37 if it can't make the folder.
 
             TEMP-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: TEMP-FILE, DELETE-TREE, PATH-JOIN
+            See also: TEMP-DIR-EXECUTE, TEMP-FILE, DELETE-TREE, PATH-JOIN
             """,
             Lifetime.ShortLived()
         ] =
@@ -1134,11 +1181,56 @@ internal static partial class Words {
                 }
 
                 try {
-                    return PushText(state, Directory.CreateTempSubdirectory("ians-forth-").FullName);
+                    return PushText(state, TemporaryFiles.MakeFolder());
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
                     return new Error(Errors.FileError, $"Unable to make a temporary folder: {exception.Message}");
                 }
+            }),
+        ["TEMP-DIR-EXECUTE", """
+            ( i*x xt -- j*x )
+
+            Makes a new empty folder for temporary files, as TEMP-DIR does, runs the word with the execution token xt with the folder's path on top of the stack, and deletes the folder and everything in it when xt ends, whether it returns or throws.
+            The word takes ( i*x addr u -- j*x ).
+
+                : BUILD-PAGE ( addr u -- )  2DUP S" page.html" PATH-JOIN  S" <p>Hi</p>" 2SWAP SPIT-FILE  S" page.html" PATH-JOIN SLURP-FILE  2DUP TYPE  DROP FREE THROW ;
+                ' BUILD-PAGE TEMP-DIR-EXECUTE  \ <p>Hi</p>
+
+            It deletes the folder as DELETE-TREE does, so a link in it is deleted, but not what the link points to.
+            The path lasts until xt ends, as the folder does.
+            If xt has already deleted or renamed the folder, there's nothing to delete, and if something in it can't be deleted, it throws -284 as SCOPE-EXECUTE throws any release's error.
+            A task stopped by KILL or TIMEOUT-EXECUTE deletes the folder as it ends, but a program stopped by SIGKILL leaves it, since nothing runs then.
+            It throws -37 if it can't make the folder.
+
+            TEMP-DIR-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TEMP-DIR, TEMP-FILE-EXECUTE, DELETE-LATER, DELETE-TREE, SCOPE-EXECUTE
+            """,
+            Lifetime.Lent("folder", "deleted")
+        ] =
+            new(state => {
+                if (state.Stack.Count < 1) {
+                    return Errors.Underflow(1);
+                }
+
+                if (!state.TryGetWord(state.Stack.Pop(), out var word)) {
+                    return Errors.Token();
+                }
+
+                if (state.Inspecting) {
+                    return Errors.Inspecting();
+                }
+
+                string path;
+
+                try {
+                    path = TemporaryFiles.MakeFolder();
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+                    return new Error(Errors.FileError, $"Unable to make a temporary folder: {exception.Message}");
+                }
+
+                return Lending(state, "TEMP-DIR-EXECUTE", path, word);
             }),
 
         ["HOME-DIR", """

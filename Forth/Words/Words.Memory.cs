@@ -623,7 +623,7 @@ internal static partial class Words {
         ["SCOPE-EXECUTE", """
             ( i*x xt -- j*x )
 
-            Runs the word with the execution token xt, and when it ends, whether it returns or throws, runs what EXECUTE-LATER, FREE-LATER and CLOSE-LATER registered while it ran, newest first, as Go's defer does at the end of a function.
+            Runs the word with the execution token xt, and when it ends, whether it returns or throws, runs what EXECUTE-LATER, FREE-LATER, CLOSE-LATER and DELETE-LATER registered while it ran, newest first, as Go's defer does at the end of a function.
             So a word can arrange to close what it opens right where it opens it, and it's closed even when something after that throws.
 
                 : RELEASED ( n -- )  ." released " . ;
@@ -733,6 +733,56 @@ internal static partial class Words {
             Lifetime.Registered("closes the file")
         ] =
             Later(Releasing("CLOSE-LATER", "CLOSE-FILE")),
+
+        ["DELETE-LATER", """
+            ( addr u -- reg )
+
+            Deletes the file or folder with the name in the string when the scope around it ends, a folder with everything in it, as DELETE-TREE does, and throws DELETE-FILE's or DELETE-TREE's ior if it can't.
+            It leaves the registration, which HAND-OVER, GIVE and DISMISS take, and which a word with no use for it drops.
+
+                : DRAFT ( -- )  S" draft.txt" DELETE-LATER DROP  S" Half done" S" draft.txt" SPIT-FILE ;
+                ' DRAFT SCOPE-EXECUTE
+                S" draft.txt" FILE-EXISTS? .  \ 0
+
+            It's for a temporary file or folder that outlives the word that made it, such as one from TEMP-FILE that a word returns to its caller with HAND-OVER, or gives to another task with GIVE.
+            TEMP-FILE-EXECUTE and TEMP-DIR-EXECUTE are simpler when one word uses the file from start to finish.
+            If there's nothing with the name when the scope ends, it does nothing, so a word can rename the file into place, as REPLACE-FILE does, and leave the scope nothing to delete.
+            It reads the name as it registers it, so changing the current folder with SET-DIR doesn't change what it deletes, and under FILE-SYSTEM-EXECUTE it deletes from that file system even after FILE-SYSTEM-EXECUTE ends.
+            There's no getting the files back, so check the name first.
+            A program stopped by SIGKILL never deletes them, since nothing runs then.
+
+            DELETE-LATER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TEMP-FILE, TEMP-FILE-EXECUTE, SCOPE-EXECUTE, HAND-OVER, GIVE, DELETE-TREE
+            """,
+            Lifetime.Registered("deletes it")
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                if (state.Inspecting) {
+                    return Errors.Inspecting();
+                }
+
+                var name = ReadText(state, address, length).ToString();
+
+                if (name.Length == 0 || name.Contains('\0')) {
+                    return Errors.Argument("Requires the name of a file or folder.");
+                }
+
+                var system = state.FileSystem;
+
+                stateStack.Push(Register(state, 0, Deleting("DELETE-LATER", system, system is DiskSystem ? Path.GetFullPath(name) : name)));
+
+                return Result.Ok;
+            }),
 
         ["HAND-OVER", """
             ( reg -- )
@@ -1095,6 +1145,28 @@ internal static partial class Words {
             return EndScope(state, depth, word.Call(state));
         });
     }
+
+    private static Result Lending(State state, string name, string path, Word word) {
+        var memory = state.Memory;
+        var address = memory.Allocate(path.Length);
+        var length = memory.Store(address, path);
+        var depth = OpenScope(state.Job);
+
+        Register(state, address, Deleting(name, state.Disk, path));
+        state.Stack.Push(address, length);
+
+        return EndScope(state, depth, word.Call(state));
+    }
+
+    private static Word Deleting(string name, FileSystem system, string path) => new(state => {
+        var address = state.Stack.Pop();
+
+        if (address != 0) {
+            state.Memory.TryFree(address);
+        }
+
+        return TemporaryFiles.Delete(system, path) is { } error ? error : Result.Ok;
+    }) { Name = name };
 
     private static Word BuiltIn(string name) =>
         TryGetBuiltIn(name, out var word, out _) ? word : throw new InvalidOperationException($"{name} isn't a built-in word.");

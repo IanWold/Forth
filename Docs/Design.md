@@ -190,7 +190,7 @@ The checker counts stack items and doesn't track who owns what.
 ## Memory and resources
 
 A program releases what it opens or allocates, with the word whose help names it, and Ian's Forth gives it a place to say so as soon as it has the thing.
-SCOPE-EXECUTE runs an xt, and when the xt ends, whether it returns or throws, it runs what FREE-LATER, CLOSE-LATER and EXECUTE-LATER registered inside it, newest first, as Go's defer does:
+SCOPE-EXECUTE runs an xt, and when the xt ends, whether it returns or throws, it runs what FREE-LATER, CLOSE-LATER, DELETE-LATER and EXECUTE-LATER registered inside it, newest first, as Go's defer does:
 
 ```forth
 : FIRST-LINE ( addr u -- )  S>FILE DUP CLOSE-LATER DROP  PAD 80 ROT READ-LINE THROW DROP  PAD SWAP TYPE ;
@@ -199,8 +199,10 @@ S\" one\ntwo" ' FIRST-LINE SCOPE-EXECUTE  \ one
 
 Each task's word is a scope of its own, and the whole program is the main task's, so what's registered outside any SCOPE-EXECUTE is released when the program ends.
 Each opening that one word closes or frees has a form that opens it, runs an xt with it on top of the stack, and releases it as the xt ends, such as OPEN-FILE-EXECUTE, ALLOCATE-EXECUTE and TABLE-EXECUTE.
+A temporary file or folder is released by deleting it, so TEMP-FILE-EXECUTE and TEMP-DIR-EXECUTE delete theirs as the xt ends, and DELETE-LATER registers one that has to last longer.
+No release runs when a program is killed with SIGKILL, so what TEMP-FILE and TEMP-DIR make has a name that starts with ians-forth-, to be found and deleted afterwards.
 
-FREE-LATER, CLOSE-LATER and EXECUTE-LATER each leave a registration, a number for what they registered, which a word drops when it has no other use for it.
+FREE-LATER, CLOSE-LATER, DELETE-LATER and EXECUTE-LATER each leave a registration, a number for what they registered, which a word drops when it has no other use for it.
 HAND-OVER gives a registration to the scope around the current one when the current one returns, so a word can open something inside a scope of its own, to have it released if the word fails, and still return it:
 
 ```forth
@@ -351,6 +353,14 @@ OPEN-HASH is a writer over one of the hashes, in C# beside them, and DIGEST leav
 MEMORY-PIPE joins two tasks through room for u characters, as they are, and its waits are a channel's, so TIMEOUT-EXECUTE, KILL, the fake clock and deadlock detection work on it.
 It has no -EXECUTE form, since its two ends usually belong to two tasks, and each closes its own: closing the writing end lets the reader finish, and closing the reading end makes the next write leave -76, as a socket's peer closing does.
 
+A file that other programs read, such as settings, is replaced whole rather than written over.
+REPLACE-FILE-EXECUTE writes a new file beside the old one, renames it over the old one when the xt returns, and deletes it if the xt throws, so a reader finds the old file or the new one, never part of either, and a program killed halfway leaves the old one as it was.
+REPLACE-FILE is that rename on its own.
+On Linux and macOS the rename is a single call to rename(2), which the system carries out in one step, while Windows' MoveFileEx doesn't promise that, and fails while another program has either file open.
+Neither copies, so a file on another file system gives -307 rather than a copy that could stop halfway.
+A power cut can lose what the system hadn't yet written to the disk, which SYNC-FILE waits for, so the xt syncs the new file before it returns when the file has to survive one.
+RENAME-FILE still refuses to replace a file, and SPIT-FILE still writes over one as it goes.
+
 ## Paths are text to the file words
 
 The file words take a path as text, and clean it as PATH-CLEAN does before the system sees it, as .NET and Go's filepath.Clean do, so `notes/drafts/..` is `notes` to them whatever drafts is.
@@ -412,7 +422,7 @@ A `vector`, a `table`, a `channel` and a `scanner` are what VECTOR, TABLE, CHANN
 JSON read by S>JSON is `json`, and XML read by S>XML is `xml`.
 An `interface` is an interface, and a `value` is a value of an implementation of one.
 A C library from OPEN-LIB is a `lib`, a color for the terminal is a `color`, and how OPEN-TEXT turns bytes into text, from UTF8, is an `encoding`.
-A registration from FREE-LATER, CLOSE-LATER or EXECUTE-LATER, which HAND-OVER, GIVE and DISMISS take, is a `reg`.
+A registration from FREE-LATER, CLOSE-LATER, DELETE-LATER or EXECUTE-LATER, which HAND-OVER, GIVE and DISMISS take, is a `reg`.
 
 Items on other stacks go in a group of their own after the data stack's.
 A floating-point number is `r`, in a group after `F:`, as in `( addr -- ) ( F: -- r )`.

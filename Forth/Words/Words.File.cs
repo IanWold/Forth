@@ -251,11 +251,11 @@ internal static partial class Words {
                 S" old.txt" S" new.txt" RENAME-FILE .  \ 0
                 S" new.txt" DELETE-FILE THROW
 
-            It doesn't work if there's already a file with the new name.
+            It doesn't work if there's already a file with the new name, so use REPLACE-FILE to replace one, as Gforth's RENAME-FILE does.
 
             Under FILE-SYSTEM-EXECUTE, it renames the file in that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
 
-            See also: DELETE-FILE, FILE-STATUS
+            See also: DELETE-FILE, FILE-STATUS, REPLACE-FILE
             """
         ] =
             Regions((state, from, fromLength, to, toLength) => {
@@ -266,6 +266,74 @@ internal static partial class Words {
 
                 return Result.Ok;
             }),
+
+        ["REPLACE-FILE", """
+            ( addr1 u1 addr2 u2 -- ior )
+
+            Renames the file named by the first string to the second, replacing the file that already has that name, if there is one.
+            The ior is 0 if it worked or -307 if it didn't.
+
+                S" Draft" S" draft.txt" SPIT-FILE
+                S" Final" S" final.txt" SPIT-FILE
+                S" draft.txt" S" final.txt" REPLACE-FILE .  \ 0
+                S" final.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ Draft
+
+            On Linux and macOS, it's one rename, which the file system does in one step, so another program that opens the second name finds the old file or the new one, whole, and never neither.
+            On Windows, it's MoveFileEx, which doesn't promise that, and it fails while another program has either file open.
+            It never copies, so both names have to be on the same file system.
+            A file in the system's folder for temporary files often can't replace one in your home folder for that reason, which is why REPLACE-FILE-EXECUTE writes the new file beside the old one.
+            It takes the names in the same order as RENAME-FILE, which refuses to replace a file.
+
+            Under FILE-SYSTEM-EXECUTE, it replaces the file in that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
+
+            REPLACE-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: REPLACE-FILE-EXECUTE, RENAME-FILE, SYNC-FILE
+            """
+        ] =
+            Regions((state, from, fromLength, to, toLength) => {
+                var source = ReadText(state, from, fromLength).ToString();
+                var target = ReadText(state, to, toLength).ToString();
+
+                state.Stack.Push(Attempt(() => state.FileSystem.Replace(source, target), Errors.ReplaceFileFailed));
+
+                return Result.Ok;
+            }),
+        ["REPLACE-FILE-EXECUTE", """
+            ( i*x addr u fam xt -- j*x )
+
+            Writes a new file in place of the one with the name in the string, so that other programs read the old file until the new one is finished.
+            It makes a new, hidden file beside the old one, runs the word with the execution token xt with its file id on top of the stack, and when xt returns, closes the new file and renames it over the old one, as REPLACE-FILE does.
+            The word takes ( i*x fileid -- j*x ).
+
+                : SAVE-UNITS ( fileid -- )  S" units=metric" ROT WRITE-LINE THROW ;
+                S" settings.txt" W/O ' SAVE-UNITS REPLACE-FILE-EXECUTE
+                S" settings.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ units=metric
+
+            If xt throws, it deletes the new file, so the old one stays as it was.
+            A program stopped partway, even by SIGKILL, leaves the old file whole too, along with the hidden file beside it, which has a name such as .settings.txt.ians-forth-k3x9a2.
+            On Linux and macOS, the rename is one step, so nothing reads half a file, but on Windows that isn't promised.
+
+            The fam is W/O or R/W, with BIN to write bytes, as for CREATE-FILE, and the new file starts empty.
+            If there's no file with the name yet, it makes one.
+            If the name is a link, it replaces the file that the link points to, and the link stays.
+            The new file gets the old one's permissions, as FILE-MODE gives them, but it's a new file, so whoever runs the program owns it, and a hard link to the old file keeps the old content.
+
+            A power cut is different, since the system may not have written the new file's bytes to the disk yet, so the file can come back as the old one or, on some file systems, empty.
+            SYNC-FILE on the file id before xt returns puts the bytes on the disk first, so the file comes back old or new, and whole.
+            It doesn't do that itself, since waiting for the disk takes time that most files don't need.
+
+            It throws CREATE-FILE's ior if it can't make the new file, and CLOSE-FILE's if it can't close it or -307 if it can't rename it, deleting the new file in either case.
+
+            Under FILE-SYSTEM-EXECUTE, it replaces the file in that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
+
+            REPLACE-FILE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: REPLACE-FILE, SYNC-FILE, CREATE-FILE-EXECUTE, SPIT-FILE
+            """,
+            Lifetime.Lent("file id", "closed")
+        ] =
+            Replacing(Releasing("REPLACE-FILE-EXECUTE", "CLOSE-FILE")),
 
         ["FILE-STATUS", """
             ( addr u -- x ior )
@@ -531,13 +599,71 @@ internal static partial class Words {
                 EXAMPLE CLOSE-FILE THROW
 
             Closing the file does this too, so you only need FLUSH-FILE if you keep it open.
+            It hands what was written to the system, so another program can read it, and a program that stops afterwards doesn't lose it, but the system may not write it to the disk until later, so SYNC-FILE waits for that.
 
             It's a selector of WRITER, so it also works on a file id made in Forth.
 
-            See also: CLOSE-FILE, WRITE-FILE, WRITER
+            See also: CLOSE-FILE, WRITE-FILE, WRITER, SYNC-FILE
             """
         ] =
             WithFile(-68, (_, file) => file.Flush(), 0),
+
+        ["SYNC-FILE", """
+            ( fileid -- ior )
+
+            Saves what's been written to a file, as FLUSH-FILE does, and then waits until it's on the disk, so it survives a power cut or a crash of the whole system.
+            The ior is 0 if it worked or -68 if it didn't.
+
+                S" example.txt" W/O CREATE-FILE THROW VALUE EXAMPLE
+                S" Hello" EXAMPLE WRITE-FILE THROW
+                EXAMPLE SYNC-FILE THROW
+                EXAMPLE CLOSE-FILE THROW
+
+            The system keeps what's written to a file in memory and writes it to the disk when it suits, often seconds later, so it's lost if the power goes before then.
+            SYNC-FILE is for a file that has to be there afterwards, such as a game's saved progress or a file that REPLACE-FILE-EXECUTE is about to put in place of another, where it goes before the word returns.
+            It's fsync on Linux, F_FULLFSYNC on macOS, which also asks the drive to save what it holds in its own memory, and FlushFileBuffers on Windows.
+            If Ctrl+C, TIMEOUT-EXECUTE or KILL stops it while it waits, the system still goes on to save the file.
+            On a file id with no file on the disk beneath it, such as a string from S>FILE, a pipe, a file in MEMORY-SYSTEM or a file id made in Forth, it does what FLUSH-FILE does.
+
+            SYNC-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: FLUSH-FILE, REPLACE-FILE-EXECUTE, CLOSE-FILE
+            """,
+            Waiting.Always
+        ] =
+            Take((state, id) => {
+                if (!state.TryGetFile(id, out var file)) {
+                    state.Stack.Push(-68);
+                    return Result.Ok;
+                }
+
+                try {
+                    file.Flush();
+
+                    if (file.Beneath is StreamFid { Disk: { } disk }) {
+                        var syncing = Task.Run(() => disk.Flush(flushToDisk: true));
+
+                        if (state.Scheduler.Await(syncing, waits: "waits for the disk") is Error error) {
+                            return error;
+                        }
+
+                        syncing.GetAwaiter().GetResult();
+                    }
+
+                    state.Stack.Push(0);
+                }
+                catch (Refusal refusal) {
+                    state.Stack.Push(refusal.Error.Code);
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
+                catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException or UnauthorizedAccessException) {
+                    state.Stack.Push(-68);
+                }
+
+                return Result.Ok;
+            }),
 
         ["REPOSITION-FILE", """
             ( ud fileid -- ior )
@@ -979,12 +1105,14 @@ internal static partial class Words {
             It writes the string as UTF-8 text.
             It doesn't add a line break at the end, so put one in the string with S\" if you want one.
             It throws exception -37 if it can't write the file.
+            It writes over the file as it goes, so a program stopped partway leaves only part of the string in it, and another program reading the file can see it half-written.
+            For a file that something else reads, such as settings, REPLACE-FILE-EXECUTE puts the whole new file in place in one step instead.
 
             Under FILE-SYSTEM-EXECUTE, it writes the file to that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
 
             SPIT-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: SLURP-FILE, WRITE-FILE, CREATE-FILE
+            See also: SLURP-FILE, WRITE-FILE, CREATE-FILE, REPLACE-FILE-EXECUTE
             """
         ] =
             Regions((state, text, length, address, nameLength) => {
@@ -1617,6 +1745,62 @@ internal static partial class Words {
 
         return Interpreter.Include(state, path, true);
     }
+
+    private static Word Replacing(Word release) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 4) {
+            return Errors.Underflow(4);
+        }
+
+        if (!state.TryGetWord(stateStack.Pop(), out var word)) {
+            return Errors.Token();
+        }
+
+        var method = stateStack.Pop();
+
+        if (!TryPopRegion(state, out var address, out var length)) {
+            return Errors.Range();
+        }
+
+        var name = ReadText(state, address, length).ToString();
+        var system = state.FileSystem;
+        (Stream Stream, string Temporary, string Target) beside;
+
+        try {
+            beside = system.Beside(name, (method & ~Binary) == WriteOnly ? FileAccess.Write : FileAccess.ReadWrite);
+        }
+        catch (Refusal refusal) {
+            return refusal.Error;
+        }
+        catch (Interruption interruption) {
+            return interruption.Error;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+            return new Error(-63, $"Unable to make a file beside {name}: {exception.Message}");
+        }
+
+        stateStack.Push(state.OpenFile(Fid.Of(beside.Stream, (method & Binary) != 0, (beside.Stream as FileStream)?.Name)));
+
+        var depth = OpenScope(state.Job);
+
+        Register(state, stateStack.Peek(), release);
+
+        var result = EndScope(state, depth, word.Call(state));
+
+        try {
+            if (result is Ok) {
+                system.Replace(beside.Temporary, beside.Target);
+                return result;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+            result = new Error(Errors.ReplaceFileFailed, $"Unable to replace {name}: {exception.Message}");
+        }
+
+        TemporaryFiles.Delete(system, beside.Temporary);
+
+        return result;
+    });
 
     private static Word Opening(FileMode mode, long failure) => new(state => {
         var stateStack = state.Stack;

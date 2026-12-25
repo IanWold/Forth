@@ -85,6 +85,29 @@ internal class MemorySystem(State state) : FileSystem {
         Touch(Parent(target));
     }
 
+    public override void Replace(string from, string to) {
+        var source = Inside(from);
+        var target = Inside(to);
+
+        if (Status(source) != PathKind.File) {
+            throw new FileNotFoundException();
+        }
+
+        if (source == target) {
+            return;
+        }
+
+        if (Status(target) == PathKind.Folder) {
+            throw new IOException($"Requires a file, but {to} is a folder.");
+        }
+
+        if (Status(target) == PathKind.File) {
+            Delete(target);
+        }
+
+        Rename(source, target);
+    }
+
     public override void MakeFolder(string path) {
         var clean = Inside(path);
         List<string> made = [];
