@@ -150,6 +150,8 @@ Since `REQUIRE` checks a package's files, a package can't be changed where it is
 
 A package is a git repository with the package's code at its top, and one package to a repository. The main file has the package's name, as in `sqlite.fth`, unless `MAIN` in the package's project file names another, and the program can load any other file in it by its path, as in `REQUIRE sqlite/extras.fth`. A package's own files load each other by their paths, as in `REQUIRE extras.fth`, since the name that a program gives the package is the program's to choose. A package's name has only lowercase letters, digits and hyphens, so that it's the same on every computer, including ones whose folders ignore case.
 
+The [package template](https://github.com/IanWold/forth-package-template) is a repository to start one from, with a project file that sets `MAIN`, a package with one word and its help, tests, a README, a license, notes for coding agents and a workflow that tests it, and the [package tutorial](WritePackage.md) starts from it.
+
 A package compiles against the words that Ian's Forth starts with, so nothing a program does before `REQUIRE` changes what the package's code means. While it loads, `FORTH` has only the built-in words, and not the ones the program has defined since. The search order has the package's own word list, where its new words go, then `FORTH`, then the word lists of the packages that it `REQUIRE`s itself. `BASE` is decimal, the stack is empty, and no interface or implementation is open, and all of those go back to how they were afterwards. A package has to leave the stack empty too, so `REQUIRE` stops with exception -22 if it leaves anything there, which usually means a `PACKAGE` without its `END-PACKAGE`.
 
 A package's words are in a word list of their own already, so all it has to do is keep out of sight the words that only help the others, with `PACKAGE`, `PRIVATE` and `PUBLIC`:
@@ -200,6 +202,32 @@ TODAY SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ Sunny
 ```
 
 A package can call the functions of a C library, such as SQLite's, with `C-LIBRARY` and `C-FUNCTION`, and carry a copy of the library for the platforms that don't have it. The [Calling C guide](CallingC.md) explains how, and says what a package that binds a library should do.
+
+## Testing a package on every system
+
+A package that works on your computer can still fail on another system, where paths, line endings or a C library differ. The [package template](https://github.com/IanWold/forth-package-template) comes with a GitHub Actions workflow that runs the package's tests on Linux, macOS and Windows for every push and pull request, and once a week, so a new release of Ian's Forth that breaks the package shows up even when nothing in the package has changed. It installs Ian's Forth with the Action in Ian's Forth's own repository, which any workflow can use:
+
+```yaml
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ ubuntu-latest, macos-latest, windows-latest ]
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - uses: actions/checkout@v7
+    - uses: IanWold/Forth@0.12.0
+      with:
+        version: latest
+    - run: ians-forth --test tests/*.fth
+```
+
+`version` names the release of Ian's Forth to install, such as `0.12.0`, or `latest` for the newest one, which is what the Action installs without it. The `@0.12.0` after `IanWold/Forth` is the version of the Action itself, which comes with each release, so a workflow keeps installing Ian's Forth the same way until you change it. The Action runs the install script that a person would, `install.sh` on Linux and macOS and `install.ps1` on Windows, so it checks what it downloads against the release's SHA256SUMS file, and then it puts `ians-forth` on the PATH for the steps after it. Releases up to 0.11.0 have no SHA256SUMS, so the Action installs those with their own install scripts, without the check, and warns that it did.
+
+On Windows, a workflow runs its commands in PowerShell, which passes `tests/*.fth` along as it is rather than finding the files it names, so the template's workflow runs its commands in bash on every system, as `shell: bash` says.
 
 ## Building a program that uses packages
 

@@ -5,6 +5,8 @@ namespace Forth.Tests;
 public class PackageTests {
     private static readonly string Program = Path.Combine(AppContext.BaseDirectory, "ians-forth");
 
+    private static readonly string Template = Path.Combine(Suite.Root, "Templates/package");
+
     [Fact(Timeout = 60_000)]
     public async Task WhereRequireLooks() {
         var cancellation = TestContext.Current.CancellationToken;
@@ -969,6 +971,31 @@ public class PackageTests {
 
         Assert.Equal((0, "2 tests passed.\n", ""), await Run(workspace, "app", "--test", "tests/drawing-test.fth"));
         Assert.Equal((0, "1 test passed.\ntests/forgetful-test.fth left 1 block of memory allocated:\ntests/forgetful-test.fth:2: ALLOCATE\n", ""), await Run(workspace, "app", "--test", "tests/forgetful-test.fth"));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task TemplateIsReadyToUse() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(TemplateIsReadyToUse)));
+        var empty = Directory.CreateDirectory(Path.Combine(workspace, "empty")).FullName;
+
+        Copy(Template, Path.Combine(workspace, "repos/wind-forth"));
+
+        string[] tests = [.. Directory.GetFiles(Path.Combine(workspace, "repos/wind-forth/tests"), "*.fth").Select(path => $"tests/{Path.GetFileName(path)}").Order(StringComparer.Ordinal)];
+
+        Assert.Equal((0, "5 tests passed.\n", ""), await Run(workspace, "repos/wind-forth", ["--test", .. tests]));
+        Assert.Equal((0, "", ""), await Run(workspace, "repos/wind-forth", ["--check", .. tests]));
+        Assert.Equal((0, "", ""), await Run(workspace, "repos/wind-forth", "--format", "--check"));
+        Assert.Equal((0, "", ""), await Run(workspace, "repos/wind-forth", ["--get", "--check"], path: empty));
+
+        await Tag(workspace, "repos/wind-forth", "v1.0.0", [], cancellation);
+        await Write(workspace, [
+            ("station/project.fth", "DEPENDS gusts ../repos/wind-forth v1.0.0\n"),
+            ("station/station.fth", "REQUIRE gusts\n42 BEAUFORT . CR\n"),
+        ], cancellation);
+
+        Assert.Equal((0, "Got gusts v1.0.0\n", ""), await Run(workspace, "station", "--get"));
+        Assert.Equal((0, "6 \n", ""), await Run(workspace, "station", "station.fth"));
     }
 
     private static async Task Install(string workspace, (string Name, string Text)[] files, CancellationToken cancellation) {

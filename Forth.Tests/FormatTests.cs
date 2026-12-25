@@ -3,7 +3,7 @@ using System.Text;
 namespace Forth.Tests;
 
 public class FormatTests {
-    private static readonly string[] Ours = ["AgentTasks", "Benchmarks", "Editors/vscode/test/workspace", "Examples", "Forth/Library", "Forth.Tests/Programs", "Packages"];
+    private static readonly string[] Ours = ["AgentTasks", "Benchmarks", "Editors/vscode/test/workspace", "Examples", "Forth/Library", "Forth.Tests/Programs", "Packages", "Templates"];
 
     private static readonly string[] Deliberate = ["Forth.Tests/Programs/corpus", "Forth.Tests/Programs/prompt"];
 
