@@ -2,6 +2,7 @@ namespace Forth;
 
 internal class ForthFid(State state, Instance instance) : Fid {
     private const int Chunk = 4096;
+    private const int Most = 1 << 16;
 
     private long[] buffer = [];
     private byte[] bytes = [];
@@ -75,7 +76,7 @@ internal class ForthFid(State state, Instance instance) : Fid {
     public override int Read(Span<long> output) {
         Resume();
 
-        if (output.IsEmpty || (start == end && !Fill())) {
+        if (output.IsEmpty || (start == end && !Fill(Math.Min(output.Length, Most)))) {
             return 0;
         }
 
@@ -91,7 +92,7 @@ internal class ForthFid(State state, Instance instance) : Fid {
     public override int ReadBytes(Span<byte> output) {
         Resume();
 
-        if (start == end && !Fill()) {
+        if (output.IsEmpty || (start == end && !Fill(Math.Min(output.Length, Most)))) {
             return 0;
         }
 
@@ -134,6 +135,24 @@ internal class ForthFid(State state, Instance instance) : Fid {
 
     public override void Skip(int count) =>
         start += count;
+
+    public override int Line(Span<long> output) {
+        if (returned) {
+            return 0;
+        }
+
+        var held = buffer.AsSpan(start, Math.Min(end - start, output.Length));
+        var count = 0;
+
+        while (count < held.Length && held[count] is >= 0 and not ('\n' or '\r')) {
+            count++;
+        }
+
+        held[..count].CopyTo(output);
+        start += count;
+
+        return count;
+    }
 
     public override void Write(ReadOnlySpan<long> text) {
         Settle();
@@ -180,7 +199,7 @@ internal class ForthFid(State state, Instance instance) : Fid {
         Call(Interface.Closer, 0, 0);
     }
 
-    private bool Fill() {
+    private bool Fill(int want = Chunk) {
         var keep = mark >= 0 ? mark : start;
 
         if (keep > 0) {
@@ -193,28 +212,35 @@ internal class ForthFid(State state, Instance instance) : Fid {
             mark = mark >= 0 ? 0 : -1;
         }
 
-        if (buffer.Length - end < Chunk) {
-            Array.Resize(ref buffer, Math.Max(buffer.Length * 2, end + Chunk));
+        if (buffer.Length - end < want) {
+            Array.Resize(ref buffer, Math.Max(buffer.Length * 2, end + want));
             Array.Resize(ref bytes, buffer.Length);
         }
 
         var memory = state.Memory;
-        var address = memory.Allocate(Chunk);
+        var address = memory.Allocate(want);
 
         try {
-            Call(Interface.Reader, 0, 1, address, Chunk);
+            Call(Interface.Reader, 0, 1, address, want);
 
             var count = state.Stack.Pop();
 
-            if (count is < 0 or > Chunk) {
-                throw new Interruption(Errors.Argument($"READ-FILE in {instance.Implementation.Name} left {count}, which isn't from 0 to {Chunk}."));
+            if (count < 0 || count > want) {
+                throw new Interruption(Errors.Argument($"READ-FILE in {instance.Implementation.Name} left {count}, which isn't from 0 to {want}."));
             }
 
             if (!memory.Contains(address, count)) {
                 throw new Interruption(Errors.Address());
             }
 
-            memory.Span(address, (int)count).CopyTo(buffer.AsSpan(end));
+            var filled = buffer.AsSpan(end, (int)count);
+
+            memory.Span(address, (int)count).CopyTo(filled);
+
+            if (filled.IndexOfAnyInRange(long.MinValue, -1) is >= 0 and var index) {
+                throw new Interruption(new Error(Errors.TypeMismatch, $"READ-FILE in {instance.Implementation.Name} left {filled[index]} at index {index}, which isn't a character, since a read can't leave a negative cell."));
+            }
+
             end += (int)count;
 
             return count > 0;
@@ -228,7 +254,7 @@ internal class ForthFid(State state, Instance instance) : Fid {
         if (returned) {
             returned = false;
 
-            if ((start < end || Fill()) && buffer[start] == '\n') {
+            if ((start < end || Fill(1)) && buffer[start] == '\n') {
                 start++;
             }
         }

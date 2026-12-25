@@ -10,7 +10,27 @@ internal static partial class Words {
     private const long Utf8 = 1;
     private const long Strict = 2;
 
-    private static WordSet FileWords() => new("Files") {
+    private static WordSet FileWords() => new("Files", library: Libraries.Files) {
+        Lifetimes = {
+            ["OPEN-LIMIT"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
+            ["OPEN-SLICE"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
+            ["OPEN-CONCAT"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
+            ["OPEN-TEE"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
+            ["OPEN-FANOUT"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
+            ["OPEN-COUNTING"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
+            ["OPEN-BUFFERED"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
+            ["MEMORY-PIPE"] = Lifetime.Caller("Each file id", "CLOSE-FILE"),
+            ["OPEN-LIMIT-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
+            ["OPEN-SLICE-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
+            ["OPEN-CONCAT-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
+            ["OPEN-TEE-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
+            ["OPEN-FANOUT-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
+            ["OPEN-COUNTING-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
+            ["OPEN-BUFFERED-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
+        },
+        Waits = {
+            ["COPY-EXACTLY"] = Waiting.When("When fileid1 or fileid2 is a socket, a pipe, a serial port or an end of a MEMORY-PIPE, it waits for the other end."),
+        },
         // File access
         ["R/O", """
             ( -- fam )
@@ -702,7 +722,19 @@ internal static partial class Words {
                         var count = 0;
 
                         while (count < length) {
-                            var code = bytes is not null && bytes.Ascii(out var ascii) ? ascii : file.Read();
+                            long code;
+
+                            if (bytes is not null) {
+                                code = bytes.Ascii(out var ascii) ? ascii : file.Read();
+                            }
+                            else if (file.Line(state.Memory.Span(address + count, length - count)) is > 0 and var copied) {
+                                count += copied;
+                                continue;
+                            }
+                            else {
+                                code = file.Read();
+                            }
+
                             if (code is < 0 or '\n') {
                                 atEnd = code < 0 && count == 0;
                                 break;
@@ -1083,6 +1115,10 @@ internal static partial class Words {
                             }
 
                             memory[line + length++] = code;
+
+                            if (bytes is null) {
+                                length += file.Line(memory.Span(line + length, (int)(capacity - length)));
+                            }
                         }
 
                         if (code == '\r') {

@@ -326,7 +326,8 @@ internal class State {
     }
 
     public WordList CreateWordList(string? name = null) {
-        var list = new WordList(WordLists.Max(candidate => candidate.Id) + 1, name, []);
+        var id = Compiler.Library is null ? WordLists.Max(candidate => candidate.Id) + 1 : Math.Min(WordLists.Min(candidate => candidate.Id), 0) - 1;
+        var list = new WordList(id, name, []);
         WordLists.Add(list);
         return list;
     }

@@ -292,7 +292,9 @@ S" run.log" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ 3 files copied
 
 Inside a method, the file word's own name still means the built-in word, since a definition can't find itself until it's finished, so `TEE`'s `WRITE-FILE` writes to the files it was given. A definition that comes after it in the implementation finds the method instead.
 
-A `READ-FILE` method stores up to u1 characters at addr and leaves how many it stored, with 0 for the end of the file. It can store fewer than u1 and more the next time, as text arriving over a network does, and the words that read lines put the pieces back together. This reader gives another file's text four characters at a time, which makes a good test for a word that reads lines:
+`TEE` is here to show how a file id is made: Ian's Forth has this writer already, as `OPEN-FANOUT`, which takes any number of file ids, as [Streams](#streams) shows.
+
+A `READ-FILE` method stores up to u1 characters at addr and leaves how many it stored, with 0 for the end of the file. It can store fewer than u1 and more the next time, as text arriving over a network does, and the words that read lines put the pieces back together. This reader gives another file's text four characters at a time, which makes a good test for a word that reads lines, and the iotest package's `OPEN-TRICKLE`, in [Testing](Testing.md#testing-with-streams), gives as few as you ask:
 
 ```forth
 BEGIN-IMPLEMENTATION TRICKLE
@@ -558,6 +560,75 @@ SHOPPING CLOSE-FILE THROW
 ```
 
 A file, a string or a file in a file system has the rest of its data already, so `READ-FILE` on one leaves as much as it's asked for until the end, as the standard says.
+
+A stream can pass through other file ids on its way, each a layer over the one beneath it, as `OPEN-TEXT` is. `OPEN-CONCAT` reads several streams one after another, `OPEN-LIMIT` ends after so many characters, `OPEN-COUNTING` adds what passes through to a cell, and `OPEN-TEE` writes what it reads into another file id as well, as Go's `io.TeeReader` does. `OPEN-HASH` makes a file id that hashes what's written to it, and `DIGEST` leaves the hash so far, so a tee into one hashes a stream while the program reads it, rather than reading it twice:
+
+```forth
+: LATER ( fileid -- fileid )  DUP CLOSE-LATER DROP ;
+VARIABLE PASSED
+' SHA256 OPEN-HASH VALUE HASHED
+: .WORD ( addr u -- )  TYPE SPACE ;
+: READ-BOTH ( -- )
+    S\" north 12\n" S>FILE LATER  S\" south 9\n" S>FILE LATER  2 OPEN-CONCAT THROW LATER
+    PASSED OPEN-COUNTING THROW LATER  HASHED OPEN-TEE THROW LATER
+    ['] .WORD EACH-LINE ;
+' READ-BOTH SCOPE-EXECUTE  \ north 12 south 9
+PASSED ?  \ 17
+HASHED DIGEST >HEX TYPE  \ 1a0b7de547064d70de13e4f884a1856e07079ff3b71003783a23b860f385871e
+HASHED CLOSE-FILE THROW
+```
+
+Each layer leaves the file id beneath it open, and yours, as `OPEN-TEXT` does, so `CLOSE-LATER` in a scope suits them: it closes the newest first, each layer before what it reads, even when reading fails partway. Each has an `-EXECUTE` form too, such as `OPEN-LIMIT-EXECUTE`, which closes the layer when its word ends. `OPEN-SLICE` reads part of a file that seeks, so many characters from a position, and seeks within that part, so a word that reads a whole file reads one record of a bigger one. The [access logs example](https://github.com/IanWold/Forth/tree/main/Examples/logs) reads a set of rotated logs, some of them gzipped, as one stream this way, with a limit, a count and a hash.
+
+The layers read what they're asked for and no more, so a tee or a count holds what the program has read. A word that reads lines reads a block ahead to find where each line ends, so beneath `READ-LINE` and `EACH-LINE` they run ahead by up to a block, as they would under any reader.
+
+`OPEN-FANOUT` is the writer's side of `OPEN-TEE`: what's written to it goes to each file id it was given, as `TEE` in [Making a file id in Forth](#making-a-file-id-in-forth) does for two. A write stops at the first file id that fails and leaves its ior, and `FLUSH-FILE` flushes every one and leaves the first ior that isn't 0:
+
+```forth
+S" copy.txt" W/O CREATE-FILE THROW VALUE KEPT-COPY
+STDOUT KEPT-COPY 2 OPEN-FANOUT THROW VALUE BOTH-WAYS
+: ANNOUNCE ( -- )  ." 3 files copied" ;
+' ANNOUNCE BOTH-WAYS OUTFILE-EXECUTE  \ 3 files copied
+BOTH-WAYS CLOSE-FILE THROW  KEPT-COPY CLOSE-FILE THROW
+S" copy.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ 3 files copied
+```
+
+A write to a socket or a program's pipe goes out as it's made, one call to the system each, so a program that prints into one a number or a character at a time spends most of its time making calls. `OPEN-BUFFERED` keeps up to 4,096 characters and writes them together, when it's full, at `FLUSH-FILE` and when it's closed, which made a million short writes to a socket more than twice as fast. A file has a buffer of its own already, and a second one only slows it down, so `OPEN-BUFFERED` refuses a file id that seeks with -21:
+
+```forth
+VARIABLE NUMBERS
+NUMBERS $>FILE VALUE INTO-NUMBERS
+INTO-NUMBERS OPEN-BUFFERED THROW VALUE GATHERED
+: COUNT-TO ( n -- )  1+ 1 DO  I .  LOOP ;
+5 ' COUNT-TO GATHERED OUTFILE-EXECUTE
+NUMBERS $@ NIP .  \ 0
+GATHERED CLOSE-FILE THROW  NUMBERS $@ TYPE  \ 1 2 3 4 5
+INTO-NUMBERS CLOSE-FILE THROW  NUMBERS $FREE
+```
+
+`MEMORY-PIPE` joins two tasks as a pipe joins two programs. It leaves two file ids, the end to read and the end to write, with room for so many characters between them, so a writer waits while it's full and a reader waits while it's empty, and neither task gets far ahead of the other. Closing the writing end lets the reader read what's left and then the end, and closing the reading end makes the next write leave -76, as a socket whose other end has closed does. The two ends usually belong to two tasks, so each closes its own:
+
+```forth
+TASK PRODUCER  PRODUCER CONSTRUCT
+: PRODUCE ( fileid -- )  DUP CLOSE-LATER DROP  4 1 DO  I N>S 2 PICK WRITE-LINE THROW  LOOP  DROP ;
+64 MEMORY-PIPE  1 ' PRODUCE PRODUCER START-TASK-WITH  VALUE FROM-PRODUCER
+FROM-PRODUCER ' .WORD EACH-LINE  \ 1 2 3
+FROM-PRODUCER CLOSE-FILE THROW  PRODUCER JOIN
+```
+
+The waits are those of channels, so `TIMEOUT-EXECUTE`, `KILL` and the fake clock work on them, and a task that fills a pipe that no other task reads throws -261 rather than waiting forever.
+
+`COPY-FID` copies to the end, and `COPY-EXACTLY` copies so many characters and leaves -39 if the stream ends first, as `READ-EXACTLY` does, so a protocol that sends a length and then that many bytes can pass them on. `OPEN-LIMIT` and then `COPY-FID` copies at most so many instead:
+
+```forth
+S" abcdefgh" S>FILE VALUE LETTERS
+VARIABLE FIRST-FIVE
+FIRST-FIVE $>FILE VALUE INTO-FIVE
+LETTERS INTO-FIVE 5 COPY-EXACTLY . .  \ 0 5
+FIRST-FIVE $@ TYPE  \ abcde
+LETTERS INTO-FIVE 5 COPY-EXACTLY . .  \ -39 3
+INTO-FIVE CLOSE-FILE THROW  LETTERS CLOSE-FILE THROW  FIRST-FIVE $FREE
+```
 
 ## Watching a program as you write it
 

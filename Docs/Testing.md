@@ -207,6 +207,39 @@ The tasks that the word starts are on the fake clock too, and `FAKE-CLOCK-EXECUT
 
 A `TIMEOUT-EXECUTE` around `FAKE-CLOCK-EXECUTE` keeps to the real clock, so it still stops a test that never ends.
 
+## Testing with streams
+
+A word that reads from a file id gets whole strings in its tests, but a socket or a pipe gives what has arrived, which can be less than it asked for. The iotest package comes with Ian's Forth, and `REQUIRE iotest` gives a test file ids that behave as those do: `OPEN-TRICKLE` reads and writes at most so many characters at a time, `OPEN-SLOW` waits before each read and write, and `OPEN-FAILING` fails partway with the ior you give it. This word reads a station's four-letter code with `READ-FILE`, which works on a string but not on a stream that gives one character at a time:
+
+```forth
+REQUIRE iotest
+: STATION-CODE ( fileid -- addr u )  PAD 4 ROT READ-FILE THROW  PAD SWAP ;
+S" KMSP" S>FILE VALUE SENT
+SENT 1 OPEN-TRICKLE THROW VALUE ARRIVING
+T{ ARRIVING STATION-CODE S" KMSP" COMPARE -> 0 }T
+\ INCORRECT RESULT: T{ ARRIVING STATION-CODE S" KMSP" COMPARE -> 0 }T
+\ Actual: -1
+ARRIVING CLOSE-FILE THROW  SENT CLOSE-FILE THROW
+```
+
+With `READ-EXACTLY` in place of `READ-FILE`, the word waits for all four, and the test passes. `OPEN-SLOW` waits on the fake clock under `FAKE-CLOCK-EXECUTE`, as [Testing with time](#testing-with-time) explains, so a test of a timeout over a slow stream takes no time at all.
+
+`CHECK-READER` tests a file id itself, such as one made in Forth or a package's own. It reads one 1, 2, 3, 7, 64 and 4,096 characters at a time, checks that each read keeps the contracts that [Streams](Scripting.md#streams) describes, and checks that each time it reads the string you give it. This reader passes its file's text on with `READ-EXACTLY`, which leaves -39 when fewer characters are left than it's asked for, where a reader should leave what's left and 0 at the end:
+
+```forth
+BEGIN-IMPLEMENTATION RECORDS
+    READER IMPLEMENTATION
+    CLOSER IMPLEMENTATION
+    : READ-FILE ( addr u1 fileid -- u2 ior )  READ-EXACTLY ;
+    : CLOSE-FILE ( fileid -- ior )  CLOSE-FILE ;
+END-IMPLEMENTATION
+: QUIET ( -- fileid )  S" quiet please" S>FILE RECORDS ;
+' QUIET S" quiet please" ' CHECK-READER CATCH .  \ -279
+-279 ERROR$ TYPE  \ iotest: Reading 1 at a time left the ior -39 after 12 characters.
+```
+
+The word that `CHECK-READER` takes makes a new file id each time, since a stream can only be read once. `CHECK-WRITER` does the same for a writer, and `CHECK-FILE-SYSTEM` walks a file system and checks each folder and file in it, as Go's testing/iotest and testing/fstest packages do. Each throws -279 with what's wrong, so they work inside `T{` and `}T` or on their own, and the tests of the [access logs example](https://github.com/IanWold/Forth/tree/main/Examples/logs) read its logs through the kit's file ids.
+
 ## Assertions
 
 An assertion, from Gforth, checks something that should always be true when a definition runs. The code between `ASSERT(` and `)` should leave a flag, and when the flag is false, the assertion throws an exception that says where it is. Save this as `stock.fth`:
