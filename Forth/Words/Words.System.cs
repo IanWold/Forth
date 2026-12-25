@@ -110,12 +110,13 @@ internal static partial class Words {
                 S" NO-SUCH-VARIABLE" GETENV NIP .  \ 0
 
             Environment variables are settings that every program can read, such as PATH, which lists the folders where the operating system looks for commands.
+            It reads Ian's Forth's own, which SETENV changes and PROGRAM-ENV-EXECUTE doesn't.
 
             To keep it for longer, copy it with SAVE-MEM, or keep it in a variable with $!.
 
             GETENV isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: SYSTEM, ARG
+            See also: SETENV, PROGRAM-ENV-EXECUTE, SYSTEM, ARG
             """,
             Lifetime.ShortLived()
         ] =
@@ -135,10 +136,14 @@ internal static partial class Words {
 
                 S" Ada" S" GREETING_NAME" SETENV
                 S" GREETING_NAME" GETENV TYPE  \ Ada
-                S" echo Hello, $GREETING_NAME" SYSTEM  \ Hello, Ada
+                S" printenv" S" GREETING_NAME" 2 RUN  2DUP TYPE  DROP FREE THROW  \ Ada
 
             It takes the value first and then the name, as ! takes the value and then the address.
-            Commands that SYSTEM, SH-GET and OPEN-PIPE run see the new value too, so a program can pass them a setting without putting it in the command, where the shell would read it.
+            Programs that RUN, OPEN-PROGRAM and the other words that run programs start afterwards see the new value too, so a program can pass them a setting without putting it in their arguments.
+            A shell reads it as well, so a command that SYSTEM runs can use it in place of text that the shell would have to be given quoted:
+
+                S" echo Hello, $GREETING_NAME" SYSTEM  \ Hello, Ada
+
             On Windows, cmd writes the variable as %GREETING_NAME% instead.
 
             An empty value removes the variable:
@@ -146,12 +151,14 @@ internal static partial class Words {
                 S" " S" GREETING_NAME" SETENV
                 S" GREETING_NAME" GETENV NIP .  \ 0
 
-            It only changes the variables of Ian's Forth and the commands it runs, not those of the shell that started it.
+            The environment belongs to the process, so the new value is there for every task and every program they start; PROGRAM-ENV-EXECUTE sets a variable for the programs that one word starts instead.
+            It only changes the variables of Ian's Forth and the programs it runs, not those of the shell that started it.
+            A C library that a program calls through C-LIBRARY doesn't see the change either, since .NET keeps its own copy of the variables, so getenv in C reads them as they were when Ian's Forth started.
             It throws exception -24 if the name is empty or has = in it.
 
             SETENV isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: GETENV, SYSTEM, SH-GET
+            See also: GETENV, PROGRAM-ENV-EXECUTE, RUN, SYSTEM
             """
         ] =
             Regions((state, value, valueLength, address, nameLength) => {
@@ -170,6 +177,101 @@ internal static partial class Words {
                 Environment.SetEnvironmentVariable(name, text.IsEmpty ? null : text.ToString());
 
                 return Result.Ok;
+            }),
+
+        ["PROGRAM-ENV-EXECUTE", """
+            ( i*x addr1 u1 addr2 u2 xt -- j*x )
+
+            Runs the word with the execution token xt, with the environment variable named by the second string set to the first string for the programs that it starts.
+
+                : GREETING ( -- )  S" printenv" S" GREETING_NAME" 2 RUN  2DUP TYPE  DROP FREE THROW ;
+                S" Ada" S" GREETING_NAME" ' GREETING PROGRAM-ENV-EXECUTE  \ Ada
+
+            It takes the value first and then the name, as SETENV does, and an empty value removes the variable for them.
+            Unlike SETENV, it changes nothing for Ian's Forth itself or for other tasks, so GETENV still leaves the value from before, and tasks that run programs at the same time can each give theirs a different value.
+            RUN, RUN-WITH, RUN-ERRORS, OPEN-PROGRAM, SYSTEM, SH-GET and OPEN-PIPE all start their programs with it, and RUN looks for its program in the folders that its PATH names.
+
+            Inside another one, the programs get both variables, and the inner one's value of a variable that both set.
+            Afterwards, programs get the variables they got before, even if the word throws an exception.
+            Each task has its own, and a task that xt starts doesn't get them.
+            The strings are copied, so the memory they're in can change while xt runs.
+            It throws exception -24 if the name is empty or has = in it, or if either string has a null character in it.
+
+            PROGRAM-ENV-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SETENV, GETENV, PROGRAM-DIR-EXECUTE, RUN, SYSTEM
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 5) {
+                    return Errors.Underflow(5);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var word)) {
+                    return Errors.Token();
+                }
+
+                if (!TryPopRegion(state, out var address, out var nameLength) || !TryPopRegion(state, out var value, out var valueLength)) {
+                    return Errors.Range();
+                }
+
+                var name = ReadText(state, address, nameLength).ToString();
+
+                if (name.Length == 0 || name.AsSpan().IndexOfAny('=', '\0') >= 0) {
+                    return Errors.Argument($"Requires the name of an environment variable, without = in it, not {(name.Length == 0 ? "an empty string" : name)}.");
+                }
+
+                var text = ReadText(state, value, valueLength).ToString();
+
+                if (text.Contains('\0')) {
+                    return Errors.Argument($"Requires a value for {name} without a null character in it.");
+                }
+
+                return Programmed(state, word, new ProgramSetting(null, name, text, state.Job.Programs));
+            }),
+
+        ["PROGRAM-DIR-EXECUTE", """
+            ( i*x addr u xt -- j*x )
+
+            Runs the word with the execution token xt, with the programs that it starts starting in the folder named by the string, rather than in the current folder.
+
+                S" logs" MAKE-DIR THROW  S" Started" S" logs/today.log" SPIT-FILE
+                : LIST-FILES ( -- )  S" ls" 1 RUN  2DUP TYPE  DROP FREE THROW ;
+                S" logs" ' LIST-FILES PROGRAM-DIR-EXECUTE  \ today.log
+
+            It's for a program that works on the files where it starts, such as git or make, run on another folder without changing the current one.
+            RUN, RUN-WITH, RUN-ERRORS, OPEN-PROGRAM, SYSTEM, SH-GET and OPEN-PIPE all start their programs there, and a program whose name has a folder in it, such as ./build.sh, is found from there too.
+            The file words still use the current folder, and other tasks' programs still start in it, since SET-DIR changes the current folder for every task.
+
+            Inside another one, a folder that doesn't start from the root is inside the outer one's.
+            Afterwards, programs start where they did before, even if the word throws an exception.
+            Each task has its own, and a task that xt starts doesn't get it.
+            The string is copied, so the memory it's in can change while xt runs.
+
+            The folder is only checked when a program starts, and then RUN throws exception -291 if it isn't there, and OPEN-PROGRAM and OPEN-PIPE leave -291 as their ior.
+            The system reads its name as it is, as it reads a program's arguments, so a .. after a link leads where REAL-PATH says rather than where PATH-CLEAN does.
+
+            PROGRAM-DIR-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: PROGRAM-ENV-EXECUTE, SET-DIR, RUN, SYSTEM, OPEN-PROGRAM
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var word)) {
+                    return Errors.Token();
+                }
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                return Programmed(state, word, new ProgramSetting(ReadText(state, address, length).ToString(), null, null, state.Job.Programs));
             }),
 
         ["ENVIRONMENT?", """
@@ -251,38 +353,33 @@ internal static partial class Words {
 
                 S" exit 3" SYSTEM $? .  \ 3
 
-            Use SH-GET instead to keep what the command prints as a string, and RUN to run a program without a shell, so that nothing needs quoting.
+            What the command prints goes straight to standard output, as it would from the shell, or to the file or string that OUTFILE-EXECUTE or >STRING-EXECUTE sends this task's printing to.
+            Stopping SYSTEM while it waits stops the command and every program it started, and $? then leaves 137.
+
+            Use RUN instead to run a program without a shell, so that nothing needs quoting, and SH-GET to keep what a command prints as a string.
 
             SYSTEM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: SH-GET, RUN, OPEN-PIPE, $?, GETENV, BYE
+            See also: SH-GET, RUN, OPEN-PIPE, $?, PROGRAM-DIR-EXECUTE, GETENV, BYE
             """,
             Waiting.Always
         ] =
             Text((state, command) => {
                 var start = Shell(command);
 
-                start.RedirectStandardOutput = !state.Output.IsConsole;
+                start.RedirectStandardOutput = !state.Output.IsStandard;
 
                 if (Launch(state, start, command, out var process) is Error error) {
                     return error;
                 }
 
-                using var stream = new ProgramStream(process, state.Scheduler, reading: true, writing: false);
+                using var stream = new ProgramStream(process, state, reading: false, writing: false);
 
                 try {
-                    if (start.RedirectStandardOutput) {
-                        using var reader = new StreamReader(stream, leaveOpen: true);
-                        Span<char> buffer = stackalloc char[4096];
-
-                        for (var count = reader.Read(buffer); count > 0; count = reader.Read(buffer)) {
-                            state.Output.Write(buffer[..count]);
-                        }
-                    }
-
                     state.Job.CommandStatus = stream.Finish();
                 }
                 catch (Interruption interruption) {
+                    state.Job.CommandStatus = ProgramStream.Stopped;
                     return interruption.Error;
                 }
 
@@ -300,6 +397,7 @@ internal static partial class Words {
             Afterwards, $? leaves the command's exit status.
             The string usually ends with a line break, because most commands print one at the end.
             What the command prints to standard error still goes to the screen.
+            It throws exception -59 if what the command prints is longer than a string can be, and stops it there, as RUN does.
 
             Give it back with FREE once you've used it:
 
@@ -372,9 +470,14 @@ internal static partial class Words {
             Each task has its own $?, so a command that one task runs doesn't change it for another.
             CLOSE-PIPE leaves the exit status of a pipe's command itself, so it doesn't change $?, but OPEN-PIPE-EXECUTE and OPEN-PROGRAM-EXECUTE set $? to it when they close the pipe.
 
+            On Linux and macOS, a program that a signal ended leaves 128 plus the signal's number, as a shell's $? does.
+            So it's 137, for SIGKILL, when Ian's Forth stopped the program because Ctrl+C, TIMEOUT-EXECUTE or KILL stopped the word waiting for it, or because RUN's string would have been too long.
+            It's 143, for SIGTERM, after STOP-PROGRAM, and 141, for SIGPIPE, when the program printed to a pipe that had been closed, as CLOSE-PIPE closes a pipe that hasn't been read to the end.
+            Ian's Forth gives 137 on Windows too, when it stops a program itself.
+
             $? isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: SYSTEM, SH-GET, RUN, CLOSE-PIPE, OPEN-PIPE-EXECUTE
+            See also: SYSTEM, SH-GET, RUN, CLOSE-PIPE, OPEN-PIPE-EXECUTE, STOP-PROGRAM
             """
         ] =
             new(state => {
@@ -401,19 +504,24 @@ internal static partial class Words {
                 SORTER CLOSE-PIPE THROW DROP  \ apple
                 \ pear
 
+            What the command prints goes straight to standard output, as it does for SYSTEM.
+            While this task's printing goes to a file or a string, through OUTFILE-EXECUTE or >STRING-EXECUTE, it goes there instead, each time the task writes to the pipe and when the pipe closes, so a command that prints more than about 64 KB in between waits until then.
+
             CLOSE-PIPE waits for the command to finish and leaves its exit status.
             CLOSE-FILE closes it too, but doesn't leave the exit status.
+            If the pipe is still open when Ian's Forth ends, the command keeps running without it.
 
             The command runs in sh on Linux and macOS, and in cmd on Windows, as it does for SYSTEM.
             The pipe carries bytes, one to a character, so put UTF8 OPEN-TEXT over it for a command that reads or prints text beyond ASCII, and BIN after R/O or W/O changes nothing.
+            PIPE-ERRORS after R/O or W/O keeps what the command prints to standard error for PROGRAM-ERRORS to read.
             It doesn't work with R/W, but OPEN-PROGRAM does.
-            The ior is 0 if it worked or -69 if it didn't, so you can use THROW after it.
+            The ior is 0 if it worked, -291 if PROGRAM-DIR-EXECUTE gave it a folder that isn't there, or -69 if it didn't work for another reason, so you can use THROW after it.
             A command that doesn't exist still opens, because the shell starts, and then CLOSE-PIPE leaves an exit status that isn't 0.
             Other tasks take turns while reading or writing waits for the command.
 
             OPEN-PIPE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CLOSE-PIPE, OPEN-PROGRAM, OPEN-TEXT, SH-GET, SYSTEM, READ-LINE, WRITE-LINE
+            See also: CLOSE-PIPE, OPEN-PROGRAM, OPEN-TEXT, PIPE-ERRORS, SH-GET, SYSTEM, READ-LINE, WRITE-LINE
             """,
             Lifetime.Caller("The pipe", "CLOSE-PIPE")
         ] =
@@ -428,7 +536,7 @@ internal static partial class Words {
                     return Errors.Range();
                 }
 
-                if ((method & ~Binary) is not (ReadOnly or WriteOnly)) {
+                if ((method & ~(Binary | PipedErrors)) is not (ReadOnly or WriteOnly)) {
                     stateStack.Push(0, -69);
                     return Result.Ok;
                 }
@@ -447,6 +555,7 @@ internal static partial class Words {
                 S" echo Hello" R/O ' FIRST-LINE OPEN-PIPE-EXECUTE  $? .  \ Hello 0
 
             Closing the pipe waits for the command to finish, and then $? leaves its exit status.
+            If xt throws, closing the pipe stops the command instead, without waiting for it, and $? leaves 137.
             It throws OPEN-PIPE's ior if it can't run the command, and CLOSE-PIPE's if it can't close the pipe, as SCOPE-EXECUTE throws any release's.
 
             OPEN-PIPE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -466,12 +575,15 @@ internal static partial class Words {
 
                 S" exit 3" R/O OPEN-PIPE THROW CLOSE-PIPE THROW .  \ 3
 
-            If you close a pipe that you're reading from before the command has finished printing, the command usually stops early.
-            It closes a program that OPEN-PROGRAM started in the same way.
+            If you close a pipe that you're reading from before the command has finished printing, the command usually stops early, with exit status 141.
+            It closes a program that OPEN-PROGRAM started in the same way, and the file id that PROGRAM-ERRORS left for it once the program has ended.
+
+            When a scope closes the pipe after an exception, as OPEN-PIPE-EXECUTE and CLOSE-LATER do when the word they run throws, it doesn't wait.
+            It stops the command and every program it started, as SIGKILL does, and leaves 137.
 
             CLOSE-PIPE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: OPEN-PIPE, OPEN-PROGRAM, CLOSE-FILE, $?
+            See also: OPEN-PIPE, OPEN-PROGRAM, CLOSE-FILE, STOP-PROGRAM, $?
             """,
             Waiting.Always
         ] =
@@ -507,6 +619,10 @@ internal static partial class Words {
             It throws exception -291 if it can't find the program or start it.
             Afterwards, $? leaves the program's exit status, which is usually 0 if it worked.
             What the program prints to standard error still goes to the screen, and RUN-ERRORS keeps it as a string instead.
+            PROGRAM-DIR-EXECUTE and PROGRAM-ENV-EXECUTE give the program another folder to start in, and other environment variables.
+
+            It throws exception -59 if what the program prints is longer than a string can be, and stops the program as soon as it is, rather than reading the rest.
+            Stopping RUN while it waits stops the program and every program it started too, and $? then leaves 137.
 
             Give it back with FREE once you've used it:
 
@@ -514,7 +630,7 @@ internal static partial class Words {
 
             RUN isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: RUN-WITH, RUN-ERRORS, OPEN-PROGRAM, SH-GET, $?
+            See also: RUN-WITH, RUN-ERRORS, OPEN-PROGRAM, SH-GET, $?, PROGRAM-DIR-EXECUTE, PROGRAM-ENV-EXECUTE
             """,
             Lifetime.Caller("The string", "FREE"),
             Waiting.Always
@@ -599,17 +715,20 @@ internal static partial class Words {
             What the program prints is read as it comes, so you can write as much as you like before reading without the two waiting for each other.
 
             With R/O, the file id only reads, and the program reads Ian's Forth's own standard input, as OPEN-PIPE's commands do.
-            With W/O, it only writes, and what the program prints goes to the screen.
+            With W/O, it only writes, and what the program prints goes to standard output, or to the file or string that this task's printing goes to, as it does for OPEN-PIPE.
             The file id carries bytes, one to a character, so put UTF8 OPEN-TEXT over it for a program that reads or prints text beyond ASCII, and BIN after fam changes nothing.
+            What the program prints to standard error goes to the screen, unless PIPE-ERRORS goes after fam, and then PROGRAM-ERRORS reads it.
+            What it prints waits in a buffer of about 64 KB until it's read, and a program that fills the buffer waits for room, as it would on a shell's pipe.
 
-            CLOSE-PIPE waits for the program to finish and leaves its exit status.
+            CLOSE-PIPE waits for the program to finish and leaves its exit status, and STOP-PROGRAM asks it to stop first.
             CLOSE-FILE closes it too, but doesn't leave the exit status.
-            The ior is 0 if it worked, -291 if the program can't be found or started, or -69 if fam isn't one of these.
+            If it's still open when Ian's Forth ends, the program keeps running without it, so close it, or register it with CLOSE-LATER, to wait for it.
+            The ior is 0 if it worked, -291 if the program can't be found or started or the folder that PROGRAM-DIR-EXECUTE gave it isn't there, or -69 if fam isn't one of these.
             Other tasks take turns while reading or writing waits for the program.
 
             OPEN-PROGRAM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CLOSE-INPUT, CLOSE-PIPE, RUN, OPEN-PIPE, OPEN-TEXT, READ-LINE, WRITE-LINE
+            See also: CLOSE-INPUT, CLOSE-PIPE, STOP-PROGRAM, PIPE-ERRORS, RUN, OPEN-PIPE, OPEN-TEXT, READ-LINE, WRITE-LINE
             """,
             Lifetime.Caller("The file id", "CLOSE-PIPE")
         ] =
@@ -630,7 +749,7 @@ internal static partial class Words {
                     return Result.Ok;
                 }
 
-                if ((method & ~Binary) is not (ReadOnly or WriteOnly or ReadWrite)) {
+                if ((method & ~(Binary | PipedErrors)) is not (ReadOnly or WriteOnly or ReadWrite)) {
                     stateStack.Push(0, -69);
                     return Result.Ok;
                 }
@@ -647,6 +766,7 @@ internal static partial class Words {
                 S" sort" 1 R/W ' FIRST OPEN-PROGRAM-EXECUTE  $? .  \ apple 0
 
             Closing it waits for the program to finish, and then $? leaves its exit status.
+            If xt throws, closing it stops the program instead, without waiting for it, and $? leaves 137.
             It throws OPEN-PROGRAM's ior if it can't start the program, and CLOSE-PIPE's if it can't close it, as SCOPE-EXECUTE throws any release's.
 
             OPEN-PROGRAM-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -691,6 +811,100 @@ internal static partial class Words {
                 catch (IOException) {
                     state.Stack.Push(-62);
                 }
+
+                return Result.Ok;
+            }),
+
+        ["PIPE-ERRORS", """
+            ( fam1 -- fam2 )
+
+            Goes after R/O, W/O or R/W, as BIN does, so that OPEN-PROGRAM and OPEN-PIPE keep what the program prints to standard error for PROGRAM-ERRORS to read, instead of showing it.
+
+                S" sh" S" -c" S" echo Oops >&2" 3 R/O PIPE-ERRORS OPEN-PROGRAM THROW VALUE NOISY
+                NOISY PROGRAM-ERRORS SLURP-FID  2DUP TYPE  DROP FREE THROW  \ Oops
+                NOISY CLOSE-PIPE THROW .  \ 0
+
+            Without it, standard error goes to the screen, as it does for SYSTEM and RUN.
+            RUN-ERRORS is simpler when a string of all of it is enough.
+            OPEN-FILE and the other words that open files ignore it.
+
+            PIPE-ERRORS isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: PROGRAM-ERRORS, OPEN-PROGRAM, OPEN-PIPE, RUN-ERRORS, BIN
+            """
+        ] =
+            Operator(a => a | PipedErrors),
+
+        ["PROGRAM-ERRORS", """
+            ( fileid1 -- fileid2 )
+
+            Leaves a file id that reads what the program of fileid1 prints to standard error, when PIPE-ERRORS went after the fam that OPEN-PROGRAM or OPEN-PIPE opened it with.
+
+            The program waits once it has printed about 64 KB that hasn't been read, on either, so read the two in two tasks when it prints much to both, or one read can wait for ever for the other.
+            This keeps the errors in another task while the first reads the output:
+
+                VARIABLE PROBLEMS
+                : KEEP-ERRORS ( fileid -- )  SLURP-FID  2DUP PROBLEMS $!  DROP FREE THROW ;
+                TASK ERRAND  ERRAND CONSTRUCT
+                S" sh" S" -c" S" echo Done; echo Oops >&2" 3 R/O PIPE-ERRORS OPEN-PROGRAM THROW VALUE BUILD
+                BUILD PROGRAM-ERRORS  1 ' KEEP-ERRORS ERRAND START-TASK-WITH
+                BUILD SLURP-FID  ERRAND JOIN
+                ." Output: " 2DUP TYPE  DROP FREE THROW  \ Output: Done
+                ." Errors: " PROBLEMS $@ TYPE  \ Errors: Oops
+                BUILD CLOSE-PIPE THROW .  \ 0
+
+            Close fileid1, not fileid2, when you've finished with both, since CLOSE-FILE on fileid2 does nothing and leaves 0.
+            CLOSE-PIPE closes fileid2 once the program has ended, so read what you need from it first.
+            It carries bytes, as the pipe does, and it's the same fileid2 each time for the same fileid1.
+            It throws exception -37 if fileid1 isn't open, or isn't a program's that was opened with PIPE-ERRORS.
+
+            PROGRAM-ERRORS isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: PIPE-ERRORS, OPEN-PROGRAM, OPEN-PIPE, CLOSE-PIPE, RUN-ERRORS, START-TASK-WITH
+            """,
+            Lifetime.Owner("The file id", "fileid1's", "fileid1 is closed")
+        ] =
+            Take((state, id) => {
+                if (!state.TryGetFile(id, out var file) || file is not PipeFid { Errors: { } errors }) {
+                    return new Error(Errors.FileError, "Requires the file id of a program that was opened with PIPE-ERRORS.");
+                }
+
+                state.Stack.Push(state.View(id, errors));
+
+                return Result.Ok;
+            }),
+
+        ["STOP-PROGRAM", """
+            ( fileid -- ior )
+
+            Asks the program of a file id from OPEN-PROGRAM or OPEN-PIPE to stop, as kill does, without waiting for it.
+
+                S" sleep" S" 60" 2 R/O OPEN-PROGRAM THROW VALUE NAPPING
+                NAPPING STOP-PROGRAM THROW
+                NAPPING CLOSE-PIPE THROW .  \ 143
+
+            It sends the program SIGTERM, which lets a program tidy up before it ends, and CLOSE-PIPE then waits for it and leaves its exit status.
+            That's 143, 128 plus SIGTERM's number, for a program that doesn't catch SIGTERM.
+            Only the program itself gets the signal, so a program that it started, such as the command that a shell runs, can keep going.
+            Stopping a word while it waits for the program, with Ctrl+C, TIMEOUT-EXECUTE or KILL, stops all of them at once, as SIGKILL does.
+
+            A program that has already ended is left as it is.
+            The ior is 0 if it worked or -62 if fileid isn't a program's, as for CLOSE-INPUT.
+            On Windows, which has no signals, it ends the program at once, and CLOSE-PIPE leaves 143 for it there too.
+
+            STOP-PROGRAM isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CLOSE-PIPE, OPEN-PROGRAM, OPEN-PIPE, TIMEOUT-EXECUTE, $?
+            """
+        ] =
+            Take((state, id) => {
+                if (!state.TryGetFile(id, out var file) || file is not PipeFid pipe) {
+                    state.Stack.Push(-62);
+                    return Result.Ok;
+                }
+
+                pipe.Stop();
+                state.Stack.Push(0);
 
                 return Result.Ok;
             }),
@@ -916,7 +1130,7 @@ internal static partial class Words {
                 ' TRY-SPIN CATCH .  \ -292
 
             The limit stops xt wherever Ctrl+C would: each time a loop in a definition goes round, and while it waits for MS, KEY, a command, a program, a socket, an HTTP request or a serial port.
-            It stops a program that RUN or SYSTEM started too.
+            It stops a program that RUN or SYSTEM started too, with every program that one started, and $? then leaves 137.
             The regex words, such as MATCH?, stop when the time is up, so a pattern that would backtrack for ever stops as well, and they stop by themselves after REGEX-TIMEOUT.
             B**MOD on numbers of more than 8,192 bits, PBKDF2-SHA256 with many rounds, and the tar words on a big tar file stop partway too.
             Built-in words that run long without waiting, such as SORT on millions of numbers, finish first.
@@ -964,6 +1178,8 @@ internal static partial class Words {
             }),
     };
 
+    private const long PipedErrors = 8;
+
     private static readonly SearchValues<char> UnixSafe = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_@%+=:,./-");
 
     private static readonly SearchValues<char> WindowsSafe = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_@+=:,./-\\");
@@ -997,10 +1213,33 @@ internal static partial class Words {
             ? new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe") { Arguments = $"/c {command}" }
             : new ProcessStartInfo("/bin/sh") { ArgumentList = { "-c", command } };
 
+    private static Result Programmed(State state, Word word, ProgramSetting setting) {
+        var job = state.Job;
+        var previous = job.Programs;
+
+        job.Programs = setting;
+
+        try {
+            return word.Call(state);
+        }
+        finally {
+            job.Programs = previous;
+        }
+    }
+
     private static Result Launch(State state, ProcessStartInfo start, string name, out Process process) {
+        process = null!;
+
         if (state.Inspecting) {
-            process = null!;
             return Errors.Inspecting();
+        }
+
+        state.Job.Programs?.Apply(start);
+
+        var folder = start.WorkingDirectory is { Length: > 0 } named ? $" in {named}" : "";
+
+        if (start.WorkingDirectory.Contains('\0')) {
+            return new Error(Errors.StartFailed, $"Unable to start {name}{folder.Replace('\0', ' ')}, since a folder's name can't have a null character in it.");
         }
 
         if (start.RedirectStandardInput) {
@@ -1014,8 +1253,7 @@ internal static partial class Words {
             return Result.Ok;
         }
         catch (Win32Exception exception) {
-            process = null!;
-            return new Error(Errors.StartFailed, $"Unable to start {name}: {new Win32Exception(exception.NativeErrorCode).Message}.");
+            return new Error(Errors.StartFailed, $"Unable to start {name}{folder}: {new Win32Exception(exception.NativeErrorCode).Message}.");
         }
     }
 
@@ -1031,6 +1269,36 @@ internal static partial class Words {
             }
         }
 
+        static async Task Gather(Stream source, MemoryStream target, TaskCompletionSource tooLong) {
+            var chunk = new byte[16384];
+            var characters = 0L;
+
+            try {
+                for (var count = await source.ReadAsync(chunk); count > 0; count = await source.ReadAsync(chunk)) {
+                    characters += Characters(chunk, count);
+
+                    if (characters > Memory.Limit) {
+                        tooLong.TrySetResult();
+                        return;
+                    }
+
+                    target.Write(chunk, 0, count);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or ObjectDisposedException) {
+            }
+        }
+
+        static int Characters(byte[] chunk, int count) {
+            var characters = 0;
+
+            foreach (var piece in chunk.AsSpan(0, count)) {
+                characters += (piece & 0xC0) != 0x80 ? 1 : 0;
+            }
+
+            return characters;
+        }
+
         start.RedirectStandardOutput = true;
         start.RedirectStandardInput = input is not null;
         start.RedirectStandardError = errors;
@@ -1042,9 +1310,10 @@ internal static partial class Words {
         using (process) {
             var printed = new MemoryStream();
             var problems = new MemoryStream();
+            var tooLong = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var finished = Task.WhenAll(
-                process.StandardOutput.BaseStream.CopyToAsync(printed),
-                errors ? process.StandardError.BaseStream.CopyToAsync(problems) : Task.CompletedTask,
+                Gather(process.StandardOutput.BaseStream, printed, tooLong),
+                errors ? Gather(process.StandardError.BaseStream, problems, tooLong) : Task.CompletedTask,
                 process.WaitForExitAsync()
             );
 
@@ -1052,17 +1321,21 @@ internal static partial class Words {
                 _ = Feed(process.StandardInput.BaseStream, input);
             }
 
-            if (state.Scheduler.Await(finished, waits: "waits for a program") is Error error) {
-                ProgramStream.Stop(process);
-                return error;
+            var waited = state.Scheduler.Await(Task.WhenAny(finished, tooLong.Task), waits: "waits for a program");
+
+            if (waited is Error || tooLong.Task.IsCompleted) {
+                ProgramStream.Kill(process);
+                state.Job.CommandStatus = ProgramStream.Stopped;
+
+                return waited is Error error ? error : Errors.TooLong();
             }
 
             state.Job.CommandStatus = process.ExitCode;
             printed.Position = 0;
             problems.Position = 0;
 
-            if (Slurp(state, Fid.Of(printed, binary: false)) is Error tooLong) {
-                return tooLong;
+            if (Slurp(state, Fid.Of(printed, binary: false)) is Error unread) {
+                return unread;
             }
 
             if (errors && Slurp(state, Fid.Of(problems, binary: false)) is Error failed) {
@@ -1077,22 +1350,21 @@ internal static partial class Words {
     }
 
     private static Result Pipe(State state, ProcessStartInfo start, string name, long method, long failure) {
-        var access = method & ~Binary;
+        var access = method & ~(Binary | PipedErrors);
         var reading = access != WriteOnly;
         var writing = access != ReadOnly;
 
-        start.RedirectStandardOutput = reading || !state.Output.IsConsole;
+        start.RedirectStandardOutput = reading || !state.Output.IsStandard;
         start.RedirectStandardInput = writing;
+        start.RedirectStandardError = (method & PipedErrors) != 0;
 
         if (Launch(state, start, name, out var process) is Error) {
-            state.Stack.Push(0, failure);
+            state.Stack.Push(0, start.WorkingDirectory.Length > 0 ? Errors.StartFailed : failure);
             return Result.Ok;
         }
 
-        var stream = new ProgramStream(process, state.Scheduler, reading, writing);
+        state.Stack.Push(state.OpenFile(new PipeFid(new ProgramStream(process, state, reading, writing), state)), 0);
 
-        state.Stack.Push(state.OpenFile(new PipeFid(stream, !reading && start.RedirectStandardOutput ? state.Output : null)), 0);
-        
         return Result.Ok;
     }
 
@@ -1132,7 +1404,10 @@ internal static partial class Words {
             return Errors.Argument("Requires the name of a program.");
         }
 
-        if (FindProgram(name) is not { } path) {
+        var programs = state.Job.Programs;
+        var folders = programs is not null && programs.TryGetVariable("PATH", out var value) ? value : Environment.GetEnvironmentVariable("PATH");
+
+        if (FindProgram(name, programs?.JoinedFolder, folders) is not { } path) {
             return new Error(Errors.StartFailed, $"Unable to find {name} in the folders that PATH names.");
         }
 
@@ -1145,7 +1420,7 @@ internal static partial class Words {
         return Result.Ok;
     }
 
-    private static string? FindProgram(string name) {
+    private static string? FindProgram(string name, string? folder, string? folders) {
         const UnixFileMode Executable = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
 
         if (name.Contains('\0')) {
@@ -1153,16 +1428,16 @@ internal static partial class Words {
         }
 
         if (name.Contains('/') || OperatingSystem.IsWindows() && name.AsSpan().IndexOfAny('\\', ':') >= 0) {
-            return Path.GetFullPath(name);
+            return folder is null || folder.Contains('\0') ? Path.GetFullPath(name) : Path.GetFullPath(name, Path.GetFullPath(folder));
         }
 
         string[] extensions = OperatingSystem.IsWindows() && !Path.HasExtension(name)
             ? (Environment.GetEnvironmentVariable("PATHEXT") ?? ".COM;.EXE;.BAT;.CMD").Split(';', StringSplitOptions.RemoveEmptyEntries)
             : [""];
 
-        foreach (var folder in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)) {
+        foreach (var place in (folders ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)) {
             foreach (var extension in extensions) {
-                var path = Path.Combine(folder, name + extension);
+                var path = Path.Combine(place, name + extension);
 
                 if (File.Exists(path) && (OperatingSystem.IsWindows() || (File.GetUnixFileMode(path) & Executable) != 0)) {
                     return Path.GetFullPath(path);

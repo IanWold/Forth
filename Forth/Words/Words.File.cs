@@ -511,9 +511,9 @@ internal static partial class Words {
             Sets the permissions of the file named by the string to u, as chmod does.
             The ior is 0 if it worked or -287 if it didn't.
 
-                S" echo Hello" S" hello.sh" SPIT-FILE
+                S\" #!/bin/sh\necho Hello\n" S" hello.sh" SPIT-FILE
                 8 BASE !  755 S" hello.sh" SET-FILE-MODE .  DECIMAL  \ 0
-                S" ./hello.sh" SYSTEM  \ Hello
+                S" ./hello.sh" 1 RUN  2DUP TYPE  DROP FREE THROW  \ Hello
 
             That turns a script a program wrote into one that can run, as 755 lets everyone read and run it, and only the owner change it.
             FILE-MODE explains the number.
@@ -526,7 +526,7 @@ internal static partial class Words {
 
             SET-FILE-MODE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: FILE-MODE, SYSTEM, BASE
+            See also: FILE-MODE, RUN, BASE
             """
         ] =
             new(state => {

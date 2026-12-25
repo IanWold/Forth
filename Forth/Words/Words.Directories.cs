@@ -46,12 +46,14 @@ internal static partial class Words {
 
             After it, every word that takes a file name, such as OPEN-FILE, looks for names that aren't full paths in the new folder.
             INCLUDED and INCLUDE still look in the folder of the file that uses them first, so the files of a program can find each other.
-            Commands that SYSTEM, SH-GET and OPEN-PIPE run start in the new folder too.
+            RUN, SYSTEM, OPEN-PROGRAM and the words like them start their programs in the new folder too.
+            The current folder belongs to the whole process, so it changes for every task at once.
+            PROGRAM-DIR-EXECUTE starts one word's programs in another folder without changing it.
             Blocks stay in blocks.blk in the folder where Ian's Forth was started.
 
             SET-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: GET-DIR, MAKE-DIR, INCLUDED
+            See also: GET-DIR, MAKE-DIR, PROGRAM-DIR-EXECUTE, INCLUDED
             """
         ] =
             Text((state, name) => {
