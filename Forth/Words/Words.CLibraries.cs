@@ -1046,19 +1046,7 @@ internal static partial class Words {
                     return Errors.Address();
                 }
 
-                var cells = state.Memory.Span(address, (int)count);
-
-                foreach (var cell in cells) {
-                    if ((ulong)cell > 255) {
-                        return new Error(Errors.TypeMismatch, $"Requires bytes from 0 to 255, not {cell}.");
-                    }
-                }
-
-                for (var i = 0; i < cells.Length; i++) {
-                    Marshal.WriteByte((nint)native, i, (byte)cells[i]);
-                }
-
-                return Result.Ok;
+                return Native.Narrow(state.Memory.Span(address, (int)count), (nint)native);
             }),
 
         ["NATIVE>", """
@@ -1095,9 +1083,7 @@ internal static partial class Words {
                     return Errors.Address();
                 }
 
-                for (var i = 0; i < count; i++) {
-                    state.Memory[address + i] = Marshal.ReadByte((nint)native + (nint)i);
-                }
+                Native.Widen((nint)native, state.Memory.Span(address, (int)count));
 
                 return Result.Ok;
             }),

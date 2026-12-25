@@ -5,7 +5,7 @@ internal class CallContext(State state, bool blocking, CallContext? outer) {
     private static CallContext? current;
 
     private TaskCompletionSource? back;
-    private Task<Result>? away;
+    private StandIn? away;
 
     public static CallContext? Current => current;
 
@@ -24,11 +24,8 @@ internal class CallContext(State state, bool blocking, CallContext? outer) {
             return;
         }
 
-        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var scheduler = State.Scheduler;
-
-        back = done;
-        away = Task.Factory.StartNew(() => scheduler.Await(done.Task, blocking: true), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        back = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        away = StandIn.Begin(State.Scheduler, back.Task);
     }
 
     public void Reclaim() {
@@ -38,7 +35,7 @@ internal class CallContext(State state, bool blocking, CallContext? outer) {
 
         back.SetResult();
 
-        if (away.Result is Error error) {
+        if (away.End() is Error error) {
             Error ??= error;
         }
 

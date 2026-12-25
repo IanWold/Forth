@@ -277,13 +277,9 @@ internal record CFunction : Word {
         if (kind == CKind.Bytes) {
             var bytes = (byte*)NativeMemory.Alloc((nuint)Math.Max(codes.Length, 1));
 
-            for (var i = 0; i < codes.Length; i++) {
-                if ((ulong)codes[i] > 255) {
-                    NativeMemory.Free(bytes);
-                    return new Error(Errors.TypeMismatch, $"Requires bytes from 0 to 255, not {codes[i]}.");
-                }
-
-                bytes[i] = (byte)codes[i];
+            if (Native.Narrow(codes, (nint)bytes) is Error wrong) {
+                NativeMemory.Free(bytes);
+                return wrong;
             }
 
             copy = (nint)bytes;
