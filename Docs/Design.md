@@ -247,6 +247,29 @@ It cancels a task that's still running a word it forgets, as it cancels the task
 `ians-forth --test` lists the memory and files each test file left allocated or open, with the word that made each, as `--cover` lists the definitions that didn't run.
 The guide to [memory and resources](Memory.md) shows all of this at work.
 
+## Going through a collection
+
+A vector is memory that holds how many items it has and then the items, and a table is a handle to keys kept in the order they were stored.
+The words that go through one, such as EACH, MAP and EACH-KEY, give each item straight to a word, so they take the collection and then the word's xt, as [the shape of a word](#the-shape-of-a-word) has it.
+The word gets the item on top of whatever was under the collection, so it can keep a running total there, as `0 SIZES ' + EACH` does.
+
+The words that compare items take one kind of word, the one SORT takes: ( x1 x2 -- flag ), true when x1 goes before x2, so `' <` and `' >` work as they are.
+Two items are the same when neither goes before the other, which is how SORT keeps ties in the order they were in and BINARY-SEARCH finds the first of several.
+
+MAP and FILTER make a new vector and leave the one they were given alone, and the new one is the caller's to give back with FREE.
+SORT, REVERSE and the heap words change what they're given, in place.
+When the word they run throws, they pass the exception on, leave the collection as it was, and give back anything they made.
+
+The word mustn't change the collection it's going through, since the words read the collection itself as they go rather than a copy of it.
+After each call, a vector word checks that the vector is still the same memory with the same number of items, so a PUSH, POP, RESIZE or FREE in the word makes it throw -21 rather than go on.
+EACH-KEY and SORT-TABLE check that nothing was stored in the table or removed from it, and that it wasn't sorted or given back.
+That covers another task too, if it changes the collection while the word waits.
+A store over an item that hasn't been reached yet isn't caught, since telling it from any other store would take a check on every `!`, so that item may hold the old value or the new one.
+SORT and BINARY-SEARCH take cells rather than a vector, so all they can check is that the cells are still there, and they throw -9 if the word gives them back.
+A program that needs to change a collection as it goes through it collects the changes and makes them afterwards, as EACH-KEY's help shows for removing keys.
+The check costs under a nanosecond an item, and reading the vector itself saves a copy of it on every call, 8 MB for a million items.
+.NET's List and Python's dictionaries throw for the same reason: a collection that changes under a loop otherwise gives a wrong answer without saying so.
+
 ## Text and bytes
 
 A character is a Unicode code point in a cell, and a string's u counts characters, so C@ reads a whole character wherever it is in a string, and a string of emoji is as easy to slice as one of ASCII.
@@ -622,6 +645,7 @@ Project files and Testing serve parts of `ians-forth` that are C#, since REQUIRE
 RANDOM and FRANDOM are the generator that the other random words build on.
 Pictures' charts were measured as a package written in Forth, and most of their words were about 3× to 22× slower a call than their C#, since drawing a graph and counting a histogram's parts loop over every number.
 Making them fast enough would have taken three or four primitives made only for charts, so they stay C#.
+Collections' words that run a word on each item were measured in Forth too: a Forth loop that runs a word on each item of a vector was about 3× to 4× slower a call than the same loop in C#, and grouping a vector into a table, or combining two tables' keys, 1.6× to 7.6× slower, so they stay C#.
 
 Nothing needs the rest to be C#, so they're candidates for Forth: Options, Logging and Templates, the other random words, and Collections' REVERSE, BINARY-SEARCH, INSERT-NTH, REMOVE-NTH and heap words.
 Turtle graphics is written that way, as a package over Pictures' BRAILLE-LINES and STROKE, which stay C# since they loop over every dot and every pixel.

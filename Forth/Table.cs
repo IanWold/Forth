@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Forth;
 
 internal class Table {
@@ -12,6 +14,17 @@ internal class Table {
     }
 
     public int Count => slots.Count;
+
+    public long Version { get; private set; }
+
+    public int Slots => keys.Count;
+
+    public bool TryGetSlot(int slot, [NotNullWhen(true)] out string? key, out long value) {
+        key = keys[slot];
+        value = values[slot];
+
+        return key is not null;
+    }
 
     public bool TryGetValue(ReadOnlySpan<char> key, out long value) {
         value = 0;
@@ -29,6 +42,8 @@ internal class Table {
         lookup.ContainsKey(key);
 
     public void Set(ReadOnlySpan<char> key, long value) {
+        Version++;
+
         if (lookup.TryGetValue(key, out var slot)) {
             values[slot] = value;
             return;
@@ -47,6 +62,7 @@ internal class Table {
         }
 
         keys[slot] = null;
+        Version++;
 
         if (slots.Count < keys.Count / 2) {
             Compact();
@@ -67,6 +83,7 @@ internal class Table {
     }
 
     public void Reorder(string[] order) {
+        Version++;
         var entries = new (string Key, long Value)[slots.Count];
         var count = 0;
 
