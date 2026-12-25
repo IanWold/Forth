@@ -265,7 +265,7 @@ internal class Bundle(string executable, string main, SafeFileHandle handle, Dic
         }
 
         if (OperatingSystem.IsMacOS()) {
-            using var codesign = Process.Start("codesign", ["--sign", "-", "--force", target]);
+            using var codesign = Process.Start(Words.FindProgram("codesign") ?? "codesign", ["--sign", "-", "--force", target]);
             codesign?.WaitForExit();
         }
 
@@ -318,9 +318,7 @@ internal class Bundle(string executable, string main, SafeFileHandle handle, Dic
             return null;
         }
 
-        var full = Path.GetFullPath(path);
-
-        if (!full.StartsWith(executable, Comparison)) {
+        if (!WorkingFolder.TryFull(path, out var full) || !full.StartsWith(executable, Comparison)) {
             return null;
         }
 

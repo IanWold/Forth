@@ -20,8 +20,8 @@ internal static partial class Packages {
     public static string? UserFolder =>
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify) is { Length: > 0 } data ? Path.Combine(data, "ians-forth") : null;
 
-    public static string? FindProject(string start) {
-        for (var folder = Path.GetFullPath(start); folder is not null; folder = Path.GetDirectoryName(folder)) {
+    public static string? FindProject(string? start) {
+        for (var folder = string.IsNullOrEmpty(start) ? null : Path.GetFullPath(start); folder is not null; folder = Path.GetDirectoryName(folder)) {
             if (File.Exists(Path.Combine(folder, Project.FileName))) {
                 return folder;
             }
@@ -165,7 +165,7 @@ internal static partial class Packages {
             return state.PackageHome;
         }
 
-        var start = state.Main is { } main ? Path.GetDirectoryName(main)! : Environment.CurrentDirectory;
+        var start = state.Main is { } main ? Path.GetDirectoryName(main)! : WorkingFolder.Current ?? "";
         var known = state.PackageHome;
         var folder = known is { User: false } && known.Start == start ? known.Folder : FindProject(start);
         var user = folder is null;
@@ -422,7 +422,13 @@ internal static partial class Packages {
         List<Dependency> wanted = [.. project.Dependencies];
 
         if (added is not null) {
-            var url = Local(added.Url) ? Portable(Path.GetFullPath(added.Url), folder, user) : added.Url;
+            string? local = null;
+
+            if (Local(added.Url) && !WorkingFolder.TryFull(added.Url, out local)) {
+                return $"Unable to get {added.Name} from {added.Url}: {WorkingFolder.Deleted}";
+            }
+
+            var url = local is not null ? Portable(local, folder, user) : added.Url;
             var at = wanted.FindIndex(dependency => dependency.Name == added.Name);
 
             added = added with { Url = url };
@@ -635,7 +641,7 @@ internal static partial class Packages {
     }
 
     private static string? Git(string? folder, string[] arguments, out string output) {
-        var start = new ProcessStartInfo("git") {
+        var start = new ProcessStartInfo(Words.FindProgram("git") ?? "git") {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             WorkingDirectory = folder ?? "",

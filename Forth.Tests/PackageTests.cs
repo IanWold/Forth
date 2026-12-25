@@ -188,7 +188,7 @@ public class PackageTests {
                 TASK SECOND  SECOND CONSTRUCT
                 : USE-COUNTED ( -- )  S" counted" REQUIRED  S" COUNTED-ONE COUNTED-TWO + ." EVALUATE ;
                 ' USE-COUNTED FIRST START-TASK  ' USE-COUNTED SECOND START-TASK
-                100 MS CR
+                FIRST JOIN SECOND JOIN CR
 
                 """),
         ], cancellation);

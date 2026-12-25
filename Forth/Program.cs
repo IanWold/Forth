@@ -1,6 +1,8 @@
 ﻿using Forth;
 using static Forth.Interpreter;
 
+WorkingFolder.Remember();
+
 using var writer = Console.IsOutputRedirected
     ? new StreamWriter(Console.OpenStandardOutput(), Console.OutputEncoding, bufferSize: 16384)
     : Console.Out;
@@ -183,7 +185,7 @@ static int Build(string[] arguments, Output output) {
         target = into;
     }
     else if (rest is []) {
-        if (Packages.FindProject(Environment.CurrentDirectory) is not { } project) {
+        if (Packages.FindProject(WorkingFolder.Current) is not { } project) {
             ReportError(output, $"There's no {Project.FileName} here or in a folder above, so use ians-forth --build FILE -o OUT.");
             return 1;
         }
@@ -210,6 +212,11 @@ static int Build(string[] arguments, Output output) {
         return 1;
     }
 
+    if (!WorkingFolder.TryFull(file, out var program) || !WorkingFolder.TryFull(target, out var built)) {
+        ReportError(output, $"Unable to build {target}: {WorkingFolder.Deleted}");
+        return 1;
+    }
+
     if (!File.Exists(file)) {
         ReportError(output, $"File not found: {file}");
         return 1;
@@ -217,8 +224,8 @@ static int Build(string[] arguments, Output output) {
 
     var executable = Environment.ProcessPath!;
     var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-    var replaced = Path.GetFullPath(target) switch {
-        var path when path.Equals(Path.GetFullPath(file), comparison) => "the program's own file",
+    var replaced = built switch {
+        var path when path.Equals(program, comparison) => "the program's own file",
         var path when path.Equals(executable, comparison) => "ians-forth itself",
         _ => null,
     };
@@ -228,7 +235,7 @@ static int Build(string[] arguments, Output output) {
         return 1;
     }
 
-    var folder = Path.GetDirectoryName(Path.GetFullPath(file))!;
+    var folder = Path.GetDirectoryName(program)!;
     var home = Packages.FindProject(folder);
     var user = home is null;
 
@@ -256,7 +263,7 @@ static int Build(string[] arguments, Output output) {
 
 static int Get(Dependency? added, Output output) {
     var user = Packages.UserFolder;
-    var folder = Packages.FindProject(Environment.CurrentDirectory) ?? (added is not null || user is not null && File.Exists(Path.Combine(user, Project.FileName)) ? user : null);
+    var folder = Packages.FindProject(WorkingFolder.Current) ?? (added is not null || user is not null && File.Exists(Path.Combine(user, Project.FileName)) ? user : null);
 
     if (folder is null) {
         ReportError(output, added is null
@@ -276,7 +283,7 @@ static int Get(Dependency? added, Output output) {
 }
 
 static int Check(Output output) {
-    var project = Packages.FindProject(Environment.CurrentDirectory);
+    var project = Packages.FindProject(WorkingFolder.Current);
     var folder = project ?? Packages.UserFolder;
 
     if (folder is null) {
@@ -378,14 +385,17 @@ static int Test(string[] files, bool cover, Output output, Input input) {
 }
 
 static int Watch(string[] arguments, Output output, Input input) {
-    var file = Path.GetFullPath(arguments[0]);
+    if (!WorkingFolder.TryFull(arguments[0], out var file)) {
+        ReportError(output, $"Unable to read {arguments[0]}: {WorkingFolder.Deleted}");
+        return 1;
+    }
 
     if (!File.Exists(file)) {
         ReportError(output, $"File not found: {arguments[0]}");
         return 1;
     }
 
-    var home = Environment.CurrentDirectory;
+    var home = WorkingFolder.Remember();
     var comparer = OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
     var watched = new Dictionary<string, (DateTime, long)>(comparer) { [file] = Stamp(file) };
     var gate = new Lock();
@@ -414,7 +424,9 @@ static int Watch(string[] arguments, Output output, Input input) {
         .Start();
 
     while (true) {
-        Directory.SetCurrentDirectory(home);
+        if (home is not null && Directory.Exists(home)) {
+            WorkingFolder.Set(home);
+        }
 
         var interpreter = new Interpreter(output, input, ["ians-forth", .. arguments], ConsoleTerminal.TryCreate(), message => ReportError(output, message));
         lock (gate) {

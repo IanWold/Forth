@@ -472,7 +472,8 @@ internal static partial class Words {
 
             On Linux and macOS, a program that a signal ended leaves 128 plus the signal's number, as a shell's $? does.
             So it's 137, for SIGKILL, when Ian's Forth stopped the program because Ctrl+C, TIMEOUT-EXECUTE or KILL stopped the word waiting for it, or because RUN's string would have been too long.
-            It's 143, for SIGTERM, after STOP-PROGRAM, and 141, for SIGPIPE, when the program printed to a pipe that had been closed, as CLOSE-PIPE closes a pipe that hasn't been read to the end.
+            It's 143, for SIGTERM, after STOP-PROGRAM, and 141, for SIGPIPE, when that signal ended the program because it printed to a pipe that had been closed, as CLOSE-PIPE closes a pipe that hasn't been read to the end.
+            Programs start with SIGPIPE ignored, so many print an error message and leave a status of their own instead, often 1.
             Ian's Forth gives 137 on Windows too, when it stops a program itself.
 
             $? isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -575,7 +576,7 @@ internal static partial class Words {
 
                 S" exit 3" R/O OPEN-PIPE THROW CLOSE-PIPE THROW .  \ 3
 
-            If you close a pipe that you're reading from before the command has finished printing, the command usually stops early, with exit status 141.
+            If you close a pipe that you're reading from before the command has finished printing, the command usually stops early, with exit status 141 or one of its own, such as 1, and it may print an error message.
             It closes a program that OPEN-PROGRAM started in the same way, and the file id that PROGRAM-ERRORS left for it once the program has ended.
 
             When a scope closes the pipe after an exception, as OPEN-PIPE-EXECUTE and CLOSE-LATER do when the word they run throws, it doesn't wait.
@@ -1408,7 +1409,7 @@ internal static partial class Words {
         var folders = programs is not null && programs.TryGetVariable("PATH", out var value) ? value : Environment.GetEnvironmentVariable("PATH");
 
         if (FindProgram(name, programs?.JoinedFolder, folders) is not { } path) {
-            return new Error(Errors.StartFailed, $"Unable to find {name} in the folders that PATH names.");
+            return new Error(Errors.StartFailed, name.Contains('/') && !name.Contains('\0') ? $"Unable to start {name}: {WorkingFolder.Deleted}" : $"Unable to find {name} in the folders that PATH names.");
         }
 
         start = new ProcessStartInfo(path);
@@ -1420,6 +1421,9 @@ internal static partial class Words {
         return Result.Ok;
     }
 
+    internal static string? FindProgram(string name) =>
+        FindProgram(name, null, Environment.GetEnvironmentVariable("PATH"));
+
     private static string? FindProgram(string name, string? folder, string? folders) {
         const UnixFileMode Executable = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
 
@@ -1428,7 +1432,11 @@ internal static partial class Words {
         }
 
         if (name.Contains('/') || OperatingSystem.IsWindows() && name.AsSpan().IndexOfAny('\\', ':') >= 0) {
-            return folder is null || folder.Contains('\0') ? Path.GetFullPath(name) : Path.GetFullPath(name, Path.GetFullPath(folder));
+            if (folder is null || folder.Contains('\0') || Path.IsPathFullyQualified(name)) {
+                return WorkingFolder.TryFull(name, out var full) ? full : null;
+            }
+
+            return WorkingFolder.TryFull(folder, out var start) ? Path.GetFullPath(name, start) : null;
         }
 
         string[] extensions = OperatingSystem.IsWindows() && !Path.HasExtension(name)

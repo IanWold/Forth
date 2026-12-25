@@ -628,7 +628,11 @@ internal partial class Interpreter : IDebugger {
 
     public Result Include(string path) {
         if (state.Bundle is null) {
-            state.Main ??= Path.GetFullPath(path);
+            if (!WorkingFolder.TryFull(path, out var full)) {
+                return new Error(Errors.FileError, $"Unable to read {path}: {WorkingFolder.Deleted}") { Located = true };
+            }
+
+            state.Main ??= full;
         }
 
         return Finish(Closed(Guard(() => Include(state, path))));

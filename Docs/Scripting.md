@@ -412,6 +412,8 @@ S" 2026/f*" ' .NAME GLOB  \ 2026/first.txt
 S" .." SET-DIR THROW
 ```
 
+If the current folder is deleted, by the program or by anything else, names that don't start from the root lead nowhere until `SET-DIR` is given a full path, so the file words give them the ior they give a missing file. Everything else carries on as before, and an error still shows where it happened.
+
 `OPEN-DIR`, `READ-DIR`, and `CLOSE-DIR` list a folder one name at a time, `DELETE-DIR` deletes an empty folder, and `FILENAME-MATCH?` checks a name against a pattern.
 
 `DELETE-TREE` deletes a folder with everything in it, so use it with care. `TEMP-DIR` makes a new, empty folder that only you can read, which suits files that a program makes while it works and deletes afterwards. Its name is short-lived, as the other names that Ian's Forth reads from outside are, so copy it with `SAVE-MEM` to use it more than once:
@@ -577,7 +579,7 @@ Inside another, they add to what the outer one gave: a folder that doesn't start
 
 The limit stops loops, `MS`, sockets, HTTP requests and the regex words too. Ctrl+C throws -28 instead, so `CATCH` can tell the two apart.
 
-It stops the program as SIGKILL does, with every program that it started, such as the commands that a shell runs, and after `RUN` or `SYSTEM`, `$?` leaves 137. That's 128 plus SIGKILL's number, as a shell gives it for a program that a signal ended: 143 is SIGTERM, and 141 is SIGPIPE, which a program gets when it writes to a pipe that's been closed, as when `CLOSE-PIPE` closes a program before it has printed everything. Ctrl+C and `KILL` stop a program that a word waits for the same way, and `RUN` stops one that prints more than a string can hold, throwing exception -59.
+It stops the program as SIGKILL does, with every program that it started, such as the commands that a shell runs, and after `RUN` or `SYSTEM`, `$?` leaves 137. That's 128 plus SIGKILL's number, as a shell gives it for a program that a signal ended: 143 is SIGTERM, and 141 is SIGPIPE, which can end a program that writes to a pipe that's been closed, as when `CLOSE-PIPE` closes a program before it has printed everything. Programs start with SIGPIPE ignored, though, so many print an error message and leave a status of their own instead, often 1. Ctrl+C and `KILL` stop a program that a word waits for the same way, and `RUN` stops one that prints more than a string can hold, throwing exception -59.
 
 `STOP-PROGRAM` asks a program from `OPEN-PROGRAM` or `OPEN-PIPE` to stop, by sending it SIGTERM, so it can tidy up first, and doesn't wait. `CLOSE-PIPE` waits for it afterwards:
 
