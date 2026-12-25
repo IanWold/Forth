@@ -2,23 +2,17 @@ using System.Buffers.Binary;
 
 namespace Forth;
 
-internal abstract class Digest(int blockSize, int size) {
+internal abstract class Digest(int blockSize, int size) : Hasher {
     private readonly byte[] block = new byte[blockSize];
     private int filled;
     private long length;
 
     public int BlockSize => block.Length;
-    public int Size { get; } = size;
+    public override int Size { get; } = size;
 
     protected virtual bool LittleEndian => false;
 
-    public byte[] Hash(ReadOnlySpan<byte> data) {
-        Append(data);
-
-        return Finish();
-    }
-
-    public void Append(ReadOnlySpan<byte> data) {
+    public override void Append(ReadOnlySpan<byte> data) {
         length += data.Length;
 
         if (filled > 0) {
@@ -46,15 +40,7 @@ internal abstract class Digest(int blockSize, int size) {
         filled = data.Length;
     }
 
-    public byte[] Finish() {
-        var digest = new byte[Size];
-
-        Finish(digest);
-
-        return digest;
-    }
-
-    public void Finish(Span<byte> digest) {
+    public override void Finish(Span<byte> digest) {
         var bits = (ulong)length * 8;
         block[filled++] = 0x80;
 
@@ -78,7 +64,9 @@ internal abstract class Digest(int blockSize, int size) {
         Write(digest);
     }
 
-    public void CopyFrom(Digest other) {
+    public override void CopyFrom(Hasher hasher) {
+        var other = (Digest)hasher;
+
         other.block.CopyTo(block);
         filled = other.filled;
         length = other.length;

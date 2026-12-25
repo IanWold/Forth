@@ -279,8 +279,8 @@ internal partial class Interpreter : IDebugger {
     public void ReportWarnings() =>
         state.ReportWarnings();
 
-    public void FlushFiles() =>
-        state.FlushFiles();
+    public void CloseFiles() =>
+        state.CloseFiles(pipes: false);
 
     public string? ReadLine() {
         state.Scheduler.Dismiss();

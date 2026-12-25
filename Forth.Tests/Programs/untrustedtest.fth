@@ -77,15 +77,15 @@ TESTING the valid files in the corpus, which every reader reads
 T{ JSON-INPUT S" json/valid/stations.json json/valid/scalars.json json/valid/nested.json json/valid/unicode.json json/valid/number.json" VALID -> 0 }T
 T{ XML-INPUT S" xml/valid/catalog.xml xml/valid/minimal.xml xml/valid/text.xml xml/valid/unicode.xml xml/valid/other-entity.xml" VALID -> 0 }T
 T{ CSV-INPUT S" csv/valid/harvest.csv csv/valid/harvest-crlf.csv csv/valid/empty.csv csv/valid/no-final-line-break.csv" VALID -> 0 }T
-T{ GZIP-INPUT S" gzip/valid/note.txt.gz gzip/valid/poem.gz gzip/valid/stored.gz gzip/valid/empty.gz gzip/valid/two-members.gz gzip/valid/every-field.gz" VALID -> 0 }T
-T{ DEFLATE-INPUT S" deflate/valid/hello.zz deflate/valid/poem.zz deflate/valid/stored.zz deflate/valid/empty.zz deflate/valid/fast.zz" VALID -> 0 }T
+T{ GZIP-INPUT S" gzip/valid/note.txt.gz gzip/valid/poem.gz gzip/valid/stored.gz gzip/valid/empty.gz gzip/valid/two-members.gz gzip/valid/every-field.gz gzip/valid/written.gz gzip/valid/written-flushed.gz" VALID -> 0 }T
+T{ DEFLATE-INPUT S" deflate/valid/hello.zz deflate/valid/poem.zz deflate/valid/stored.zz deflate/valid/empty.zz deflate/valid/fast.zz deflate/valid/written.zz" VALID -> 0 }T
 T{ ZIP-INPUT S" zip/valid/site.zip zip/valid/empty.zip zip/valid/commented.zip zip/valid/odd-names.zip" VALID -> 0 }T
 T{ TAR-INPUT S" tar/valid/garden.tar tar/valid/garden.tar.gz tar/valid/long-name.tar tar/valid/pax.tar tar/valid/empty.tar" VALID -> 0 }T
 T{ TAR-STREAM-INPUT S" tar/valid/garden.tar tar/valid/garden.tar.gz tar/valid/long-name.tar tar/valid/pax.tar tar/valid/empty.tar" VALID -> 0 }T
 T{ PEM-INPUT S" pem/valid/certificate.pem pem/valid/chain.pem pem/valid/crlf.pem pem/valid/empty-block.pem" VALID -> 0 }T
-T{ BASE64-INPUT S" base64/valid/hello.b64 base64/valid/wrapped.b64 base64/valid/url.b64 base64/valid/empty.b64" VALID -> 0 }T
+T{ BASE64-INPUT S" base64/valid/hello.b64 base64/valid/wrapped.b64 base64/valid/url.b64 base64/valid/empty.b64 base64/valid/written.b64" VALID -> 0 }T
 T{ BASE32-INPUT S" base32/valid/hello.b32 base32/valid/long.b32 base32/valid/unpadded.b32" VALID -> 0 }T
-T{ HEX-INPUT S" hex/valid/hello.hex hex/valid/spaced.hex hex/valid/upper.hex" VALID -> 0 }T
+T{ HEX-INPUT S" hex/valid/hello.hex hex/valid/spaced.hex hex/valid/upper.hex hex/valid/written.hex" VALID -> 0 }T
 T{ URL-INPUT S" url/valid/query.url url/valid/plain.url url/valid/emoji.url" VALID -> 0 }T
 T{ UTF8-INPUT S" utf8/valid/mixed.txt utf8/valid/ascii.txt utf8/valid/edges.txt" VALID -> 0 }T
 T{ UTF16-INPUT S" utf16/valid/mixed.txt utf16/valid/ascii.txt utf16/valid/bom.txt" VALID -> 0 }T
@@ -138,6 +138,28 @@ TAR-PATH $FREE  STREAMED-NAMES $FREE
 T{ S" xml/valid/other-entity.xml" XML-TEXT OVER >R S" &nbsp;&copy;" COMPARE R> FREE THROW -> 0 }T
 T{ S" base64/valid/url.b64" ' BASE64> BYTES-IN SWAP FREE THROW -> 50 }T
 T{ S" base32/valid/unpadded.b32" ' BASE32> BYTES-IN OVER >R S" Hello" COMPARE R> FREE THROW -> 0 }T
+
+TESTING the valid files that the writers made, which they still make byte for byte
+
+VARIABLE WRITTEN$
+VARIABLE FLUSHING
+0 VALUE WRITING
+: LOG-LINE ( addr u -- )  WRITING WRITE-FILE THROW  S\" \n" WRITING WRITE-FILE THROW  FLUSHING @ IF  WRITING FLUSH-FILE THROW  THEN ;
+: WRITE-LOG ( fileid -- )
+    TO WRITING
+    S" station,time,celsius|ws-07,2026-12-24T06:00,21.5|ws-07,2026-12-24T07:00,21.7|ws-08,2026-12-24T06:00,19.0|ws-08,2026-12-24T07:00,19.2"
+    [CHAR] | ['] LOG-LINE SPLIT ;
+: AS-IS ( i*x fileid xt -- j*x )  EXECUTE ;
+: WRITTEN-BY ( xt flag -- addr u )  FLUSHING !  S" " WRITTEN$ $!  WRITTEN$ $>FILE  DUP >R  ['] WRITE-LOG ROT EXECUTE  R> CLOSE-FILE THROW  WRITTEN$ $@ ;
+: MATCHES-CORPUS? ( addr1 u1 addr2 u2 input -- flag )  ACTIVE !  2SWAP SAVE-MEM  2SWAP LOADED  2OVER 2OVER COMPARE 0=  >R  DROP FREE THROW  DROP FREE THROW  R> ;
+
+T{ ' OPEN-GZIP-EXECUTE FALSE WRITTEN-BY  S" gzip/valid/written.gz" GZIP-INPUT MATCHES-CORPUS? -> TRUE }T
+T{ ' OPEN-GZIP-EXECUTE TRUE WRITTEN-BY  S" gzip/valid/written-flushed.gz" GZIP-INPUT MATCHES-CORPUS? -> TRUE }T
+T{ ' AS-IS FALSE WRITTEN-BY GZIP  S" gzip/valid/written.gz" GZIP-INPUT MATCHES-CORPUS? -> TRUE }T
+T{ ' AS-IS FALSE WRITTEN-BY DEFLATE  S" deflate/valid/written.zz" DEFLATE-INPUT MATCHES-CORPUS? -> TRUE }T
+T{ ' OPEN-BASE64-EXECUTE TRUE WRITTEN-BY  S" base64/valid/written.b64" BASE64-INPUT MATCHES-CORPUS? -> TRUE }T
+T{ ' OPEN-HEX-EXECUTE TRUE WRITTEN-BY  S" hex/valid/written.hex" HEX-INPUT MATCHES-CORPUS? -> TRUE }T
+T{ ' AS-IS FALSE WRITTEN-BY  GZIP-INPUT ACTIVE !  S" gzip/valid/written-flushed.gz" LOADED OVER >R GUNZIP COMPARE 0=  R> FREE THROW  WRITTEN$ $FREE -> TRUE }T
 
 TESTING the malformed files in the corpus, each with its code and where it goes wrong
 

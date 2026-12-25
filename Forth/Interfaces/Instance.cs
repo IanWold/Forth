@@ -1,8 +1,9 @@
 namespace Forth;
 
-internal class Instance(Implementation implementation, long value) {
+internal class Instance(Implementation implementation, long value, long opened) {
     public Implementation Implementation { get; } = implementation;
     public long Value { get; } = value;
+    public long Opened { get; } = opened;
     public ForthFid? File { get; set; }
     public ForthSystem? System { get; set; }
 

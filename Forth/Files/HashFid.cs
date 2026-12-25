@@ -1,7 +1,11 @@
 namespace Forth;
 
-internal class HashFid(Func<Digest> make) : Fid {
-    private readonly Digest digest = make();
+internal class HashFid(string name, Func<Hasher> make) : Fid {
+    private readonly Hasher hasher = make();
+
+    public string Name => name;
+
+    public Hasher Hasher => hasher;
 
     public override bool CanWrite => true;
 
@@ -21,18 +25,18 @@ internal class HashFid(Func<Digest> make) : Fid {
                 bytes[i] = (byte)text[i];
             }
 
-            digest.Append(bytes[..count]);
+            hasher.Append(bytes[..count]);
             text = text[count..];
         }
     }
 
     public override void WriteBytes(ReadOnlySpan<byte> bytes) =>
-        digest.Append(bytes);
+        hasher.Append(bytes);
 
     public byte[] Sum() {
         var copy = make();
 
-        copy.CopyFrom(digest);
+        copy.CopyFrom(hasher);
 
         return copy.Finish();
     }

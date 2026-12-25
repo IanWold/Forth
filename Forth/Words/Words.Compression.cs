@@ -74,11 +74,12 @@ internal static partial class Words {
                 S" gzip -dc hello.txt.gz" SYSTEM  \ Hello, gzip
 
             Open the file with BIN, as above, so that the bytes go into it as they are.
+            Use OPEN-GZIP instead to compress a big file as it's written, without holding all of it in memory.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 
             GZIP isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: GUNZIP, DEFLATE, BIN, >UTF8
+            See also: GUNZIP, OPEN-GZIP, DEFLATE, BIN, >UTF8
             """,
             Lifetime.ShortLived()
         ] =
@@ -186,6 +187,81 @@ internal static partial class Words {
             Lifetime.Lent("new file id", "closed")
         ] =
             Scoped("OPEN-GUNZIP", Releasing("OPEN-GUNZIP-EXECUTE", "CLOSE-FILE")),
+
+        ["OPEN-GZIP", """
+            ( fileid1 -- fileid2 ior )
+
+            Leaves a file id, fileid2, that compresses what's written to it as gzip and writes that to the open file fileid1 as it goes, so a big log or report is compressed without holding all of it in memory.
+            CLOSE-FILE on fileid2 finishes the gzip data, with its CRC32 and length at the end, and until then the data is cut off:
+
+                S" readings.txt.gz" W/O BIN CREATE-FILE THROW VALUE PACKED
+                PACKED OPEN-GZIP THROW VALUE READINGS
+                S" 2026-12-24 ws-07 21.5" READINGS WRITE-LINE THROW
+                READINGS CLOSE-FILE THROW  PACKED CLOSE-FILE THROW
+                S" gzip -dc readings.txt.gz" SYSTEM  \ 2026-12-24 ws-07 21.5
+
+            The file id fileid1 stays yours and stays open, as Go's gzip.Writer leaves the file it writes, so close fileid2 first and then fileid1.
+            A fileid2 still open when the program ends, at BYE or the end of its file, is finished then, since Ian's Forth closes the files a program left open newest first, so CLOSE-FILE is for finishing it sooner.
+            The bytes are the ones GZIP gives for everything written, however the writes split it, unless FLUSH-FILE comes between them.
+            FLUSH-FILE writes what's been written so far in a form that a reader can unpack, and then flushes fileid1, so a program that's still writing a log can show it.
+            Each FLUSH-FILE costs a few bytes, so a log flushed after every line comes out nearly twice as big as one flushed after every thousand.
+            It's a value of WRITER and CLOSER, and each character written is a byte, so one above 255 throws exception -12 before any of the string is written, and OPEN-TEXT over it writes text as UTF-8.
+            It writes the bytes beneath any text in fileid1, as >BYTES leaves them.
+            The ior is 0 if it worked, so you can use THROW after it.
+            It's -21 for STDIN, STDOUT or STDERR, so use STDOUT >BYTES for what's piped out, -37 if fileid1 isn't open, and -269 if fileid1 doesn't write, as a file opened with R/O doesn't.
+            Then fileid2 is 0.
+            Once a write to fileid1 fails, the data after it is lost, so each write, FLUSH-FILE and CLOSE-FILE on fileid2 after that leaves the same ior.
+
+            OPEN-GZIP isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-GZIP-EXECUTE, GZIP, OPEN-GUNZIP, FLUSH-FILE, CLOSE-FILE
+            """,
+            Lifetime.Caller("The new file id", "CLOSE-FILE")
+        ] =
+            Take((state, id) => {
+                if (!state.TryGetFile(id, out var file)) {
+                    state.Stack.Push(0, Errors.FileError);
+                    return Result.Ok;
+                }
+
+                if (id is >= State.StandardInput and <= State.StandardError) {
+                    state.Stack.Push(0, Errors.Unsupported);
+                    return Result.Ok;
+                }
+
+                if (!file.CanWrite) {
+                    state.Stack.Push(0, Errors.InvalidHandle);
+                    return Result.Ok;
+                }
+
+                state.Stack.Push(state.OpenFile(new GzipFid(file.Beneath)), 0);
+
+                return Result.Ok;
+            }),
+
+        ["OPEN-GZIP-EXECUTE", """
+            ( i*x fileid1 xt -- j*x )
+
+            Makes a file id that compresses what's written to it as gzip and writes that to fileid1, as OPEN-GZIP does, runs the word with the execution token xt with the new file id on top of the stack, and closes it when xt ends, whether it returns or throws, which finishes the gzip data.
+            The word takes ( i*x fileid2 -- j*x ).
+
+                : READINGS ( fileid -- )  >R  S" ws-07 21.5" R@ WRITE-LINE THROW  S" ws-08 19.0" R> WRITE-LINE THROW ;
+                : PACKED ( fileid -- )  ['] READINGS OPEN-GZIP-EXECUTE ;
+                S" readings.gz" W/O BIN ' PACKED CREATE-FILE-EXECUTE
+                S" gzip -dc readings.gz" SYSTEM
+                \ ws-07 21.5
+                \ ws-08 19.0
+
+            fileid1 stays open, as it does for OPEN-GZIP, so close it afterwards, as CREATE-FILE-EXECUTE does here.
+            It throws OPEN-GZIP's ior if it can't make the file id, and CLOSE-FILE's if it can't finish the gzip data.
+
+            OPEN-GZIP-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-GZIP, CREATE-FILE-EXECUTE, SCOPE-EXECUTE
+            """,
+            Lifetime.Lent("new file id", "closed")
+        ] =
+            Scoped("OPEN-GZIP", Releasing("OPEN-GZIP-EXECUTE", "CLOSE-FILE")),
 
         ["EACH-ZIP-FILE", """
             ( addr u xt -- )

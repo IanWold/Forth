@@ -67,6 +67,10 @@ internal class Inflater(Stream input, long origin = 0) {
         var written = 0;
 
         while (written < output.Length) {
+            if (written > 0 && start == end && copy == 0) {
+                break;
+            }
+
             if (copy > 0) {
                 var mask = Deflate.Window - 1;
 

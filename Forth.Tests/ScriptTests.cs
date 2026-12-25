@@ -131,6 +131,50 @@ public partial class ScriptTests {
         Assert.Equal("Saved without CLOSE-FILE\n", await File.ReadAllTextAsync(Path.Combine(workspace, "unclosed.txt"), cancellation));
     }
 
+    [Theory(Timeout = 30_000)]
+    [InlineData("", "BYE")]
+    [InlineData("", "")]
+    [InlineData("--test", "")]
+    public async Task OpenLayersAreFinished(string option, string ending) {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace($"{nameof(OpenLayersAreFinished)}{option}{ending}");
+        var forth = Path.Combine(AppContext.BaseDirectory, "ians-forth");
+
+        await File.WriteAllTextAsync(
+            Path.Combine(workspace, "unfinished.fth"),
+            $"""
+            S" readings.txt.gz" W/O BIN CREATE-FILE THROW VALUE PACKED
+            PACKED OPEN-GZIP THROW VALUE READINGS
+            S" 2026-12-25 ws-07 19.5" READINGS WRITE-LINE THROW
+            S" readings.b64" W/O BIN CREATE-FILE THROW OPEN-BASE64 THROW OPEN-GZIP THROW UTF8 OPEN-TEXT THROW VALUE ENCODED
+            S" 2026-12-25 ws-08 −3.5" ENCODED WRITE-LINE THROW
+            {ending}
+            """,
+            cancellation
+        );
+
+        using (var writer = Process.Start(new ProcessStartInfo(forth, option.Length > 0 ? [option, "unfinished.fth"] : ["unfinished.fth"]) {
+            WorkingDirectory = workspace,
+            RedirectStandardOutput = true,
+        })!) {
+            await writer.WaitForExitAsync(cancellation);
+
+            Assert.Equal(0, writer.ExitCode);
+        }
+
+        using var reader = Process.Start(new ProcessStartInfo(forth, ["-e", """S" readings.txt.gz" R/O BIN OPEN-FILE THROW OPEN-GUNZIP THROW STDOUT COPY-FID THROW  S" readings.b64" SLURP-FILE BASE64> GUNZIP UTF8> TYPE BYE"""]) {
+            WorkingDirectory = workspace,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        })!;
+        var printed = reader.StandardOutput.ReadToEndAsync(cancellation);
+        var errors = reader.StandardError.ReadToEndAsync(cancellation);
+
+        await reader.WaitForExitAsync(cancellation);
+
+        Assert.Equal(("2026-12-25 ws-07 19.5\n2026-12-25 ws-08 −3.5\n", "", 0), (await printed, await errors, reader.ExitCode));
+    }
+
     [Fact(Timeout = 30_000)]
     public async Task RunningOutOfMemoryThrows() {
         var cancellation = TestContext.Current.CancellationToken;

@@ -41,7 +41,7 @@ A line that isn't a request, such as the one the server writes when a client spe
 
 `summary.fth` counts and prints. `TALLY` counts a line, in tables of clients and paths and a vector of times, `EACH-LINE` runs it on each line, `FPERCENTILE` finds the median and the 95th percentile, and `SORT-TABLE` puts the busiest paths first. `REPORT` does all of it in a scope of its own, which gives back the tables and closes the layers when it ends.
 
-`logs.fth` is the program itself: it declares the options, reads them and the log's name, and runs `REPORT`. `traffic.fth` makes up the dashboard's traffic from a seed, and `sample.fth` writes the sample with it.
+`logs.fth` is the program itself: it declares the options, reads them and the log's name, and runs `REPORT`. `traffic.fth` makes up the dashboard's traffic from a seed, and `sample.fth` writes the sample with it, through `OPEN-GZIP` for the two gzipped days, so they're compressed as they're written.
 
 ## Testing it
 

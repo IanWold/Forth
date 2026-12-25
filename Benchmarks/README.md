@@ -84,6 +84,7 @@ copy-fid copies it with `COPY-FID`, and chain-copy, chain-each-line and chain-re
 forth-reader counts its lines with `EACH-LINE` through a reader written in Forth that passes each `READ-FILE` on, and short-reads reads it through the same reader three characters at a time, so the two show what the words that read lines save by reading a block at a time, and what a read costs when they don't.
 memory-pipe sends a million lines from one task to another through a `MEMORY-PIPE` that holds 4,096 characters.
 tar-entries reads every file of a `.tar.gz` of 200 and then 2,000 files, each of 50 readings, with `EACH-TAR-ENTRY`, which unpacks the tar file once from start to end, as a program that reads a day's logs from an archive would.
+gzip-writer compresses the same file through `OPEN-GZIP` with `COPY-FID`, and checks the length that gzip keeps at the end, so it sits beside copy-fid.
 
 Every row also has the most memory the program had resident.
 The ones to look at for memory are start-up, load at 100,000 lines, and many-tasks at 1,000, when they're all waiting at once.

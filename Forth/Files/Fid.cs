@@ -25,6 +25,8 @@ internal abstract class Fid {
 
     public virtual bool Returned { get; set; }
 
+    public long Opened { get; set; }
+
     public virtual Fid Beneath => this;
 
     public virtual ReadOnlySpan<byte> Held => [];

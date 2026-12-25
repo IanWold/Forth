@@ -7,7 +7,13 @@ using System.Text;
 namespace Forth;
 
 internal static partial class Words {
-    private static WordSet FormatWords() => new("Data formats") {
+    private static WordSet FormatWords() => new("Data formats", library: Libraries.Formats) {
+        Lifetimes = {
+            ["OPEN-BASE64"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
+            ["OPEN-HEX"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
+            ["OPEN-BASE64-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
+            ["OPEN-HEX-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
+        },
         ["CSV-SEPARATOR", """
             ( -- char )
 
@@ -394,9 +400,11 @@ internal static partial class Words {
 
                 S" café" >UTF8 >HEX TYPE  \ 636166c3a9
 
+            OPEN-HEX writes bytes as hexadecimal as they're written, for more than fits in a string.
+
             >HEX isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: HEX>, >BASE64, >UTF8, HEX.
+            See also: HEX>, OPEN-HEX, >BASE64, >UTF8, HEX.
             """,
             Lifetime.ShortLived()
         ] =
@@ -465,11 +473,12 @@ internal static partial class Words {
 
                 S" ada:secret" >BASE64 TYPE  \ YWRhOnNlY3JldA==
 
+            OPEN-BASE64 writes bytes in base64 as they're written, for a file that's too big to hold in a string.
             It throws exception -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 
             >BASE64 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: BASE64>, >BASE64URL, >HEX, >UTF8
+            See also: BASE64>, OPEN-BASE64, >BASE64URL, >HEX, >UTF8
             """,
             Lifetime.ShortLived()
         ] =
