@@ -26,6 +26,7 @@ internal class OutputStream(Output output, TextWriter? target) : Stream {
 
     public override void Write(ReadOnlySpan<byte> bytes) {
         if (target is null ? output.WriteRaw(bytes) : Direct(bytes)) {
+            Check();
             return;
         }
 
@@ -44,12 +45,15 @@ internal class OutputStream(Output output, TextWriter? target) : Stream {
         finally {
             ArrayPool<char>.Shared.Return(chars);
         }
+
+        Check();
     }
 
     public override void Flush() {
         output.Flush();
         target?.Flush();
         raw?.Flush();
+        Check();
     }
 
     public override int Read(byte[] buffer, int offset, int count) =>
@@ -60,6 +64,12 @@ internal class OutputStream(Output output, TextWriter? target) : Stream {
 
     public override void SetLength(long value) =>
         throw new NotSupportedException();
+
+    private void Check() {
+        if (target is null && output.Job is { } job && output.TakeLost(job)) {
+            throw new Refusal(Errors.Thrown(Errors.ClosedOutput));
+        }
+    }
 
     private bool Direct(ReadOnlySpan<byte> bytes) {
         output.Flush();

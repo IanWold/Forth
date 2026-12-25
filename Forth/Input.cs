@@ -6,7 +6,14 @@ internal class Input(TextReader reader, Action? waiting = null) {
     public const long ControlMask = 1L << 34;
     public const long AltMask = 1L << 35;
 
+    private static volatile bool blocking;
+
     private long? ahead;
+
+    public static bool Blocking {
+        get => blocking;
+        set => blocking = value;
+    }
 
     public bool Interactive => reader == Console.In && !Console.IsInputRedirected;
 
@@ -30,7 +37,7 @@ internal class Input(TextReader reader, Action? waiting = null) {
         waiting?.Invoke();
 
         if (ahead is not long code) {
-            return reader.ReadLine();
+            return reader == Console.In ? Blocked(Console.In.ReadLine) : reader.ReadLine();
         }
 
         ahead = null;
@@ -51,7 +58,7 @@ internal class Input(TextReader reader, Action? waiting = null) {
 
         waiting?.Invoke();
 
-        var first = reader.Read();
+        var first = reader == Console.In ? Blocked(Console.In.Read) : reader.Read();
         if (first < 0) {
             return -1;
         }
@@ -86,7 +93,7 @@ internal class Input(TextReader reader, Action? waiting = null) {
 
         waiting?.Invoke();
 
-        var key = Console.ReadKey(intercept: true);
+        var key = Blocked(() => Console.ReadKey(intercept: true));
         if (key.KeyChar != '\0' && !IsSpecial(key.Key)) {
             return char.IsHighSurrogate(key.KeyChar) && Read() is char second && char.IsLowSurrogate(second)
                 ? char.ConvertToUtf32(key.KeyChar, second)
@@ -100,6 +107,17 @@ internal class Input(TextReader reader, Action? waiting = null) {
         return SpecialKey | (long)key.Key | modifiers;
     }
 
+    private static T Blocked<T>(Func<T> read) {
+        blocking = true;
+
+        try {
+            return read();
+        }
+        finally {
+            blocking = false;
+        }
+    }
+
     private static bool IsSpecial(ConsoleKey key) =>
         key is ConsoleKey.LeftArrow or ConsoleKey.RightArrow or ConsoleKey.UpArrow or ConsoleKey.DownArrow
             or ConsoleKey.Home or ConsoleKey.End or ConsoleKey.PageUp or ConsoleKey.PageDown
@@ -109,10 +127,10 @@ internal class Input(TextReader reader, Action? waiting = null) {
         waiting?.Invoke();
 
         if (Interactive) {
-            return Console.ReadKey(intercept: true).KeyChar;
+            return Blocked(() => Console.ReadKey(intercept: true)).KeyChar;
         }
 
-        var next = reader.Read();
+        var next = reader == Console.In ? Blocked(Console.In.Read) : reader.Read();
         return next < 0 ? null : (char)next;
     }
 }

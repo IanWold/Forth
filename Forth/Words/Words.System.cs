@@ -928,6 +928,7 @@ internal static partial class Words {
             Leaves Ian's Forth.
 
             You can also type exit at the prompt.
+            It leaves at once from any task: the main task's scopes run and open files are saved, but the other tasks stop where they are, without their CATCHes or scopes.
             Use (BYE) instead to leave with an exit status that tells whatever started Ian's Forth that something went wrong.
 
             See also: (BYE), QUIT, ABORT
@@ -948,7 +949,9 @@ internal static partial class Words {
             A shell script can check the exit status with $? or if.
 
             BYE leaves with exit status 0, and an error that isn't caught leaves with 1.
+            A signal that stops the program ends it as killed by the signal, which a shell shows as 128 plus its number, such as 143 for SIGTERM, as SIGNALS explains, and a closed standard output ends it as killed by SIGPIPE, 141, as STDOUT explains.
             On Linux and macOS, the exit status is from 0 to 255, so only the lowest 8 bits of n are kept.
+            Like BYE, it leaves at once from any task.
 
             (BYE) isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -956,6 +959,67 @@ internal static partial class Words {
             """
         ] =
             Take((_, status) => new Bye((int)status)),
+
+        ["SIGNALS", """
+            ( -- channel )
+
+            Makes a channel that receives the signals that ask the program to stop, so that it can stop in its own way.
+            Without one, SIGINT, which Ctrl+C sends, SIGTERM and SIGHUP each throw exception -28 in the main task of a program, at its next loop or wait.
+            A program that doesn't catch it cancels its tasks and waits for their cleanup, and runs its scopes, without printing an error.
+            Then it ends as killed by the signal, as other programs do, so a shell shows exit status 130, 143 or 129, which is 128 plus the signal's number, and a shell loop that runs it stops at Ctrl+C.
+            Another signal while it's stopping ends it at once, and the releases that haven't run yet don't run.
+            At the prompt, Ctrl+C throws -28 and the prompt carries on, and SIGTERM and SIGHUP end the session as BYE does, and then end Ian's Forth as killed by the signal.
+            While a channel from SIGNALS is open, each of them comes down it instead, as its number, 2, 15 or 1, and nothing is thrown:
+
+                : SHUT-DOWN ( signals -- )  RECEIVE DROP  ." Stopping after signal " . ;
+
+            A task that RECEIVEs from the channel waits for a signal, and WAIT-CHANNELS waits for one beside work from other tasks.
+            Nothing comes down it until a signal does:
+
+                SIGNALS  DUP 1 0 WAIT-CHANNELS .  FREE THROW  \ 0
+
+            The channel holds one signal.
+            If another comes before RECEIVE has taken the first, the program stops at once, as if nothing handled signals, so a second Ctrl+C stops a program that's stuck.
+            Every open channel from SIGNALS gets each signal, and once CLOSE-CHANNEL or FREE has closed them all, a signal throws -28 again.
+            Only signals come down the channel, so SEND throws exception -24.
+            A signal that was ignored when Ian's Forth started, as nohup ignores SIGHUP, stays ignored.
+
+            On Windows, Ctrl+C and Ctrl+Break come as 2, and closing the console window as 15, and Windows then ends the program within about 5 seconds.
+            Windows has no signal to end with, so there the program leaves with exit status 130 or 143.
+
+            SIGNALS isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SIGNALS-EXECUTE, RECEIVE, WAIT-CHANNELS, CLOSE-CHANNEL, BYE
+            """,
+            Lifetime.Caller("The channel", "FREE")
+        ] =
+            new(state => {
+                var channel = Channel.ForSignals();
+
+                state.Scheduler.Listen(channel);
+                state.Stack.Push(state.Memory.Hand(channel));
+
+                return Result.Ok;
+            }),
+
+        ["SIGNALS-EXECUTE", """
+            ( i*x xt -- j*x )
+
+            Makes a channel that receives signals, as SIGNALS does, runs the word with the execution token xt with the channel on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
+            The word takes ( i*x channel -- j*x ).
+
+                : QUIET? ( signals -- )  1 0 WAIT-CHANNELS 0= IF ." No signal yet" THEN ;
+                ' QUIET? SIGNALS-EXECUTE  \ No signal yet
+
+            Once xt ends, a signal throws exception -28 again, unless another channel from SIGNALS is open.
+
+            SIGNALS-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SIGNALS, TICKER-EXECUTE, CHANNEL-EXECUTE, SCOPE-EXECUTE
+            """,
+            Lifetime.Lent("channel", "freed")
+        ] =
+            Scoped("SIGNALS", Releasing("SIGNALS-EXECUTE", "FREE"), ior: false),
 
         ["EXCEPTION", """
             ( addr u -- n )
@@ -1021,6 +1085,10 @@ internal static partial class Words {
             OUTFILE-EXECUTE and >STRING-EXECUTE send what TYPE and . print somewhere else, but what's written to STDOUT still goes to standard output.
             It writes UTF-8 text, and STDOUT >BYTES writes bytes as they are, for a program whose output is an image or an archive.
             CLOSE-FILE leaves it open.
+
+            When standard output is a pipe that the program at the other end has closed, as head closes it once it has the lines it wants, WRITE-FILE and WRITE-LINE on STDOUT leave ior -308, and TYPE and the other words that print throw -308 at the next loop or wait.
+            A program that doesn't catch it, in any task, ends without an error message, as killed by SIGPIPE, as other programs do, so a shell shows exit status 141, and a program that prints for ever can go in front of head.
+            On Windows, which has no SIGPIPE, it leaves with exit status 141.
 
             STDOUT isn't part of the Forth 2012 standard, so other Forths may not have it.
 

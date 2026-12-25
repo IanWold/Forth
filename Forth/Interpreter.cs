@@ -100,6 +100,8 @@ internal partial class Interpreter : IDebugger {
 
     public int Unjoined => state.Scheduler.Unjoined;
 
+    public int Signalled => state.Scheduler.Signalled;
+
     public Bye? Leaving => state.Scheduler.Leaving;
 
     public Result AwaitTasks(Result result) {
@@ -451,6 +453,9 @@ internal partial class Interpreter : IDebugger {
 
                 case Ok:
                     break;
+
+                case Error { Code: Errors.ClosedOutput } when output.Closed:
+                    return result;
 
                 case Error error:
                     Explain(error);
@@ -1081,7 +1086,13 @@ internal partial class Interpreter : IDebugger {
         var scheduler = state.Scheduler;
 
         if (!scheduler.CanRun) {
-            return new("", Busy: false, Interrupted: false);
+            if (!Signals.Installed) {
+                return new("", Busy: false, Interrupted: false);
+            }
+
+            Signals.Nap();
+
+            return new("", Busy: true, Interrupted: scheduler.Leaving is not null);
         }
 
         diverted.GetStringBuilder().Clear();
@@ -1122,7 +1133,7 @@ internal partial class Interpreter : IDebugger {
         output.EndLine();
 
         if (editor is null) {
-            return input.ReadLine();
+            return Signals.Installed && input.Ready is false ? ReadAside() : input.ReadLine();
         }
 
         var reader = stopped > 0 ? stopEditor ??= new LineEditor(terminal!, Complete, annotate: Annotate) : editor;
@@ -1141,6 +1152,18 @@ internal partial class Interpreter : IDebugger {
         }
 
         return line;
+    }
+
+    private string? ReadAside() {
+        var reading = Task.Run(input.ReadLine);
+
+        while (!reading.Wait(100)) {
+            if (state.Scheduler.Leaving is not null) {
+                return null;
+            }
+        }
+
+        return reading.GetAwaiter().GetResult();
     }
 
     [GeneratedRegex(@"^:\s+\S+\s+(?<effect>\([^)]*\))")]

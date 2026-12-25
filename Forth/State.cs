@@ -102,6 +102,8 @@ internal class State {
         Job = Scheduler.Operator;
         Job.Text = text;
         output.Job = Job;
+        output.Lost = null;
+        output.Losing = Wake;
     }
 
     public Stack<long> Stack { get; set; } = new();
@@ -217,7 +219,7 @@ internal class State {
         
         Interlocked.MemoryBarrier();
 
-        if (pressed || expired) {
+        if (pressed || expired || Output.Lost is not null) {
             interrupted = true;
         }
     }

@@ -1074,9 +1074,13 @@ internal static partial class Words {
             See also: CHANNEL, SEND, RECEIVE, FREE
             """
         ] =
-            Channeled(1, (_, channel) => {
+            Channeled(1, (state, channel) => {
                 if (channel.Closed) {
                     return channel.Timed ? Result.Ok : new Error(Errors.ChannelClosed, "The channel is already closed.");
+                }
+
+                if (channel.Listening) {
+                    state.Scheduler.Ignore(channel);
                 }
 
                 channel.Close();
@@ -1163,7 +1167,7 @@ internal static partial class Words {
                         wake = channel.Clock == (real ? null : clock) ? Math.Min(wake, channel.Due) : wake;
                     }
 
-                    if (state.Scheduler.Await(() => Array.Exists(channels, channel => channel.Ready), wake, "waits for a channel", real) is Error error) {
+                    if (state.Scheduler.Await(() => Array.Exists(channels, channel => channel.Ready), wake, "waits for a channel", real, Array.Exists(channels, channel => channel.Listening)) is Error error) {
                         return error;
                     }
                 }
@@ -1191,6 +1195,10 @@ internal static partial class Words {
 
         if (channel.Timed) {
             return Errors.Argument("Only the clock sends down the channel of a TICKER or an ALARM.");
+        }
+
+        if (channel.Listening) {
+            return Errors.Argument("Only signals come down the channel of SIGNALS.");
         }
 
         if (channel.Closed) {
@@ -1270,7 +1278,7 @@ internal static partial class Words {
 
             var real = channel.Timed && channel.Clock is null && state.Job.Clock is not null;
 
-            if (state.Scheduler.Await(() => channel.Ready, channel.Clock == state.Job.Clock || real ? channel.Due : long.MaxValue, "waits to receive", real) is Error error) {
+            if (state.Scheduler.Await(() => channel.Ready, channel.Clock == state.Job.Clock || real ? channel.Due : long.MaxValue, "waits to receive", real, channel.Listening) is Error error) {
                 return error;
             }
         }

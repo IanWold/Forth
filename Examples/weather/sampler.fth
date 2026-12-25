@@ -13,14 +13,24 @@ TASK SAMPLER  SAMPLER CONSTRUCT
 : SAMPLE ( station ms n readings -- )
     DUP >R  ROT ['] TAKE-READINGS TICKER-EXECUTE  R> CLOSE-CHANNEL ;
 
-: RECORD ( readings -- n )
-    0 BEGIN  OVER RECEIVE  WHILE
+: STOPPED ( n addr u -- )  ROT S" readings" LOG-FIELD#  S" reason" LOG-FIELD ;
+
+: INTERRUPTED ( n stop -- )
+    RECEIVE DROP  SAMPLER KILL
+    SWAP S" signal" STOPPED  S" signal" LOG-FIELD#  S" Stopped" LOG-INFO ;
+
+: RECORD ( readings stop -- )
+    {: readings stop :}
+    0 BEGIN
+        stop readings 2 -1 WAIT-CHANNELS  stop = IF  stop INTERRUPTED EXIT  THEN
+        readings RECEIVE
+    WHILE
         S" humidity" LOG-FIELD#  S" Reading" LOG-INFO  1+
-    REPEAT  DROP NIP ;
+    REPEAT
+    DROP  S" done" STOPPED  S" Stopped" LOG-INFO ;
 
-: SAMPLED ( station ms n readings -- n )
-    DUP >R  4 ['] SAMPLE SAMPLER START-TASK-WITH  R> RECORD ;
+: SAMPLED ( station ms n stop readings -- )
+    SWAP >R  DUP >R  4 ['] SAMPLE SAMPLER START-TASK-WITH  R> R> RECORD ;
 
-: WATCH ( station ms n -- )
-    4 [: ['] SAMPLED TASK-GROUP-EXECUTE ;] CHANNEL-EXECUTE
-    S" readings" LOG-FIELD#  S" Stopped" LOG-INFO ;
+: WATCH ( station ms n stop -- )
+    4 [: ['] SAMPLED TASK-GROUP-EXECUTE ;] CHANNEL-EXECUTE ;

@@ -91,6 +91,7 @@ internal static class Errors {
     public const long Forgotten = -305;
     public const long UnreadableFolder = -306;
     public const long ReplaceFileFailed = -307;
+    public const long ClosedOutput = -308;
     public const long Leaving = long.MinValue;
     public const long FirstException = -2048;
 
@@ -234,6 +235,7 @@ internal static class Errors {
             Forgotten => "Word forgotten.",
             UnreadableFolder => "Unable to read a folder.",
             ReplaceFileFailed => "REPLACE-FILE failed.",
+            ClosedOutput => "Standard output closed.",
             _ => $"Uncaught exception {code}.",
         });
 
