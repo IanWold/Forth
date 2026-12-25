@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace Forth;
 
@@ -16,6 +17,65 @@ internal static unsafe class Native {
 
     public static void Free(long address) =>
         NativeMemory.Free((void*)address);
+
+    public static Result Narrow(ReadOnlySpan<long> cells, nint bytes) {
+        var wide = MemoryMarshal.Cast<long, Vector128<ulong>>(cells);
+        var any = Vector128<ulong>.Zero;
+
+        foreach (var vector in wide) {
+            any |= vector;
+        }
+
+        var all = any[0] | any[1];
+
+        foreach (var cell in cells[(wide.Length * 2)..]) {
+            all |= (ulong)cell;
+        }
+
+        if (all > 255) {
+            return new Error(Errors.TypeMismatch, $"Requires bytes from 0 to 255, not {cells[cells.IndexOfAnyExceptInRange(0, 255)]}.");
+        }
+
+        var target = new Span<byte>((void*)bytes, cells.Length);
+        var narrow = MemoryMarshal.Cast<byte, Vector128<byte>>(target);
+
+        for (var i = 0; i < narrow.Length; i++) {
+            var group = wide.Slice(i * 8, 8);
+
+            narrow[i] = Vector128.Narrow(
+                Vector128.Narrow(Vector128.Narrow(group[0], group[1]), Vector128.Narrow(group[2], group[3])),
+                Vector128.Narrow(Vector128.Narrow(group[4], group[5]), Vector128.Narrow(group[6], group[7]))
+            );
+        }
+
+        for (var i = narrow.Length * 16; i < cells.Length; i++) {
+            target[i] = (byte)cells[i];
+        }
+
+        return Result.Ok;
+    }
+
+    public static void Widen(nint bytes, Span<long> cells) {
+        var source = new ReadOnlySpan<byte>((void*)bytes, cells.Length);
+        var narrow = MemoryMarshal.Cast<byte, Vector128<byte>>(source);
+        var wide = MemoryMarshal.Cast<long, Vector128<ulong>>(cells);
+
+        for (var i = 0; i < narrow.Length; i++) {
+            var group = wide.Slice(i * 8, 8);
+            var (low, high) = Vector128.Widen(narrow[i]);
+            var (first, second) = Vector128.Widen(low);
+            var (third, fourth) = Vector128.Widen(high);
+
+            (group[0], group[1]) = Vector128.Widen(first);
+            (group[2], group[3]) = Vector128.Widen(second);
+            (group[4], group[5]) = Vector128.Widen(third);
+            (group[6], group[7]) = Vector128.Widen(fourth);
+        }
+
+        for (var i = narrow.Length * 16; i < cells.Length; i++) {
+            cells[i] = source[i];
+        }
+    }
 
     public static Result Push(State state, CType type, long raw) {
         switch (type.Kind) {
