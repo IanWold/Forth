@@ -75,6 +75,51 @@ T{ S\" say \"hi\", ok" .QUOTED-CSV S\" \"say \"\"hi\"\", ok\"" PRINTS -> TRUE }T
 T{ CHAR ' TO CSV-QUOTE S" it's" .QUOTED-CSV 34 TO CSV-QUOTE S" 'it''s'" PRINTS -> TRUE }T
 T{ S\" \"say \"\"hi\"\", ok\",\"\"\"\"\n" ROWS S\" say \"hi\", ok|\"|;" S= -> TRUE }T
 
+TESTING WRITE-ROW
+
+REQUIRE iotest
+
+VARIABLE SHEET
+VARIABLE WANTED
+VARIABLE SAMPLED
+SHEET $>FILE VALUE SHEET-FILE
+CREATE SAMPLES 5 CELLS ALLOT  SAMPLES 5 CELLS ERASE
+CREATE LETTERS CHAR a , CHAR , , CHAR " , 10 , 13 , 9 , BL , $E9 ,
+
+: WROTE-ROW ( i*x n -- ior )  S" " SHEET $!  SHEET-FILE WRITE-ROW ;
+: SHEET? ( addr u -- flag )  SHEET $@ S= ;
+: LETTER ( -- char )  8 CHOOSE CELLS LETTERS + @ ;
+: SAMPLE ( n -- addr u )  CELLS SAMPLES + >R  S" " R@ $!  6 CHOOSE 0 ?DO  LETTER PAD C!  PAD 1 R@ $+!  LOOP  R> $@ ;
+: RANDOM-ROW ( -- addr1 u1 ... addrn un n )  5 CHOOSE 1+ >R  R@ 0 ?DO  I SAMPLE  LOOP  R> ;
+: ROUND-TRIPS? ( addr1 u1 ... addrn un n -- flag )
+    DUP SAMPLED !  WROTE-ROW 0=
+    S" " WANTED $!  SAMPLED @ 0 ?DO  I CELLS SAMPLES + $@ WANTED $+!  S" |" WANTED $+!  LOOP  S" ;" WANTED $+!
+    SHEET $@ ROWS WANTED $@ S= AND ;
+: DRIPPED-ROW ( -- ior )  S" " SHEET $!  SHEET $>FILE DUP CLOSE-LATER DROP  1 OPEN-TRICKLE THROW DUP CLOSE-LATER DROP  >R S" a,b" S" c" 2 R> WRITE-ROW ;
+: FAILED-ROW ( -- ior )  S" " SHEET $!  SHEET $>FILE DUP CLOSE-LATER DROP  3 -76 OPEN-FAILING THROW DUP CLOSE-LATER DROP  >R S" abc" S" def" 2 R> WRITE-ROW ;
+: TOO-LONG ( -- n )  1000000 CHARS ALLOCATE THROW  DUP FREE-LATER DROP  17 0 DO  DUP 1000000 ROT  LOOP  DROP  17 SHEET-FILE ['] WRITE-ROW CATCH  >R 36 0 DO  DROP  LOOP  R> ;
+
+T{ S" a" S" b" 2 WROTE-ROW S\" a,b\n" SHEET? -> 0 TRUE }T
+T{ S" ws-07" 1 WROTE-ROW S\" ws-07\n" SHEET? S" " 1 WROTE-ROW S\" \n" SHEET? S" " S" " 2 WROTE-ROW S\" ,\n" SHEET? -> 0 TRUE 0 TRUE 0 TRUE }T
+T{ S" a,b" S\" say \"hi\"" S\" two\nlines" S\" cr\rhere" S" plain" 5 WROTE-ROW S\" \"a,b\",\"say \"\"hi\"\"\",\"two\nlines\",\"cr\rhere\",plain\n" SHEET? -> 0 TRUE }T
+T{ S\" \"" 1 WROTE-ROW S\" \"\"\"\"\n" SHEET? S" a b;c" S\" tab\there" 2 WROTE-ROW S\" a b;c,tab\there\n" SHEET? -> 0 TRUE 0 TRUE }T
+T{ S" é" S" 日本" S" 😀" 3 WROTE-ROW S\" é,日本,😀\n" SHEET? -> 0 TRUE }T
+T{ 9 TO CSV-SEPARATOR S" a,b" S\" c\td" 2 WROTE-ROW 44 TO CSV-SEPARATOR S\" a,b\t\"c\td\"\n" SHEET? -> 0 TRUE }T
+T{ CHAR ' TO CSV-QUOTE S" it's" S\" \"c\"" S" a,b" 3 WROTE-ROW 34 TO CSV-QUOTE S\" 'it''s',\"c\",'a,b'\n" SHEET? -> 0 TRUE }T
+T{ S" " SHEET $!  S" a,b" S\" x\"y" 2 SHEET-FILE WRITE-ROW  S\" line\nbreak" S" " 2 SHEET-FILE WRITE-ROW  SHEET $@ ROWS S\" a,b|x\"y|;line\nbreak||;" S= -> 0 0 TRUE }T
+T{ 200 ' RANDOM-ROW ' ROUND-TRIPS? FOR-ALL -> }T
+T{ ' DRIPPED-ROW SCOPE-EXECUTE S\" \"a,b\",c\n" SHEET? -> 0 TRUE }T
+T{ ' FAILED-ROW SCOPE-EXECUTE S" abc" SHEET? -> -76 TRUE }T
+T{ S" a" 1 12345 WRITE-ROW S" a" 1 SHEET-FILE WRITE-ROW -> -75 0 }T
+T{ S" a" 0 SHEET-FILE ' WRITE-ROW CATCH NIP NIP NIP NIP S" a" -1 SHEET-FILE ' WRITE-ROW CATCH NIP NIP NIP NIP -> -24 -24 }T
+T{ S" a" 2 SHEET-FILE ' WRITE-ROW CATCH NIP NIP NIP NIP -1 5 1 SHEET-FILE ' WRITE-ROW CATCH NIP NIP NIP NIP -> -4 -9 }T
+T{ SHEET-FILE ' WRITE-ROW CATCH NIP ' TOO-LONG SCOPE-EXECUTE -> -4 -59 }T
+: FREE-SAMPLES ( -- )  SAMPLES 5 0 DO  DUP $FREE CELL+  LOOP  DROP ;
+
+T{ SHEET-FILE CLOSE-FILE SHEET $FREE WANTED $FREE FREE-SAMPLES -> 0 }T
+
+ONLY FORTH
+
 TESTING >UTF8 UTF8>
 
 T{ S" café" >UTF8 >HEX S" 636166c3a9" S= -> TRUE }T

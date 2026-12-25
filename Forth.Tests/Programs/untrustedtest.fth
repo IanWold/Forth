@@ -20,7 +20,7 @@ MEMORY-SYSTEM VALUE SCRATCH
     OVER 0= IF  2DROP TRUE EXIT  THEN
     3 CELLS +  BEGIN  DUP @  WHILE  2DUP @ = IF  2DROP TRUE EXIT  THEN  CELL+  REPEAT  2DROP FALSE ;
 
-: READ-JSON ( addr u -- )  S>JSON FREE THROW ;
+: PARSE-JSON ( addr u -- )  S>JSON FREE THROW ;
 : READ-XML ( addr u -- )  S>XML FREE THROW ;
 : DROP-ROW ( i*x n -- )  0 ?DO  2DROP  LOOP ;
 : READ-ROWS ( addr u -- )  S>FILE DUP CLOSE-LATER DROP  ['] DROP-ROW EACH-ROW ;
@@ -45,7 +45,7 @@ MEMORY-SYSTEM VALUE SCRATCH
 : READ-UTF16 ( addr u -- )  UTF16> 2DROP ;
 : READ-VARINTS ( addr u -- )  BEGIN  DUP  WHILE  2DUP VARINT@ NIP /STRING  REPEAT  2DROP ;
 
-CREATE JSON-INPUT  ' READ-JSON , TRUE , 0 , -270 , 0 ,
+CREATE JSON-INPUT  ' PARSE-JSON , TRUE , 0 , -270 , 0 ,
 CREATE XML-INPUT  ' READ-XML , TRUE , 0 , -280 , 0 ,
 CREATE CSV-INPUT  ' READ-ROWS , TRUE , 0 , -39 , -11 , -59 , 0 ,
 CREATE GZIP-INPUT  ' READ-GZIP , FALSE , 0 , -39 , -288 , -59 , 0 ,
@@ -61,6 +61,13 @@ CREATE URL-INPUT  ' READ-URL , TRUE , 0 , -39 , -273 , 0 ,
 CREATE UTF8-INPUT  ' READ-UTF8 , FALSE , 0 , -39 , -273 , 0 ,
 CREATE UTF16-INPUT  ' READ-UTF16 , FALSE , 0 , -39 , -273 , 0 ,
 CREATE VARINT-INPUT  ' READ-VARINTS , FALSE , 0 , -39 , -273 , 0 ,
+
+: TRICKLED ( addr u -- fileid )  S>FILE DUP CLOSE-LATER DROP  1 OPEN-TRICKLE THROW  DUP CLOSE-LATER DROP ;
+: DROP-ITEM ( addr u json -- )  DROP 2DROP ;
+: STREAM-JSON ( addr u -- )  TRICKLED ['] DROP EACH-JSON-VALUE ;
+: STREAM-ITEMS ( addr u -- )  TRICKLED >R  S" " R> ['] DROP-ITEM EACH-JSON-ITEM ;
+CREATE JSON-STREAM-INPUT  ' STREAM-JSON , TRUE , 0 , -39 , -270 , -59 , 0 ,
+CREATE JSON-ITEM-INPUT  ' STREAM-ITEMS , TRUE , 0 , -39 , -270 , -12 , -59 , 0 ,
 
 : TRY-INPUT ( addr u -- )  ACTIVE @ >READER SCOPE-EXECUTE ;
 : CAUGHT ( addr u -- n )  ['] TRY-INPUT CATCH  DUP IF  NIP NIP  DUP ERROR$ WHY $!  THEN ;
@@ -90,6 +97,8 @@ T{ URL-INPUT S" url/valid/query.url url/valid/plain.url url/valid/emoji.url" VAL
 T{ UTF8-INPUT S" utf8/valid/mixed.txt utf8/valid/ascii.txt utf8/valid/edges.txt" VALID -> 0 }T
 T{ UTF16-INPUT S" utf16/valid/mixed.txt utf16/valid/ascii.txt utf16/valid/bom.txt" VALID -> 0 }T
 T{ VARINT-INPUT S" varint/valid/numbers.bin varint/valid/one.bin" VALID -> 0 }T
+T{ JSON-STREAM-INPUT S" json/valid/stations.json json/valid/scalars.json json/valid/nested.json json/valid/unicode.json json/valid/number.json" VALID -> 0 }T
+T{ JSON-ITEM-INPUT S" json/valid/stations.json json/valid/scalars.json json/valid/nested.json json/valid/unicode.json" VALID -> 0 }T
 
 TESTING what the valid files hold, where a reader is lenient or keeps names as they're written
 
@@ -139,6 +148,29 @@ T{ S" xml/valid/other-entity.xml" XML-TEXT OVER >R S" &nbsp;&copy;" COMPARE R> F
 T{ S" base64/valid/url.b64" ' BASE64> BYTES-IN SWAP FREE THROW -> 50 }T
 T{ S" base32/valid/unpadded.b32" ' BASE32> BYTES-IN OVER >R S" Hello" COMPARE R> FREE THROW -> 0 }T
 
+VARIABLE STREAMED-TEXT
+VARIABLE WHOLE-TEXT
+VARIABLE WHOLE-JSON
+: VALUE+ ( json -- )  S" " ROT JSON>S STREAMED-TEXT $+! ;
+: ITEM+ ( addr u json -- )  >R STREAMED-TEXT $+!  S" =" STREAMED-TEXT $+!  S" " R> JSON>S STREAMED-TEXT $+!  S" |" STREAMED-TEXT $+! ;
+: WHOLE-ITEM+ ( addr u -- )  2DUP WHOLE-TEXT $+!  S" =" WHOLE-TEXT $+!  WHOLE-JSON @ JSON>S WHOLE-TEXT $+!  S" |" WHOLE-TEXT $+! ;
+: STREAM-VALUES ( addr u -- )  TRICKLED ['] VALUE+ EACH-JSON-VALUE ;
+: STREAM-PATHS ( addr u -- )  TRICKLED >R  S" " R> ['] ITEM+ EACH-JSON-ITEM ;
+: WHOLE-LOADED ( addr u -- addr2 u2 )  JSON-INPUT ACTIVE !  LOADED  2DUP S>JSON WHOLE-JSON ! ;
+: SAME-VALUES ( addr u -- )
+    2DUP WHOLE-LOADED  S" " WHOLE-JSON @ JSON>S WHOLE-TEXT $!
+    S" " STREAMED-TEXT $!  OVER >R  ['] STREAM-VALUES SCOPE-EXECUTE  R> FREE THROW  WHOLE-JSON @ FREE THROW
+    STREAMED-TEXT $@ WHOLE-TEXT $@ COMPARE IF  PROBLEM TYPE ."  streamed other values" CR  ELSE  2DROP  THEN ;
+: SAME-ITEMS ( addr u -- )
+    2DUP WHOLE-LOADED  S" " WHOLE-TEXT $!  S" " WHOLE-JSON @ ['] WHOLE-ITEM+ EACH-JSON
+    S" " STREAMED-TEXT $!  OVER >R  ['] STREAM-PATHS SCOPE-EXECUTE  R> FREE THROW  WHOLE-JSON @ FREE THROW
+    STREAMED-TEXT $@ WHOLE-TEXT $@ COMPARE IF  PROBLEM TYPE ."  streamed other items" CR  ELSE  2DROP  THEN ;
+: STREAMED-ALIKE ( addr u xt -- n )  0 PROBLEMS !  BL SWAP SPLIT  PROBLEMS @ ;
+
+T{ S" json/valid/stations.json json/valid/scalars.json json/valid/nested.json json/valid/unicode.json json/valid/number.json" ' SAME-VALUES STREAMED-ALIKE -> 0 }T
+T{ S" json/valid/stations.json json/valid/scalars.json json/valid/nested.json json/valid/unicode.json" ' SAME-ITEMS STREAMED-ALIKE -> 0 }T
+T{ STREAMED-TEXT $FREE WHOLE-TEXT $FREE -> }T
+
 TESTING the valid files that the writers made, which they still make byte for byte
 
 VARIABLE WRITTEN$
@@ -180,6 +212,26 @@ T{ S" json/malformed/two-values.json" JSON-INPUT CORPUS S" line 1, column 3:" SA
 T{ S" json/malformed/unclosed-array.json" JSON-INPUT CORPUS S" line 1, column 6:" SAID? -> -270 TRUE }T
 T{ S" json/malformed/unclosed-string.json" JSON-INPUT CORPUS S" line 1, column 13:" SAID? -> -270 TRUE }T
 T{ S" json/malformed/unquoted-key.json" JSON-INPUT CORPUS S" line 1, column 2:" SAID? -> -270 TRUE }T
+
+VARIABLE WHOLE-WHY
+VARIABLE COMPARED
+: AGREE-ONE ( addr u -- )
+    2DUP JSON-INPUT CORPUS  WHY $@ WHOLE-WHY $!  >R  2DUP COMPARED @ CORPUS  R>
+    2DUP <>  WHY $@ WHOLE-WHY $@ COMPARE  OR IF  PROBLEM 2SWAP TYPE ."  gave " . ." in place of " . WHY $@ TYPE CR  ELSE  2DROP 2DROP  THEN ;
+: AGREES ( input addr u -- n )  ROT COMPARED !  0 PROBLEMS !  BL ['] AGREE-ONE SPLIT  PROBLEMS @ ;
+
+T{ JSON-STREAM-INPUT S" json/malformed/bad-escape.json json/malformed/bare-exponent.json json/malformed/comment.json json/malformed/control-character.json json/malformed/leading-zero.json json/malformed/lone-minus.json json/malformed/missing-colon.json json/malformed/not-a-number.json json/malformed/single-quotes.json json/malformed/third-line.json json/malformed/trailing-comma.json json/malformed/unquoted-key.json" AGREES -> 0 }T
+T{ JSON-ITEM-INPUT S" json/malformed/bad-escape.json json/malformed/bare-exponent.json json/malformed/comment.json json/malformed/control-character.json json/malformed/leading-zero.json json/malformed/lone-minus.json json/malformed/missing-colon.json json/malformed/not-a-number.json json/malformed/single-quotes.json json/malformed/third-line.json json/malformed/trailing-comma.json json/malformed/unquoted-key.json" AGREES -> 0 }T
+T{ S" json/malformed/empty.json" JSON-STREAM-INPUT CORPUS S" json/malformed/empty.json" JSON-ITEM-INPUT CORPUS -> 0 0 }T
+T{ S" json/malformed/two-values.json" JSON-STREAM-INPUT CORPUS -> 0 }T
+T{ S" json/malformed/two-values.json" JSON-ITEM-INPUT CORPUS S" Requires the document to be an array or an object, not 1." SAID? -> -12 TRUE }T
+T{ S" json/malformed/unclosed-array.json" JSON-STREAM-INPUT CORPUS S" starts at line 1, column 1, but the file ends at line 1, column 6." SAID? -> -39 TRUE }T
+T{ S" json/malformed/unclosed-array.json" JSON-ITEM-INPUT CORPUS S" but the file ends at line 1, column 6." SAID? -> -39 TRUE }T
+T{ S" json/malformed/unclosed-string.json" JSON-STREAM-INPUT CORPUS S" but the file ends at line 1, column 13." SAID? -> -39 TRUE }T
+T{ S" json/malformed/unclosed-string.json" JSON-ITEM-INPUT CORPUS S" but the file ends at line 1, column 13." SAID? -> -39 TRUE }T
+T{ S" json/malformed/trailing-text.json" JSON-STREAM-INPUT CORPUS S" line 1, column 10:" SAID? -> -270 TRUE }T
+T{ S" json/malformed/trailing-text.json" JSON-ITEM-INPUT CORPUS S" line 1, column 10:" SAID? -> -270 TRUE }T
+T{ WHOLE-WHY $FREE -> }T
 
 T{ S" xml/malformed/cdata-end-in-text.xml" XML-INPUT CORPUS S" line 1, column 6:" SAID? -> -280 TRUE }T
 T{ S" xml/malformed/duplicate-attribute.xml" XML-INPUT CORPUS S" line 1, column 11:" SAID? -> -280 TRUE }T
@@ -310,6 +362,9 @@ TESTING the limits on untrusted input
 
 T{ S" json/limits/depth-1000.json" JSON-INPUT CORPUS -> 0 }T
 T{ S" json/limits/depth-1001.json" JSON-INPUT CORPUS S" line 1, column 1001: arrays and objects nested more than 1000 deep" SAID? -> -270 TRUE }T
+T{ S" json/limits/depth-1000.json" JSON-STREAM-INPUT CORPUS S" json/limits/depth-1000.json" JSON-ITEM-INPUT CORPUS -> 0 0 }T
+T{ S" json/limits/depth-1001.json" JSON-STREAM-INPUT CORPUS S" line 1, column 1001: arrays and objects nested more than 1000 deep" SAID? -> -270 TRUE }T
+T{ S" json/limits/depth-1001.json" JSON-ITEM-INPUT CORPUS S" line 1, column 1001: arrays and objects nested more than 1000 deep" SAID? -> -270 TRUE }T
 T{ S" json/limits/digits-4300.json" DIGITS-READ S" at most 4300 digits" SAID? -> -11 FALSE }T
 T{ S" json/limits/digits-4301.json" DIGITS-READ S" at most 4300 digits, not 4301." SAID? -> -11 TRUE }T
 T{ S" json/limits/fraction-4300.json" FRACTION-READ -> 0 }T
@@ -391,6 +446,8 @@ T{ URL-INPUT CUT-SHORT -> 0 }T
 T{ UTF8-INPUT CUT-SHORT -> 0 }T
 T{ UTF16-INPUT CUT-SHORT -> 0 }T
 T{ VARINT-INPUT CUT-SHORT -> 0 }T
+T{ JSON-STREAM-INPUT CUT-SHORT -> 0 }T
+T{ JSON-ITEM-INPUT CUT-SHORT -> 0 }T
 
 TESTING fuzzing: damaged copies of the valid files give only each reader's own codes, set FUZZ_SEED and FUZZ_ROUNDS to change the run
 
@@ -488,6 +545,8 @@ T{ URL-INPUT FUZZ -> 0 }T
 T{ UTF8-INPUT FUZZ -> 0 }T
 T{ UTF16-INPUT FUZZ -> 0 }T
 T{ VARINT-INPUT FUZZ -> 0 }T
+T{ JSON-STREAM-INPUT FUZZ -> 0 }T
+T{ JSON-ITEM-INPUT FUZZ -> 0 }T
 
 TESTING what the readers leave behind when they work, fail or run out of time
 
@@ -501,6 +560,8 @@ T{ S" gzip/valid/poem.gz" GZIP-INPUT STOPPED SETTLED? -> TRUE }T
 T{ S" zip/valid/site.zip" ZIP-INPUT STOPPED SETTLED? -> TRUE }T
 T{ S" tar/valid/garden.tar.gz" TAR-INPUT STOPPED SETTLED? -> TRUE }T
 T{ S" tar/valid/garden.tar.gz" TAR-STREAM-INPUT STOPPED SETTLED? -> TRUE }T
+T{ S" json/valid/stations.json" JSON-STREAM-INPUT STOPPED SETTLED? -> TRUE }T
+T{ S" json/valid/stations.json" JSON-ITEM-INPUT STOPPED SETTLED? -> TRUE }T
 
 : OPENED ( addr u -- fileid )  UNTRUSTED R/O BIN OPEN-FILE THROW  DUP CLOSE-LATER DROP ;
 : GUNZIPPED ( addr u -- fileid )  OPENED OPEN-GUNZIP THROW  DUP CLOSE-LATER DROP ;

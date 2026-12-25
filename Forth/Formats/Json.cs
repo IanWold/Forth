@@ -7,14 +7,32 @@ namespace Forth;
 internal class Json(object? root) {
     public const int MaxDepth = 1000;
     public const int MaxDigits = 4300;
+    public const string ExpectedValue = "expected a value";
+    public const string ExpectedKey = "expected a key in double quotes";
+    public const string ExpectedColon = "expected : after the key";
+    public const string ExpectedMember = "expected , or } after the value";
+    public const string ExpectedItem = "expected , or ] after the item";
+    public const string ExpectedEnd = "expected the end of the text";
+    public static readonly string TooDeep = $"arrays and objects nested more than {MaxDepth} deep";
 
     private static readonly object True = true;
     private static readonly object False = false;
 
     public static Result Parse(ReadOnlySpan<char> text, out object? value) {
-        var reader = new Reader(text);
+        var reader = new Reader(text, 1, 1, 0, more: false, ExpectedEnd, marked: true);
         return reader.TryRead(out value) ? Result.Ok : reader.Problem!;
     }
+
+    public static Result Parse(ReadOnlySpan<char> text, long line, long column, int depth, bool more, string ending, out object? value) {
+        var reader = new Reader(text, line, column, depth, more, ending, marked: false);
+        return reader.TryRead(out value) ? Result.Ok : reader.Problem!;
+    }
+
+    public static Error Invalid(long line, long column, string expected) =>
+        new(Errors.InvalidJson, $"Invalid JSON at line {line}, column {column}: {expected}.");
+
+    public static Error Cut(long line, long column, long endLine, long endColumn) =>
+        new(Errors.EndOfFile, $"Requires the rest of the JSON value that starts at line {line}, column {column}, but the file ends at line {endLine}, column {endColumn}.");
 
     public static bool TryWrite(StringBuilder builder, object? value) {
         switch (value) {
@@ -218,24 +236,24 @@ internal class Json(object? root) {
     public static string Where(ReadOnlySpan<char> path) =>
         path.IsEmpty ? "the document" : path.ToString();
 
-    private static string Items(int count) =>
+    public static string Items(long count) =>
         count == 1 ? "1 item" : $"{count} items";
 
-    private static Error BadPath(ReadOnlySpan<char> path) =>
+    public static Error BadPath(ReadOnlySpan<char> path) =>
         new(Errors.InvalidJsonPath, $"Requires a path like users[0].name, not {path}.");
 
-    private static Error Missing(string message) =>
+    public static Error Missing(string message) =>
         new(Errors.JsonNotFound, message);
 
-    private ref struct Reader(ReadOnlySpan<char> text) {
+    private ref struct Reader(ReadOnlySpan<char> text, long line, long column, int depth, bool more, string ending, bool marked) {
         private readonly ReadOnlySpan<char> text = text;
         private int position;
-        private int depth;
+        private int depth = depth;
 
         public Error? Problem { get; private set; }
 
         public bool TryRead(out object? value) {
-            if (text.Length > 0 && text[0] == '\uFEFF') {
+            if (marked && text.Length > 0 && text[0] == '\uFEFF') {
                 position++;
             }
 
@@ -247,14 +265,14 @@ internal class Json(object? root) {
 
             SkipSpace();
 
-            return position == text.Length || Fail("expected the end of the text");
+            return position == text.Length || Fail(ending);
         }
 
         private bool TryValue(out object? value) {
             value = null;
 
             if (position == text.Length) {
-                return Fail("expected a value");
+                return Fail(ExpectedValue);
             }
 
             switch (text[position]) {
@@ -290,7 +308,11 @@ internal class Json(object? root) {
                     return true;
 
                 default:
-                    return Fail("expected a value");
+                    if (more && ("true".AsSpan().StartsWith(text[position..]) || "false".AsSpan().StartsWith(text[position..]) || "null".AsSpan().StartsWith(text[position..]))) {
+                        position = text.Length;
+                    }
+
+                    return Fail(ExpectedValue);
             }
         }
 
@@ -312,7 +334,7 @@ internal class Json(object? root) {
             else {
                 while (true) {
                     if (position == text.Length || text[position] != '"') {
-                        return Fail("expected a key in double quotes");
+                        return Fail(ExpectedKey);
                     }
 
                     if (!TryString(out var key)) {
@@ -322,7 +344,7 @@ internal class Json(object? root) {
                     SkipSpace();
 
                     if (position == text.Length || text[position] != ':') {
-                        return Fail("expected : after the key");
+                        return Fail(ExpectedColon);
                     }
 
                     position++;
@@ -346,7 +368,7 @@ internal class Json(object? root) {
                         break;
                     }
                     else {
-                        return Fail("expected , or } after the value");
+                        return Fail(ExpectedMember);
                     }
                 }
             }
@@ -389,7 +411,7 @@ internal class Json(object? root) {
                         break;
                     }
                     else {
-                        return Fail("expected , or ] after the item");
+                        return Fail(ExpectedItem);
                     }
                 }
             }
@@ -402,7 +424,7 @@ internal class Json(object? root) {
 
         private bool TryEnter() {
             if (++depth > MaxDepth) {
-                return Fail($"arrays and objects nested more than {MaxDepth} deep");
+                return Fail(TooDeep);
             }
 
             if (!RuntimeHelpers.TryEnsureSufficientExecutionStack()) {
@@ -475,6 +497,10 @@ internal class Json(object? root) {
                         position += 4;
                         break;
                     case 'u':
+                        if (more && position + 4 >= text.Length && IsHex(text[(position + 1)..])) {
+                            position = text.Length;
+                        }
+
                         return Fail("expected 4 hexadecimal digits after \\u");
                     default:
                         return Fail("expected an escape such as \\n or \\u0041 after \\");
@@ -544,12 +570,35 @@ internal class Json(object? root) {
 
         private bool Fail(string expected) {
             var before = text[..position];
-            var line = before.Count('\n') + 1;
-            var column = position - before.LastIndexOf('\n');
+            var newlines = before.Count('\n');
+            var at = line + newlines;
+            var across = newlines == 0 ? column + Characters(before) : 1 + Characters(before[(before.LastIndexOf('\n') + 1)..]);
 
-            Problem = new Error(Errors.InvalidJson, $"Invalid JSON at line {line}, column {column}: {expected}.");
+            Problem = more && position == text.Length ? Cut(line, column, at, across) : Invalid(at, across, expected);
 
             return false;
+        }
+
+        private static long Characters(ReadOnlySpan<char> text) {
+            var count = (long)text.Length;
+
+            foreach (var c in text) {
+                if (char.IsLowSurrogate(c)) {
+                    count--;
+                }
+            }
+
+            return count;
+        }
+
+        private static bool IsHex(ReadOnlySpan<char> text) {
+            foreach (var c in text) {
+                if (!char.IsAsciiHexDigit(c)) {
+                    return false;
+                }
+            }
+
+            return true;
         }
     }
 }
