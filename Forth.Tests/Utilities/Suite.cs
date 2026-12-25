@@ -56,6 +56,9 @@ public abstract partial class Suite {
         }
     }
 
+    internal static void EndProgram(Interpreter interpreter) =>
+        interpreter.End(interpreter.AwaitTasks(Errors.Thrown(Errors.UserInterrupt)));
+
     internal static List<string> FindFailures(string path, Result result, string output) {
         var failed = Failed().Matches(output).Select(match => match.Value.Trim()).ToList();
 
@@ -117,6 +120,10 @@ public abstract partial class Suite {
             if (failed.Count > 0) {
                 failures[file] = string.Join(Environment.NewLine, failed);
             }
+        }
+
+        if (stuck is null) {
+            Task.Run(() => EndProgram(interpreter)).Wait(Limit);
         }
     }
 

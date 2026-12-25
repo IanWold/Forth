@@ -54,6 +54,7 @@ internal class Output(TextWriter writer, bool terminal = false) {
     public Job? Lost { get; set; }
     public Action? Losing { get; set; }
     public Stream? Raw { get; init; }
+    public TextWriter Writer => original;
     public bool IsConsole => Direct && original == Console.Out && !Console.IsOutputRedirected;
     public bool IsStandard => Direct && (Raw is not null || original == Console.Out);
     public bool IsMarked => position == Position.Marked;

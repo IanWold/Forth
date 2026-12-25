@@ -1,0 +1,102 @@
+using System.Runtime.CompilerServices;
+using Forth.Embedding;
+using Host = Forth.Embedding.Interpreter;
+
+namespace Forth.Tests;
+
+public class CallbackTests {
+    private const int MoreThanAPool = 40;
+    private const string Hello = ": HELLO ( -- )  .\" Hello\" ;  ' HELLO CT-VOID-CALLBACK CT-CALL-VOID";
+
+    private static readonly string Library = Path.Combine(Suite.Root, "Forth.Tests/Programs/clibrary.fth");
+
+    [Fact(Timeout = 60_000)]
+    public void DisposedHostsGiveBackTheirCallbacks() {
+        var stop = TestContext.Current.CancellationToken;
+
+        for (var i = 0; i < MoreThanAPool; i++) {
+            var printed = new StringWriter();
+            using var host = new Host(new InterpreterOptions { Output = printed, Errors = printed });
+
+            Assert.Null(host.Include(Library, stop));
+            Assert.Null(host.Evaluate(Hello, stop));
+            Assert.Equal("Hello", printed.ToString());
+        }
+
+        var previous = Environment.CurrentDirectory;
+        var path = Path.Combine(Suite.Root, "Forth.Tests/Programs/clibtest.fth");
+        var output = new StringWriter();
+
+        Environment.CurrentDirectory = Suite.CreateWorkspace(Path.Combine(nameof(CallbackTests), nameof(DisposedHostsGiveBackTheirCallbacks)));
+
+        try {
+            using var tests = new Host(new InterpreterOptions { Output = output, Errors = output });
+
+            Assert.Null(tests.Include(path, stop));
+            Assert.Empty(Suite.FindFailures(path, Result.Ok, output.ToString()));
+        }
+        finally {
+            Environment.CurrentDirectory = previous;
+        }
+    }
+
+    [Fact(Timeout = 60_000)]
+    public void EachFileThatTestRunsGivesBackItsCallbacks() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(CallbackTests), nameof(EachFileThatTestRunsGivesBackItsCallbacks)));
+        var files = Enumerable.Range(1, 20).Select(i => $"greeting-{i}.fth").ToArray();
+
+        foreach (var file in files) {
+            File.WriteAllText(Path.Combine(workspace, file), $"S\" {Library}\" INCLUDED\n: HELLO ( -- )  .\" Hello\" CR ;\nT{{ ' HELLO CT-VOID-CALLBACK CT-CALL-VOID -> }}T\n");
+        }
+
+        var (status, output, errors) = Formatted.Run(workspace, ["--test", .. files], cancellation);
+
+        Assert.True(status == 0, output + errors);
+        Assert.Equal([.. Enumerable.Repeat("Hello", 20), "20 tests passed."], output.TrimEnd('\n').Split('\n'));
+    }
+
+    [Fact(Timeout = 30_000)]
+    public void KeptCallbackThrowsOnceItsInterpreterIsDisposed() {
+        var stop = TestContext.Current.CancellationToken;
+        var printed = new StringWriter();
+
+        using (var keeper = new Host(new InterpreterOptions { Output = printed, Errors = printed })) {
+            Assert.Null(keeper.Include(Library, stop));
+            Assert.Null(keeper.Evaluate(": HELLO ( -- )  .\" Hello\" ;  ' HELLO CT-VOID-CALLBACK CT-KEEP  CT-KEPT CT-CALL-VOID", stop));
+        }
+
+        using var caller = new Host(new InterpreterOptions { Output = printed, Errors = printed });
+
+        Assert.Null(caller.Include(Library, stop));
+
+        var error = caller.Evaluate("CT-KEPT CT-CALL-VOID", stop);
+
+        Assert.Equal(ErrorCodes.Forgotten, error?.Code);
+        Assert.Equal("CT-CALL-VOID: A C function called a callback that CT-VOID-CALLBACK made for HELLO in an interpreter that has ended.", error?.Message);
+        Assert.Equal("Hello", printed.ToString());
+    }
+
+    [Fact(Timeout = 30_000)]
+    public void DisposedInterpreterWithACallbackIsCollected() {
+        var disposed = Disposed(TestContext.Current.CancellationToken);
+
+        for (var i = 0; i < 10 && disposed.IsAlive; i++) {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.False(disposed.IsAlive, "The interpreter is still reachable after Dispose.");
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static WeakReference Disposed(CancellationToken stop) {
+            var host = new Host(new InterpreterOptions { Output = TextWriter.Null, Errors = TextWriter.Null });
+
+            Assert.Null(host.Include(Library, stop));
+            Assert.Null(host.Evaluate(Hello, stop));
+            host.Dispose();
+
+            return new WeakReference(host);
+        }
+    }
+}
