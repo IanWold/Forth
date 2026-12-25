@@ -910,6 +910,31 @@ PREVIOUS
 
 `S>XML-EXECUTE` reads the XML, runs `EACH-STRING` with the document on top of the stack, and gives the document back when `EACH-STRING` ends, even if the word that it runs on each string throws. `S" budget.xlsx" ' .NAME SHEET-STRINGS` would print each one on a line of its own.
 
+`CREATE-ZIP-SYSTEM` goes the other way. It leaves a file system that puts the files made in it into a new zip file, so a word that `FILE-SYSTEM-EXECUTE` runs writes the archive's files with `SPIT-FILE`, `CREATE-FILE` and `WRITE-LINE`, or `COPY-FID` and `HTTP-SAVE`, just as it would write them on the disk. The zip file goes to an open file id as it's written, and `FREE` finishes it with the list of files that ends a zip file. Under `REPLACE-FILE-EXECUTE`, other programs read the old archive until the new one is whole:
+
+```forth
+: WRITE-STATIONS ( -- )
+    S\" station,celsius\nws-07,21.5\n" S" stations/ws-07.csv" SPIT-FILE
+    S\" station,celsius\nws-12,-3.0\n" S" stations/ws-12.csv" SPIT-FILE ;
+: WRITE-ARCHIVE ( fileid -- )  CREATE-ZIP-SYSTEM  DUP ['] WRITE-STATIONS FILE-SYSTEM-EXECUTE  FREE THROW ;
+S" stations.zip" W/O BIN ' WRITE-ARCHIVE REPLACE-FILE-EXECUTE
+S" stations.zip" ' .NAME EACH-ZIP-FILE  \ stations/ws-07.csv
+\ stations/ws-12.csv
+```
+
+An archive is written one file at a time, so `CREATE-FILE` gives -63 until the file before it is closed, and nothing in it can be read back until `FREE` has finished it. Folders come from the `/` in the names, as they do in zip files, so `stations/` needs no `MAKE-DIR`. Each file has the time from the task's clock when it was made, so under `FAKE-CLOCK-EXECUTE` the same files make the same archive byte for byte, and a build that checks its archives in only changes them when what's in them changes.
+
+`CREATE-TAR-SYSTEM` does the same for a tar file, and `OPEN-GZIP` under it makes a `.tar.gz`. A tar file has each file's size ahead of what's in it, so the file system holds each file in memory, or in a temporary file once it passes 16 MiB, until `CLOSE-FILE`. `RESIZE-FILE` on a new file gives its size first, and then a big file goes straight through instead:
+
+```forth
+: WRITE-TAR ( fileid -- )  CREATE-TAR-SYSTEM  DUP ['] WRITE-STATIONS FILE-SYSTEM-EXECUTE  FREE THROW ;
+: WRITE-PACKED ( fileid -- )  ['] WRITE-TAR OPEN-GZIP-EXECUTE ;
+S" stations.tar.gz" W/O BIN ' WRITE-PACKED REPLACE-FILE-EXECUTE
+: .SIZES ( fileid -- )  ['] .SIZE EACH-TAR-ENTRY ;
+S" stations.tar.gz" R/O BIN ' .SIZES OPEN-FILE-EXECUTE  \ 27 stations/ws-07.csv
+\ 27 stations/ws-12.csv
+```
+
 The words that unpack data throw an exception rather than fill memory when the result would be more than a string can hold, so a small file that unpacks to something huge does no harm.
 
 ## Data you didn't write
@@ -934,7 +959,7 @@ S" 636166c328" HEX> ' UTF8> CATCH .  2DROP  \ -273
 
 Each reader also has limits, so that a few bytes of input can't make it nest forever, fill memory or work for minutes: JSON and XML nest up to 1,000 deep, a CSV row has up to 65,536 fields, a zip file lists up to 1,000,000 files, and `JSON@` refuses a number written with more than 4,300 digits. Each word's help gives its limits. A regular expression stops matching after `REGEX-TIMEOUT` milliseconds, 5,000 unless you change it, since some patterns backtrack for hours on text made for them, and `TIMEOUT-EXECUTE` puts a limit on everything a word does.
 
-Archives keep each file's name as it was written, and the person who made one can write any name, such as `../../.profile`. `EACH-ZIP-FILE` and `EACH-TAR-FILE` give you those names as they are, so check one before you write a file by it on the disk. `ZIP-SYSTEM`, `TAR-SYSTEM` and `EACH-TAR-ENTRY` leave out names that start with `/` or have `..` in them, so a word that reads through them can't reach outside the archive. `EACH-TAR-FILE` and `EACH-TAR-ENTRY` read a tar file as they go, so they run your word on the files before any damage further on, and a program that should only act on a whole, sound archive runs one once to check, then again to act.
+Archives keep each file's name as it was written, and the person who made one can write any name, such as `../../.profile`. `EACH-ZIP-FILE` and `EACH-TAR-FILE` give you those names as they are, so check one before you write a file by it on the disk. `ZIP-SYSTEM`, `TAR-SYSTEM` and `EACH-TAR-ENTRY` leave out names that start with `/` or have `..` in them, so a word that reads through them can't reach outside the archive. `EACH-TAR-FILE` and `EACH-TAR-ENTRY` read a tar file as they go, so they run your word on the files before any damage further on, and a program that should only act on a whole, sound archive runs one once to check, then again to act. `CREATE-ZIP-SYSTEM` and `CREATE-TAR-SYSTEM` won't write those names, or ones with a `\`, which programs on Windows take for a folder, or a drive letter such as `C:`, and they make no links, so an archive made with them unpacks the same everywhere.
 
 ## Secrets
 

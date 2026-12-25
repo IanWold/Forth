@@ -114,7 +114,7 @@ internal static partial class Words {
                 S" Hello" EXAMPLE WRITE-LINE THROW
                 EXAMPLE CLOSE-FILE THROW
 
-            Under FILE-SYSTEM-EXECUTE, it makes the file in that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
+            Under FILE-SYSTEM-EXECUTE, it makes the file in that file system instead of the disk, which only works for DISK, MEMORY-SYSTEM, CREATE-ZIP-SYSTEM and CREATE-TAR-SYSTEM.
 
             See also: OPEN-FILE, CLOSE-FILE, WRITE-FILE, WRITE-LINE, THROW
             """,
@@ -522,7 +522,7 @@ internal static partial class Words {
 
             On Windows, files only have a read-only setting, so it makes the file read-only when u doesn't let the owner write to it, and lets anyone write to it otherwise.
 
-            It leaves -287 under FILE-SYSTEM-EXECUTE with any file system but DISK and a MEMORY-SYSTEM.
+            It leaves -287 under FILE-SYSTEM-EXECUTE with any file system but DISK, a MEMORY-SYSTEM, and the ones CREATE-ZIP-SYSTEM and CREATE-TAR-SYSTEM leave, which take 0 to 777 in octal until they write the file.
 
             SET-FILE-MODE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -1111,7 +1111,7 @@ internal static partial class Words {
             It writes over the file as it goes, so a program stopped partway leaves only part of the string in it, and another program reading the file can see it half-written.
             For a file that something else reads, such as settings, REPLACE-FILE-EXECUTE puts the whole new file in place in one step instead.
 
-            Under FILE-SYSTEM-EXECUTE, it writes the file to that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
+            Under FILE-SYSTEM-EXECUTE, it writes the file to that file system instead of the disk, which only works for DISK, MEMORY-SYSTEM, CREATE-ZIP-SYSTEM and CREATE-TAR-SYSTEM.
 
             SPIT-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 

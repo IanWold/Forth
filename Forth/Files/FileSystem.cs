@@ -39,7 +39,7 @@ internal abstract class FileSystem {
         Kind(folder) == PathKind.Folder ? Errors.UnreadableFolder : Errors.OpenDirFailed;
 
     public virtual Stream Create(string path, FileMode mode, FileAccess access) =>
-        throw ReadOnly();
+        throw Unwritable();
 
     public virtual void Delete(string path) =>
         throw ReadOnly();
@@ -91,7 +91,7 @@ internal abstract class FileSystem {
         $".{name}.{TemporaryFiles.Name(TemporaryFiles.Prefix)}";
 
     public virtual void MakeFolder(string path) =>
-        throw ReadOnly();
+        throw Unwritable();
 
     public virtual void DeleteFolder(string path, bool recursive) =>
         throw ReadOnly();
@@ -256,4 +256,7 @@ internal abstract class FileSystem {
 
     private static UnauthorizedAccessException ReadOnly() =>
         new("Requires DISK or MEMORY-SYSTEM, since other file systems only read.");
+
+    private static UnauthorizedAccessException Unwritable() =>
+        new("Requires DISK, MEMORY-SYSTEM, CREATE-ZIP-SYSTEM or CREATE-TAR-SYSTEM, since other file systems only read.");
 }

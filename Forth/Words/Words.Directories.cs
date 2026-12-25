@@ -211,7 +211,7 @@ internal static partial class Words {
 
             The ior is also 0 if the folder is already there, but it's -266 if there's a file with that name.
 
-            Under FILE-SYSTEM-EXECUTE, it makes the folder in that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
+            Under FILE-SYSTEM-EXECUTE, it makes the folder in that file system instead of the disk, which only works for DISK, MEMORY-SYSTEM, CREATE-ZIP-SYSTEM and CREATE-TAR-SYSTEM.
 
             MAKE-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
             Gforth's MKDIR-PARENTS does the same, but also takes the folder's permissions.

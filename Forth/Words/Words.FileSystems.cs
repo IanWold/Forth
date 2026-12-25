@@ -34,8 +34,8 @@ internal static partial class Words {
                 S" answer.txt" FILE-EXISTS? .  \ 0
 
             OPEN-FILE, SLURP-FILE, READ-CSV, TEMPLATE-FILE, INCLUDED, REQUIRE, GLOB, EACH-PATH, OPEN-DIR, FILE-STATUS, FILE-EXISTS?, DIR-EXISTS?, COPY-FILE and the archive words such as UNZIP-FILE all use it, so a word written for files on the disk works on any file system.
-            The words that change files, such as CREATE-FILE, SPIT-FILE, DELETE-FILE and MAKE-DIR, give their ior or throw unless fs is DISK or a MEMORY-SYSTEM, since the others only read.
-            FILE-MODIFIED, FILE-MODE and SET-FILE-MODE work only on DISK and a MEMORY-SYSTEM.
+            The words that change files, such as CREATE-FILE, SPIT-FILE, DELETE-FILE and MAKE-DIR, give their ior or throw unless fs is DISK or a MEMORY-SYSTEM, since the others only read, except that the file systems from CREATE-ZIP-SYSTEM and CREATE-TAR-SYSTEM take new files and folders, to write a zip or tar file.
+            FILE-MODIFIED and FILE-MODE work only on DISK and a MEMORY-SYSTEM, and SET-FILE-MODE on those two and the ones that write zip and tar files.
             Paths in other file systems start at the file system's top folder and have / between folders, and one that starts with / or has .. in it is refused, so a path can't lead out of the file system.
             Packages still come from the disk, and SET-DIR, PROGRAM-PATH, FULL-PATH, REAL-PATH, TEMP-FILE and the words that run commands still work on the disk.
 
@@ -46,7 +46,7 @@ internal static partial class Words {
 
             FILE-SYSTEM-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: DISK, MEMORY-SYSTEM, ZIP-SYSTEM, TAR-SYSTEM, FILE-SYSTEM, OUTFILE-EXECUTE
+            See also: DISK, MEMORY-SYSTEM, ZIP-SYSTEM, TAR-SYSTEM, CREATE-ZIP-SYSTEM, FILE-SYSTEM, OUTFILE-EXECUTE
             """
         ] =
             new(state => {
@@ -226,11 +226,94 @@ internal static partial class Words {
         ] =
             Scoped("TAR-SYSTEM", Releasing("TAR-SYSTEM-EXECUTE", "FREE"), ior: false),
 
+        ["CREATE-ZIP-SYSTEM", """
+            ( fileid -- fs )
+
+            Leaves a file system, a value of FILE-SYSTEM, that writes the files made in it into a new zip file, which it writes to the open file fileid as it goes.
+            Under FILE-SYSTEM-EXECUTE, CREATE-FILE, SPIT-FILE, COPY-FID, HTTP-SAVE and the other words that write files write the zip file's files, and FREE finishes the zip file:
+
+                S" stations.zip" W/O BIN CREATE-FILE THROW VALUE ARCHIVE
+                ARCHIVE CREATE-ZIP-SYSTEM VALUE REPORTS
+                : WRITE-REPORTS ( -- )
+                    S" ws-07: 21.5" S" stations/ws-07.txt" SPIT-FILE
+                    S" ws-12: -3.0" S" stations/ws-12.txt" SPIT-FILE ;
+                REPORTS ' WRITE-REPORTS FILE-SYSTEM-EXECUTE
+                REPORTS FREE THROW  ARCHIVE CLOSE-FILE THROW
+                : .NAME ( addr u -- )  TYPE SPACE ;
+                S" stations.zip" ' .NAME EACH-ZIP-FILE  \ stations/ws-07.txt stations/ws-12.txt
+
+            It writes one file at a time, so CREATE-FILE gives -63 until CLOSE-FILE has closed the one before.
+            FREE closes a file that's still open, writes the list of files that ends a zip file, and leaves 0 or the ior of the writes that failed, -75 unless the file id gave another.
+            One still unfinished when the program ends, at BYE or the end of its file, is finished then, before Ian's Forth closes the files the program left open.
+            The file id fileid stays yours and stays open, so close it after FREE, and it doesn't have to seek, so it can be a pipe, a socket or a file id from OPEN-GZIP.
+            Once a write to fileid fails, the zip file can't be finished, so the writes and CLOSE-FILE after that leave an ior, CREATE-FILE gives -63, and FREE gives the ior.
+
+            Folders come from the / in the names, as in zip files, so stations/ needs no MAKE-DIR, which writes a folder of its own, as for an empty one.
+            Each file is compressed with deflate and has the time from the task's clock when CREATE-FILE made it, so under FAKE-CLOCK-EXECUTE the zip file is the same byte for byte each time.
+            Files have the permissions 644 in octal and folders 755, and SET-FILE-MODE changes them until FREE, to anything from 0 to 777, since a setuid, setgid or sticky file is unsafe to unpack.
+            A zip file needs no sizes ahead of time, and it uses Zip64 for a file of 4 GiB or more, or for 65,535 files or more, as zip programs do.
+            RESIZE-FILE before anything is written gives a file a size, and then zeros fill what isn't written by CLOSE-FILE, and it's -75 to write past it.
+            Nothing written can be read back or changed until the zip file is finished, so OPEN-FILE, SLURP-FILE, FS-OPEN, DELETE-FILE, RENAME-FILE, REPLACE-FILE and REPLACE-FILE-EXECUTE fail.
+
+            CREATE-FILE gives -63, and MAKE-DIR -266, for a name that ZIP-SYSTEM would leave out or that unzip programs read differently: an empty one, one that starts with / or a drive letter such as C:, or has a \, a NUL, an empty part, or a . or .. part, one of more than 65,535 bytes in UTF-8, and one already written.
+            It throws exception -21 for STDIN, STDOUT or STDERR, so use STDOUT >BYTES for what's piped out, -37 if fileid isn't open, and -269 if fileid doesn't write, as a file opened with R/O doesn't.
+
+            CREATE-ZIP-SYSTEM isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CREATE-TAR-SYSTEM, ZIP-SYSTEM, FILE-SYSTEM-EXECUTE, REPLACE-FILE-EXECUTE, FREE
+            """,
+            Lifetime.Caller("The file system", "FREE")
+        ] =
+            Take((state, id) => Writing(state, id, file => new ZipWritingSystem(state, file))),
+
+        ["CREATE-TAR-SYSTEM", """
+            ( fileid -- fs )
+
+            Leaves a file system, a value of FILE-SYSTEM, that writes the files made in it into a new tar file, which it writes to the open file fileid as it goes.
+            It works as CREATE-ZIP-SYSTEM does, so under FILE-SYSTEM-EXECUTE the words that write files write the tar file's files, and FREE finishes it.
+            Put OPEN-GZIP between them for a .tar.gz file:
+
+                S" stations.tar.gz" W/O BIN CREATE-FILE THROW VALUE ARCHIVE
+                ARCHIVE OPEN-GZIP THROW VALUE PACKED
+                PACKED CREATE-TAR-SYSTEM VALUE REPORTS
+                : WRITE-REPORTS ( -- )
+                    S" ws-07: 21.5" S" stations/ws-07.txt" SPIT-FILE
+                    S" ws-12: -3.0" S" stations/ws-12.txt" SPIT-FILE ;
+                REPORTS ' WRITE-REPORTS FILE-SYSTEM-EXECUTE
+                REPORTS FREE THROW  PACKED CLOSE-FILE THROW  ARCHIVE CLOSE-FILE THROW
+                : .NAME ( addr u -- )  TYPE SPACE ;
+                S" stations.tar.gz" ' .NAME EACH-TAR-FILE  \ stations/ws-07.txt stations/ws-12.txt
+
+            It writes one file at a time, so CREATE-FILE gives -63 until CLOSE-FILE has closed the one before.
+            FREE writes what's left, then the two blocks of zeros that end a tar file, and leaves 0 or the ior of the writes that failed, -75 unless the file id gave another.
+            One still unfinished when the program ends is finished then, as for CREATE-ZIP-SYSTEM, so close OPEN-GZIP's file id and fileid after FREE.
+            The file id fileid stays yours and stays open, and it doesn't have to seek, so it can be a pipe, a socket or a file id from OPEN-GZIP.
+
+            A tar file has each file's size before what's in it, so a file is held in memory, or in a temporary file once it passes 16 MiB, and written after it's closed.
+            RESIZE-FILE before anything is written gives a file a size, and then it's written as it goes instead, zeros fill what isn't written by CLOSE-FILE, and it's -75 to write past it.
+            Folders come from the / in the names, and MAKE-DIR writes a folder of its own, as for an empty one.
+            Each file has the time from the task's clock when CREATE-FILE made it, so under FAKE-CLOCK-EXECUTE the tar file is the same byte for byte each time.
+            Files have the permissions 644 in octal and folders 755, root as their owner, and no names for the owner or group.
+            SET-FILE-MODE changes the permissions to anything from 0 to 777 until the next file or folder is made, or FREE, since that's when a file is written, or until the first write to a file that RESIZE-FILE gave a size, and gives -287 after that.
+            A name longer than 100 bytes or outside ASCII, a size of 8 GiB or more, or a time outside 1970 to 2242 goes in a PAX header, which tar programs read.
+            Nothing written can be read back or changed until the tar file is finished, so OPEN-FILE, SLURP-FILE, FS-OPEN, DELETE-FILE, RENAME-FILE, REPLACE-FILE and REPLACE-FILE-EXECUTE fail.
+
+            CREATE-FILE gives -63, and MAKE-DIR -266, for the names that CREATE-ZIP-SYSTEM refuses, which TAR-SYSTEM would leave out or tar programs read differently.
+            It throws exception -21 for STDIN, STDOUT or STDERR, so use STDOUT >BYTES for what's piped out, -37 if fileid isn't open, and -269 if fileid doesn't write, as a file opened with R/O doesn't.
+
+            CREATE-TAR-SYSTEM isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CREATE-ZIP-SYSTEM, TAR-SYSTEM, EACH-TAR-ENTRY, OPEN-GZIP, FILE-SYSTEM-EXECUTE, FREE
+            """,
+            Lifetime.Caller("The file system", "FREE")
+        ] =
+            Take((state, id) => Writing(state, id, file => new TarWritingSystem(state, file))),
+
         ["FS-OPEN", """
             ( addr u fam fs -- fileid ior )
 
             Opens the file with the name in the string in the file system fs, as OPEN-FILE opens one, and leaves a number fileid that stands for it.
-            The number fam is R/O, or R/O BIN to read bytes, since a file system only reads.
+            The number fam is R/O, or R/O BIN to read bytes, since FS-OPEN only reads.
             The ior is 0 if it worked or -69 if it didn't.
 
                 S" site.zip" R/O BIN OPEN-FILE THROW VALUE SITE-ZIP
@@ -448,7 +531,7 @@ internal static partial class Words {
             ( -- interface )
 
             An interface for a tree of files that the file words read, as Go's io/fs has, with FS-OPEN, FS-DIR and FS-STATUS as its selectors.
-            DISK, MEMORY-SYSTEM, ZIP-SYSTEM and TAR-SYSTEM leave values of it, and so does an implementation of FILE-SYSTEM in Forth, which FILE-SYSTEM-EXECUTE then makes the file words read.
+            DISK, MEMORY-SYSTEM, ZIP-SYSTEM, TAR-SYSTEM, CREATE-ZIP-SYSTEM and CREATE-TAR-SYSTEM leave values of it, and so does an implementation of FILE-SYSTEM in Forth, which FILE-SYSTEM-EXECUTE then makes the file words read.
 
             This one has a hello.txt in every folder:
 
@@ -487,6 +570,24 @@ internal static partial class Words {
         catch (Exception exception) when (exception is (IOException and not Interruption) or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
             return system.Unlisted(folder);
         }
+    }
+
+    private static Result Writing(State state, long id, Func<Fid, FileSystem> make) {
+        if (!state.TryGetFile(id, out var file)) {
+            return new Error(Errors.FileError, "Invalid file.");
+        }
+
+        if (id is >= State.StandardInput and <= State.StandardError) {
+            return new Error(Errors.Unsupported, "Requires a file id other than STDIN, STDOUT or STDERR, so use STDOUT >BYTES for what's piped out.");
+        }
+
+        if (!file.CanWrite) {
+            return new Error(Errors.InvalidHandle, "Requires a value of WRITER.");
+        }
+
+        state.Stack.Push(state.Memory.Hand(make(file.Beneath)));
+
+        return Result.Ok;
     }
 
     private static Result Archive(State state, long id, string kind, Func<Fid, FileSystem> read) {

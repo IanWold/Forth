@@ -946,10 +946,25 @@ internal class State {
             }
         }
 
-        var order = open.Keys.ToArray();
+        Dictionary<long, WritingSystem> writing = [];
+
+        foreach (var (_, system) in Memory.Handles<WritingSystem>()) {
+            writing[system.Opened] = system;
+        }
+
+        var order = open.Keys.Concat(writing.Keys).ToArray();
         order.AsSpan().Sort();
 
         for (var i = order.Length - 1; i >= 0; i--) {
+            if (writing.TryGetValue(order[i], out var system)) {
+                try {
+                    system.Finish();
+                }
+                catch (Interruption) { }
+
+                continue;
+            }
+
             var id = open[order[i]];
 
             try {

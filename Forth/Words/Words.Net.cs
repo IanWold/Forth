@@ -194,7 +194,7 @@ internal static partial class Words {
             HTTP-TIMEOUT limits the whole download, so make it 0 for a file that takes longer than that.
             It throws exception -274 if it can't reach the server, -275 if the URL isn't right, -37 if it can't write the file, and -304 for HTTPS on a Linux system without libssl, as HTTP-GET explains.
 
-            Under FILE-SYSTEM-EXECUTE, it saves the file to that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
+            Under FILE-SYSTEM-EXECUTE, it saves the file to that file system instead of the disk, which only works for DISK, MEMORY-SYSTEM, CREATE-ZIP-SYSTEM and CREATE-TAR-SYSTEM.
 
             HTTP-SAVE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -222,10 +222,18 @@ internal static partial class Words {
                         return new Error(Errors.FileError, $"Unable to write {name}: {exception.Message}");
                     }
 
-                    using (stream) {
-                        if (Await(state, response.Content.CopyToAsync(stream, cancel.Token), cancel, $"Unable to reach {address}") is Error failure) {
-                            return failure;
+                    try {
+                        using (stream) {
+                            if (Await(state, response.Content.CopyToAsync(stream, cancel.Token), cancel, $"Unable to reach {address}") is Error failure) {
+                                return failure;
+                            }
                         }
+                    }
+                    catch (Interruption interruption) {
+                        return interruption.Error;
+                    }
+                    catch (IOException exception) {
+                        return new Error(Errors.FileError, $"Unable to write {name}: {exception.Message}");
                     }
 
                     state.Stack.Push((long)response.StatusCode);

@@ -223,6 +223,17 @@ T{ S" /missing" LOCAL S" missing.txt" HTTP-SAVE S" missing.txt" SLURP-FILE 2DUP 
 T{ S" /hello" LOCAL S" no/such/folder/hello.txt" ' HTTP-SAVE CATCH >R 2DROP 2DROP R> -> -37 }T
 T{ S" http://localhost:1/" S" never.txt" ' HTTP-SAVE CATCH >R 2DROP 2DROP R> S" never.txt" FILE-STATUS NIP 0= -> -274 FALSE }T
 
+0 VALUE SAVED-ARCHIVE
+: SAVE-DOWNLOADS ( -- n1 n2 )  S" /bytes" LOCAL S" downloads/bytes.bin" HTTP-SAVE  S" /hello" LOCAL S" downloads/hello.txt" HTTP-SAVE ;
+: SAVED-INTO ( addr u xt -- n1 n2 ior1 ior2 )  >R  W/O BIN CREATE-FILE THROW TO SAVED-ARCHIVE  SAVED-ARCHIVE R> EXECUTE  DUP ['] SAVE-DOWNLOADS FILE-SYSTEM-EXECUTE  ROT FREE  SAVED-ARCHIVE CLOSE-FILE ;
+: DOWNLOADED ( addr u xt -- u flag1 flag2 )
+    {: archive #archive xt :}  SAVED 300 ERASE
+    S" downloads/bytes.bin" archive #archive xt EXECUTE  2DUP SAVED SWAP MOVE  SWAP FREE THROW  IN-ORDER?
+    S" downloads/hello.txt" archive #archive xt EXECUTE  2DUP S" Hello, world!" S=  -ROT DROP FREE THROW ;
+T{ S" downloads.zip" ' CREATE-ZIP-SYSTEM SAVED-INTO  S" downloads.zip" ' UNZIP-FILE DOWNLOADED -> 200 200 0 0 256 TRUE TRUE }T
+T{ S" downloads.tar" ' CREATE-TAR-SYSTEM SAVED-INTO  S" downloads.tar" ' UNTAR-FILE DOWNLOADED -> 200 200 0 0 256 TRUE TRUE }T
+T{ S" downloads.zip" DELETE-FILE S" downloads.tar" DELETE-FILE -> 0 0 }T
+
 TESTING HTTP-TIMEOUT
 
 T{ HTTP-TIMEOUT -> 100000 }T

@@ -529,6 +529,7 @@ internal static partial class Words {
 
             Memory that holds a task, from EXECUTE-TASK or from CONSTRUCT in memory from ALLOCATE, can be given back once the task's word has finished, and the task is forgotten with it.
             FREE gives -60 while the task is still running, so JOIN it first.
+            For a file system from CREATE-ZIP-SYSTEM or CREATE-TAR-SYSTEM, FREE finishes the zip or tar file and leaves the ior of the writes that finish it, and gives the memory back either way.
 
             See also: ALLOCATE, RESIZE, FREE-LATER, EXECUTE-TASK
             """
@@ -543,8 +544,27 @@ internal static partial class Words {
                     state.Scheduler.Ignore(channel);
                 }
 
+                var ior = 0L;
+                Error? stopped = null;
+
+                if (state.Memory.TryGetHandle<WritingSystem>(address, out var writing)) {
+                    try {
+                        ior = writing.Finish();
+                    }
+                    catch (Interruption interruption) {
+                        stopped = interruption.Error;
+                    }
+                }
+
                 state.Scheduler.ForgetBlock(address);
-                state.Stack.Push(state.Memory.TryFree(address) ? 0 : -60);
+
+                var freed = state.Memory.TryFree(address);
+
+                if (stopped is not null) {
+                    return stopped;
+                }
+
+                state.Stack.Push(freed ? ior : -60);
 
                 return Result.Ok;
             }),
