@@ -639,6 +639,8 @@ internal static partial class Words {
                 : FAIL ( -- )  3 ['] RELEASED EXECUTE-LATER DROP  100 THROW ;
                 ' FAIL ' SCOPE-EXECUTE CATCH .  \ released 3 100
 
+            The releases run when a TIMEOUT-EXECUTE's time is up too, with the limit lifted until they finish, so one that loops, waits or calls C to close something closes it.
+
             If a release throws, the other releases still run, and then SCOPE-EXECUTE throws the first release's error and prints any other's as a warning.
             If xt threw as well, SCOPE-EXECUTE throws xt's error, which says what went wrong first, and prints each release's as a warning.
 
@@ -729,6 +731,7 @@ internal static partial class Words {
                 ' FIRST-LINE SCOPE-EXECUTE  \ Hello
 
             It takes any file id that CLOSE-FILE closes, such as one from OPEN-PIPE, S>FILE or a socket.
+            It closes the file after a TIMEOUT-EXECUTE's time is up as well, since releases run with the limit lifted.
 
             CLOSE-LATER isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -1065,17 +1068,28 @@ internal static partial class Words {
     private static Result RunRelease(State state, Registration entry, Result result) {
         var job = state.Job;
         var unwinding = job.Unwinding;
+        var deadline = job.Deadline;
+        var clock = job.Clock?.Owner == job ? job.Clock : null;
+        var limit = clock?.Limit ?? long.MaxValue;
         Result released;
 
         state.Stack.Push(entry.Value);
         
         job.Unwinding = result is Error;
+        job.Deadline = long.MaxValue;
+        clock?.Limit = long.MaxValue;
 
         try {
             released = entry.Release!.Call(state);
         }
         finally {
             job.Unwinding = unwinding;
+            job.Deadline = deadline;
+            clock?.Limit = limit;
+
+            if (Scheduler.Expired(job)) {
+                state.Wake();
+            }
         }
 
         if (released is Error failed) {

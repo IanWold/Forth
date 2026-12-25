@@ -472,7 +472,10 @@ internal static partial class Words {
 
             Only one task runs at a time, so a C function that waits stops them all, as a word in a tight loop does.
             A BLOCKING function gives the other tasks the turn while it's in C, and takes it back when it returns, which waits for the task that has it to PAUSE.
-            Ctrl+C while it's in C throws exception -28 when it returns, and KILL throws -299 then too, since nothing can stop a C function partway.
+            Nothing can stop a C function partway, so Ctrl+C while one is in C throws exception -28 as it returns, and a TIMEOUT-EXECUTE whose time runs out throws -292 then, whether or not it's BLOCKING.
+            KILL throws -299 as a BLOCKING one returns, and the other tasks keep running until then.
+            When Ctrl+C has come and its -28 hasn't been thrown yet, or the time is up, a BLOCKING function isn't called at all, and the exception is thrown instead, so a program that's stopping doesn't start a wait that might never end.
+            On Linux and macOS, a signal can make a function that waits return early, as usleep does with EINTR, and Ctrl+C, SIGTERM or SIGHUP throws -28 then too.
 
             Another task can then call into C at the same time, so use it only for libraries that allow calls from several threads at once.
             It isn't the default because taking the turn back would slow a loop of short calls.

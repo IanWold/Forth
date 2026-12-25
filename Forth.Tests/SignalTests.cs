@@ -149,6 +149,130 @@ public class SignalTests {
         Assert.Equal((143, "", ""), await Signalled(Start(workspace, Forth, "stuck.fth"), "TERM", "TERM"));
     }
 
+    [Theory(Timeout = 30_000)]
+    [InlineData("", false, "INT", 130)]
+    [InlineData("BLOCKING", false, "INT", 130)]
+    [InlineData("", true, "INT", 130)]
+    [InlineData("BLOCKING", true, "INT", 130)]
+    [InlineData("BLOCKING", false, "TERM", 143)]
+    [InlineData("", true, "HUP", 129)]
+    public async Task ASignalStopsACFunctionThatReturnsEarly(string blocking, bool task, string signal, int code) {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
+
+        var ticking = task ? "TASK TICKING  TICKING CONSTRUCT  :NONAME ( -- )  BEGIN PAUSE AGAIN ; TICKING START-TASK\n" : "";
+        var workspace = await Workspace($"{nameof(ASignalStopsACFunctionThatReturnsEarly)}-{blocking}{task}{signal}", ("nap.fth", $"""
+            C-LIBRARY napping
+            C-FUNCTION NAP usleep uint -- int
+            {blocking}
+            END-C-LIBRARY
+            {ticking}0 NAP DROP
+            {Waiting}10000000 NAP DROP
+            .( Never) CR
+            """
+        ));
+
+        Assert.Equal((code, "Released\n", ""), await Signalled(Start(workspace, Forth, "nap.fth"), TimeSpan.FromMilliseconds(300), signal));
+    }
+
+    [Theory(Timeout = 30_000)]
+    [InlineData("")]
+    [InlineData("BLOCKING")]
+    public async Task CtrlCAtThePromptStopsACFunctionThatReturnsEarly(string blocking) {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = await Workspace($"{nameof(CtrlCAtThePromptStopsACFunctionThatReturnsEarly)}{blocking}");
+        using var forth = Start(workspace, Forth);
+
+        try {
+            var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+            await forth.StandardInput.WriteLineAsync($"C-LIBRARY napping  C-FUNCTION NAP usleep uint -- int  {blocking}  END-C-LIBRARY  0 NAP DROP  .( Waiting) CR  STDOUT FLUSH-FILE THROW  10000000 ' NAP CATCH .".AsMemory(), cancellation);
+            await forth.StandardInput.FlushAsync(cancellation);
+
+            Assert.Equal("Waiting", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
+
+            await Task.Delay(300, cancellation);
+            await Send(forth, "INT");
+            await forth.StandardInput.WriteLineAsync("BYE".AsMemory(), cancellation);
+            forth.StandardInput.Close();
+            await forth.WaitForExitAsync(cancellation).WaitAsync(TimeSpan.FromSeconds(5), cancellation);
+
+            Assert.StartsWith("-28 ", await forth.StandardOutput.ReadToEndAsync(cancellation));
+            Assert.Empty(await errors);
+        }
+        finally {
+            forth.Kill();
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task OtherTasksRunUntilABlockingFunctionThatASignalStoppedReturns() {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
+
+        var library = Path.Combine(Suite.Root, "Forth.Tests/Programs/lib", Platform.Rid, Platform.LibraryFile("ctest"));
+        var workspace = await Workspace(nameof(OtherTasksRunUntilABlockingFunctionThatASignalStoppedReturns), ("held.fth", $"""
+            C-LIBRARY held
+            S" ctest" ADD-LIB
+            C-FUNCTION STAY sleep_ms int -- void
+            BLOCKING
+            END-C-LIBRARY
+            TASK LATER  LATER CONSTRUCT
+            :NONAME ( -- )  300 MS  ." Ran" CR ; LATER START-TASK
+            {Waiting}1000 STAY
+            .( Never) CR
+            """));
+
+        Directory.CreateDirectory(Path.Combine(workspace, "lib", Platform.Rid));
+        File.Copy(library, Path.Combine(workspace, "lib", Platform.Rid, Platform.LibraryFile("ctest")));
+
+        Assert.Equal((130, "Ran\nReleased\n", ""), await Signalled(Start(workspace, Forth, "held.fth"), "INT"));
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task ASignalStopsACFunctionAsItReturns() {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
+
+        var library = Path.Combine(Suite.Root, "Forth.Tests/Programs/lib", Platform.Rid, Platform.LibraryFile("ctest"));
+        var workspace = await Workspace(nameof(ASignalStopsACFunctionAsItReturns), ("held.fth", $"""
+            C-LIBRARY held
+            S" ctest" ADD-LIB
+            C-FUNCTION STAY sleep_ms int -- void
+            END-C-LIBRARY
+            : STAYING ( -- )  1000 STAY  ." Never" CR ;
+            {Waiting}STAYING
+            """
+        ));
+
+        Directory.CreateDirectory(Path.Combine(workspace, "lib", Platform.Rid));
+        File.Copy(library, Path.Combine(workspace, "lib", Platform.Rid, Platform.LibraryFile("ctest")));
+
+        Assert.Equal((130, "Released\n", ""), await Signalled(Start(workspace, Forth, "held.fth"), "INT"));
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task ABlockingFunctionIsntCalledAfterASignalLands() {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
+
+        var workspace = await Workspace(nameof(ABlockingFunctionIsntCalledAfterASignalLands), ("sorting.fth", $"""
+            C-LIBRARY napping
+            C-FUNCTION NAP usleep uint -- int
+            BLOCKING
+            END-C-LIBRARY
+            0 NAP DROP
+            2000000 CONSTANT SORTED
+            SORTED CELLS ALLOCATE THROW CONSTANT NUMBERS
+            : MIX ( -- )  SORTED 0 DO  I 7919 * 1000003 MOD  NUMBERS I CELLS + !  LOOP ;
+            : SORT-AND-NAP ( -- )  NUMBERS SORTED ['] < SORT  60000000 NAP DROP ;
+            MIX
+            {Waiting}SORT-AND-NAP
+            .( Never) CR
+            """
+        ));
+
+        Assert.Equal((130, "Released\n", ""), await Signalled(Start(workspace, Forth, "sorting.fth"), TimeSpan.FromMilliseconds(300), "INT"));
+    }
+
     [Fact(Timeout = 30_000)]
     public async Task ASecondSignalDuringCleanupEndsAtOnce() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
@@ -159,7 +283,8 @@ public class SignalTests {
             0 ' QUICK EXECUTE-LATER DROP
             0 ' SLOW EXECUTE-LATER DROP
             {Waiting}60000 MS
-            """));
+            """
+        ));
 
         Assert.Equal((143, "Released\nSlow release\n", ""), await Signalled(Start(workspace, Forth, "slow.fth"), "TERM", "TERM"));
     }
@@ -172,7 +297,8 @@ public class SignalTests {
             : NAP ( -- )  60000 MS ;
             {Waiting}' NAP CATCH . CR
             60000 MS
-            """));
+            """
+        ));
 
         Assert.Equal((143, "-28 \nReleased\n", ""), await Signalled(Start(workspace, Forth, "caught.fth"), "TERM", "TERM"));
     }
@@ -185,7 +311,8 @@ public class SignalTests {
             : SHUT-DOWN ( signals -- )  RECEIVE DROP  ." Stopping after signal " . CR ;
             {Waiting}' SHUT-DOWN SIGNALS-EXECUTE
             .( Stopped) CR
-            """));
+            """
+        ));
 
         Assert.Equal((0, "Stopping after signal 15 \nStopped\nReleased\n", ""), await Signalled(Start(workspace, Forth, "listen.fth"), "TERM"));
     }
@@ -257,13 +384,18 @@ public class SignalTests {
             RedirectStandardError = true,
         })!;
 
-    private static async Task<(int Code, string Output, string Errors)> Signalled(Process forth, params string[] signals) {
+    private static Task<(int Code, string Output, string Errors)> Signalled(Process forth, params string[] signals) =>
+        Signalled(forth, TimeSpan.Zero, signals);
+
+    private static async Task<(int Code, string Output, string Errors)> Signalled(Process forth, TimeSpan settle, params string[] signals) {
         var cancellation = TestContext.Current.CancellationToken;
 
         try {
             var errors = forth.StandardError.ReadToEndAsync(cancellation);
 
             Assert.Equal("Waiting", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
+
+            await Task.Delay(settle, cancellation);
 
             foreach (var signal in signals[..^1]) {
                 await Send(forth, signal);

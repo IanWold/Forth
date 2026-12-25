@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace Forth;
@@ -5,15 +6,21 @@ namespace Forth;
 internal static unsafe partial class Signals {
     private const nint Ignore = 1;
     private const int BrokenPipe = 13;
+    private const int CallInterrupted = 4;
 
+    private static readonly TimeSpan Landing = TimeSpan.FromMilliseconds(100);
     private static readonly List<PosixSignalRegistration> registrations = [];
     private static readonly ManualResetEventSlim ended = new();
+    private static readonly object landed = new();
     private static volatile Scheduler? listener;
     private static volatile bool prompt;
     private static volatile bool raising;
     private static int stopped;
+    private static volatile int received;
 
     public static bool Installed { get; private set; }
+
+    public static int Received => received;
 
     public static bool Prompt {
         set => prompt = value;
@@ -36,6 +43,11 @@ internal static unsafe partial class Signals {
             if (OperatingSystem.IsWindows() || !Ignored(signal)) {
                 registrations.Add(PosixSignalRegistration.Create(signal, Handle));
             }
+        }
+
+        if (!OperatingSystem.IsWindows()) {
+            registrations.Add(PosixSignalRegistration.Create(PosixSignal.SIGCONT, _ => Count()));
+            registrations.Add(PosixSignalRegistration.Create(PosixSignal.SIGWINCH, _ => Count()));
         }
     }
 
@@ -69,6 +81,20 @@ internal static unsafe partial class Signals {
         }
     }
 
+    public static void Land(int seen, int error) {
+        if (error != CallInterrupted || !Installed || OperatingSystem.IsWindows()) {
+            return;
+        }
+
+        var until = Stopwatch.GetTimestamp() + (long)(Landing.TotalSeconds * Stopwatch.Frequency);
+
+        lock (landed) {
+            while (received == seen && Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), until) is { Ticks: > 0 } left) {
+                Monitor.Wait(landed, left);
+            }
+        }
+    }
+
     public static void Nap() {
         if (OperatingSystem.IsWindows()) {
             Thread.Sleep(20);
@@ -81,14 +107,21 @@ internal static unsafe partial class Signals {
     }
 
     private static void Handle(PosixSignalContext context) {
-        if (raising || context.Signal == PosixSignal.SIGQUIT && !prompt && !OperatingSystem.IsWindows()) {
-            return;
+        if (!raising && (context.Signal != PosixSignal.SIGQUIT || prompt || OperatingSystem.IsWindows())) {
+            context.Cancel = listener?.Signal(Number(context.Signal), prompt) ?? false;
         }
 
-        context.Cancel = listener?.Signal(Number(context.Signal), prompt) ?? false;
+        Count();
 
         if (context.Cancel && OperatingSystem.IsWindows() && context.Signal == PosixSignal.SIGHUP) {
             ended.Wait(TimeSpan.FromSeconds(10));
+        }
+    }
+
+    private static void Count() {
+        lock (landed) {
+            received++;
+            Monitor.PulseAll(landed);
         }
     }
 
