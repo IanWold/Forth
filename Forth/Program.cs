@@ -28,8 +28,8 @@ if (Bundle.Read(Environment.ProcessPath) is { } bundle) {
     return Ended(exit, output);
 }
 
-if (FindCommand.Parse(args, out var json) is { } finding) {
-    return FindCommand.Run(finding, json, output);
+if (FindCommand.Parse(args, out var json, out var markdown) is { } finding) {
+    return FindCommand.Run(finding, json, markdown, output);
 }
 
 switch (args) {

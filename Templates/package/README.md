@@ -48,6 +48,8 @@ The workflow in `.github/workflows/test.yml` runs them on Linux, macOS and Windo
 
 It also runs `ians-forth --get --check`, which matters once the package uses other packages. When you add a `DEPENDS` line to `project.fth`, run `ians-forth --get`, and commit the `packages` folder and `project.lock` that it writes, as a program does, so the tests run with exactly the versions that `project.lock` names.
 
+`ians-forth --words wind --markdown > REFERENCE.md` writes the package's words and their help as a Markdown page, laid out like the reference for Ian's Forth's own words. Commit it beside this README, and write it again whenever the help changes.
+
 ## License
 
 `wind` is released under the MIT license, which is in `LICENSE`.

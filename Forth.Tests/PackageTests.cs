@@ -988,6 +988,12 @@ public class PackageTests {
         Assert.Equal((0, "", ""), await Run(workspace, "repos/wind-forth", "--format", "--check"));
         Assert.Equal((0, "", ""), await Run(workspace, "repos/wind-forth", ["--get", "--check"], path: empty));
 
+        var reference = await Run(workspace, "repos/wind-forth", "--words", "wind", "--markdown");
+
+        Assert.Equal((0, ""), (reference.Status, reference.Errors));
+        Assert.StartsWith("# wind\n", reference.Output, StringComparison.Ordinal);
+        Assert.Contains("\n## `BEAUFORT ( km/h -- force )`\n", reference.Output, StringComparison.Ordinal);
+
         await Tag(workspace, "repos/wind-forth", "v1.0.0", [], cancellation);
         await Write(workspace, [
             ("station/project.fth", "DEPENDS gusts ../repos/wind-forth v1.0.0\n"),

@@ -6,17 +6,28 @@ internal static class FindCommand {
     public const int Shown = 20;
 
     private const string Json = "--json";
+    private const string Markdown = "--markdown";
 
-    public static string[]? Parse(string[] arguments, out bool json) {
-        var own = Own(arguments).Where(index => arguments[index] == Json).ToHashSet();
+    public static string[]? Parse(string[] arguments, out bool json, out bool markdown) {
+        var own = Own(arguments).Where(index => arguments[index] is Json or Markdown).ToHashSet();
         var rest = arguments.Where((_, index) => !own.Contains(index)).ToArray();
 
-        json = own.Count > 0;
+        json = own.Any(index => arguments[index] == Json);
+        markdown = own.Any(index => arguments[index] == Markdown);
 
-        return json || rest is ["--version"] or ["--help", ..] or ["--search", ..] or ["--words", ..] ? rest : null;
+        return own.Count > 0 || rest is ["--version"] or ["--help", ..] or ["--search", ..] or ["--words", ..] ? rest : null;
     }
 
-    public static int Run(string[] arguments, bool json, Output output) {
+    public static int Run(string[] arguments, bool json, bool markdown, Output output) {
+        if (markdown) {
+            return arguments switch {
+                _ when json => Fail("Use --json or --markdown, not both.", null, output),
+                ["--help", var name] => Help(name, null, output, markdown: true),
+                ["--words", .. var set] when string.Join(' ', set).Trim() is { Length: > 0 } name => Set(name, null, output, markdown: true),
+                _ => Fail("--markdown works with --help WORD and --words SET.", null, output),
+            };
+        }
+
         var report = json ? new JsonReport() : null;
         var status = arguments switch {
             ["--version"] => Version(report, output),
@@ -79,12 +90,19 @@ internal static class FindCommand {
         return 0;
     }
 
-    private static int Help(string name, JsonReport? report, Output output) {
+    private static int Help(string name, JsonReport? report, Output output, bool markdown = false) {
         var shelf = new Shelf();
         var record = shelf.Find(name);
 
         if (record is not null) {
-            if (report is null) {
+            if (markdown) {
+                IEnumerable<WordRecord> own = record.Layer == Layers.Package
+                    ? shelf.Project.Where(set => set.Package == record.Package).SelectMany(set => set.Words)
+                    : [];
+
+                output.Write(ReferencePage.Entry(record, record.Help, Link(shelf, own)));
+            }
+            else if (report is null) {
                 output.WriteWrapped(record.Help);
             }
             else {
@@ -180,9 +198,9 @@ internal static class FindCommand {
         return 0;
     }
 
-    private static int Set(string name, JsonReport? report, Output output) {
+    private static int Set(string name, JsonReport? report, Output output, bool markdown = false) {
         var shelf = new Shelf();
-        var set = shelf.Sets.FirstOrDefault(set => set.Named(name));
+        var set = shelf.Sets.FirstOrDefault(set => set.Named(name)) ?? PackageReader.Own(name);
 
         if (set is null || set.Problem is not null) {
             var near = set is null ? Suggestions.Near(name, shelf.Sets, candidate => candidate.Name) : [];
@@ -218,11 +236,22 @@ internal static class FindCommand {
             return 0;
         }
 
+        if (markdown) {
+            output.Write(ReferencePage.Write(set, Link(shelf, set.Layer == Layers.Package ? set.Words : [])));
+            return 0;
+        }
+
         foreach (var record in set.Words) {
             output.WriteLine(record.Line1);
         }
 
         return 0;
+    }
+
+    private static Func<string, string?> Link(Shelf shelf, IEnumerable<WordRecord> own) {
+        var names = own.Select(record => record.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        return name => names.Contains(name) ? null : shelf.Find(name)?.Reference;
     }
 
     private static int Fail(string message, JsonReport? report, Output output) {

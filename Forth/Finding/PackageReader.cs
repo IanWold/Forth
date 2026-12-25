@@ -26,6 +26,29 @@ internal static class PackageReader {
         return read;
     }
 
+    public static SetRecord? Own(string name) {
+        if (Packages.FindProject(WorkingFolder.Current) is not { } folder || Packages.Read(folder).Project is not { Main: { } main } project) {
+            return null;
+        }
+
+        var package = Path.GetFileNameWithoutExtension(main);
+
+        if (!package.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase) || !Project.IsName(package)) {
+            return null;
+        }
+
+        var scope = new Scope(package, folder, project.Dependencies.ToDictionary(dependency => dependency.Name), main);
+        var state = new Reader(LanguageServer.Disk).Read(Path.Combine(folder, main), package: scope).State;
+
+        if (!state.PackageLists.TryGetValue(folder, out var list)) {
+            return new(package, Layers.Package, package, package, [], $"Unable to read the {package} package.");
+        }
+
+        var words = state.Contents(list).Where(word => word is not PackageWord).Reverse().Select(word => Catalog.FromProject(word, package, list.Name));
+
+        return new(package, Layers.Package, list.Name, package, [.. words]);
+    }
+
     public static List<SetRecord> InProject() {
         if (Packages.FindProject(WorkingFolder.Current) is not { } folder) {
             return [];
