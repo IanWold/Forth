@@ -45,6 +45,14 @@ T{ 3 4 DBG SUM-SQUARES
 c
 -> 25 }T
 
+1 CELLS +USER STEPS  STEPS CATCH-RESTORES
+
+T{ 3 4 DBG SUM-SQUARES
+6 STEPS !
+7 STEPS ! NO-SUCH-WORD              \ Error: NO-SUCH-WORD: Unable to recognize word.
+c
+STEPS @ -> 25 6 }T
+
 T{ 3 4 DBG SUM-SQUARES
 : TRIPLE ( n -- n*3 )  3 * ;
 TRIPLE

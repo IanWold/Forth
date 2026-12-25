@@ -651,7 +651,7 @@ internal static partial class Words {
             +USER isn't part of the Forth 2012 standard, so other Forths may not have it.
             It follows a proposal for the next version of the standard.
 
-            See also: HIS, CONSTRUCT, VARIABLE
+            See also: HIS, CATCH-RESTORES, CONSTRUCT, VARIABLE
             """
         ] =
             Defining((state, name) => {
@@ -724,6 +724,42 @@ internal static partial class Words {
                 }
 
                 state.Stack.Push(task + offset);
+
+                return Result.Ok;
+            }),
+
+        ["CATCH-RESTORES", """
+            ( a-addr -- )
+
+            Makes CATCH put back the user variable at a-addr when the word that CATCH runs throws, as it puts back the stack.
+
+                1 CELLS +USER UNIT
+                UNIT CATCH-RESTORES
+                : FAHRENHEIT-THEN-FAIL ( -- )  1 UNIT !  7 THROW ;
+                ' FAHRENHEIT-THEN-FAIL CATCH .  UNIT @ .  \ 7 0
+
+            It's for a package that keeps something for each task, such as a setting or a count of what it has queued, so that a word that fails partway leaves it as it was.
+            a-addr is the address that the variable's name leaves, and CATCH puts back the running task's copy, as it was when CATCH started.
+            A word that returns keeps what it changed.
+            A CATCH that was already running when the variable was registered doesn't put it back, since it didn't keep its value.
+            A line at the prompt that fails puts it back as CATCH would, to what it was before the line.
+            It throws exception -9 if a-addr isn't a user variable made by +USER.
+
+            CATCH-RESTORES isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CATCH, +USER, HIS
+            """
+        ] =
+            Take((state, variable) => {
+                var offset = variable - state.Job.Address;
+
+                if (offset < 1 || offset >= state.UserUsed) {
+                    return new Error(Errors.InvalidAddress, "Requires a user variable made by +USER.");
+                }
+
+                if (!state.CatchRestores.Contains((int)offset)) {
+                    state.CatchRestores.Add((int)offset);
+                }
 
                 return Result.Ok;
             }),

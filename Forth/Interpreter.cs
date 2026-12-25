@@ -391,13 +391,14 @@ internal partial class Interpreter : IDebugger {
     public Result Interpret(string line) {
         var source = typing;
         var snapshot = stopped > 0 ? Checkpoint.Take(state) : null;
+        var restores = SaveRestores();
 
         source.Enter(line);
         state.Reload();
 
         var result = Guard(() => Interpret(state), state.Sources.IndexOf(source) + 1);
         Failure = result is Error { Located: false } && state.Source == source ? (source.Text, state.TokenStart) : null;
-        result = Finish(result);
+        result = Finish(result, restores);
 
         if (snapshot is not null && result is Error { Code: not Errors.Quit }) {
             snapshot.Restore(state);
@@ -525,6 +526,7 @@ internal partial class Interpreter : IDebugger {
     public Result RunStep(string line) {
         var source = new UserSource(() => null);
         var snapshot = Checkpoint.Take(state);
+        var restores = SaveRestores();
         var depth = state.Sources.Count;
 
         source.Enter(line);
@@ -545,6 +547,7 @@ internal partial class Interpreter : IDebugger {
 
         if (result is Error error) {
             snapshot.Restore(state);
+            state.PutBackRestores(restores);
             Explain(error);
         }
 
@@ -615,14 +618,18 @@ internal partial class Interpreter : IDebugger {
             state.Main ??= full;
         }
 
-        return Finish(Closed(Guard(() => Include(state, path))));
+        var restores = SaveRestores();
+
+        return Finish(Closed(Guard(() => Include(state, path))), restores);
     }
 
     public Result Evaluate(string code) {
+        var restores = SaveRestores();
+
         user.Enter(code);
         state.Reload();
 
-        var result = Finish(Closed(Guard(() => Interpret(state))));
+        var result = Finish(Closed(Guard(() => Interpret(state))), restores);
 
         state.ReportWarnings();
 
@@ -630,7 +637,8 @@ internal partial class Interpreter : IDebugger {
     }
 
     public Result Run(Func<Result> run) {
-        var result = Finish(Closed(Guard(run)));
+        var restores = SaveRestores();
+        var result = Finish(Closed(Guard(run)), restores);
 
         state.ReportWarnings();
 
@@ -638,6 +646,8 @@ internal partial class Interpreter : IDebugger {
     }
 
     public Result EachLine(string code) {
+        var restores = SaveRestores();
+
         user.Enter($":NONAME {code}");
         state.Reload();
 
@@ -673,7 +683,7 @@ internal partial class Interpreter : IDebugger {
             finally {
                 memory.TryFree(line);
             }
-        }));
+        }), restores);
     }
 
     public static Result Interpret(State state) {
@@ -1045,16 +1055,26 @@ internal partial class Interpreter : IDebugger {
     public Error Placed(Error error) =>
         error.Located || state.Reading() is null || state.Location() is not { } place ? error : error.At(place, included: false);
 
-    private Result Finish(Result result) {
+    private Result Finish(Result result, long[] restores) {
         if (result is Error { Leaving: { } bye }) {
             return bye;
         }
 
         if (result is Error error) {
             state.Reset(keepStacks: error.Code == Errors.Quit || Debugging);
+            state.PutBackRestores(restores);
         }
 
         return result;
+    }
+
+    private long[] SaveRestores() {
+        var count = state.CatchRestores.Count;
+        long[] restores = count == 0 ? [] : new long[count];
+
+        state.SaveRestores(restores);
+
+        return restores;
     }
 
     private Background Idle() {

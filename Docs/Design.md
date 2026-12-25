@@ -511,6 +511,7 @@ A task gives the programs that it starts a folder and environment variables of t
 
 A new feature's state goes on the task when two tasks could each be partway through using it, as two tasks can each be building a pictured number, adding log fields, or running a word under OUTFILE-EXECUTE.
 Otherwise it belongs to the interpreter, in its feature's subsystem if it has one.
+A package's state for each task is in user variables, and CATCH-RESTORES has CATCH put one back when a word fails partway, as CATCH drops the HTTP headers and log fields that a failed word added.
 In the code, a task's state is on its Job, in Forth/Tasks/Job.cs, and State.Job is the task that's running, so switching tasks changes that one reference rather than copying the state across.
 The stacks, loops and locals, which nearly every word uses, are the exception: they stay on State and are swapped when tasks switch.
 
@@ -755,7 +756,7 @@ A task's failure that nothing joins is written to InterpreterOptions.Errors and 
 
 A call returns what the program did, and throws only for a mistake in the host.
 Evaluate, Include, Execute and AwaitTasks return null when the Forth succeeds, and a ForthError when it fails, which holds what ians-forth would print for the same error: its code, its message and its lines, the file, line and column of an error in a file the program included, and the task's name for a task's failure.
-After an error, the stacks are emptied, as they are at the prompt.
+After an error, the stacks are emptied and the user variables that CATCH-RESTORES registered go back to what they were before the call, as they are at the prompt.
 A wrong argument, a call at the wrong time or from the wrong thread, and any use after Dispose throw ArgumentException, InvalidOperationException or ObjectDisposedException.
 A failing program is an ordinary result for its host, not an exceptional one, so it's returned rather than thrown, and a host that wants to stop checks the error and throws.
 A word written in C# fails by throwing ForthException, which works as THROW does, so CATCH catches it with its code, from Interpreter.Exception or ErrorCodes.
