@@ -67,7 +67,7 @@ internal static partial class Words {
 
             Names a library that the declarations after it look in, in the order they were named.
             A bare name such as sqlite3 means libsqlite3.so on Linux, libsqlite3.dylib on macOS or sqlite3.dll on Windows.
-            It's looked for first in lib/linux-x64/ beside the file that's loading, or the folder named for the platform you're on, then where the system looks, and on macOS in Homebrew's /opt/homebrew/lib.
+            It's looked for first in lib/linux-x64/ beside the file that's loading, or the folder named for the platform you're on, which S" PLATFORM" ENVIRONMENT? leaves, then where the system looks, and on macOS in Homebrew's /opt/homebrew/lib.
             A name with a dot or a slash is used as it is, such as libsqlite3.so.0.
 
             A library that can't be found is skipped, and LIB-ERROR says why, so a package names each platform's:

@@ -1,3 +1,5 @@
+REQUIRE serial
+
 INTERFACE
     SELECTOR HUMIDITY ( station -- percent )
     SELECTOR CLOSE-STATION ( station -- )

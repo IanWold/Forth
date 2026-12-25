@@ -104,6 +104,8 @@ Each folder in [Packages](Packages) is a package that comes with Ian's Forth, an
 
 Each exported word is written with its stack comments and `\G` help as a library's word is, and the build checks it with the same errors, FORTH002 to FORTH006. It also makes an index of them, so HELP, `--help` and `--check` know the words before the package loads, and a program that uses one too early is told which package to `REQUIRE`. HelpTests runs each word's examples after `REQUIRE`, and checks that the package's word list has exactly the words that its `\ Exports:` line names. Unlike a library, a package loads only when a program asks for it, so what it allocates as it loads is its own for as long as the program runs, and `--test` doesn't count it as a leak. A private word hides the FORTH word of the same name for the rest of the package, with no warning, so a private `SPACE` that measures the room left in a buffer would turn every later `SPACE` in the package, meant to print a space, into that word.
 
+A package that calls C, as [serial.fth](Packages/serial/serial.fth) does, chooses each platform's declarations with `S" PLATFORM" ENVIRONMENT?`, so the c-libraries job in [build.yml](.github/workflows/build.yml) runs its tests on every platform.
+
 ### Examples check their own output
 
 An example line is code, two spaces, a backslash, and what the code prints, as in `7 SQUARE .  \ 49`. The tests run every example in every word's help and on every page in Docs, and compare what it prints, so an example that's wrong fails the tests.

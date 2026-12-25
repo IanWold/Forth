@@ -294,16 +294,28 @@ internal static partial class Words {
             - MAX-N and MAX-U are the largest ordinary number and unsigned number.
             - MAX-D and MAX-UD are the largest double-cell number and unsigned double-cell number.
             - MAX-FLOAT is the largest floating-point number.
+            - PLATFORM is the platform Ian's Forth is running on, as the folders in a package's lib/ folder name it, such as linux-x64, osx-arm64 or win-x64, in a string that lasts as long as the program.
             - STACK-CELLS, RETURN-STACK-CELLS and FLOATING-STACK are how many items programs can expect to fit on each stack.
             - #LOCALS is how many local variables a definition can have.
             - WORDLISTS is how many word lists can be in the search order.
 
             Programs written for older Forths might also ask whether a set of words is available, such as FLOATING or FILE-EXT.
 
-            See also: [DEFINED], UNUSED
+            A package that calls C uses PLATFORM to choose its declarations, since each system has functions and constants of its own:
+
+                S" PLATFORM" ENVIRONMENT? DROP  S" win-" STRING-PREFIX? CONSTANT WINDOWS?
+
+            PLATFORM isn't in Gforth, whose os-type query names the system without the processor.
+
+            See also: [DEFINED], UNUSED, ADD-LIB
             """
         ] =
             Text((state, query) => {
+                if (query.Equals("PLATFORM", StringComparison.OrdinalIgnoreCase)) {
+                    state.Stack.Push(state.Permanent(Platform.Rid, out var length), length, Flag(true));
+                    return Result.Ok;
+                }
+
                 object[] values = query.ToUpperInvariant() switch {
                     "/COUNTED-STRING" => [255],
                     "/HOLD" => [State.BufferSize],

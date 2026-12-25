@@ -235,6 +235,26 @@ END-C-LIBRARY
 
 A bare name is looked for in `lib/linux-x64/` beside the file that's loading, or the folder named for the platform you're on, then wherever the system looks for libraries, and on macOS in Homebrew's `/opt/homebrew/lib`, where the system doesn't look. Libraries stay loaded until the program ends, since C might still hold a callback into Forth. Loading a library again gives the one that's loaded, and loading one with the same file name from another folder throws exception -297, since two copies of the same code in one program can do harm. SQLite's own list of ways to corrupt a database includes two copies of SQLite in one program, for example.
 
+When a function has another name on some systems, or its constants differ, `S" PLATFORM" ENVIRONMENT?` leaves the name of the platform you're on, as the folders in `lib/` name it, and `[IF]` chooses the declarations. C's standard library on Windows names `getpid` `_getpid`, for example, so this file declares whichever the platform has:
+
+```forth process.fth
+S" PLATFORM" ENVIRONMENT? DROP  S" win-" STRING-PREFIX? CONSTANT WINDOWS?
+C-LIBRARY process
+WINDOWS? [IF]
+C-FUNCTION PROCESS-ID _getpid -- int
+[ELSE]
+C-FUNCTION PROCESS-ID getpid -- int
+[THEN]
+END-C-LIBRARY
+```
+
+```forth
+REQUIRE process.fth
+PROCESS-ID 0> .  \ -1
+```
+
+The `serial` package that comes with Ian's Forth works this way, with one binding of the C library's terminal functions for Linux and macOS, whose constants differ between the two, and one of kernel32's for Windows.
+
 `OPEN-LIB` and `LIB-SYM` load a library and look up a function in it without declaring anything, and `C-FUNPTR` declares a word that calls the function at an address on the stack, such as one `LIB-SYM` gave or one in a struct.
 
 A library runs in the program's process, so it shares the current folder that `SET-DIR` changes, but not the environment that `SETENV` changes. Ian's Forth keeps its own copy of the environment, which `GETENV` reads and the programs it runs are given, while `getenv` in C reads the one the program started with. A variable that a library reads, such as one that names its settings file, is set before Ian's Forth starts, or the value is passed to the library as an argument.

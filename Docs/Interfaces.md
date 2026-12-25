@@ -97,9 +97,10 @@ END-IMPLEMENTATION
 
 `ASK` and `ANSWER` aren't selectors, so they're ordinary words, which any part of the program can use. `EACH-READING` stops at the first line that isn't a number, which is the empty line at the end of the log.
 
-Now the program can choose a station as it starts. `CONNECT` uses the board when the environment variable `STATION_PORT` names its port, and the simulation when it doesn't:
+Now the program can choose a station as it starts. `CONNECT` uses the board when the environment variable `STATION_PORT` names its port, and the simulation when it doesn't. `OPEN-SERIAL` is in the `serial` package, which comes with Ian's Forth, so the program requires it too:
 
 ```forth
+REQUIRE serial
 REQUIRE serial-station.fth
 
 : CONNECT ( -- station )
