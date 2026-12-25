@@ -408,7 +408,7 @@ internal partial class Interpreter : IDebugger {
 
     private static string StackEffect(Word word) =>
         word.Description.Length > 0 ? word.Description.Split('\n', 2)[0].Trim()
-            : word.Source is { } source && StackComment().Match(source) is { Success: true } match ? match.Groups["effect"].Value
+            : word.Source is { } source && StackComment().Match(source) is { Success: true } match ? Contract.Groups(source, match.Groups["effect"].Index)
             : "";
 
     public Result Interpret(string line) {

@@ -219,6 +219,7 @@ internal static partial class Words {
 
             The checker only counts the items that a word takes and leaves, so agreeing doesn't prove that the word is right.
             When it can't count them, as for a word that uses EXECUTE, HELP says the stack comment couldn't be checked.
+            It counts only the data and floating-point stacks, so for a group after B: or R:, HELP says that the group couldn't be checked.
 
             You can also get help from the command line, as in ians-forth --help dup.
             Put quotes around names that contain characters like > and *, which mean something else there.
@@ -261,7 +262,7 @@ internal static partial class Words {
         ["\\G", """
             ( "ccc<eol>" -- )
 
-            A comment whose text becomes part of the last definition's help, which HELP then shows as it does a built-in word's, with the stack comment from the definition:
+            A comment whose text becomes part of the last definition's help, which HELP then shows as it does a built-in word's, with the stack comment that comes straight after the definition's name:
 
                 : SQUARE ( n -- n*n )  DUP * ;
                 \G Multiplies n by itself.
@@ -287,14 +288,8 @@ internal static partial class Words {
                 }
 
                 if (!word.Documented) {
-                    var effect = word.Description.Length > 0
-                        ? word.Description.Split('\n', 2)[0]
-                        : word.Source is { } source && source.IndexOf("( ", StringComparison.Ordinal) is var start and >= 0 && source.IndexOf(')', start) is var end and > 0
-                            ? source[start..(end + 1)]
-                            : "";
-
+                    word.Description = $"{Highlighter.Effect(word)}\n";
                     word.Documented = true;
-                    word.Description = $"{effect}\n";
                 }
 
                 word.Description += $"\n{text}";

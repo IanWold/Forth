@@ -247,6 +247,34 @@ T{ HELP GT-SQUARE S" DUP * ;" MENTIONS -> FALSE }T
 T{ HELP GT-CUBE S" : GT-CUBE ( n -- n*n*n )  DUP DUP * * ;" MENTIONS -> TRUE }T
 T{ 5 GT-SQUARE -> 25 }T
 
+TESTING HELP with every stack group
+
+: SG-SCALE ( n1 -- n2 ) ( F: r1 -- r2 )  2* FDUP F+ ;
+\G Doubles a reading and its float.
+: SG-OFFSET ( F: r1 -- r2 ) ( n -- )  DROP 1E F+ ;
+\G Drops a count and adds one to a reading.
+: SG-NOTED ( n1 -- n2 ) ( doubled )
+    ( F: r1 -- r2 )  2* FDUP F+ ;
+\G Doubles a reading and its float, with a note between its stack comments.
+: SG-LATE  DUP ( the reading ) * ;
+\G Squares a reading, with a note after some of its code.
+: SG-RETURN ( n -- n ) ( R: -- )  DUP >R DROP R> ;
+: SG-OTHERS ( n -- n n ) ( r: -- ) ( B: -- )  DUP ;
+: SG-LEFT-OUT ( n -- n n ) ( R: -- )  ;
+: SG-FLOAT-GROUP ( n1 -- n2 ) ( F: r1 -- r2 r3 )  2* FDUP F+ ;
+
+T{ HELP SG-SCALE S\" SG-SCALE ( n1 -- n2 ) ( F: r1 -- r2 )\n\nDoubles" MENTIONS -> TRUE }T
+T{ HELP SG-OFFSET S\" SG-OFFSET ( F: r1 -- r2 ) ( n -- )\n\nDrops" MENTIONS -> TRUE }T
+T{ HELP SG-NOTED S\" SG-NOTED ( n1 -- n2 ) ( F: r1 -- r2 )\n\nDoubles" MENTIONS -> TRUE }T
+T{ HELP SG-LATE S\" SG-LATE\n\nSquares a reading" MENTIONS -> TRUE }T
+T{ HELP SG-LATE S" ( the reading )" MENTIONS -> FALSE }T
+T{ HELP SG-LATE S" It has no stack comment." MENTIONS -> TRUE }T
+T{ HELP SG-RETURN S" Its stack comment agrees with its code, but its R: group couldn't be checked." MENTIONS -> TRUE }T
+T{ HELP SG-OTHERS S" Its stack comment agrees with its code, but its R: and B: groups couldn't be checked." MENTIONS -> TRUE }T
+T{ HELP SG-LEFT-OUT S" Its stack comment says it leaves 2 items, but its code leaves 1, and its R: group couldn't be checked." MENTIONS -> TRUE }T
+T{ HELP SG-FLOAT-GROUP S" Its stack comment says it leaves 2 items on the floating-point stack, but its code leaves 1." MENTIONS -> TRUE }T
+T{ 3 2E SG-SCALE F>S -> 6 4 }T
+
 TESTING what HELP says the stack-effect checker found
 
 : HV-AGREES ( n -- n*n )  DUP * ;

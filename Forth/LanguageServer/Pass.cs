@@ -158,7 +158,10 @@ internal class Pass {
                 break;
 
             case Role.Comment when expects && token.StartsWith('('):
-                draft!.Comment = token;
+                draft!.Comment = draft.Comment is null ? token
+                    : Contract.Parse(token) is null ? draft.Comment
+                    : $"{draft.Comment} {token}";
+                draft.Expects = true;
                 break;
 
             case Role.Text when !reading.Compiling && parser is { Name: "S\"" or "S\\\"" } quote && Highlighter.IsBuiltIn(quote):

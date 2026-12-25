@@ -432,6 +432,7 @@ HELP TWICE
 
 The checker only counts items, so a comment that agrees with its code has the right number of them, not necessarily the right ones.
 The other answers are that a comment agrees, that it couldn't be checked, as when the code uses EXECUTE or the comment uses `i*x`, or that there's no stack comment.
+It counts items on the data and floating-point stacks only, so when a comment has a group for another stack, such as `R:`, the answer says that the group couldn't be checked.
 Words the checker doesn't look at, such as built-in words, constants and DEFERs, get no answer.
 
 A declaration is different.

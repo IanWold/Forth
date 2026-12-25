@@ -234,7 +234,7 @@ internal static partial class Highlighter {
 
     public static string Effect(Word word) =>
         word.Description.Length > 0 ? word.Description.Split('\n', 2)[0].Trim()
-        : word.Source is { } source && Commented().Match(source) is { Success: true } match ? match.Groups["effect"].Value
+        : word.Source is { } source && Commented().Match(source) is { Success: true } match ? Contract.Groups(source, match.Groups["effect"].Index)
         : "";
 
     private static bool Takes(Word word, string[] items) =>
