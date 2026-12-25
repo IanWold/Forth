@@ -182,6 +182,14 @@ internal class Memory(int reserved) {
     public bool TryGetHandle<T>(long address, [NotNullWhen(true)] out T? handle) where T : class =>
         (handle = handles.GetValueOrDefault(address) as T) is not null;
 
+    public IEnumerable<(long Address, T Handle)> Handles<T>() where T : class {
+        foreach (var (address, handle) in handles) {
+            if (handle is T found) {
+                yield return (address, found);
+            }
+        }
+    }
+
     public bool TryFree(long address) {
         if (!TryGetBlock(address, out _)) {
             return false;

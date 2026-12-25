@@ -1,6 +1,6 @@
 namespace Forth;
 
-internal class Hmac {
+internal class Hmac : Hasher {
     private readonly Digest inner;
     private readonly Digest outer;
     private readonly Digest innerStart;
@@ -32,17 +32,28 @@ internal class Hmac {
         }
 
         outerStart.Append(pad);
+        inner.CopyFrom(innerStart);
     }
 
-    public int Size => inner.Size;
+    public override int Size => inner.Size;
 
     public void Sign(ReadOnlySpan<byte> message, Span<byte> mac) {
         inner.CopyFrom(innerStart);
-        inner.Append(message);
+        Append(message);
+        Finish(mac);
+    }
+
+    public override void Append(ReadOnlySpan<byte> data) =>
+        inner.Append(data);
+
+    public override void Finish(Span<byte> mac) {
         inner.Finish(mac);
 
         outer.CopyFrom(outerStart);
         outer.Append(mac[..Size]);
         outer.Finish(mac);
     }
+
+    public override void CopyFrom(Hasher other) =>
+        inner.CopyFrom(((Hmac)other).inner);
 }

@@ -77,19 +77,19 @@ PREVIOUS
 
 TESTING a package's private words, with the same names as words outside it
 
-: CHECKSUM ( addr u -- n )  NIP ;
+: TALLY ( addr u -- n )  NIP ;
 PACKAGE LOGGER
-: CHECKSUM ( addr u -- n )  0 -ROT OVER + SWAP ?DO I C@ + LOOP ;
+: TALLY ( addr u -- n )  0 -ROT OVER + SWAP ?DO I C@ + LOOP ;
 : LEVEL ( addr u -- n )  S" ERROR" COMPARE 0= IF 3 ELSE 1 THEN ;
 PUBLIC
 : SEVERITY ( addr u -- n )  LEVEL ;
-: SIGNATURE ( addr u -- n )  CHECKSUM ;
+: SIGNATURE ( addr u -- n )  TALLY ;
 END-PACKAGE
 T{ S" ERROR" SEVERITY S" INFO" SEVERITY -> 3 1 }T
-T{ S" AB" SIGNATURE S" AB" CHECKSUM -> 131 2 }T
+T{ S" AB" SIGNATURE S" AB" TALLY -> 131 2 }T
 T{ [DEFINED] LEVEL -> FALSE }T
 ALSO LOGGER
-T{ S" AB" CHECKSUM S" WARN" LEVEL -> 131 1 }T
+T{ S" AB" TALLY S" WARN" LEVEL -> 131 1 }T
 PREVIOUS
 
 T{ DEPTH FDEPTH -> 0 0 }T

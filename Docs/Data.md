@@ -668,6 +668,27 @@ S" dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11" SHA1 >BASE64 TY
 
 `>BASE32` and `BASE32>` work like the base64 words, with only capital letters and the digits 2 to 7, so that people can read the text out and type it in.
 
+The words so far take a whole string at once. For a file that's too big to hold in one string, or bytes that arrive a piece at a time, `OPEN-BASE64` and `OPEN-HEX` leave a file id that writes what's written to it as base64 or hexadecimal to the file under it, as it goes. That file stays open, and yours, so close it after the new one, or let `OPEN-BASE64-EXECUTE` close the new one when a word ends and `CREATE-FILE-EXECUTE` close the file under it. `COPY-FID` copies a whole file through, a block at a time:
+
+```forth
+S\" station,celsius\nws-07,21.5\n" S" readings.csv" SPIT-FILE
+: COPY-READINGS ( fileid -- )  S" readings.csv" R/O BIN OPEN-FILE THROW  DUP ROT COPY-FID THROW  CLOSE-FILE THROW ;
+: ENCODE-READINGS ( fileid -- )  ['] COPY-READINGS OPEN-BASE64-EXECUTE ;
+S" readings.b64" W/O ' ENCODE-READINGS CREATE-FILE-EXECUTE
+S" readings.b64" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ c3RhdGlvbixjZWxzaXVzCndzLTA3LDIxLjUK
+```
+
+`OPEN-HMAC` signs bytes as they're written in the same way, with a key and `' HMAC-SHA256`, `' HMAC-SHA1` or `' HMAC-SHA512`, and `DIGEST` leaves the signature so far. However the message is split, the signature is the one that `HMAC-SHA256` gives for all of it at once:
+
+```forth
+S" secret" ' HMAC-SHA256 OPEN-HMAC VALUE SIGNER
+S" GET " SIGNER WRITE-FILE THROW  S" /orders" SIGNER WRITE-FILE THROW
+SIGNER DIGEST >HEX TYPE  \ 6437ed8bb9899709b3d01886ef60e4f7acbf8a8bf5817b12a3b1df41c737a890
+SIGNER CLOSE-FILE THROW
+```
+
+`OPEN-HASH` does the same for `SHA256` and the other hashes, without a key, as [Streams](Scripting.md#streams) shows.
+
 ## Numbers in bytes
 
 File formats and network protocols keep each number in a few bytes. `BE@` reads a number from the bytes most significant first, as most of them write it, and `LE@` reads one least significant first, as zip files and WAV sounds do. `SLICE` takes the bytes that a number is in, by where they start and how many there are, and throws exception -39 if they'd go past the end, so a short or damaged file can't make a program read what isn't there. A PNG picture has its width and height in 4 bytes each, 16 bytes into the file, and `SAVE-MEM` keeps the short-lived bytes that `HEX>` leaves for the lines after:
@@ -710,6 +731,15 @@ A checksum is a small number worked out from some bytes, which changes when any 
 
 ```forth
 S" 123456789" CRC32 HEX.  \ $CBF43926
+```
+
+`OPEN-HASH` works out a checksum as bytes are written to it, with `' CRC32` or `' ADLER32`, and `CHECKSUM` leaves it so far. However the bytes are split, it's the number that `CRC32` or `ADLER32` gives for all of them, so `COPY-FID` into it checks a file of any size without reading all of it into memory:
+
+```forth
+' CRC32 OPEN-HASH VALUE CHECKED
+S" 1234" CHECKED WRITE-FILE THROW  S" 56789" CHECKED WRITE-FILE THROW
+CHECKED CHECKSUM HEX.  \ $CBF43926
+CHECKED CLOSE-FILE THROW
 ```
 
 Devices on serial lines usually use a CRC-16, of which there are many kinds. `CRC16-MODBUS` is the one that Modbus puts at the end of each message, low byte first:
@@ -759,6 +789,17 @@ VARIABLE FAILURES
 S" access.log.gz" R/O ' UNPACKED OPEN-FILE-EXECUTE
 FAILURES @ .  \ 28
 ```
+
+`OPEN-GZIP` compresses as it writes, so a program writes a big log or report compressed without holding all of it in memory, and the bytes come out the same as the ones `GZIP` leaves for all of it. It leaves an ior and leaves the file under it open, as `OPEN-GUNZIP` does, and `OPEN-GZIP-EXECUTE` closes the new file id when a word ends, which finishes the gzip data:
+
+```forth
+: WRITE-LOG ( fileid -- )  1000 0 DO  I DUP STATUS S" GET /page/%d %d" FORMAT  2 PICK WRITE-LINE THROW  LOOP  DROP ;
+: PACK-LOG ( fileid -- )  ['] WRITE-LOG OPEN-GZIP-EXECUTE ;
+S" streamed.log.gz" W/O BIN ' PACK-LOG CREATE-FILE-EXECUTE
+S" cmp -s access.log.gz streamed.log.gz && echo same" SYSTEM  \ same
+```
+
+Until it's closed, the gzip data is cut off. One that's still open when the program ends, at `BYE` or the end of its file, is closed then, before the file under it, since Ian's Forth closes the files a program left open newest first, so `CLOSE-FILE` is for finishing it sooner. `FLUSH-FILE` writes out what it has so far, so that `zcat`, or `OPEN-GUNZIP` in another program, can read every line written up to then, as `tail -f` would. Each flush costs a few bytes and some of the compression, so flush when a reader needs the lines, rather than after each one.
 
 `DEFLATE` and `INFLATE` do the same for deflate data without gzip's header, which is how zip files and PNG pictures keep it. `INFLATE` also reads the zlib format, which Python's `zlib.compress` writes.
 

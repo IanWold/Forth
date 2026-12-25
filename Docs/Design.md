@@ -366,6 +366,8 @@ S" 636166c3a90a" HEX> ' DECODED-LINE SCOPE-EXECUTE  \ café
 ```
 
 FLUSH-FILE on a layer flushes the stream beneath it too, and closing a layer leaves the stream open.
+The file ids that a program leaves open are closed newest first when it ends, as a scope's are, whether they're made in C# or in Forth, so a layer that writes, such as OPEN-GZIP or OPEN-BASE64, finishes before the stream beneath it.
+The file id of a pipe or a program is only flushed then, since a program that's still open when Ian's Forth ends keeps running on its own.
 OPEN-GUNZIP reads the bytes beneath any layer and always gives bytes, so a compressed text file is read through OPEN-TEXT over it.
 COPY-FID copies the bytes exactly as they are when both of its file ids carry bytes beneath their text, unless one is a UTF8 STRICT layer, which checks what it copies, and it decodes or encodes only where one end is a string from S>FILE or $>FILE.
 
@@ -874,6 +876,5 @@ Before a word or a facility goes in, it should answer these questions:
 ## Where Ian's Forth doesn't follow these yet
 
 These principles are how Ian's Forth will work by version 1.0, and the work towards it shortens this list:
-- The words that read data from outside have few limits, such as how deeply XML nests, and none of them is tested with random input yet.
 - Most of the words that could be written in Forth are still C#, and every word set is in the binary whatever its layer.
 - A callback that MARKER or the end of its interpreter gave back keeps its slot only until every slot of its kind is in use, so a C function that still holds one after that runs whichever callback took the slot instead.

@@ -24,7 +24,7 @@ if (Bundle.Read(Environment.ProcessPath) is { } bundle) {
 
     var exit = Exit(program.End(program.AwaitTasks(program.Include(bundle.Main))), output, program.Unjoined > 0, program.Signalled);
 
-    program.FlushFiles();
+    program.CloseFiles();
     return Ended(exit, output);
 }
 
@@ -98,7 +98,7 @@ Signals.Listen(interpreter);
 
 var status = args.Length > 0 ? Exit(interpreter.End(interpreter.AwaitTasks(RunArguments(interpreter))), output, interpreter.Unjoined > 0, interpreter.Signalled) : RunRepl(interpreter, output, terminal);
 
-interpreter.FlushFiles();
+interpreter.CloseFiles();
 return Ended(status, output);
 
 static Result RunArguments(Interpreter interpreter) {
@@ -319,10 +319,11 @@ static int Test(string[] files, bool cover, Output output, Input input) {
         Signals.Listen(interpreter);
 
         var result = interpreter.End(interpreter.AwaitTasks(interpreter.Include(file)));
+        var leaked = interpreter.Leaked(file);
 
         Signals.Listen(null);
         output.RestoreTerminal();
-        interpreter.FlushFiles();
+        interpreter.CloseFiles();
 
         if (result is Error { Code: Errors.UserInterrupt } && interpreter.Signalled > 0) {
             output.EndLine();
@@ -357,7 +358,7 @@ static int Test(string[] files, bool cover, Output output, Input input) {
                 break;
         }
 
-        leaks.AddRange(interpreter.Leaked(file));
+        leaks.AddRange(leaked);
 
         var seen = new Dictionary<string, int>();
 
@@ -459,7 +460,7 @@ static int Watch(string[] arguments, Output output, Input input) {
         }
 
         if (result is Error { Code: Errors.UserInterrupt } && interpreter.Signalled > 0) {
-            interpreter.FlushFiles();
+            interpreter.CloseFiles();
             output.EndLine();
             output.Flush();
 
@@ -470,7 +471,7 @@ static int Watch(string[] arguments, Output output, Input input) {
             Exit(result, output, unjoined: false, signalled: 0);
         }
 
-        interpreter.FlushFiles();
+        interpreter.CloseFiles();
         output.Flush();
 
         changed.WaitOne();
@@ -510,7 +511,7 @@ static int Debug(string[] arguments, Output output, Input input) {
         var left = interpreter.Debug("Stopped where the program failed, with its stacks as they were. Other tasks wait while you're here, and leaving ends the program.");
         var ended = interpreter.End(interpreter.AwaitTasks(left is Bye ? left : error));
 
-        interpreter.FlushFiles();
+        interpreter.CloseFiles();
 
         if (ended is Bye) {
             return Stopped(interpreter, Exit(ended, output, interpreter.Unjoined > 0, signalled: 0));
@@ -523,7 +524,7 @@ static int Debug(string[] arguments, Output output, Input input) {
 
     var status = Exit(interpreter.End(interpreter.AwaitTasks(result)), output, interpreter.Unjoined > 0, interpreter.Signalled);
 
-    interpreter.FlushFiles();
+    interpreter.CloseFiles();
     return status;
 }
 
@@ -537,7 +538,7 @@ static int Profile(string[] arguments, Output output, Input input) {
 
     var status = Exit(interpreter.End(interpreter.AwaitTasks(RunArguments(interpreter))), output, interpreter.Unjoined > 0, interpreter.Signalled);
 
-    interpreter.FlushFiles();
+    interpreter.CloseFiles();
     output.Flush();
 
     foreach (var line in interpreter.Profiled()) {

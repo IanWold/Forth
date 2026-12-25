@@ -51,6 +51,7 @@ internal class State {
     private readonly List<string> warnings = [];
     private readonly TextWriter errors;
     private long nextFile = StandardError + 1;
+    private long opened;
     private long registrations;
     private TextInterpreter text;
     private Seal[]? seals;
@@ -809,10 +810,14 @@ internal class State {
     }
 
     public long OpenFile(Fid file) {
+        file.Opened = Opening();
         files[nextFile] = file;
         Memory.Leaks?.Opened(nextFile);
         return nextFile++;
     }
+
+    public long Opening() =>
+        opened++;
 
     public long View(long owner, Fid file) {
         foreach (var (view, of) in views) {
@@ -910,21 +915,48 @@ internal class State {
     }
 
     public void FlushFiles() {
-        foreach (var (id, file) in files) {
-            if (id > StandardError) {
-                try {
+        var ids = files.Keys.ToArray();
+        ids.AsSpan().Sort();
+
+        for (var i = ids.Length - 1; i >= 0 && ids[i] > StandardError; i--) {
+            try {
+                if (files.TryGetValue(ids[i], out var file)) {
                     file.Flush();
                 }
-                catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException) {
-                }
+            }
+            catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException) {
             }
         }
     }
 
-    public void CloseFiles() {
-        foreach (var id in files.Keys.Where(id => id > StandardError).ToList()) {
+    public void CloseFiles(bool pipes = true) {
+        Dictionary<long, long> open = [];
+
+        foreach (var (id, file) in files) {
+            if (id > StandardError && !views.ContainsKey(id)) {
+                open[file.Opened] = id;
+            }
+        }
+
+        foreach (var (address, instance) in Memory.Handles<Instance>()) {
+            if (instance.Methods(Interface.Closer) is not null) {
+                open[instance.Opened] = address;
+            }
+        }
+
+        var order = open.Keys.ToArray();
+        order.AsSpan().Sort();
+
+        for (var i = order.Length - 1; i >= 0; i--) {
+            var id = open[order[i]];
+
             try {
-                CloseFile(id);
+                if (pipes || !files.TryGetValue(id, out var file) || file is not PipeFid) {
+                    CloseFile(id);
+                }
+                else {
+                    file.Flush();
+                }
             }
             catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException) { }
         }

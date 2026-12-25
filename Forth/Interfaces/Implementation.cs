@@ -11,7 +11,7 @@ internal record Implementation : Word {
                 return Errors.Underflow(1);
             }
 
-            state.Stack.Push(state.Memory.Hand(new Instance(this, state.Stack.Pop())));
+            state.Stack.Push(state.Memory.Hand(new Instance(this, state.Stack.Pop(), state.Opening())));
 
             return Result.Ok;
         };

@@ -60,7 +60,7 @@ internal static partial class Words {
 
             HMAC-SHA256 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: SHA256, HMAC-SHA1, HMAC-SHA512, DIGEST?, >HEX, >BASE64
+            See also: SHA256, HMAC-SHA1, HMAC-SHA512, OPEN-HMAC, DIGEST?, >HEX, >BASE64
             """,
             Lifetime.ShortLived()
         ] =
@@ -248,7 +248,7 @@ internal static partial class Words {
         ["OPEN-HASH", """
             ( xt -- fileid )
 
-            Leaves a file id, fileid, that hashes what's written to it with the word whose execution token is xt, which is ' SHA256, ' SHA1, ' SHA512 or ' MD5.
+            Leaves a file id, fileid, that hashes what's written to it with the word whose execution token is xt, which is ' SHA256, ' SHA1, ' SHA512, ' MD5, ' CRC32 or ' ADLER32.
             DIGEST leaves the hash so far, which is what xt gives for the same bytes, however they were split:
 
                 ' SHA256 OPEN-HASH VALUE HASHER
@@ -264,12 +264,14 @@ internal static partial class Words {
                 HASHER DIGEST >HEX TYPE  \ ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
                 HASHER CLOSE-FILE THROW  DOWNLOAD CLOSE-FILE THROW
 
+            With ' CRC32 or ' ADLER32, CHECKSUM leaves the checksum so far as the number that the word leaves, and DIGEST leaves it as 4 bytes.
+            OPEN-HMAC signs what's written to it with a key, in the same way.
             It's a value of WRITER and CLOSER, and each character written is a byte, so one above 255 throws exception -12 before any of the string is hashed, and OPEN-TEXT over it hashes text as UTF-8.
-            It throws exception -24 if xt isn't one of those four words.
+            It throws exception -24 if xt isn't one of those six words.
 
             OPEN-HASH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: DIGEST, OPEN-HASH-EXECUTE, SHA256, OPEN-TEE, COPY-FID
+            See also: DIGEST, CHECKSUM, OPEN-HASH-EXECUTE, OPEN-HMAC, SHA256, OPEN-TEE, COPY-FID
             """,
             Lifetime.Caller("The new file id", "CLOSE-FILE")
         ] =
@@ -283,19 +285,21 @@ internal static partial class Words {
                     return Errors.Token();
                 }
 
-                Func<Digest>? make = word.Name switch {
+                Func<Hasher>? make = word.Name switch {
                     "SHA256" => () => new Sha256(),
                     "SHA1" => () => new Sha1(),
                     "SHA512" => () => new Sha512(),
                     "MD5" => () => new Md5(),
+                    "CRC32" => () => new ChecksumHasher(Checksum.Crc32, 0),
+                    "ADLER32" => () => new ChecksumHasher(Checksum.Adler32, 1),
                     _ => null,
                 };
 
                 if (make is null || !ReferenceEquals(word, BuiltIn(word.Name))) {
-                    return Errors.Argument($"Requires the execution token of SHA256, SHA1, SHA512 or MD5, not of {word.Name}.");
+                    return Errors.Argument($"Requires the execution token of SHA256, SHA1, SHA512, MD5, CRC32 or ADLER32, not of {word.Name}.");
                 }
 
-                stateStack.Push(state.OpenFile(new HashFid(make)));
+                stateStack.Push(state.OpenFile(new HashFid(word.Name, make)));
 
                 return Result.Ok;
             }),
@@ -309,7 +313,7 @@ internal static partial class Words {
                 : HASH-OF ( addr u -- )  ['] SHA1 [: >R  R@ WRITE-FILE THROW  R> DIGEST >HEX TYPE ;] OPEN-HASH-EXECUTE ;
                 S" abc" HASH-OF  \ a9993e364706816aba3e25717850c26c9cd0d89d
 
-            It throws exception -24 if xt1 isn't the execution token of SHA256, SHA1, SHA512 or MD5.
+            It throws exception -24 if xt1 isn't the execution token of SHA256, SHA1, SHA512, MD5, CRC32 or ADLER32.
 
             OPEN-HASH-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -322,7 +326,7 @@ internal static partial class Words {
         ["DIGEST", """
             ( fileid -- addr u )
 
-            Leaves the hash of what has been written so far to the file id fileid from OPEN-HASH, as a string of bytes, 32 for SHA256, 20 for SHA1, 64 for SHA512 and 16 for MD5.
+            Leaves the hash of what has been written so far to the file id fileid from OPEN-HASH, as a string of bytes, 32 for SHA256, 20 for SHA1, 64 for SHA512, 16 for MD5, and 4 for CRC32 and ADLER32, most significant first.
             The file id goes on hashing what's written after it, so a program can check a hash at each step:
 
                 ' MD5 OPEN-HASH VALUE HASHER
@@ -331,14 +335,52 @@ internal static partial class Words {
                 HASHER DIGEST >HEX TYPE  \ 900150983cd24fb0d6963f7d28e17f72
                 HASHER CLOSE-FILE THROW
 
-            It throws exception -37 if fileid isn't open, and -269 if it didn't come from OPEN-HASH.
+            For a file id from OPEN-HMAC, it leaves the signature, as many bytes as the HMAC word leaves.
+            It throws exception -37 if fileid isn't open, and -269 if it didn't come from OPEN-HASH or OPEN-HMAC.
             DIGEST? compares two hashes in a time that doesn't depend on where they differ.
 
             DIGEST isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: OPEN-HASH, DIGEST?, >HEX, SHA256
+            See also: OPEN-HASH, OPEN-HMAC, CHECKSUM, DIGEST?, >HEX, SHA256
             """,
             Lifetime.ShortLived()
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 1) {
+                    return Errors.Underflow(1);
+                }
+
+                if (!state.TryGetFile(stateStack.Pop(), out var file)) {
+                    return new Error(Errors.FileError, "Invalid file.");
+                }
+
+                if (file is not HashFid hash) {
+                    return new Error(Errors.InvalidHandle, "Requires a file id from OPEN-HASH or OPEN-HMAC.");
+                }
+
+                return PushBytes(state, hash.Sum());
+            }),
+
+        ["CHECKSUM", """
+            ( fileid -- x )
+
+            Leaves the checksum of what has been written so far to the file id fileid from OPEN-HASH with ' CRC32 or ' ADLER32, as the number that CRC32 or ADLER32 leaves for the same bytes, however they were split:
+
+                ' CRC32 OPEN-HASH VALUE CHECKED
+                S" 1234" CHECKED WRITE-FILE THROW  S" 56789" CHECKED WRITE-FILE THROW
+                CHECKED CHECKSUM HEX.  \ $CBF43926
+                CHECKED CLOSE-FILE THROW
+
+            So a program checks a download against the CRC-32 that came with it as the download is copied, through COPY-FID or OPEN-TEE, without holding all of it in memory.
+            DIGEST leaves the same checksum as 4 bytes, most significant first, as Go's Sum does, so >HEX shows the digits that HEX. does, in lowercase.
+            The file id goes on adding what's written after it, as it does for DIGEST.
+            It throws exception -24 if fileid came from OPEN-HASH with a cryptographic hash, such as ' SHA256, or from OPEN-HMAC, -269 if it came from neither, and -37 if it isn't open.
+
+            CHECKSUM isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-HASH, DIGEST, CRC32, ADLER32
+            """
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -354,8 +396,89 @@ internal static partial class Words {
                     return new Error(Errors.InvalidHandle, "Requires a file id from OPEN-HASH.");
                 }
 
-                return PushBytes(state, hash.Sum());
+                if (hash.Hasher is not ChecksumHasher checksum) {
+                    return Errors.Argument($"Requires a file id from OPEN-HASH with a checksum, such as ' CRC32, not ' {hash.Name}.");
+                }
+
+                stateStack.Push(checksum.Value);
+
+                return Result.Ok;
             }),
+
+        ["OPEN-HMAC", """
+            ( addr u xt -- fileid )
+
+            Leaves a file id, fileid, that signs what's written to it with the key addr u, using the word whose execution token is xt, which is ' HMAC-SHA256, ' HMAC-SHA1 or ' HMAC-SHA512.
+            DIGEST leaves the signature so far, which is what xt gives for the same message and key, however the message was split:
+
+                S" secret" ' HMAC-SHA256 OPEN-HMAC VALUE SIGNER
+                S" GET " SIGNER WRITE-FILE THROW  S" /orders" SIGNER WRITE-FILE THROW
+                SIGNER DIGEST >HEX TYPE  \ 6437ed8bb9899709b3d01886ef60e4f7acbf8a8bf5817b12a3b1df41c737a890
+                SIGNER CLOSE-FILE THROW
+
+            So an upload or the body of a request is signed as it's copied, through COPY-FID or OPEN-TEE, without holding all of it in memory, and DIGEST? checks it against the signature that came with it.
+            It's a value of WRITER and CLOSER, and each character written is a byte, so one above 255 throws exception -12 before any of the string is signed, and OPEN-TEXT over it signs text as UTF-8.
+            It copies the key outside Forth's memory as it makes the file id, and doesn't clear the copy afterwards, so the key can stay in the process's memory until that memory is reused.
+            It throws exception -24 if xt isn't one of those three words, and -12 if a character of the key is above 255.
+
+            OPEN-HMAC isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-HMAC-EXECUTE, HMAC-SHA256, DIGEST, DIGEST?, OPEN-HASH
+            """,
+            Lifetime.Caller("The new file id", "CLOSE-FILE")
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var word)) {
+                    return Errors.Token();
+                }
+
+                if (!TryPopRegion(state, out var key, out var keyLength)) {
+                    return Errors.Range();
+                }
+
+                Func<Digest>? make = word.Name switch {
+                    "HMAC-SHA256" => () => new Sha256(),
+                    "HMAC-SHA1" => () => new Sha1(),
+                    "HMAC-SHA512" => () => new Sha512(),
+                    _ => null,
+                };
+
+                if (make is null || !ReferenceEquals(word, BuiltIn(word.Name))) {
+                    return Errors.Argument($"Requires the execution token of HMAC-SHA256, HMAC-SHA1 or HMAC-SHA512, not of {word.Name}.");
+                }
+
+                if (ReadBytes(state, key, keyLength, out var secret) is Error badKey) {
+                    return badKey;
+                }
+
+                stateStack.Push(state.OpenFile(new HashFid(word.Name, () => new Hmac(make, secret))));
+
+                return Result.Ok;
+            }),
+
+        ["OPEN-HMAC-EXECUTE", """
+            ( i*x addr u xt1 xt2 -- j*x )
+
+            Makes a file id that signs with the key addr u and the word whose execution token is xt1, as OPEN-HMAC does, runs the word with the execution token xt2 with the file id on top of the stack, and closes the file id when xt2 ends, whether it returns or throws.
+            The word takes ( i*x fileid -- j*x ), and uses DIGEST before it ends:
+
+                : SIGNED ( fileid -- )  >R  S" GET /orders" R@ WRITE-FILE THROW  R> DIGEST >BASE64 TYPE ;
+                S" secret" ' HMAC-SHA256 ' SIGNED OPEN-HMAC-EXECUTE  \ ZDfti7mJlwmz0BiG72Dk96y/iov1gXsSo7HfQcc3qJA=
+
+            It throws exception -24 if xt1 isn't the execution token of HMAC-SHA256, HMAC-SHA1 or HMAC-SHA512.
+
+            OPEN-HMAC-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-HMAC, DIGEST, SCOPE-EXECUTE
+            """,
+            Lifetime.Lent("file id", "closed")
+        ] =
+            Scoped("OPEN-HMAC", Releasing("OPEN-HMAC-EXECUTE", "CLOSE-FILE"), ior: false),
 
         ["DIGEST?", """
             ( addr1 u1 addr2 u2 -- flag )
@@ -395,7 +518,7 @@ internal static partial class Words {
 
             CRC32 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: ADLER32, CRC16-MODBUS, CRC16-XMODEM, SHA256
+            See also: ADLER32, OPEN-HASH, CHECKSUM, CRC16-MODBUS, CRC16-XMODEM, SHA256
             """
         ] =
             Bytes((state, bytes) => {
@@ -488,7 +611,7 @@ internal static partial class Words {
 
             ADLER32 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CRC32
+            See also: CRC32, OPEN-HASH, CHECKSUM
             """
         ] =
             Bytes((state, bytes) => {

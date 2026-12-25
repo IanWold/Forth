@@ -26,6 +26,30 @@ public class SignalTests {
     }
 
     [Theory(Timeout = 30_000)]
+    [InlineData("TERM", 143)]
+    [InlineData("HUP", 129)]
+    public async Task ASignalFinishesTheLayersLeftOpen(string signal, int code) {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
+
+        const string unfinished = """
+            S" readings.txt.gz" W/O BIN CREATE-FILE THROW OPEN-GZIP THROW VALUE READINGS
+            S" 2026-12-25 ws-07 19.5" READINGS WRITE-LINE THROW
+
+            """;
+        var workspace = await Workspace($"{nameof(ASignalFinishesTheLayersLeftOpen)}-{signal}", ("wait.fth", $"{unfinished}{Waiting}60000 MS\n"));
+
+        Assert.Equal((code, "Released\n", ""), await Signalled(Start(workspace, Forth, "wait.fth"), signal));
+
+        using var reader = Start(workspace, Forth, "-e", """S" readings.txt.gz" R/O BIN OPEN-FILE THROW OPEN-GUNZIP THROW STDOUT COPY-FID THROW BYE""");
+        var errors = reader.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var printed = await reader.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+
+        await reader.WaitForExitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(("2026-12-25 ws-07 19.5\n", "", 0), (printed, await errors, reader.ExitCode));
+    }
+
+    [Theory(Timeout = 30_000)]
     [InlineData("-e", "INCLUDE wait.fth")]
     [InlineData("--test", "wait.fth")]
     [InlineData("--debug", "wait.fth")]
