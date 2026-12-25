@@ -73,13 +73,10 @@ internal class Scheduler(State state) {
         : job == state.Job || job.Wait == Wait.None ? TaskState.Running
         : TaskState.Waiting;
 
-    public Result Retire(long here) {
-        var doomed = jobs.Values.Where(job => Forgotten(job.Address, here) && job != state.Job && job.Running).ToList();
+    public List<Job> Doomed(long here, HashSet<Word> forgotten) =>
+        [.. jobs.Values.Where(job => (Forgotten(job.Address, here) || job.Word is { } word && forgotten.Contains(word)) && job != state.Job && job.Running)];
 
-        if (doomed.Count == 0) {
-            return Result.Ok;
-        }
-
+    public Result Retire(List<Job> doomed) {
         foreach (var job in doomed) {
             job.Cancelled = true;
         }
@@ -132,6 +129,10 @@ internal class Scheduler(State state) {
             return Errors.Argument($"{job.Name} is still running, so JOIN it before starting it again.");
         }
 
+        if (word is Forgotten forgotten) {
+            return forgotten.Fail();
+        }
+
         try {
             new Thread(() => Run(job, word), StackSize) { IsBackground = true, Name = job.Name }.Start();
         }
@@ -148,6 +149,7 @@ internal class Scheduler(State state) {
         job.Reported = job.Joined = job.Cancelled = false;
         job.Text = state.Inherit();
         job.Clock = state.Job.Clock;
+        job.Word = word;
         job.Running = true;
         ring.AddLast(job.Link);
 

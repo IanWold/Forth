@@ -7,6 +7,7 @@ internal class Profile {
     private class Watched(Word word, Instruction action) {
         public Word Word { get; } = word;
         public Instruction Action { get; } = action;
+        public Instruction? Wrapper { get; set; }
         public long Calls { get; set; }
         public long Working { get; set; }
         public long Waiting { get; set; }
@@ -45,7 +46,9 @@ internal class Profile {
 
     public void Stop() {
         foreach (var (word, index) in watched) {
-            word.Action = entries[index].Action;
+            if (ReferenceEquals(word.Action, entries[index].Wrapper)) {
+                word.Action = entries[index].Action;
+            }
         }
     }
 
@@ -105,7 +108,7 @@ internal class Profile {
         watched[word] = index;
         entries.Add(entry);
 
-        word.Action = state => {
+        word.Action = entry.Wrapper = state => {
             var tally = TallyOf(state.Job);
 
             entry.Calls++;

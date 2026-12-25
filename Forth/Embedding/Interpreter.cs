@@ -235,7 +235,9 @@ public class Interpreter : IDisposable {
         state.TryGetWord(Token(xt), out var word) ? word : throw new ForthException(Errors.Token());
 
     internal Xt? Find(long token) =>
-        state.TryGetWord(token, out var word) ? Xt(word) : null;
+        !state.TryGetWord(token, out var word) ? null
+        : word is Forgotten forgotten ? throw new ForthException(forgotten.Fail())
+        : Xt(word);
 
     private HostCall? Running() {
         var call = current;

@@ -10,6 +10,7 @@ internal class Job(long address, string name) {
     public long Address { get; } = address;
     public string Name { get; } = name;
     public bool Running { get; set; }
+    public Word? Word { get; set; }
     public Wait Wait { get; set; }
     public long Until { get; set; }
     public long Mutex { get; set; }

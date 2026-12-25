@@ -147,7 +147,7 @@ public class Stacks {
     }
 
     /// <summary>
-    /// Pops an execution token, and throws exception -256 if the number isn't one.
+    /// Pops an execution token, and throws exception -256 if the number isn't one, or -305 if MARKER has forgotten its word.
     /// </summary>
     public Xt PopXt() =>
         owner.Find(Pop()) ?? throw new ForthException(Errors.Token());

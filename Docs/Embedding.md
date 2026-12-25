@@ -298,7 +298,7 @@ $ dotnet run
 15:00  Gale-force wind.
 ```
 
-A host can find an xt for itself too, with `forth.Find("FROST")`, which gives `null` when there's no such word. Either way, an `Xt` works only in the interpreter it came from, and giving it to another throws an `ArgumentException`. It keeps the word it was found as, so a later definition of the same name doesn't change what it runs, and it lasts until `MARKER` forgets the word or the interpreter is disposed.
+A host can find an xt for itself too, with `forth.Find("FROST")`, which gives `null` when there's no such word. Either way, an `Xt` works only in the interpreter it came from, and giving it to another throws an `ArgumentException`. It keeps the word it was found as, so a later definition of the same name doesn't change what it runs, and it lasts until `MARKER` forgets the word or the interpreter is disposed. After `MARKER` has forgotten it, `Execute` returns -305, `ErrorCodes.Forgotten`, with a message that names the word and the marker, such as `LEVEL was forgotten by FORGET-RULES.`, even once a new definition has taken the name, so a host that reloads its rules with `MARKER` needs each rule's new xt, from `Find` or from `RULE` again.
 
 ## When a C# word fails
 
