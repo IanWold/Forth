@@ -27,7 +27,8 @@ internal static class FindCommand {
             ["--search", ..] => Fail("Usage: ians-forth --search TEXT", report, output),
             ["--words", .. var set] when string.Join(' ', set).Trim() is { Length: > 0 } name => Set(name, report, output),
             ["--words", ..] => Sets(report, output),
-            _ => Fail("--json works with --version, --help, --search and --words.", report, output),
+            ["--portability", .. var files] => PortabilityCommand.Run(files, report),
+            _ => Fail("--json works with --version, --help, --search, --words and --portability.", report, output),
         };
 
         report?.Write(output);

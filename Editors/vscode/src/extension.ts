@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import * as vscode from "vscode";
-import { LanguageClient } from "vscode-languageclient/node";
+import { DidChangeConfigurationNotification, LanguageClient } from "vscode-languageclient/node";
 
 const minimum = [0, 12, 0];
 const installPage = "https://ian.wold.guru/Forth/install.html";
@@ -21,6 +21,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
             if (event.affectsConfiguration("iansForth.path")) {
                 void restart();
             }
+            else if (event.affectsConfiguration("iansForth.markNonStandardWords") && client?.isRunning() === true) {
+                void client.sendNotification(DidChangeConfigurationNotification.type, { settings: settings() });
+            }
         }),
         vscode.window.onDidCloseTerminal(terminal => {
             if (terminal === prompt) {
@@ -34,6 +37,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
 export async function deactivate(): Promise<void> {
     await stop();
+}
+
+function settings(): { iansForth: { markNonStandardWords: boolean } } {
+    return { iansForth: { markNonStandardWords: vscode.workspace.getConfiguration("iansForth").get<boolean>("markNonStandardWords", false) } };
 }
 
 function executable(): string {
@@ -67,7 +74,7 @@ async function start(): Promise<void> {
         "iansForth",
         "Ian's Forth",
         { command, args: ["--lsp"], options: { cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? homedir() } },
-        { documentSelector: [{ scheme: "file", language: "forth" }, { scheme: "untitled", language: "forth" }] },
+        { documentSelector: [{ scheme: "file", language: "forth" }, { scheme: "untitled", language: "forth" }], initializationOptions: settings },
     );
 
     try {

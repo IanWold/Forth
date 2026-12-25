@@ -111,6 +111,12 @@
           "scope": "machine-overridable",
           "markdownDescription": "The `ians-forth` command, or the full path to it. It runs the language server, your programs, their tests and the prompt, and needs to be Ian's Forth 0.12.0 or later."
         },
+        "iansForth.markNonStandardWords": {
+          "type": "boolean",
+          "default": false,
+          "scope": "window",
+          "markdownDescription": "Marks each word that isn't part of the Forth 2012 standard, such as Ian's Forth's own words, a package's words and words tied to a platform, as `ians-forth --portability` lists them."
+        },
         "iansForth.trace.server": {
           "type": "string",
           "enum": [

@@ -1,0 +1,3 @@
+\ Command line: ians-forth --portability
+\ Error: Usage: ians-forth --portability FILE...
+\ Exit code: 1

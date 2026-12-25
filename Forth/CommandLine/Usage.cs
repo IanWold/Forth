@@ -19,6 +19,7 @@ internal static class Usage {
         ("ians-forth --get --check", "Check packages against project.lock, without git or the network"),
         ("ians-forth --get NAME URL TAG", "Get a package, for this project or for scripts outside one"),
         ("ians-forth --check FILE...", "Report unknown words, unclosed structures and warnings, without running anything"),
+        ("ians-forth --portability FILE...", "List the words that programs use from outside the Forth 2012 standard, without running anything"),
         ("ians-forth --format FILE...", "Lay out files and folders of Forth by Ian's Forth's conventions, changing only spaces and blank lines"),
         ("ians-forth --format", "Lay out every Forth file in the folder that project.fth is in"),
         ("ians-forth --format --check", "With either of those, report what would change, without changing anything"),
@@ -28,7 +29,7 @@ internal static class Usage {
         ("ians-forth --words", "List the word sets"),
         ("ians-forth --words SET", "List the words in a set, with their stack effects"),
         ("ians-forth --version", "Print Ian's Forth's version"),
-        ("ians-forth --json ...", "With --version, --help, --search or --words, print JSON instead of text"),
+        ("ians-forth --json ...", "With --version, --help, --search, --words or --portability, print JSON instead of text"),
     ];
 
     public static string Text =>

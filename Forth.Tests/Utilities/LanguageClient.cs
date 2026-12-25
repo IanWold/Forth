@@ -23,7 +23,7 @@ public class LanguageClient : IAsyncDisposable {
 
     public JsonNode? Capabilities { get; private set; }
 
-    public static async Task<LanguageClient> Start(string folder, CancellationToken cancellation, JsonObject? capabilities = null) {
+    public static async Task<LanguageClient> Start(string folder, CancellationToken cancellation, JsonObject? capabilities = null, JsonObject? options = null) {
         var process = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["--lsp"]) {
             WorkingDirectory = folder,
             RedirectStandardInput = true,
@@ -32,7 +32,7 @@ public class LanguageClient : IAsyncDisposable {
         })!;
         var client = new LanguageClient(process, cancellation) { Folder = folder };
 
-        client.Capabilities = (await client.Request("initialize", new JsonObject { ["processId"] = null, ["rootUri"] = client.Uri("."), ["capabilities"] = capabilities ?? new JsonObject() }))?["capabilities"];
+        client.Capabilities = (await client.Request("initialize", new JsonObject { ["processId"] = null, ["rootUri"] = client.Uri("."), ["capabilities"] = capabilities ?? new JsonObject(), ["initializationOptions"] = options }))?["capabilities"];
         await client.Notify("initialized", new JsonObject());
 
         return client;
