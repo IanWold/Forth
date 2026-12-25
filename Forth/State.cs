@@ -559,6 +559,7 @@ internal class State {
 
         if (source.Buffer >= 0) {
             Memory.TryFree(source.Buffer);
+            source.Buffer = -1;
         }
 
         if (Sources.Count > 0) {

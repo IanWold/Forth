@@ -68,7 +68,7 @@ internal static partial class Highlighter {
                 continue;
             }
 
-            var items = reading.Parses?.Invoke(word) ?? Parsed(word);
+            var items = Delimiter(word) is not null ? [] : reading.Parses?.Invoke(word) ?? Parsed(word);
 
             Add(new(start, end, word.Immediate ? Role.Immediate : Takes(word, items) ? Role.Parsing : Role.Plain, word));
 
@@ -222,12 +222,16 @@ internal static partial class Highlighter {
         word.Immediate && !IsBuiltIn(word) && word.Source is { } source && Closing().IsMatch(source);
 
     public static string[] Parsed(Word word) {
-        if (IsBuiltIn(word) && word.Name is "[']" or "[CHAR]") {
+        if (word.Name is "[']" or "[CHAR]" && IsBuiltIn(word)) {
             return ["name"];
         }
 
         var effect = Effect(word).AsSpan();
         effect = effect[..(effect.IndexOf("--") is >= 0 and var dashes ? dashes : effect.Length)];
+
+        if (!effect.Contains('"')) {
+            return [];
+        }
 
         return [..
             Quoted().Matches(effect.ToString())
@@ -237,7 +241,7 @@ internal static partial class Highlighter {
     }
 
     public static string Effect(Word word) =>
-        word.Description.Length > 0 ? word.Description.Split('\n', 2)[0].Trim()
+        word.Description.Length > 0 ? FirstLine(word.Description).Trim().ToString()
         : word.Source is { } source && Commented().Match(source) is { Success: true } match ? Contract.Groups(source, match.Groups["effect"].Index)
         : "";
 
@@ -248,7 +252,7 @@ internal static partial class Highlighter {
         Delimiter(word) is null && items.Any(item => item != "digits");
 
     private static char? Delimiter(Word word) =>
-        IsBuiltIn(word) && word.Description.Split('\n', 2)[0].Contains("\"text\"", StringComparison.Ordinal)
+        FirstLine(word.Description).Contains("\"text\"", StringComparison.Ordinal) && IsBuiltIn(word)
             ? word.Name switch {
                 [.., '"'] => '"',
                 [.., '('] => ')',
@@ -256,6 +260,9 @@ internal static partial class Highlighter {
                 _ => null,
             }
             : null;
+
+    private static ReadOnlySpan<char> FirstLine(string text) =>
+        text.AsSpan(0, text.IndexOf('\n') is >= 0 and var end ? end : text.Length);
 
     private static int Items(string line, int end, Word word, string[] items, Reading reading, Action<Mark> add) {
         var index = end;

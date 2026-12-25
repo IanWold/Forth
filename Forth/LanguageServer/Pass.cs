@@ -53,6 +53,7 @@ internal class Pass {
     private readonly string path;
     private readonly string[] lines;
     private readonly Reading reading;
+    private readonly DocumentSource source;
     private int line;
     private Word? parser;
     private int parsed;
@@ -76,6 +77,7 @@ internal class Pass {
         state = analysis.State;
         document = new Document(path, lines, package);
         reading = new Reading { Lines = true, Learns = false, Marked = Marked, Parses = Parses };
+        source = new DocumentSource(path, lines, FirstParty.IsFile(path) ? state.FirstParty : null);
         floor = state.Stack.Count;
     }
 
@@ -1155,8 +1157,6 @@ internal class Pass {
     }
 
     private Result At(int row, int start, Func<Result> action) {
-        var source = new DocumentSource(path, lines, FirstParty.IsFile(path) ? state.FirstParty : null);
-
         state.Push(source);
 
         try {
