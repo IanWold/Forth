@@ -1,0 +1,7 @@
+\ Sizes: 1 5000
+
+TABLE VALUE VISITS
+120 S" monday" VISITS TABLE!  95 S" tuesday" VISITS TABLE!  143 S" wednesday" VISITS TABLE!  88 S" thursday" VISITS TABLE!
+171 S" friday" VISITS TABLE!  64 S" saturday" VISITS TABLE!  52 S" sunday" VISITS TABLE!
+: BENCHMARK ( n -- )
+    0 ?DO  VISITS ['] BAR-CHART >STRING-EXECUTE  DUP 301 <> ABORT" Wrong chart"  DROP FREE THROW  LOOP ;

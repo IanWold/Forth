@@ -59,6 +59,9 @@ statistics finds the sum, mean, median, standard deviation and 95th percentile o
 fmean, fmedian and fpercentile each time one of those words, which are written in Forth, on samples of 1 to 100,000 numbers, since on a large sample the C# words underneath hide what the Forth costs.
 The smaller the sample, the more calls they make, so compare a size only with itself.
 turtle-png, turtle-svg and turtle-draw draw a flower of 36 squares with the turtle package, which is written in Forth, and save it as a PNG or an SVG as many times as their size says, or show it in the terminal with `DRAW`, into a string.
+charts-plot, charts-bar-chart and charts-sparkline draw a graph of `FSIN` with `PLOT`, a week of numbers with `BAR-CHART` and 24 numbers with `SPARKLINE` into a string, as many times as their size says.
+charts-plot-data and charts-histogram draw samples of 10 to 100,000 readings with `PLOT-DATA` and `HISTOGRAM`, making more calls the smaller the sample, as fmean does, and charts-png and charts-svg save a graph of 1,000 readings with `SAVE-CHART`.
+They were written to compare the chart words written in Forth with their C#, and the charts stayed C#, as [Design.md](../Docs/Design.md) says.
 call-selector and call-direct do the same work through an interface's selector and through an ordinary definition, so the two can be compared, and call-c calls `labs` from C's standard library.
 
 The task benchmarks time the multitasking words.

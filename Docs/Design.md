@@ -595,8 +595,10 @@ Regular expressions and Scanner use .NET's regex engine, Big integers uses .NET'
 JSON, XML, Data formats, Hashes and checksums, and Compression and archives loop over every byte or character, as FSUM, FSTDDEV and FSORT loop over every number and most of Collections over every item.
 Project files and Testing serve parts of `ians-forth` that are C#, since REQUIRE and `--get` read project files and `--test` counts the tests.
 RANDOM and FRANDOM are the generator that the other random words build on.
+Pictures' charts were measured as a package written in Forth, and most of their words were about 3× to 22× slower a call than their C#, since drawing a graph and counting a histogram's parts loop over every number.
+Making them fast enough would have taken three or four primitives made only for charts, so they stay C#.
 
-Nothing needs the rest to be C#, so they're candidates for Forth: Options, Logging, Pictures' charts and Templates, the other random words, and Collections' REVERSE, BINARY-SEARCH, INSERT-NTH, REMOVE-NTH and heap words.
+Nothing needs the rest to be C#, so they're candidates for Forth: Options, Logging and Templates, the other random words, and Collections' REVERSE, BINARY-SEARCH, INSERT-NTH, REMOVE-NTH and heap words.
 Turtle graphics is written that way, as a package over Pictures' BRAILLE-LINES and STROKE, which stay C# since they loop over every dot and every pixel.
 
 ## Code runs with your authority
