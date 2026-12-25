@@ -9,3 +9,4 @@ T{ HOURLY -> 4 }T
     HOURLY 24 *
 
 \ Check: broken-definition.fth:8:1: error: Unclosed definition of DAILY-TOTAL. [-22]
+\ Format: broken-definition.fth:8:1: note: Left as written through line 12, since its definition isn't closed. [format]

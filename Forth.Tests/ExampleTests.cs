@@ -13,9 +13,16 @@ public class ExampleTests {
 
     [Theory(Timeout = 120_000)]
     [MemberData(nameof(Applications))]
-    public async Task Application(string name) {
-        var cancellation = TestContext.Current.CancellationToken;
-        var folder = Path.Combine(Folder, name);
+    public Task Application(string name) =>
+        Run(Path.Combine(Folder, name), TestContext.Current.CancellationToken);
+
+    [Theory(Timeout = 120_000)]
+    [MemberData(nameof(Applications))]
+    public Task FormattedApplication(string name) =>
+        Run(Formatted.Copy(Path.Combine(Folder, name)), TestContext.Current.CancellationToken);
+
+    private static async Task Run(string folder, CancellationToken cancellation) {
+        var name = Path.GetFileName(folder);
         var tests = Directory.Exists(Path.Combine(folder, "tests"))
             ? Directory.GetFiles(Path.Combine(folder, "tests"), "*.fth").Select(path => Path.GetRelativePath(folder, path)).Order().ToList()
             : [];

@@ -72,7 +72,7 @@ ians-forth -e "2 3 + ."
 
 `--watch` runs a program again whenever you save it, and `--build` turns it into a command of its own that runs without Ian's Forth installed. The [scripting guide](Docs/Scripting.md) covers these, along with files, folders, and running other commands.
 
-For VS Code, the [Ian's Forth extension](https://marketplace.visualstudio.com/items?itemName=IanWold.ians-forth) colors your files, marks mistakes as you type, explains the word under the cursor, and runs programs and tests. [Editing Ian's Forth](Docs/Editing.md) sets it up, along with Neovim and Helix, and checks programs in CI with `ians-forth --check`.
+For VS Code, the [Ian's Forth extension](https://marketplace.visualstudio.com/items?itemName=IanWold.ians-forth) colors your files, marks mistakes as you type, explains the word under the cursor, lays a file out when you save it, and runs programs and tests. [Editing Ian's Forth](Docs/Editing.md) sets it up, along with Neovim and Helix, and checks programs in CI with `ians-forth --check`, and their layout with `ians-forth --format --check`.
 
 Programs can use packages that other people wrote: `ians-forth --get` fetches the ones a program's `project.fth` names from their git repositories, and `REQUIRE` loads them by name. The [packages guide](Docs/Packages.md) explains how, and how to write your own.
 

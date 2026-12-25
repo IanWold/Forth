@@ -16,6 +16,6 @@ VARIABLE SUBTOTAL
 : .AMOUNT ( cents -- )  0 <# # # '.' HOLD #S #>  10 OVER - SPACES TYPE ;
 
 : .RECEIPT ( -- )
-  ." Subtotal" SUBTOTAL @ .AMOUNT CR
-  ." Tax     " TAX .AMOUNT CR
-  ." Total   " TOTAL .AMOUNT CR ;
+    ." Subtotal" SUBTOTAL @ .AMOUNT CR
+    ." Tax     " TAX .AMOUNT CR
+    ." Total   " TOTAL .AMOUNT CR ;

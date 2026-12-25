@@ -12,3 +12,4 @@ T{ 4 8 MEAN -> 6 }T
     MAX MAX ;
 T{ 3 9 SPREAD -> 6 }T
 .( INCORRECT RESULT: ran after SPREAD went wrong) CR
+\ Format: broken-comment.fth:9:1: note: Left as written through line 11, since it's a ( comment over several lines. [format]

@@ -19,6 +19,12 @@ public class ExtendedSuite() : Suite(Runner) {
     public const string Runner = "Forth.Tests/Programs/runtests.fth";
 }
 
+public class FormattedCoreSuite() : Suite(StandardCoreSuite.Runner, Formatted.Root);
+
+public class FormattedFloatSuite() : Suite(StandardFloatSuite.Runner, Formatted.Root);
+
+public class FormattedExtendedSuite() : Suite(ExtendedSuite.Runner, Formatted.Root, FormattedRunner.Apart);
+
 public abstract partial class Suite {
     public static readonly string Root = Path.GetFullPath("../../../..", AppContext.BaseDirectory);
 
@@ -26,7 +32,7 @@ public abstract partial class Suite {
 
     private readonly Dictionary<string, string> failures = [];
 
-    protected Suite(string runner) {
+    protected Suite(string runner, string? root = null, params string[] apart) {
         var previous = Environment.CurrentDirectory;
 
         WebServer.Start();
@@ -34,7 +40,7 @@ public abstract partial class Suite {
         Environment.CurrentDirectory = CreateWorkspace(GetType().Name);
 
         try {
-            Run(runner);
+            Run(Path.Combine(root ?? Root, runner), apart);
         }
         finally {
             Environment.CurrentDirectory = previous;
@@ -80,8 +86,8 @@ public abstract partial class Suite {
         return Directory.CreateDirectory(workspace).FullName;
     }
 
-    private void Run(string runner) {
-        var folder = Path.GetDirectoryName(Path.Combine(Root, runner))!;
+    private void Run(string runner, string[] apart) {
+        var folder = Path.GetDirectoryName(runner)!;
         
         using var writer = new StreamWriter("output.txt") { AutoFlush = true };
         using var reader = new StreamReader(File.Open("output.txt", FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
@@ -90,7 +96,7 @@ public abstract partial class Suite {
         interpreter.CheckLifetimes();
         string? stuck = null;
 
-        foreach (var file in Files(runner)) {
+        foreach (var file in Files(runner).Except(apart)) {
             if (stuck is not null) {
                 failures[file] = $"Not run, because {stuck} did not finish.";
                 continue;

@@ -1,10 +1,11 @@
-When you review a program or a package, your own or someone else's, a list helps, so that nothing gets past because it looked familiar. This is that list, the last of the guides in Idiomatic Ian's Forth, with a link from each group to the guide that says why. Start by running the tools, so you can spend the review on what they can't see. `ians-forth --check` reports unknown words, unclosed structures and stack comments that disagree with their code, without running anything, and `ians-forth --test --cover tests/*.fth` runs the tests, and lists the definitions they never ran and anything they left allocated or open.
+When you review a program or a package, your own or someone else's, a list helps, so that nothing gets past because it looked familiar. This is that list, the last of the guides in Idiomatic Ian's Forth, with a link from each group to the guide that says why. Start by running the tools, so you can spend the review on what they can't see. `ians-forth --check` reports unknown words, unclosed structures and stack comments that disagree with their code, without running anything, `ians-forth --format --check` reports lines that aren't indented or spaced by the conventions, and `ians-forth --test --cover tests/*.fth` runs the tests, and lists the definitions they never ran and anything they left allocated or open.
 
 ## Layout
 
 From [Laying Out Source](Layout.md):
 - Every colon definition has a stack comment, and `--check` has nothing to say about it.
 - A definition that doesn't read at a glance is broken into lines a step each, indented four spaces, or split into words.
+- `--format --check` has nothing to say about the layout.
 - Comments say why, not what, and every public word of a package has `\G` help.
 - Names say what a word does for its caller, and follow the built-in words' prefixes and suffixes.
 - No word replaces a built-in word, so there are no warnings that one does.

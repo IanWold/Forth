@@ -119,7 +119,7 @@ TESTING PRINTS?
 
 : GREETING ( -- )  ." Hello!" ;
 : TWO-LINES ( -- )  ." one" CR ." two" CR ;
-: SILENT ( -- ) ;
+: SILENT ( -- )  ;
 : UMLAUTS ( -- )  ." Grüße" ;
 T{ S" Hello!" ' GREETING PRINTS? -> TRUE }T
 T{ S" Hello" ' GREETING PRINTS? -> FALSE }T
@@ -143,7 +143,7 @@ TESTING FOR-ALL
 : ADDS-BOTH-WAYS ( n1 n2 -- flag )  2DUP + -ROT SWAP + = ;
 : SMALL ( n1 n2 -- flag )  + 1500 < ;
 : TRUTHFUL ( -- flag )  TRUE ;
-: NOTHING ( -- ) ;
+: NOTHING ( -- )  ;
 : DIVIDES ( n1 n2 -- flag )  / DROP TRUE ;
 : ZERO-AND ( -- n 0 )  1000 CHOOSE 0 ;
 : BROKEN ( -- )  -7 THROW ;

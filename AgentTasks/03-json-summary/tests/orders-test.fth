@@ -3,7 +3,7 @@ VARIABLE REPORTED
 
 : KEEP ( addr u variable -- )  >R  2DUP R> $!  DROP FREE THROW ;
 : SUMMARIZE ( addr u -- status )
-  S" ians-forth" S" orders.fth" 2ROT 3 RUN-ERRORS  REPORTED KEEP  PRINTED KEEP  $? ;
+    S" ians-forth" S" orders.fth" 2ROT 3 RUN-ERRORS  REPORTED KEEP  PRINTED KEEP  $? ;
 : TRIMMED ( addr u -- addr2 u2 )  S" (?m)[ \t]+$" S" " REPLACE-ALL ;
 : PRINTED? ( addr u -- flag )  PRINTED $@ TRIMMED COMPARE 0= ;
 : REPORTED? ( addr u -- flag )  REPORTED $@ 2SWAP SEARCH NIP NIP ;

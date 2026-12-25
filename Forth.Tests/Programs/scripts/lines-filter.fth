@@ -8,4 +8,4 @@
 \ Output: Wörld 😀 an
 \ Output: Long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx an end
 \ Output: Done
-: MATCHES ( addr u -- addr u flag ) 2DUP S" an" SEARCH NIP NIP ;
+: MATCHES ( addr u -- addr u flag )  2DUP S" an" SEARCH NIP NIP ;

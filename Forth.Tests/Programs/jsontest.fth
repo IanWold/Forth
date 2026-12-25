@@ -1,8 +1,8 @@
 TESTING JSON WORD LIST
 
-: JSON-WID ( -- wid ) ALSO JSON GET-ORDER OVER >R 0 DO DROP LOOP R> PREVIOUS ;
-: COUNT-NAME ( n nt -- n+1 flag ) DROP 1+ TRUE ;
-: EMPTY-ORDER-JSON ( -- n ) GET-ORDER 0 SET-ORDER ['] JSON CATCH >R SET-ORDER R> ;
+: JSON-WID ( -- wid )  ALSO JSON GET-ORDER OVER >R 0 DO DROP LOOP R> PREVIOUS ;
+: COUNT-NAME ( n nt -- n+1 flag )  DROP 1+ TRUE ;
+: EMPTY-ORDER-JSON ( -- n )  GET-ORDER 0 SET-ORDER ['] JSON CATCH >R SET-ORDER R> ;
 
 T{ S" S>JSON" FIND-NAME -> 0 }T
 T{ [DEFINED] S>JSON -> FALSE }T
@@ -53,8 +53,8 @@ T{ S" nested" JD JSON>S S\" {\"deep\":[[1,2],[3]]}" S= -> TRUE }T
 T{ S" " JD JSON>S S\" {\"name\":\"Ada\",\"born\":1815,\"langs\":[\"en\",\"fr\"],\"ok\":true,\"no\":false,\"none\":null,\"price\":2.5,\"nested\":{\"deep\":[[1,2],[3]]}}" S= -> TRUE }T
 T{ S" none" JD JSON>S S" null" S= S" langs[1]" JD JSON>S S\" \"fr\"" S= -> TRUE TRUE }T
 
-: NUM ( addr u -- n ) S>JSON DUP >R S" " ROT JSON@ R> FREE THROW ;
-: NUM-ERROR ( addr u -- n ) S>JSON >R S" " R@ ['] JSON@ CATCH NIP NIP NIP R> FREE THROW ;
+: NUM ( addr u -- n )  S>JSON DUP >R S" " ROT JSON@ R> FREE THROW ;
+: NUM-ERROR ( addr u -- n )  S>JSON >R S" " R@ ['] JSON@ CATCH NIP NIP NIP R> FREE THROW ;
 
 T{ S" 0" NUM S" -0" NUM S" 42" NUM S" -42" NUM -> 0 0 42 -42 }T
 T{ S" 1e3" NUM S" 1E+3" NUM S" 2.0" NUM S" -5e0" NUM S" 1000e-3" NUM S" -0.5e1" NUM S" 0e-400" NUM -> 1000 1000 2 -5 1 -5 0 }T
@@ -65,7 +65,7 @@ T{ S" null" NUM-ERROR S\" \"1\"" NUM-ERROR S" []" NUM-ERROR S" {}" NUM-ERROR -> 
 T{ S" 1e400" S>JSON >R S" " R@ JSON>S S" 1e400" S= R> FREE THROW -> TRUE }T
 T{ S" [123456789012345678901234567890]" S>JSON >R S" [0]" R@ JSON>S S>B? R> FREE THROW B>S S" 123456789012345678901234567890" S= -> TRUE TRUE }T
 
-: BAD? ( addr u -- n ) ['] S>JSON CATCH DUP IF NIP NIP ELSE SWAP FREE THROW THEN ;
+: BAD? ( addr u -- n )  ['] S>JSON CATCH DUP IF NIP NIP ELSE SWAP FREE THROW THEN ;
 CREATE MARKED $FEFF , CHAR 1 ,
 
 T{ S" " BAD? S" [" BAD? S" ]" BAD? S" {,}" BAD? S" [1,]" BAD? S" [,1]" BAD? -> -270 -270 -270 -270 -270 -270 }T
@@ -79,12 +79,12 @@ T{ S\" \t\n\r [ 1 , 2 ] \n" BAD? S\" {\"a\" : [ ] , \"b\" : { } }" BAD? MARKED 2
 T{ MARKED 2 S>JSON >R S" " R@ JSON@ R> FREE THROW -> 1 }T
 
 VARIABLE NESTING
-: NEST ( n -- addr u ) NESTING $FREE DUP 0 ?DO S" [" NESTING $+! LOOP 0 ?DO S" ]" NESTING $+! LOOP NESTING $@ ;
+: NEST ( n -- addr u )  NESTING $FREE DUP 0 ?DO S" [" NESTING $+! LOOP 0 ?DO S" ]" NESTING $+! LOOP NESTING $@ ;
 
 T{ 1000 NEST S>JSON >R S" " R@ JSON>S NIP R> FREE THROW -> 2000 }T
 T{ 1001 NEST BAD? NESTING $FREE -> -270 }T
 
-: STR ( addr u -- addr2 u2 ) S>JSON DUP >R S" " ROT JSON$@ R> FREE THROW ;
+: STR ( addr u -- addr2 u2 )  S>JSON DUP >R S" " ROT JSON$@ R> FREE THROW ;
 
 T{ S\" \"a\\\"b\\\\c\\/d\"" STR S\" a\"b\\c/d" S= -> TRUE }T
 T{ S\" \"\\b\\f\\n\\r\\t\"" STR S\" \b\f\n\r\t" S= -> TRUE }T
@@ -101,8 +101,8 @@ T{ S" " JTWICE JSON>S S\" {\"a\":3,\"b\":2}" S= -> TRUE }T
 
 S\" {\"a.b\":{\"c\":[10,20]},\"q\\\"k\":1,\"\":5,\"x\":{\"y\":{\"z\":true}},\"w]\":6}" S>JSON CONSTANT JP
 
-: PATH-ERROR ( addr u -- n ) JP ['] JSON? CATCH NIP NIP NIP ;
-: GET-ERROR ( addr u -- n ) JP ['] JSON@ CATCH NIP NIP NIP ;
+: PATH-ERROR ( addr u -- n )  JP ['] JSON? CATCH NIP NIP NIP ;
+: GET-ERROR ( addr u -- n )  JP ['] JSON@ CATCH NIP NIP NIP ;
 
 T{ S\" [\"a.b\"].c[1]" JP JSON@ S\" [\"a.b\"][\"c\"][0]" JP JSON@ -> 20 10 }T
 T{ S\" [\"q\\\"k\"]" JP JSON@ S\" [\"\"]" JP JSON@ S" w]" JP JSON@ -> 1 5 6 }T
@@ -134,14 +134,14 @@ T{ S" " JD ' JSON-KEY@ CATCH NIP NIP NIP -> -4 }T
 
 T{ S\" [\"a\\\"b\", \"\\u0001\\u001f\", \"\\n\", \"\xE9\", 1E5, -0.0, {}, [], true]" S>JSON >R S" " R@ JSON>S S\" [\"a\\\"b\",\"\\u0001\\u001f\",\"\\n\",\"\xE9\",1E5,-0.0,{},[],true]" S= R> FREE THROW -> TRUE }T
 
-: SUM-I ( j -- n ) 0 SWAP S" " 2 PICK JSON-COUNT 0 ?DO I S" [%d].i" FORMAT 2 PICK JSON@ ROT + SWAP LOOP DROP ;
+: SUM-I ( j -- n )  0 SWAP S" " 2 PICK JSON-COUNT 0 ?DO I S" [%d].i" FORMAT 2 PICK JSON@ ROT + SWAP LOOP DROP ;
 
 TESTING EACH-JSON
 
 VARIABLE VISITED
-: VISIT ( addr u -- ) VISITED $+! S" |" VISITED $+! ;
-: VISITS ( addr u j -- addr2 u2 ) S" " VISITED $! ['] VISIT EACH-JSON VISITED $@ ;
-: COLLECTED ( addr u j -- i*x ) [: JP JSON@ ;] EACH-JSON ;
+: VISIT ( addr u -- )  VISITED $+! S" |" VISITED $+! ;
+: VISITS ( addr u j -- addr2 u2 )  S" " VISITED $! ['] VISIT EACH-JSON VISITED $@ ;
+: COLLECTED ( addr u j -- i*x )  [: JP JSON@ ;] EACH-JSON ;
 
 S\" {\"k.[\\\"\\\\\":1}" S>JSON CONSTANT KJ
 
@@ -162,8 +162,8 @@ T{ VISITED $FREE KJ FREE -> 0 }T
 TESTING JSON{ }JSON JSON[ ]JSON JSON-KEY JSON$ JSON# JSONF# JSON-FLAG JSON-TEXT
 
 VARIABLE OUT
-: WROTE ( -- addr u ) OUT $@ ;
-: CLEAR-OUT ( -- ) OUT $FREE ;
+: WROTE ( -- addr u )  OUT $@ ;
+: CLEAR-OUT ( -- )  OUT $FREE ;
 
 T{ OUT JSON{ OUT }JSON WROTE S" {}" S= CLEAR-OUT -> TRUE }T
 T{ OUT JSON[ OUT ]JSON WROTE S" []" S= CLEAR-OUT -> TRUE }T
@@ -180,7 +180,7 @@ T{ OUT JSON[ S" [{" OUT JSON$ S" ]}" OUT JSON$ OUT ]JSON WROTE S\" [\"[{\",\"]}\
 T{ OUT JSON[ S" nested" JD JSON>S OUT JSON-TEXT OUT ]JSON WROTE S\" [{\"deep\":[[1,2],[3]]}]" S= CLEAR-OUT -> TRUE }T
 T{ OUT JSON{ S" n" OUT JSON-KEY 7 OUT JSON# S" s" OUT JSON-KEY S\" a\"b" OUT JSON$ OUT }JSON WROTE S>JSON >R S" s" R@ JSON$@ S\" a\"b" S= S" n" R@ JSON@ R> FREE THROW CLEAR-OUT -> TRUE 7 }T
 
-: BUILD ( n -- ) OUT JSON[ 0 ?DO OUT JSON{ S" i" OUT JSON-KEY I OUT JSON# OUT }JSON LOOP OUT ]JSON ;
+: BUILD ( n -- )  OUT JSON[ 0 ?DO OUT JSON{ S" i" OUT JSON-KEY I OUT JSON# OUT }JSON LOOP OUT ]JSON ;
 
 T{ 1000 BUILD WROTE S>JSON >R S" " R@ JSON-COUNT S" [999].i" R@ JSON@ R@ SUM-I R> FREE THROW CLEAR-OUT -> 1000 999 499500 }T
 

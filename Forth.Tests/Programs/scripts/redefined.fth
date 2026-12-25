@@ -13,8 +13,8 @@ S" : GREET ( -- )  ;" EVALUATE
 VOCABULARY MINE  ALSO MINE DEFINITIONS
 : DUP ( n -- n n )  DUP ;
 PREVIOUS DEFINITIONS
-: ORDER ( -- ) ;
-: DEFINITIONS ( -- ) ;
+: ORDER ( -- )  ;
+: DEFINITIONS ( -- )  ;
 WORDS
 \ Output: Still my words
 \ Error: redefined.fth:1:1: warning: WORDS replaces a built-in word. [redefined]

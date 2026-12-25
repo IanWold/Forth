@@ -1,0 +1,3 @@
+namespace Forth;
+
+internal record Change(int Line, int Column, string Message);

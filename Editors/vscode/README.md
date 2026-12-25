@@ -1,6 +1,6 @@
 # Ian's Forth for VS Code
 
-This extension brings [Ian's Forth](https://ian.wold.guru/Forth/) to VS Code. As you type, it marks words it doesn't know, control structures that don't match, and stack comments that disagree with their code. It colors words as the prompt does, shows a word's help or stack comment when you hover over it, completes the words in scope with their stack effects, goes to a definition, finds every use of a word, and lists a file's definitions in the outline. It also runs a file, runs its tests, builds the project, and sends code to a prompt.
+This extension brings [Ian's Forth](https://ian.wold.guru/Forth/) to VS Code. As you type, it marks words it doesn't know, control structures that don't match, and stack comments that disagree with their code. It colors words as the prompt does, shows a word's help or stack comment when you hover over it, completes the words in scope with their stack effects, goes to a definition, finds every use of a word, lists a file's definitions in the outline, and lays a file out by Ian's Forth's conventions each time you save it. It also runs a file, runs its tests, builds the project, and sends code to a prompt.
 
 Everything but the commands comes from `ians-forth --lsp`, the language server built into Ian's Forth, so a new word shows up in the editor as soon as Ian's Forth has it. The server reads your files without running any of them, following `INCLUDE`, `REQUIRE` and the project's packages within the project's folder, so opening a folder never runs its code.
 
@@ -39,6 +39,8 @@ Run File, Run Tests in File and Build Project run as tasks, so they save your fi
 ## Settings
 
 `iansForth.path` is the `ians-forth` command to use, or the full path to it. It's `ians-forth` unless you change it, which finds it on your PATH. A workspace's own settings can only change it once you trust the workspace, since it's a program the extension runs.
+
+For Forth files, the extension sets `editor.tabSize` to 4, `editor.insertSpaces` to true and `editor.formatOnSave` to true, so saving a file indents it four spaces for each structure and evens out the spaces between words, as `ians-forth --format` does, without changing a word or where a line ends. Set `editor.formatOnSave` to false under `[forth]` in your settings to format only when you ask, with Format Document or Format Selection.
 
 `iansForth.trace.server` shows the messages between VS Code and the server in the Ian's Forth output, which helps when reporting a problem with the server.
 

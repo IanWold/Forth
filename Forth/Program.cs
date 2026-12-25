@@ -61,6 +61,9 @@ switch (args) {
               ians-forth --get --check            Check packages against project.lock, without git or the network
               ians-forth --get NAME URL TAG       Get a package, for this project or for scripts outside one
               ians-forth --check FILE...          Report unknown words, unclosed structures and warnings, without running anything
+              ians-forth --format FILE...         Lay out files and folders of Forth by Ian's Forth's conventions, changing only spaces and blank lines
+              ians-forth --format                 Lay out every Forth file in the folder that project.fth is in
+              ians-forth --format --check         With either of those, report what would change, without changing anything
               ians-forth --lsp                    Run a language server for editors, over standard input and output
               ians-forth --help WORD              Explain a word
               ians-forth --version                Print Ian's Forth's version
@@ -93,6 +96,9 @@ switch (args) {
 
     case ["--check", ..]:
         return LanguageServer.Check(args[1..]);
+
+    case ["--format", ..]:
+        return FormatCommand.Run(args[1..]);
 
     case ["--debug", _, ..]:
         return Ended(Debug(args[1..], output, input), output);

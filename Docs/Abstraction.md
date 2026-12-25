@@ -109,7 +109,7 @@ An interface is worth it when there are two or more kinds of thing, or one and a
 A defining word, made with `CREATE` and `DOES>`, makes a family of words that each hold some data and do the same thing with it. Units are the classic case, and a defining word makes each one a line:
 
 ```forth units.fth
-: UNIT ( n "name" -- )  CREATE ,  DOES> ( n -- mg ) @ * ;
+: UNIT ( n "name" -- )  CREATE ,  DOES> ( n -- mg )  @ * ;
 1000 UNIT GRAMS
 1000000 UNIT KILOGRAMS
 : PARCEL ( -- mg )  2 KILOGRAMS 500 GRAMS + ;

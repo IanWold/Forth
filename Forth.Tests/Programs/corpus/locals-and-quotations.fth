@@ -109,3 +109,6 @@ T{ DEPTH FDEPTH -> 0 0 }T
 CR .( End of locals and quotations corpus) CR
 
 \ Check: locals-and-quotations.fth:105:6: note: TRIPLE: Unable to recognize word. [-13]
+\ Format: locals-and-quotations.fth:4:1: note: Left as written through line 7, since its {: locals go over several lines. [format]
+\ Format: locals-and-quotations.fth:62:1: warning: Indented 7 spaces, not 8. [format]
+\ Format: locals-and-quotations.fth:104:1: note: Left as written, since it uses SCALED, which reads the text after it. [format]

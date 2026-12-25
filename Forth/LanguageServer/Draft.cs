@@ -13,4 +13,6 @@ internal class Draft(string opener, int line, int start) {
     public bool Reads { get; set; }
     public bool Skips { get; set; }
     public bool Trials { get; set; }
+    public bool Refills { get; set; }
+    public bool Parses { get; set; }
 }

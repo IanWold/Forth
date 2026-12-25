@@ -71,7 +71,7 @@ MARKER BEFORE-STURDY
 0 WARNINGS !
 : DUP ( n -- n n )  DROP 0 0 ;
 : CONSTANT ( n "name" -- )  DROP ;
-: : ( -- ) ;
+: : ( -- )  ;
 -1 WARNINGS !
 REQUIRE sturdy
 T{ STURDY-FIVE -> 5 }T

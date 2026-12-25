@@ -1,7 +1,7 @@
 {
   "name": "ians-forth",
   "displayName": "Ian's Forth",
-  "description": "Ian's Forth in VS Code: colors, errors and warnings as you type, help on hover, completion, going to a definition, and commands to run programs and tests.",
+  "description": "Ian's Forth in VS Code: colors, errors and warnings as you type, help on hover, completion, going to a definition, formatting, and commands to run programs and tests.",
   "version": "0.0.0",
   "publisher": "IanWold",
   "license": "MIT",
@@ -96,7 +96,10 @@
     "configurationDefaults": {
       "[forth]": {
         "editor.semanticHighlighting.enabled": true,
-        "editor.wordSeparators": ""
+        "editor.wordSeparators": "",
+        "editor.tabSize": 4,
+        "editor.insertSpaces": true,
+        "editor.formatOnSave": true
       }
     },
     "configuration": {

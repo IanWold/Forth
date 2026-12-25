@@ -1,11 +1,11 @@
 TESTING CSV-SEPARATOR CSV-QUOTE EACH-ROW
 
 VARIABLE GOT
-: FIELD+ ( addr u -- ) GOT $+! S" |" GOT $+! ;
-: FIELDS ( addr1 u1 ... addrn un n -- ) DUP 0= IF DROP EXIT THEN 1- -ROT 2>R RECURSE 2R> FIELD+ ;
-: ROW ( addr1 u1 ... addrn un n -- ) FIELDS S" ;" GOT $+! ;
-: ROWS-IN ( addr u fam -- addr2 u2 ) >R S" rows.csv" SPIT-FILE S" " GOT $! S" rows.csv" R> OPEN-FILE THROW DUP ['] ROW EACH-ROW CLOSE-FILE THROW GOT $@ ;
-: ROWS ( addr u -- addr2 u2 ) R/O ROWS-IN ;
+: FIELD+ ( addr u -- )  GOT $+! S" |" GOT $+! ;
+: FIELDS ( addr1 u1 ... addrn un n -- )  DUP 0= IF DROP EXIT THEN 1- -ROT 2>R RECURSE 2R> FIELD+ ;
+: ROW ( addr1 u1 ... addrn un n -- )  FIELDS S" ;" GOT $+! ;
+: ROWS-IN ( addr u fam -- addr2 u2 )  >R S" rows.csv" SPIT-FILE S" " GOT $! S" rows.csv" R> OPEN-FILE THROW DUP ['] ROW EACH-ROW CLOSE-FILE THROW GOT $@ ;
+: ROWS ( addr u -- addr2 u2 )  R/O ROWS-IN ;
 
 T{ CSV-SEPARATOR CSV-QUOTE -> 44 34 }T
 T{ 9 TO CSV-SEPARATOR CSV-SEPARATOR 44 TO CSV-SEPARATOR CSV-SEPARATOR -> 9 44 }T
@@ -39,32 +39,32 @@ T{ 9 TO CSV-SEPARATOR S\" a\tb,c\n" ROWS 44 TO CSV-SEPARATOR S" a|b,c|;" S= -> T
 T{ CHAR ' TO CSV-QUOTE S\" 'a,b','it''s',\"c\"\n" ROWS 34 TO CSV-QUOTE S\" a,b|it's|\"c\"|;" S= -> TRUE }T
 
 VARIABLE WIDE
-: COMMAS ( n -- addr u ) S" " WIDE $! 0 ?DO S" x," WIDE $+! LOOP S\" x\n" WIDE $+! WIDE $@ ;
+: COMMAS ( n -- addr u )  S" " WIDE $! 0 ?DO S" x," WIDE $+! LOOP S\" x\n" WIDE $+! WIDE $@ ;
 VARIABLE FIELD-COUNT
-: TALLY ( addr1 u1 ... addrn un n -- ) DUP FIELD-COUNT ! 0 ?DO 2DROP LOOP ;
-: TALLIED ( addr u -- n ) S" rows.csv" SPIT-FILE S" rows.csv" R/O OPEN-FILE THROW DUP ['] TALLY EACH-ROW CLOSE-FILE THROW FIELD-COUNT @ ;
+: TALLY ( addr1 u1 ... addrn un n -- )  DUP FIELD-COUNT ! 0 ?DO 2DROP LOOP ;
+: TALLIED ( addr u -- n )  S" rows.csv" SPIT-FILE S" rows.csv" R/O OPEN-FILE THROW DUP ['] TALLY EACH-ROW CLOSE-FILE THROW FIELD-COUNT @ ;
 T{ 999 COMMAS TALLIED -> 1000 }T
 T{ 9999 COMMAS TALLIED -> 10000 }T
 
-: LONG-FIELD ( n -- addr u ) S" " WIDE $! 0 ?DO S" y" WIDE $+! LOOP S\" ,z\n" WIDE $+! WIDE $@ ;
+: LONG-FIELD ( n -- addr u )  S" " WIDE $! 0 ?DO S" y" WIDE $+! LOOP S\" ,z\n" WIDE $+! WIDE $@ ;
 T{ 10000 LONG-FIELD ROWS NIP -> 10004 }T
 
-: BOOM ( addr1 u1 ... addrn un n -- ) 99 THROW ;
+: BOOM ( addr1 u1 ... addrn un n -- )  99 THROW ;
 T{ S\" a\nb\n" S" rows.csv" SPIT-FILE S" rows.csv" R/O OPEN-FILE THROW DUP ' BOOM ' EACH-ROW CATCH NIP NIP SWAP CLOSE-FILE THROW -> 99 }T
 T{ 9999 ' ROW ' EACH-ROW CATCH NIP NIP -> -37 }T
 T{ STDIN 12345 ' EACH-ROW CATCH NIP NIP -> -256 }T
 
 TESTING READ-CSV
 
-: GATHER ( addr u field line -- ) N>S GOT $+! S" ." GOT $+! N>S GOT $+! S" =" GOT $+! GOT $+! S" ;" GOT $+! ;
-: GATHERED ( addr u -- addr2 u2 ) S" read.csv" SPIT-FILE S" " GOT $! S" read.csv" ['] GATHER READ-CSV GOT $@ ;
+: GATHER ( addr u field line -- )  N>S GOT $+! S" ." GOT $+! N>S GOT $+! S" =" GOT $+! GOT $+! S" ;" GOT $+! ;
+: GATHERED ( addr u -- addr2 u2 )  S" read.csv" SPIT-FILE S" " GOT $! S" read.csv" ['] GATHER READ-CSV GOT $@ ;
 
 T{ S\" a,b\n\"c\nd\",e\n" GATHERED S\" 1.0=a;1.1=b;2.0=c\nd;2.1=e;" S= -> TRUE }T
 T{ S\" x\n\ny,\n" GATHERED S" 1.0=x;2.0=;3.0=y;3.1=;" S= -> TRUE }T
 T{ S" " GATHERED NIP -> 0 }T
 T{ 9 TO CSV-SEPARATOR S\" a\tb\n" GATHERED 44 TO CSV-SEPARATOR S" 1.0=a;1.1=b;" S= -> TRUE }T
 T{ S" missing.csv" ' GATHER ' READ-CSV CATCH NIP NIP NIP -> -38 }T
-: BOOM-FIELD ( addr u field line -- ) 2DROP 2DROP 98 THROW ;
+: BOOM-FIELD ( addr u field line -- )  2DROP 2DROP 98 THROW ;
 T{ S" read.csv" ' BOOM-FIELD ' READ-CSV CATCH NIP NIP NIP -> 98 }T
 
 TESTING .QUOTED-CSV
@@ -143,7 +143,7 @@ T{ S" 日本" ' UTF16> CATCH NIP NIP -> -12 }T
 
 TESTING text-mode reads of bad UTF-8
 
-: SPIT-BYTES ( addr u addr2 u2 -- ) W/O BIN CREATE-FILE THROW DUP >R WRITE-FILE THROW R> CLOSE-FILE THROW ;
+: SPIT-BYTES ( addr u addr2 u2 -- )  W/O BIN CREATE-FILE THROW DUP >R WRITE-FILE THROW R> CLOSE-FILE THROW ;
 : READS-AS ( addr1 u1 addr2 u2 -- flag )  2SWAP HEX> S" mixed.bin" SPIT-BYTES S" mixed.bin" SLURP-FILE 2DUP 2>R COMPARE 0= 2R> DROP FREE THROW ;
 CREATE REPLACED CHAR c , CHAR a , CHAR f , $E9 , $FFFD , CHAR A , $FFFD ,
 CREATE ALL-REPLACED $FFFD , $FFFD , $FFFD , $FFFD , $FFFD , $FFFD , $FFFD , $FFFD , $FFFD , $FFFD ,
@@ -259,7 +259,7 @@ TESTING SHA256 HMAC-SHA256
 T{ S" " SHA256 >HEX S" e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" S= -> TRUE }T
 T{ S" abc" SHA256 >HEX S" ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" S= -> TRUE }T
 T{ S" abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq" SHA256 >HEX S" 248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1" S= -> TRUE }T
-: MILLION-A ( -- addr u ) 1000000 ALLOCATE THROW DUP 1000000 [CHAR] a FILL 1000000 ;
+: MILLION-A ( -- addr u )  1000000 ALLOCATE THROW DUP 1000000 [CHAR] a FILL 1000000 ;
 T{ MILLION-A 2DUP SHA256 >HEX S" cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0" S= -ROT DROP FREE THROW -> TRUE }T
 T{ S" café" >UTF8 SHA256 >HEX S" 850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e" S= -> TRUE }T
 T{ S" abc" SHA256 NIP -> 32 }T

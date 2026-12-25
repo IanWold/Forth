@@ -39,14 +39,14 @@ T{ ' GROUP CATCH -> -4 }T
 TESTING EACH-MATCH
 
 VARIABLE FOUND
-: ADD-MATCH ( -- ) S" [" FOUND $+! 0 GROUP FOUND $+! S" ]" FOUND $+! ;
-: MATCHES ( addr1 u1 addr2 u2 -- addr3 u3 ) FOUND $FREE ['] ADD-MATCH EACH-MATCH FOUND $@ ;
-: ADD-PAIR ( -- ) 2 GROUP FOUND $+! 1 GROUP FOUND $+! ;
-: COUNT-MATCH ( n1 -- n2 ) 1+ ;
-: IGNORE-MATCH ( -- ) ;
-: STOP-MATCH ( -- ) 7 THROW ;
-: INNER-MATCH ( -- ) 0 GROUP FOUND $+! S" ." FOUND $+! ;
-: OUTER-MATCH ( -- ) 1 GROUP S" \w" ['] INNER-MATCH EACH-MATCH 2 GROUP FOUND $+! S" ;" FOUND $+! ;
+: ADD-MATCH ( -- )  S" [" FOUND $+! 0 GROUP FOUND $+! S" ]" FOUND $+! ;
+: MATCHES ( addr1 u1 addr2 u2 -- addr3 u3 )  FOUND $FREE ['] ADD-MATCH EACH-MATCH FOUND $@ ;
+: ADD-PAIR ( -- )  2 GROUP FOUND $+! 1 GROUP FOUND $+! ;
+: COUNT-MATCH ( n1 -- n2 )  1+ ;
+: IGNORE-MATCH ( -- )  ;
+: STOP-MATCH ( -- )  7 THROW ;
+: INNER-MATCH ( -- )  0 GROUP FOUND $+! S" ." FOUND $+! ;
+: OUTER-MATCH ( -- )  1 GROUP S" \w" ['] INNER-MATCH EACH-MATCH 2 GROUP FOUND $+! S" ;" FOUND $+! ;
 
 T{ S" 3 cats, 12 dogs" S" \d+" MATCHES S" [3][12]" S= -> TRUE }T
 T{ S" no numbers" S" \d+" MATCHES NIP -> 0 }T
@@ -69,11 +69,11 @@ T{ FOUND $FREE -> }T
 TESTING SPLIT-MATCHES
 
 VARIABLE PARTS
-: ADD-PART ( addr u -- ) S" [" PARTS $+! PARTS $+! S" ]" PARTS $+! ;
-: PARTED ( addr1 u1 addr2 u2 -- addr3 u3 ) PARTS $FREE ['] ADD-PART SPLIT-MATCHES PARTS $@ ;
-: COUNT-PART ( n1 addr u -- n2 ) 2DROP 1+ ;
-: ADDRESS-OF ( addr u -- addr ) DROP ;
-: STOP-PART ( addr u -- ) 2DROP 7 THROW ;
+: ADD-PART ( addr u -- )  S" [" PARTS $+! PARTS $+! S" ]" PARTS $+! ;
+: PARTED ( addr1 u1 addr2 u2 -- addr3 u3 )  PARTS $FREE ['] ADD-PART SPLIT-MATCHES PARTS $@ ;
+: COUNT-PART ( n1 addr u -- n2 )  2DROP 1+ ;
+: ADDRESS-OF ( addr u -- addr )  DROP ;
+: STOP-PART ( addr u -- )  2DROP 7 THROW ;
 
 T{ S" one  two   three" S" \s+" PARTED S" [one][two][three]" S= -> TRUE }T
 T{ S" a, b ;c" S" \s*[,;]\s*" PARTED S" [a][b][c]" S= -> TRUE }T
@@ -115,7 +115,7 @@ T{ S" x" S" y" 0 -1 ' REPLACE-ALL CATCH NIP NIP NIP NIP NIP NIP -> -9 }T
 TESTING long strings
 
 VARIABLE LONG
-: BUILD-LONG ( -- ) LONG $FREE 10000 0 DO S" ab " LONG $+! LOOP ;
+: BUILD-LONG ( -- )  LONG $FREE 10000 0 DO S" ab " LONG $+! LOOP ;
 
 T{ BUILD-LONG LONG $@ NIP -> 30000 }T
 T{ 0 LONG $@ S" ab" ' COUNT-MATCH EACH-MATCH -> 10000 }T
@@ -128,15 +128,15 @@ TESTING GROUP in tasks
 
 TASK MATCHER  MATCHER CONSTRUCT
 VARIABLE OWN-MATCH
-: MATCH-Y ( -- ) S" xyz" S" (y)" MATCH? DROP PAUSE 1 GROUP S" y" S= OWN-MATCH ! ;
+: MATCH-Y ( -- )  S" xyz" S" (y)" MATCH? DROP PAUSE 1 GROUP S" y" S= OWN-MATCH ! ;
 
 T{ 0 OWN-MATCH ! S" abc" S" (b)" MATCH? DROP ' MATCH-Y MATCHER START-TASK PAUSE 1 GROUP S" b" S= PAUSE OWN-MATCH @ -> TRUE TRUE }T
 
 TESTING SCANNER SCAN? SCAN-REST SCAN-POS SCAN-SEEK SCAN-END? SCAN-LINE
 
 0 VALUE SC
-: TOKEN? ( addr u -- flag ) SC SCAN? ;
-: TOKEN ( -- addr u ) 0 GROUP ;
+: TOKEN? ( addr u -- flag )  SC SCAN? ;
+: TOKEN ( -- addr u )  0 GROUP ;
 
 T{ S\" let x1 = 42.5 + \"hi there\"; // done" SCANNER TO SC -> }T
 T{ SC SCAN-POS SC SCAN-END? -> 0 FALSE }T

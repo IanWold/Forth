@@ -10,3 +10,4 @@ T{ 2 8 SPREAD -> 5 }T
 .( INCORRECT RESULT: ran after MIDPOINT went missing) CR
 
 \ Check: broken-locals.fth:9:22: error: MIDPOINT: Unable to recognize word. [-13]
+\ Format: broken-locals.fth:5:1: note: Left as written through line 6, since its {: locals go over several lines. [format]
