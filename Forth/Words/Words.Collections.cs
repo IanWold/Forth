@@ -31,7 +31,7 @@ internal static partial class Words {
 
             SORT isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: <, U<, COMPARE, CELLS, REVERSE, BINARY-SEARCH, HEAP-PUSH, VECTOR
+            See also: <, U<, COMPARE, CELLS, REVERSE, BINARY-SEARCH, UNIQUE, HEAP-PUSH, VECTOR
             """
         ] =
             new(state => {
@@ -174,6 +174,85 @@ internal static partial class Words {
                 }
 
                 stateStack.Push(low, Flag(!later));
+
+                return Result.Ok;
+            }),
+
+        ["UNIQUE", """
+            ( addr u1 xt -- addr u2 )
+
+            Removes each of the u1 cells starting at addr that's the same as the cell before it, moves the rest down, and leaves addr and how many cells are left.
+            Two cells are the same if neither goes before the other, as the word with the execution token xt decides: it takes ( x1 x2 -- flag ), as SORT's does, and leaves true if x1 goes before x2.
+
+                CREATE VISITS  3 , 3 , 1 , 3 , 3 ,
+                VISITS 5 ' < UNIQUE NIP .  \ 3
+                : .VISITS ( -- )  3 0 DO  VISITS I CELLS + ?  LOOP ;
+                .VISITS  \ 3 1 3
+
+            Only cells next to each other count, so sorting first leaves one of each:
+
+                CREATE SEEN  3 , 1 , 3 , 2 , 1 ,
+                SEEN 5 ' < SORT
+                SEEN 5 ' < UNIQUE NIP .  \ 3
+
+            It works on a vector's items too, and storing the number it leaves in the vector's first cell makes the vector that long:
+
+                VECTOR VALUE TAGS
+                2 TAGS PUSH  2 TAGS PUSH  5 TAGS PUSH
+                TAGS CELL+ TAGS @ ' < UNIQUE NIP TAGS !
+                TAGS ' . EACH  \ 2 5
+
+            If the word throws an exception, UNIQUE passes it on and leaves the cells as they were.
+            The word mustn't change the cells, and UNIQUE throws exception -9 if it gives them back before UNIQUE is done.
+
+            UNIQUE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SORT, BINARY-SEARCH, REVERSE, VECTOR
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var before)) {
+                    return Errors.Token();
+                }
+
+                var count = stateStack.Pop();
+                var address = stateStack.Pop();
+                var memory = state.Memory;
+
+                if (!memory.Contains(address, count)) {
+                    return Errors.Range();
+                }
+
+                var items = memory.Span(address, (int)count).ToArray();
+                var kept = Math.Min(items.Length, 1);
+
+                for (var index = 1; index < items.Length; index++) {
+                    if (Precedes(state, before, items[index - 1], items[index], out var earlier) is not Ok and var result) {
+                        return result;
+                    }
+
+                    var later = false;
+
+                    if (!earlier && Precedes(state, before, items[index], items[index - 1], out later) is not Ok and var outcome) {
+                        return outcome;
+                    }
+
+                    if (earlier || later) {
+                        items[kept++] = items[index];
+                    }
+                }
+
+                if (!memory.Contains(address, count)) {
+                    return Gone("UNIQUE");
+                }
+
+                items.AsSpan(0, kept).CopyTo(memory.Span(address, kept));
+                stateStack.Push(address, kept);
 
                 return Result.Ok;
             }),
@@ -490,7 +569,7 @@ internal static partial class Words {
 
             EACH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: MAP, FILTER, REDUCE, VECTOR, EACH-KEY
+            See also: MAP, FILTER, REDUCE, ANY?, FIND-NTH, COUNT-IF, VECTOR, EACH-KEY
             """
         ] =
             new(state => {
@@ -612,7 +691,7 @@ internal static partial class Words {
 
             FILTER isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: MAP, EACH, REDUCE, VECTOR
+            See also: MAP, EACH, REDUCE, COUNT-IF, GROUP-BY, VECTOR
             """,
             Lifetime.Caller("The new vector", "FREE")
         ] =
@@ -717,6 +796,256 @@ internal static partial class Words {
                         return Changed("vector", "REDUCE");
                     }
                 }
+
+                return Result.Ok;
+            }),
+
+        ["ANY?", """
+            ( vector xt -- flag )
+
+            Leaves true if the word with the execution token xt leaves true for any item of the vector, and false if it leaves false for them all.
+            The word takes ( x -- flag ), and ANY? stops at the first item it leaves true for.
+
+                VECTOR VALUE READINGS
+                12 READINGS PUSH  -3 READINGS PUSH  7 READINGS PUSH
+                READINGS ' 0< ANY? .  \ -1
+                READINGS ' 0= ANY? .  \ 0
+
+            An empty vector leaves false, since it has no item to leave true for.
+            The word can use what's under the vector on the stack, as EACH's can.
+            It mustn't change the vector: ANY? throws exception -21 if the vector gains or loses items, or is given back, before ANY? is done.
+
+            ANY? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: ALL?, FIND-NTH, COUNT-IF, FILTER, EACH
+            """
+        ] =
+            new(state => {
+                if (Seek(state, "ANY?", true, out _, out var found) is not Ok and var result) {
+                    return result;
+                }
+
+                state.Stack.Push(Flag(found));
+
+                return Result.Ok;
+            }),
+
+        ["ALL?", """
+            ( vector xt -- flag )
+
+            Leaves true if the word with the execution token xt leaves true for every item of the vector, and false if it leaves false for any of them.
+            The word takes ( x -- flag ), and ALL? stops at the first item it leaves false for.
+
+                VECTOR VALUE READINGS
+                12 READINGS PUSH  -3 READINGS PUSH  7 READINGS PUSH
+                READINGS ' 0> ALL? .  \ 0
+                : SENSIBLE? ( n -- flag )  -40 60 WITHIN ;
+                READINGS ' SENSIBLE? ALL? .  \ -1
+
+            An empty vector leaves true, since none of its items leaves false.
+            The word can use what's under the vector on the stack, as EACH's can.
+            It mustn't change the vector: ALL? throws exception -21 if the vector gains or loses items, or is given back, before ALL? is done.
+
+            ALL? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: ANY?, FIND-NTH, COUNT-IF, FILTER, EACH
+            """
+        ] =
+            new(state => {
+                if (Seek(state, "ALL?", false, out _, out var found) is not Ok and var result) {
+                    return result;
+                }
+
+                state.Stack.Push(Flag(!found));
+
+                return Result.Ok;
+            }),
+
+        ["FIND-NTH", """
+            ( vector xt -- u flag )
+
+            Leaves the position of the first item of the vector that the word with the execution token xt leaves true for, and true, or the number of items and false if it leaves false for them all.
+            The word takes ( x -- flag ), and FIND-NTH stops at the item it finds.
+
+                VECTOR VALUE READINGS
+                12 READINGS PUSH  -3 READINGS PUSH  7 READINGS PUSH
+                READINGS ' 0< FIND-NTH . .  \ -1 1
+                READINGS ' 0= FIND-NTH . .  \ 0 3
+
+            The position counts from 0, as NTH's does, so NTH and REMOVE-NTH can use it.
+            When nothing is found, the number of items is where INSERT-NTH would add one at the end, as BINARY-SEARCH leaves where x would go.
+
+            The word can use what's under the vector on the stack, as EACH's can, so this finds the first reading above a limit:
+
+                : ABOVE? ( n x -- n flag )  OVER > ;
+                10 READINGS ' ABOVE? FIND-NTH . . DROP  \ -1 0
+
+            The word mustn't change the vector: FIND-NTH throws exception -21 if the vector gains or loses items, or is given back, before FIND-NTH is done.
+
+            FIND-NTH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: NTH, REMOVE-NTH, ANY?, COUNT-IF, BINARY-SEARCH
+            """
+        ] =
+            new(state => {
+                if (Seek(state, "FIND-NTH", true, out var index, out var found) is not Ok and var result) {
+                    return result;
+                }
+
+                state.Stack.Push(index, Flag(found));
+
+                return Result.Ok;
+            }),
+
+        ["COUNT-IF", """
+            ( vector xt -- u )
+
+            Leaves how many items of the vector the word with the execution token xt leaves true for.
+            The word takes ( x -- flag ).
+
+                VECTOR VALUE READINGS
+                12 READINGS PUSH  -3 READINGS PUSH  7 READINGS PUSH
+                READINGS ' 0> COUNT-IF .  \ 2
+
+            It goes through every item, and leaves 0 for an empty vector.
+            The word can use what's under the vector on the stack, as EACH's can.
+            It mustn't change the vector: COUNT-IF throws exception -21 if the vector gains or loses items, or is given back, before COUNT-IF is done.
+
+            COUNT-IF isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: ANY?, FIND-NTH, FILTER, EACH
+            """
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var pick)) {
+                    return Errors.Token();
+                }
+
+                if (!Walk.TryStart(state.Memory, stateStack.Pop(), out var walk)) {
+                    return NotVector();
+                }
+
+                var count = 0L;
+
+                for (var index = 0L; index < walk.Length; index++) {
+                    if (Picks(state, pick, ref walk, index, "COUNT-IF", out var picked) is not Ok and var result) {
+                        return result;
+                    }
+
+                    if (picked) {
+                        count++;
+                    }
+                }
+
+                stateStack.Push(count);
+
+                return Result.Ok;
+            }),
+
+        ["GROUP-BY", """
+            ( vector xt -- table )
+
+            Makes a table with a vector under each key, holding the items of the vector that the word with the execution token xt gave that key.
+            The word takes ( x -- addr u ), leaving the key for the item.
+
+                VECTOR VALUE READINGS
+                12 READINGS PUSH  -3 READINGS PUSH  7 READINGS PUSH
+                : SIDE ( n -- addr u )  0< IF  S" below"  ELSE  S" above"  THEN ;
+                READINGS ' SIDE GROUP-BY VALUE SIDES
+                S" above" SIDES TABLE@ DROP ' . EACH  \ 12 7
+                S" below" SIDES TABLE@ DROP ' . EACH  \ -3
+
+            The keys are in the order they were first given, and each vector keeps its items in the order they were in.
+            GROUP-BY copies each key as soon as the word leaves it, so the key can be in memory that the word uses again, such as the string N>S leaves.
+
+            Each vector in the table is yours too: give the vectors back as EACH-KEY goes through the table, and then the table.
+
+                : FREE-GROUP ( addr u vector -- )  NIP NIP FREE THROW ;
+                SIDES ' FREE-GROUP EACH-KEY  SIDES FREE THROW
+
+            Giving back a vector that's stored in the table doesn't change the table, so EACH-KEY lets its word do it.
+            If the word throws an exception, GROUP-BY gives back the table and its vectors, and passes the exception on.
+            The word mustn't change the vector: GROUP-BY throws exception -21 if the vector gains or loses items, or is given back, before GROUP-BY is done.
+
+            GROUP-BY isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TABLE, EACH-KEY, FILTER, VECTOR, FREE
+            """,
+            Lifetime.Caller("The table", "FREE")
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var group)) {
+                    return Errors.Token();
+                }
+
+                var memory = state.Memory;
+
+                if (!Walk.TryStart(memory, stateStack.Pop(), out var walk)) {
+                    return NotVector();
+                }
+
+                var table = new Table();
+                List<long> made = [];
+
+                for (var index = 0L; index < walk.Length; index++) {
+                    var item = walk.Item(memory, index);
+                    stateStack.Push(item);
+
+                    var result = group.Call(state);
+
+                    if (result is Ok && stateStack.Count < 2) {
+                        result = Errors.Underflow(2);
+                    }
+
+                    if (result is Ok && !walk.Unchanged(memory)) {
+                        result = Changed("vector", "GROUP-BY");
+                    }
+
+                    if (result is Ok) {
+                        if (!TryPopRegion(state, out var address, out var length)) {
+                            result = Errors.Range();
+                        }
+                        else {
+                            var key = ReadText(state, address, length);
+
+                            if (!table.TryGetValue(key, out var vector)) {
+                                if (memory.TryHand(8, out vector)) {
+                                    made.Add(vector);
+                                    table.Set(key, vector);
+                                }
+                                else {
+                                    result = Errors.Thrown(-59);
+                                }
+                            }
+
+                            if (result is Ok) {
+                                result = PushItem(state, vector, item);
+                            }
+                        }
+                    }
+
+                    if (result is not Ok) {
+                        made.Reverse();
+
+                        foreach (var vector in made) {
+                            memory.TryFree(vector);
+                        }
+
+                        return result;
+                    }
+                }
+
+                stateStack.Push(memory.Hand(table));
 
                 return Result.Ok;
             }),
@@ -915,7 +1244,7 @@ internal static partial class Words {
             TABLE isn't part of the Forth 2012 standard, so other Forths may not have it.
             In Gforth, TABLE makes a word list instead.
 
-            See also: TABLE!, TABLE@, HAS?, REMOVE, #KEYS, EACH-KEY, SORT-TABLE, VECTOR, FREE
+            See also: TABLE!, TABLE@, TABLE+!, HAS?, REMOVE, #KEYS, EACH-KEY, SORT-TABLE, COPY-KEYS, VECTOR, FREE
             """,
             Lifetime.Caller("The table", "FREE")
         ] =
@@ -955,7 +1284,7 @@ internal static partial class Words {
 
             TABLE! isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: TABLE@, TABLE, REMOVE
+            See also: TABLE@, TABLE+!, TABLE, REMOVE
             """
         ] =
             Keyed(4, (state, table, key) => table.Set(key, state.Stack.Pop())),
@@ -970,21 +1299,40 @@ internal static partial class Words {
                 S" apples" STOCK TABLE@ . .  \ -1 12
                 S" pears" STOCK TABLE@ . .  \ 0 0
 
-            Because it leaves 0 for a key that isn't there, counting needs no special case for the first time a key turns up:
-
-                TABLE VALUE COUNTS
-                : TALLY ( addr u -- )  2DUP COUNTS TABLE@ DROP 1+ -ROT COUNTS TABLE! ;
-                S" red blue red" BL ' TALLY SPLIT
-                S" red" COUNTS TABLE@ DROP .  \ 2
+            Because it leaves 0 for a key that isn't there, adding to what's under a key needs no special case for the first time the key turns up.
+            TABLE+! does that in one word, which is how to count things.
 
             TABLE@ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: TABLE!, HAS?, TABLE, EACH-KEY
+            See also: TABLE!, TABLE+!, HAS?, TABLE, EACH-KEY
             """
         ] =
             Keyed(3, (state, table, key) => {
                 var found = table.TryGetValue(key, out var value);
                 state.Stack.Push(value, Flag(found));
+            }),
+
+        ["TABLE+!", """
+            ( n addr u table -- )
+
+            Adds n to what's stored under the key addr u in the table, or stores n if the table doesn't have that key yet.
+
+                TABLE VALUE COUNTS
+                : TALLY ( addr u -- )  1 -ROT COUNTS TABLE+! ;
+                S" red blue red" BL ' TALLY SPLIT
+                S" red" COUNTS TABLE@ DROP .  \ 2
+                S" blue" COUNTS TABLE@ DROP .  \ 1
+
+            A new key goes after the others, as it does with TABLE!, and a key that's already there keeps its place.
+
+            TABLE+! isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TABLE!, TABLE@, +!, TABLE
+            """
+        ] =
+            Keyed(4, (state, table, key) => {
+                table.TryGetValue(key, out var value);
+                table.Set(key, value + state.Stack.Pop());
             }),
 
         ["HAS?", """
@@ -1017,7 +1365,7 @@ internal static partial class Words {
 
             REMOVE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: TABLE!, HAS?, #KEYS, TABLE
+            See also: TABLE!, HAS?, #KEYS, REMOVE-KEYS, TABLE
             """
         ] =
             Keyed(3, (state, table, key) => table.Remove(key)),
@@ -1060,13 +1408,12 @@ internal static partial class Words {
             The word mustn't change the table, since EACH-KEY goes through the table itself rather than a copy of it.
             EACH-KEY throws exception -21 if anything is stored in the table or removed from it, or the table is sorted or given back, before EACH-KEY is done.
             That includes storing under a key the table already has, even though it adds no key.
-            To remove keys as you go, collect them in a second table and remove them afterwards:
+            To remove keys as you go, collect them in a second table and remove them all afterwards with REMOVE-KEYS:
 
                 TABLE VALUE STOCK  TABLE VALUE EMPTY
                 12 S" apples" STOCK TABLE!  0 S" pears" STOCK TABLE!  3 S" plums" STOCK TABLE!
                 : ?EMPTY ( addr u n -- )  0= IF  0 -ROT EMPTY TABLE!  ELSE  2DROP  THEN ;
-                : UNSTOCK ( addr u n -- )  DROP STOCK REMOVE ;
-                STOCK ' ?EMPTY EACH-KEY  EMPTY ' UNSTOCK EACH-KEY
+                STOCK ' ?EMPTY EACH-KEY  EMPTY STOCK REMOVE-KEYS
                 STOCK #KEYS .  \ 2
 
             EACH-KEY isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -1247,6 +1594,103 @@ internal static partial class Words {
 
                 return Result.Ok;
             }),
+
+        ["COPY-KEYS", """
+            ( table1 table2 -- )
+
+            Stores every key of table1, and what's stored under it, in table2, as TABLE! would.
+            A key that table2 already has keeps its place and takes table1's value, and the others go at the end, in table1's order.
+
+                TABLE VALUE DEFAULTS  TABLE VALUE SETTINGS  TABLE VALUE CHOSEN
+                5 S" retries" DEFAULTS TABLE!  30 S" timeout" DEFAULTS TABLE!
+                60 S" timeout" SETTINGS TABLE!
+                DEFAULTS CHOSEN COPY-KEYS  SETTINGS CHOSEN COPY-KEYS
+                S" timeout" CHOSEN TABLE@ DROP .  \ 60
+                S" retries" CHOSEN TABLE@ DROP .  \ 5
+
+            table1 stays as it was.
+            Copying into a new table makes a copy, which keeps a table as it was while you change the copy.
+
+            COPY-KEYS isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: KEEP-KEYS, REMOVE-KEYS, TABLE!, TABLE
+            """
+        ] =
+            Paired((from, into) => {
+                for (var slot = 0; slot < from.Slots; slot++) {
+                    if (from.TryGetSlot(slot, out var key, out var value)) {
+                        into.Set(key, value);
+                    }
+                }
+            }),
+
+        ["KEEP-KEYS", """
+            ( table1 table2 -- )
+
+            Removes from table2 every key that table1 doesn't have, so table2 keeps only the keys that both have, with its own values, in its own order.
+
+                TABLE VALUE MONDAY  TABLE VALUE TUESDAY
+                1 S" north" MONDAY TABLE!  1 S" harbor" MONDAY TABLE!
+                2 S" harbor" TUESDAY TABLE!  2 S" hill" TUESDAY TABLE!
+                MONDAY TUESDAY KEEP-KEYS
+                : .KEY ( addr u x -- )  DROP TYPE SPACE ;
+                TUESDAY ' .KEY EACH-KEY  \ harbor
+
+            table1 stays as it was.
+
+            KEEP-KEYS isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: COPY-KEYS, REMOVE-KEYS, HAS?, TABLE
+            """
+        ] =
+            Paired((from, into) => {
+                List<string> gone = [];
+
+                for (var slot = 0; slot < into.Slots; slot++) {
+                    if (into.TryGetSlot(slot, out var key, out _) && !from.ContainsKey(key)) {
+                        gone.Add(key);
+                    }
+                }
+
+                foreach (var key in gone) {
+                    into.Remove(key);
+                }
+            }),
+
+        ["REMOVE-KEYS", """
+            ( table1 table2 -- )
+
+            Removes from table2 every key that table1 has.
+            This finds the stations that reported yesterday but not today:
+
+                TABLE VALUE YESTERDAY  TABLE VALUE TODAY  TABLE VALUE SILENT
+                1 S" north" YESTERDAY TABLE!  1 S" harbor" YESTERDAY TABLE!
+                1 S" north" TODAY TABLE!  1 S" hill" TODAY TABLE!
+                YESTERDAY SILENT COPY-KEYS  TODAY SILENT REMOVE-KEYS
+                : .KEY ( addr u x -- )  DROP TYPE SPACE ;
+                SILENT ' .KEY EACH-KEY  \ harbor
+
+            table1 stays as it was, unless it's table2 too: a table removed from itself is left empty.
+
+                SILENT SILENT REMOVE-KEYS  SILENT #KEYS .  \ 0
+
+            REMOVE-KEYS isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: COPY-KEYS, KEEP-KEYS, REMOVE, TABLE
+            """
+        ] =
+            Paired((from, into) => {
+                if (from == into) {
+                    into.Clear();
+                    return;
+                }
+
+                for (var slot = 0; slot < from.Slots; slot++) {
+                    if (from.TryGetSlot(slot, out var key, out _)) {
+                        into.Remove(key);
+                    }
+                }
+            }),
     };
 
     private static Result MergeSort(State state, ref long[] items, Word before, long[]? keys) {
@@ -1354,6 +1798,78 @@ internal static partial class Words {
         }
 
         precedes = stateStack.Pop() != 0;
+
+        return Result.Ok;
+    }
+
+    [Inline]
+    private static Word Paired(Action<Table, Table> action) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 2) {
+            return Errors.Underflow(2);
+        }
+
+        var second = stateStack.Pop();
+        var first = stateStack.Pop();
+
+        if (!state.Memory.TryGetHandle<Table>(first, out var from) || !state.Memory.TryGetHandle<Table>(second, out var into)) {
+            return NotTable();
+        }
+
+        action(from, into);
+
+        return Result.Ok;
+    });
+
+    private static Result Seek(State state, string word, bool wanted, out long index, out bool found) {
+        var stateStack = state.Stack;
+        index = 0;
+        found = false;
+
+        if (stateStack.Count < 2) {
+            return Errors.Underflow(2);
+        }
+
+        if (!state.TryGetWord(stateStack.Pop(), out var pick)) {
+            return Errors.Token();
+        }
+
+        if (!Walk.TryStart(state.Memory, stateStack.Pop(), out var walk)) {
+            return NotVector();
+        }
+
+        for (; index < walk.Length; index++) {
+            if (Picks(state, pick, ref walk, index, word, out var picked) is not Ok and var result) {
+                return result;
+            }
+
+            if (picked == wanted) {
+                found = true;
+                return Result.Ok;
+            }
+        }
+
+        return Result.Ok;
+    }
+
+    private static Result Picks(State state, Word pick, ref Walk walk, long index, string word, out bool picked) {
+        var stateStack = state.Stack;
+        picked = false;
+        stateStack.Push(walk.Item(state.Memory, index));
+
+        if (pick.Call(state) is not Ok and var result) {
+            return result;
+        }
+
+        if (stateStack.Count < 1) {
+            return Errors.Underflow(1);
+        }
+
+        if (!walk.Unchanged(state.Memory)) {
+            return Changed("vector", word);
+        }
+
+        picked = stateStack.Pop() != 0;
 
         return Result.Ok;
     }

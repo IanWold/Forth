@@ -56,6 +56,7 @@ read-line and each-line count the lines of a file of a million lines with `READ-
 json reads a file of 500,000 readings with `S>JSON`, about 14 MB, which is near the most that one string can hold.
 format makes a row of a table a million times with `FORMAT`.
 statistics finds the sum, mean, median, standard deviation and 95th percentile of 1,000 readings as many times as its size says, as a program that summarizes its readings would.
+collections goes through 200,000 requests as a log report would, counting the slow ones with `COUNT-IF`, finding the first stuck one with `FIND-NTH`, asking whether any failed with `ANY?` and grouping them by status with `GROUP-BY`, and then counts the weather stations, out of 50,000 with eight readings each, whose readings are all sensible, with `ALL?` inside `COUNT-IF`, as many times as its size says.
 fmean, fmedian and fpercentile each time one of those words, which are written in Forth, on samples of 1 to 100,000 numbers, since on a large sample the C# words underneath hide what the Forth costs.
 The smaller the sample, the more calls they make, so compare a size only with itself.
 turtle-png, turtle-svg and turtle-draw draw a flower of 36 squares with the turtle package, which is written in Forth, and save it as a PNG or an SVG as many times as their size says, or show it in the terminal with `DRAW`, into a string.
