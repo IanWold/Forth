@@ -97,6 +97,8 @@ This squares a number by multiplying it by a copy of itself:
 See also: ?DUP, OVER, 2DUP
 ```
 
+When you don't know a word's name, `ians-forth --search 'square root'` finds words by what they do, `--words` lists the word sets, and a name that's misspelled gets the names spelled most like it. Add `--json` to any of these, and to `--version`, to get JSON that a script or a coding agent can read, as the [scripting guide](Docs/Scripting.md#finding-a-word) describes.
+
 The same descriptions are used to generate the [website's reference](https://ian.wold.guru/Forth/reference.html), and an automated test ensures all the sample code in the descriptions actually execute. Nifty!
 
 ## Standard Conformance

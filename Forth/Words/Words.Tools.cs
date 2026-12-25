@@ -225,6 +225,7 @@ internal static partial class Words {
             Put quotes around names that contain characters like > and *, which mean something else there.
 
             Both explain the words in the word lists that come with Ian's Forth, such as JSON, even when those lists aren't in the search order, and the words of the packages that come with it, such as turtle, before REQUIRE loads them.
+            When you don't know a word's name, ians-forth --search finds words by what their help says, and ians-forth --words lists the word sets.
 
             HELP isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -240,7 +241,7 @@ internal static partial class Words {
                     var first = true;
 
                     output.EndLine();
-                    output.WriteWrapped(FirstParty.TryGetWord(word.Name, out var indexed, out var package) && ReferenceEquals(indexed, word) ? FirstParty.Help(word, package) : word.Help, !output.IsStyled ? null : line => {
+                    output.WriteWrapped(Catalog.Of(word)?.Help ?? word.Help, !output.IsStyled ? null : line => {
                         var heading = first;
                         first = false;
 

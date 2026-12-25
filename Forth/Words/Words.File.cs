@@ -1061,6 +1061,8 @@ internal static partial class Words {
 
             Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk, but packages still come from the disk.
 
+            Gforth also calls it NEEDS, and SwiftForth's REQUIRES includes a file from a list of folders that it searches.
+
             See also: REQUIRED, INCLUDE, DEPENDS, PACKAGE, PACKAGE-PATH
             """,
             Waiting.When("If another task is still loading the same file or package, it waits until that's done, so it's loaded once and both tasks have its words.")

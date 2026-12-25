@@ -57,6 +57,7 @@ internal static partial class Words {
             A number with a . in it, such as 1.5, isn't a single-cell number, so it fails too.
 
             S>N? isn't part of the Forth 2012 standard, so other Forths may not have it.
+            Gforth reads a number with S>NUMBER?, which leaves a double-cell number, and SwiftForth with NUMBER?, which leaves 0, n 1 or d 2, or NUMBER, which aborts if the string isn't a number.
 
             See also: N>S, >NUMBER, TRIM, BASE
             """

@@ -21,15 +21,24 @@ See also: DROP, CLEAR
 
 The first line is the word's contract: the items it takes, then `--`, then the items it leaves, with the top of the stack last on each side. [Design Principles](Design.md#comments-and-contracts) says what each kind of item, such as `addr`, `u` or `xt`, means.
 
-The help comes with the release, so it's right for the release you have. Trust it over what you remember of other Forths, and over this site when the two differ, since the site is rebuilt from the latest code, which can be ahead of your release. Everything `--help` knows is there to ask, so there's no need to search the binary for names.
+The help comes with the release, so it's right for the release you have. Trust it over what you remember of other Forths, and over this site when the two differ, since the site is rebuilt from the latest code, which can be ahead of your release. Everything `--help` knows is there to ask, so there's no need to search the binary for names: `ians-forth --words` lists the word sets, and then the words of one with their stack effects, and `ians-forth --search` finds words by what their help says:
 
-A name that isn't a word gets "Unable to recognize", and exit status 1:
+```console
+$ ians-forth --search read a number | head -2
+S>N? ( addr u -- n flag )  Reads a number from the string, written in the current BASE.
+>NUMBER ( ud1 addr1 u1 -- ud2 addr2 u2 )  Turns the digits at the start of a string into a number.
+```
+
+A name that isn't a word gets "Unable to recognize", the names that are spelled most like it, and exit status 1:
 
 ```console
 $ ians-forth --help NUMBER; echo "Exit status $?"
 Unable to recognize NUMBER.
+Did you mean >NUMBER?
 Exit status 1
 ```
+
+A name that's spelled alike isn't always the word you want, though. `>NUMBER` turns the digits at the start of a string into a double-cell number and leaves the rest of the string, while `S>N?` is the one that reads a number, so read a suggestion's help before using it. When no name is close, `--help` suggests `--search` instead.
 
 Many names have characters in them that mean something to the shell, such as `>`, `?`, `(`, `"` and `\`, so put a name in single quotes. Without them, the shell reads `--help S>N?` as `--help S`, and writes what it prints to a file called `N?`:
 
@@ -40,7 +49,7 @@ S>N? ( addr u -- n flag )
 
 `--help` explains words, not the command line's options, so `ians-forth --help --get` can't recognize `--get`. The list that `ians-forth --help` prints on its own is where the options are.
 
-`--help` knows every built-in word, in every word list, but not the words that a program or its packages define, since it doesn't load them. Once they're loaded, `HELP` explains any word. For a definition of your own, it shows the definition and what the checker found:
+`--help` knows every built-in word, in every word list, and in a project, the words of the packages that `project.fth` names, which it reads without running them, once `ians-forth --get` has fetched them. It doesn't know the words that a program defines, since it doesn't load the program. Once they're loaded, `HELP` explains any word. For a definition of your own, it shows the definition and what the checker found:
 
 ```forth
 : AVERAGE ( n1 n2 -- n3 )  + 2/ ;
@@ -64,16 +73,19 @@ $ ians-forth -e 'S" 42" S>N? . .'
 -1 42
 ```
 
+An agent that would rather read JSON can add `--json` to `--version`, `--help`, `--search` and `--words`, and get one JSON document on standard output in place of the text, as [Output for other programs](Scripting.md#output-for-other-programs) describes. A word's record there also says which word list and layer it's in, whether it's in the standard, and what the checker found, and an unknown name's document has the suggestions in it.
+
 A program's project file names the packages it uses. Each `DEPENDS` line in `project.fth` names a package and the version to use, an `IANS-FORTH` line names the oldest Ian's Forth the program works with, and `project.lock` records exactly what was fetched. Use the packages and the versions that the project names, rather than adding a package or changing a version, unless that's what you were asked to do. `ians-forth --get --check` checks the `packages` folder against the lock without git or the network, and the [Packages guide](Packages.md) covers the rest.
 
 ## Standard words and extensions
 
-Ian's Forth has every word of the Forth 2012 standard, and a great many of its own. The help of a word that isn't in the standard says so near its end, and the help of one that comes from another Forth says which:
+Ian's Forth has every word of the Forth 2012 standard, and a great many of its own. The help of a word that isn't in the standard says so near its end, the help of one that comes from another Forth says which, and some say what other Forths call a word like it:
 
 ```console
-$ ians-forth --help EXECUTE-TASK | tail -4
+$ ians-forth --help EXECUTE-TASK | tail -5
 EXECUTE-TASK isn't part of the Forth 2012 standard, so other Forths may not have it.
 Gforth has it.
+Gforth's Cilk library also has SPAWN, which runs a word in a worker task.
 
 See also: START-TASK, TASK-GROUP-EXECUTE, JOIN, FREE, START-TASK-WITH
 ```
@@ -101,7 +113,7 @@ Last, check from a clean run. A definition typed at the prompt, a file that an e
 
 ## Words that aren't here
 
-The words that an agent reaches for first are often other Forths' names, or other languages', for things that Ian's Forth calls something else. When `--help` doesn't know a name, guessing more names is slower than reading the reference's page for the word set that ought to have it, or the guide for that kind of task. These are the names that come up most.
+The words that an agent reaches for first are often other Forths' names, or other languages', for things that Ian's Forth calls something else. When `--help` doesn't know a name, guessing more names is slower than `ians-forth --search` with the name, or with what the word should do, since the help of most of the words below says what other Forths call them. Reading the reference's page for the word set that ought to have it, or the guide for that kind of task, helps too. These are the names that come up most.
 
 A number is read from a string with `S>N?`, which leaves the number and a flag, with the flag on top. There's no NUMBER, NUMBER?, S>NUMBER? or STR>NUMBER, though the standard's `>NUMBER` and `>FLOAT` are here:
 
@@ -169,7 +181,7 @@ An agent reads a great deal that someone else wrote: pages like this one, a pack
 
 A program runs with your authority, and so does every package it loads, so it can read and write your files, run other programs and use the network, as [Design Principles](Design.md#code-runs-with-your-authority) says. Code that an agent wrote is no different, and nothing in Ian's Forth limits what a program can do, since there's no sandbox or restricted mode. So run an agent, and the code it writes, where a mistake can't reach what matters, such as in a container or a virtual machine that has only the project's folder, or as a user of its own with no access to your files, keys and passwords.
 
-Reading code needs none of that, since Ian's Forth's tools read a program without running it: `--help`, `--check`, the [language server](Editing.md), and `--get`, which reads project files with only the project words and fetches packages without loading them. Loading a file runs it, though, so to find out what a program does, read its files and `--check` them, rather than running it or loading it with `INCLUDE` or `REQUIRE`. Don't fetch a package or another program just to read it, either, unless that's what you were asked to do.
+Reading code needs none of that, since Ian's Forth's tools read a program without running it: `--help`, `--search`, `--words`, `--check`, the [language server](Editing.md), and `--get`, which reads project files with only the project words and fetches packages without loading them. Loading a file runs it, though, so to find out what a program does, read its files and `--check` them, rather than running it or loading it with `INCLUDE` or `REQUIRE`. Don't fetch a package or another program just to read it, either, unless that's what you were asked to do.
 
 ## Tracking down a failing word
 
@@ -202,7 +214,14 @@ $ ians-forth --check garden-test.fth
 garden-test.fth:9:62: error: STR=: Unable to recognize word. [-13]
 ```
 
-STR= is Gforth's, and it isn't here. `COMPARE` leaves 0 when two strings are the same, so the last test becomes:
+STR= is Gforth's, and it isn't here, so the agent searches for it:
+
+```console
+$ ians-forth --search STR= | head -1
+COMPARE ( addr1 u1 addr2 u2 -- n )  Compares two strings.
+```
+
+`COMPARE` leaves 0 when two strings are the same, so the last test becomes:
 
 ```forth garden-test.fth
 REQUIRE garden.fth
@@ -258,4 +277,4 @@ $ ians-forth --test garden-test.fth
 3 tests passed.
 ```
 
-Each step asked Ian's Forth rather than guessing. `--check` found the word that doesn't exist without running anything, `--test` said which test failed and in which word, `--help` gave the contract that the code had wrong, and the clean run showed that the fix, rather than something left over, made the tests pass. The mistake also wrote a file whose name came from data. Here that did no harm, but the name could as easily have been the path of a file that matters, which is why code an agent writes runs where a mistake can't reach one.
+Each step asked Ian's Forth rather than guessing. `--check` found the word that doesn't exist without running anything, `--search` found the word to use in its place, `--test` said which test failed and in which word, `--help` gave the contract that the code had wrong, and the clean run showed that the fix, rather than something left over, made the tests pass. The mistake also wrote a file whose name came from data. Here that did no harm, but the name could as easily have been the path of a file that matters, which is why code an agent writes runs where a mistake can't reach one.

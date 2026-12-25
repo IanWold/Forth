@@ -762,6 +762,83 @@ It finds definitions by reading for the defining words it knows, such as `:`, `V
 
 Editors get the same from `ians-forth --lsp`, a language server that talks to an editor over standard input and output. As you type, it gives the same errors and warnings, colors words as the prompt does, shows a word's help or stack comment when you hover over it, completes the words in scope, and goes to a definition or finds every use of a word. [Editing Ian's Forth](Editing.md) sets it up in VS Code, Neovim and Helix.
 
+## Finding a word
+
+`ians-forth --help` with a word's name explains the word, as `HELP` does at the prompt. When the name isn't a word, it suggests the names that are spelled most like it, as the prompt does, and leaves with exit status 1:
+
+```console
+$ ians-forth --help dupp; echo "Exit status $?"
+Unable to recognize dupp.
+Did you mean dump or dup?
+Exit status 1
+```
+
+When no name is that close, it suggests `--search` instead, which finds words by what they do, for when you know what you want but not what it's called. It lists the words whose names have the text in them first, then the words whose help has its words, with the ones that have more of them, or have them in their name or their help's first sentence, ahead of the rest. Each line is a word's stack effect and the first sentence of its help:
+
+```console
+$ ians-forth --search square root | head -3
+SQRT ( F: r1 -- r2 )  Leaves the square root of a floating-point number.
+BSQRT ( B: b1 -- b2 )  Leaves the square root of a big integer, rounded down to a whole number.
+FSQRT ( F: r1 -- r2 )  Leaves the square root of a floating-point number.
+```
+
+It prints the first 20 and says how many more there are, and when nothing matches, it says so and leaves with exit status 1. Some words' help says what other Forths call them, so searching for another Forth's name often finds the word to use here, as `ians-forth --search STR=` finds `COMPARE`.
+
+`--words` lists the word sets, under the [layer](Design.md#layers) that each belongs to, with how many words each one has. Given a set's name, in any case, or a package's name, it lists the set's words with their stack effects:
+
+```console
+$ ians-forth --words 'random numbers'
+RANDOM ( -- u )
+CHOOSE ( u1 -- u2 )
+FRANDOM ( F: -- r )
+FNORMAL ( F: -- r )
+SHUFFLE ( addr u -- )
+SEED ( -- x )
+RANDOM-BYTES ( u -- addr u )
+UUID ( -- addr u )
+UUID7 ( -- addr u )
+S>UUID? ( addr1 u1 -- addr2 u2 flag )
+```
+
+In a project, all three know the words of the packages that `project.fth` names too, once `ians-forth --get` has fetched them. They read the packages as `--check` does, without running them, and say which packages they couldn't read and why.
+
+## Output for other programs
+
+With `--json`, `--version`, `--help`, `--search` and `--words` print one JSON document on one line in place of their text, for a script or a coding agent to read. `--json` can go before or after the rest, as in `ians-forth --help DUP --json`. Standard output has nothing else on it, even when the command line is wrong, and the exit status is the one the command leaves without `--json`.
+
+Every document starts with `format` and `release`, and ends with `diagnostics`. `format` is 1, and changes only when a document changes in a way that could break a program that reads it. `release` is the release of Ian's Forth that printed the document, such as `"0.11.0"`, or null for a build without a version. `diagnostics` lists what went wrong, each with a `severity` of `error` or `warning`, a `message`, and a `code`, which is the error's exception number, or null when it has none.
+
+Between them, each command gives its own members:
+
+| Command | Members |
+|---|---|
+| `--help WORD` | `words`, with the word's record, or with nothing when it isn't a word, and then `suggestions`, with the records of up to three names spelled like it |
+| `--search TEXT` | `query`, `total`, which counts every match, and `words`, with the records of the first 20 |
+| `--words` | `sets` |
+| `--words SET` | `set`, and the records of its words in `words` |
+| `--help` | `options`, with the `usage` and what it `does` for each line that `ians-forth --help` prints |
+| `--version` | `sets` and `options` |
+
+A word's record is what its help says, in parts:
+
+| Member | What it says |
+|---|---|
+| `name` | The word's name |
+| `wordList` | The word list that has it, such as `FORTH`, `JSON`, or a package's name |
+| `set` | Its word set, or the name of a package of the project's |
+| `layer` | `core-language`, `standard-library`, `official-package`, or `package` for a package of the project's |
+| `origin` | `standard` for a word of the Forth 2012 standard, `ians-forth` for one of Ian's Forth's own, and `package` for one of a package of the project's |
+| `package` | The package that `REQUIRE` loads to define it, or null for a built-in word |
+| `effect` | Its stack effect, or null when it has no stack comment |
+| `checked` | What the stack-effect checker found: `agreed`, `disagreed`, `unchecked` when it couldn't count the items, or `uncommented`. It's `contract` for a built-in word, whose stack effect is part of what it is rather than a comment to compare with code, `skipped` for a word that isn't a colon definition, such as a variable, and null when its package couldn't be read |
+| `help` | Its help, as `--help` prints it |
+| `examples` | The examples in its help |
+| `seeAlso` | The names after "See also:" |
+| `reference` | Its address in the [reference](https://ian.wold.guru/Forth/reference.html), or null for a package of the project's |
+| `file` and `line` | Where its package defines it, or null for a built-in word |
+
+A set has its `name`, `layer`, `wordList` and `package`, and a `count` of its words. When a package of the project's can't be read, its `count` is null, and `problem` says why.
+
 ## Building a program to share
 
 `--build` makes a program into a command of its own, which runs without Ian's Forth installed:

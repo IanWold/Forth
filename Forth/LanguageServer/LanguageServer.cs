@@ -386,7 +386,21 @@ internal class LanguageServer(Stream input, Stream output) {
     private static string Describe(Analysis analysis, Word word) {
         var builder = new StringBuilder();
 
-        if (!analysis.Defined.TryGetValue(word, out var symbol)) {
+        if (!analysis.Defined.TryGetValue(word, out var symbol) && Catalog.Of(word) is { } record) {
+            builder.Append("```forth\n").Append(record.Line1).Append("\n```\n");
+
+            if (record.Help.Split('\n', 2) is [_, var body] && body.Trim('\n') is { Length: > 0 } text) {
+                builder.Append('\n').Append(Markdown(text)).Append('\n');
+            }
+
+            if (record.Reference is { } reference) {
+                builder.Append($"\n[{Escape(record.Set)} reference]({reference})\n");
+            }
+
+            return builder.ToString();
+        }
+
+        if (symbol is null) {
             var parts = word.Description.Split('\n', 2);
 
             builder.Append("```forth\n").Append($"{word.Name} {parts[0].Trim()}".TrimEnd()).Append("\n```\n");

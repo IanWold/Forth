@@ -134,6 +134,13 @@ ians-forth --help swap
 
 Put quotes around a name with characters that mean something to your shell, as in `ians-forth --help '>R'`.
 
+When you're not sure what a word is called, `--search` looks for it by what it does, and lists the words that fit, best first:
+
+```console
+$ ians-forth --search square root | head -1
+SQRT ( F: r1 -- r2 )  Leaves the square root of a floating-point number.
+```
+
 Tab finishes the name of a word that you've started typing. When more than one word fits, it shows them in a menu under the line, with their stack effects:
 
 ```

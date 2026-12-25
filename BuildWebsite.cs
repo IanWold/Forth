@@ -38,32 +38,14 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
         }
     })
     .Use(project => {
-        var sections = Words.Sets()
-            .Select(set => {
-                var page = $"reference-{set.Heading.ToLowerInvariant().Replace(' ', '-')}";
-                var aliases = Words.Aliases
-                    .Where(alias => set.Words.Any(word => word.Name == alias.Name))
-                    .Select(alias => Words.Dictionary[alias.Alias]);
-
-                return new Section(set.Heading, page, set.List, null, [
-                    .. set.Words.Concat(aliases).Select(word => new Entry(
-                        word.Name,
-                        word.Help.ReplaceLineEndings("\n"),
-                        $"{page}.html#{Uri.EscapeDataString(word.Name)}"
-                    )),
-                ]);
-            })
-            .Concat(FirstParty.Sets().Select(set => {
-                var page = $"reference-{set.Heading.ToLowerInvariant().Replace(' ', '-')}";
-
-                return new Section(set.Heading, page, null, set.Package, [
-                    .. set.Words.Select(word => new Entry(
-                        word.Name,
-                        word.Help.ReplaceLineEndings("\n"),
-                        $"{page}.html#{Uri.EscapeDataString(word.Name)}"
-                    )),
-                ]);
-            }))
+        var sections = Catalog.BuiltIn.Concat(Catalog.Official)
+            .Select(set => new Section(
+                set.Name,
+                Words.Page(set.Name),
+                set.Package is null && set.WordList != "FORTH" ? set.WordList : null,
+                set.Package,
+                [.. set.Words.Select(record => new Entry(record.Name, record.Written, record.Reference![Words.Site.Length..]))]
+            ))
             .OrderBy(s => s.Heading)
             .ToArray();
 

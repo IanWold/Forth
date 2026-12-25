@@ -376,40 +376,11 @@ internal partial class Interpreter : IDebugger {
             return null;
         }
 
-        var limit = name.Length <= 5 ? 1 : 2;
-        List<(string Name, string Where)> close = [];
         var outside = Words.Lists.Where(list => !state.Order.Any(order => order.Name.Equals(list.Key, StringComparison.OrdinalIgnoreCase))).SelectMany(list => list.Value.Values.Select(word => (word.Name, Where: $" (in the {list.Key} word list)")));
         var packaged = FirstParty.Words.Where(word => !state.TryFind(word.Word.Name, out _)).Select(word => (word.Word.Name, Where: $" (in the {word.Package} package)"));
+        var candidates = state.Order.SelectMany(list => state.Contents(list)).Select(word => (word.Name, Where: "")).Concat(outside).Concat(packaged);
 
-        foreach (var (word, where) in state.Order.SelectMany(list => state.Contents(list)).Select(word => (word.Name, Where: "")).Concat(outside).Concat(packaged)) {
-            var distance = Distance(name, word, limit);
-
-            if (distance < limit) {
-                limit = distance;
-                close.Clear();
-            }
-
-            if (distance == limit) {
-                close.Add((word, where));
-            }
-        }
-
-        var lower = name.Any(char.IsLower) && !name.Any(char.IsUpper);
-        var names = close.DistinctBy(match => match.Name, StringComparer.OrdinalIgnoreCase).OrderBy(match => match.Name, StringComparer.OrdinalIgnoreCase).Take(3).Select(match => (lower ? match.Name.ToLowerInvariant() : match.Name) + match.Where).ToList();
-
-        return names switch {
-            [] => null,
-            [var only] => $"Did you mean {only}?",
-            [.. var first, var last] => $"Did you mean {string.Join(", ", first)} or {last}?",
-        };
-
-        static int Distance(string typed, string word, int limit) {
-            if (Math.Abs(typed.Length - word.Length) > limit) {
-                return int.MaxValue;
-            }
-
-            return Words.EditDistance<char>(typed.ToUpperInvariant(), word.ToUpperInvariant());
-        }
+        return Suggestions.Sentence(Suggestions.Near(name, candidates, candidate => candidate.Name).Select(candidate => Suggestions.Cased(name, candidate.Name) + candidate.Where));
     }
 
     private static string StackEffect(Word word) =>

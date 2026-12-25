@@ -5,6 +5,8 @@ using System.Text;
 namespace Forth;
 
 internal static partial class Words {
+    public const string Site = "https://ian.wold.guru/Forth/";
+
     public static readonly (string Alias, string Name)[] Aliases = [
         ("SQRT", "FSQRT"),
         ("POW", "F**"),
@@ -27,11 +29,15 @@ internal static partial class Words {
         ("XKEY?", "KEY?"),
     ];
 
-    public static readonly Dictionary<string, Dictionary<string, Word>> Lists = Combine(Sets());
+    public static readonly WordSet[] BuiltInSets = Sets();
+
+    private static readonly HashSet<string> StandardAliases = ["XEMIT", "XKEY", "XKEY?"];
+
+    public static readonly Dictionary<string, Dictionary<string, Word>> Lists = Combine(BuiltInSets);
 
     public static readonly Dictionary<string, Word> Dictionary = Lists["FORTH"];
 
-    public static WordSet[] Sets() => [
+    private static WordSet[] Sets() => [
         StackWords(),
         ArithmeticWords(),
         MemoryWords(),
@@ -100,16 +106,22 @@ internal static partial class Words {
     public static (string Heading, string Page)? Reference(string name, string list) {
         var original = Aliases.FirstOrDefault(alias => alias.Alias.Equals(name, StringComparison.OrdinalIgnoreCase)).Name ?? name;
 
-        foreach (var set in Sets()) {
+        foreach (var set in BuiltInSets) {
             foreach (var word in set.Words) {
                 if (word.Name.Equals(original, StringComparison.OrdinalIgnoreCase) && (set.List is { } named && !named.Equals(word.Name, StringComparison.OrdinalIgnoreCase) ? named : "FORTH").Equals(list, StringComparison.OrdinalIgnoreCase)) {
-                    return (set.Heading, $"https://ian.wold.guru/Forth/reference-{set.Heading.ToLowerInvariant().Replace(' ', '-')}.html#{Uri.EscapeDataString(name)}");
+                    return (set.Heading, Address(set.Heading, name));
                 }
             }
         }
 
         return null;
     }
+
+    public static string Page(string heading) =>
+        $"reference-{heading.ToLowerInvariant().Replace(' ', '-')}";
+
+    public static string Address(string heading, string name) =>
+        $"{Site}{Page(heading)}.html#{Uri.EscapeDataString(name)}";
 
     private static Dictionary<string, Dictionary<string, Word>> Combine(WordSet[] sets) {
         var forth = new Dictionary<string, Word>(512, StringComparer.OrdinalIgnoreCase);
@@ -131,10 +143,22 @@ internal static partial class Words {
         }
 
         foreach (var (alias, name) in Aliases) {
-            forth.Add(alias, forth[name] with { Name = alias, Source = $"SYNONYM {alias} {name}" });
+            var target = forth[name];
+
+            forth.Add(alias, target with {
+                Name = alias,
+                Source = $"SYNONYM {alias} {name}",
+                Description = StandardAliases.Contains(alias) ? target.Description : Unstandard(target.Description, $"{alias} isn't part of the Forth 2012 standard, so other Forths may not have it."),
+            });
         }
 
         return lists;
+
+        static string Unstandard(string description, string sentence) {
+            var also = description.LastIndexOf("\nSee also:", StringComparison.Ordinal);
+
+            return also < 0 ? $"{description.TrimEnd()}\n\n{sentence}" : $"{description[..also].TrimEnd()}\n\n{sentence}\n\n{description[(also + 1)..]}";
+        }
     }
 
     public static Result Run(Word[] code, int ip, State state) {
