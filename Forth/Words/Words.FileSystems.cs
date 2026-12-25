@@ -136,7 +136,9 @@ internal static partial class Words {
                 SITE ' .PAGE FILE-SYSTEM-EXECUTE  \ <h1>Hello</h1>
                 SITE FREE THROW  SITE-ZIP CLOSE-FILE THROW
 
-            Opening a file in it unpacks the whole file into memory, so a file can be at most as big as ALLOCATE can reserve.
+            A file opened in it unpacks as it's read, so it can be bigger than ALLOCATE can reserve, and more than one can be open at once.
+            REPOSITION-FILE back unpacks the file again from its start, and forward unpacks what it skips, so a file is quickest read from start to end.
+            The read that reaches the end of a file checks its CRC32, and if the file is damaged, READ-FILE leaves the ior -70, and SLURP-FILE and SLURP-FID throw -37, with a message that says what's wrong.
             The zip file stays yours, and has to stay open while the file system is used, so close it with CLOSE-FILE only after giving back the file system.
             Files whose names start with / or have .. in them aren't in the file system, so it can't lead outside itself.
             Only / separates folders, so a name with a \ in it, such as C:\notes.txt, is a file of that name at the top, as the zip file writes it.
@@ -185,7 +187,10 @@ internal static partial class Words {
                 SITE FREE THROW  SITE-TAR CLOSE-FILE THROW
 
             It reads a tar file compressed with gzip, such as a .tar.gz or .tgz file, as well as one that isn't.
-            Opening a file in it reads the tar file from the start up to that file, and then reads the whole file into memory, so a file can be at most as big as ALLOCATE can reserve.
+            It reads the whole tar file once, to find where each file in it starts, and if it holds more than one file with a name, the file system has the last, as tar does when it unpacks them all.
+            A file opened in it is read from the tar file as it's read, so it can be bigger than ALLOCATE can reserve, and more than one can be open at once.
+            In a tar file that isn't compressed, REPOSITION-FILE goes straight to any place in a file.
+            In a compressed one, the first read of a file unpacks the tar file from its start up to the file, REPOSITION-FILE back unpacks it from the start again, and forward unpacks what it skips, so EACH-TAR-ENTRY is quicker for reading every file in turn.
             The tar file stays yours, and has to stay open while the file system is used, so close it with CLOSE-FILE only after giving back the file system.
             Links aren't in the file system, and neither are files whose names start with / or have .. in them, so it can't lead outside itself.
             Only / separates folders, so a name with a \ in it, such as C:\notes.txt, is a file of that name at the top, as the tar file writes it.
@@ -194,7 +199,7 @@ internal static partial class Words {
 
             TAR-SYSTEM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: ZIP-SYSTEM, EACH-TAR-FILE, UNTAR-FILE, FILE-SYSTEM-EXECUTE, FS-DIR
+            See also: ZIP-SYSTEM, EACH-TAR-ENTRY, EACH-TAR-FILE, UNTAR-FILE, FILE-SYSTEM-EXECUTE, FS-DIR
             """,
             Lifetime.Caller("The file system", "FREE")
         ] =
@@ -280,7 +285,7 @@ internal static partial class Words {
                 catch (Interruption interruption) {
                     return interruption.Error;
                 }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InsufficientMemoryException) {
                     stateStack.Push(0, -69);
                 }
 

@@ -256,12 +256,13 @@ internal static partial class Words {
             It reads files that are stored as they are or compressed with deflate, which is what zip programs make, and checks their CRC32.
             It throws exception -38 if there's no zip file or no file in it with that name, -289 if it isn't a zip file, is damaged or holds more than EACH-ZIP-FILE allows, -21 if the file is encrypted or compressed some other way, -59 if it's bigger than ALLOCATE can reserve, or -37 if it can't read it.
             The memory for the file grows as it unpacks, so a zip file that claims a bigger size than it holds fails without reserving that much.
+            To read a file bigger than ALLOCATE can reserve, open it through ZIP-SYSTEM, which unpacks it as it's read.
 
             Under FILE-SYSTEM-EXECUTE, it reads the zip file from that file system instead of the disk, and ZIP-SYSTEM makes a zip file a file system of its own.
 
             UNZIP-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: EACH-ZIP-FILE, UNTAR-FILE, INFLATE, UTF8>, FREE
+            See also: EACH-ZIP-FILE, ZIP-SYSTEM, UNTAR-FILE, INFLATE, UTF8>, FREE
             """,
             Lifetime.Caller("The string", "FREE")
         ] =
@@ -313,6 +314,7 @@ internal static partial class Words {
 
             It reads the tar file as it goes, so it runs the word on each file before it reaches any damage further on, and then throws.
             A program that has to know the whole tar file is sound before it acts on any of it can run EACH-TAR-FILE once to check, and again to act.
+            EACH-TAR-ENTRY reads what's in each file as well, in the same pass.
             A long name or an extended header can be at most 1 MiB, and TIMEOUT-EXECUTE and Ctrl+C stop it partway through a big tar file.
             It throws exception -38 if there's no tar file with that name, -289 if it isn't a tar file or is damaged, with the byte where the damage starts, or -37 if it can't read it.
 
@@ -320,7 +322,7 @@ internal static partial class Words {
 
             EACH-TAR-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: UNTAR-FILE, EACH-ZIP-FILE
+            See also: EACH-TAR-ENTRY, UNTAR-FILE, EACH-ZIP-FILE
             """,
             Lifetime.Owner("The name", "EACH-TAR-FILE's", "the word finishes, since EACH-TAR-FILE uses the same memory for the next name")
         ] =
@@ -372,12 +374,13 @@ internal static partial class Words {
             It leaves the bytes as they are, so use UTF8> on them if they're text with letters outside ASCII.
             It throws exception -38 if there's no tar file or no file in it with that name, -289 if it isn't a tar file or is damaged, with the byte where the damage starts, -59 if the file is bigger than ALLOCATE can reserve, or -37 if it can't read it.
             It reads the whole tar file, so TIMEOUT-EXECUTE and Ctrl+C stop it partway through a big one.
+            To read more than one file from a tar file, or one bigger than ALLOCATE can reserve, TAR-SYSTEM and EACH-TAR-ENTRY read the tar file once and each file as it's read.
 
             Under FILE-SYSTEM-EXECUTE, it reads the tar file from that file system instead of the disk, and TAR-SYSTEM makes a tar file a file system of its own.
 
             UNTAR-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: EACH-TAR-FILE, UNZIP-FILE, UTF8>, FREE
+            See also: EACH-TAR-FILE, EACH-TAR-ENTRY, TAR-SYSTEM, UNZIP-FILE, UTF8>, FREE
             """,
             Lifetime.Caller("The string", "FREE")
         ] =
@@ -411,6 +414,113 @@ internal static partial class Words {
                 }
 
                 return data is null ? new Error(Errors.MissingFile, $"File not found: {member} in {name}") : PushAllocated(state, data);
+            }),
+
+        ["EACH-TAR-ENTRY", """
+            ( fileid xt -- )
+
+            Reads the rest of an open file as a tar file, in one pass, and runs the word with the execution token xt on each file in it, with the file's name and a file id that reads what's in it.
+            The word takes ( addr u fileid2 -- ).
+            If site.tar.gz holds a web page and its style sheet:
+
+                : .SIZE ( addr u fileid -- )  SLURP-FID  DUP .  DROP FREE THROW  TYPE CR ;
+                S" site.tar.gz" R/O BIN OPEN-FILE THROW VALUE SITE-TAR
+                SITE-TAR ' .SIZE EACH-TAR-ENTRY
+                \ 14 site/index.html
+                \ 7 site/css/style.css
+                SITE-TAR CLOSE-FILE THROW
+
+            It never goes back, so the file id fileid can come from OPEN-FILE, OPEN-PIPE, OPEN-GUNZIP, S>FILE or a socket, or be a file id made in Forth, where TAR-SYSTEM needs one that seeks.
+            It reads the bytes beneath any text in fileid, as >BYTES leaves them, and reads a tar file compressed with gzip, such as a .tar.gz or .tgz file, as well as one that isn't, telling them apart by their first two bytes.
+            When you run ians-forth unpack.fth < site.tar.gz, and unpack.fth passes STDIN >BYTES to EACH-TAR-ENTRY, it reads the tar file as it's piped in.
+
+            The file id fileid2 gives the file's bytes, so put OPEN-TEXT over it to read UTF-8 text with characters beyond ASCII.
+            It reads only as far as the file goes, it isn't a SEEKER, and EACH-TAR-ENTRY closes it when the word returns and skips whatever the word didn't read, so the word mustn't close it or keep it.
+            The word gets the same files as TAR-SYSTEM has: folders, links, devices and FIFOs aren't given to it, and neither are files whose names start with / or have .. in them, so a word that writes each file by its name can keep it inside the folder it writes to.
+            The name has / between folders and no ./ or doubled /, as TAR-SYSTEM's paths have, and a \ is an ordinary character in it, as it is for TAR-SYSTEM.
+            If the tar file holds more than one file with a name, the word gets each of them in turn.
+
+            It reads the tar file as it goes, so it runs the word on each file before it reaches any damage further on, and then throws, as EACH-TAR-FILE does.
+            A program that has to know the whole tar file is sound before it acts on any of it can read it once to check, and again to act.
+            A long name or an extended header can be at most 1 MiB, and TIMEOUT-EXECUTE and Ctrl+C stop it partway through a big tar file.
+            It throws exception -289 if it isn't a tar file or is damaged or cut off, with the byte where the damage starts, -21 for STDIN, STDOUT or STDERR, so use STDIN >BYTES for what's piped in, -269 if fileid doesn't read, or -37 if fileid isn't open or it can't read it.
+            Damage or an early end inside a file reaches the word too: READ-FILE on fileid2 leaves the ior -289, and SLURP-FID and EACH-LINE throw -289 with the same message.
+
+            EACH-TAR-ENTRY isn't part of the Forth 2012 standard, so other Forths may not have it.
+            It's like Go's tar.Reader and Python's tarfile with the mode r|*.
+
+            See also: TAR-SYSTEM, EACH-TAR-FILE, UNTAR-FILE, OPEN-GUNZIP, OPEN-TEXT
+            """,
+            Lifetime.Owner("The entry", "EACH-TAR-ENTRY's", "the word finishes, since EACH-TAR-ENTRY then closes fileid2 and uses the same memory for the next name"),
+            Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var visit)) {
+                    return Errors.Token();
+                }
+
+                var id = stateStack.Pop();
+
+                if (!state.TryGetFile(id, out var file)) {
+                    return new Error(Errors.FileError, "Invalid file.");
+                }
+
+                if (id is >= State.StandardInput and <= State.StandardError) {
+                    return new Error(Errors.Unsupported, "Requires a file id other than STDIN, STDOUT or STDERR, so use STDIN >BYTES for what's piped in.");
+                }
+
+                if (!file.CanRead) {
+                    return new Error(Errors.InvalidHandle, "Requires a value of READER.");
+                }
+
+                var memory = state.Memory;
+                var name = memory.Allocate(Job.TransientSize);
+
+                try {
+                    var input = new FidStream(file.Beneath, () => { });
+                    var head = new byte[2];
+                    var count = input.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+                    var prefixed = new Prefixed(head[..count], input);
+                    using Stream stream = count == 2 && head[0] == 0x1F && head[1] == 0x8B ? new GunzipStream(prefixed) : prefixed;
+                    var reader = new TarReader(stream, TarReader.Checking(state));
+
+                    while (reader.Next()) {
+                        if (!reader.IsFile || FileSystem.Clean(reader.Name) is not { Length: > 0 } clean) {
+                            continue;
+                        }
+
+                        var entry = state.OpenFile(new StreamFid(new TarEntryStream(reader)));
+
+                        try {
+                            stateStack.Push(name, memory.Store(name, clean));
+                            stateStack.Push(entry);
+
+                            if (visit.Call(state) is not Ok and var result) {
+                                return result;
+                            }
+                        }
+                        finally {
+                            state.CloseFile(entry);
+                        }
+
+                        if (state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
+                            return interrupted;
+                        }
+                    }
+
+                    return Result.Ok;
+                }
+                catch (Exception exception) when (exception is IOException or NotSupportedException) {
+                    return ArchiveError("the tar file", exception);
+                }
+                finally {
+                    memory.TryFree(name);
+                }
             }),
     };
 

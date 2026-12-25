@@ -1,5 +1,7 @@
 TESTING untrusted input: the readers and the corpus in untrusted/
 
+REQUIRE iotest
+
 MARKER UNTRUSTED-FORGET
 ALSO JSON ALSO XML
 
@@ -31,6 +33,9 @@ MEMORY-SYSTEM VALUE SCRATCH
 : UNTAR-ONE ( addr u -- )  S" input" UNTAR-FILE DROP FREE THROW ;
 : TAR-HERE ( addr u -- )  SPIT-BYTES  S" input" ['] UNTAR-ONE EACH-TAR-FILE ;
 : READ-TAR ( addr u -- )  SCRATCH ['] TAR-HERE FILE-SYSTEM-EXECUTE ;
+: STREAMED ( addr u -- fileid )  S>FILE DUP CLOSE-LATER DROP  61 OPEN-TRICKLE THROW  DUP CLOSE-LATER DROP ;
+: DROP-ENTRY ( addr u fileid -- )  SLURP-FID DROP FREE THROW  2DROP ;
+: STREAM-TAR ( addr u -- )  STREAMED ['] DROP-ENTRY EACH-TAR-ENTRY ;
 : READ-PEM ( addr u -- )  PEM> 2DROP ;
 : READ-BASE64 ( addr u -- )  BASE64> 2DROP ;
 : READ-BASE32 ( addr u -- )  BASE32> 2DROP ;
@@ -47,6 +52,7 @@ CREATE GZIP-INPUT  ' READ-GZIP , FALSE , 0 , -39 , -288 , -59 , 0 ,
 CREATE DEFLATE-INPUT  ' READ-ZLIB , FALSE , 0 , -39 , -288 , -21 , -59 , 0 ,
 CREATE ZIP-INPUT  ' READ-ZIP , FALSE , 0 , -289 , -21 , -59 , 0 ,
 CREATE TAR-INPUT  ' READ-TAR , FALSE , 0 , -289 , -59 , 0 ,
+CREATE TAR-STREAM-INPUT  ' STREAM-TAR , FALSE , 0 , -289 , -59 , 0 ,
 CREATE PEM-INPUT  ' READ-PEM , TRUE , 0 , -39 , -273 , 0 ,
 CREATE BASE64-INPUT  ' READ-BASE64 , TRUE , 0 , -273 , 0 ,
 CREATE BASE32-INPUT  ' READ-BASE32 , TRUE , 0 , -273 , 0 ,
@@ -75,6 +81,7 @@ T{ GZIP-INPUT S" gzip/valid/note.txt.gz gzip/valid/poem.gz gzip/valid/stored.gz 
 T{ DEFLATE-INPUT S" deflate/valid/hello.zz deflate/valid/poem.zz deflate/valid/stored.zz deflate/valid/empty.zz deflate/valid/fast.zz" VALID -> 0 }T
 T{ ZIP-INPUT S" zip/valid/site.zip zip/valid/empty.zip zip/valid/commented.zip zip/valid/odd-names.zip" VALID -> 0 }T
 T{ TAR-INPUT S" tar/valid/garden.tar tar/valid/garden.tar.gz tar/valid/long-name.tar tar/valid/pax.tar tar/valid/empty.tar" VALID -> 0 }T
+T{ TAR-STREAM-INPUT S" tar/valid/garden.tar tar/valid/garden.tar.gz tar/valid/long-name.tar tar/valid/pax.tar tar/valid/empty.tar" VALID -> 0 }T
 T{ PEM-INPUT S" pem/valid/certificate.pem pem/valid/chain.pem pem/valid/crlf.pem pem/valid/empty-block.pem" VALID -> 0 }T
 T{ BASE64-INPUT S" base64/valid/hello.b64 base64/valid/wrapped.b64 base64/valid/url.b64 base64/valid/empty.b64" VALID -> 0 }T
 T{ BASE32-INPUT S" base32/valid/hello.b32 base32/valid/long.b32 base32/valid/unpadded.b32" VALID -> 0 }T
@@ -107,6 +114,27 @@ T{ S" tar/valid/garden.tar" TAR-NAMES S" notes/plan.txt|notes/seeds.txt|" COMPAR
 T{ S" tar/valid/garden.tar.gz" TAR-TOP S" notes|" COMPARE -> 0 }T
 T{ S" tar/valid/pax.tar" TAR-NAMES S" café-☕-" SEARCH NIP NIP -> TRUE }T
 T{ S" tar/valid/long-name.tar" TAR-NAMES NIP -> 159 }T
+
+VARIABLE TAR-PATH
+VARIABLE STREAMED-NAMES
+VARIABLE DIFFERENT
+: SAME-ENTRY ( addr u fileid -- )
+    SLURP-FID  2OVER NAME+  2SWAP TAR-PATH $@ UNTAR-FILE
+    2OVER 2OVER COMPARE IF  1 DIFFERENT +!  THEN
+    DROP FREE THROW  DROP FREE THROW ;
+: ENTRIES-AGREE? ( addr u -- flag )
+    2DUP UNTRUSTED TAR-PATH $!  0 DIFFERENT !  S" " NAMED $!
+    TAR-PATH $@ R/O BIN OPEN-FILE THROW  DUP ['] SAME-ENTRY EACH-TAR-ENTRY  CLOSE-FILE THROW
+    NAMED $@ STREAMED-NAMES $!  TAR-NAMES STREAMED-NAMES $@ COMPARE 0=  DIFFERENT @ 0= AND ;
+
+T{ S" tar/valid/garden.tar" ENTRIES-AGREE? -> TRUE }T
+T{ S" tar/valid/garden.tar.gz" ENTRIES-AGREE? -> TRUE }T
+T{ S" tar/valid/long-name.tar" ENTRIES-AGREE? -> TRUE }T
+T{ S" tar/valid/pax.tar" ENTRIES-AGREE? -> TRUE }T
+T{ S" tar/valid/empty.tar" ENTRIES-AGREE? -> TRUE }T
+T{ S" tar/limits/long-name-limit.tar.gz" ENTRIES-AGREE? -> TRUE }T
+T{ STREAMED-NAMES $@ NIP -> 1048576 }T
+TAR-PATH $FREE  STREAMED-NAMES $FREE
 T{ S" xml/valid/other-entity.xml" XML-TEXT OVER >R S" &nbsp;&copy;" COMPARE R> FREE THROW -> 0 }T
 T{ S" base64/valid/url.b64" ' BASE64> BYTES-IN SWAP FREE THROW -> 50 }T
 T{ S" base32/valid/unpadded.b32" ' BASE32> BYTES-IN OVER >R S" Hello" COMPARE R> FREE THROW -> 0 }T
@@ -198,6 +226,24 @@ T{ S" tar/malformed/pax-no-equals.tar" TAR-INPUT CORPUS S" key=value, at byte 0.
 T{ S" tar/malformed/pax-no-line-break.tar" TAR-INPUT CORPUS S" lengths match them, at byte 0." SAID? -> -289 TRUE }T
 T{ S" tar/malformed/second-bad-checksum.tar" TAR-INPUT CORPUS S" checksums, at byte 1024." SAID? -> -289 TRUE }T
 T{ S" tar/malformed/second-bad-checksum.tar" ' TAR-NAMES CATCH NIP NIP  NAMED $@ S" plan.txt|" COMPARE -> -289 0 }T
+
+T{ S" tar/malformed/bad-checksum.tar" TAR-STREAM-INPUT CORPUS S" checksums, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/cut-data.tar" TAR-STREAM-INPUT CORPUS S" middle of a file, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/cut-header.tar" TAR-STREAM-INPUT CORPUS S" middle of a header, at byte 1024." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/huge-size.tar" TAR-STREAM-INPUT CORPUS S" from 0 to 2^62, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/negative-size.tar" TAR-STREAM-INPUT CORPUS S" from 0 to 2^62, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/not-octal.tar" TAR-STREAM-INPUT CORPUS S" octal, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/not-tar.tar" TAR-STREAM-INPUT CORPUS S" checksums, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/pax-length-wrong.tar" TAR-STREAM-INPUT CORPUS S" lengths match them, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/pax-no-equals.tar" TAR-STREAM-INPUT CORPUS S" key=value, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/pax-no-line-break.tar" TAR-STREAM-INPUT CORPUS S" lengths match them, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/second-bad-checksum.tar" TAR-STREAM-INPUT CORPUS S" checksums, at byte 1024." SAID? -> -289 TRUE }T
+
+: NAME-ENTRY ( addr u fileid -- )  DROP NAME+ ;
+: NAME-ENTRIES ( fileid -- )  ['] NAME-ENTRY EACH-TAR-ENTRY ;
+: STREAM-NAMES ( addr u -- addr2 u2 )  S" " NAMED $!  UNTRUSTED R/O BIN ['] NAME-ENTRIES OPEN-FILE-EXECUTE  NAMED $@ ;
+
+T{ S" tar/malformed/second-bad-checksum.tar" ' STREAM-NAMES CATCH NIP NIP  NAMED $@ S" plan.txt|" COMPARE -> -289 0 }T
 NAMED $FREE
 
 T{ S" pem/malformed/bad-character.pem" PEM-INPUT CORPUS S" not * at index 23." SAID? -> -273 TRUE }T
@@ -291,6 +337,9 @@ T{ S" tar/limits/long-name-over.tar" TAR-INPUT CORPUS S" at most 1048576 bytes, 
 T{ S" tar/limits/pax-over.tar" TAR-INPUT CORPUS S" at most 1048576 bytes, at byte 0." SAID? -> -289 TRUE }T
 T{ S" tar/limits/long-name-limit.tar.gz" TAR-INPUT CORPUS -> 0 }T
 T{ 0 COUNTED !  S" tar/limits/long-name-limit.tar.gz" UNTRUSTED ' NAME-LENGTH EACH-TAR-FILE  COUNTED @ -> 1048575 }T
+T{ S" tar/limits/long-name-over.tar" TAR-STREAM-INPUT CORPUS S" at most 1048576 bytes, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/limits/pax-over.tar" TAR-STREAM-INPUT CORPUS S" at most 1048576 bytes, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/limits/long-name-limit.tar.gz" TAR-STREAM-INPUT CORPUS -> 0 }T
 
 TESTING cut-off input: every prefix of every valid file gives the reader's code for input that ends early, or reads
 
@@ -311,6 +360,7 @@ T{ GZIP-INPUT CUT-SHORT -> 0 }T
 T{ DEFLATE-INPUT CUT-SHORT -> 0 }T
 T{ ZIP-INPUT CUT-SHORT -> 0 }T
 T{ TAR-INPUT CUT-SHORT -> 0 }T
+T{ TAR-STREAM-INPUT CUT-SHORT -> 0 }T
 T{ PEM-INPUT CUT-SHORT -> 0 }T
 T{ BASE64-INPUT CUT-SHORT -> 0 }T
 T{ BASE32-INPUT CUT-SHORT -> 0 }T
@@ -407,6 +457,7 @@ T{ GZIP-INPUT FUZZ -> 0 }T
 T{ DEFLATE-INPUT FUZZ -> 0 }T
 T{ ZIP-INPUT FUZZ -> 0 }T
 T{ TAR-INPUT FUZZ -> 0 }T
+T{ TAR-STREAM-INPUT FUZZ -> 0 }T
 T{ PEM-INPUT FUZZ -> 0 }T
 T{ BASE64-INPUT FUZZ -> 0 }T
 T{ BASE32-INPUT FUZZ -> 0 }T
@@ -427,6 +478,7 @@ T{ S" csv/valid/harvest.csv" CSV-INPUT STOPPED SETTLED? -> TRUE }T
 T{ S" gzip/valid/poem.gz" GZIP-INPUT STOPPED SETTLED? -> TRUE }T
 T{ S" zip/valid/site.zip" ZIP-INPUT STOPPED SETTLED? -> TRUE }T
 T{ S" tar/valid/garden.tar.gz" TAR-INPUT STOPPED SETTLED? -> TRUE }T
+T{ S" tar/valid/garden.tar.gz" TAR-STREAM-INPUT STOPPED SETTLED? -> TRUE }T
 
 : OPENED ( addr u -- fileid )  UNTRUSTED R/O BIN OPEN-FILE THROW  DUP CLOSE-LATER DROP ;
 : GUNZIPPED ( addr u -- fileid )  OPENED OPEN-GUNZIP THROW  DUP CLOSE-LATER DROP ;
@@ -440,6 +492,9 @@ T{ S" tar/valid/garden.tar.gz" TAR-INPUT STOPPED SETTLED? -> TRUE }T
 : TAR-FILE ( -- u )  S" notes/plan.txt" SLURP-FILE  SWAP FREE THROW ;
 : IN-TAR ( addr u -- u2 )  OPENED TAR-SYSTEM  DUP FREE-LATER DROP  ['] TAR-FILE FILE-SYSTEM-EXECUTE ;
 : TAR-QUIETLY ( addr u -- )  IN-TAR DROP ;
+: ENTRY-SIZE ( addr u fileid -- )  SLURP-FID  COUNTED +!  FREE THROW  2DROP ;
+: IN-STREAM ( addr u -- u2 )  0 COUNTED !  OPENED ['] ENTRY-SIZE EACH-TAR-ENTRY  COUNTED @ ;
+: STREAM-QUIETLY ( addr u -- )  IN-STREAM DROP ;
 : CSV-FIELD ( addr u field line -- )  2DROP 2DROP ;
 : CSV-IN ( addr u -- )  SPIT-BYTES  S" input" ['] CSV-FIELD READ-CSV ;
 : CSV-FILE ( addr u -- )  UNTRUSTED SLURP-FILE  OVER FREE-LATER DROP  SCRATCH ['] CSV-IN FILE-SYSTEM-EXECUTE ;
@@ -454,9 +509,12 @@ T{ S" zip/valid/commented.zip" ' IN-ZIP SCOPED -> 18 0 }T
 T{ S" zip/malformed/bad-crc.zip" ' IN-ZIP SCOPED  -37 ERROR$ S" note.txt to match its CRC32" SEARCH NIP NIP -> -37 TRUE }T
 T{ S" tar/valid/garden.tar.gz" ' IN-TAR SCOPED -> 43 0 }T
 T{ S" tar/malformed/cut-data.tar" ' IN-TAR SCOPED -> -289 }T
+T{ S" tar/valid/garden.tar.gz" ' IN-STREAM SCOPED -> 228 0 }T
+T{ S" tar/malformed/cut-data.tar" ' IN-STREAM SCOPED -> -289 }T
 T{ S" csv/malformed/unclosed.csv" ' CSV-FILE SCOPED -> -39 }T
 T{ S" gzip/valid/poem.gz" ' SLURP-QUIETLY ' SCOPE-EXECUTE TIMED-OUT SETTLED? -> TRUE }T
 T{ S" tar/valid/garden.tar.gz" ' TAR-QUIETLY ' SCOPE-EXECUTE TIMED-OUT SETTLED? -> TRUE }T
+T{ S" tar/valid/garden.tar.gz" ' STREAM-QUIETLY ' SCOPE-EXECUTE TIMED-OUT SETTLED? -> TRUE }T
 
 SCRATCH FREE THROW
 PREVIOUS PREVIOUS

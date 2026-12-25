@@ -126,18 +126,8 @@ internal static class Zip {
         return entries;
     }
 
-    public static byte[] Extract(Stream file, ZipEntry entry, int limit) {
-        if ((entry.Flags & 1) != 0) {
-            throw new NotSupportedException($"Requires a zip file without encryption, but {entry.Name} is encrypted.");
-        }
-
-        if (entry.Method is not (0 or 8)) {
-            throw new NotSupportedException($"Requires files that are stored or compressed with deflate, but {entry.Name} uses compression method {entry.Method}.");
-        }
-
-        if (entry.Size > limit) {
-            throw new InsufficientMemoryException($"Requires a file of at most {limit} bytes, but {entry.Name} has {entry.Size}.");
-        }
+    public static Stream Open(Stream file, ZipEntry entry, Action check) {
+        Supported(entry);
 
         var header = new byte[30];
 
@@ -158,49 +148,45 @@ internal static class Zip {
             throw Invalid($"Requires all of {entry.Name} to be inside the zip file.");
         }
 
-        file.Position = start;
-
-        byte[] data;
-        var spare = new byte[1];
-
-        if (entry.Method == 0) {
-            if (entry.Packed != entry.Size) {
-                throw Invalid($"Requires {entry.Name} to be as long as the zip file says.");
-            }
-
-            data = new byte[entry.Size];
-            file.ReadExactly(data);
-        }
-        else {
-            var inflater = new Inflater(file, start);
-            var read = 0;
-
-            data = new byte[Math.Min(entry.Size, 1 << 16)];
-
-            while (read < entry.Size) {
-                if (read == data.Length) {
-                    Array.Resize(ref data, (int)Math.Min(entry.Size, data.Length * 2L));
-                }
-
-                var got = inflater.Read(data.AsSpan(read));
-
-                if (got == 0) {
-                    break;
-                }
-
-                read += got;
-            }
-
-            if (read < entry.Size || inflater.Read(spare) > 0) {
-                throw Invalid($"Requires {entry.Name} to be as long as the zip file says.");
-            }
+        if (entry.Method == 0 && entry.Packed != entry.Size) {
+            throw Invalid($"Requires {entry.Name} to be as long as the zip file says.");
         }
 
-        if (Checksum.Crc32(data) != entry.Crc) {
-            throw Invalid($"Requires {entry.Name} to match its CRC32.");
+        return new ZipEntryStream(file, entry, start, check);
+    }
+
+    public static byte[] Extract(Stream file, ZipEntry entry, int limit) {
+        Supported(entry);
+
+        if (entry.Size > limit) {
+            throw new InsufficientMemoryException($"Requires a file of at most {limit} bytes, but {entry.Name} has {entry.Size}.");
         }
+
+        using var stream = Open(file, entry, () => { });
+        var data = new byte[Math.Min(entry.Size, 1 << 16)];
+        var read = 0;
+
+        while (read < entry.Size) {
+            if (read == data.Length) {
+                Array.Resize(ref data, (int)Math.Min(entry.Size, data.Length * 2L));
+            }
+
+            read += stream.Read(data, read, data.Length - read);
+        }
+
+        stream.ReadByte();
 
         return data;
+    }
+
+    private static void Supported(ZipEntry entry) {
+        if ((entry.Flags & 1) != 0) {
+            throw new NotSupportedException($"Requires a zip file without encryption, but {entry.Name} is encrypted.");
+        }
+
+        if (entry.Method is not (0 or 8)) {
+            throw new NotSupportedException($"Requires files that are stored or compressed with deflate, but {entry.Name} uses compression method {entry.Method}.");
+        }
     }
 
     private static string Name(ReadOnlySpan<byte> bytes, bool utf8) {

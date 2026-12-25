@@ -14,6 +14,7 @@ internal class TarReader(Stream input, Action? check = null) {
 
     public string Name { get; private set; } = "";
     public long Size { get; private set; }
+    public long Start { get; private set; }
     public bool IsFile { get; private set; }
     public bool IsFolder { get; private set; }
 
@@ -110,6 +111,7 @@ internal class TarReader(Stream input, Action? check = null) {
 
             Name = name;
             Size = size;
+            Start = offset;
             IsFile = type is '0' or '\0' or '7';
             IsFolder = type == '5';
 
@@ -135,19 +137,27 @@ internal class TarReader(Stream input, Action? check = null) {
                 check?.Invoke();
             }
 
-            var got = input.Read(data, read, data.Length - read);
-
-            if (got == 0) {
-                throw Invalid("Requires a tar file that doesn't end in the middle of a file");
-            }
-
-            read += got;
-            offset += got;
+            read += Read(data.AsSpan(read));
         }
 
-        left -= size;
-
         return data;
+    }
+
+    public int Read(Span<byte> output) {
+        if (left == 0 || output.IsEmpty) {
+            return 0;
+        }
+
+        var got = input.Read(output[..(int)Math.Min(output.Length, left)]);
+
+        if (got == 0) {
+            throw Invalid("Requires a tar file that doesn't end in the middle of a file");
+        }
+
+        left -= got;
+        offset += got;
+
+        return got;
     }
 
     private void Skip(long count) {
