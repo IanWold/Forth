@@ -67,7 +67,7 @@ internal static partial class Words {
             ( addr u -- dirid ior )
 
             Opens the folder with the name in the string, so READ-DIR can read the names of the files and folders in it.
-            The ior is 0 if it worked or -263 if it didn't.
+            The ior is 0 if it worked, -263 if there's no folder with that name, or -306 if there is but it can't be read.
 
                 S" letters" MAKE-DIR THROW
                 S" Bee" S" letters/b.txt" SPIT-FILE
@@ -88,18 +88,18 @@ internal static partial class Words {
             Lifetime.Caller("The folder id", "CLOSE-DIR")
         ] =
             Text((state, name) => {
+                var system = state.FileSystem;
+                IReadOnlyList<string>? names;
+                long ior;
+
                 try {
-                    state.Stack.Push(state.OpenFolder(new Queue<string>(state.FileSystem.List(name))), 0);
-                }
-                catch (Refusal refusal) {
-                    state.Stack.Push(0, refusal.Error.Code);
+                    ior = Listed(system, name, system.List, out names);
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
                 }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
-                    state.Stack.Push(0, Errors.OpenDirFailed);
-                }
+
+                state.Stack.Push(names is null ? 0 : state.OpenFolder(new Queue<string>(names)), ior);
 
                 return Result.Ok;
             }),
@@ -349,6 +349,7 @@ internal static partial class Words {
             It finds all of them before it runs the word, so the word can make or delete files.
             A * or ? doesn't match a name that starts with a dot, such as .git, unless the pattern starts with a dot too.
             A ** doesn't go into folders that start with a dot, or follow links to other folders.
+            A folder it can't read looks empty to it, with no error, so use EACH-PATH to hear about each folder it can't read.
 
             The word can also use what's under the string on the stack, as with EACH-LINE.
 
@@ -356,7 +357,7 @@ internal static partial class Words {
 
             GLOB isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: FILENAME-MATCH?, OPEN-DIR, EACH-LINE
+            See also: FILENAME-MATCH?, EACH-PATH, OPEN-DIR, EACH-LINE
             """,
             Lifetime.Owner("The string", "GLOB's", "the word finishes, since GLOB uses the same memory for the next name")
         ] =
@@ -414,6 +415,232 @@ internal static partial class Words {
                     memory.TryFree(buffer);
                 }
             }),
+
+        ["EACH-PATH", """
+            ( addr u xt -- ior )
+
+            Runs the word with the execution token xt on every file, folder and link in the folder named by the string, and in every folder inside it.
+            The word takes ( addr2 u2 kind ior1 -- n ), and gets the path, PATH-FILE, PATH-DIR or PATH-LINK, and 0 or an ior that says what went wrong with the path.
+
+                S" pantry/jars" MAKE-DIR THROW
+                S" Honey" S" pantry/jars/honey.txt" SPIT-FILE
+                S" Rice" S" pantry/rice.txt" SPIT-FILE
+                : .PATH ( addr u kind ior -- n )  2DROP TYPE SPACE 0 ;
+                S" pantry" ' .PATH EACH-PATH .  \ pantry/jars pantry/jars/honey.txt pantry/rice.txt 0
+
+            The word leaves 0 to go on, which goes into a folder after the word has seen it, SKIP-DIR to skip what's in the folder, or SKIP-ALL to stop the walk with an ior of 0.
+            Any other number stops it too, and EACH-PATH leaves that number as its ior, so the word can stop with an ior of its own.
+            SKIP-DIR given for a file or a link skips the rest of the folder it's in, as Go's WalkDir does.
+
+            It gives each folder before what's in it, and the names in each folder in sorted order, by the numbers of their characters.
+            It gives names that start with a dot too, and doesn't follow links, so a link to a folder comes as PATH-LINK and nothing in it comes at all.
+            It reads a folder's names just before it runs the word on the folder, so the word can make or delete files as it goes.
+
+            A folder it can't read comes once, as PATH-DIR with ior1 -306, and the word decides whether to go on, so one folder that only another user can read doesn't stop the walk.
+            A folder that went away before EACH-PATH could read it comes with -263, and in a file system made in Forth, a path whose FS-STATUS failed comes as PATH-FILE with that ior.
+            The ior is 0 if it worked, -263 if there's no folder with the name in the string, or -306 if there is but it can't be read, and then it doesn't run the word.
+
+            Name the current folder with . or an empty string, and the paths then start with the names in it.
+            GLOB finds the paths that match a pattern, but a folder it can't read looks empty to it, while EACH-PATH gives every path with what went wrong.
+
+            Under FILE-SYSTEM-EXECUTE, it walks that file system instead of the disk.
+
+            EACH-PATH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: GLOB, FS-DIR, SKIP-DIR, SKIP-ALL, PATH-FILE, PATH-DIR, PATH-LINK, OPEN-DIR
+            """,
+            Lifetime.Owner("The path", "EACH-PATH's", "the word finishes, since EACH-PATH uses the same memory for the next path")
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                if (!state.TryGetWord(stateStack.Pop(), out var visit)) {
+                    return Errors.Token();
+                }
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                var start = ReadText(state, address, length).ToString();
+                var prefix = Path.TrimEndingDirectorySeparator(start) is "." ? "" : Path.TrimEndingDirectorySeparator(start);
+                var system = state.FileSystem;
+                IReadOnlyList<PathEntry>? entries;
+                long ior;
+
+                try {
+                    ior = Listed(system, prefix.Length == 0 ? "." : prefix, system.Entries, out entries);
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
+
+                if (entries is null) {
+                    stateStack.Push(ior);
+                    return Result.Ok;
+                }
+
+                var memory = state.Memory;
+                var buffer = memory.Allocate(Job.TransientSize);
+                List<(string Folder, IReadOnlyList<PathEntry> Entries, int Next)> frames = [(prefix, entries, 0)];
+
+                try {
+                    while (frames.Count > 0) {
+                        var (folder, listed, next) = frames[^1];
+
+                        if (next == listed.Count) {
+                            frames.RemoveAt(frames.Count - 1);
+                            continue;
+                        }
+
+                        frames[^1] = (folder, listed, next + 1);
+
+                        var entry = listed[next];
+                        var path = folder.Length == 0 ? entry.Name : IsSeparator(folder[^1]) ? folder + entry.Name : $"{folder}/{entry.Name}";
+                        var error = entry.Error;
+                        IReadOnlyList<PathEntry>? inside = null;
+
+                        if (entry.Kind == PathKind.Folder) {
+                            try {
+                                error = Listed(system, path, system.Entries, out inside);
+                            }
+                            catch (Interruption interruption) {
+                                return interruption.Error;
+                            }
+                        }
+
+                        stateStack.Push(buffer, memory.Store(buffer, path));
+                        stateStack.Push(entry.Kind switch { PathKind.Folder => PathDir, PathKind.Link => PathLink, _ => PathFile }, error);
+
+                        if (visit.Call(state) is not Ok and var result) {
+                            return result;
+                        }
+
+                        if (stateStack.Count < 1) {
+                            return Errors.Underflow(1);
+                        }
+
+                        var decision = stateStack.Pop();
+
+                        if (state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
+                            return interrupted;
+                        }
+
+                        if (decision == 0 && inside is not null) {
+                            frames.Add((path, inside, 0));
+                        }
+                        else if (decision == SkipDir && entry.Kind != PathKind.Folder) {
+                            frames.RemoveAt(frames.Count - 1);
+                        }
+                        else if (decision is not (0 or SkipDir)) {
+                            stateStack.Push(decision == SkipAll ? 0 : decision);
+                            return Result.Ok;
+                        }
+                    }
+
+                    stateStack.Push(0);
+                    return Result.Ok;
+                }
+                finally {
+                    memory.TryFree(buffer);
+                }
+            }),
+
+        ["PATH-FILE", """
+            ( -- n )
+
+            Leaves the number that EACH-PATH gives its word for a file, which is 1.
+
+                S" shed/tools" MAKE-DIR THROW
+                S" Spade" S" shed/tools/spade.txt" SPIT-FILE
+                : .FILE ( addr u kind ior -- n )  DROP PATH-FILE = IF TYPE ELSE 2DROP THEN 0 ;
+                S" shed" ' .FILE EACH-PATH DROP  \ shed/tools/spade.txt
+
+            PATH-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: EACH-PATH, PATH-DIR, PATH-LINK
+            """
+        ] =
+            Constant(PathFile),
+
+        ["PATH-DIR", """
+            ( -- n )
+
+            Leaves the number that EACH-PATH gives its word for a folder, which is 2.
+
+                S" attic/boxes" MAKE-DIR THROW
+                S" Lamp" S" attic/boxes/lamp.txt" SPIT-FILE
+                : .FOLDER ( addr u kind ior -- n )  DROP PATH-DIR = IF TYPE ELSE 2DROP THEN 0 ;
+                S" attic" ' .FOLDER EACH-PATH DROP  \ attic/boxes
+
+            PATH-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: EACH-PATH, PATH-FILE, PATH-LINK, DIR-EXISTS?
+            """
+        ] =
+            Constant(PathDir),
+
+        ["PATH-LINK", """
+            ( -- n )
+
+            Leaves the number that EACH-PATH gives its word for a link, which is 3.
+
+                PATH-LINK .  \ 3
+
+            A link can lead to a file, to a folder or to nothing at all, and EACH-PATH doesn't follow it, so it gives the link as PATH-LINK whatever it leads to.
+            FILE-STATUS and DIR-EXISTS? follow a link, and REAL-PATH leaves the path that it leads to.
+            Only the disk has links.
+
+            PATH-LINK isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: EACH-PATH, PATH-FILE, PATH-DIR, REAL-PATH
+            """
+        ] =
+            Constant(PathLink),
+
+        ["SKIP-DIR", """
+            ( -- n )
+
+            Leaves 4, which the word that EACH-PATH runs leaves to skip what's in the folder it was just given.
+            Given for a file or a link, it skips the rest of the folder that the file or link is in.
+
+                S" project/.git" MAKE-DIR THROW
+                S" [core]" S" project/.git/config" SPIT-FILE
+                S" Hello" S" project/readme.txt" SPIT-FILE
+                : .SOURCE ( addr u kind ior -- n )  DROP DROP  2DUP S" /.git" STRING-SUFFIX? IF 2DROP SKIP-DIR EXIT THEN  TYPE SPACE 0 ;
+                S" project" ' .SOURCE EACH-PATH .  \ project/readme.txt 0
+
+            SKIP-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+            It's named after Go's fs.SkipDir, which does the same.
+
+            See also: EACH-PATH, SKIP-ALL
+            """
+        ] =
+            Constant(SkipDir),
+
+        ["SKIP-ALL", """
+            ( -- n )
+
+            Leaves 5, which the word that EACH-PATH runs leaves to stop the walk, and EACH-PATH then leaves 0, as it does when it reaches the end.
+
+                S" library/a" MAKE-DIR THROW
+                S" Atlas" S" library/a/atlas.txt" SPIT-FILE
+                S" Bible" S" library/b.txt" SPIT-FILE
+                : FIRST-FILE ( addr u kind ior -- n )  DROP PATH-FILE = IF TYPE SPACE SKIP-ALL ELSE 2DROP 0 THEN ;
+                S" library" ' FIRST-FILE EACH-PATH .  \ library/a/atlas.txt 0
+
+            A word that stops with any other number makes it EACH-PATH's ior instead, which suits an ior that says why it stopped.
+
+            SKIP-ALL isn't part of the Forth 2012 standard, so other Forths may not have it.
+            It's named after Go's fs.SkipAll, which does the same.
+
+            See also: EACH-PATH, SKIP-DIR
+            """
+        ] =
+            Constant(SkipAll),
 
         ["BASENAME", """
             ( addr1 u1 -- addr2 u2 )
@@ -536,6 +763,234 @@ internal static partial class Words {
                 end.CopyTo(joined.AsSpan(at));
 
                 return PushCodes(state, joined.AsSpan(0, at + secondLength));
+            }),
+
+        ["PATH-CLEAN", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Leaves the shortest path that leads where the path in the string does, worked out from the text alone, as Go's filepath.Clean does.
+
+                S" notes//2026/./first.txt" PATH-CLEAN TYPE  \ notes/2026/first.txt
+                S" notes/drafts/../first.txt" PATH-CLEAN TYPE  \ notes/first.txt
+                S" ../notes/" PATH-CLEAN TYPE  \ ../notes
+
+            It leaves out each . and each extra /, and each .. along with the name before it.
+            A .. at the start of a relative path stays, since it leads out of the current folder, while one just after the / of a full path goes, since nothing is above the top.
+            It leaves . for an empty path, or one that cleans away to nothing, such as a/.., and keeps a full path full.
+
+            The file words read a path as PATH-CLEAN leaves it, but a program given the path doesn't, and follows a link before the .. after it.
+            So if notes/drafts is a link to a folder somewhere else, a program reads notes/drafts/../first.txt from that folder's parent, which REAL-PATH finds.
+
+            On Windows, \ separates folders too, and it leaves / between them.
+
+            PATH-CLEAN isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: FULL-PATH, RELATIVE-PATH, REAL-PATH, PATH-JOIN
+            """,
+            Lifetime.ShortLived()
+        ] =
+            Text((state, path) => {
+                var windows = OperatingSystem.IsWindows();
+                var root = windows ? Path.GetPathRoot(path) ?? "" : path.StartsWith('/') ? "/" : "";
+                var full = root.Length > 0 && (root[0] is '/' or '\\' || Path.IsPathFullyQualified(path));
+                List<string> parts = [];
+
+                foreach (var part in path[root.Length..].Split(windows ? ['/', '\\'] : ['/'])) {
+                    switch (part) {
+                        case "" or ".":
+                            break;
+                        case "..":
+                            if (parts.Count > 0 && parts[^1] != "..") {
+                                parts.RemoveAt(parts.Count - 1);
+                            }
+                            else if (!full) {
+                                parts.Add("..");
+                            }
+
+                            break;
+                        default:
+                            parts.Add(part);
+                            break;
+                    }
+                }
+
+                var start = root.Replace('\\', '/');
+                var clean = full && parts.Count > 0 && !start.EndsWith('/') ? $"{start}/{string.Join('/', parts)}" : start + string.Join('/', parts);
+
+                return PushText(state, clean.Length == 0 ? "." : clean);
+            }),
+
+        ["FULL-PATH", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Leaves the full path of the path in the string, which starts from the top of the disk, so it leads to the same place from any folder.
+            A path that isn't full is in the current folder, which SET-DIR changes.
+
+                S" /usr/local/../bin/" FULL-PATH TYPE  \ /usr/bin
+                S" notes.txt" FULL-PATH  2DUP BASENAME TYPE  \ notes.txt
+                DIRNAME 1- PAD 256 GET-DIR COMPARE .  \ 0
+
+            It cleans the path as PATH-CLEAN does, from the text alone, so .. takes away the name before it even if that's a link, and REAL-PATH follows links instead.
+            It doesn't need the file to exist.
+
+            It always works on the disk, even under FILE-SYSTEM-EXECUTE, since other file systems have no current folder.
+            On Windows, it starts with the drive, such as C:\, and leaves \ between folders, as the system does.
+            It throws exception -24 if the path has a null character in it.
+
+            FULL-PATH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: PATH-CLEAN, RELATIVE-PATH, REAL-PATH, GET-DIR, PROGRAM-PATH
+            """,
+            Lifetime.ShortLived()
+        ] =
+            Text((state, path) => path.Contains('\0')
+                ? Errors.Argument("Requires a path without a null character.")
+                : PushText(state, Path.TrimEndingDirectorySeparator(Path.GetFullPath(path.Length == 0 ? "." : path)))
+            ),
+
+        ["RELATIVE-PATH", """
+            ( addr1 u1 addr2 u2 -- addr3 u3 )
+
+            Leaves the path that leads from the folder in the second string to the place that the first leads to, so the first path is written from the second.
+
+                S" site/posts/first.md" S" site" RELATIVE-PATH TYPE  \ posts/first.md
+                S" site/style.css" S" site/posts" RELATIVE-PATH TYPE  \ ../style.css
+                S" site" S" site" RELATIVE-PATH TYPE  \ .
+
+            It takes the path first and the folder second, as Python's os.path.relpath does, which is the other way round from Go's filepath.Rel.
+            Either can be full or in the current folder, since it makes both full first, as FULL-PATH does, so the files don't need to exist.
+            It leaves / between folders, on Windows too.
+
+            On Windows and macOS, capital and small letters count as the same, as their file systems usually take them.
+            It throws exception -24 if no path leads from one to the other, as for two paths on different drives on Windows, or if a path has a null character in it.
+
+            RELATIVE-PATH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: FULL-PATH, PATH-CLEAN, PATH-JOIN
+            """,
+            Lifetime.ShortLived()
+        ] =
+            Regions((state, path, pathLength, folder, folderLength) => {
+                var target = ReadText(state, path, pathLength).ToString();
+                var from = ReadText(state, folder, folderLength).ToString();
+
+                if (target.Contains('\0') || from.Contains('\0')) {
+                    return Errors.Argument("Requires paths without a null character.");
+                }
+
+                var relative = Path.TrimEndingDirectorySeparator(Path.GetRelativePath(from.Length == 0 ? "." : from, target.Length == 0 ? "." : target));
+
+                return Path.IsPathRooted(relative)
+                    ? Errors.Argument($"Requires two paths that a relative path joins, but {target} and {from} are on different drives.")
+                    : PushText(state, OperatingSystem.IsWindows() ? relative.Replace('\\', '/') : relative);
+            }),
+
+        ["REAL-PATH", """
+            ( addr1 u1 -- addr2 u2 ior )
+
+            Leaves the full path of the file or folder that the path in the string leads to, asking the system at each step, so it follows every link on the way, as other programs do.
+            The ior is 0 if it worked or -67 if the path doesn't lead to a file or folder, as for a link to nothing, and then the string is empty.
+
+                S" cellar/wine" MAKE-DIR THROW
+                S" ln" S" -s" S" cellar/wine" S" racks" 4 RUN DROP FREE THROW
+                S" racks/.." REAL-PATH THROW BASENAME TYPE  \ cellar
+                S" racks/.." PATH-CLEAN TYPE  \ .
+
+            The file words read racks/.. as PATH-CLEAN leaves it, the current folder, while a program goes into the folder that racks leads to and then up, to cellar.
+            So give a path to REAL-PATH before handing it to a program and to the file words both, when it might go through a link.
+
+            It always asks the disk, even under FILE-SYSTEM-EXECUTE, since other file systems have no links.
+            On Windows, it follows symbolic links and junctions.
+            It throws exception -24 if the path has a null character in it.
+
+            REAL-PATH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: FULL-PATH, PATH-CLEAN, PATH-LINK, EACH-PATH
+            """,
+            Lifetime.ShortLived()
+        ] =
+            Text((state, path) => {
+                if (path.Contains('\0')) {
+                    return Errors.Argument("Requires a path without a null character.");
+                }
+
+                var real = state.Bundle?.EmbeddedFile(path) is not null || state.Bundle?.EmbeddedFolder(path) is not null ? Path.GetFullPath(path) : Resolve(path);
+
+                if (real is null) {
+                    state.Stack.Push(0, 0, -67);
+                    return Result.Ok;
+                }
+
+                if (PushText(state, real) is not Ok and var failed) {
+                    return failed;
+                }
+
+                state.Stack.Push(0);
+                return Result.Ok;
+
+                static string? Resolve(string path) {
+                    var full = Path.IsPathFullyQualified(path) ? path : Path.IsPathRooted(path) ? Path.GetFullPath(path) : Path.Join(Environment.CurrentDirectory, path);
+                    var root = Path.GetPathRoot(full) ?? "";
+                    List<string> pending = [];
+                    var current = root;
+                    var links = 0;
+
+                    Push(full[root.Length..]);
+
+                    try {
+                        while (pending.Count > 0) {
+                            var part = pending[^1];
+                            pending.RemoveAt(pending.Count - 1);
+
+                            if (part is "" or ".") {
+                                continue;
+                            }
+
+                            if (part == "..") {
+                                if (!Directory.Exists(current)) {
+                                    return null;
+                                }
+
+                                current = Path.GetDirectoryName(current) ?? current;
+                                continue;
+                            }
+
+                            var next = Path.Join(current, part);
+                            var file = new FileInfo(next);
+
+                            if (file.LinkTarget is not { } target) {
+                                if (!file.Exists && !Directory.Exists(next)) {
+                                    return null;
+                                }
+
+                                current = next;
+                            }
+                            else if (++links > 40) {
+                                return null;
+                            }
+                            else if (Path.IsPathFullyQualified(target)) {
+                                current = Path.GetPathRoot(target) ?? "";
+                                Push(target[current.Length..]);
+                            }
+                            else {
+                                Push(target);
+                            }
+                        }
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+                        return null;
+                    }
+
+                    return current;
+
+                    void Push(string rest) {
+                        var parts = rest.Split(OperatingSystem.IsWindows() ? ['/', '\\'] : ['/']);
+
+                        for (var i = parts.Length - 1; i >= 0; i--) {
+                            pending.Add(parts[i]);
+                        }
+                    }
+                }
             }),
 
         ["PROGRAM-PATH", """
@@ -746,6 +1201,12 @@ internal static partial class Words {
         ] =
             new(state => UserFolder(state, "LOCALAPPDATA", "XDG_CACHE_HOME", "Library/Caches", ".cache")),
     };
+
+    private const long PathFile = 1;
+    private const long PathDir = 2;
+    private const long PathLink = 3;
+    private const long SkipDir = 4;
+    private const long SkipAll = 5;
 
     private static bool IsSeparator(long code) =>
         code == '/' || code == '\\' && OperatingSystem.IsWindows();

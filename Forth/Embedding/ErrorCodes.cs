@@ -2,7 +2,7 @@ namespace Forth.Embedding;
 
 /// <summary>
 /// The error codes a host meets most often, as CATCH leaves them.
-/// Codes -1 to -79 are the Forth 2012 standard's, and codes -256 to -305 are Ian's Forth's own.
+/// Codes -1 to -79 are the Forth 2012 standard's, and codes -256 to -306 are Ian's Forth's own.
 /// </summary>
 public static class ErrorCodes {
     /// <summary>

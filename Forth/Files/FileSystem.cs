@@ -13,6 +13,31 @@ internal abstract class FileSystem {
 
     public abstract PathKind Status(string path);
 
+    public virtual IReadOnlyList<PathEntry> Entries(string folder) {
+        var names = List(folder);
+        var entries = new PathEntry[names.Count];
+
+        for (var i = 0; i < names.Count; i++) {
+            var path = Join(folder, names[i]);
+
+            try {
+                var kind = Status(path);
+                entries[i] = kind == PathKind.None ? new(names[i], PathKind.File, -67) : new(names[i], kind);
+            }
+            catch (Refusal refusal) {
+                entries[i] = new(names[i], PathKind.File, refusal.Error.Code);
+            }
+            catch (Exception exception) when (exception is (IOException and not Interruption) or UnauthorizedAccessException or ArgumentException) {
+                entries[i] = new(names[i], PathKind.File, -67);
+            }
+        }
+
+        return entries;
+    }
+
+    public long Unlisted(string folder) =>
+        Kind(folder) == PathKind.Folder ? Errors.UnreadableFolder : Errors.OpenDirFailed;
+
     public virtual Stream Create(string path, FileMode mode, FileAccess access) =>
         throw ReadOnly();
 

@@ -332,6 +332,16 @@ S" notes" S" 2026/first.txt" PATH-JOIN TYPE  \ notes/2026/first.txt
 
 They work on the text alone, so the files don't have to exist. A name that starts with a dot, such as `.bashrc`, has no extension, and `PATH-JOIN` leaves the second path as it is if it starts from the root.
 
+`PATH-CLEAN` tidies a path, taking out each `.` and doubled `/`, and each `..` along with the name before it. `RELATIVE-PATH` leaves the way from a folder to a path, such as the link from a page to its style sheet, and `FULL-PATH` makes a path start from the top of the disk, from the current folder:
+
+```forth
+S" notes/./2026//../first.txt" PATH-CLEAN TYPE  \ notes/first.txt
+S" site/style.css" S" site/posts" RELATIVE-PATH TYPE  \ ../style.css
+S" notes" FULL-PATH BASENAME TYPE  \ notes
+```
+
+They work on the text alone too, so a `..` after a link can lead somewhere else, as [Folders](#folders) shows.
+
 ## Folders
 
 `MAKE-DIR` makes a folder, along with any folders it's in that don't exist yet. `FILE-EXISTS?` and `DIR-EXISTS?` check whether a file or folder is there:
@@ -348,6 +358,23 @@ S" notes/2026/first.txt" FILE-EXISTS? .  \ -1
 ```forth
 : .NAME ( addr u -- )  TYPE SPACE ;
 S" notes/**/*.txt" ' .NAME GLOB  \ notes/2026/first.txt notes/2026/second.txt
+```
+
+`EACH-PATH` walks a folder instead, running a word on every file, folder and link inside it, each folder before what's in it. The word gets the path, what kind of path it is, and an ior for anything that went wrong with it, and leaves 0 to go on, so this one prints every path under `notes`:
+
+```forth
+: .PATH ( addr u kind ior -- n )  2DROP TYPE SPACE 0 ;
+S" notes" ' .PATH EACH-PATH THROW  \ notes/2026 notes/2026/first.txt notes/2026/second.txt
+```
+
+Where `GLOB` treats a folder it can't read as empty and says nothing, `EACH-PATH` gives the word that folder with ior -306, and the word decides whether to carry on. It leaves `SKIP-DIR` to skip what's in a folder, such as a `.git` folder, `SKIP-ALL` to stop early, and any other number to stop with that number as `EACH-PATH`'s ior, so the `THROW` above reports the word's own failure as well as one reading `notes` itself.
+
+`EACH-PATH` doesn't follow links, so a link comes to the word as `PATH-LINK`, whether it leads to a file, a folder or nowhere. Links are also where the file words and other programs can disagree about a path. The file words read a path as `PATH-CLEAN` leaves it, from the text alone, while a program that `RUN` starts gets the path as it is, and the system follows a link before the `..` after it. `REAL-PATH` asks the system, so a path that goes both to the file words and to a program names the same place for both once it has been through `REAL-PATH`:
+
+```forth
+S" ln" S" -s" S" notes/2026" S" this-year" 4 RUN DROP FREE THROW
+S" this-year/.." PATH-CLEAN TYPE  \ .
+S" this-year/.." REAL-PATH THROW BASENAME TYPE  \ notes
 ```
 
 `SET-DIR` changes the current folder, which is where file names that don't start from the root are looked for, and `GET-DIR` leaves it:
@@ -385,7 +412,7 @@ LIST-SHOPPING  \ - milk
 \ - eggs
 ```
 
-`SPIT-FILE`, `MAKE-DIR`, `DELETE-FILE` and the other words that change files change a memory file system's files as they would the disk's, so the test can look at what the word wrote too. Its files last until `FREE` gives it back.
+`SPIT-FILE`, `MAKE-DIR`, `DELETE-FILE` and the other words that change files change a memory file system's files as they would the disk's, so the test can look at what the word wrote too. `FILE-MODIFIED` and `FILE-MODE` work on them as well, with times from the clock of the task that wrote each file, so a test under `FAKE-CLOCK-EXECUTE` sees the fake time. Its files last until `FREE` gives it back.
 
 Afterwards, the words go back to the file system they used before, even if the word throws an exception. Only the task that runs `FILE-SYSTEM-EXECUTE` changes file systems, and `DISK` leaves the disk, so a word can still reach it with another `FILE-SYSTEM-EXECUTE`. `ZIP-SYSTEM` and `TAR-SYSTEM` read an open zip or tar file as a file system, as [Compressed files and archives](Data.md#compressed-files-and-archives) shows.
 

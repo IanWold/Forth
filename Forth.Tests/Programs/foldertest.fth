@@ -135,6 +135,71 @@ T{ S" tree/tmp" DELETE-DIR -> -267 }T
 T{ S" tree/src" DELETE-DIR S" tree/a.fth" DELETE-DIR S" " DELETE-DIR -> -267 -267 -267 }T
 T{ S" tree/src" DIR-EXISTS? S" tree/a.fth" FILE-EXISTS? -> TRUE TRUE }T
 
+TESTING EACH-PATH PATH-FILE PATH-DIR PATH-LINK SKIP-DIR SKIP-ALL
+
+VARIABLE WALKED
+: WALK-NOTE ( kind ior -- )
+    ?DUP IF  S" (" WALKED $+!  N>S WALKED $+!  S" )" WALKED $+!  THEN
+    DUP PATH-DIR = IF  DROP S" / "  ELSE  PATH-LINK = IF S" @ " ELSE S"  " THEN  THEN  WALKED $+! ;
+: WALK-PATH ( addr u kind ior -- n )  2SWAP WALKED $+!  WALK-NOTE 0 ;
+: WALKING ( addr u -- ior addr2 u2 )  S" " WALKED $!  ['] WALK-PATH EACH-PATH  WALKED $@ ;
+: TREE-PATHS ( -- addr u )  S" tree/.git/ tree/.git/config.fth tree/.hidden.fth tree/B.fth tree/a.fth tree/empty/ tree/notes.txt tree/src/ tree/src/lib/ tree/src/lib/readme.txt tree/src/lib/util.fth tree/src/main.fth " ;
+
+T{ PATH-FILE PATH-DIR PATH-LINK SKIP-DIR SKIP-ALL -> 1 2 3 4 5 }T
+T{ S" tree" WALKING TREE-PATHS S= -> 0 TRUE }T
+T{ S" tree/" WALKING TREE-PATHS S= -> 0 TRUE }T
+T{ S" tree//" WALKING TREE-PATHS S= -> 0 TRUE }T
+T{ S" ./tree/src" WALKING S" ./tree/src/lib/ ./tree/src/lib/readme.txt ./tree/src/lib/util.fth ./tree/src/main.fth " S= -> 0 TRUE }T
+T{ S" tree/empty" WALKING NIP -> 0 0 }T
+T{ S" tree/src" SET-DIR -> 0 }T
+T{ S" " WALKING S" lib/ lib/readme.txt lib/util.fth main.fth " S= -> 0 TRUE }T
+T{ S" ." WALKING S" lib/ lib/readme.txt lib/util.fth main.fth " S= -> 0 TRUE }T
+T{ S" ./" WALKING S" lib/ lib/readme.txt lib/util.fth main.fth " S= -> 0 TRUE }T
+T{ GO-HOME -> 0 }T
+T{ HOME #HOME @ S" tree/src/lib" PATH-JOIN WALKING S" /tree/src/lib/util.fth " STRING-SUFFIX?  WALKED $@ HOME #HOME @ STRING-PREFIX? -> 0 TRUE TRUE }T
+T{ S" tree/missing" WALKING NIP  S" tree/a.fth" WALKING NIP  S" tree" 0 ' EACH-PATH CATCH NIP NIP NIP -> -263 0 -263 0 -256 }T
+
+: SKIP-SRC ( addr u kind ior -- n )  2OVER S" tree/src" S= >R WALK-PATH DROP R> IF SKIP-DIR ELSE 0 THEN ;
+: SKIP-AFTER-A ( addr u kind ior -- n )  2OVER S" tree/a.fth" S= >R WALK-PATH DROP R> IF SKIP-DIR ELSE 0 THEN ;
+: STOP-AT-B ( addr u kind ior -- n )  2OVER S" tree/B.fth" S= >R WALK-PATH DROP R> IF SKIP-ALL ELSE 0 THEN ;
+: FAIL-AT-B ( addr u kind ior -- n )  2OVER S" tree/B.fth" S= >R WALK-PATH DROP R> IF -1234 ELSE 0 THEN ;
+: THROW-AT-B ( addr u kind ior -- n )  2OVER S" tree/B.fth" S= >R WALK-PATH DROP R> IF 99 THROW THEN 0 ;
+: LEAVE-NOTHING ( addr u kind ior -- )  2DROP 2DROP ;
+: SKIP-FILE ( addr u kind ior -- n )  OVER PATH-FILE = >R WALK-PATH DROP R> IF SKIP-DIR ELSE 0 THEN ;
+: WALKED-WITH ( addr u xt -- ior addr2 u2 )  S" " WALKED $!  EACH-PATH  WALKED $@ ;
+T{ S" tree" ' SKIP-SRC WALKED-WITH S" tree/.git/ tree/.git/config.fth tree/.hidden.fth tree/B.fth tree/a.fth tree/empty/ tree/notes.txt tree/src/ " S= -> 0 TRUE }T
+T{ S" tree" ' SKIP-AFTER-A WALKED-WITH S" tree/.git/ tree/.git/config.fth tree/.hidden.fth tree/B.fth tree/a.fth " S= -> 0 TRUE }T
+T{ S" tree" ' STOP-AT-B WALKED-WITH S" tree/.git/ tree/.git/config.fth tree/.hidden.fth tree/B.fth " S= -> 0 TRUE }T
+T{ S" tree" ' FAIL-AT-B WALKED-WITH S" tree/.git/ tree/.git/config.fth tree/.hidden.fth tree/B.fth " S= -> -1234 TRUE }T
+T{ S" " WALKED $!  S" tree" ' THROW-AT-B ' EACH-PATH CATCH NIP NIP NIP  WALKED $@ S" tree/.git/ tree/.git/config.fth tree/.hidden.fth tree/B.fth " S= -> 99 TRUE }T
+T{ S" tree" ' LEAVE-NOTHING ' EACH-PATH CATCH NIP NIP NIP -> -4 }T
+T{ S" tree/src" ' SKIP-FILE WALKED-WITH S" tree/src/lib/ tree/src/lib/readme.txt tree/src/main.fth " S= -> 0 TRUE }T
+
+T{ S" walk/sub/deep" MAKE-DIR S" walk/kept" MAKE-DIR S" walk/locked" MAKE-DIR -> 0 0 0 }T
+T{ S" walk/sub/deep/file.txt" TOUCH S" walk/sub/doomed.txt" TOUCH S" walk/locked/secret.txt" TOUCH -> }T
+T{ S" ln -s ../kept walk/sub/to-folder && ln -s doomed.txt walk/sub/to-file && ln -s nowhere walk/sub/broken && ln -s .. walk/sub/up" SYSTEM $? -> 0 }T
+T{ S" walk/sub" WALKING S" walk/sub/broken@ walk/sub/deep/ walk/sub/deep/file.txt walk/sub/doomed.txt walk/sub/to-file@ walk/sub/to-folder@ walk/sub/up@ " S= -> 0 TRUE }T
+T{ S" walk/sub/broken" FILE-STATUS NIP  S" walk/sub/broken" FILE-EXISTS?  S" walk/sub/broken" DISK FS-STATUS -> -67 FALSE 0 -67 }T
+T{ S" walk/sub/to-file" FILE-STATUS NIP  S" walk/sub/to-folder" DISK FS-STATUS  S" walk/sub/to-folder" DIR-EXISTS? -> 0 TRUE 0 TRUE }T
+T{ S" walk/sub/to-folder" WALKING NIP  S" walk/sub/broken" WALKING NIP -> 0 0 -263 0 }T
+
+: DELETE-AS-WALKED ( addr u kind ior -- n )  2OVER S" walk/sub/deep" S= IF  S" walk/sub/doomed.txt" DELETE-FILE THROW  THEN  WALK-PATH ;
+T{ S" walk/sub" ' DELETE-AS-WALKED WALKED-WITH S" walk/sub/broken@ walk/sub/deep/ walk/sub/deep/file.txt walk/sub/doomed.txt walk/sub/to-file@ walk/sub/to-folder@ walk/sub/up@ " S= -> 0 TRUE }T
+T{ S" walk/sub/doomed.txt" FILE-EXISTS? -> FALSE }T
+
+T{ 0 S" walk/locked" SET-FILE-MODE -> 0 }T
+S" walk/locked" DISK ' 2DROP FS-DIR 0<> [IF]
+T{ S" walk" WALKING S" walk/kept/ walk/locked(-306)/ walk/sub/ walk/sub/broken@ walk/sub/deep/ walk/sub/deep/file.txt walk/sub/to-file@ walk/sub/to-folder@ walk/sub/up@ " S= -> 0 TRUE }T
+T{ S" walk/locked" WALKING NIP  S" walk/locked" DISK ' 2DROP FS-DIR  S" walk/locked" OPEN-DIR NIP -> -306 0 -306 -306 }T
+T{ S" walk/locked" DIR-EXISTS? S" walk/missing" OPEN-DIR NIP S" walk/kept" OPEN-DIR SWAP CLOSE-DIR -> TRUE -263 0 0 }T
+: UNLOCKED-ONLY ( addr u kind ior -- n )  DUP -306 = IF  2SWAP WALKED $+! WALK-NOTE SKIP-ALL  ELSE  WALK-PATH  THEN ;
+T{ S" walk" ' UNLOCKED-ONLY WALKED-WITH S" walk/kept/ walk/locked(-306)/ " S= -> 0 TRUE }T
+: STOP-UNREADABLE ( addr u kind ior -- n )  DUP IF NIP NIP NIP EXIT THEN  WALK-PATH ;
+T{ S" walk" ' STOP-UNREADABLE WALKED-WITH S" walk/kept/ " S= -> -306 TRUE }T
+[THEN]
+T{ 448 S" walk/locked" SET-FILE-MODE S" walk" DELETE-TREE S" walk" DIR-EXISTS? -> 0 0 FALSE }T
+T{ WALKED $FREE -> }T
+
 TESTING INCLUDE AND BLOCKS AFTER SET-DIR
 
 T{ S" 1 TO HELPED" S" tree/src/helper.fth" SPIT-FILE -> }T
@@ -169,6 +234,43 @@ T{ S" a" S" /etc/hosts" PATH-JOIN S" /etc/hosts" S= S" /" S" b" PATH-JOIN S" /b"
 T{ S" " S" b" PATH-JOIN S" b" S= S" a" S" " PATH-JOIN S" a" S= S" " S" " PATH-JOIN NIP -> TRUE TRUE 0 }T
 T{ S" a" S" ../b" PATH-JOIN S" a/../b" S= S" né" S" 😀" PATH-JOIN S" né/😀" S= -> TRUE TRUE }T
 T{ S" photos/2026/beach.jpg" 2DUP DIRNAME 2SWAP BASENAME PATH-JOIN S" photos/2026/beach.jpg" S= -> TRUE }T
+
+TESTING PATH-CLEAN FULL-PATH RELATIVE-PATH REAL-PATH
+
+: CLEANS ( addr1 u1 addr2 u2 -- flag )  2SWAP PATH-CLEAN S= ;
+T{ S" abc" S" abc" CLEANS  S" abc/def" S" abc/def" CLEANS  S" a/b/c" S" a/b/c" CLEANS  S" ." S" ." CLEANS -> TRUE TRUE TRUE TRUE }T
+T{ S" .." S" .." CLEANS  S" ../.." S" ../.." CLEANS  S" ../../abc" S" ../../abc" CLEANS  S" /abc" S" /abc" CLEANS  S" /" S" /" CLEANS -> TRUE TRUE TRUE TRUE TRUE }T
+T{ S" " S" ." CLEANS  S" abc/" S" abc" CLEANS  S" abc/def/" S" abc/def" CLEANS  S" ./" S" ." CLEANS  S" ../" S" .." CLEANS  S" /abc/" S" /abc" CLEANS -> TRUE TRUE TRUE TRUE TRUE TRUE }T
+T{ S" abc//def//ghi" S" abc/def/ghi" CLEANS  S" //abc" S" /abc" CLEANS  S" ///abc" S" /abc" CLEANS  S" //abc//" S" /abc" CLEANS  S" abc//" S" abc" CLEANS -> TRUE TRUE TRUE TRUE TRUE }T
+T{ S" abc/./def" S" abc/def" CLEANS  S" /./abc/def" S" /abc/def" CLEANS  S" abc/." S" abc" CLEANS -> TRUE TRUE TRUE }T
+T{ S" abc/def/ghi/../jkl" S" abc/def/jkl" CLEANS  S" abc/def/../ghi/../jkl" S" abc/jkl" CLEANS  S" abc/def/.." S" abc" CLEANS  S" abc/def/../.." S" ." CLEANS -> TRUE TRUE TRUE TRUE }T
+T{ S" /abc/def/../.." S" /" CLEANS  S" abc/def/../../.." S" .." CLEANS  S" /abc/def/../../.." S" /" CLEANS  S" abc/def/../../../ghi/jkl/../../../mno" S" ../../mno" CLEANS -> TRUE TRUE TRUE TRUE }T
+T{ S" abc/./../def" S" def" CLEANS  S" abc//./../def" S" def" CLEANS  S" abc/../../././../def" S" ../../def" CLEANS  S" a\b/../c" S" c" CLEANS  S" né/😀/../x" S" né/x" CLEANS -> TRUE TRUE TRUE TRUE TRUE }T
+
+T{ S" " FULL-PATH HOME #HOME @ S=  S" ." FULL-PATH HOME #HOME @ S=  S" tree/../" FULL-PATH HOME #HOME @ S= -> TRUE TRUE TRUE }T
+T{ S" tree/src/../a.fth" FULL-PATH SAVE-MEM OVER FREE-LATER DROP  HOME #HOME @ S" tree/a.fth" PATH-JOIN S= -> TRUE }T
+T{ S" /usr/local/../bin/" FULL-PATH S" /usr/bin" S=  S" /" FULL-PATH S" /" S=  S" //a//b/" FULL-PATH S" /a/b" S= -> TRUE TRUE TRUE }T
+T{ S\" a\zb" ' FULL-PATH CATCH NIP NIP -> -24 }T
+
+: RELATIVE= ( addr1 u1 addr2 u2 addr3 u3 -- flag )  2>R RELATIVE-PATH 2R> S= ;
+T{ S" site/posts/first.md" S" site" S" posts/first.md" RELATIVE=  S" site/style.css" S" site/posts" S" ../style.css" RELATIVE= -> TRUE TRUE }T
+T{ S" site" S" site" S" ." RELATIVE=  S" site/" S" site/posts/" S" .." RELATIVE=  S" site/posts" S" site/posts/drafts/old" S" ../.." RELATIVE= -> TRUE TRUE TRUE }T
+T{ S" a/b" S" c/d" S" ../../a/b" RELATIVE=  S" ../x" S" y" S" ../../x" RELATIVE=  S" /usr/bin" S" /usr/local/lib" S" ../../bin" RELATIVE= -> TRUE TRUE TRUE }T
+T{ S" tree/a.fth" HOME #HOME @ S" tree/a.fth" RELATIVE=  S" tree" S" " S" tree" RELATIVE=  S" Site/x" S" site" S" ../Site/x" RELATIVE= -> TRUE TRUE TRUE }T
+T{ HOME #HOME @ S" tree/a.fth" PATH-JOIN S" tree" S" a.fth" RELATIVE= -> TRUE }T
+T{ S\" a\zb" S" a" ' RELATIVE-PATH CATCH NIP NIP NIP NIP  S" a" S\" a\zb" ' RELATIVE-PATH CATCH NIP NIP NIP NIP -> -24 -24 }T
+
+: REAL= ( addr1 u1 addr2 u2 -- flag ior )  2SWAP REAL-PATH >R S= R> ;
+: REAL-IS ( addr1 u1 addr2 u2 -- flag ior )  HOME #HOME @ 2SWAP PATH-JOIN SAVE-MEM OVER FREE-LATER DROP  REAL= ;
+T{ S" real/cellar/wine" MAKE-DIR S" real/notes.txt" TOUCH -> 0 }T
+T{ S" ln -s cellar/wine real/racks && ln -s /usr real/abs && ln -s loop2 real/loop1 && ln -s loop1 real/loop2 && ln -s missing real/broken && ln -s racks real/again && ln -s ../notes.txt real/cellar/note" SYSTEM $? -> 0 }T
+T{ S" real/racks/.." S" real/cellar" REAL-IS  S" real/racks/.." PATH-CLEAN S" real" S= -> TRUE 0 TRUE }T
+T{ S" real/racks" S" real/cellar/wine" REAL-IS  S" real/again/../.." S" real" REAL-IS  S" real/./notes.txt" S" real/notes.txt" REAL-IS -> TRUE 0 TRUE 0 TRUE 0 }T
+T{ S" real/cellar/note" S" real/notes.txt" REAL-IS  S" " S" " REAL-IS  S" real/cellar/wine/../../notes.txt" S" real/notes.txt" REAL-IS -> TRUE 0 TRUE 0 TRUE 0 }T
+T{ S" real/abs/bin" S" /usr/bin" REAL=  S" /" S" /" REAL=  S" /.." S" /" REAL= -> TRUE 0 TRUE 0 TRUE 0 }T
+T{ S" real/loop1" REAL-PATH  S" real/broken" REAL-PATH  S" real/missing" REAL-PATH  S" real/notes.txt/.." REAL-PATH -> 0 0 -67 0 0 -67 0 0 -67 0 0 -67 }T
+T{ S\" a\zb" ' REAL-PATH CATCH NIP NIP -> -24 }T
+T{ S" real" DELETE-TREE -> 0 }T
 
 TESTING PROGRAM-PATH
 

@@ -89,6 +89,7 @@ internal static class Errors {
     public const long NotRunning = -302;
     public const long TlsUnavailable = -304;
     public const long Forgotten = -305;
+    public const long UnreadableFolder = -306;
     public const long Leaving = long.MinValue;
     public const long FirstException = -2048;
 
@@ -230,6 +231,7 @@ internal static class Errors {
             <= InvalidToken when InvalidToken - code < Extended.Length => Extended[InvalidToken - code],
             TlsUnavailable => "TLS unavailable.",
             Forgotten => "Word forgotten.",
+            UnreadableFolder => "Unable to read a folder.",
             _ => $"Uncaught exception {code}.",
         });
 

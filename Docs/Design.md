@@ -351,6 +351,15 @@ OPEN-HASH is a writer over one of the hashes, in C# beside them, and DIGEST leav
 MEMORY-PIPE joins two tasks through room for u characters, as they are, and its waits are a channel's, so TIMEOUT-EXECUTE, KILL, the fake clock and deadlock detection work on it.
 It has no -EXECUTE form, since its two ends usually belong to two tasks, and each closes its own: closing the writing end lets the reader finish, and closing the reading end makes the next write leave -76, as a socket's peer closing does.
 
+## Paths are text to the file words
+
+The file words take a path as text, and clean it as PATH-CLEAN does before the system sees it, as .NET and Go's filepath.Clean do, so `notes/drafts/..` is `notes` to them whatever drafts is.
+A program that RUN starts gets its arguments as they are, and the system follows a link before the `..` after it, so when drafts is a link to a folder elsewhere, the program's `notes/drafts/..` is that folder's parent.
+REAL-PATH asks the system instead, link by link, so a path that goes both to the file words and to a program names one place for both once it has been through REAL-PATH.
+FULL-PATH, RELATIVE-PATH and PATH-CLEAN work on the text alone, as the file words do, so they never touch the disk and the files don't need to exist.
+EACH-PATH doesn't follow links and gives each one as PATH-LINK, so a walk can't loop, or leave the folder it was given.
+The other file systems have no links, and refuse a path that starts with / or has .. in it, so a path can't lead out of them.
+
 ## Comments and contracts
 
 A stack comment on your definition documents it.
