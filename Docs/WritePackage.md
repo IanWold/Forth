@@ -107,6 +107,25 @@ $ ians-forth --format --check
 
 The template's other files are about `wind` as well. Rewrite `README.md` for `roman`, with what it does, the `DEPENDS` line that a program needs to use it, an example, and how to test it, and delete its section about starting from the template. Change the first paragraph of `AGENTS.md`, which tells a coding agent what the package is, and put your name in `LICENSE`, or choose another license. The workflow, in `.github/workflows/test.yml`, runs whatever tests are in `tests`, so it can stay as it is.
 
+Someone deciding whether to use the package reads its repository before they load it, so it's worth a page there with its words and their help. In the package's folder, `--words` finds the package by the name of the file that `MAIN` names, and `--markdown` writes the words as a page laid out like the reference for Ian's Forth's own words:
+
+```console
+$ ians-forth --words roman --markdown > REFERENCE.md
+$ cat REFERENCE.md
+# roman
+
+These are the words in the roman package for Ian's Forth, with the help that `ians-forth --help` prints for each one.
+
+A program whose project.fth depends on the package types `REQUIRE roman` before using them.
+
+## `.ROMAN ( n -- )`
+
+Prints n in Roman numerals, with no space after it.
+It prints nothing for zero or a negative number.
+```
+
+Link to it from the README, and write it again whenever a word's help changes.
+
 ## Publishing it
 
 A version of a package is a tag in its git repository. Tags are versions such as `v1.0.0`: change the last number for a fix, the middle one when you add words, and the first one when you change words in a way that could break the programs that use them. Commit the package, tag the first version, and push them both to GitHub:
@@ -203,12 +222,13 @@ T{ 4 S" IV" ' .ROMAN PRINTS? -> TRUE }T
 T{ 0 S" N" ' .ROMAN PRINTS? -> TRUE }T
 ```
 
-It's a new feature, so it's version 1.1.0. Run the tests, then commit it, tag it and push it:
+It's a new feature, so it's version 1.1.0. Run the tests, write the reference again, since the help has changed, then commit it, tag it and push it:
 
 ```console
 $ cd ../roman
 $ ians-forth --test tests/*.fth
 4 tests passed.
+$ ians-forth --words roman --markdown > REFERENCE.md
 $ git commit -q -a -m "Print zero as N"
 $ git tag v1.1.0
 $ git push -q origin main --tags

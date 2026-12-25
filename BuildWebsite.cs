@@ -15,8 +15,6 @@ Directory.SetCurrentDirectory((string)AppContext.GetData("EntryPointFileDirector
 var link = new Regex(@"\]\((\w+)\.md(#[\w-]*)?\)");
 var block = new Regex(@"<pre><code(?: class=""language-(?<language>[\w-]+)"")?>(?<code>[^<]*)</code></pre>");
 var stack = new Regex(@"\S+");
-var misread = new Regex(@"^(?:>|#{1,6}(?: |$)|[+*](?: |$)|-$|```|~~~|<[A-Za-z/!?]|[-*_=](?: *[-*_=]){2,} *$|=+ *$)");
-var numbered = new Regex(@"^(\d{1,9})([.)])(?= |$)");
 var fenced = new Regex(@"^```[\s\S]*?^```", RegexOptions.Multiline);
 var markdownLink = new Regex(@"\]\((?<target>[^)#\s]*)[^)]*\)");
 
@@ -44,7 +42,8 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 Words.Page(set.Name),
                 set.Package is null && set.WordList != "FORTH" ? set.WordList : null,
                 set.Package,
-                [.. set.Words.Select(record => new Entry(record.Name, record.Written, record.Reference![Words.Site.Length..]))]
+                [.. set.Words.Select(record => new Entry(record.Name, record.Written, record.Reference![Words.Site.Length..]))],
+                set
             ))
             .OrderBy(s => s.Heading)
             .ToArray();
@@ -109,34 +108,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 }
             ));
 
-            var markdown = new StringBuilder($"# {section.Heading}\n\nThese are the words in the {section.Heading} word set of Ian's Forth, with the help that `ians-forth --help` prints for each one.\n");
-
-            if (section.List is { } named) {
-                markdown.Append($"\nApart from `{named}` itself, these words are in the {named} word list, so type `ALSO {named}` before using them.\n");
-            }
-
-            if (section.Package is { } required) {
-                markdown.Append($"\nThese words are in the {required} package, which comes with Ian's Forth, so type `REQUIRE {required}` before using them.\n");
-            }
-
-            foreach (var entry in section.Entries) {
-                var blocks = entry.Help[(entry.Name.Length + 1)..].Split("\n\n");
-
-                markdown.Append($"\n## `{entry.Name} {blocks[0]}`\n");
-
-                foreach (var block in blocks.Skip(1)) {
-                    var lines = block.Split('\n');
-
-                    markdown.Append('\n').Append(block switch {
-                        ['-', ' ', ..] => block,
-                        _ when block.StartsWith("    ") => $"```forth\n{string.Join('\n', lines.Select(line => line[4..]))}\n```",
-                        _ when block.StartsWith("See also") => $"See also: {string.Join(", ", block[10..].Split(", ").Select(name => $"[`{name}`]({pages[name]}.md)"))}",
-                        _ => string.Join('\n', lines.Select(line => numbered.Replace(misread.IsMatch(line) ? $"\\{line}" : line, "$1\\$2"))),
-                    }).Append('\n');
-                }
-            }
-
-            project.AddOutput(new MetalsharpFile(markdown.ToString(), $"./{section.Page}.md"));
+            project.AddOutput(new MetalsharpFile(ReferencePage.Write(section.Set, name => $"{pages[name]}.md"), $"./{section.Page}.md"));
         }
     })
     .UseMarkdown()
@@ -317,6 +289,6 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
     })
     .Build();
 
-record Section(string Heading, string Page, string? List, string? Package, Entry[] Entries);
+record Section(string Heading, string Page, string? List, string? Package, Entry[] Entries, SetRecord Set);
 
 record Entry(string Name, string Help, string Link);

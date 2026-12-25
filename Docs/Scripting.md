@@ -814,7 +814,7 @@ UUID7 ( -- addr u )
 S>UUID? ( addr1 u1 -- addr2 u2 flag )
 ```
 
-In a project, all three know the words of the packages that `project.fth` names too, once `ians-forth --get` has fetched them. They read the packages as `--check` does, without running them, and say which packages they couldn't read and why.
+In a project, all three know the words of the packages that `project.fth` names too, once `ians-forth --get` has fetched them. They read the packages as `--check` does, without running them, and say which packages they couldn't read and why. In a package's own folder, `--words` also takes the package's name, which is the name of the file that `MAIN` names without its `.fth`, and lists the package's public words.
 
 ## Output for other programs
 
@@ -855,6 +855,17 @@ A word's record is what its help says, in parts:
 A set has its `name`, `layer`, `wordList` and `package`, and a `count` of its words. When a package of the project's can't be read, its `count` is null, and `problem` says why.
 
 A record of `--portability`'s has the word's `name`, its `group`, which is `ians-forth`, `package`, `platform`, `tested` or `unknown`, for the headings of the text, the `package` and the `platform` it comes from, or null, the `file`, `line` and `column` where it's used, and the `message` that the language server shows for it.
+
+With `--markdown`, `--help WORD` and `--words SET` print Markdown instead, laid out as the [reference](https://ian.wold.guru/Forth/reference.html)'s pages are, with a heading for each word and its stack effect, and its examples as Forth code:
+
+```console
+$ ians-forth --help ABS --markdown | head -n 3
+## `ABS ( n -- u )`
+
+Leaves the absolute value of a number, which is the number without its sign.
+```
+
+A word named in See also links to its place in the reference, or is left as code when it belongs to a package that the reference doesn't have. Standard output has only the Markdown on it, and with any other command `--markdown` says what it works with and leaves with exit status 1. It's how a package gets a reference of its own: in the package's folder, `ians-forth --words NAME --markdown > REFERENCE.md` writes a page of its public words and their help, as the [package tutorial](WritePackage.md#the-rest-of-the-template) does.
 
 ## Building a program to share
 

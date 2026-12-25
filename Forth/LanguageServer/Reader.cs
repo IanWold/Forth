@@ -3,7 +3,7 @@ namespace Forth;
 internal class Reader(Func<string, string[]?> open) {
     private readonly HashSet<string> reading = [];
 
-    public Analysis Read(string path, CancellationToken cancellation = default) {
+    public Analysis Read(string path, CancellationToken cancellation = default, Scope? package = null) {
         var full = Path.GetFullPath(path);
         var state = new State(new Output(TextWriter.Null), new Input(TextReader.Null), ["ians-forth", full], TextWriter.Null) { Main = full, Inspecting = true };
         var folder = Path.GetDirectoryName(full) ?? full;
@@ -24,7 +24,18 @@ internal class Reader(Func<string, string[]?> open) {
 
         if (open(full) is { } text) {
             try {
-                new Pass(this, analysis, full, text, null).Run();
+                if (package is null) {
+                    new Pass(this, analysis, full, text, null).Run();
+                }
+                else {
+                    state.PackageScopes[package.Root] = package;
+
+                    Packages.Load(state, new(full, false, package.Root), () => {
+                        new Pass(this, analysis, full, text, package.Name).Run();
+                        state.Stack.Clear();
+                        return Result.Ok;
+                    });
+                }
             }
             catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) {
             }

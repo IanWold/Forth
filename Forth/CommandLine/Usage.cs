@@ -30,6 +30,7 @@ internal static class Usage {
         ("ians-forth --words SET", "List the words in a set, with their stack effects"),
         ("ians-forth --version", "Print Ian's Forth's version"),
         ("ians-forth --json ...", "With --version, --help, --search, --words or --portability, print JSON instead of text"),
+        ("ians-forth --markdown ...", "With --help WORD or --words SET, print Markdown instead of text"),
     ];
 
     public static string Text =>

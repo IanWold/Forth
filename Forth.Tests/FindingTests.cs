@@ -8,6 +8,9 @@ public partial class FindingTests {
     [GeneratedRegex(@"\\([\\`*_\[\]<>#|~&])")]
     private static partial Regex Escaped();
 
+    [GeneratedRegex(@"\[`(?<name>[^`]+)`\]\((?<page>reference-[\w-]+)\.md\)")]
+    private static partial Regex SiteLink();
+
     private static readonly string Program = Path.Combine(AppContext.BaseDirectory, "ians-forth");
 
     [Fact(Timeout = 60_000)]
@@ -224,6 +227,150 @@ public partial class FindingTests {
         Assert.StartsWith("RAINFALL ( mm -- in )  Turns millimetres of rain into inches. (in the gauges package)\n", (await Run(station, "--search", "rain")).Output);
         Assert.Equal((1, "", "Unable to recognize GUSTS.\nDid you mean GUST (in the gauges package)?\n"), await Run(station, "--help", "GUSTS"));
         Assert.Equal((1, "", "Unable to recognize RAINFALL.\nTry ians-forth --search 'RAINFALL', which looks through the help as well as the names.\n"), await Run(workspace, "--help", "RAINFALL"));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task WritesAPackagesReferenceAsMarkdown() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(WritesAPackagesReferenceAsMarkdown));
+        var station = Path.Combine(workspace, "station");
+        var repository = Path.Combine(workspace, "repos", "tides");
+
+        Directory.CreateDirectory(station);
+        Directory.CreateDirectory(repository);
+        await File.WriteAllTextAsync(Path.Combine(station, "project.fth"), "DEPENDS tides ../repos/tides v1.0.0\n", cancellation);
+        await File.WriteAllTextAsync(Path.Combine(repository, "project.fth"), "MAIN tides.fth\n", cancellation);
+        await File.WriteAllTextAsync(
+            Path.Combine(repository, "tides.fth"),
+            """
+            \ Tides: high and low water in a harbour.
+            \ Exports: LUNAR-DAY TIDAL-RANGE NEXT-HIGH
+
+            PACKAGE TIDES-HELPERS
+
+            : HALF-DAY ( -- minutes )  745 ;
+
+            PUBLIC
+
+            VARIABLE LUNAR-DAY
+
+            : TIDAL-RANGE ( high low -- cm )  - ;
+            \G Leaves the range of a tide in centimetres, the height of high water less the height of low water.
+            \G
+            \G     420 60 TIDAL-RANGE .  \ 360
+            \G
+            \G See also: NEXT-HIGH, HALF-DAY, ABS
+
+            : NEXT-HIGH ( minutes1 -- minutes2 )  HALF-DAY + ;
+            \G Leaves the time of the next high water, in minutes after midnight, from the time of the last one.
+            \G A time of 1440 or more is on the next day.
+            \G
+            \G See also: TIDAL-RANGE, FORWARD
+
+            END-PACKAGE
+
+            """,
+            cancellation
+        );
+        Git(repository, "init", "-q");
+        Git(repository, "add", "-A");
+        Git(repository, "commit", "-q", "-m", "v1.0.0");
+        Git(repository, "tag", "v1.0.0");
+
+        const string Page = """
+            # tides
+
+            These are the words in the tides package for Ian's Forth, with the help that `ians-forth --help` prints for each one.
+
+            A program whose project.fth depends on the package types `REQUIRE tides` before using them.
+
+            ## `LUNAR-DAY`
+
+            ## `TIDAL-RANGE ( high low -- cm )`
+
+            Leaves the range of a tide in centimetres, the height of high water less the height of low water.
+
+            ```forth
+            420 60 TIDAL-RANGE .  \ 360
+            ```
+
+            See also: `NEXT-HIGH`, `HALF-DAY`, [`ABS`](https://ian.wold.guru/Forth/reference-arithmetic.html#ABS)
+
+            ## `NEXT-HIGH ( minutes1 -- minutes2 )`
+
+            Leaves the time of the next high water, in minutes after midnight, from the time of the last one.
+            A time of 1440 or more is on the next day.
+
+            See also: `TIDAL-RANGE`, [`FORWARD`](https://ian.wold.guru/Forth/reference-turtle-graphics.html#FORWARD)
+
+            """;
+
+        Assert.Equal((0, Page, ""), await Run(repository, "--words", "tides", "--markdown"));
+        Assert.Equal((0, "LUNAR-DAY\nTIDAL-RANGE ( high low -- cm )\nNEXT-HIGH ( minutes1 -- minutes2 )\n", ""), await Run(repository, "--words", "TIDES"));
+        Assert.DoesNotContain("tides", (await Run(repository, "--words")).Output, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(1, (await Run(repository, "--help", "TIDAL-RANGE")).Status);
+
+        var entry = Page[Page.IndexOf("## `TIDAL-RANGE", StringComparison.Ordinal)..Page.IndexOf("See also: `NEXT-HIGH`", StringComparison.Ordinal)];
+
+        Assert.Equal(0, (await Run(station, "--get")).Status);
+        Assert.Equal((0, Page, ""), await Run(station, "--markdown", "--words", "tides"));
+        Assert.Equal(
+            (0, $"{entry}TIDAL-RANGE is in the tides package, so REQUIRE tides first.\n\nSee also: `NEXT-HIGH`, `HALF-DAY`, [`ABS`](https://ian.wold.guru/Forth/reference-arithmetic.html#ABS)\n", ""),
+            await Run(station, "--help", "TIDAL-RANGE", "--markdown")
+        );
+
+        Assert.Equal((1, "", "Unable to recognize the word set lunar.\nians-forth --words lists the word sets.\n"), await Run(repository, "--words", "lunar", "--markdown"));
+        Assert.Equal((1, "", "--markdown works with --help WORD and --words SET.\n"), await Run(repository, "--search", "tide", "--markdown"));
+        Assert.Equal((1, "", "--markdown works with --help WORD and --words SET.\n"), await Run(repository, "--words", "--markdown"));
+        Assert.Equal((1, "", "Use --json or --markdown, not both.\n"), await Run(repository, "--json", "--words", "tides", "--markdown"));
+    }
+
+    [Fact(Timeout = 120_000)]
+    public async Task WritesTheSitesReferencePagesAsMarkdown() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(WritesTheSitesReferencePagesAsMarkdown));
+        var builder = await File.ReadAllTextAsync(Path.Combine(Suite.Root, "BuildWebsite.cs"), cancellation);
+        const string Project = "#:project ./Forth/Forth.csproj";
+
+        Assert.Contains(Project, builder, StringComparison.Ordinal);
+
+        foreach (var file in Directory.GetFiles(Path.Combine(Suite.Root, "Docs"), "*", SearchOption.AllDirectories)) {
+            var copy = Path.Combine(workspace, Path.GetRelativePath(Suite.Root, file));
+
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
+        }
+
+        Directory.CreateDirectory(Path.Combine(workspace, "Forth"));
+        File.Copy(Path.Combine(Suite.Root, "Forth", "icon.ico"), Path.Combine(workspace, "Forth", "icon.ico"));
+        await File.WriteAllTextAsync(Path.Combine(workspace, "BuildWebsite.cs"), builder.Replace(Project, $"#:project {Path.Combine(Suite.Root, "Forth", "Forth.csproj")}"), cancellation);
+
+        var start = new ProcessStartInfo("dotnet", ["run", "BuildWebsite.cs"]) {
+            WorkingDirectory = workspace,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+
+        start.Environment["DOTNET_NOLOGO"] = "1";
+
+        using var site = Process.Start(start)!;
+        var built = site.StandardOutput.ReadToEndAsync(cancellation);
+        var failed = site.StandardError.ReadToEndAsync(cancellation);
+
+        await site.WaitForExitAsync(cancellation);
+        Assert.True(site.ExitCode == 0, await built + await failed);
+
+        var pages = Directory.GetFiles(Path.Combine(workspace, "WebsiteOutput"), "reference-*.md");
+        var sets = JsonNode.Parse((await Run(workspace, "--json", "--words")).Output)!["sets"]!.AsArray();
+
+        Assert.Equal(sets.Count, pages.Length);
+
+        foreach (var page in pages) {
+            var text = await File.ReadAllTextAsync(page, cancellation);
+            var linked = SiteLink().Replace(text, link => $"[`{link.Groups["name"].Value}`](https://ian.wold.guru/Forth/{link.Groups["page"].Value}.html#{Uri.EscapeDataString(link.Groups["name"].Value)})");
+
+            Assert.Equal((0, linked, ""), await Run(workspace, "--words", text.Split('\n', 2)[0]["# ".Length..], "--markdown"));
+        }
     }
 
     private static JsonNode Record((int Status, string Output, string Errors) run) {
