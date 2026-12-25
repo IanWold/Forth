@@ -1,0 +1,4 @@
+S" clibrary.fth" INCLUDED
+: HELLO ( -- )  ." Hello" CR ;
+' HELLO CT-VOID-CALLBACK CT-KEEP
+CT-KEPT CT-CALL-VOID

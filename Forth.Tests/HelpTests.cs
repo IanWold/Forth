@@ -183,6 +183,8 @@ public partial class HelpTests : IDisposable {
         if (description.Split('\n')[^1] is var last && last.StartsWith(SeeAlso)) {
             Assert.All(last[SeeAlso.Length..].Split(", "), link => Assert.True(Words.TryGetBuiltIn(link, out _, out _) || FirstParty.TryGetWord(link, out _, out _), $"{link} isn't a word."));
         }
+
+        Suite.EndProgram(interpreter);
     }
 
     [Theory]
@@ -213,6 +215,8 @@ public partial class HelpTests : IDisposable {
         if (description.Split('\n')[^1] is var last && last.StartsWith(SeeAlso)) {
             Assert.All(last[SeeAlso.Length..].Split(", "), link => Assert.True(Words.TryGetBuiltIn(link, out _, out _) || FirstParty.TryGetWord(link, out _, out _), $"{link} isn't a word."));
         }
+
+        Suite.EndProgram(interpreter);
     }
 
     [Fact]

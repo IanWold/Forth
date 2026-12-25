@@ -386,13 +386,13 @@ internal static partial class Words {
 
             The pointers come from a pool compiled into Ian's Forth, with 16 for each kind of result, or 4 for some on Windows.
             Making one for the same xt again gives the same pointer, so a word can make one each time it runs, and running out throws exception -296.
-            MARKER gives back the ones made since it.
+            MARKER gives back the ones made since it, and an interpreter gives back all of its own when it ends, as it does after each file that --test runs.
             Callbacks can't take out-parameters, b or 0, or give back s or ws.
 
             The xt runs in the task whose call into C is on the same thread.
             A THROW out of it can't pass through C, so the callback gives back 0, and the THROW happens when the C function that called it returns to Forth.
             A callback on a thread that isn't in a call from Ian's Forth to C, such as a library's own thread, or one that MARKER gave back for a word that's still defined, ends the program with a message, since C is waiting for a value and Forth can't run there.
-            One whose word MARKER forgot gives back 0, and throws exception -305 when the C function returns, as a THROW out of it would.
+            One whose word MARKER forgot, or whose interpreter has ended, gives back 0, and throws exception -305 when the C function returns, as a THROW out of it would.
 
             C-CALLBACK is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 

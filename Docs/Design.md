@@ -769,9 +769,10 @@ Dispose is the hard stop.
 From any thread, it ends the running call, which returns -28 with the message "The interpreter was disposed.", and cancels the program's tasks as KILL does, so their cleanup runs.
 A task still running after half of InterpreterOptions.DisposeTimeout ends without its CATCHes running.
 Then Dispose runs the main task's releases, such as what FREE-LATER registered, and closes every file the program opened.
+It gives back the program's C callbacks too, as the end of a program does in ians-forth, and a C function that calls one of them later gets 0 back and throws -305 in whichever interpreter called it, as it does for a callback whose word MARKER forgot.
 It returns within DisposeTimeout, five seconds unless the host sets another, and a task inside a C# word or a C function ends when that returns.
 After Dispose, every call throws ObjectDisposedException.
-An interpreter has no finalizer, and each task is a thread, so one that's dropped without Dispose keeps the threads of its paused tasks, and a host disposes every interpreter it makes.
+An interpreter has no finalizer, and each task is a thread, so one that's dropped without Dispose keeps the threads of its paused tasks and the slots of its C callbacks, and a host disposes every interpreter it makes.
 BYE ends the program from any task: the call that ran it returns null, ExitStatus holds its status, and the interpreter takes no more calls.
 
 Values cross between C# and Forth as copies, and each says how long it lasts, by the rules of [Who owns what](#who-owns-what).
@@ -873,5 +874,4 @@ Before a word or a facility goes in, it should answer these questions:
 These principles are how Ian's Forth will work by version 1.0, and the work towards it shortens this list:
 - The words that read data from outside have few limits, such as how deeply XML nests, and none of them is tested with random input yet.
 - Most of the words that could be written in Forth are still C#, and every word set is in the binary whatever its layer.
-- A C function that calls a disposed interpreter's callback ends the process, and the callback's slot keeps the interpreter reachable until another callback takes it.
-- A callback that MARKER gave back keeps its slot only until every slot of its kind is in use, so a C function that still holds one after that runs whichever callback took the slot instead.
+- A callback that MARKER or the end of its interpreter gave back keeps its slot only until every slot of its kind is in use, so a C function that still holds one after that runs whichever callback took the slot instead.

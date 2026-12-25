@@ -3,6 +3,7 @@ namespace Forth;
 internal static unsafe partial class Callbacks {
     private static readonly Lock Gate = new();
     private static readonly Callback?[]?[] Pools = new Callback?[]?[32];
+    private static readonly (string Message, TextWriter? Output)?[]?[] Ended = new (string, TextWriter?)?[]?[32];
 
     public static int PoolSize(int shape) =>
         Platform.Abi == Abi.Windows64 && shape >= 2 ? SmallPool : Pool;
@@ -13,20 +14,18 @@ internal static unsafe partial class Callbacks {
 
         lock (Gate) {
             var pool = Pools[shape] ??= new Callback?[PoolSize(shape)];
+            var ended = Ended[shape] ??= new (string, TextWriter?)?[pool.Length];
             var index = Array.FindIndex(pool, made => made is { Removed: false } && ReferenceEquals(made.State, callback.State) && ReferenceEquals(made.Signature, signature) && ReferenceEquals(made.Word, callback.Word));
 
             if (index < 0) {
-                index = Array.IndexOf(pool, null);
-
-                if (index < 0) {
-                    index = Array.FindIndex(pool, made => made!.Removed);
-                }
+                index = Vacant(pool, ended);
 
                 if (index < 0) {
                     return 0;
                 }
 
                 pool[index] = callback;
+                ended[index] = null;
                 callback.State.Native.Callbacks.Add(callback);
             }
 
@@ -39,8 +38,46 @@ internal static unsafe partial class Callbacks {
         }
     }
 
+    public static void GiveBack(State state) {
+        var output = state.Output.IsStandard ? state.Output.Writer : null;
+
+        lock (Gate) {
+            for (var shape = 0; shape < Pools.Length; shape++) {
+                if (Pools[shape] is not { } pool) {
+                    continue;
+                }
+
+                for (var index = 0; index < pool.Length; index++) {
+                    if (pool[index] is { } callback && ReferenceEquals(callback.State, state)) {
+                        Ended[shape]![index] = ($"A C function called a callback that {callback.Name} made for {Label(callback)} in an interpreter that has ended.", output);
+                        pool[index] = null;
+                    }
+                }
+            }
+        }
+    }
+
+    private static int Vacant(Callback?[] pool, (string, TextWriter?)?[] ended) {
+        var freed = -1;
+
+        for (var index = 0; index < pool.Length; index++) {
+            if (pool[index] is null && ended[index] is null) {
+                return index;
+            }
+
+            if (freed < 0 && pool[index] is null or { Removed: true }) {
+                freed = index;
+            }
+        }
+
+        return freed;
+    }
+
     private static long Enter(int shape, int index, long* ints, double* floats, long* stack) {
-        var callback = Find(shape, index);
+        if (Find(shape, index) is not { } callback) {
+            return 0;
+        }
+
         var signature = callback.Signature;
         var state = callback.State;
         var context = Check(callback);
@@ -68,7 +105,10 @@ internal static unsafe partial class Callbacks {
     }
 
     private static long EnterX86(int shape, int index, int* stack) {
-        var callback = Find(shape, index);
+        if (Find(shape, index) is not { } callback) {
+            return 0;
+        }
+
         var signature = callback.Signature;
         var context = Check(callback);
 
@@ -88,8 +128,34 @@ internal static unsafe partial class Callbacks {
         return result;
     }
 
-    private static Callback Find(int shape, int index) =>
-        Pools[shape]?[index] ?? Fail<Callback>("A C function called a callback that Ian's Forth never made.");
+    private static Callback? Find(int shape, int index) {
+        if (Pools[shape]?[index] is { } callback) {
+            return callback;
+        }
+
+        (string Message, TextWriter? Output)? ended;
+
+        lock (Gate) {
+            if (Pools[shape]?[index] is { } made) {
+                return made;
+            }
+
+            ended = Ended[shape]?[index];
+        }
+
+        if (ended is not { } given) {
+            return Fail<Callback>("A C function called a callback that Ian's Forth never made.");
+        }
+
+        if (CallContext.Current is not { } context) {
+            given.Output?.Flush();
+            return Fail<Callback>(given.Message);
+        }
+
+        context.Error ??= new Error(Errors.Forgotten, given.Message);
+
+        return null;
+    }
 
     private static CallContext Check(Callback callback) {
         if (callback.Removed && !callback.Forgotten) {

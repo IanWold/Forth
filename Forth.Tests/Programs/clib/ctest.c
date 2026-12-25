@@ -129,6 +129,11 @@ EXPORT void *call_pointer(void *(*f)(void *), void *p) { return f(p); }
 EXPORT int32_t call_string(int32_t (*f)(const char *), const char *s) { return f(s); }
 EXPORT void call_void(void (*f)(void)) { f(); }
 
+static void (*kept)(void);
+
+EXPORT void keep_callback(void (*f)(void)) { kept = f; }
+EXPORT void *kept_callback(void) { return (void *)kept; }
+
 EXPORT int32_t call_small(int32_t (*f)(int8_t, uint16_t, bool, float, int32_t)) {
     return f(-3, 65000, true, 2.5f, -7);
 }

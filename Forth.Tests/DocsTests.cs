@@ -84,6 +84,7 @@ public partial class DocsTests {
             Assert.False(interpreter.IsDefining);
         }
         finally {
+            Suite.EndProgram(interpreter);
             Environment.CurrentDirectory = previous;
         }
 

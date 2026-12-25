@@ -130,6 +130,10 @@ internal partial class Interpreter : IDebugger {
     public Result End(Result result) {
         var ended = Guard(() => Words.EndTask(state, result));
 
+        if (!state.Scheduler.HasTasks) {
+            Callbacks.GiveBack(state);
+        }
+
         state.ReportWarnings();
 
         return ended;
