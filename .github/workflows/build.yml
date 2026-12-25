@@ -136,6 +136,18 @@ jobs:
       run: output/ians-forth --test Forth.Tests/Programs/clibtest.fth
     - name: Test the serial package
       run: output/ians-forth --test Forth.Tests/Programs/serialtest.fth
+    - name: Try the net package over libcurl (item 22's spike)
+      if: startsWith(matrix.platform, 'osx-')
+      run: |
+        mkdir -p "$RUNNER_TEMP/site"
+        printf 'Hello, world!' > "$RUNNER_TEMP/site/hello"
+        python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site" > "$RUNNER_TEMP/site.log" 2>&1 &
+        server=$!
+        for attempt in $(seq 1 50); do curl -fs http://127.0.0.1:8765/hello > /dev/null && break; sleep 0.2; done
+        status=0
+        output/ians-forth Forth.Tests/Programs/scripts/net-spike.fth || status=$?
+        kill "$server"
+        exit "$status"
     - name: Leave the packages out of coverage
       run: |
         report=$(output/ians-forth --test --cover Forth.Tests/Programs/scripts/cover-packages.fth)
