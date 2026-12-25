@@ -1769,6 +1769,10 @@ internal static partial class Words {
                 state.LocalTop = top;
                 job.Caught = error;
 
+                if (error.Code == Errors.UserInterrupt) {
+                    state.Scheduler.Caught();
+                }
+
                 if (job.Recent.Count == 8) {
                     job.Recent.RemoveAt(0);
                 }

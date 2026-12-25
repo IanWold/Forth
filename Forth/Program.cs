@@ -3,20 +3,29 @@ using static Forth.Interpreter;
 
 WorkingFolder.Remember();
 
-using var writer = Console.IsOutputRedirected
-    ? new StreamWriter(Console.OpenStandardOutput(), Console.OutputEncoding, bufferSize: 16384)
+var standard = Console.IsOutputRedirected ? new StandardOutputStream() : null;
+
+using var writer = standard is not null
+    ? new StreamWriter(standard, Console.OutputEncoding, bufferSize: 16384)
     : Console.Out;
 
-var output = new Output(writer) { Raw = Console.OpenStandardOutput() };
-var input = new Input(Console.IsInputRedirected ? new FidReader(Fid.Of(Console.OpenStandardInput(), binary: false)) : Console.In, output.Flush);
+var output = new Output(writer) { Raw = standard ?? Console.OpenStandardOutput() };
+
+standard?.Lost = output.Lose;
+
+var input = new Input(Console.IsInputRedirected ? new FidReader(Fid.Of(new StandardInputStream(Console.OpenStandardInput()), binary: false)) : Console.In, output.Flush);
 
 if (Bundle.Read(Environment.ProcessPath) is { } bundle) {
     var name = OperatingSystem.IsWindows() ? Path.GetFileNameWithoutExtension(Environment.ProcessPath) : Path.GetFileName(Environment.ProcessPath);
     var program = new Interpreter(output, input, [name!, .. args], ConsoleTerminal.TryCreate(), message => ReportError(output, message), bundle: bundle);
-    var exit = Exit(program.End(program.AwaitTasks(program.Include(bundle.Main))), output, program.Unjoined > 0);
+
+    Signals.Install(prompt: false);
+    Signals.Listen(program);
+
+    var exit = Exit(program.End(program.AwaitTasks(program.Include(bundle.Main))), output, program.Unjoined > 0, program.Signalled);
 
     program.FlushFiles();
-    return exit;
+    return Ended(exit, output);
 }
 
 switch (args) {
@@ -86,32 +95,32 @@ switch (args) {
         return LanguageServer.Check(args[1..]);
 
     case ["--debug", _, ..]:
-        return Debug(args[1..], output, input);
+        return Ended(Debug(args[1..], output, input), output);
 
     case ["--debug"]:
         ReportError(output, "Usage: ians-forth --debug FILE ARG...");
         return 1;
 
     case ["--profile", _, ..]:
-        return Profile(args[1..], output, input);
+        return Ended(Profile(args[1..], output, input), output);
 
     case ["--profile"]:
         ReportError(output, "Usage: ians-forth --profile FILE ARG...");
         return 1;
 
     case ["--watch", _, ..]:
-        return Watch(args[1..], output, input);
+        return Ended(Watch(args[1..], output, input), output);
     
     case ["--watch"]:
         ReportError(output, "Usage: ians-forth --watch FILE ARG...");
         return 1;
     
     case ["--test", "--cover", _, ..]:
-        return Test(args[2..], cover: true, output, input);
+        return Ended(Test(args[2..], cover: true, output, input), output);
     
     case ["--test", _, ..] when args[1] != "--cover":
-        return Test(args[1..], cover: false, output, input);
-    
+        return Ended(Test(args[1..], cover: false, output, input), output);
+
     case ["--test", ..]:
         ReportError(output, "Usage: ians-forth --test FILE..., or ians-forth --test --cover FILE...");
         return 1;
@@ -119,10 +128,14 @@ switch (args) {
 
 var terminal = ConsoleTerminal.TryCreate();
 var interpreter = new Interpreter(output, input, ["ians-forth", .. args], terminal, message => ReportError(output, message, margin: output.Margin));
-var status = args.Length > 0 ? Exit(interpreter.End(interpreter.AwaitTasks(RunArguments(interpreter))), output, interpreter.Unjoined > 0) : RunRepl(interpreter, output, terminal);
+
+Signals.Install(prompt: args.Length == 0);
+Signals.Listen(interpreter);
+
+var status = args.Length > 0 ? Exit(interpreter.End(interpreter.AwaitTasks(RunArguments(interpreter))), output, interpreter.Unjoined > 0, interpreter.Signalled) : RunRepl(interpreter, output, terminal);
 
 interpreter.FlushFiles();
-return status;
+return Ended(status, output);
 
 static Result RunArguments(Interpreter interpreter) {
     while (interpreter.NextArgument() is string argument) {
@@ -140,10 +153,17 @@ static Result RunArguments(Interpreter interpreter) {
     return Result.Ok;
 }
 
-static int Exit(Result result, Output output, bool unjoined) {
+static int Exit(Result result, Output output, bool unjoined, int signalled) {
     output.RestoreTerminal();
 
     switch (result) {
+        case Error { Code: Errors.UserInterrupt } when signalled > 0:
+            output.EndLine();
+            return Signals.Stop(signalled);
+
+        case Error { Code: Errors.ClosedOutput } when output.Closed:
+            return Signals.Lost();
+
         case Error { Code: Errors.Quit } or Ok or Bye { Given: false }:
             output.EndLine();
             return unjoined ? 1 : 0;
@@ -162,6 +182,19 @@ static int Exit(Result result, Output output, bool unjoined) {
     }
 
     return 0;
+}
+
+static int Ended(int status, Output output) {
+    output.Flush();
+
+    if (status == 0 && output.Closed) {
+        status = Signals.Lost();
+    }
+
+    Signals.End();
+    Signals.Raise();
+
+    return status;
 }
 
 static int Build(string[] arguments, Output output) {
@@ -308,6 +341,8 @@ static int Test(string[] files, bool cover, Output output, Input input) {
     List<string> leaks = [];
     var places = new Dictionary<string, int>();
 
+    Signals.Install(prompt: false);
+
     foreach (var file in files) {
         var interpreter = new Interpreter(output, input, ["ians-forth", file], ConsoleTerminal.TryCreate(), message => ReportError(output, message));
 
@@ -317,10 +352,22 @@ static int Test(string[] files, bool cover, Output output, Input input) {
 
         interpreter.Track();
 
+        Signals.Listen(interpreter);
+
         var result = interpreter.End(interpreter.AwaitTasks(interpreter.Include(file)));
 
+        Signals.Listen(null);
         output.RestoreTerminal();
         interpreter.FlushFiles();
+
+        if (result is Error { Code: Errors.UserInterrupt } && interpreter.Signalled > 0) {
+            output.EndLine();
+            return Signals.Stop(interpreter.Signalled);
+        }
+
+        if (result is Error { Code: Errors.ClosedOutput } && output.Closed) {
+            return Signals.Lost();
+        }
 
         var (run, failures) = interpreter.Tests;
         passed += run - failures;
@@ -402,6 +449,8 @@ static int Watch(string[] arguments, Output output, Input input) {
     using var changed = new AutoResetEvent(false);
     Interpreter? running = null;
 
+    Signals.Install(prompt: false);
+
     new Thread(() => {
         while (true) {
             Thread.Sleep(200);
@@ -433,8 +482,11 @@ static int Watch(string[] arguments, Output output, Input input) {
             running = interpreter;
         }
 
+        Signals.Listen(interpreter);
+
         var result = interpreter.End(interpreter.AwaitTasks(RunArguments(interpreter)));
 
+        Signals.Listen(null);
         output.RestoreTerminal();
 
         lock (gate) {
@@ -442,8 +494,16 @@ static int Watch(string[] arguments, Output output, Input input) {
             watched = interpreter.Loaded.Append(file).Distinct(comparer).ToDictionary(path => path, path => watched.TryGetValue(path, out var stamp) ? stamp : Stamp(path), comparer);
         }
 
+        if (result is Error { Code: Errors.UserInterrupt } && interpreter.Signalled > 0) {
+            interpreter.FlushFiles();
+            output.EndLine();
+            output.Flush();
+
+            return Signals.Stop(interpreter.Signalled);
+        }
+
         if (result is not Error { Code: Errors.UserInterrupt }) {
-            Exit(result, output, unjoined: false);
+            Exit(result, output, unjoined: false, signalled: 0);
         }
 
         interpreter.FlushFiles();
@@ -461,7 +521,6 @@ static int Watch(string[] arguments, Output output, Input input) {
 }
 
 static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) {
-    Console.CancelKeyPress += (_, press) => press.Cancel = interpreter.Interrupt();
     terminal?.Write("\e[H\e[2J\e[3J");
 
     return Leave(interpreter, interpreter.RunPrompt(), output);
@@ -469,16 +528,20 @@ static int RunRepl(Interpreter interpreter, Output output, ITerminal? terminal) 
 
 static int Debug(string[] arguments, Output output, Input input) {
     var interpreter = new Interpreter(output, input, ["ians-forth", .. arguments], ConsoleTerminal.TryCreate(), message => ReportError(output, message, margin: output.Margin)) { Debugging = true };
+
+    Signals.Install(prompt: false);
+    Signals.Listen(interpreter);
+
     var result = RunArguments(interpreter);
 
-    if (result is Error { Code: not Errors.Quit } error) {
+    if (result is Error { Code: not Errors.Quit } error && !(error.Code == Errors.UserInterrupt && interpreter.Signalled > 0)) {
         output.RestoreTerminal();
 
         if (error.Code != Errors.Abort) {
             ReportError(output, Describe(error));
         }
 
-        Console.CancelKeyPress += (_, press) => press.Cancel = interpreter.Interrupt();
+        Signals.Prompt = true;
 
         var left = interpreter.Debug("Stopped where the program failed, with its stacks as they were. Other tasks wait while you're here, and leaving ends the program.");
         var ended = interpreter.End(interpreter.AwaitTasks(left is Bye ? left : error));
@@ -486,7 +549,7 @@ static int Debug(string[] arguments, Output output, Input input) {
         interpreter.FlushFiles();
 
         if (ended is Bye) {
-            return Exit(ended, output, interpreter.Unjoined > 0);
+            return Stopped(interpreter, Exit(ended, output, interpreter.Unjoined > 0, signalled: 0));
         }
 
         output.RestoreTerminal();
@@ -494,7 +557,7 @@ static int Debug(string[] arguments, Output output, Input input) {
         return 1;
     }
 
-    var status = Exit(interpreter.End(interpreter.AwaitTasks(result)), output, interpreter.Unjoined > 0);
+    var status = Exit(interpreter.End(interpreter.AwaitTasks(result)), output, interpreter.Unjoined > 0, interpreter.Signalled);
 
     interpreter.FlushFiles();
     return status;
@@ -505,7 +568,10 @@ static int Profile(string[] arguments, Output output, Input input) {
 
     interpreter.Profile();
 
-    var status = Exit(interpreter.End(interpreter.AwaitTasks(RunArguments(interpreter))), output, interpreter.Unjoined > 0);
+    Signals.Install(prompt: false);
+    Signals.Listen(interpreter);
+
+    var status = Exit(interpreter.End(interpreter.AwaitTasks(RunArguments(interpreter))), output, interpreter.Unjoined > 0, interpreter.Signalled);
 
     interpreter.FlushFiles();
     output.Flush();
@@ -519,14 +585,20 @@ static int Profile(string[] arguments, Output output, Input input) {
 
 static int Leave(Interpreter interpreter, Result result, Output output) {
     switch (interpreter.End(result)) {
+        case Error { Code: Errors.ClosedOutput } when output.Closed:
+            return Signals.Lost();
+
         case Error error:
             ReportError(output, Describe(error));
             return 1;
 
         case Bye { Status: var status }:
-            return status;
+            return Stopped(interpreter, status);
 
         default:
             return 0;
     }
 }
+
+static int Stopped(Interpreter interpreter, int status) =>
+    interpreter.Signalled > 0 && status == 128 + interpreter.Signalled ? Signals.Stop(interpreter.Signalled) : status;

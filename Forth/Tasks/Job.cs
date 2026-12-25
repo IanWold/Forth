@@ -47,6 +47,7 @@ internal class Job(long address, string name) {
     public long Deadline { get; set; } = long.MaxValue;
     public Clock? Clock { get; set; }
     public bool Outside { get; set; }
+    public bool Hearing { get; set; }
     public List<Registration> Later { get; set; } = [];
     public List<int> Scopes { get; } = [];
     public List<Registration> Given { get; } = [];

@@ -113,7 +113,7 @@ The exception lands once, so a task that catches -299 and carries on keeps runni
 ' DECODE TRY  \ Failed with -10
 ```
 
-`TIMEOUT-EXECUTE` stops a word with -292 when its time is up, and Ctrl+C at the prompt throws -28, so a program can tell a cancel, a time limit and an interruption apart. Inside a group, each of them cancels the group's tasks, which the group waits for before it throws.
+`TIMEOUT-EXECUTE` stops a word with -292 when its time is up, and Ctrl+C throws -28, as the other signals that ask a program to stop do, so a program can tell a cancel, a time limit and an interruption apart. Inside a group, each of them cancels the group's tasks, which the group waits for before it throws.
 
 ## Keeping time
 
@@ -158,7 +158,58 @@ When a program's file ends, Ian's Forth waits for its tasks to finish before it 
 No task can run: WORKER waits to receive, WATCHER waits for AWAKEN.
 ```
 
-If the file stops with an exception instead, the tasks are cancelled, and Ian's Forth waits for their `CATCH`es and scopes before it leaves. `BYE` leaves straight away, from any task.
+If the file stops with an exception instead, the tasks are cancelled, and Ian's Forth waits for their `CATCH`es and scopes before it leaves. `BYE` leaves straight away, from any task: the main task's scopes run and open files are saved, but the other tasks stop where they are, without their `CATCH`es or scopes.
+
+## Stopping when asked
+
+Ctrl+C asks a program to stop, and so does SIGTERM, which `kill`, docker and systemd send, and SIGHUP, which a terminal sends when it closes. Each of them throws exception -28 in the main task, at its next loop or wait, so the program stops as it does for any exception that nothing catches: its tasks are cancelled, their `CATCH`es and scopes run, and then the main task's scopes run. Being asked to stop isn't an error, so nothing is printed. Once the cleanup is done, the program ends as killed by the signal, as other programs do, so the shell shows exit status 130, 143 or 129, which is 128 plus the signal's number, and a shell loop that runs it stops at Ctrl+C.
+
+So a program that gives back what it holds with scopes needs nothing more. Save this as `serve.fth`:
+
+```forth serve.fth
+: CLOSED ( x -- )  DROP ." Port closed" CR ;
+: SERVE ( -- )  0 ['] CLOSED EXECUTE-LATER DROP  BEGIN  100 MS  AGAIN ;
+SERVE
+```
+
+`kill` sends it SIGTERM, and it closes the port before it ends:
+
+```console
+$ ians-forth serve.fth & sleep 1; kill $!; wait $! 2>/dev/null; echo $?
+Port closed
+143
+```
+
+The `2>/dev/null` keeps `sh` from printing Terminated, which it says of a program that a signal ended.
+
+A second signal stops the program at once, whether it comes before the first has landed or while the program is stopping, and the scopes that haven't run yet don't run. So pressing Ctrl+C twice stops a program that's stuck, in a long C function or in a slow cleanup.
+
+A program that should stop in a way of its own, such as a server that finishes the requests it has started, takes the signals on a channel instead. While a channel from `SIGNALS` is open, each signal comes down it as its number, 2, 15 or 1, and nothing is thrown. `SIGNALS-EXECUTE` makes one for a word, and gives it back when the word ends. The word then stops in order: it stops taking new work, cancels its tasks or tells them to finish, and waits for them, with a time limit in case one is stuck. If they finish, it returns, so the scopes run and the output is flushed as the program ends, and if they don't, `(BYE)` leaves without them. Save this as `worker.fth`:
+
+```forth worker.fth
+TASK WORKER  WORKER CONSTRUCT
+: TIDIED ( x -- )  DROP ." Worker tidied up" CR ;
+: WORK ( -- )  0 ['] TIDIED EXECUTE-LATER DROP  BEGIN  100 MS  AGAIN ;
+: STOP-WORKER ( -- )  WORKER KILL ;
+: SHUT-DOWN ( signals -- )
+    RECEIVE DROP  ." Stopping after signal " . CR
+    5000 ['] STOP-WORKER ['] TIMEOUT-EXECUTE CATCH IF  2DROP  ." The worker is stuck" CR  1 (BYE)  THEN ;
+' WORK WORKER START-TASK
+' SHUT-DOWN SIGNALS-EXECUTE
+```
+
+The signal doesn't throw, so the program carries on after `SIGNALS-EXECUTE` and leaves with exit status 0:
+
+```console
+$ ians-forth worker.fth & sleep 1; kill $!; wait $!; echo $?
+Stopping after signal 15
+Worker tidied up
+0
+```
+
+A task that waits for other work too, as a server waits for connections, waits for the signal beside it with `WAIT-CHANNELS`. The [weather station](https://github.com/IanWold/Forth/tree/main/Examples/weather) does this, and its `WATCH` takes the channel it stops on rather than calling `SIGNALS` itself, so its tests give it a `CHANNEL` and a task that sends 15 down it, and check how it stops without sending a real signal.
+
+Some cleanups can't run, however a program is written, such as after SIGKILL or a power cut, and [Design](Design.md#stopping-in-order) lists them.
 
 ## A pool of workers
 

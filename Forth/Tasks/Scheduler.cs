@@ -15,6 +15,9 @@ internal class Scheduler(State state) {
     private readonly Dictionary<long, List<Job>> held = [];
     private readonly LinkedList<Job> ring = new();
     private readonly List<Clock> clocks = [];
+    private readonly List<Channel> listening = [];
+    private volatile int signalled;
+    private volatile bool stopping;
     private bool deadlocked;
     private int lost;
     private long switches;
@@ -27,7 +30,8 @@ internal class Scheduler(State state) {
     public Action<Job, Error>? Failed { get; set; }
     public Bye? Leaving { get; private set; }
     public bool Abandoned { get; private set; }
-    public int Unjoined => lost + jobs.Values.Count(job => job.Failure is not null && !job.Joined);
+    public int Unjoined => lost + jobs.Values.Count(job => job.Failure is not null && !job.Joined && !Quiet(job));
+    public int Signalled => signalled;
 
     public void Name(long address, string name) =>
         names[address] = name;
@@ -104,12 +108,13 @@ internal class Scheduler(State state) {
         job.Running = false;
 
         job.Group?.Members.Remove(job);
+        state.Output.TakeLost(job);
 
         if (job.Link.List == ring) {
             ring.Remove(job.Link);
         }
 
-        if (job.Failure is not null && !job.Joined) {
+        if (job.Failure is not null && !job.Joined && !Quiet(job)) {
             lost++;
         }
 
@@ -227,6 +232,59 @@ internal class Scheduler(State state) {
 
     public void Stay() =>
         Leaving = null;
+
+    public void Listen(Channel channel) {
+        lock (listening) {
+            listening.Add(channel);
+        }
+    }
+
+    public void Ignore(Channel channel) {
+        lock (listening) {
+            listening.Remove(channel);
+        }
+    }
+
+    public bool Signal(int number, bool prompt) {
+        if (stopping) {
+            return false;
+        }
+
+        lock (listening) {
+            if (listening.Count > 0) {
+                var held = true;
+
+                foreach (var channel in listening) {
+                    held &= channel.Hold(number);
+                }
+
+                return held;
+            }
+        }
+
+        if (state.Pressed || !prompt && Input.Blocking) {
+            return false;
+        }
+
+        if (!prompt) {
+            signalled = number;
+        }
+        else if (number != 2) {
+            Leaving ??= new Bye(128 + number);
+            signalled = number;
+            stopping = true;
+        }
+
+        state.Press();
+        return true;
+    }
+
+    public void Caught() {
+        if (Leaving is null) {
+            stopping = false;
+            signalled = 0;
+        }
+    }
 
     public void EndAll() {
         Abandoned = true;
@@ -393,7 +451,7 @@ internal class Scheduler(State state) {
         return result;
     }
 
-    public Result Await(Func<bool> ready, long until, string waits, bool outside = false) {
+    public Result Await(Func<bool> ready, long until, string waits, bool outside = false, bool hearing = false) {
         Waited();
 
         var me = state.Job;
@@ -403,6 +461,7 @@ internal class Scheduler(State state) {
         me.Wait = Wait.Channel;
         me.Waits = waits;
         me.Outside = outside;
+        me.Hearing = hearing;
 
         var result = Yield();
 
@@ -410,6 +469,7 @@ internal class Scheduler(State state) {
         me.Ready = null;
         me.Waits = null;
         me.Outside = false;
+        me.Hearing = false;
 
         return result;
     }
@@ -424,7 +484,7 @@ internal class Scheduler(State state) {
         if (state.Pressed) {
             if (me == Operator || Idle) {
                 Dismiss();
-                return Errors.Thrown(Errors.UserInterrupt);
+                return Interrupted();
             }
 
             Switch(me, Operator);
@@ -432,6 +492,11 @@ internal class Scheduler(State state) {
             if (Ends(me)) {
                 return Leave();
             }
+        }
+
+        if (state.Output.TakeLost(me)) {
+            state.Settle(expired: false);
+            return Errors.Thrown(Errors.ClosedOutput);
         }
 
         if (Expired(me)) {
@@ -543,8 +608,16 @@ internal class Scheduler(State state) {
         }
 
         Dismiss();
+        return Interrupted();
+    }
+
+    private Error Interrupted() {
+        stopping |= signalled != 0;
         return Errors.Thrown(Errors.UserInterrupt);
     }
+
+    private bool Quiet(Job job) =>
+        job.Failure is { Code: Errors.ClosedOutput } && state.Output.Closed;
 
     private Job? Next(LinkedListNode<Job>? after) {
         var node = after is null ? ring.First : after.Next;
@@ -582,7 +655,7 @@ internal class Scheduler(State state) {
         };
 
     private static bool Waiting(Job job) =>
-        Timed(job) || job.Wait is Wait.Network or Wait.Blocking || job.Deadline != long.MaxValue
+        Timed(job) || job.Wait is Wait.Network or Wait.Blocking || job.Hearing || job.Deadline != long.MaxValue
         || job.Clock is { Limit: not long.MaxValue } clock && clock.Owner == job;
 
     private static bool Timed(Job job) =>
@@ -737,7 +810,7 @@ internal class Scheduler(State state) {
                 job.Joined = true;
                 Fail(group, job, job.Failure);
             }
-            else if (stopped) {
+            else if (stopped || Quiet(job)) {
                 job.Reported = true;
             }
             else if (error.Code != Errors.Abort && !ring.Prepend(Operator).Any(other => other.Joining == job)) {
@@ -751,6 +824,7 @@ internal class Scheduler(State state) {
         ring.Remove(job.Link);
         job.Running = false;
         job.Group?.Members.Remove(job);
+        state.Output.TakeLost(job);
         Release(job);
 
         Job? next;

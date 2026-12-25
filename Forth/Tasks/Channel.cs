@@ -5,6 +5,7 @@ namespace Forth;
 internal class Channel(long capacity) {
     private readonly Queue<Message> buffer = [];
     private readonly List<Message> waiting = [];
+    private int held;
 
     public bool? Strings { get; set; }
     public bool Closed { get; private set; }
@@ -12,12 +13,13 @@ internal class Channel(long capacity) {
     public bool Timed { get; private init; }
     public long Period { get; private init; }
     public long Due { get; private set; } = long.MaxValue;
+    public bool Listening { get; private init; }
 
     public bool Ready {
         get {
             Tick();
 
-            return buffer.Count > 0 || waiting.Count > 0 || Closed;
+            return buffer.Count > 0 || waiting.Count > 0 || Closed || Volatile.Read(ref held) != 0;
         }
     }
 
@@ -28,6 +30,12 @@ internal class Channel(long capacity) {
 
         return channel;
     }
+
+    public static Channel ForSignals() =>
+        new(1) { Listening = true, Strings = false };
+
+    public bool Hold(int signal) =>
+        Interlocked.CompareExchange(ref held, signal, 0) == 0;
 
     public bool Offer(Message message) {
         if (waiting.Count == 0 && buffer.Count < capacity) {
@@ -46,6 +54,14 @@ internal class Channel(long capacity) {
         waiting.Remove(message);
 
     public bool TryTake([MaybeNullWhen(false)] out Message message) {
+        if (Listening) {
+            var signal = Interlocked.Exchange(ref held, 0);
+
+            message = signal == 0 ? null : new Message(signal, null) { Accepted = true };
+
+            return message is not null;
+        }
+
         Tick();
 
         if (buffer.TryDequeue(out message)) {

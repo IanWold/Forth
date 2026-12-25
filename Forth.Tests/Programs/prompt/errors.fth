@@ -145,6 +145,7 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -305 THROW                          \ Error: Word forgotten.
 -306 THROW                          \ Error: Unable to read a folder.
 -307 THROW                          \ Error: REPLACE-FILE failed.
+-308 THROW                          \ Error: Standard output closed.
 S" Too cold." EXCEPTION THROW       \ Error: Too cold.
 -24 S" Too windy." THROW$           \ Error: Too windy.
 SPLITS                              \ Error: SPLITS: REWORDS: Unable to share the bill: OUTER: INNER: /: Division by zero.

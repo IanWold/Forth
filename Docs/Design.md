@@ -494,12 +494,12 @@ And Ian's Forth checks them as a program loads and runs, at END-IMPLEMENTATION a
 ## State has an owner
 
 State that two tasks could need different values of at the same time belongs to the task, and the rest belongs to the interpreter.
-Only what the system keeps per process belongs to the process: the terminal, the working directory and the environment variables, which all tasks share.
+Only what the system keeps per process belongs to the process: the terminal, the standard streams, the signals, the working directory and the environment variables, which all tasks share.
 A task gives the programs that it starts a folder and environment variables of their own with PROGRAM-DIR-EXECUTE and PROGRAM-ENV-EXECUTE, which are set on each program as it starts rather than on the process, so neither Ian's Forth nor another task sees them.
 
 | Layer | What it holds |
 |---|---|
-| The process | The terminal, the working directory and the environment variables |
+| The process | The terminal, standard input, output and error, the signals, the working directory and the environment variables |
 | The interpreter | Memory and the dictionary, word lists, the scheduler, interfaces and implementations, packages and the project, the disk and blocks, exception messages and options |
 | The interpreter's subsystems | Testing's counts and coverage; the C interface's callbacks and the last library error; and graphics' last chart |
 | A task | Its stacks, loops and locals, BASE and its other user variables, PAD and pictured numeric output, its text interpreter, what it caught, the test it's partway through, the last regex match, HTTP headers, log fields, its file system and redirected output, its programs' folder and environment, the last command's status and errno |
@@ -554,13 +554,44 @@ WAIT-CHANNELS takes the first ready channel in the order it was given, which kee
 
 When a program's file ends, Ian's Forth waits for its tasks to end, so a task that never ends, such as a forgotten server, holds the program open.
 If every task left is stuck for good, Ian's Forth says what each one waits for and fails, and if the file stops with an exception, it cancels the tasks and waits for their cleanup.
-BYE leaves at once from any task, and a failure that nothing joined makes the exit status 1 unless (BYE) gives one.
+BYE leaves at once from any task, running the main task's scopes but not the other tasks', and a failure that nothing joined makes the exit status 1 unless (BYE) gives one.
 
 Each task is a thread of the operating system, with a baton that lets one of them run at a time, so tasks cost what threads cost, and they use one core between them.
 They're for waiting on several things at once, not for computing faster.
 On the machine and the one core that Benchmarks/README.md was measured on, starting 1,000 tasks that all wait at once and then waking them takes about 60 milliseconds and 40 MB, and 10,000 take about 3 seconds and 250 MB, since each thread takes longer to make than the one before.
 Past that, the operating system's limit on threads decides, which on Linux is the limit on a user's processes and the one that systemd puts on each session, about 37,000 there, and START-TASK throws -59 when it's reached.
 So a program can count on thousands of tasks at once, but not tens of thousands, which would need tasks that aren't threads.
+
+## Stopping in order
+
+Ctrl+C, SIGTERM and SIGHUP ask a program to stop, and Ian's Forth turns each of them into exception -28 in the main task, at its next loop or wait, as Ctrl+C has always been at the prompt.
+So a program that's asked to stop stops as it does for any exception that nothing catches: its tasks are cancelled and their CATCHes and scopes run, then the main task's scopes run, open files are saved, and Ian's Forth leaves.
+Being asked to stop isn't an error, so nothing is printed, and once the cleanup is done, Ian's Forth restores the signal's default and raises it again, so the process ends as killed by the signal, as a C program that didn't handle it would.
+A shell then shows 128 plus the signal's number, 130, 143 or 129, and one that runs the program in a loop stops at Ctrl+C, which it wouldn't for a program that merely exited with 130.
+Windows has no signals to end with, so there the exit status is 130 or 143.
+Using -28 means that a program needs nothing new to stop in order, since the scopes that tidy up after an error tidy up after a signal, and CATCH can still tell it from -292 and -299.
+At the prompt, Ctrl+C stops what's running and the prompt carries on, and SIGTERM and SIGHUP end the session as BYE does.
+A signal that was ignored when Ian's Forth started stays ignored, as nohup and a shell's background jobs expect.
+
+A program that stops in a way of its own takes the signals on a channel from SIGNALS, which gets each signal as its number in place of the exception, so it can stop taking work, tell its tasks, and wait for them with a time limit.
+The channel holds one signal, and one that comes while it's full stops the process at once, with the system's default, as a second signal does that comes before the first -28 has landed or while the program is stopping from it, so a program that's stuck can always be stopped from outside.
+A -28 that CATCH catches means the program carries on, so the next signal throws -28 again.
+A word that takes the channel it stops on, as the weather station's WATCH does, is tested with a CHANNEL that a task sends a number down, rather than with real signals.
+
+A standard output that's a pipe someone has closed, as head closes it, stops a program the same way: printing throws -308, and a program that doesn't catch it, in whichever task, ends without a message by raising SIGPIPE with its default restored, as SIGPIPE ends a program written in C, so a shell shows 141, and on Windows it leaves with 141.
+.NET ignores SIGPIPE and its console stream ignores the error, so a program that printed for ever would otherwise never stop.
+A closed standard error is still ignored, since there's nowhere left to say anything.
+
+Some cleanups can't run, however a program is written:
+
+- SIGKILL ends the process at once, and the out-of-memory killer, docker and systemd send it once their grace period is over, so they don't wait for cleanup that takes longer.
+- A power cut, or a crash in C code, ends the process too.
+- A second signal before the first lands, or while the program is stopping from the first, or one while SIGNALS's channel is full, ends it with the system's default, so the releases that haven't run yet don't run.
+- BYE and (BYE) leave from any task at once, so the main task's scopes run and files are saved, but the other tasks stop where they are, without their CATCHes or releases.
+- A C function declared BLOCKING takes -28 or a cancel only when it returns, and a task that computes takes them only at its next wait.
+- A signal while the main task reads standard input stops the program at once, since that read can't be stopped.
+- On Windows, closing the console window gives a program about 5 seconds before Windows ends it.
+- A program that a script started and left open keeps running after the script ends.
 
 ## Three kinds of time
 

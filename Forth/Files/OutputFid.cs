@@ -26,11 +26,19 @@ internal class OutputFid(Output output, TextWriter? target = null) : Fid {
         }
 
         Send(chars[..count]);
+        Check();
     }
 
     public override void Flush() {
         output.Flush();
         target?.Flush();
+        Check();
+    }
+
+    private void Check() {
+        if (target is null && output.Job is { } job && output.TakeLost(job)) {
+            throw new Refusal(Errors.Thrown(Errors.ClosedOutput));
+        }
     }
 
     private void Send(ReadOnlySpan<char> text) {

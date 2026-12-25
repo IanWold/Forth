@@ -51,6 +51,8 @@ internal class Output(TextWriter writer, bool terminal = false) {
     }
 
     public Job? Job { get; set; }
+    public Job? Lost { get; set; }
+    public Action? Losing { get; set; }
     public Stream? Raw { get; init; }
     public bool IsConsole => Direct && original == Console.Out && !Console.IsOutputRedirected;
     public bool IsStandard => Direct && (Raw is not null || original == Console.Out);
@@ -181,6 +183,23 @@ internal class Output(TextWriter writer, bool terminal = false) {
 
     public void Flush() =>
         target.Flush();
+
+    public bool Closed { get; private set; }
+
+    public void Lose() {
+        Closed = true;
+        Lost = Job;
+        Losing?.Invoke();
+    }
+
+    public bool TakeLost(Job job) {
+        if (Lost != job) {
+            return false;
+        }
+
+        Lost = null;
+        return true;
+    }
 
     public void Divert(TextWriter to) =>
         target = to;

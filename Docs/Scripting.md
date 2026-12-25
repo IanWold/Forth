@@ -44,7 +44,20 @@ Exit status 1
 
 The number in brackets is the error's code, the one `CATCH` would leave. Editors such as VS Code and CI systems such as GitHub Actions read this form, so they can mark the line. When the error happens inside words defined in files, a line under it for each word says where that word was when the error passed through it, and [Finding mistakes](Tutorial.md#finding-mistakes) goes through reading them.
 
-To choose the exit status yourself, use `(BYE)`, as in `3 (BYE)`.
+To choose the exit status yourself, use `(BYE)`, as in `3 (BYE)`. Otherwise the exit status is one of these, for a program built with `--build` as well:
+
+| Status | When |
+|---|---|
+| 0 | The program got to the end, or left with `BYE` |
+| 1 | An error wasn't caught, a task failed and nothing joined it, or a test failed |
+| 2 | An option or an argument was wrong, as `PARSE-OPTIONS` and `USAGE-ERROR` report |
+| 130 | Ctrl+C stopped it, by sending SIGINT |
+| 143 | SIGTERM stopped it, as `kill`, docker and systemd send |
+| 129 | SIGHUP stopped it, as a terminal sends when it closes |
+| 141 | Its standard output was a pipe that was closed, as `head` closes it once it has its lines |
+| n | `(BYE)` left with n |
+
+130, 143, 129 and 141 are 128 plus the number of SIGINT, SIGTERM, SIGHUP or SIGPIPE, which is the status a shell gives a program that the signal ended, and the one `$?` leaves for a command that a program runs. A signal stops a program in order, so its scopes and its tasks' cleanup run first, and it prints no error, since being asked to stop isn't one. Then it ends as killed by the signal, as other commands do, so a shell loop that runs it stops at Ctrl+C, and a closed standard output ends it as killed by SIGPIPE. On Windows, which has no signals to end with, it leaves with 130, 143 or 141 instead. [Stopping when asked](Tasks.md#stopping-when-asked) shows how, and how a program can take the signals itself instead. A program that SIGKILL ends, as the system does when it runs out of memory, leaves 137, with no chance to run anything first.
 
 ## Code on the command line
 
@@ -144,6 +157,14 @@ Messages that aren't part of a program's output belong on standard error, so the
 
 ```forth
 S" Something went wrong" STDERR WRITE-LINE THROW  \ Something went wrong
+```
+
+When standard output is a pipe and the command at the other end stops reading, as `head` does once it has its lines, printing throws exception -308. A program that doesn't catch it ends straight away, without an error message, as killed by SIGPIPE, as other commands do, so the shell shows exit status 141, and a program that prints for ever can still go in front of `head`:
+
+```console
+$ ians-forth -e ': AGREE ( -- )  BEGIN ." y" CR AGAIN ;  AGREE' | head -n 2
+y
+y
 ```
 
 ## Errors
@@ -716,7 +737,7 @@ ians-forth --watch game.fth
 
 Each run starts afresh, in a new Ian's Forth, and the screen is cleared before it. Changes to the files that the program includes count too, and anything after the file is passed to the program as usual.
 
-If a file changes while the program is still running, Ian's Forth stops it and starts again. An error is printed as usual, and Ian's Forth carries on watching, so you can fix the mistake and save again. Press Ctrl+C to stop watching.
+If a file changes while the program is still running, Ian's Forth stops it and starts again. An error is printed as usual, and Ian's Forth carries on watching, so you can fix the mistake and save again. Press Ctrl+C to stop watching, which stops a run that's still going in order first, as it would stop the program on its own.
 
 ## Checking a program without running it
 
@@ -778,7 +799,7 @@ Before the program is built, `PROGRAM-PATH` leads to the file beside `welcome.ft
 
 `--embed` takes a pattern like the ones `GLOB` takes, relative to the main file's folder, and can be given as many times as you need, as in `--embed 'templates/*.html' --embed static`. A pattern that matches a folder takes everything in it, apart from names that start with a dot. Put quotes around a pattern with `*` in it, so the shell leaves it for `--build`. If a pattern doesn't match anything, the build stops and says so. The files are attached as they are, so the program's size grows by theirs, and it reads each one only when the program opens it.
 
-All the arguments go to the program, even ones like `--help`, and `0 ARG` is the new command's own name. On Windows, give it a name that ends in `.exe`. On macOS, `--build` signs it with `codesign`, which macOS requires before it will run it.
+All the arguments go to the program, even ones like `--help`, so a built program answers `--help` only when it declares its options and reads them with `PARSE-OPTIONS`, as [Options and settings](#options-and-settings) shows. `0 ARG` is the new command's own name. Otherwise it runs as `ians-forth` runs its file, with the same standard input and output, exit statuses and signals. On Windows, give it a name that ends in `.exe`. On macOS, `--build` signs it with `codesign`, which macOS requires before it will run it.
 
 ## Options and settings
 

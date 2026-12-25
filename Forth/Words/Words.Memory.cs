@@ -539,6 +539,10 @@ internal static partial class Words {
                     return Result.Ok;
                 }
 
+                if (state.Memory.TryGetHandle<Channel>(address, out var channel) && channel.Listening) {
+                    state.Scheduler.Ignore(channel);
+                }
+
                 state.Scheduler.ForgetBlock(address);
                 state.Stack.Push(state.Memory.TryFree(address) ? 0 : -60);
 
