@@ -134,6 +134,8 @@ jobs:
       run: output/ians-forth --test Forth.Tests/Programs/clibtest.fth
     - name: Test the hashes against published vectors
       run: output/ians-forth --test Forth.Tests/Programs/vectortest.fth
+    - name: Test the readers of untrusted input
+      run: output/ians-forth --test Forth.Tests/Programs/untrustedtest.fth
     - name: Compare the hashes with .NET's
       env:
         IANS_FORTH: ${{ github.workspace }}/output/ians-forth

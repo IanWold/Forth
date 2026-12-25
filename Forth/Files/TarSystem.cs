@@ -11,7 +11,7 @@ internal class TarSystem : FileSystem {
         this.id = id;
 
         using var stream = TarReader.Open(Rewound(file));
-        var reader = new TarReader(stream);
+        var reader = new TarReader(stream, TarReader.Checking(state));
 
         while (reader.Next()) {
             if (Clean(reader.Name) is not { Length: > 0 } name) {
@@ -43,7 +43,7 @@ internal class TarSystem : FileSystem {
         }
 
         using var stream = TarReader.Open(Rewound(file));
-        var reader = new TarReader(stream);
+        var reader = new TarReader(stream, TarReader.Checking(state));
         byte[]? data = null;
 
         while (reader.Next()) {

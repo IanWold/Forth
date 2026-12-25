@@ -8,6 +8,7 @@ internal class LanguageServer(Stream input, Stream output) {
     private static readonly string[] TokenModifiers = ["declaration", "defaultLibrary"];
 
     private const long Largest = 64 * 1024 * 1024;
+    private const int MaxHeader = 4096;
 
     private readonly Dictionary<string, (string Uri, string[] Lines)> open = [];
     private readonly Dictionary<string, Analysis> analyses = [];
@@ -639,11 +640,21 @@ internal class LanguageServer(Stream input, Stream output) {
             return new OrderedDictionary<string, object?>();
         }
 
-        var body = new byte[length];
+        byte[]? body = length > Largest ? null : new byte[Math.Min(length, 1 << 16)];
+        var scratch = body ?? new byte[1 << 16];
         var read = 0;
 
         while (read < length) {
-            var count = input.Read(body, read, length - read);
+            if (body is not null && read == body.Length) {
+                try {
+                    Array.Resize(ref body, (int)Math.Min(length, body.Length * 2L));
+                }
+                catch (OutOfMemoryException) {
+                    body = null;
+                }
+            }
+
+            var count = body is null ? input.Read(scratch, 0, Math.Min(length - read, scratch.Length)) : input.Read(body, read, body.Length - read);
 
             if (count <= 0) {
                 return null;
@@ -652,7 +663,16 @@ internal class LanguageServer(Stream input, Stream output) {
             read += count;
         }
 
-        return Json.Parse(Encoding.UTF8.GetString(body), out var message) is Ok ? message : new OrderedDictionary<string, object?>();
+        if (body is null) {
+            return new OrderedDictionary<string, object?>();
+        }
+
+        try {
+            return Json.Parse(Encoding.UTF8.GetString(body), out var message) is Ok ? message : new OrderedDictionary<string, object?>();
+        }
+        catch (OutOfMemoryException) {
+            return new OrderedDictionary<string, object?>();
+        }
     }
 
     private string? Header() {
@@ -669,7 +689,9 @@ internal class LanguageServer(Stream input, Stream output) {
                 return Encoding.ASCII.GetString(bytes.ToArray()).TrimEnd('\r');
             }
 
-            bytes.Add((byte)next);
+            if (bytes.Count < MaxHeader) {
+                bytes.Add((byte)next);
+            }
         }
     }
 

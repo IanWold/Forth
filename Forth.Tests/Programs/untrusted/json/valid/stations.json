@@ -1,0 +1,9 @@
+{
+  "network": "Hilltop weather",
+  "updated": "2026-11-03T06:00:00Z",
+  "stations": [
+    {"id": 1, "name": "North ridge", "elevation": 412, "temperature": -3.5, "active": true, "notes": null},
+    {"id": 2, "name": "Lake \"Shore\"", "elevation": 1.2e2, "temperature": 7.25, "active": false, "tags": ["wind", "rain"]},
+    {"id": 3, "name": "Caf\u00e9 roof \ud83c\udf24", "elevation": 0, "temperature": 0, "active": true, "path": "a\\b\/c\n\t\r\b\f"}
+  ]
+}

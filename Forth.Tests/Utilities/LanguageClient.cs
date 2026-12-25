@@ -127,6 +127,11 @@ public class LanguageClient : IAsyncDisposable {
         }
     }
 
+    public async Task Write(byte[] bytes) {
+        await input.WriteAsync(bytes, cancellation);
+        await input.FlushAsync(cancellation);
+    }
+
     private async Task Send(JsonNode message) {
         var body = Encoding.UTF8.GetBytes(message.ToJsonString());
 

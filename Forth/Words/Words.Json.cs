@@ -108,6 +108,7 @@ internal static partial class Words {
             A number written with a fraction or an exponent works if it's a whole number, so 1e3 gives 1000.
             It throws exception -12 if the value is a string, an array, an object, null, or a number with a fraction, which JSONF@ reads.
             It throws -11 if the number doesn't fit in a cell, and JSON>S gives its text, which S>B? reads as a big integer.
+            It throws -11 at once for a number written with more than 4,300 digits, as Python does, since working out what a number that long stands for takes seconds.
             It throws -272 if there's no value at the path, and -271 if the path isn't written the way S>JSON explains.
 
             JSON@ is in the JSON word list, so type ALSO JSON before using it.
@@ -129,6 +130,10 @@ internal static partial class Words {
                 if (long.TryParse(number.Text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var integer)) {
                     state.Stack.Push(integer);
                     return Result.Ok;
+                }
+
+                if (TooManyDigits(path, number) is { } tooMany) {
+                    return tooMany;
                 }
 
                 var text = number.Text;
@@ -167,7 +172,7 @@ internal static partial class Words {
                 S\" {\"price\":2.5}" S>JSON VALUE DOC
                 S" price" DOC JSONF@ F.  \ 2.5
 
-            It throws exception -12 if the value isn't a number, -272 if there's no value at the path, and -271 if the path isn't written the way S>JSON explains.
+            It throws exception -12 if the value isn't a number, -11 if it's written with more than 4,300 digits, -272 if there's no value at the path, and -271 if the path isn't written the way S>JSON explains.
 
             JSONF@ is in the JSON word list, so type ALSO JSON before using it.
             It isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -178,6 +183,10 @@ internal static partial class Words {
             Reading(3, (state, value, path) => {
                 if (value is not JsonNumber number) {
                     return new Error(Errors.TypeMismatch, $"Requires {Json.Where(path)} to be a number, not {Json.Describe(value)}.");
+                }
+
+                if (TooManyDigits(path, number) is { } tooMany) {
+                    return tooMany;
                 }
 
                 state.Floats.Push(double.Parse(number.Text, CultureInfo.InvariantCulture));
@@ -860,6 +869,22 @@ internal static partial class Words {
         path = ReadText(state, address, length).ToString();
 
         return Result.Ok;
+    }
+
+    private static Error? TooManyDigits(string path, JsonNumber number) {
+        var text = number.Text;
+
+        if (text.Length <= Json.MaxDigits) {
+            return null;
+        }
+
+        var digits = 0;
+
+        foreach (var c in text) {
+            digits += char.IsAsciiDigit(c) ? 1 : 0;
+        }
+
+        return digits > Json.MaxDigits ? new Error(Errors.OutOfRange, $"Requires {Json.Where(path)} to have at most {Json.MaxDigits} digits, not {digits}.") : null;
     }
 
     private static Word Quoted(JsonPart part, string after) => new(state => {

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE catalog>
+<!-- A small library catalog -->
+<catalog xmlns:dc="http://purl.org/dc/elements/1.1/" updated='2026-11-03'>
+  <book id="b1" lang="en">
+    <dc:title>The Lighthouse Keeper&apos;s Garden</dc:title>
+    <year>1987</year>
+    <note><![CDATA[Shelved under <gardening> & <memoir>]]></note>
+  </book>
+  <book id="b2" lang="fr">
+    <dc:title>Caf&#233; au bord de l&#x2019;eau</dc:title>
+    <year>2003</year>
+    <empty/>
+  </book>
+  <?shelf row="4"?>
+</catalog>

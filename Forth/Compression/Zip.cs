@@ -4,6 +4,9 @@ using System.Text;
 namespace Forth;
 
 internal static class Zip {
+    public const int MaxEntries = 1_000_000;
+    public const int MaxList = 64 << 20;
+
     private const string Cp437 = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ";
 
     public static List<ZipEntry> Entries(Stream file) {
@@ -54,6 +57,10 @@ internal static class Zip {
 
         if (offset < 0 || size < 0 || size > int.MaxValue || offset + size > length || count < 0 || count > size / 46) {
             throw Invalid("Requires a list of files inside the zip file.");
+        }
+
+        if (count > MaxEntries || size > MaxList) {
+            throw Invalid($"Requires a zip file of at most {MaxEntries} files, listed in at most {MaxList} bytes, not {count} in {size}.");
         }
 
         var list = new byte[size];
@@ -153,7 +160,7 @@ internal static class Zip {
 
         file.Position = start;
 
-        var data = new byte[entry.Size];
+        byte[] data;
         var spare = new byte[1];
 
         if (entry.Method == 0) {
@@ -161,17 +168,30 @@ internal static class Zip {
                 throw Invalid($"Requires {entry.Name} to be as long as the zip file says.");
             }
 
+            data = new byte[entry.Size];
             file.ReadExactly(data);
         }
         else {
-            var inflater = new Inflater(file);
+            var inflater = new Inflater(file, start);
             var read = 0;
 
-            while (read < data.Length && inflater.Read(data.AsSpan(read)) is var got and > 0) {
+            data = new byte[Math.Min(entry.Size, 1 << 16)];
+
+            while (read < entry.Size) {
+                if (read == data.Length) {
+                    Array.Resize(ref data, (int)Math.Min(entry.Size, data.Length * 2L));
+                }
+
+                var got = inflater.Read(data.AsSpan(read));
+
+                if (got == 0) {
+                    break;
+                }
+
                 read += got;
             }
 
-            if (read < data.Length || inflater.Read(spare) > 0) {
+            if (read < entry.Size || inflater.Read(spare) > 0) {
                 throw Invalid($"Requires {entry.Name} to be as long as the zip file says.");
             }
         }

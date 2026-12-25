@@ -139,7 +139,9 @@ internal static partial class Words {
             Opening a file in it unpacks the whole file into memory, so a file can be at most as big as ALLOCATE can reserve.
             The zip file stays yours, and has to stay open while the file system is used, so close it with CLOSE-FILE only after giving back the file system.
             Files whose names start with / or have .. in them aren't in the file system, so it can't lead outside itself.
-            It throws exception -269 if fileid isn't a READER and a SEEKER, as a file from OPEN-FILE is, -289 if it isn't a zip file or is damaged, or -37 if it can't read it.
+            Only / separates folders, so a name with a \ in it, such as C:\notes.txt, is a file of that name at the top, as the zip file writes it.
+            It reads zip files of up to 1,000,000 files, listed in at most 64 MiB.
+            It throws exception -269 if fileid isn't a READER and a SEEKER, as a file from OPEN-FILE is, -289 if it isn't a zip file, is damaged or goes past those limits, or -37 if it can't read it.
 
             ZIP-SYSTEM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -186,7 +188,9 @@ internal static partial class Words {
             Opening a file in it reads the tar file from the start up to that file, and then reads the whole file into memory, so a file can be at most as big as ALLOCATE can reserve.
             The tar file stays yours, and has to stay open while the file system is used, so close it with CLOSE-FILE only after giving back the file system.
             Links aren't in the file system, and neither are files whose names start with / or have .. in them, so it can't lead outside itself.
-            It throws exception -269 if fileid isn't a READER and a SEEKER, as a file from OPEN-FILE is, -289 if it isn't a tar file or is damaged, or -37 if it can't read it.
+            Only / separates folders, so a name with a \ in it, such as C:\notes.txt, is a file of that name at the top, as the tar file writes it.
+            A long name or an extended header can be at most 1 MiB, and TIMEOUT-EXECUTE and Ctrl+C stop it partway through a big tar file.
+            It throws exception -269 if fileid isn't a READER and a SEEKER, as a file from OPEN-FILE is, -289 if it isn't a tar file or is damaged, with the byte where the damage starts, or -37 if it can't read it.
 
             TAR-SYSTEM isn't part of the Forth 2012 standard, so other Forths may not have it.
 

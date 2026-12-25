@@ -36,7 +36,8 @@ internal static partial class Words {
             It tells the two apart by zlib's header, and checks zlib's Adler-32 checksum.
             PNG pictures, and HTTP answers sent with Content-Encoding: deflate, have zlib's header.
             Use UTF8> on it if the bytes are text with letters outside ASCII.
-            It throws exception -288 if the data is damaged or cut off, or -59 if it unpacks to more than a string can hold, so a small file that unpacks to something huge fails rather than filling memory.
+            It throws exception -39 if the data ends before it should, as data still arriving can, -288 if it's damaged or the string goes on after the data ends, and -59 if it unpacks to more than a string can hold, so a small file that unpacks to something huge fails rather than filling memory.
+            The message gives the byte where the data ends or goes wrong.
             It throws exception -12 if a character is above 255, since it isn't a byte.
 
             INFLATE isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -50,6 +51,9 @@ internal static partial class Words {
                     using var stream = new InflateStream(new MemoryStream(bytes), InflateStream.IsZlib(bytes));
 
                     return Unpack(state, stream);
+                }
+                catch (CutOff exception) {
+                    return new Error(Errors.EndOfFile, exception.Message);
                 }
                 catch (Corrupt exception) {
                     return new Error(Errors.InvalidCompressed, exception.Message);
@@ -87,9 +91,11 @@ internal static partial class Words {
 
                 S" 1f8b08000000000002fff348cdc9c907008289d1f705000000" HEX> GUNZIP TYPE  \ Hello
 
-            It checks the CRC32 and the length that gzip keeps at the end, and unpacks one gzip member after another if there are several.
+            It checks the CRC32 and the length that gzip keeps at the end, and the header's own CRC16 when the header has one, and unpacks one gzip member after another if there are several.
             Use UTF8> on it if the bytes are text with letters outside ASCII, and OPEN-GUNZIP to read a big .gz file a line at a time instead.
-            It throws exception -288 if the data isn't gzip, or is damaged or cut off, or -59 if it unpacks to more than a string can hold.
+            It throws exception -39 if the data ends before it should, even before the header, -288 if it isn't gzip or is damaged, and -59 if it unpacks to more than a string can hold.
+            The message gives the byte where the data ends or goes wrong.
+            A name or a comment in the gzip header can be at most 1 MiB, 1,048,576 bytes, so a header can't keep it reading for ever.
             It throws exception -12 if a character is above 255, since it isn't a byte.
 
             GUNZIP isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -103,6 +109,9 @@ internal static partial class Words {
                     using var stream = new GunzipStream(new MemoryStream(bytes));
 
                     return Unpack(state, stream);
+                }
+                catch (CutOff exception) {
+                    return new Error(Errors.EndOfFile, exception.Message);
                 }
                 catch (Corrupt exception) {
                     return new Error(Errors.InvalidCompressed, exception.Message);
@@ -127,7 +136,8 @@ internal static partial class Words {
             It's -21 for STDIN, STDOUT or STDERR, so use STDIN >BYTES for what's piped in, -37 if fileid1 isn't open, and -269 if fileid1 doesn't read, as a file opened with W/O doesn't.
             Then fileid2 is 0, and fileid1 stays open.
             It reads the bytes beneath any text in fileid1, as >BYTES leaves them, and the new file gives bytes, so put OPEN-TEXT over it to read UTF-8 text with characters beyond ASCII.
-            Reading it fails with the usual ior, or exception -37, if the data isn't gzip or is damaged.
+            If the data isn't gzip, or is damaged or cut off, reading the new file fails as reading a damaged file does: READ-FILE leaves the ior -70, READ-LINE leaves -71, and words that throw, such as EACH-LINE and SLURP-FID, throw -37 with a message that says what's wrong.
+            It checks what GUNZIP checks, and a name or a comment in the gzip header can be at most 1 MiB, as GUNZIP explains.
 
             OPEN-GUNZIP isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -190,8 +200,11 @@ internal static partial class Words {
                 \ css/style.css
 
             Names of files in folders have / between the parts, as zip files keep them, and folders aren't listed on their own.
+            Each name is as the zip file writes it, so one from a zip file made to cause trouble can start with /, or hold .. or a \, as in ../../notes.txt.
+            Nothing here writes to the disk by those names, so check a name before using it as a path there.
             Copy it with SAVE-MEM or $! if you need it for longer.
-            It throws exception -38 if there's no zip file with that name, -289 if it isn't a zip file or is damaged, or -37 if it can't read it.
+            It reads zip files of up to 1,000,000 files, listed in at most 64 MiB.
+            It throws exception -38 if there's no zip file with that name, -289 if it isn't a zip file, is damaged or goes past those limits, or -37 if it can't read it.
 
             Under FILE-SYSTEM-EXECUTE, it reads the zip file from that file system instead of the disk, and ZIP-SYSTEM makes a zip file a file system of its own.
 
@@ -241,7 +254,8 @@ internal static partial class Words {
             It leaves the bytes as they are, so use UTF8> on them if they're text with letters outside ASCII.
             A .xlsx spreadsheet or a .docx document is a zip file of XML, so UNZIP-FILE and the XML words read them.
             It reads files that are stored as they are or compressed with deflate, which is what zip programs make, and checks their CRC32.
-            It throws exception -38 if there's no zip file or no file in it with that name, -289 if it isn't a zip file or is damaged, -21 if the file is encrypted or compressed some other way, -59 if it's bigger than ALLOCATE can reserve, or -37 if it can't read it.
+            It throws exception -38 if there's no zip file or no file in it with that name, -289 if it isn't a zip file, is damaged or holds more than EACH-ZIP-FILE allows, -21 if the file is encrypted or compressed some other way, -59 if it's bigger than ALLOCATE can reserve, or -37 if it can't read it.
+            The memory for the file grows as it unpacks, so a zip file that claims a bigger size than it holds fails without reserving that much.
 
             Under FILE-SYSTEM-EXECUTE, it reads the zip file from that file system instead of the disk, and ZIP-SYSTEM makes a zip file a file system of its own.
 
@@ -293,8 +307,14 @@ internal static partial class Words {
 
             It reads a tar file compressed with gzip, such as a .tar.gz or .tgz file, as well as one that isn't.
             Names of files in folders have / between the parts, and folders and links aren't listed.
+            Each name is as the tar file writes it, so one from a tar file made to cause trouble can start with /, or hold .. or a \, as in ../../notes.txt.
+            Nothing here writes to the disk by those names, so check a name before using it as a path there.
             Copy it with SAVE-MEM or $! if you need it for longer.
-            It throws exception -38 if there's no tar file with that name, -289 if it isn't a tar file or is damaged, or -37 if it can't read it.
+
+            It reads the tar file as it goes, so it runs the word on each file before it reaches any damage further on, and then throws.
+            A program that has to know the whole tar file is sound before it acts on any of it can run EACH-TAR-FILE once to check, and again to act.
+            A long name or an extended header can be at most 1 MiB, and TIMEOUT-EXECUTE and Ctrl+C stop it partway through a big tar file.
+            It throws exception -38 if there's no tar file with that name, -289 if it isn't a tar file or is damaged, with the byte where the damage starts, or -37 if it can't read it.
 
             Under FILE-SYSTEM-EXECUTE, it reads the tar file from that file system instead of the disk, and TAR-SYSTEM makes a tar file a file system of its own.
 
@@ -323,7 +343,7 @@ internal static partial class Words {
                 try {
                     using var stream = TarReader.Open(state.FileSystem.Read(name));
 
-                    return EachText(state, Files(new TarReader(stream)), visit);
+                    return EachText(state, Files(new TarReader(stream, TarReader.Checking(state))), visit);
 
                     static IEnumerable<string> Files(TarReader reader) {
                         while (reader.Next()) {
@@ -350,7 +370,8 @@ internal static partial class Words {
             Name a file in a folder with / between the parts, as EACH-TAR-FILE gives it.
             If the tar file holds more than one file with the name, it leaves the last, as tar does when it unpacks them all.
             It leaves the bytes as they are, so use UTF8> on them if they're text with letters outside ASCII.
-            It throws exception -38 if there's no tar file or no file in it with that name, -289 if it isn't a tar file or is damaged, -59 if the file is bigger than ALLOCATE can reserve, or -37 if it can't read it.
+            It throws exception -38 if there's no tar file or no file in it with that name, -289 if it isn't a tar file or is damaged, with the byte where the damage starts, -59 if the file is bigger than ALLOCATE can reserve, or -37 if it can't read it.
+            It reads the whole tar file, so TIMEOUT-EXECUTE and Ctrl+C stop it partway through a big one.
 
             Under FILE-SYSTEM-EXECUTE, it reads the tar file from that file system instead of the disk, and TAR-SYSTEM makes a tar file a file system of its own.
 
@@ -371,7 +392,7 @@ internal static partial class Words {
 
                 try {
                     using var stream = TarReader.Open(state.FileSystem.Read(name));
-                    var reader = new TarReader(stream);
+                    var reader = new TarReader(stream, TarReader.Checking(state));
 
                     while (reader.Next()) {
                         if (!reader.IsFile || reader.Name != member) {

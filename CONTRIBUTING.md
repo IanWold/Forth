@@ -116,6 +116,8 @@ Ian's Forth is tested only through Forth programs, the prompt and the binary, ne
 
 Test a word with `T{ ... -> ... }T` in the program for its word set in Forth.
 
+A word that reads data from outside the program, such as a new format, also gets a folder in Forth.Tests/Programs/untrusted, with valid, malformed and limits folders inside it, and a line in untrustedtest.fth for each file, with the code it gives and the place it says the trouble is. untrustedtest.fth cuts each valid file short at every length and runs damaged copies of them, so the reader has to give its own codes for all of those. To look for trouble for longer, give it more rounds and another seed, as in `FUZZ_ROUNDS=100000 FUZZ_SEED=7 dotnet run --project Forth -- --test Forth.Tests/Programs/untrustedtest.fth`. An input that it catches goes in the format's found folder, with a line of its own, once it's fixed.
+
 A word is done when its contract, its help, its examples and its tests agree.
 
 ### Docs

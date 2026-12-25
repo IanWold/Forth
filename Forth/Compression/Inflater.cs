@@ -1,6 +1,6 @@
 namespace Forth;
 
-internal class Inflater(Stream input) {
+internal class Inflater(Stream input, long origin = 0) {
     private static int[]? fixedLiterals;
     private static int[]? fixedDistances;
 
@@ -19,6 +19,7 @@ internal class Inflater(Stream input) {
     private ulong bits;
     private int count;
     private long produced;
+    private long filled;
     private int position;
     private int stored;
     private int copy;
@@ -32,6 +33,10 @@ internal class Inflater(Stream input) {
         Huffman,
         Done,
     }
+
+    public long Position => origin + (Math.Max(8 * (filled - (end - start)) - count - 1, 0) >> 3);
+
+    public long NextByte => origin + filled - (end - start) - count / 8;
 
     public void Start() {
         block = Block.Header;
@@ -287,7 +292,7 @@ internal class Inflater(Stream input) {
         distances = distanceTable;
     }
 
-    private static int Build(ReadOnlySpan<byte> codeLengths, int[] table) {
+    private int Build(ReadOnlySpan<byte> codeLengths, int[] table) {
         Span<int> counts = stackalloc int[16];
         Span<int> next = stackalloc int[16];
 
@@ -392,13 +397,17 @@ internal class Inflater(Stream input) {
     private bool Fill() {
         start = 0;
         end = input.Read(buffer, 0, buffer.Length);
+        filled += end;
 
         return end > 0;
     }
 
-    public static Corrupt Invalid(string message) =>
-        new(message);
+    public Corrupt Invalid(string message) =>
+        Invalid(message, Position);
 
-    public static Corrupt Truncated() =>
-        new("Requires compressed data that doesn't end early.");
+    public Corrupt Invalid(string message, long at) =>
+        new($"{message.TrimEnd('.')}, at byte {at}.");
+
+    public CutOff Truncated() =>
+        new($"Requires the rest of the compressed data, but it ends at byte {origin + filled}.");
 }

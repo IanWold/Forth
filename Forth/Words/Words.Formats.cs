@@ -78,6 +78,8 @@ internal static partial class Words {
             A blank line is a row with one empty field, and a byte order mark at the start of the file, which Excel writes, is skipped.
             Copy them with SAVE-MEM or $! if you need them for longer.
             CSV-SEPARATOR and CSV-QUOTE choose the characters it reads in place of the comma and the double quote.
+            A row can have up to 65,536 fields, so a file made to cause trouble can't fill the stack.
+            It throws exception -11 for a row with more fields than that, -39 if the file ends inside a field in quotes, and -59 if a row is longer than a string can hold, and the message gives the row.
             It throws exception -37 if it can't read the file.
 
             EACH-ROW isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -134,6 +136,7 @@ internal static partial class Words {
             It reads fields the way EACH-ROW does, so a row with a line break in quotes still counts as one row.
             EACH-ROW gives a whole row at once, and can read STDIN.
             Copy it with SAVE-MEM or $! if you need it for longer.
+            It throws exception -11, -39 and -59 as EACH-ROW does, for a row of more than 65,536 fields, a file that ends inside quotes, or a row too long for a string.
             It throws exception -38 if there's no file with that name, or -37 if it can't read it.
 
             Under FILE-SYSTEM-EXECUTE, it reads the file from that file system instead of the disk.
@@ -500,9 +503,11 @@ internal static partial class Words {
                 S" SGVsbG8=" BASE64> TYPE  \ Hello
                 S" eyJuYW1lIjoiQWRhIn0" BASE64> TYPE  \ {"name":"Ada"}
 
-            It reads + and / or - and _, so it reads both, and the = at the end can be left out.
+            It reads + and / or - and _, so it reads both, even mixed in one string, and the = at the end can be left out.
             It skips white space, such as the line breaks in an email.
-            It throws exception -273 if there's any other character in the string, or the last character doesn't make a whole byte, and the message gives the index of the character that's wrong.
+            It's lenient, as most programs that read base64 are: it doesn't count the = at the end, and it ignores the bits left over after the last whole byte, even when they aren't 0.
+            So base64 that's cut off reads as fewer bytes, rather than failing, unless it's cut off just after a character that doesn't make a whole byte, and a program that needs a set number of bytes, such as a key, checks how many it gets.
+            It throws exception -273 if there's any other character in the string, an = before the end, or a last character that doesn't make a whole byte, and the message gives the index of the character that's wrong.
 
             BASE64> isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -621,7 +626,8 @@ internal static partial class Words {
                 32 RANDOM-BYTES S" SECRET KEY" >PEM S" station.pem" SPIT-FILE
                 S" station.pem" SLURP-FILE  2DUP PEM> NIP .  DROP FREE THROW  \ 32
 
-            It throws exception -273 if the text has no -----BEGIN line, or if the first block's -----END line is missing or names another label, or the base64 between them is damaged, rather than skip to a later block.
+            It throws exception -39 if the text ends before the first block's -----END line, as when it's still arriving or has no -----BEGIN line at all, rather than skip to a later block.
+            It throws -273 if the -----BEGIN line's label isn't printable ASCII, if the -----END line names another label, or if the base64 between them is damaged, and the message gives the index where the trouble starts.
 
             PEM> isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -630,17 +636,111 @@ internal static partial class Words {
             Lifetime.ShortLived()
         ] =
             Region((state, address, length) => {
-                var text = ReadText(state, address, length);
-                var start = text.IndexOf("-----BEGIN ", StringComparison.Ordinal);
+                var text = state.Memory.Span(address, length);
+                var start = -1;
 
-                if (start < 0 || !PemEncoding.TryFind(text[start..], out var fields) || fields.Location.Start.Value != 0) {
-                    return new Error(Errors.InvalidEncoding, "Requires PEM, with base64 between a -----BEGIN line and an -----END line that name the same label.");
+                for (var i = 0; i + 11 <= text.Length; i++) {
+                    if (Spells(text, i, "-----BEGIN ")) {
+                        start = i;
+                        break;
+                    }
                 }
 
-                var bytes = new byte[fields.DecodedDataLength];
-                Convert.TryFromBase64Chars(text[start..][fields.Base64Data], bytes, out _);
+                if (start < 0) {
+                    return new Error(Errors.EndOfFile, "Requires PEM, but the text ends before a -----BEGIN line.");
+                }
 
-                return PushBytes(state, bytes);
+                var labelStart = start + 11;
+                var labelEnd = labelStart;
+
+                while (labelEnd < text.Length && !Spells(text, labelEnd, "-----")) {
+                    if (text[labelEnd] is < ' ' or > '~') {
+                        return new Error(Errors.InvalidEncoding, $"Requires a -----BEGIN line with a label of printable ASCII characters, but the one at index {start} has {Character(text[labelEnd])} at index {labelEnd}.");
+                    }
+
+                    labelEnd++;
+                }
+
+                if (labelEnd == text.Length) {
+                    return new Error(Errors.EndOfFile, $"Requires the rest of the -----BEGIN line at index {start}, but the text ends at index {length}.");
+                }
+
+                var label = new StringBuilder(labelEnd - labelStart);
+
+                foreach (var code in text[labelStart..labelEnd]) {
+                    label.Append((char)code);
+                }
+
+                var name = label.ToString();
+
+                if (name.StartsWith(' ') || name.StartsWith('-') || name.EndsWith(' ') || name.EndsWith('-') || name.Contains("  ") || name.Contains("--") || name.Contains(" -") || name.Contains("- ")) {
+                    return new Error(Errors.InvalidEncoding, $"Requires a -----BEGIN line whose label has a single space or hyphen only between other characters, not the one at index {start}.");
+                }
+
+                var base64 = new char[labelEnd + 5 < text.Length ? text.Length - labelEnd - 5 : 0];
+                var count = 0;
+                var padding = -1;
+                var end = -1;
+
+                for (var i = labelEnd + 5; i < text.Length; i++) {
+                    var code = text[i];
+
+                    if (code is ' ' or '\t' or '\n' or '\r') {
+                        continue;
+                    }
+
+                    if (code == '-') {
+                        if (Spells(text, i, "-----END ")) {
+                            end = i;
+                            break;
+                        }
+
+                        if (Begins(text, i, "-----END ")) {
+                            break;
+                        }
+
+                        return new Error(Errors.InvalidEncoding, $"Requires base64 in PEM, not - at index {i}.");
+                    }
+
+                    if (code == '=') {
+                        padding = padding < 0 ? i : padding;
+                    }
+                    else if (code is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or '+' or '/') {
+                        if (padding >= 0) {
+                            return new Error(Errors.InvalidEncoding, $"Requires = only at the end of PEM's base64, not at index {padding}.");
+                        }
+                    }
+                    else {
+                        return new Error(Errors.InvalidEncoding, $"Requires base64 in PEM, not {Character(code)} at index {i}.");
+                    }
+
+                    base64[count++] = (char)code;
+                }
+
+                if (end < 0) {
+                    return new Error(Errors.EndOfFile, $"Requires an -----END line for the -----BEGIN line at index {start}, but the text ends at index {length}.");
+                }
+
+                var closing = $"{name}-----";
+                var after = end + 9;
+
+                for (var i = 0; i < closing.Length; i++) {
+                    if (after + i == text.Length) {
+                        return new Error(Errors.EndOfFile, $"Requires the rest of the -----END line at index {end}, but the text ends at index {length}.");
+                    }
+
+                    if (text[after + i] != closing[i]) {
+                        return new Error(Errors.InvalidEncoding, $"Requires the -----END line at index {end} to name {name}, as the -----BEGIN line does.");
+                    }
+                }
+
+                var bytes = new byte[count / 4 * 3];
+
+                if (count % 4 != 0 || !Convert.TryFromBase64Chars(base64.AsSpan(0, count), bytes, out var written)) {
+                    return new Error(Errors.InvalidEncoding, $"Requires base64 in PEM that makes whole bytes, with = to fill its last 4 characters, but it ends at index {end}.");
+                }
+
+                return PushBytes(state, bytes.AsSpan(0, written));
             }),
 
         [">BASE32", """
@@ -696,11 +796,12 @@ internal static partial class Words {
                 S" JBUSC===" BASE32> TYPE  \ Hi!
 
             It reads the letters in either case, and the = at the end can be left out.
+            It's lenient, as BASE64> is: it doesn't count the = at the end, and it ignores the bits left over after the last whole byte, even when they aren't 0, so base32 that's cut off reads as fewer bytes, and a program that needs a set number of bytes checks how many it gets.
             It skips white space, such as the spaces that some apps put between groups of letters in a secret key:
 
                 S" jbsw y3dp" BASE32> TYPE  \ Hello
 
-            It throws exception -273 if there's any other character in the string, or the last character doesn't make a whole byte, and the message gives the index of the character that's wrong.
+            It throws exception -273 if there's any other character in the string, an = before the end, or a last character that doesn't make a whole byte, and the message gives the index of the character that's wrong.
 
             BASE32> isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -818,7 +919,7 @@ internal static partial class Words {
 
                 S" caf%C3%A9+%26+co" S" \+" S"  " REPLACE-ALL URL> TYPE  \ café & co
 
-            It throws exception -273 if a % isn't followed by two hexadecimal digits, or the bytes they stand for aren't UTF-8, and -39 if they end partway through a character, and the message gives the index of the % where the trouble starts.
+            It throws exception -273 if a % isn't followed by two hexadecimal digits, or the bytes they stand for aren't UTF-8, and -39 if the text ends partway through a % and its digits or partway through a character, and the message gives the index of the % where the trouble starts.
 
             URL> isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -843,8 +944,12 @@ internal static partial class Words {
                         continue;
                     }
 
-                    var high = i + 2 < text.Length ? HexDigit(text[i + 1]) : -1;
+                    var high = i + 1 < text.Length ? HexDigit(text[i + 1]) : -1;
                     var low = i + 2 < text.Length ? HexDigit(text[i + 2]) : -1;
+
+                    if (i + 2 >= text.Length && (i + 1 == text.Length || high >= 0)) {
+                        return new Error(Errors.EndOfFile, $"Requires two hexadecimal digits after the % at index {i}, but the text ends at index {length}.");
+                    }
 
                     if (high < 0 || low < 0) {
                         return new Error(Errors.InvalidEncoding, $"Requires two hexadecimal digits after the % at index {i}.");
@@ -1312,6 +1417,36 @@ internal static partial class Words {
         return Result.Ok;
     }
 
+    private const int MaxFields = 65536;
+
+    private static bool Spells(ReadOnlySpan<long> text, int index, string word) {
+        if (index + word.Length > text.Length) {
+            return false;
+        }
+
+        for (var i = 0; i < word.Length; i++) {
+            if (text[index + i] != word[i]) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool Begins(ReadOnlySpan<long> text, int index, string word) {
+        if (text.Length - index >= word.Length) {
+            return false;
+        }
+
+        for (var i = index; i < text.Length; i++) {
+            if (text[i] != word[i - index]) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static Result EachRow(State state, Fid file, Func<long, List<long>, long, Result> visit) {
         var memory = state.Memory;
         var separator = memory[State.CsvSeparator];
@@ -1339,6 +1474,10 @@ internal static partial class Words {
                         code = file.Read();
                     }
 
+                    if (ends.Count == MaxFields) {
+                        return new Error(Errors.OutOfRange, $"Requires rows of at most {MaxFields} fields, but row {row} has more.");
+                    }
+
                     while (code >= 0) {
                         if (quoted && code == quote) {
                             code = file.Read();
@@ -1364,6 +1503,10 @@ internal static partial class Words {
 
                         memory[buffer + length++] = code;
                         code = file.Read();
+                    }
+
+                    if (quoted && code < 0) {
+                        return new Error(Errors.EndOfFile, $"Requires a {Character(quote)} to close the field that starts with one, field {ends.Count + 1} of row {row}, but the file ends first.");
                     }
 
                     ends.Add(length);
