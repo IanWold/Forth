@@ -267,7 +267,7 @@ REQUIRE process.fth
 PROCESS-ID 0> .  \ -1
 ```
 
-The `serial` package that comes with Ian's Forth works this way, with one binding of the C library's terminal functions for Linux and macOS, whose constants differ between the two, and one of kernel32's for Windows.
+The `serial` package that comes with Ian's Forth works this way, with one binding of the C library's terminal functions for Linux and macOS, whose constants differ between the two, and one of kernel32's for Windows. `ians-forth --check` and the editor check every platform's branch wherever they run, so a definition in the Windows branch whose stack comment disagrees with its code is reported on Linux too.
 
 `OPEN-LIB` and `LIB-SYM` load a library and look up a function in it without declaring anything, and `C-FUNPTR` declares a word that calls the function at an address on the stack, such as one `LIB-SYM` gave or one in a struct.
 

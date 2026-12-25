@@ -701,10 +701,12 @@ The words that read it limit how much a document can make them do, and they're t
 
 Inspecting a program isn't running it, and an incomplete answer is better than one that runs your code.
 Tools read a program without running any of it: the editor's language server, `ians-forth --check`, the formatter, the site's highlighter and `ians-forth --get`.
-To learn what a program declares, the language server and `--check` run some of Ian's Forth's own words: the declaring words, such as CONSTANT, VARIABLE, CREATE, BEGIN-STRUCTURE, VOCABULARY and C-FUNCTION, and the stack and arithmetic words that work out the numbers they're given.
+To learn what a program declares, the language server and `--check` run some of Ian's Forth's own words: the declaring words, such as CONSTANT, VARIABLE, CREATE, BEGIN-STRUCTURE, VOCABULARY and C-FUNCTION, and the stack, arithmetic, comparison and string words that work out the numbers they're given.
 They decide by which word it is, never by its name or its source, so a word of your own named CONSTANT, or a synonym for one, gains nothing.
 Your definitions, your immediate words, DOES> actions, deferred words, callbacks and C functions never run, and C-FUNCTION records a function's name and types without looking for it.
 What only running would tell, such as a constant made from one of your words, they show as unknown rather than guess.
+A flag they can work out chooses one branch of an `[IF]`, as loading would, and a flag that only running would tell, or that depends on the platform, has each of its branches checked, and laid out by the formatter, as if it were taken.
+In a branch for another platform, a word they can't find isn't reported, since that platform might have it, and the definition it's in goes unchecked from there.
 
 The language server and `--check` read only the files in the project's folder, which holds its packages, or for a file outside a project, its own folder and your own packages folder, and an INCLUDE of a file anywhere else is a warning rather than read.
 A check has a budget, so a huge file or one nested without end stops with a note rather than keeping the editor busy, and the editor can cancel one.

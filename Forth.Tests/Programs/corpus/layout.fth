@@ -33,6 +33,12 @@ STATION NORTH-RIDGE
 T{ NORTH NORTH-RIDGE = -> TRUE }T
 : SPREAD ( n1 n2 -- n3 ) ( the larger first ) - ;
 T{ 30 12 SPREAD -> 18 }T
+VARIABLE METRIC
+METRIC @ [IF]
+    T{ 10 GAUGE -> FALSE }T
+[ELSE]
+T{ 60 GAUGE -> TRUE }T
+[THEN]
 \ Check: layout.fth:32:7: note: NORTH-RIDGE: Unable to recognize word. [-13]
 \ Check: layout.fth:33:10: note: NORTH-RIDGE: Unable to recognize word. [-13]
 \ Format: layout.fth:3:22: warning: 1 space after the stack comment, not 2. [format]
@@ -49,3 +55,4 @@ T{ 30 12 SPREAD -> 18 }T
 \ Format: layout.fth:30:1: note: Left as written, since it uses STATION, which reads the text after it. [format]
 \ Format: layout.fth:32:1: warning: Indented 6 spaces, not 4. [format]
 \ Format: layout.fth:34:46: warning: 1 space after the stack comment, not 2. [format]
+\ Format: layout.fth:40:1: warning: Indented 0 spaces, not 4. [format]

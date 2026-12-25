@@ -262,6 +262,82 @@ public class InspectingTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task EveryPlatformsBranchIsChecked() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(EveryPlatformsBranchIsChecked));
+
+        await Write(workspace, "station.fth", """
+            S" PLATFORM" ENVIRONMENT? DROP S" win-" STRING-PREFIX? CONSTANT WINDOWS?
+            WINDOWS? [IF]
+                : LOG-FOLDER ( -- addr u )  S" C:\Weather" 2DUP ;
+                : LOG-DRIVE ( -- char )  DRIVE-LETTER DUP ;
+            [ELSE]
+                : LOG-FOLDER ( -- addr u )  S" /var/log/weather" 2DUP ;
+                : LOG-OWNER ( -- n )  OWNER-ID DUP ;
+            [THEN]
+            S" PLATFORM" ENVIRONMENT? DROP S" osx-" STRING-PREFIX? [IF]
+                : LIBC ( -- addr u )  S" libc.dylib" 2DUP ;
+            [THEN]
+            WINDOWS? [IF]
+                : CONSOLE-WIDTH ( -- n )  80 ;
+            [THEN]
+            [DEFINED] CONSOLE-WIDTH [IF]
+                : MARGIN ( -- n )  4 DUP ;
+            [THEN]
+
+            """
+        );
+
+        var unknown = OperatingSystem.IsWindows() ? "station.fth:4:30: error: DRIVE-LETTER: Unable to recognize word. [-13]\n" : "";
+        var elsewhere = OperatingSystem.IsWindows() ? "" : "station.fth:7:27: error: OWNER-ID: Unable to recognize word. [-13]\n";
+
+        Assert.Equal(
+            (1, $"station.fth:3:5: warning: LOG-FOLDER says ( -- addr u ) but leaves 4 items. [stack-comment]\n{unknown}station.fth:6:5: warning: LOG-FOLDER says ( -- addr u ) but leaves 4 items. [stack-comment]\n{elsewhere}station.fth:10:5: warning: LIBC says ( -- addr u ) but leaves 4 items. [stack-comment]\nstation.fth:16:5: warning: MARGIN says ( -- n ) but leaves 2 items. [stack-comment]\n"),
+            await Check(workspace, "station.fth")
+        );
+        Assert.Equal((0, ""), await Run(workspace, "--format", "--check", "station.fth"));
+
+        await using var server = await LanguageClient.Start(workspace, cancellation);
+
+        await server.Open("station.fth");
+
+        Assert.StartsWith("```forth\nCONSTANT WINDOWS?\n```\n\nIts value depends on the platform that the program runs on.\n", Hover(await server.Ask("textDocument/hover", "station.fth", 1, 2)));
+        Assert.StartsWith("```forth\n: LOG-DRIVE ( -- char )\n```\n", Hover(await server.Ask("textDocument/hover", "station.fth", 3, 7)));
+        Assert.StartsWith("```forth\n: LOG-OWNER ( -- n )\n```\n", Hover(await server.Ask("textDocument/hover", "station.fth", 6, 7)));
+        Assert.Equal(0, await server.Exit());
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task TheSerialPackagesBranchesAreAllChecked() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var file = "Packages/serial/serial.fth";
+        var text = await File.ReadAllTextAsync(Path.Combine(Suite.Root, file), cancellation);
+        (string After, string Probe)[] probes = [
+            ("WINDOWS [IF]\n", "    : WINDOWS-PROBE ( -- )  DUP ;\n"),
+            ("        35 CONSTANT EAGAIN\n", "        : MACOS-PROBE ( -- )  DUP ;\n"),
+            ("        11 CONSTANT EAGAIN\n", "        : LINUX-PROBE ( -- )  DUP ;\n"),
+        ];
+        var probed = text.ReplaceLineEndings("\n");
+
+        foreach (var (after, probe) in probes) {
+            Assert.Single(probed.Split(after)[1..]);
+            probed = probed.Replace(after, after + probe);
+        }
+
+        Assert.Equal((0, ""), await Check(Suite.Root, file));
+        Assert.Equal((0, ""), await Run(Suite.Root, "--format", "--check", file));
+
+        await using var server = await LanguageClient.Start(Suite.Root, cancellation);
+        var diagnostics = await server.Open(file, probed);
+
+        Assert.Equal(
+            ["WINDOWS-PROBE says ( -- ) but takes 1 item and leaves 2.", "MACOS-PROBE says ( -- ) but takes 1 item and leaves 2.", "LINUX-PROBE says ( -- ) but takes 1 item and leaves 2."],
+            diagnostics.Select(diagnostic => (string)diagnostic!["message"]!)
+        );
+        Assert.Equal(0, await server.Exit());
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task TheServerNeverRunsTheProgram() {
         var workspace = Suite.CreateWorkspace(nameof(TheServerNeverRunsTheProgram));
 

@@ -13,6 +13,7 @@ internal class Reading(HashSet<string>? names = null) {
     public int Line { get; set; }
     public Opening? Open { get; set; }
     public long? Flag { get; set; }
+    public bool? Skip { get; set; }
 
     public bool IsLocal(string name) =>
         locals[^1].Contains(name);

@@ -327,7 +327,7 @@ $ cat levels.fth
 
 The formatter changes only spaces and blank lines. It indents each line four spaces for each structure it's inside, puts two spaces after a stack comment, turns three or more spaces between words into two, takes the spaces off the end of a line, and makes several blank lines in a row into one. It never changes a word or where a line ends, and never touches the text that a word reads, such as a string, a comment or a name, so the `IF` above stays on five lines: putting it on one, as the indented `.LEVELS` does, is a choice about how the code reads, and that's yours. `--format` prints the name of each file it changes, and `--format --check` exits with status 1 when a file would change, so it can stop a CI job, as [Editing Ian's Forth](Editing.md#checking-programs-in-ci) shows, along with formatting in an editor. Given a folder, it lays out the `.fth`, `.4th` and `.forth` files in it and in the folders inside it, and given nothing, it lays out the project that the current folder is in, the folder with the nearest `project.fth`, skipping its `packages` folder.
 
-Any word can read the text after it, so the formatter leaves a line as you wrote it when it can't be sure what's text and what's code, and `--check` says so with a note, which doesn't change the exit status. A line that uses a word of the program's own that reads the text after it, as `STATION` reads a name, is left, and so is a branch of `[IF]` that isn't taken, since it might be written for another system:
+Any word can read the text after it, so the formatter leaves a line as you wrote it when it can't be sure what's text and what's code, and `--check` says so with a note, which doesn't change the exit status. A line that uses a word of the program's own that reads the text after it, as `STATION` reads a name, is left, and so is a branch of `[IF]` that Ian's Forth never takes, since it might be written for another Forth:
 
 ```forth stations.fth
 : STATION ( "name" -- )  CREATE 0 , ;
@@ -346,4 +346,4 @@ stations.fth:6:1: note: Left as written, since the [ELSE] on line 5 skips it. [f
 Exit status 0
 ```
 
-The branch that's taken is indented, as an `IF`'s would be, and so are the fields of a structure and the words of an interface, but the words between `PACKAGE` and `END-PACKAGE`, or `C-LIBRARY` and `END-C-LIBRARY`, aren't, since they're usually most of a file.
+The branch that's taken is indented, as an `IF`'s would be, and so is a branch that another run could take, such as one for another platform or one that tests a variable, since the formatter reads the flag of an `[IF]` as `--check` does. The fields of a structure and the words of an interface are indented too, but the words between `PACKAGE` and `END-PACKAGE`, or `C-LIBRARY` and `END-C-LIBRARY`, aren't, since they're usually most of a file.
