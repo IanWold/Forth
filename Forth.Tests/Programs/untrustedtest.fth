@@ -68,6 +68,11 @@ CREATE VARINT-INPUT  ' READ-VARINTS , FALSE , 0 , -39 , -273 , 0 ,
 : STREAM-ITEMS ( addr u -- )  TRICKLED >R  S" " R> ['] DROP-ITEM EACH-JSON-ITEM ;
 CREATE JSON-STREAM-INPUT  ' STREAM-JSON , TRUE , 0 , -39 , -270 , -59 , 0 ,
 CREATE JSON-ITEM-INPUT  ' STREAM-ITEMS , TRUE , 0 , -39 , -270 , -12 , -59 , 0 ,
+: DROP-EVENT ( addr u xml n -- )  2DROP 2DROP ;
+: STREAM-XML ( addr u -- )  TRICKLED ['] DROP-EVENT EACH-XML-EVENT ;
+: STREAM-ELEMENTS ( addr u -- )  TRICKLED >R  S" *" R> ['] DROP EACH-XML-ELEMENT ;
+CREATE XML-STREAM-INPUT  ' STREAM-XML , TRUE , 0 , -39 , -280 , -59 , 0 ,
+CREATE XML-ELEMENT-INPUT  ' STREAM-ELEMENTS , TRUE , 0 , -39 , -280 , -59 , 0 ,
 
 : TRY-INPUT ( addr u -- )  ACTIVE @ >READER SCOPE-EXECUTE ;
 : CAUGHT ( addr u -- n )  ['] TRY-INPUT CATCH  DUP IF  NIP NIP  DUP ERROR$ WHY $!  THEN ;
@@ -83,6 +88,8 @@ TESTING the valid files in the corpus, which every reader reads
 
 T{ JSON-INPUT S" json/valid/stations.json json/valid/scalars.json json/valid/nested.json json/valid/unicode.json json/valid/number.json" VALID -> 0 }T
 T{ XML-INPUT S" xml/valid/catalog.xml xml/valid/minimal.xml xml/valid/text.xml xml/valid/unicode.xml xml/valid/other-entity.xml" VALID -> 0 }T
+T{ XML-STREAM-INPUT XML-INPUT >SEEDS $@ VALID -> 0 }T
+T{ XML-ELEMENT-INPUT XML-INPUT >SEEDS $@ VALID -> 0 }T
 T{ CSV-INPUT S" csv/valid/harvest.csv csv/valid/harvest-crlf.csv csv/valid/empty.csv csv/valid/no-final-line-break.csv" VALID -> 0 }T
 T{ GZIP-INPUT S" gzip/valid/note.txt.gz gzip/valid/poem.gz gzip/valid/stored.gz gzip/valid/empty.gz gzip/valid/two-members.gz gzip/valid/every-field.gz gzip/valid/written.gz gzip/valid/written-flushed.gz" VALID -> 0 }T
 T{ DEFLATE-INPUT S" deflate/valid/hello.zz deflate/valid/poem.zz deflate/valid/stored.zz deflate/valid/empty.zz deflate/valid/fast.zz deflate/valid/written.zz" VALID -> 0 }T
@@ -113,7 +120,7 @@ TESTING what the valid files hold, where a reader is lenient or keeps names as t
     S" " NAMED $!  UNTRUSTED R/O BIN OPEN-FILE THROW  DUP TAR-SYSTEM  DUP ['] TOP-NAMES FILE-SYSTEM-EXECUTE
     FREE THROW  CLOSE-FILE THROW  NAMED $@ ;
 : NAME-LENGTH ( addr u -- )  NIP COUNTED ! ;
-: XML-TEXT ( addr u -- addr2 u2 )  UNTRUSTED SLURP-FILE  OVER >R  S>XML  R> FREE THROW  S" " 2 PICK XML$@ SAVE-MEM  ROT FREE THROW ;
+: ROOT-TEXT ( addr u -- addr2 u2 )  UNTRUSTED SLURP-FILE  OVER >R  S>XML  R> FREE THROW  S" " 2 PICK XML$@ SAVE-MEM  ROT FREE THROW ;
 : BYTES-IN ( addr u xt -- addr2 u2 )  >R  UNTRUSTED SLURP-FILE  OVER R> SWAP >R  EXECUTE SAVE-MEM  R> FREE THROW ;
 
 T{ S" zip/valid/odd-names.zip" ZIP-NAMES S" ok.txt|../outside.txt|/rooted.txt|C:\win.txt|a\..\..\b.txt|" COMPARE -> 0 }T
@@ -144,7 +151,7 @@ T{ S" tar/valid/empty.tar" ENTRIES-AGREE? -> TRUE }T
 T{ S" tar/limits/long-name-limit.tar.gz" ENTRIES-AGREE? -> TRUE }T
 T{ STREAMED-NAMES $@ NIP -> 1048576 }T
 TAR-PATH $FREE  STREAMED-NAMES $FREE
-T{ S" xml/valid/other-entity.xml" XML-TEXT OVER >R S" &nbsp;&copy;" COMPARE R> FREE THROW -> 0 }T
+T{ S" xml/valid/other-entity.xml" ROOT-TEXT OVER >R S" &nbsp;&copy;" COMPARE R> FREE THROW -> 0 }T
 T{ S" base64/valid/url.b64" ' BASE64> BYTES-IN SWAP FREE THROW -> 50 }T
 T{ S" base32/valid/unpadded.b32" ' BASE32> BYTES-IN OVER >R S" Hello" COMPARE R> FREE THROW -> 0 }T
 
@@ -170,6 +177,26 @@ VARIABLE WHOLE-JSON
 T{ S" json/valid/stations.json json/valid/scalars.json json/valid/nested.json json/valid/unicode.json json/valid/number.json" ' SAME-VALUES STREAMED-ALIKE -> 0 }T
 T{ S" json/valid/stations.json json/valid/scalars.json json/valid/nested.json json/valid/unicode.json" ' SAME-ITEMS STREAMED-ALIKE -> 0 }T
 T{ STREAMED-TEXT $FREE WHOLE-TEXT $FREE -> }T
+
+TESTING the XML events and elements of each valid file against S>XML
+
+: TEXT-EVENT ( addr u xml n -- )  NIP XML-TEXT = IF  NAMED $+!  ELSE  2DROP  THEN ;
+: EVENT-TEXT ( addr u -- addr2 u2 )  S" " NAMED $!  UNTRUSTED R/O OPEN-FILE THROW  DUP ['] TEXT-EVENT EACH-XML-EVENT  CLOSE-FILE THROW  NAMED $@ ;
+: SAME-TEXT ( addr u -- )
+    2DUP ROOT-TEXT  2OVER EVENT-TEXT  2OVER COMPARE IF  PROBLEM  2SWAP TYPE ."  gives other text through EACH-XML-EVENT" CR  ELSE  2SWAP 2DROP  THEN  DROP FREE THROW ;
+: ELEMENT-TEXT ( xml -- )  S" " ROT XML$@ NAMED $+!  S" |" NAMED $+! ;
+: STREAMED-ELEMENTS ( addr u -- addr2 u2 )  S" " NAMED $!  UNTRUSTED R/O OPEN-FILE THROW  >R  S" *" R@ ['] ELEMENT-TEXT EACH-XML-ELEMENT  R> CLOSE-FILE THROW  NAMED $@ ;
+: CHILD-TEXTS ( xml -- addr u )
+    S" " NAMED $!
+    S" *" 2 PICK XML? IF  S" *" 2 PICK XML-COUNT 0 ?DO  I S" *[%d]" FORMAT 2 PICK XML$@ NAMED $+!  S" |" NAMED $+!  LOOP  THEN
+    DROP NAMED $@ ;
+: WHOLE-ELEMENTS ( addr u -- addr2 u2 )  UNTRUSTED SLURP-FILE  OVER >R  S>XML  R> FREE THROW  DUP CHILD-TEXTS SAVE-MEM  ROT FREE THROW ;
+: SAME-ELEMENTS ( addr u -- )
+    2DUP WHOLE-ELEMENTS  2OVER STREAMED-ELEMENTS  2OVER COMPARE IF  PROBLEM  2SWAP TYPE ."  gives other elements through EACH-XML-ELEMENT" CR  ELSE  2SWAP 2DROP  THEN  DROP FREE THROW ;
+
+T{ XML-INPUT >SEEDS $@ ' SAME-TEXT STREAMED-ALIKE -> 0 }T
+T{ XML-INPUT >SEEDS $@ ' SAME-ELEMENTS STREAMED-ALIKE -> 0 }T
+T{ S" xml/valid/catalog.xml" STREAMED-ELEMENTS S\" \n    The Lighthouse Keeper's Garden\n    1987\n    Shelved under <gardening> & <memoir>\n  |\n    Café au bord de l’eau\n    2003\n    \n  |" COMPARE -> 0 }T
 
 TESTING the valid files that the writers made, which they still make byte for byte
 
@@ -271,6 +298,34 @@ T{ S" xml/malformed/unclosed-cdata.xml" XML-INPUT CORPUS S" line 1, column 18:" 
 T{ S" xml/malformed/unclosed-comment.xml" XML-INPUT CORPUS S" line 1, column 18:" SAID? -> -280 TRUE }T
 T{ S" xml/malformed/unclosed.xml" XML-INPUT CORPUS S" line 1, column 11:" SAID? -> -280 TRUE }T
 T{ S" xml/malformed/unquoted-attribute.xml" XML-INPUT CORPUS S" line 1, column 6:" SAID? -> -280 TRUE }T
+
+T{ S" xml/malformed/cdata-end-in-text.xml" XML-STREAM-INPUT CORPUS S" line 1, column 6:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/duplicate-attribute.xml" XML-STREAM-INPUT CORPUS S" line 1, column 11:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/empty.xml" XML-STREAM-INPUT CORPUS S" ends at line 1, column 1." SAID? -> -39 TRUE }T
+T{ S" xml/malformed/less-than-in-attribute.xml" XML-STREAM-INPUT CORPUS S" line 1, column 7:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/mismatched.xml" XML-STREAM-INPUT CORPUS S" line 1, column 7:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/null-reference.xml" XML-STREAM-INPUT CORPUS S" line 1, column 4:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/text-before-root.xml" XML-STREAM-INPUT CORPUS S" line 1, column 1:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/third-line.xml" XML-STREAM-INPUT CORPUS S" line 3, column 3:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/two-roots.xml" XML-STREAM-INPUT CORPUS S" line 1, column 5:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/unclosed-cdata.xml" XML-STREAM-INPUT CORPUS S" ends at line 1, column 18, inside <a>." SAID? -> -39 TRUE }T
+T{ S" xml/malformed/unclosed-comment.xml" XML-STREAM-INPUT CORPUS S" ends at line 1, column 18, inside <a>." SAID? -> -39 TRUE }T
+T{ S" xml/malformed/unclosed.xml" XML-STREAM-INPUT CORPUS S" ends at line 1, column 11, inside <a>." SAID? -> -39 TRUE }T
+T{ S" xml/malformed/unquoted-attribute.xml" XML-STREAM-INPUT CORPUS S" line 1, column 6:" SAID? -> -280 TRUE }T
+
+T{ S" xml/malformed/cdata-end-in-text.xml" XML-ELEMENT-INPUT CORPUS S" line 1, column 6:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/duplicate-attribute.xml" XML-ELEMENT-INPUT CORPUS S" line 1, column 11:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/empty.xml" XML-ELEMENT-INPUT CORPUS S" ends at line 1, column 1." SAID? -> -39 TRUE }T
+T{ S" xml/malformed/less-than-in-attribute.xml" XML-ELEMENT-INPUT CORPUS S" line 1, column 7:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/mismatched.xml" XML-ELEMENT-INPUT CORPUS S" line 1, column 7:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/null-reference.xml" XML-ELEMENT-INPUT CORPUS S" line 1, column 4:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/text-before-root.xml" XML-ELEMENT-INPUT CORPUS S" line 1, column 1:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/third-line.xml" XML-ELEMENT-INPUT CORPUS S" line 3, column 3:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/two-roots.xml" XML-ELEMENT-INPUT CORPUS S" line 1, column 5:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/unclosed-cdata.xml" XML-ELEMENT-INPUT CORPUS S" ends at line 1, column 18, inside <a>." SAID? -> -39 TRUE }T
+T{ S" xml/malformed/unclosed-comment.xml" XML-ELEMENT-INPUT CORPUS S" ends at line 1, column 18, inside <a>." SAID? -> -39 TRUE }T
+T{ S" xml/malformed/unclosed.xml" XML-ELEMENT-INPUT CORPUS S" ends at line 1, column 11, inside <a>." SAID? -> -39 TRUE }T
+T{ S" xml/malformed/unquoted-attribute.xml" XML-ELEMENT-INPUT CORPUS S" line 1, column 6:" SAID? -> -280 TRUE }T
 
 T{ S" csv/malformed/unclosed.csv" CSV-INPUT CORPUS S" field 2 of row 1," SAID? -> -39 TRUE }T
 T{ S" csv/malformed/unclosed-third-row.csv" CSV-INPUT CORPUS S" field 3 of row 3," SAID? -> -39 TRUE }T
@@ -397,6 +452,10 @@ T{ S" json/limits/fraction-4301.json" FRACTION-READ S" at most 4300 digits, not 
 
 T{ S" xml/limits/depth-1000.xml" XML-INPUT CORPUS -> 0 }T
 T{ S" xml/limits/depth-1001.xml" XML-INPUT CORPUS S" line 1, column 3001: expected elements nested at most 1000 deep" SAID? -> -280 TRUE }T
+T{ S" xml/limits/depth-1000.xml" XML-STREAM-INPUT CORPUS -> 0 }T
+T{ S" xml/limits/depth-1001.xml" XML-STREAM-INPUT CORPUS S" line 1, column 3001: expected elements nested at most 1000 deep" SAID? -> -280 TRUE }T
+T{ S" xml/limits/depth-1000.xml" XML-ELEMENT-INPUT CORPUS -> 0 }T
+T{ S" xml/limits/depth-1001.xml" XML-ELEMENT-INPUT CORPUS S" line 1, column 3001: expected elements nested at most 1000 deep" SAID? -> -280 TRUE }T
 
 VARIABLE BUILT
 VARIABLE ROW-AT
@@ -409,6 +468,9 @@ VARIABLE ROW-AT
 
 T{ XML-INPUT ACTIVE !  10000 ATTRIBUTES CAUGHT -> 0 }T
 T{ 10001 ATTRIBUTES CAUGHT S" line 1, column 88894: expected at most 10000 attributes on an element" SAID? -> -280 TRUE }T
+T{ XML-STREAM-INPUT ACTIVE !  10000 ATTRIBUTES CAUGHT -> 0 }T
+T{ 10001 ATTRIBUTES CAUGHT S" line 1, column 88894: expected at most 10000 attributes on an element" SAID? -> -280 TRUE }T
+T{ XML-ELEMENT-INPUT ACTIVE !  10001 ATTRIBUTES CAUGHT S" line 1, column 88894: expected at most 10000 attributes on an element" SAID? -> -280 TRUE }T
 T{ BUILT $FREE -> }T
 
 T{ 65536 FIELDS ' ROW-WIDTH SCOPE-EXECUTE ROW-AT @ FREE THROW -> 65536 }T
@@ -457,6 +519,8 @@ TESTING cut-off input: every prefix of every valid file gives the reader's code 
 
 T{ JSON-INPUT CUT-SHORT -> 0 }T
 T{ XML-INPUT CUT-SHORT -> 0 }T
+T{ XML-STREAM-INPUT CUT-SHORT -> 0 }T
+T{ XML-ELEMENT-INPUT CUT-SHORT -> 0 }T
 T{ CSV-INPUT CUT-SHORT -> 0 }T
 T{ GZIP-INPUT CUT-SHORT -> 0 }T
 T{ DEFLATE-INPUT CUT-SHORT -> 0 }T
@@ -556,6 +620,8 @@ TASK FUZZER  FUZZER CONSTRUCT
 
 T{ JSON-INPUT FUZZ -> 0 }T
 T{ XML-INPUT FUZZ -> 0 }T
+T{ XML-STREAM-INPUT FUZZ -> 0 }T
+T{ XML-ELEMENT-INPUT FUZZ -> 0 }T
 T{ CSV-INPUT FUZZ -> 0 }T
 T{ GZIP-INPUT FUZZ -> 0 }T
 T{ DEFLATE-INPUT FUZZ -> 0 }T
@@ -580,6 +646,8 @@ TESTING what the readers leave behind when they work, fail or run out of time
 
 T{ S" json/valid/stations.json" JSON-INPUT STOPPED SETTLED? -> TRUE }T
 T{ S" xml/valid/catalog.xml" XML-INPUT STOPPED SETTLED? -> TRUE }T
+T{ S" xml/valid/catalog.xml" XML-STREAM-INPUT STOPPED SETTLED? -> TRUE }T
+T{ S" xml/valid/catalog.xml" XML-ELEMENT-INPUT STOPPED SETTLED? -> TRUE }T
 T{ S" csv/valid/harvest.csv" CSV-INPUT STOPPED SETTLED? -> TRUE }T
 T{ S" gzip/valid/poem.gz" GZIP-INPUT STOPPED SETTLED? -> TRUE }T
 T{ S" zip/valid/site.zip" ZIP-INPUT STOPPED SETTLED? -> TRUE }T
@@ -607,6 +675,8 @@ T{ S" json/valid/stations.json" JSON-ITEM-INPUT STOPPED SETTLED? -> TRUE }T
 : CSV-IN ( addr u -- )  SPIT-BYTES  S" input" ['] CSV-FIELD READ-CSV ;
 : CSV-FILE ( addr u -- )  UNTRUSTED SLURP-FILE  OVER FREE-LATER DROP  SCRATCH ['] CSV-IN FILE-SYSTEM-EXECUTE ;
 : TIMED-OUT ( addr u xt1 xt2 -- n )  0 SWAP ['] TIMEOUT-EXECUTE CATCH  DUP IF  >R 2DROP 2DROP DROP R>  THEN ;
+: XML-EVENTS-IN ( addr u -- )  OPENED ['] DROP-EVENT EACH-XML-EVENT ;
+: XML-ELEMENTS-IN ( addr u -- )  OPENED >R  S" *" R> ['] DROP EACH-XML-ELEMENT ;
 
 T{ S" gzip/valid/poem.gz" ' SLURP-GUNZIPPED SCOPED -> 984 0 }T
 T{ S" gzip/malformed/bad-crc.gz" ' SLURP-GUNZIPPED SCOPED -> -37 }T
@@ -619,10 +689,14 @@ T{ S" tar/valid/garden.tar.gz" ' IN-TAR SCOPED -> 43 0 }T
 T{ S" tar/malformed/cut-data.tar" ' IN-TAR SCOPED -> -289 }T
 T{ S" tar/valid/garden.tar.gz" ' IN-STREAM SCOPED -> 228 0 }T
 T{ S" tar/malformed/cut-data.tar" ' IN-STREAM SCOPED -> -289 }T
+T{ S" xml/valid/catalog.xml" ' XML-EVENTS-IN SCOPED -> 0 }T
+T{ S" xml/malformed/unclosed.xml" ' XML-EVENTS-IN SCOPED -> -39 }T
+T{ S" xml/malformed/mismatched.xml" ' XML-ELEMENTS-IN SCOPED -> -280 }T
 T{ S" csv/malformed/unclosed.csv" ' CSV-FILE SCOPED -> -39 }T
 T{ S" gzip/valid/poem.gz" ' SLURP-QUIETLY ' SCOPE-EXECUTE TIMED-OUT SETTLED? -> TRUE }T
 T{ S" tar/valid/garden.tar.gz" ' TAR-QUIETLY ' SCOPE-EXECUTE TIMED-OUT SETTLED? -> TRUE }T
 T{ S" tar/valid/garden.tar.gz" ' STREAM-QUIETLY ' SCOPE-EXECUTE TIMED-OUT SETTLED? -> TRUE }T
+T{ S" xml/valid/catalog.xml" ' XML-EVENTS-IN ' SCOPE-EXECUTE TIMED-OUT SETTLED? -> TRUE }T
 
 SCRATCH FREE THROW
 PREVIOUS PREVIOUS

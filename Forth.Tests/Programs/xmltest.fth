@@ -8,7 +8,7 @@ T{ S" S>XML" FIND-NAME -> 0 }T
 T{ [DEFINED] S>XML -> FALSE }T
 T{ S" XML" FORTH-WORDLIST SEARCH-WORDLIST NIP -> -1 }T
 T{ S" S>XML" XML-WID SEARCH-WORDLIST NIP -> -1 }T
-T{ 0 ' COUNT-XML-NAME XML-WID TRAVERSE-WORDLIST -> 6 }T
+T{ 0 ' COUNT-XML-NAME XML-WID TRAVERSE-WORDLIST -> 11 }T
 T{ ALSO XML GET-ORDER PREVIOUS -> FORTH-WORDLIST XML-WID 2 }T
 T{ ALSO XML ORDER PREVIOUS S" Search order: XML FORTH" MENTIONS -> TRUE }T
 T{ EMPTY-ORDER-XML -> -50 }T
@@ -32,6 +32,7 @@ S\"   <item>\n    <title>First &amp; best</title>\n    <description><![CDATA[<p>
 S\"     <media:content url=\"https://example.com/a.jpg\" width=\"640\"/>\n    <pubDate>Mon, 14 Dec 2026 09:30:00 GMT</pubDate>\n  </item>\n" X+
 S\"   <item>\n    <title>Caf&#233; &#x1F600;</title>\n    <?note ignore me?>\n    <description>Second</description>\n  </item>\n" X+
 S\"   <item><title>Third</title></item>\n</channel>\n</rss>\n<!-- the end -->\n" X+
+XS $@ SAVE-MEM 2CONSTANT FEED-TEXT
 X-DOC CONSTANT FEED
 
 T{ S" channel.title" FEED XML$@ S" Ian's News" S= -> TRUE }T
@@ -149,6 +150,90 @@ T{ S" a" ' XML-COUNT CATCH NIP NIP -> -4 }T
 T{ 1 S" a" FEED ' XML-NAME@ CATCH NIP NIP NIP NIP -> -282 }T
 T{ FEED FREE ATOM-DOC FREE ATTRS FREE LOLZ FREE PATHS FREE -> 0 0 0 0 0 }T
 T{ S" a" FEED ' XML? CATCH NIP NIP NIP -> -269 }T
+
+REQUIRE iotest
+MARKER XML-STREAM-FORGET
+
+TESTING EACH-XML-EVENT
+
+VARIABLE SEEN
+VARIABLE KEPT
+VARIABLE TOTAL
+: SEEN+ ( addr u -- )  SEEN $+! ;
+: RECORD ( addr u xml n -- )
+    NIP  DUP XML-START = IF  DROP S" <" SEEN+ SEEN+ S" >" SEEN+ EXIT  THEN
+    XML-END = IF  S" </" SEEN+ SEEN+ S" >" SEEN+ EXIT  THEN
+    S" [" SEEN+ SEEN+ S" ]" SEEN+ ;
+: EVENTS-OF ( fileid -- addr u )  S" " SEEN $!  ['] RECORD EACH-XML-EVENT  SEEN $@ ;
+: EVENTS ( addr u -- addr2 u2 )  S>FILE DUP >R EVENTS-OF  R> CLOSE-FILE THROW ;
+: TRICKLED ( addr u -- addr2 u2 )  S>FILE DUP >R  1 OPEN-TRICKLE THROW DUP >R  EVENTS-OF  R> CLOSE-FILE THROW  R> CLOSE-FILE THROW ;
+: EVENTS-THROWN ( addr u -- n )  S" " SEEN $!  S>FILE DUP >R ['] RECORD ['] EACH-XML-EVENT CATCH DUP IF  NIP NIP  THEN  R> CLOSE-FILE THROW ;
+
+T{ S" <a x='1'>hi &amp; <![CDATA[there]]><!-- c -->!<b/><c>t</c></a>" EVENTS S" <a>[hi & there!]<b></b><c>[t]</c></a>" S= -> TRUE }T
+T{ S" <a x='1'>hi &amp; <![CDATA[there]]><!-- c -->!<b/><c>t</c></a>" TRICKLED S" <a>[hi & there!]<b></b><c>[t]</c></a>" S= -> TRUE }T
+T{ S\" <list>\n  <item/>\n</list>\n" EVENTS S\" <list>[\n  ]<item></item>[\n]</list>" S= -> TRUE }T
+T{ S\" <a>1\r\n2\r3<![CDATA[4\r\n]]>&#65;&#x42;&nbsp;</a>" EVENTS S\" <a>[1\n2\n34\nAB&nbsp;]</a>" S= -> TRUE }T
+T{ S\" <?xml version=\"1.0\"?>\n<!DOCTYPE a [ <!ENTITY e \"x\"> ]>\n<!-- c --><a/><!-- d -->\n<?e?>\n" EVENTS S" <a></a>" S= -> TRUE }T
+T{ S" <city name='東京'>☔ and 😀</city>" TRICKLED S" <city>[☔ and 😀]</city>" S= -> TRUE }T
+T{ BOMMED 11 EVENTS S" <a>[bom]</a>" S= -> TRUE }T
+T{ S\" <a>\n  <b>\n  </c>\n</a>" EVENTS-THROWN SEEN $@ S\" <a>[\n  ]<b>[\n  ]" S= -280 ERROR$ S" line 3, column 3: expected </b>." SEARCH NIP NIP -> -280 TRUE TRUE }T
+T{ S" <a><b></b>" EVENTS-THROWN SEEN $@ S" <a><b></b>" S= -39 ERROR$ S" Requires the rest of the XML, but the file ends at line 1, column 11, inside <a>." S= -> -39 TRUE TRUE }T
+T{ S" " EVENTS-THROWN S" <a/>x" EVENTS-THROWN S" <a/><" EVENTS-THROWN S" <a/><!--" EVENTS-THROWN S" <a/> <!-- --> " EVENTS-THROWN -> -39 -280 -39 -39 0 }T
+T{ S" <a></" EVENTS-THROWN S" <a x='1'/" EVENTS-THROWN S" <a>&am" EVENTS-THROWN S" <a>&am;" EVENTS-THROWN S" <a x=1" EVENTS-THROWN -> -39 -39 -39 -39 -280 }T
+
+: TEMPERATURE ( addr u xml n -- )  XML-TEXT = IF  S" @unit" ROT XML$@ SEEN+ S" :" SEEN+ SEEN+ S" ;" SEEN+  ELSE  DROP 2DROP  THEN ;
+: KEEP-HANDLE ( addr u xml n -- )  DROP NIP NIP KEPT ! ;
+: FREE-HANDLE ( addr u xml n -- )  DROP NIP NIP FREE ?DUP IF  KEPT !  THEN ;
+: SAME-HANDLE ( addr u xml n -- )  NIP NIP  XML-START = IF  KEPT !  ELSE  KEPT @ <> IF  -1 KEPT !  THEN  THEN ;
+: BOOM ( addr u xml n -- )  2DROP 2DROP 99 THROW ;
+: EVENTS-WITH ( addr u xt -- n )  >R  S>FILE DUP R> ['] EACH-XML-EVENT CATCH DUP IF  NIP NIP  THEN  SWAP CLOSE-FILE THROW ;
+
+T{ S" " SEEN $!  S" <readings><temp unit='C'>4.5</temp><temp unit='F'>40</temp></readings>" ' TEMPERATURE EVENTS-WITH  SEEN $@ S" C:4.5;F:40;" S= -> 0 TRUE }T
+T{ S" <a x='1'/>" ' KEEP-HANDLE EVENTS-WITH  S" @x" KEPT @ ' XML? CATCH NIP NIP NIP -> 0 -269 }T
+T{ 0 KEPT !  S" <a/>" ' FREE-HANDLE EVENTS-WITH KEPT @ -> 0 -60 }T
+T{ 0 KEPT !  S" <a/>" ' SAME-HANDLE EVENTS-WITH KEPT @ 0> -> 0 TRUE }T
+T{ S" <a><b/></a>" ' BOOM EVENTS-WITH -> 99 }T
+T{ 0 ' RECORD ' EACH-XML-EVENT CATCH NIP NIP  S" <a/>" S>FILE DUP >R 12345 ' EACH-XML-EVENT CATCH NIP NIP R> CLOSE-FILE THROW -> -37 -256 }T
+
+: ADD-READING ( addr u xml n -- )  NIP XML-TEXT = IF  S>N? IF  TOTAL +!  ELSE  DROP  THEN  ELSE  2DROP  THEN ;
+: READINGS ( n -- addr u )  S" <readings>" MANY $!  0 ?DO  I S\" <reading><t>%d</t></reading>\n" FORMAT MANY $+!  LOOP  S" </readings>" MANY $+!  MANY $@ ;
+: TOTALED ( addr u -- n )  0 TOTAL !  ['] ADD-READING EVENTS-WITH THROW  TOTAL @ ;
+: TRICKLE-TOTALED ( addr u -- n )  0 TOTAL !  S>FILE DUP >R  1 OPEN-TRICKLE THROW DUP >R  ['] ADD-READING EACH-XML-EVENT  R> CLOSE-FILE THROW  R> CLOSE-FILE THROW  TOTAL @ ;
+: TIMED-EVENTS ( addr u -- n )  0 TOTAL !  S>FILE DUP >R  ['] ADD-READING 0 ['] EACH-XML-EVENT ['] TIMEOUT-EXECUTE CATCH DUP IF  NIP NIP NIP NIP  THEN  R> CLOSE-FILE THROW ;
+
+T{ 20000 READINGS TOTALED -> 199990000 }T
+T{ 2000 READINGS TRICKLE-TOTALED -> 1999000 }T
+T{ 20000 READINGS TIMED-EVENTS -> -292 }T
+T{ S" <a><b/></a>" S>FILE DUP >R  5 -70 OPEN-FAILING THROW DUP >R  ' RECORD ' EACH-XML-EVENT CATCH NIP NIP  R> CLOSE-FILE THROW  R> CLOSE-FILE THROW -> -70 }T
+MANY $FREE
+
+TESTING EACH-XML-ELEMENT
+
+: ELEMENT+ ( xml -- )  S" " ROT XML$@ SEEN+ S" |" SEEN+ ;
+: ELEMENTS ( addr u addr2 u2 -- addr3 u3 )  S" " SEEN $!  S>FILE DUP >R ['] ELEMENT+ EACH-XML-ELEMENT  R> CLOSE-FILE THROW  SEEN $@ ;
+: ELEMENTS-THROWN ( addr u addr2 u2 -- n )  S" " SEEN $!  S>FILE DUP >R ['] ELEMENT+ ['] EACH-XML-ELEMENT CATCH DUP IF  NIP NIP NIP NIP  THEN  R> CLOSE-FILE THROW ;
+: IDS ( xml -- )  S" @id" ROT XML$@ SEEN+  S" ," SEEN+ ;
+
+S" <list><item>a</item><item>b<item>c</item></item><note>d</note></list>" SAVE-MEM 2CONSTANT SHOPPING
+T{ S" item" SHOPPING ELEMENTS S" a|bc|" S= -> TRUE }T
+T{ S" *" SHOPPING ELEMENTS S" a|bc|d|" S= S" " SHOPPING ELEMENTS S" abcd|" S= S" item.item" SHOPPING ELEMENTS S" c|" S= -> TRUE TRUE TRUE }T
+T{ S" *.*" SHOPPING ELEMENTS S" c|" S= S" note" SHOPPING ELEMENTS S" d|" S= S" box" SHOPPING ELEMENTS NIP -> TRUE TRUE 0 }T
+T{ S" channel.item.title" FEED-TEXT ELEMENTS S" First & best|Café 😀|Third|" S= -> TRUE }T
+T{ S\" [\"d.e\"]" S" <a><d.e>5</d.e><d>6</d></a>" ELEMENTS S" 5|" S= S\" x[\"y\"]" S" <a><x><y>7</y></x></a>" ELEMENTS S" 7|" S= -> TRUE TRUE }T
+T{ S" " SEEN $!  S" row" S" <table><row id='r1'/><row id='r2'><cell/></row></table>" S>FILE DUP >R ' IDS EACH-XML-ELEMENT R> CLOSE-FILE THROW SEEN $@ S" r1,r2," S= -> TRUE }T
+T{ S" item[0]" SHOPPING ELEMENTS-THROWN S" @x" SHOPPING ELEMENTS-THROWN S" item.@x" SHOPPING ELEMENTS-THROWN S" item." SHOPPING ELEMENTS-THROWN S" .item" SHOPPING ELEMENTS-THROWN S" a..b" SHOPPING ELEMENTS-THROWN -> -281 -281 -281 -281 -281 -281 }T
+T{ -281 ERROR$ S" Requires a path like channel.item, without an index or an attribute, not a..b." S= -> TRUE }T
+T{ S" item" S" <list><item>a</item><item>b</oops></list>" ELEMENTS-THROWN SEEN $@ S" a|" S= -> -280 TRUE }T
+T{ S" item" S" <list><item>a</item><item>b" ELEMENTS-THROWN SEEN $@ S" a|" S= -> -39 TRUE }T
+
+: COUNT-ELEMENT ( xml -- )  S" t" ROT XML$@ S>N? IF  TOTAL +!  ELSE  DROP  THEN ;
+: KEEP-ELEMENT ( xml -- )  KEPT ! ;
+: ELEMENTS-TOTALED ( addr u -- n )  0 TOTAL !  S>FILE >R  S" reading" R@ ['] COUNT-ELEMENT EACH-XML-ELEMENT  R> CLOSE-FILE THROW  TOTAL @ ;
+
+T{ 20000 READINGS ELEMENTS-TOTALED -> 199990000 }T
+T{ S" a" S" <list><a x='1'/></list>" S>FILE DUP >R ' KEEP-ELEMENT EACH-XML-ELEMENT R> CLOSE-FILE THROW  S" @x" KEPT @ ' XML? CATCH NIP NIP NIP -> -269 }T
+MANY $FREE SEEN $FREE FEED-TEXT DROP FREE THROW SHOPPING DROP FREE THROW
+XML-STREAM-FORGET
 
 PREVIOUS
 
