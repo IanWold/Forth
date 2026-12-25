@@ -235,6 +235,13 @@ That's far off: at the fastest a program can allocate and free, it takes about 8
 The promise covers the memory from ALLOCATE and the words whose help says to FREE it, and the handles in it, such as tables and channels.
 It doesn't cover C's memory from NATIVE-ALLOCATE, whose addresses C reuses as soon as they're freed and Ian's Forth can't check, numbers made up to look like addresses, or data space, which follows the standard's rules.
 
+A word that MARKER forgets stays forgotten in the same way: any xt of it that's still held throws -305 when it's used, however it was kept and whatever reuses its name and its data space afterwards.
+That covers EXECUTE and CATCH of an xt kept in a VALUE, a variable or a channel, a deferred word whose action was forgotten, a registration from EXECUTE-LATER, a C callback made from the xt, and a .NET program's Xt, as well as words such as >BODY and DEFER! that use the word without running it.
+The error names the word and the marker, as in "LEVEL was forgotten by FORGET-RULES.", and CATCH catches it like any other.
+COMPILE, of a forgotten xt throws when it compiles, rather than leaving a definition that throws when it runs.
+MARKER puts a word that throws in place of each word it forgets, so neither EXECUTE nor a compiled call checks anything, and a program that never forgets a word pays nothing for the rule.
+It cancels a task that's still running a word it forgets, as it cancels the tasks it forgets, before it gives back the word's data space.
+
 `ians-forth --test` lists the memory and files each test file left allocated or open, with the word that made each, as `--cover` lists the definitions that didn't run.
 The guide to [memory and resources](Memory.md) shows all of this at work.
 
@@ -674,6 +681,7 @@ A string that the host pushes between calls is copied into the interpreter's mem
 A string that a C# word pushes is that word's short-lived result, and Define writes the lifetime sentence into the help of a C# word whose stack effect leaves a string.
 PopString copies the text out, so the .NET string is the host's.
 An xt lasts until MARKER forgets its word or the interpreter is disposed, and it keeps the word it was found as, so a later definition of the same name doesn't change what it runs.
+Running one whose word MARKER has forgotten returns -305, as using it in Forth throws.
 A ForthError is a copy, which the host may keep after the interpreter is gone.
 An address on a stack means something only in its own interpreter's memory, and follows that memory's rules.
 
@@ -752,5 +760,5 @@ Before a word or a facility goes in, it should answer these questions:
 These principles are how Ian's Forth will work by version 1.0, and the work towards it shortens this list:
 - The words that read data from outside have few limits, such as how deeply XML nests, and none of them is tested with random input yet.
 - Most of the words that could be written in Forth are still C#, and every word set is in the binary whatever its layer.
-- An xt that a program or a host keeps still runs its word after MARKER forgets it, even when MARKER has given the word's data back, rather than failing as a freed address does.
 - A C function that calls a disposed interpreter's callback ends the process, and the callback's slot keeps the interpreter reachable until another callback takes it.
+- A callback that MARKER gave back keeps its slot only until every slot of its kind is in use, so a C function that still holds one after that runs whichever callback took the slot instead.

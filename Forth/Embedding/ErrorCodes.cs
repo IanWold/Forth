@@ -66,6 +66,11 @@ public static class ErrorCodes {
     public const long Cancelled = -299;
 
     /// <summary>
+    /// An execution token whose word MARKER has forgotten.
+    /// </summary>
+    public const long Forgotten = -305;
+
+    /// <summary>
     /// The first code that EXCEPTION and <see cref="Interpreter.Exception"/> make.
     /// Later ones count down from it.
     /// </summary>

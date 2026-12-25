@@ -554,7 +554,18 @@ internal static partial class Words {
 
             Use it to clear everything out before loading a new version of your program.
 
-            Tasks made since are forgotten too, and any that are still running are cancelled first, as KILL cancels them.
+            A forgotten word stays forgotten, so an execution token of it that's still kept, in a VALUE, a deferred word or anywhere else, throws exception -305 when it's used, even once a new word has its name:
+
+                0 VALUE KEPT
+                MARKER START-OVER
+                : SQUARE ( n -- n*n )  DUP * ;
+                ' SQUARE TO KEPT
+                START-OVER
+                : SQUARE ( n -- n*n )  DUP * ;
+                7 KEPT CATCH . DROP  \ -305
+                -305 ERROR$ TYPE  \ SQUARE was forgotten by START-OVER.
+
+            Tasks made since are forgotten too, and any that are still running are cancelled first, as KILL cancels them, along with any task that's still running a word that it forgets.
             The word waits for them to finish, while other tasks take turns, and if it's stopped while it waits, it forgets nothing.
 
             See also: [DEFINED], HERE, REQUIRE, KILL
@@ -566,10 +577,17 @@ internal static partial class Words {
                 state.Define(
                     name,
                     new Word(s => {
-                        if (s.Scheduler.Retire(snapshot.Here) is not Ok and var stopped) {
-                            return stopped;
+                        var made = s.MadeSince(snapshot);
+
+                        if (s.Scheduler.Doomed(snapshot.Here, made) is { Count: > 0 } doomed) {
+                            if (s.Scheduler.Retire(doomed) is not Ok and var stopped) {
+                                return stopped;
+                            }
+
+                            made = s.MadeSince(snapshot);
                         }
 
+                        s.Forget(snapshot, made, name);
                         s.Restore(snapshot);
                         return Result.Ok;
                     }) {
@@ -627,12 +645,12 @@ internal static partial class Words {
 
                 5 ' DUP EXECUTE .S  \ <2> 5 5
 
-            It throws exception -256 if it isn't a valid execution token.
+            It throws exception -256 if it isn't a valid execution token, and -305 if MARKER has forgotten the word.
 
-            See also: ', ['], CATCH, DEFER
+            See also: ', ['], CATCH, DEFER, MARKER
             """
         ] =
-            Resolving((state, word) => word.Call(state)),
+            Running((state, word) => word.Call(state)),
 
         ["COMPILE,", """
             ( xt -- )
@@ -646,7 +664,7 @@ internal static partial class Words {
                 7 SQUARE .  \ 49
 
             POSTPONE is easier to use if you know the word's name when you write the program.
-            It throws exception -14 outside of a definition.
+            It throws exception -14 outside of a definition, and -305 as it compiles if MARKER has forgotten the word, rather than leaving a definition that throws when it runs.
 
             See also: POSTPONE, IMMEDIATE, LITERAL
             """
@@ -1700,7 +1718,7 @@ internal static partial class Words {
             See also: THROW, ERROR$, ERROR-LOCATION, ', ['], EXECUTE
             """
         ] =
-            Resolving((state, word) => {
+            Running((state, word) => {
                 var depth = state.Stack.Count;
                 var floats = state.Floats.Count;
                 var returns = state.ReturnStack.Count;

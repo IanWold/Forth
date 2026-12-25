@@ -818,12 +818,25 @@ internal static partial class Words {
     }, Immediate: true) { CompileOnly = true };
 
     [Inline]
-    private static Word Resolving(Func<State, Word, Result> action) => new(state => {
+    private static Word Running(Func<State, Word, Result> action) => new(state => {
         if (state.Stack.Count < 1) {
             return Errors.Underflow(1);
         }
 
         return state.TryGetWord(state.Stack.Pop(), out var word) ? action(state, word) : Errors.Token();
+    });
+
+    [Inline]
+    private static Word Resolving(Func<State, Word, Result> action) => new(state => {
+        if (state.Stack.Count < 1) {
+            return Errors.Underflow(1);
+        }
+
+        return !state.TryGetWord(state.Stack.Pop(), out var word)
+            ? Errors.Token()
+            : word is Forgotten forgotten
+                ? forgotten.Fail()
+                : action(state, word);
     });
 
     private static Word Defining(Func<State, string, Result> define) => new(state =>

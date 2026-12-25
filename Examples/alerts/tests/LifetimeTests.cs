@@ -359,6 +359,20 @@ public class LifetimeTests {
         Assert.Null(forth.Evaluate("FORGET-RULES", Stop));
         Assert.Null(forth.Find("LEVEL"));
         Assert.Null(forth.Find("OTHER"));
+
+        var forgotten = forth.Execute(level, Stop);
+
+        Assert.Equal(ErrorCodes.Forgotten, forgotten?.Code);
+        Assert.Equal("LEVEL was forgotten by FORGET-RULES.", forgotten?.Message);
+        Assert.Equal(0, forth.Stacks.Depth);
+        Assert.Null(forth.Evaluate("VARIABLE LEVEL  99 LEVEL !  : LEVEL ( -- n )  LEVEL @ ;", Stop));
+        Assert.Equal(ErrorCodes.Forgotten, forth.Execute(level, Stop)?.Code);
+        Assert.Null(forth.Execute(forth.Find("LEVEL")!.Value, Stop));
+        Assert.Equal(99, forth.Stacks.Pop());
+
+        forth.Stacks.Push(level);
+
+        Assert.Equal(ErrorCodes.Forgotten, Assert.Throws<ForthException>(() => forth.Stacks.PopXt()).Code);
     }
 
     [Fact]
