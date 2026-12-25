@@ -23,6 +23,9 @@ internal record Lifetime(LifetimeKind Kind, string Sentence, string? Release = n
     public static Lifetime Lent(string thing, string release) =>
         new(LifetimeKind.Lent, $"The word borrows the {thing}, which is {release} as the word ends, so it mustn't keep it.");
 
+    public static Lifetime Lent((string Thing, string End) first, (string Thing, string End) second) =>
+        new(LifetimeKind.Lent, $"The word borrows the {first.Thing}, which {first.End}, and the {second.Thing}, which {second.End}, so it mustn't keep either.");
+
     public static Lifetime Registered(string release) =>
         new(LifetimeKind.Registered, $"The scope around it {release} when it ends, unless HAND-OVER, GIVE or DISMISS moves the registration first.");
 

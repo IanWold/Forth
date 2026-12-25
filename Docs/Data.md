@@ -291,6 +291,35 @@ S" green" COUNTS ' .PATH EACH-JSON  \ green[0] green[1]
 COUNTS FREE THROW
 ```
 
+A file of JSON Lines, or any file too big to read into a string, can be read a value at a time. Save this as `readings.jsonl`:
+
+```json readings.jsonl
+{"station": "ws-07", "temp": 21}
+{"station": "ws-12", "temp": -3}
+```
+
+`EACH-JSON-VALUE` reads each value in an open file in turn, and runs a word on a handle to it. The handle only lasts until the word finishes, so the word doesn't free it, and copies anything it needs to keep:
+
+```forth
+: .READING ( json -- )  >R  S" station" R@ JSON$@ TYPE SPACE  S" temp" R> JSON@ . CR ;
+S" readings.jsonl" R/O OPEN-FILE THROW VALUE READINGS
+READINGS ' .READING EACH-JSON-VALUE  \ ws-07 21
+\ ws-12 -3
+READINGS CLOSE-FILE THROW
+```
+
+`EACH-JSON-ITEM` takes a path as well, and runs a word on each item of the array, or each value of the object, at that path, with the path to it. Only one item is in memory at a time, however long the array is:
+
+```forth
+: .USER ( addr u json -- )  >R TYPE ." : " S" name" R> JSON$@ TYPE CR ;
+S" users.json" R/O OPEN-FILE THROW VALUE USERS
+S" users" USERS ' .USER EACH-JSON-ITEM  \ users[0]: Ada
+\ users[1]: Grace
+USERS CLOSE-FILE THROW
+```
+
+A `[*]` in the path stands for every index, so `[*].readings` goes through the readings of every record in an array. `READ-JSON` reads just the next value, and leaves a handle to free with `FREE` and a flag that's false at the end of the file. All three read from any file id, such as a pipe, a socket or `STDIN`. When a file ends partway through a value, they throw exception -39, and the message tells where the value started.
+
 ## Writing JSON
 
 To write JSON, start with an empty variable, like the ones that `$!` and `$+!` use. The words that write JSON add to the string in it, and put in the commas. They throw an exception if a key or a value doesn't belong where it would go. Like the words that read JSON, they're in the `JSON` word list:
@@ -313,6 +342,19 @@ After a line break, the next value starts a new line of its own, which is how JS
 1 RECORD  2 RECORD  OUT $@ TYPE  \ {"n":1}
 \ {"n":2}
 ```
+
+`WRITE-JSON` writes what a variable holds so far to an open file, and empties it, and the words go on from where they were, so a document too big for a string is written a part at a time:
+
+```forth
+VARIABLE PART
+S" squares.json" W/O CREATE-FILE THROW VALUE SQUARES
+: WRITE-SQUARES ( n -- )  PART JSON[  0 ?DO  I I * PART JSON#  PART SQUARES WRITE-JSON THROW  LOOP  PART ]JSON  PART SQUARES WRITE-JSON THROW ;
+5 WRITE-SQUARES  SQUARES CLOSE-FILE THROW
+S" squares.json" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ [0,1,4,9,16]
+PART $FREE
+```
+
+When a value at the top level ends, `WRITE-JSON` writes a line break after it, so values written one after another make a JSON Lines file that `EACH-JSON-VALUE` reads back.
 
 `JSON>S` gives the JSON text of any value in a document, and `JSON-TEXT` adds JSON text as one value, so a program can copy part of one document into another.
 
@@ -414,6 +456,17 @@ PRICES CLOSE-FILE THROW
 ```
 
 To read tab-separated values, store a tab in `CSV-SEPARATOR` with `9 TO CSV-SEPARATOR`. `READ-CSV`, which Gforth has as well, is another way to read CSV: it takes a file's name, and runs a word on each field, along with the field's place in its row and the row's number.
+
+`WRITE-ROW` writes a row to an open file. It takes the fields as strings and then the number of fields, as `EACH-ROW` gives them, and puts quotes only around the fields that need them:
+
+```forth
+S" readings.csv" W/O CREATE-FILE THROW VALUE SHEET
+S" station" S" temp" S" note" 3 SHEET WRITE-ROW THROW
+S" ws-07" S" 21.5" S" roof, north" 3 SHEET WRITE-ROW THROW
+SHEET CLOSE-FILE THROW
+S" readings.csv" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ station,temp,note
+\ ws-07,21.5,"roof, north"
+```
 
 `.QUOTED-CSV` prints a field in double quotes, with each double quote in it written twice, so a program can write CSV a field at a time:
 

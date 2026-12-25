@@ -9,6 +9,16 @@ internal class JsonWriter {
     private bool quoted;
     private bool escaped;
 
+    public bool Ended => Open.Count == 0 && Significant != 0 && Last != '\n' && !quoted;
+
+    public void Drain(bool ended) {
+        Length = 0;
+
+        if (ended) {
+            Last = '\n';
+        }
+    }
+
     public void Scan(ReadOnlySpan<long> cells) {
         foreach (var cell in cells) {
             if (quoted) {

@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
@@ -58,7 +59,7 @@ internal static partial class Words {
                 .LANGS  \ en fr
 
             The handle works like a table's, and the JSON is kept outside Forth's memory.
-            To read JSON from a file, read the file into a string with SLURP-FILE first, or with SLURP-FID for standard input.
+            To read JSON from a file, read the file into a string with SLURP-FILE first, or with SLURP-FID for standard input, or read it a value at a time with READ-JSON, EACH-JSON-VALUE or EACH-JSON-ITEM.
             If an object has the same key twice, the second value replaces the first.
             It reads arrays and objects nested up to 1000 deep.
             It throws exception -270 if the text isn't valid JSON, with a message that gives the line and column of the problem.
@@ -66,7 +67,7 @@ internal static partial class Words {
             S>JSON is in the JSON word list, so type ALSO JSON before using it.
             It isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: JSON@, JSON$@, JSON?, JSON-COUNT, JSON>S, JSON{, SLURP-FILE, FREE
+            See also: JSON@, JSON$@, JSON?, JSON-COUNT, JSON>S, JSON{, SLURP-FILE, EACH-JSON-VALUE, FREE
             """,
             Lifetime.Caller("The handle", "FREE")
         ] =
@@ -412,6 +413,171 @@ internal static partial class Words {
                     : $"{path}[{i}]"), visit);
             }),
 
+        ["READ-JSON", """
+            ( fileid -- json flag )
+
+            Reads the next JSON value from the open file fileid, and leaves a handle to it, as S>JSON does, and true, or 0 and false at the end of the file.
+            It reads up to the end of the value and no further, so a file of JSON lines, or any run of values, is read a value at a time:
+
+                S\" {\"station\":\"ws-07\",\"temp\":21}\n{\"station\":\"ws-12\",\"temp\":-3}\n" S>FILE VALUE READINGS
+                READINGS READ-JSON . VALUE FIRST  \ -1
+                S" station" FIRST JSON$@ TYPE  \ ws-07
+                READINGS READ-JSON . VALUE SECOND  \ -1
+                S" temp" SECOND JSON@ .  \ -3
+                READINGS READ-JSON . .  \ 0 0
+                FIRST FREE THROW  SECOND FREE THROW  READINGS CLOSE-FILE THROW
+
+            What comes after the value stays in the file, so a program can read some of a file as JSON and the rest another way, or stop as soon as it has what it needs.
+            The spaces and line breaks before a value are skipped, and so is a byte order mark at the start.
+            It reads the characters that fileid gives, so a file opened without BIN is read as UTF-8, while a socket, a pipe or OPEN-GUNZIP gives bytes, and needs OPEN-TEXT over it first, as EACH-LINE does.
+            It reads arrays and objects nested up to 1000 deep, as S>JSON does.
+            It throws exception -270 if the text isn't valid JSON, with the line and column counted from where it started reading, -39 if the file ends partway through a value, and -59 if one value is longer than a string can hold.
+            It throws exception -37 if it can't read the file.
+
+            READ-JSON is in the JSON word list, so type ALSO JSON before using it.
+            It isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: EACH-JSON-VALUE, EACH-JSON-ITEM, S>JSON, OPEN-TEXT, FREE
+            """,
+            Lifetime.Caller("The handle", "FREE"),
+            Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
+        ] =
+            new(state => {
+                if (state.Stack.Count < 1) {
+                    return Errors.Underflow(1);
+                }
+
+                if (!state.TryGetFile(state.Stack.Pop(), out var file)) {
+                    return new Error(Errors.FileError, "Invalid file.");
+                }
+
+                if (new JsonStream(state, file).Next(out var value, out var found) is Error error) {
+                    return error;
+                }
+
+                state.Stack.Push(found ? state.Memory.Hand(new Json(value)) : 0, Flag(found));
+
+                return Result.Ok;
+            }),
+
+        ["EACH-JSON-VALUE", """
+            ( fileid xt -- )
+
+            Reads the rest of the open file fileid as a run of JSON values, such as a file of JSON lines, and runs the word with the execution token xt on each.
+            The word takes ( json -- ), a handle to the value like the one S>JSON leaves:
+
+                S\" {\"station\":\"ws-07\",\"temp\":21}\n{\"station\":\"ws-12\",\"temp\":-3}\n" S" readings.jsonl" SPIT-FILE
+                : .READING ( json -- )  S" station" 2 PICK JSON$@ TYPE ." : " S" temp" ROT JSON@ . CR ;
+                S" readings.jsonl" R/O OPEN-FILE THROW VALUE READINGS
+                READINGS ' .READING EACH-JSON-VALUE
+                \ ws-07: 21
+                \ ws-12: -3
+                READINGS CLOSE-FILE THROW
+
+            It holds one value at a time, so a file of any size needs only as much memory as its biggest value.
+            The word can also use what's under the handle on the stack, as with EACH-LINE, so this adds up the temperatures:
+
+                : ADD-TEMP ( n1 json -- n2 )  S" temp" ROT JSON@ + ;
+                S" readings.jsonl" R/O OPEN-FILE THROW TO READINGS
+                0 READINGS ' ADD-TEMP EACH-JSON-VALUE .  \ 18
+                READINGS CLOSE-FILE THROW
+
+            It reads each value as READ-JSON does, and the line and column in an error count from where it started reading, so for a whole file they're the file's own.
+            It throws the exceptions that READ-JSON throws.
+
+            EACH-JSON-VALUE is in the JSON word list, so type ALSO JSON before using it.
+            It isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: READ-JSON, EACH-JSON-ITEM, EACH-LINE, S>JSON
+            """,
+            Lifetime.Lent("JSON", "freed"),
+            Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
+        ] =
+            new(state => {
+                var stack = state.Stack;
+
+                if (stack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var token = stack.Pop();
+                var id = stack.Pop();
+
+                if (!state.TryGetWord(token, out var visit)) {
+                    return Errors.Token();
+                }
+
+                if (!state.TryGetFile(id, out var file)) {
+                    return new Error(Errors.FileError, "Invalid file.");
+                }
+
+                return new JsonStream(state, file).Each(visit);
+            }),
+
+        ["EACH-JSON-ITEM", """
+            ( addr u fileid xt -- )
+
+            Reads the rest of the open file fileid as JSON, and runs the word with the execution token xt on each item of the array, or each value in the object, at the path addr u, without holding the rest of the file.
+            The word takes ( addr2 u2 json -- ), the path to the item from the outside of the value, as EACH-JSON gives it, and a handle to the item, whose own paths start inside it:
+
+                S\" {\"station\":\"ws-07\",\"readings\":[{\"temp\":21},{\"temp\":-3},{\"temp\":17}]}" S" year.json" SPIT-FILE
+                : .READING ( addr u json -- )  >R TYPE ." : " S" temp" R> JSON@ . CR ;
+                S" year.json" R/O OPEN-FILE THROW VALUE YEAR
+                S" readings" YEAR ' .READING EACH-JSON-ITEM
+                \ readings[0]: 21
+                \ readings[1]: -3
+                \ readings[2]: 17
+                YEAR CLOSE-FILE THROW
+
+            So a document too big to read whole, such as a year of readings from a weather station, is read an item at a time, and the rest of it is checked as it's read but not kept.
+            The path is written as S>JSON explains, and [*] in it stands for each item of an array, so this goes through the readings of every station in a list of them:
+
+                S\" [{\"readings\":[{\"temp\":4}]},{\"readings\":[{\"temp\":9},{\"temp\":12}]}]" S" network.json" SPIT-FILE
+                S" network.json" R/O OPEN-FILE THROW TO YEAR
+                S" [*].readings" YEAR ' .READING EACH-JSON-ITEM
+                \ [0].readings[0]: 4
+                \ [1].readings[0]: 9
+                \ [1].readings[1]: 12
+                YEAR CLOSE-FILE THROW
+
+            A file of JSON lines is a run of values, and the word runs on the items at the path in each of them, as READ-JSON reads them.
+            If an object has the same key twice, it goes through what each of them holds.
+            It throws exception -272 if a value has nothing at the path, -12 if what's there is neither an array nor an object, and -271 if the path isn't written the way S>JSON explains.
+            It throws the exceptions that READ-JSON throws as well, and an item, like a value, can be at most as long as a string.
+
+            EACH-JSON-ITEM is in the JSON word list, so type ALSO JSON before using it.
+            It isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: EACH-JSON, EACH-JSON-VALUE, READ-JSON, S>JSON
+            """,
+            Lifetime.Lent(("path", "lasts until the word ends"), ("JSON", "is freed as the word ends")),
+            Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
+        ] =
+            new(state => {
+                var stack = state.Stack;
+
+                if (stack.Count < 4) {
+                    return Errors.Underflow(4);
+                }
+
+                var token = stack.Pop();
+                var id = stack.Pop();
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                if (!state.TryGetWord(token, out var visit)) {
+                    return Errors.Token();
+                }
+
+                if (!state.TryGetFile(id, out var file)) {
+                    return new Error(Errors.FileError, "Invalid file.");
+                }
+
+                return new JsonStream(state, file).Items(ReadText(state, address, length).ToString(), visit);
+            }),
+
         ["JSON-TYPE", """
             ( addr u json -- n )
 
@@ -592,11 +758,12 @@ internal static partial class Words {
             They throw exception -270 if what they'd add doesn't belong there, such as a value in an object without a key, or }JSON where an array has to end.
             The string holds one value outside of any array or object, unless a line break comes before the next one.
             Give back its memory with $FREE when you've finished with it.
+            To write a document too big for a string, WRITE-JSON writes what's built so far to a file and empties the variable, and the words go on from where they were.
 
             JSON{ is in the JSON word list, so type ALSO JSON before using it.
             It isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: }JSON, JSON-KEY, JSON[, JSON$, JSON#, $@, $FREE
+            See also: }JSON, JSON-KEY, JSON[, JSON$, JSON#, WRITE-JSON, $@, $FREE
             """
         ] =
             Take((state, variable) => Emit(state, variable, JsonPart.Object, "{")),
@@ -830,6 +997,111 @@ internal static partial class Words {
                 }
 
                 return Emit(state, variable, JsonPart.Value, text.Trim(" \t\n\r\uFEFF").ToString());
+            }),
+
+        ["WRITE-JSON", """
+            ( $addr fileid -- ior )
+
+            Writes the JSON built so far in the string kept in the variable at $addr to the open file fileid, and empties the variable, so the words that write JSON go on from where they were.
+            A document too big for a string is written a part at a time as it's built:
+
+                VARIABLE OUT
+                S" readings.json" W/O CREATE-FILE THROW VALUE SAVED
+                : READING ( n -- )  OUT JSON{  S" temp" OUT JSON-KEY OUT JSON#  OUT }JSON  OUT SAVED WRITE-JSON THROW ;
+                OUT JSON[  21 READING  -3 READING  OUT ]JSON  OUT SAVED WRITE-JSON THROW
+                SAVED CLOSE-FILE THROW
+                S" readings.json" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ [{"temp":21},{"temp":-3}]
+
+            When what it writes ends a value that isn't inside an array or an object, it writes a line feed after it, and the next value can start, so values written one after another make a file of JSON lines, as Go's json.Encoder writes them:
+
+                S" readings.jsonl" W/O CREATE-FILE THROW TO SAVED
+                21 READING  -3 READING
+                SAVED CLOSE-FILE THROW
+                S" readings.jsonl" SLURP-FILE  2DUP TYPE  DROP FREE THROW
+                \ {"temp":21}
+                \ {"temp":-3}
+                OUT $FREE
+
+            The ior is 0 if it worked or -75 if it didn't, as WRITE-FILE's is, and when it isn't 0 the variable keeps what it held.
+            WRITE-JSON keeps track of the arrays and objects that are still open, so change the variable only with the words that write JSON between writes.
+
+            WRITE-JSON is in the JSON word list, so type ALSO JSON before using it.
+            It isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: JSON{, JSON[, WRITE-FILE, READ-JSON, $FREE
+            """,
+            Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
+        ] =
+            new(state => {
+                var stack = state.Stack;
+
+                if (stack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var id = stack.Pop();
+                var variable = stack.Pop();
+                var memory = state.Memory;
+
+                if (!memory.Contains(variable)) {
+                    return Errors.Address();
+                }
+
+                if (GetStringBuffer(state, variable, out var buffer, out _) is Error invalid) {
+                    return invalid;
+                }
+
+                var length = buffer == 0 ? 0 : (int)memory[buffer];
+
+                if (buffer == 0 || !memory.TryGetHandle<JsonWriter>(buffer, out var writer) || writer.Length > length) {
+                    writer = new JsonWriter();
+                }
+
+                if (length > writer.Length) {
+                    writer.Scan(memory.Span(buffer + 1 + writer.Length, (int)(length - writer.Length)));
+                }
+
+                var ended = writer.Ended;
+                var ior = -75L;
+
+                if (state.TryGetFile(id, out var file)) {
+                    var cells = ended ? ArrayPool<long>.Shared.Rent(length + 1) : null;
+
+                    try {
+                        if (cells is not null) {
+                            memory.Span(buffer + 1, length).CopyTo(cells);
+                            cells[length] = '\n';
+                            file.Write(cells.AsSpan(0, length + 1));
+                        }
+                        else if (length > 0) {
+                            file.Write(memory.Span(buffer + 1, length));
+                        }
+
+                        ior = 0;
+                    }
+                    catch (Refusal refusal) {
+                        ior = refusal.Error.Code;
+                    }
+                    catch (Interruption interruption) {
+                        return interruption.Error;
+                    }
+                    catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) { }
+                    finally {
+                        if (cells is not null) {
+                            ArrayPool<long>.Shared.Return(cells);
+                        }
+                    }
+                }
+
+                if (ior == 0 && buffer != 0) {
+                    memory[buffer] = 0;
+                    writer.Drain(ended);
+                    memory.Attach(buffer, writer);
+                }
+
+                stack.Push(ior);
+
+                return Result.Ok;
             }),
     };
 

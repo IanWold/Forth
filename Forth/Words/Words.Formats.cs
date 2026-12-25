@@ -17,7 +17,7 @@ internal static partial class Words {
         ["CSV-SEPARATOR", """
             ( -- char )
 
-            Leaves the character that separates the fields in a row of CSV, which EACH-ROW and READ-CSV read.
+            Leaves the character that separates the fields in a row of CSV, which EACH-ROW and READ-CSV read and WRITE-ROW writes.
             It's a comma at first, and it's a VALUE, so TO changes it.
             Files of tab-separated values need 9, the code of a tab:
 
@@ -31,11 +31,11 @@ internal static partial class Words {
                 PEOPLE CLOSE-FILE THROW
                 ',' TO CSV-SEPARATOR
 
-            .QUOTED-CSV doesn't use it, so EMIT it between the fields you write.
+            .QUOTED-CSV doesn't use it, so EMIT it between the fields you print.
 
             CSV-SEPARATOR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CSV-QUOTE, EACH-ROW, READ-CSV, .QUOTED-CSV
+            See also: CSV-QUOTE, EACH-ROW, READ-CSV, WRITE-ROW, .QUOTED-CSV
             """
         ] =
             new Value(State.CsvSeparator),
@@ -44,7 +44,7 @@ internal static partial class Words {
             ( -- char )
 
             Leaves the character that goes around a field of CSV that has the separator, a line break or the quote itself in it.
-            It's a double quote at first, and it's a VALUE, so TO changes it, for EACH-ROW, READ-CSV and .QUOTED-CSV.
+            It's a double quote at first, and it's a VALUE, so TO changes it, for EACH-ROW, READ-CSV, WRITE-ROW and .QUOTED-CSV.
 
                 CSV-QUOTE EMIT  \ "
                 ''' TO CSV-QUOTE
@@ -52,7 +52,7 @@ internal static partial class Words {
 
             CSV-QUOTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CSV-SEPARATOR, EACH-ROW, .QUOTED-CSV
+            See also: CSV-SEPARATOR, EACH-ROW, WRITE-ROW, .QUOTED-CSV
             """
         ] =
             new Value(State.CsvQuote),
@@ -90,7 +90,7 @@ internal static partial class Words {
 
             EACH-ROW isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: READ-CSV, CSV-SEPARATOR, CSV-QUOTE, .QUOTED-CSV, EACH-LINE
+            See also: READ-CSV, WRITE-ROW, CSV-SEPARATOR, CSV-QUOTE, .QUOTED-CSV, EACH-LINE
             """,
             Lifetime.Owner("Each string", "EACH-ROW's", "the word finishes, since EACH-ROW uses the same memory for the next row")
         ] =
@@ -195,11 +195,12 @@ internal static partial class Words {
                 \ "Hopper, Grace","She said ""debug"""
 
             It always writes the quotes, even when the field doesn't need them.
+            WRITE-ROW writes a whole row to a file, and puts quotes only around the fields that need them.
             It uses CSV-QUOTE in place of the double quote.
 
             .QUOTED-CSV isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: EACH-ROW, READ-CSV, CSV-SEPARATOR, CSV-QUOTE
+            See also: EACH-ROW, READ-CSV, WRITE-ROW, CSV-SEPARATOR, CSV-QUOTE
             """"
         ] =
             Region((state, address, length) => {
@@ -213,6 +214,124 @@ internal static partial class Words {
                 }
 
                 state.Output.Write(builder.Append(mark).ToString());
+            }),
+
+        ["WRITE-ROW", """
+            ( addr1 u1 ... addrn un n fileid -- ior )
+
+            Writes the n strings to the open file fileid as one row of CSV, with CSV-SEPARATOR between them and a line feed at the end.
+            A field that holds the separator, CSV-QUOTE, a carriage return or a line feed goes in quotes, with each quote in it written twice, so EACH-ROW and READ-CSV read the row back as it was:
+
+                S" readings.csv" W/O CREATE-FILE THROW VALUE SHEET
+                S" station" S" temp" S" note" 3 SHEET WRITE-ROW THROW
+                S" ws-07" S" 21.5" S" roof, north" 3 SHEET WRITE-ROW THROW
+                SHEET CLOSE-FILE THROW
+                S" readings.csv" SLURP-FILE  2DUP TYPE  DROP FREE THROW
+                \ station,temp,note
+                \ ws-07,21.5,"roof, north"
+
+            It writes the row with one WRITE-FILE, so a socket sends it whole, and the ior is that WRITE-FILE's, 0 if it worked or -75 if it didn't.
+            An empty string is an empty field, so a row of one empty string is a blank line, which EACH-ROW reads back as one empty field.
+            It throws exception -24 if n is less than 1, and -59 if the row is longer than a string can hold, since EACH-ROW couldn't read it back.
+
+            WRITE-ROW isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: EACH-ROW, READ-CSV, CSV-SEPARATOR, CSV-QUOTE, .QUOTED-CSV, WRITE-FILE
+            """,
+            Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
+        ] =
+            new(state => {
+                var stack = state.Stack;
+
+                if (stack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var id = stack.Pop();
+                var count = stack.Pop();
+
+                if (count < 1) {
+                    return Errors.Argument($"Requires at least 1 field, not {count}.");
+                }
+
+                if (count > stack.Count / 2) {
+                    return Errors.Underflow((int)Math.Min(count * 2 + 2, int.MaxValue));
+                }
+
+                var memory = state.Memory;
+                var separator = memory[State.CsvSeparator];
+                var quote = memory[State.CsvQuote];
+                var fields = new (long Address, int Length, bool Quoted)[count];
+                var size = 0L;
+
+                for (var i = count - 1; i >= 0; i--) {
+                    if (!TryPopRegion(state, out var address, out var length)) {
+                        return Errors.Range();
+                    }
+
+                    var text = memory.Span(address, length);
+                    var quoted = text.IndexOfAny([separator, quote, '\n', '\r']) >= 0;
+                    fields[i] = (address, length, quoted);
+                    size += length + 1 + (quoted ? 2 + text.Count(quote) : 0);
+                }
+
+                if (size - 1 > Memory.Limit) {
+                    return Errors.TooLong();
+                }
+
+                var row = ArrayPool<long>.Shared.Rent((int)size);
+                var ior = -75L;
+
+                try {
+                    var used = 0;
+
+                    for (var i = 0; i < fields.Length; i++) {
+                        var field = memory.Span(fields[i].Address, fields[i].Length);
+
+                        if (i > 0) {
+                            row[used++] = separator;
+                        }
+
+                        if (!fields[i].Quoted) {
+                            field.CopyTo(row.AsSpan(used));
+                            used += field.Length;
+                            continue;
+                        }
+
+                        row[used++] = quote;
+
+                        foreach (var code in field) {
+                            row[used++] = code;
+
+                            if (code == quote) {
+                                row[used++] = quote;
+                            }
+                        }
+
+                        row[used++] = quote;
+                    }
+
+                    row[used++] = '\n';
+
+                    if (state.TryGetFile(id, out var file)) {
+                        file.Write(row.AsSpan(0, used));
+                        ior = 0;
+                    }
+                }
+                catch (Refusal refusal) {
+                    ior = refusal.Error.Code;
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
+                catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) { }
+                finally {
+                    ArrayPool<long>.Shared.Return(row);
+                }
+
+                stack.Push(ior);
+
+                return Result.Ok;
             }),
 
         [">UTF8", """
