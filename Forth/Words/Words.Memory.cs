@@ -1059,9 +1059,22 @@ internal static partial class Words {
     }
 
     private static Result RunRelease(State state, Registration entry, Result result) {
-        state.Stack.Push(entry.Value);
+        var job = state.Job;
+        var unwinding = job.Unwinding;
+        Result released;
 
-        if (entry.Release!.Call(state) is Error failed) {
+        state.Stack.Push(entry.Value);
+        
+        job.Unwinding = result is Error;
+
+        try {
+            released = entry.Release!.Call(state);
+        }
+        finally {
+            job.Unwinding = unwinding;
+        }
+
+        if (released is Error failed) {
             if (result is Ok) {
                 return failed;
             }

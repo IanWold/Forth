@@ -237,6 +237,8 @@ A bare name is looked for in `lib/linux-x64/` beside the file that's loading, or
 
 `OPEN-LIB` and `LIB-SYM` load a library and look up a function in it without declaring anything, and `C-FUNPTR` declares a word that calls the function at an address on the stack, such as one `LIB-SYM` gave or one in a struct.
 
+A library runs in the program's process, so it shares the current folder that `SET-DIR` changes, but not the environment that `SETENV` changes. Ian's Forth keeps its own copy of the environment, which `GETENV` reads and the programs it runs are given, while `getenv` in C reads the one the program started with. A variable that a library reads, such as one that names its settings file, is set before Ian's Forth starts, or the value is passed to the library as an argument.
+
 ## Shims
 
 Some of C can't be called from a declaration. Macros don't exist once the library is compiled, structs passed by value aren't one of the types, and inline functions aren't exported. A shim is a small C file of plain functions that do those things, compiled into a library of its own:

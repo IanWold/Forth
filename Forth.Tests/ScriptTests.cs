@@ -202,6 +202,48 @@ public partial class ScriptTests {
         }
     }
 
+    [Fact(Timeout = 30_000)]
+    public async Task ProgramsPrintStraightToStandardOutput() {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Uses printf to print bytes that aren't UTF-8.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+
+        using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["-e", """S" printf '\377'" SYSTEM  S" printf" S" \376" 2 W/O OPEN-PROGRAM THROW CLOSE-PIPE THROW BYE"""]) {
+            RedirectStandardOutput = true,
+        })!;
+        using var printed = new MemoryStream();
+
+        await forth.StandardOutput.BaseStream.CopyToAsync(printed, cancellation);
+        await forth.WaitForExitAsync(cancellation);
+
+        Assert.Equal([0xFF, 0xFE], printed.ToArray());
+        Assert.Equal(0, forth.ExitCode);
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task ProgramsLeftOpenKeepRunning() {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Uses sh and sleep.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(ProgramsLeftOpenKeepRunning));
+        var late = Path.Combine(workspace, "late.txt");
+
+        using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["-e", """S" sh" S" -c" S" sleep 2; echo Late > late.txt" 3 R/O OPEN-PROGRAM THROW DROP BYE"""]) {
+            WorkingDirectory = workspace,
+        })!;
+
+        await forth.WaitForExitAsync(cancellation);
+
+        Assert.Equal(0, forth.ExitCode);
+        Assert.False(File.Exists(late));
+
+        while (!File.Exists(late) || new FileInfo(late).Length == 0) {
+            await Task.Delay(50, cancellation);
+        }
+
+        Assert.Equal("Late\n", await File.ReadAllTextAsync(late, cancellation));
+    }
+
     [Theory(Timeout = 30_000)]
     [InlineData("RUN", """S" sh" S" -c" S" echo $$ > sleeper.pid; exec sleep 30" 3 RUN""")]
     [InlineData("SYSTEM", """S" echo $$ > sleeper.pid; exec sleep 30" SYSTEM""")]

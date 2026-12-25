@@ -37,6 +37,7 @@ internal class Job(long address, string name) {
     public long? LogFid { get; set; }
     public Redirection? Redirect { get; set; }
     public Mount? Mount { get; set; }
+    public ProgramSetting? Programs { get; set; }
     public Escaper? Escaper { get; set; }
     public long CommandStatus { get; set; }
     public long Errno { get; set; }
@@ -49,6 +50,7 @@ internal class Job(long address, string name) {
     public List<Registration> Later { get; set; } = [];
     public List<int> Scopes { get; } = [];
     public List<Registration> Given { get; } = [];
+    public bool Unwinding { get; set; }
     public long[]? Transient { get; set; }
     public int NextTransient { get; set; }
     public List<long> Lent { get; } = [];
@@ -86,6 +88,7 @@ internal class Job(long address, string name) {
         LogFid = null;
         Redirect = null;
         Mount = null;
+        Programs = null;
         Escaper = null;
         CommandStatus = 0;
         Errno = 0;
@@ -96,6 +99,7 @@ internal class Job(long address, string name) {
         Later.Clear();
         Scopes.Clear();
         Given.Clear();
+        Unwinding = false;
         Seals = null;
         PackageFolder = null;
         Scope = null;

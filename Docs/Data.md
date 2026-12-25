@@ -712,7 +712,7 @@ FAILURES @ .  \ 28
 S" site/css" MAKE-DIR THROW
 S" <h1>Hello</h1>" S" site/index.html" SPIT-FILE
 S" h1 { color: teal }" S" site/css/style.css" SPIT-FILE
-S" tar czf site.tar.gz site/index.html site/css/style.css" SYSTEM
+S" tar" S" czf" S" site.tar.gz" S" site/index.html" S" site/css/style.css" 5 RUN  DROP FREE THROW
 : .NAME ( addr u -- )  TYPE CR ;
 S" site.tar.gz" ' .NAME EACH-TAR-FILE  \ site/index.html
 \ site/css/style.css

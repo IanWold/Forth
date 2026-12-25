@@ -131,6 +131,7 @@ public class WorkingFolderTests {
             $$"""
             : RELATIVE ( xt -- n )  >R S" notes.txt" S" /" R> CATCH >R 2DROP 2DROP R> ;
             : STARTED ( -- n )  S" ./weather-station" 1 ['] RUN CATCH >R DROP 2DROP R> ;
+            : ECHOED ( -- u )  S" bin/echo" S" sun" 2 RUN SWAP FREE THROW ;
             : DELETED-LATER ( -- )  S" notes.txt" DELETE-LATER DROP ;
             S" place" SET-DIR THROW  {{Gone}}
             T{ PAD 256 GET-DIR -> 0 0 }T
@@ -149,6 +150,8 @@ public class WorkingFolderTests {
             T{ S" /" FULL-PATH NIP -> 1 }T
             T{ S" notes.fth" ' INCLUDED CATCH NIP NIP -> -38 }T
             T{ STARTED -> -291 }T
+            T{ S" weather" ' STARTED PROGRAM-DIR-EXECUTE -> -291 }T
+            T{ S" /" ' ECHOED PROGRAM-DIR-EXECUTE -> 4 }T
             T{ ' DELETED-LATER SCOPE-EXECUTE -> }T
             T{ S" .." SET-DIR -> -262 }T
             T{ S" " PROGRAM-PATH DIRNAME SET-DIR -> 0 }T
@@ -157,7 +160,7 @@ public class WorkingFolderTests {
             cancellation
         );
 
-        Assert.Equal(("20 tests passed.\n", "", 0), await Start(workspace, null, Binary, "--test", "place/readings.fth"));
+        Assert.Equal(("22 tests passed.\n", "", 0), await Start(workspace, null, Binary, "--test", "place/readings.fth"));
         Assert.False(Directory.Exists(Path.Combine(workspace, "place")));
     }
 

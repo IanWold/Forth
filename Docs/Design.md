@@ -327,7 +327,7 @@ READ-EXACTLY waits for all u1, or leaves -39 if the stream ends first, which is 
 READ-LINE ends a line at a line feed, a carriage return or both, and doesn't wait for the character after a carriage return, so a device that ends its lines with one is answered at once.
 WRITE-FILE and WRITE-LINE write everything or leave an ior, after which part of it may have gone, and WRITE-LINE writes the line and its end together.
 A read or write that waits lets other tasks run, and is where Ctrl+C, TIMEOUT-EXECUTE and KILL stop it.
-A READ-LINE or READ-EXACTLY stopped halfway leaves what it had read in the stream for the next read, except on a program's pipe, since stopping a wait for a program stops the program.
+A READ-LINE or READ-EXACTLY stopped halfway leaves what it had read in the stream for the next read, except on a program's pipe, since stopping a wait for a program kills the program, as [Stopping a wait stops its program](#stopping-a-wait-stops-its-program) says.
 A failure keeps the ior of the stream it came from, through every layer above it.
 READER, WRITER and CLOSER are what streams share, so a word that moves about in one checks for SEEKER with IMPLEMENTS? first.
 One task reads a stream and one writes it at a time, which can be two tasks, as with a socket that one task listens to while another sends.
@@ -369,6 +369,26 @@ REAL-PATH asks the system instead, link by link, so a path that goes both to the
 FULL-PATH, RELATIVE-PATH and PATH-CLEAN work on the text alone, as the file words do, so they never touch the disk and the files don't need to exist.
 EACH-PATH doesn't follow links and gives each one as PATH-LINK, so a walk can't loop, or leave the folder it was given.
 The other file systems have no links, and refuse a path that starts with / or has .. in it, so a path can't lead out of them.
+
+## Stopping a wait stops its program
+
+A program that RUN, SYSTEM, OPEN-PROGRAM or OPEN-PIPE starts runs beside the task that started it, which waits for it in RUN and SYSTEM, in CLOSE-PIPE, and in the reads and writes on its pipe.
+Stopping one of those waits, with Ctrl+C, TIMEOUT-EXECUTE or KILL, kills the program and every program that it started, as SIGKILL does, so a script that a timeout stops leaves nothing running behind it.
+RUN and SYSTEM then leave 137 in $?, which is what a shell gives for SIGKILL.
+There's no SIGTERM first and a kill after a grace period, as Go's exec.Cmd can do with Cancel and WaitDelay.
+STOP-PROGRAM is the polite way instead: it sends SIGTERM to the program alone and doesn't wait, so the program can tidy up while the task waits for it in CLOSE-PIPE, under a TIMEOUT-EXECUTE if the script won't wait long.
+A scope or an -EXECUTE word that closes a program after an exception stops it the same way rather than waiting for it, while one that closes it after its word returns waits.
+A program that's still open when Ian's Forth ends keeps running on its own.
+
+A pipe reads what its program prints as it comes, into a buffer of about 64 KB for each of its outputs, and the program waits once one is full and unread, as it would writing to a shell's pipe.
+So a program that prints more than is read can't fill the memory, and one that prints a lot to both outputs needs each read by a task of its own, as PROGRAM-ERRORS shows.
+The limit is lifted while a WRITE-FILE to the program waits, so a script that writes everything before reading anything, as OPEN-PROGRAM's help says it may, can't deadlock with a program that waits for what it printed to be read.
+RUN gathers everything the program prints into one string, and kills it once that's more than a string can hold, with exception -59.
+
+A program's standard error is the process's, unless RUN-ERRORS or PIPE-ERRORS keeps it.
+Its standard output is the process's too, unless a pipe reads it or the task's output is redirected, as it is under OUTFILE-EXECUTE or >STRING-EXECUTE.
+Then Ian's Forth reads what the program prints and passes it on, as text, to the task's output, at each WRITE-FILE to the program and when it's closed, or as SYSTEM waits.
+Passing the bytes straight on when nothing is redirected keeps them exactly as the program wrote them, and keeps them in order with what Ian's Forth prints, since Ian's Forth flushes its own output before each write to the program.
 
 ## Comments and contracts
 
@@ -451,19 +471,24 @@ And Ian's Forth checks them as a program loads and runs, at END-IMPLEMENTATION a
 
 State that two tasks could need different values of at the same time belongs to the task, and the rest belongs to the interpreter.
 Only what the system keeps per process belongs to the process: the terminal, the working directory and the environment variables, which all tasks share.
+A task gives the programs that it starts a folder and environment variables of their own with PROGRAM-DIR-EXECUTE and PROGRAM-ENV-EXECUTE, which are set on each program as it starts rather than on the process, so neither Ian's Forth nor another task sees them.
 
 | Layer | What it holds |
 |---|---|
 | The process | The terminal, the working directory and the environment variables |
 | The interpreter | Memory and the dictionary, word lists, the scheduler, interfaces and implementations, packages and the project, the disk and blocks, exception messages and options |
 | The interpreter's subsystems | Testing's counts and coverage; the C interface's callbacks and the last library error; and graphics' last chart |
-| A task | Its stacks, loops and locals, BASE and its other user variables, PAD and pictured numeric output, its text interpreter, what it caught, the test it's partway through, the last regex match, HTTP headers, log fields, its file system and redirected output, the last command's status and errno |
+| A task | Its stacks, loops and locals, BASE and its other user variables, PAD and pictured numeric output, its text interpreter, what it caught, the test it's partway through, the last regex match, HTTP headers, log fields, its file system and redirected output, its programs' folder and environment, the last command's status and errno |
 | A running word | Nothing of its own, since its place, its loops and its locals are on its task's stacks |
 
 A new feature's state goes on the task when two tasks could each be partway through using it, as two tasks can each be building a pictured number, adding log fields, or running a word under OUTFILE-EXECUTE.
 Otherwise it belongs to the interpreter, in its feature's subsystem if it has one.
 In the code, a task's state is on its Job, in Forth/Tasks/Job.cs, and State.Job is the task that's running, so switching tasks changes that one reference rather than copying the state across.
 The stacks, loops and locals, which nearly every word uses, are the exception: they stay on State and are swapped when tasks switch.
+
+A program that a task starts gets the process's working directory and environment, with the task's PROGRAM-DIR-EXECUTE folders and PROGRAM-ENV-EXECUTE variables over them, the innermost last.
+It gets the process's standard input and standard error, and its standard output goes where the task's does, as [Stopping a wait stops its program](#stopping-a-wait-stops-its-program) says.
+.NET keeps its own copy of the environment, which SETENV and GETENV use and which programs are started with, so C code in the process, whose getenv reads the environment the process started with, doesn't see what SETENV sets.
 
 Each task has a text interpreter of its own, so tasks can interpret text and define words at the same time.
 It holds STATE, the input source with >IN and BLK, the search order and the compilation word list, the latest word, and whatever the task is partway through defining or declaring, whether a word, an interface, an implementation or a C library.
