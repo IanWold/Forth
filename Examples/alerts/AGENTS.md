@@ -6,7 +6,7 @@ It's part of Ian's Forth's repository, and its project file refers to the Ian's 
 
 It uses only what the `Forth.Embedding` namespace makes public, and a test checks that nothing else is public, so don't reach past the API to anything inside Ian's Forth. If the example needs something the API doesn't give, that's a change to the API, not to the example.
 
-The rules in `rules.fth` are written with words that `AlertHost.cs` adds in C#, such as `SENSOR-TEMPERATURE` and `ALERT`, so an `ians-forth` on its own doesn't know them, and neither `--help` nor `--check` there can tell you about them. Read `AlertHost.cs` and `prelude.fth` for what they take and leave. Look up any other word with `--help WORD` before you use it, since other Forths' words often aren't here, or take their items in another order, and trust what it says over what you remember. Give each definition a stack comment.
+The rules in `rules.fth` are written with words that `AlertHost.cs` adds in C#, such as `SENSOR-TEMPERATURE` and `ALERT`, so an `ians-forth` on its own doesn't know them, and neither `--help` nor `--check` there can tell you about them. Read `AlertHost.cs` and `prelude.fth` for what they take and leave. Look up any other word with `--help WORD` before you use it, since other Forths' words often aren't here, or take their items in another order, and trust what it says over what you remember. When you don't know a word's name, `--search TEXT` finds words by what they do. Give each definition a stack comment.
 
 Run the tests after each change. They use stations and forecast services made in the test, so they need no network, and a test that fails is fixed in the program, not in the test.
 

@@ -152,6 +152,8 @@ internal static partial class Words {
             Capital letters are different from small ones, and come before them.
             If one string is the start of the other, the shorter one comes first.
 
+            Gforth's STR= leaves true when two strings are the same, as COMPARE 0= does here.
+
             See also: SEARCH, =, S"
             """
         ] =

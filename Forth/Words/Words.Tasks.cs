@@ -154,6 +154,7 @@ internal static partial class Words {
 
             START-TASK isn't part of the Forth 2012 standard, so other Forths may not have it.
             It follows a proposal for the next version of the standard.
+            Gforth and VFX call it INITIATE, and SwiftForth's ACTIVATE starts a task running the rest of the definition it's in, rather than a word's xt.
 
             See also: TASK, CONSTRUCT, JOIN, KILL, TASK-STATE, PAUSE, START-TASK-WITH, EXECUTE-TASK, TASK-GROUP-EXECUTE
             """
@@ -240,6 +241,7 @@ internal static partial class Words {
 
             EXECUTE-TASK isn't part of the Forth 2012 standard, so other Forths may not have it.
             Gforth has it.
+            Gforth's Cilk library also has SPAWN, which runs a word in a worker task.
 
             See also: START-TASK, TASK-GROUP-EXECUTE, JOIN, FREE, START-TASK-WITH
             """,

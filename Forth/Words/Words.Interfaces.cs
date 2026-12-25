@@ -29,6 +29,7 @@ internal static partial class Words {
 
             INTERFACE isn't part of the Forth 2012 standard, so other Forths may not have it.
             Gforth has it in objects.fs, where it goes with classes.
+            Gforth's objects.fs and Mini-OOF build classes with CLASS and METHOD on top of OBJECT, and here an implementation takes the place of a class, and SELECTOR the place of METHOD.
 
             See also: SELECTOR, END-INTERFACE, BEGIN-IMPLEMENTATION, IMPLEMENTS?
             """

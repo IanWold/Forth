@@ -28,53 +28,11 @@ if (Bundle.Read(Environment.ProcessPath) is { } bundle) {
     return Ended(exit, output);
 }
 
+if (FindCommand.Parse(args, out var json) is { } finding) {
+    return FindCommand.Run(finding, json, output);
+}
+
 switch (args) {
-    case ["--help", var name] when Words.TryGetBuiltIn(name, out var word, out _):
-        output.WriteWrapped(word.Help);
-        return 0;
-
-    case ["--help", var name] when FirstParty.TryGetWord(name, out var word, out var package):
-        output.WriteWrapped(FirstParty.Help(word, package));
-        return 0;
-
-    case ["--help", var name]:
-        ReportError(output, Errors.Unknown(name).Message);
-        return 1;
-
-    case ["--help", ..]:
-        output.WriteLine("""
-            Usage:
-              ians-forth                          Start a prompt
-              ians-forth FILE...                  Run programs
-              ians-forth FILE ARG...              Run a program that reads its arguments with NEXT-ARG
-              ians-forth -e CODE                  Run code, before, between or after files
-              ians-forth -n CODE                  Run code on each line of standard input
-              ians-forth --debug FILE ARG...      Run a program, and stop at a prompt where it fails
-              ians-forth --profile FILE ARG...    Run a program, and then show how long each of its words took
-              ians-forth --watch FILE ARG...      Run a program again whenever it changes
-              ians-forth --test FILE...           Run files of tests and count how many passed
-              ians-forth --test --cover FILE...   Run tests and list the definitions that they didn't run
-              ians-forth --build FILE -o OUT      Make OUT, a program that runs FILE
-              ians-forth --build                  Make the program that project.fth names
-              ians-forth --build --embed PATTERN  With either of those, put the files that match PATTERN inside too
-              ians-forth --get                    Get the packages that project.fth names
-              ians-forth --get --check            Check packages against project.lock, without git or the network
-              ians-forth --get NAME URL TAG       Get a package, for this project or for scripts outside one
-              ians-forth --check FILE...          Report unknown words, unclosed structures and warnings, without running anything
-              ians-forth --format FILE...         Lay out files and folders of Forth by Ian's Forth's conventions, changing only spaces and blank lines
-              ians-forth --format                 Lay out every Forth file in the folder that project.fth is in
-              ians-forth --format --check         With either of those, report what would change, without changing anything
-              ians-forth --lsp                    Run a language server for editors, over standard input and output
-              ians-forth --help WORD              Explain a word
-              ians-forth --version                Print Ian's Forth's version
-            """
-        );
-        return 0;
-
-    case ["--version"]:
-        output.WriteLine(Release.Current is { } release ? $"Ian's Forth {release}" : "Ian's Forth, built without a version");
-        return 0;
-
     case ["--build", ..]:
         return Build(args[1..], output);
 

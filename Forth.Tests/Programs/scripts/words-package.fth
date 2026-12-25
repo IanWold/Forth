@@ -1,0 +1,13 @@
+\ Command line: ians-forth --words turtle
+\ Output: TURTLE ( -- )
+\ Output: FORWARD ( n -- )
+\ Output: BACK ( n -- )
+\ Output: LEFT ( n -- )
+\ Output: RIGHT ( n -- )
+\ Output: PEN-UP ( -- )
+\ Output: PEN-DOWN ( -- )
+\ Output: HOME ( -- )
+\ Output: ERASE-DRAWING ( -- )
+\ Output: DRAW ( -- )
+\ Output: SAVE-SVG ( addr u -- )
+\ Output: SAVE-PNG ( addr u -- )
