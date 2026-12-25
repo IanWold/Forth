@@ -1,0 +1,2 @@
+: SHOW ( addr u -- )  TYPE CR  60000 MS ;
+' SHOW TEMP-FILE-EXECUTE

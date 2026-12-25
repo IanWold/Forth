@@ -268,7 +268,31 @@ S\" #!/bin/sh\necho Hi\n" S" hi.sh" SPIT-FILE
 S" ./hi.sh" SYSTEM  \ Hi
 ```
 
-`TEMP-FILE` makes a new, empty file that only you can read, and leaves its name, for a file that a program only needs for a while.
+`SPIT-FILE` writes over a file as it goes, so a program stopped partway leaves only part of the new text in it, and another program that reads the file at the wrong moment, such as one reading its settings, finds it half-written. `REPLACE-FILE-EXECUTE` writes a new file beside the old one instead and runs a word with its file id, and when the word returns, it renames the new file over the old one, so whatever reads it finds the old file or the new one, whole. If the word throws, it deletes the new file and leaves the old one as it was:
+
+```forth
+: SAVE-UNITS ( fileid -- )  S" units=metric" ROT WRITE-LINE THROW ;
+S" settings.txt" W/O ' SAVE-UNITS REPLACE-FILE-EXECUTE
+S" settings.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ units=metric
+```
+
+The rename is one step on Linux and macOS, while Windows doesn't promise that, and refuses while another program has either file open. A power cut can still lose what the system hasn't written to the disk yet, so `SYNC-FILE` waits until the disk has it, and calling it before the word returns means even a power cut leaves the old file or the new one:
+
+```forth
+: SAVE-UNITS-SAFELY ( fileid -- )  DUP SAVE-UNITS  SYNC-FILE THROW ;
+S" settings.txt" W/O ' SAVE-UNITS-SAFELY REPLACE-FILE-EXECUTE
+```
+
+`REPLACE-FILE` renames one file over another in the same way, where `RENAME-FILE` refuses when there's already a file with the new name.
+
+`TEMP-FILE` makes a new, empty file that only you can read, and leaves its name, for a file that a program only needs for a while. `TEMP-FILE-EXECUTE` makes one, runs a word with its name, and deletes the file when the word ends, even if it throws:
+
+```forth
+: DRAFT ( addr u -- )  2DUP S" Halfway there" 2SWAP SPIT-FILE  SLURP-FILE  2DUP TYPE  DROP FREE THROW ;
+' DRAFT TEMP-FILE-EXECUTE  \ Halfway there
+```
+
+When a file has to last longer than the word that made it, `DELETE-LATER` registers it to be deleted as the scope around it ends, as `FREE-LATER` does for memory, so it can be handed over or given to a task in the same ways, as [Memory and Resources](Memory.md) shows. Nothing can delete a file when a program is killed with SIGKILL, so the names that `TEMP-FILE` and `TEMP-DIR` make start with `ians-forth-`, which makes what's left behind easy to find.
 
 ## Making a file id in Forth
 
@@ -393,6 +417,13 @@ S" .." SET-DIR THROW
 TEMP-DIR SAVE-MEM 2CONSTANT WORKSPACE
 S" Working" WORKSPACE S" scratch.txt" PATH-JOIN SPIT-FILE
 WORKSPACE DELETE-TREE THROW  WORKSPACE DROP FREE THROW
+```
+
+`TEMP-DIR-EXECUTE` makes one for a word, runs the word with its name, and deletes the folder with everything in it when the word ends, even if it throws, so nothing needs copying or deleting by hand:
+
+```forth
+: SCRATCH-WORK ( addr u -- )  S" scratch.txt" PATH-JOIN  S" Working" 2SWAP SPIT-FILE ;
+' SCRATCH-WORK TEMP-DIR-EXECUTE
 ```
 
 ## File systems

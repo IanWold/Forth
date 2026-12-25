@@ -47,6 +47,49 @@ internal abstract class FileSystem {
     public virtual void Rename(string from, string to) =>
         throw ReadOnly();
 
+    public virtual void Replace(string from, string to) =>
+        throw ReadOnly();
+
+    public virtual (Stream Stream, string Temporary, string Target) Beside(string path, FileAccess access) {
+        if (Kind(path) == PathKind.Folder) {
+            throw new UnauthorizedAccessException($"Requires a file, but {path} is a folder.");
+        }
+
+        var target = Inside(path);
+
+        for (var tries = 0; ; tries++) {
+            var temporary = Join(Parent(target), Hidden(target[(target.LastIndexOf('/') + 1)..]));
+
+            if (Kind(temporary) != PathKind.None) {
+                if (tries < 9) {
+                    continue;
+                }
+
+                throw new IOException($"Unable to find a free name beside {path}.");
+            }
+
+            var stream = Create(temporary, FileMode.CreateNew, access);
+
+            try {
+                if (Kind(target) == PathKind.File) {
+                    SetMode(temporary, Mode(target));
+                }
+            }
+            catch (NotSupportedException) { }
+            catch {
+                stream.Dispose();
+                Delete(temporary);
+                
+                throw;
+            }
+
+            return (stream, temporary, target);
+        }
+    }
+
+    public static string Hidden(string name) =>
+        $".{name}.{TemporaryFiles.Name(TemporaryFiles.Prefix)}";
+
     public virtual void MakeFolder(string path) =>
         throw ReadOnly();
 

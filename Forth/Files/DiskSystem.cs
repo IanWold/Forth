@@ -103,6 +103,69 @@ internal class DiskSystem(State state) : FileSystem {
         File.Move(from, to);
     }
 
+    public override void Replace(string from, string to) {
+        Refuse();
+
+        if (Bundle?.EmbeddedFile(from) is not null || Bundle?.EmbeddedFile(to) is not null) {
+            throw new UnauthorizedAccessException("Requires files outside the program, since files inside it can't be changed.");
+        }
+
+        if (Directory.Exists(from)) {
+            throw new IOException($"Requires a file, but {from} is a folder.");
+        }
+
+        Renaming.Replace(Path.GetFullPath(from), Path.GetFullPath(to));
+    }
+
+    public override (Stream Stream, string Temporary, string Target) Beside(string path, FileAccess access) {
+        Refuse();
+
+        if (Bundle?.EmbeddedFile(path) is not null) {
+            throw new UnauthorizedAccessException($"Requires a file outside the program, since files inside it can't be changed, not {path}.");
+        }
+
+        var full = new FileInfo(Path.GetFullPath(path));
+        var target = full.LinkTarget is null ? full.FullName : full.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? full.FullName;
+
+        if (Directory.Exists(target)) {
+            throw new UnauthorizedAccessException($"Requires a file, but {path} is a folder.");
+        }
+
+        var folder = Path.GetDirectoryName(target)!;
+        var mode = !OperatingSystem.IsWindows() && File.Exists(target) ? File.GetUnixFileMode(target) : (UnixFileMode?)null;
+
+        for (var tries = 0; ; tries++) {
+            var temporary = Path.Combine(folder, Hidden(Path.GetFileName(target)));
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = access, Share = FileShare.ReadWrite | FileShare.Delete };
+
+            if (!OperatingSystem.IsWindows() && mode is { } kept) {
+                options.UnixCreateMode = kept & (UnixFileMode)0x1FF;
+            }
+
+            FileStream stream;
+
+            try {
+                stream = new FileStream(temporary, options);
+            }
+            catch (IOException) when (tries < 9 && Path.Exists(temporary)) {
+                continue;
+            }
+
+            try {
+                if (!OperatingSystem.IsWindows() && mode is { } exact) {
+                    File.SetUnixFileMode(stream.SafeFileHandle, exact);
+                }
+            }
+            catch {
+                stream.Dispose();
+                File.Delete(temporary);
+                throw;
+            }
+
+            return (stream, temporary, target);
+        }
+    }
+
     public override void MakeFolder(string path) {
         Refuse();
         Directory.CreateDirectory(path);

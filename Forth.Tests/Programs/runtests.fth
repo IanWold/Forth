@@ -18,6 +18,7 @@ S" fidinterfacetest.fth" INCLUDED
 S" clibtest.fth" INCLUDED
 S" filesystemtest.fth" INCLUDED
 S" filetest.fth" INCLUDED
+S" replacetest.fth" INCLUDED
 S" foldertest.fth" INCLUDED
 S" texttest.fth" INCLUDED
 S" collectiontest.fth" INCLUDED

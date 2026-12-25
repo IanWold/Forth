@@ -14,6 +14,8 @@ internal class StreamFid(Stream stream, string? path = null) : Fid {
 
     public string? Path => path;
 
+    public FileStream? Disk => stream as FileStream;
+
     public override long Position {
         get => stream.Position - (end - start);
         set {

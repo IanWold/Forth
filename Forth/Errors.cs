@@ -90,6 +90,7 @@ internal static class Errors {
     public const long TlsUnavailable = -304;
     public const long Forgotten = -305;
     public const long UnreadableFolder = -306;
+    public const long ReplaceFileFailed = -307;
     public const long Leaving = long.MinValue;
     public const long FirstException = -2048;
 
@@ -232,6 +233,7 @@ internal static class Errors {
             TlsUnavailable => "TLS unavailable.",
             Forgotten => "Word forgotten.",
             UnreadableFolder => "Unable to read a folder.",
+            ReplaceFileFailed => "REPLACE-FILE failed.",
             _ => $"Uncaught exception {code}.",
         });
 
