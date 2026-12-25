@@ -1711,11 +1711,12 @@ internal static partial class Words {
 
             If there's an error, the stack goes back to the size it was before the word ran.
             The items on it might have changed, so you'll usually want to DROP the ones that the word was going to use.
+            CATCH-RESTORES makes it put back a user variable too.
 
             Errors in Forth's own words have negative numbers, and your program can make its own with THROW.
             ERROR$ leaves the message of the error it caught, and ERROR-LOCATION where it happened.
 
-            See also: THROW, ERROR$, ERROR-LOCATION, ', ['], EXECUTE
+            See also: THROW, ERROR$, ERROR-LOCATION, CATCH-RESTORES, ', ['], EXECUTE
             """
         ] =
             Running((state, word) => {
@@ -1734,7 +1735,17 @@ internal static partial class Words {
                 var sources = state.Sources.Count;
                 var later = job.Later.Count;
                 var scopes = job.Scopes.Count;
+                var restores = state.CatchRestores.Count;
+                Span<long> saved = restores == 0
+                    ? default
+                    : restores <= 16
+                        ? stackalloc long[restores]
+                        : new long[restores];
                 Result result;
+
+                if (restores > 0) {
+                    state.SaveRestores(saved);
+                }
 
                 try {
                     result = word.Call(state);
@@ -1759,6 +1770,7 @@ internal static partial class Words {
 
                 Discard(job.RequestHeaders, headers, headerCount);
                 Discard(job.LogFields, fields, fieldCount);
+                state.PutBackRestores(saved);
 
                 state.Stack.Resize(depth);
                 state.Floats.Resize(floats);

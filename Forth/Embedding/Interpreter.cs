@@ -66,7 +66,7 @@ public class Interpreter : IDisposable {
     /// <summary>
     /// Interprets the source a line at a time, as a file is, so a \ comment ends with its line and a definition can run over several lines.
     /// A definition still open at the end is an error.
-    /// After an error the stacks are emptied, as they are at the prompt.
+    /// After an error the stacks are emptied and the user variables that CATCH-RESTORES registered go back to what they were before the call, as they are at the prompt.
     /// </summary>
     public ForthError? Evaluate(string source, CancellationToken cancellation = default) {
         ArgumentNullException.ThrowIfNull(source);

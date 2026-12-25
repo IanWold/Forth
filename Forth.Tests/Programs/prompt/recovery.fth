@@ -28,6 +28,30 @@ T{ BASE @ DECIMAL -> 16 }T
 : KEPT-WORD 5 ; NONSENSE            \ Error: NONSENSE: Unable to recognize word.
 T{ KEPT-WORD -> 5 }T
 
+TESTING WHAT AN ERROR PUTS BACK
+
+1 CELLS +USER UNIT  UNIT CATCH-RESTORES
+1 CELLS +USER SPEED
+1 UNIT !
+2 UNIT ! 2 SPEED ! NONSENSE         \ Error: NONSENSE: Unable to recognize word.
+T{ UNIT @ SPEED @ -> 1 2 }T
+
+: SETS-THEN-FAILS 3 UNIT ! 1 0 / ;
+SETS-THEN-FAILS                     \ Error: SETS-THEN-FAILS: /: Division by zero.
+T{ UNIT @ -> 1 }T
+
+4 UNIT ! ABORT
+T{ UNIT @ -> 1 }T
+
+5 UNIT ! QUIT
+T{ UNIT @ -> 1 }T
+
+1 CELLS +USER GUST
+7 GUST ! GUST CATCH-RESTORES 8 GUST ! NONSENSE      \ Error: NONSENSE: Unable to recognize word.
+T{ GUST @ -> 8 }T
+9 GUST ! NONSENSE                   \ Error: NONSENSE: Unable to recognize word.
+T{ GUST @ -> 8 }T
+
 TESTING WHAT QUIT CLEARS AND KEEPS
 
 1 2 3E QUIT NONSENSE

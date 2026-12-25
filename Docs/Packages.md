@@ -167,6 +167,29 @@ END-PACKAGE
 
 New words go into a list of the package's own after `PACKAGE`, and `PUBLIC` sends the words after it to the list they went to before, which is the package's word list when `REQUIRE` loads it. `PRIVATE` switches back again, and `END-PACKAGE` takes the package's own list away, so only `.SQUARE` can use `SIDES`.
 
+A package that keeps something for each task, such as a setting or what's queued for its next call, keeps it in a user variable from `+USER`, since each task has its own copy. A word that changes one and then fails would leave the change behind, so `CATCH-RESTORES` has `CATCH` put the variable back as it was when `CATCH` started, whenever the word it runs throws, as it puts back the stack. A weather station's package might queue readings for its next upload, as `HTTP-HEADER` queues headers for the next request, and a reading queued by a word that failed shouldn't go with the upload:
+
+```forth
+1 CELLS +USER QUEUED
+1 CELLS +USER UPLOADED
+8 CELLS +USER READINGS
+QUEUED CATCH-RESTORES
+: WAITING ( -- u )  QUEUED @ UPLOADED @ - 0 MAX ;
+: QUEUE ( n -- )  WAITING 8 = ABORT" The queue is full."  QUEUED @ UPLOADED @ MAX QUEUED !  READINGS WAITING CELLS + !  1 QUEUED +! ;
+: UPLOAD ( -- )  WAITING 0 ?DO  READINGS I CELLS + ?  LOOP  QUEUED @ UPLOADED ! ;
+: QUEUE-THEN-FAIL ( -- )  25 QUEUE  7 THROW ;
+21 QUEUE  ' QUEUE-THEN-FAIL CATCH .  UPLOAD  \ 7 21
+```
+
+`QUEUED` counts every reading the task has queued and `UPLOADED` the ones that have gone, so the readings waiting are the difference, and putting `QUEUED` back drops only the ones queued since the `CATCH` started. The count only goes up because the word that failed might have uploaded first. A count that started again at 0 after each upload would then go back to readings that had already gone, and the next upload would send whatever had been queued in their place. This one goes back to no more than `UPLOADED`, which `WAITING` takes as nothing waiting, and `QUEUE` catches it up before it adds a reading:
+
+```forth
+: UPLOAD-THEN-FAIL ( -- )  UPLOAD  23 QUEUE  7 THROW ;
+22 QUEUE  ' UPLOAD-THEN-FAIL CATCH .  24 QUEUE  UPLOAD  \ 22 7 24
+```
+
+Register a variable as the package loads, since a `CATCH` that was already running when it was registered doesn't put it back. A line at the prompt that fails puts it back too, as a `CATCH` around the line would.
+
 A package finds its own files, such as the data it reads, with `PACKAGE-PATH`, which turns a path relative to the package's folder into a full one, as `PROGRAM-PATH` does for a program. In a definition, it leads to the package's folder whenever the definition runs, so the program can call it later:
 
 ```forth repos/forecast/forecast.fth

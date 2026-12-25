@@ -167,6 +167,7 @@ internal class State {
     public CInterface Native { get; } = new();
     public Graphics Graphics { get; } = new();
     public int UserUsed { get; set; } = 1;
+    public List<int> CatchRestores { get; } = [];
     public List<Interface> Interfaces { get; } = [];
     public List<Implementation> Implementations { get; } = [];
     public Action<string, string, string, int, int>? Warned { get; set; }
@@ -1147,6 +1148,22 @@ internal class State {
         Compiler.Control.Clear();
         Compiler.Definition = null;
         IsCompiling = false;
+    }
+
+    public void SaveRestores(Span<long> values) {
+        var restores = CatchRestores;
+
+        for (var i = 0; i < values.Length; i++) {
+            values[i] = Memory[Job.Address + restores[i]];
+        }
+    }
+
+    public void PutBackRestores(ReadOnlySpan<long> values) {
+        var restores = CatchRestores;
+
+        for (var i = 0; i < values.Length; i++) {
+            Memory[Job.Address + restores[i]] = values[i];
+        }
     }
 
     private long Buffer() =>
