@@ -6,7 +6,7 @@ internal static partial class Words {
             ( addr1 u1 -- addr2 u2 )
 
             Puts the name of the current folder in the buffer at addr1, which has room for u1 characters, and leaves it as a string.
-            It leaves 0 0 if the name doesn't fit.
+            It leaves 0 0 if the name doesn't fit, or if the current folder has been deleted.
 
                 S" notes" MAKE-DIR THROW  S" notes" SET-DIR THROW
                 PAD 256 GET-DIR  + 5 -  5 TYPE  \ notes
@@ -49,6 +49,10 @@ internal static partial class Words {
             Commands that SYSTEM, SH-GET and OPEN-PIPE run start in the new folder too.
             Blocks stay in blocks.blk in the folder where Ian's Forth was started.
 
+            If the current folder is deleted, by the program or by anything else, names that aren't full paths lead nowhere until SET-DIR is given a full path.
+            The words that take a name then leave the ior they leave for a missing file, such as -69 from OPEN-FILE, and FULL-PATH and RELATIVE-PATH throw -263.
+            Everything else carries on as before, so an error still shows where it happened.
+
             SET-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: GET-DIR, MAKE-DIR, INCLUDED
@@ -59,7 +63,7 @@ internal static partial class Words {
                     return Errors.Inspecting();
                 }
 
-                state.Stack.Push(Attempt(() => Directory.SetCurrentDirectory(name), Errors.SetDirFailed));
+                state.Stack.Push(Attempt(() => WorkingFolder.Set(name), Errors.SetDirFailed));
                 return Result.Ok;
             }),
 
@@ -835,7 +839,7 @@ internal static partial class Words {
 
             It always works on the disk, even under FILE-SYSTEM-EXECUTE, since other file systems have no current folder.
             On Windows, it starts with the drive, such as C:\, and leaves \ between folders, as the system does.
-            It throws exception -24 if the path has a null character in it.
+            It throws exception -24 if the path has a null character in it, or -263 if the path isn't full and the current folder has been deleted.
 
             FULL-PATH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -845,7 +849,9 @@ internal static partial class Words {
         ] =
             Text((state, path) => path.Contains('\0')
                 ? Errors.Argument("Requires a path without a null character.")
-                : PushText(state, Path.TrimEndingDirectorySeparator(Path.GetFullPath(path.Length == 0 ? "." : path)))
+                : WorkingFolder.TryFull(path.Length == 0 ? "." : path, out var full)
+                    ? PushText(state, Path.TrimEndingDirectorySeparator(full))
+                    : WorkingFolder.Gone()
             ),
 
         ["RELATIVE-PATH", """
@@ -863,6 +869,7 @@ internal static partial class Words {
 
             On Windows and macOS, capital and small letters count as the same, as their file systems usually take them.
             It throws exception -24 if no path leads from one to the other, as for two paths on different drives on Windows, or if a path has a null character in it.
+            It throws -263 if a path isn't full and the current folder has been deleted.
 
             RELATIVE-PATH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -878,7 +885,11 @@ internal static partial class Words {
                     return Errors.Argument("Requires paths without a null character.");
                 }
 
-                var relative = Path.TrimEndingDirectorySeparator(Path.GetRelativePath(from.Length == 0 ? "." : from, target.Length == 0 ? "." : target));
+                if (!WorkingFolder.TryFull(from.Length == 0 ? "." : from, out var start) || !WorkingFolder.TryFull(target.Length == 0 ? "." : target, out var end)) {
+                    return WorkingFolder.Gone();
+                }
+
+                var relative = Path.TrimEndingDirectorySeparator(Path.GetRelativePath(start, end));
 
                 return Path.IsPathRooted(relative)
                     ? Errors.Argument($"Requires two paths that a relative path joins, but {target} and {from} are on different drives.")
@@ -929,7 +940,12 @@ internal static partial class Words {
                 return Result.Ok;
 
                 static string? Resolve(string path) {
-                    var full = Path.IsPathFullyQualified(path) ? path : Path.IsPathRooted(path) ? Path.GetFullPath(path) : Path.Join(Environment.CurrentDirectory, path);
+                    var full = Path.IsPathFullyQualified(path) ? path : Path.IsPathRooted(path) ? Path.GetFullPath(path) : WorkingFolder.Remember() is { } folder ? Path.Join(folder, path) : null;
+
+                    if (full is null) {
+                        return null;
+                    }
+
                     var root = Path.GetPathRoot(full) ?? "";
                     List<string> pending = [];
                     var current = root;
@@ -1020,7 +1036,11 @@ internal static partial class Words {
         ] =
             Text((state, path) => path.Contains('\0')
                 ? Errors.Argument("Requires a path without a null character.")
-                : PushText(state, Path.GetFullPath(path, state.Bundle?.Executable ?? Path.GetDirectoryName(state.Main) ?? Environment.CurrentDirectory))
+                : (state.Bundle?.Executable ?? Path.GetDirectoryName(state.Main)) is { } folder
+                    ? PushText(state, Path.GetFullPath(path, folder))
+                    : WorkingFolder.TryFull(path, out var full)
+                        ? PushText(state, full)
+                        : WorkingFolder.Gone()
             ),
 
         ["PACKAGE-PATH", """

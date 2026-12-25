@@ -184,7 +184,7 @@ internal static partial class Words {
                 ? error.Flatten($"{path}: ") with { Located = true }
                 : path is null
                     ? error.Flatten($"Line {line} of the template: ") with { Opened = null }
-                    : error.At($"{Words.Shown(Path.GetFullPath(path))}:{line}", included: false);
+                    : error.At($"{Words.Shown(path)}:{line}", included: false);
         }
 
         if (result is Ok && Dictionary[";"].Action(state) is not Ok and var unclosed) {
@@ -202,7 +202,7 @@ internal static partial class Words {
         word.Source = text;
 
         if (path is not null) {
-            word.File = Path.GetFullPath(path);
+            word.File = WorkingFolder.Current is { } folder ? Path.GetFullPath(path, folder) : path;
             word.Line = 1;
         }
 

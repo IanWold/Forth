@@ -85,7 +85,7 @@ internal class State {
         Disk = new DiskSystem(this);
         Memory.Attach(DiskSystem.Address, Disk);
 
-        Blocks = new Blocks(Memory, Path.GetFullPath("blocks.blk"));
+        Blocks = new Blocks(Memory, WorkingFolder.Remember() is { } folder ? Path.Join(folder, "blocks.blk") : null);
         Forth = new WordList(1, "FORTH", Words.Dictionary);
         WordLists.Add(Forth);
 

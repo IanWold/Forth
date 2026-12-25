@@ -409,6 +409,8 @@ S" 2026/f*" ' .NAME GLOB  \ 2026/first.txt
 S" .." SET-DIR THROW
 ```
 
+If the current folder is deleted, by the program or by anything else, names that don't start from the root lead nowhere until `SET-DIR` is given a full path, so the file words give them the ior they give a missing file. Everything else carries on as before, and an error still shows where it happened.
+
 `OPEN-DIR`, `READ-DIR`, and `CLOSE-DIR` list a folder one name at a time, `DELETE-DIR` deletes an empty folder, and `FILENAME-MATCH?` checks a name against a pattern.
 
 `DELETE-TREE` deletes a folder with everything in it, so use it with care. `TEMP-DIR` makes a new, empty folder that only you can read, which suits files that a program makes while it works and deletes afterwards. Its name is short-lived, as the other names that Ian's Forth reads from outside are, so copy it with `SAVE-MEM` to use it more than once:

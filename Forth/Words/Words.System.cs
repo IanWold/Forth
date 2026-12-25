@@ -1133,7 +1133,7 @@ internal static partial class Words {
         }
 
         if (FindProgram(name) is not { } path) {
-            return new Error(Errors.StartFailed, $"Unable to find {name} in the folders that PATH names.");
+            return new Error(Errors.StartFailed, name.Contains('/') && !name.Contains('\0') ? $"Unable to start {name}: {WorkingFolder.Deleted}" : $"Unable to find {name} in the folders that PATH names.");
         }
 
         start = new ProcessStartInfo(path);
@@ -1145,7 +1145,7 @@ internal static partial class Words {
         return Result.Ok;
     }
 
-    private static string? FindProgram(string name) {
+    internal static string? FindProgram(string name) {
         const UnixFileMode Executable = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
 
         if (name.Contains('\0')) {
@@ -1153,7 +1153,7 @@ internal static partial class Words {
         }
 
         if (name.Contains('/') || OperatingSystem.IsWindows() && name.AsSpan().IndexOfAny('\\', ':') >= 0) {
-            return Path.GetFullPath(name);
+            return WorkingFolder.TryFull(name, out var full) ? full : null;
         }
 
         string[] extensions = OperatingSystem.IsWindows() && !Path.HasExtension(name)
