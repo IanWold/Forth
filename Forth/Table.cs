@@ -111,6 +111,13 @@ internal class Table {
         }
     }
 
+    public void Clear() {
+        Version++;
+        slots.Clear();
+        keys.Clear();
+        values.Clear();
+    }
+
     private void Compact() {
         var kept = 0;
 

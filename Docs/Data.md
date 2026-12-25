@@ -106,11 +106,11 @@ The [parser tutorial](Parser.md) writes a calculator with one.
 
 ## Lists and tables
 
-A table keeps a value under each string you give it. `TABLE!` stores a value under a string, and `TABLE@` leaves the value and a flag that says whether there was one. This counts how many times it sees each color:
+A table keeps a value under each string you give it. `TABLE!` stores a value under a string, and `TABLE@` leaves the value and a flag that says whether there was one. `TABLE+!` adds to the value under a string, starting from 0 the first time, so this counts how many times it sees each color:
 
 ```forth
 TABLE VALUE SEEN
-: SAW ( addr u -- )  2DUP SEEN TABLE@ DROP 1+ -ROT SEEN TABLE! ;
+: SAW ( addr u -- )  1 -ROT SEEN TABLE+! ;
 S" red" SAW  S" blue" SAW  S" red" SAW
 ```
 
@@ -122,6 +122,25 @@ SEEN ' .COUNT EACH-KEY  \ red 2 blue 1
 ```
 
 The table keeps its own copy of each string, so the strings that you store values under don't have to last, like the lines that `-n` gives.
+
+`COPY-KEYS`, `KEEP-KEYS` and `REMOVE-KEYS` combine two tables by changing the second one. `COPY-KEYS` stores every key of the first table in the second, `KEEP-KEYS` keeps only the keys that both have, and `REMOVE-KEYS` removes the keys that the first one has. This finds the stations that reported yesterday but not today:
+
+```forth
+TABLE VALUE YESTERDAY  TABLE VALUE TODAY  TABLE VALUE SILENT
+1 S" north" YESTERDAY TABLE!  1 S" harbor" YESTERDAY TABLE!
+1 S" north" TODAY TABLE!  1 S" hill" TODAY TABLE!
+YESTERDAY SILENT COPY-KEYS  TODAY SILENT REMOVE-KEYS
+SILENT ' .COUNT EACH-KEY  \ harbor 1
+```
+
+The word that `EACH-KEY` runs mustn't store anything in the table it's going through, or remove anything from it, since `EACH-KEY` reads the table itself as it goes. If the word does, `EACH-KEY` throws -21. To remove keys as you go, collect them in another table and remove them all afterwards. This takes the colors seen only once out of `SEEN`:
+
+```forth
+TABLE VALUE RARE
+: ?RARE ( addr u n -- )  2 < IF  1 -ROT RARE TABLE!  ELSE  2DROP  THEN ;
+SEEN ' ?RARE EACH-KEY  RARE SEEN REMOVE-KEYS
+SEEN ' .COUNT EACH-KEY  \ red 2
+```
 
 `EDIT-DISTANCE` counts the fewest letters that have to be added, removed, changed, or swapped with the one next to them to turn one string into another. That's how Ian's Forth suggests a word when you mistype one, and with a table of commands, a program can do the same:
 
@@ -145,11 +164,32 @@ VECTOR VALUE TIMES
 TIMES ' SLOW? FILTER  DUP ' . EACH  FREE THROW  \ 42 30
 ```
 
+To ask about the items without making a new vector, `ANY?` and `ALL?` leave whether any or all of them pass, `COUNT-IF` leaves how many do, and `FIND-NTH` leaves where the first one that passes is, and a flag that says whether one did. All but `COUNT-IF` stop at the first item that settles the answer:
+
+```forth
+TIMES ' SLOW? ANY? .  \ -1
+TIMES ' SLOW? ALL? .  \ 0
+TIMES ' SLOW? COUNT-IF .  \ 2
+TIMES ' SLOW? FIND-NTH . .  \ -1 0
+```
+
+As with `EACH-KEY`, the word mustn't add items to the vector it's going through or take them off, and these words throw -21 if it does.
+
 The first cell of a vector holds the number of items, and the items follow it. So `TIMES @` leaves how many there are, and words that work on cells, such as `SORT`, work on the items too:
 
 ```forth
 TIMES CELL+ TIMES @ ' < SORT
 TIMES ' . EACH  \ 17 30 42
+```
+
+`UNIQUE` removes each cell that's the same as the one before it, so after a sort it leaves one of each. It leaves the address and how many cells are left, and storing that number in a vector's first cell makes the vector that long:
+
+```forth
+VECTOR VALUE VISITORS
+3 VISITORS PUSH  1 VISITORS PUSH  3 VISITORS PUSH  2 VISITORS PUSH  1 VISITORS PUSH
+VISITORS CELL+ VISITORS @ ' < SORT
+VISITORS CELL+ VISITORS @ ' < UNIQUE NIP VISITORS !
+VISITORS ' . EACH  \ 1 2 3
 ```
 
 `BINARY-SEARCH` finds an item in cells that are sorted already, and leaves where it is, or where it would go if it isn't there. Each comparison halves the cells it has left to look through, so a million cells take about 20. `INSERT-NTH` puts an item in a given place and moves the ones after it up, so together they keep a vector sorted as items arrive, and `REMOVE-NTH` takes an item out from anywhere:
@@ -179,6 +219,22 @@ VECTOR VALUE TOP
 ```
 
 A vector is in memory reserved by `ALLOCATE`, and a table is a handle, a number that stands for something that Ian's Forth keeps for you, as a scanner and a JSON document are. `FREE` gives back either one when you've finished with it, and a table's strings go with it. `VECTOR-EXECUTE` and `TABLE-EXECUTE` make one for a word, and give it back when the word ends.
+
+`GROUP-BY` splits the items of a vector into new vectors, kept in a table under the string that a word leaves for each item. This groups the times into quick ones and slow ones:
+
+```forth
+: SPEED ( n -- addr u )  30 > IF  S" slow"  ELSE  S" quick"  THEN ;
+TIMES ' SPEED GROUP-BY VALUE SPEEDS
+S" slow" SPEEDS TABLE@ DROP ' . EACH  \ 42
+S" quick" SPEEDS TABLE@ DROP ' . EACH  \ 30 25
+```
+
+The table and each vector in it are yours to give back, so give back the vectors as `EACH-KEY` goes through the table, and then the table. Giving back a vector doesn't change the table, so `EACH-KEY` lets its word do that:
+
+```forth
+: FREE-GROUP ( addr u vector -- )  NIP NIP FREE THROW ;
+SPEEDS ' FREE-GROUP EACH-KEY  SPEEDS FREE THROW
+```
 
 ## Reading JSON
 
@@ -477,7 +533,7 @@ south,21.00
 ```forth
 TABLE VALUE REGIONS
 VECTOR VALUE AMOUNTS
-: TALLY ( addr u -- )  2DUP REGIONS TABLE@ DROP 1+ -ROT REGIONS TABLE! ;
+: TALLY ( addr u -- )  1 -ROT REGIONS TABLE+! ;
 : ADD-ORDER ( addr1 u1 addr2 u2 n -- )  DROP >FLOAT IF  AMOUNTS FPUSH TALLY  ELSE  2DROP  THEN ;
 S" orders.csv" R/O OPEN-FILE THROW VALUE ORDERS
 ORDERS ' ADD-ORDER EACH-ROW  ORDERS CLOSE-FILE THROW
