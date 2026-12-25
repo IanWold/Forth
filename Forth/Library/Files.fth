@@ -453,7 +453,7 @@ END-IMPLEMENTATION
 \G
 \G See also: COPY-FID, READ-EXACTLY, OPEN-LIMIT
 
-: PIPE-SIZE ( a-addr1 -- a-addr2 ) ;
+: PIPE-SIZE ( a-addr1 -- a-addr2 )  ;
 : PIPE-HEAD ( a-addr1 -- a-addr2 )  CELL+ ;
 : PIPE-COUNT ( a-addr1 -- a-addr2 )  2 CELLS + ;
 : PIPE-READER-CLOSED ( a-addr1 -- a-addr2 )  3 CELLS + ;

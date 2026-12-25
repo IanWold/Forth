@@ -8,16 +8,16 @@ VARIABLE #HOME
 : ADD-NAME ( addr u -- )
     #NAMES @ IF BL NAMES #NAMES @ CHARS + C! 1 #NAMES +! THEN
     TUCK NAMES #NAMES @ CHARS + SWAP CMOVE #NAMES +! ;
-: GLOBBED ( addr u -- addr2 u2 ) 0 #NAMES ! ['] ADD-NAME GLOB NAMES #NAMES @ ;
+: GLOBBED ( addr u -- addr2 u2 )  0 #NAMES ! ['] ADD-NAME GLOB NAMES #NAMES @ ;
 : LISTED ( addr u -- addr2 u2 )
     0 #NAMES ! OPEN-DIR THROW >R
     BEGIN PAD 256 R@ READ-DIR THROW WHILE PAD SWAP ADD-NAME REPEAT DROP
     R> CLOSE-DIR THROW NAMES #NAMES @ ;
-: GO-HOME ( -- ior ) HOME #HOME @ SET-DIR ;
-: TOUCH ( addr u -- ) S" x" 2SWAP SPIT-FILE ;
-: COUNT-NAME ( n addr u -- n ) 2DROP 1+ ;
-: FAIL-NAME ( addr u -- ) 2DROP 99 THROW ;
-: DELETE-NAME ( addr u -- ) DELETE-FILE THROW ;
+: GO-HOME ( -- ior )  HOME #HOME @ SET-DIR ;
+: TOUCH ( addr u -- )  S" x" 2SWAP SPIT-FILE ;
+: COUNT-NAME ( n addr u -- n )  2DROP 1+ ;
+: FAIL-NAME ( addr u -- )  2DROP 99 THROW ;
+: DELETE-NAME ( addr u -- )  DELETE-FILE THROW ;
 
 HOME 256 GET-DIR NIP #HOME !
 
@@ -189,13 +189,13 @@ T{ S" walk/sub/doomed.txt" FILE-EXISTS? -> FALSE }T
 
 T{ 0 S" walk/locked" SET-FILE-MODE -> 0 }T
 S" walk/locked" DISK ' 2DROP FS-DIR 0<> [IF]
-T{ S" walk" WALKING S" walk/kept/ walk/locked(-306)/ walk/sub/ walk/sub/broken@ walk/sub/deep/ walk/sub/deep/file.txt walk/sub/to-file@ walk/sub/to-folder@ walk/sub/up@ " S= -> 0 TRUE }T
-T{ S" walk/locked" WALKING NIP  S" walk/locked" DISK ' 2DROP FS-DIR  S" walk/locked" OPEN-DIR NIP -> -306 0 -306 -306 }T
-T{ S" walk/locked" DIR-EXISTS? S" walk/missing" OPEN-DIR NIP S" walk/kept" OPEN-DIR SWAP CLOSE-DIR -> TRUE -263 0 0 }T
-: UNLOCKED-ONLY ( addr u kind ior -- n )  DUP -306 = IF  2SWAP WALKED $+! WALK-NOTE SKIP-ALL  ELSE  WALK-PATH  THEN ;
-T{ S" walk" ' UNLOCKED-ONLY WALKED-WITH S" walk/kept/ walk/locked(-306)/ " S= -> 0 TRUE }T
-: STOP-UNREADABLE ( addr u kind ior -- n )  DUP IF NIP NIP NIP EXIT THEN  WALK-PATH ;
-T{ S" walk" ' STOP-UNREADABLE WALKED-WITH S" walk/kept/ " S= -> -306 TRUE }T
+    T{ S" walk" WALKING S" walk/kept/ walk/locked(-306)/ walk/sub/ walk/sub/broken@ walk/sub/deep/ walk/sub/deep/file.txt walk/sub/to-file@ walk/sub/to-folder@ walk/sub/up@ " S= -> 0 TRUE }T
+    T{ S" walk/locked" WALKING NIP  S" walk/locked" DISK ' 2DROP FS-DIR  S" walk/locked" OPEN-DIR NIP -> -306 0 -306 -306 }T
+    T{ S" walk/locked" DIR-EXISTS? S" walk/missing" OPEN-DIR NIP S" walk/kept" OPEN-DIR SWAP CLOSE-DIR -> TRUE -263 0 0 }T
+    : UNLOCKED-ONLY ( addr u kind ior -- n )  DUP -306 = IF  2SWAP WALKED $+! WALK-NOTE SKIP-ALL  ELSE  WALK-PATH  THEN ;
+    T{ S" walk" ' UNLOCKED-ONLY WALKED-WITH S" walk/kept/ walk/locked(-306)/ " S= -> 0 TRUE }T
+    : STOP-UNREADABLE ( addr u kind ior -- n )  DUP IF NIP NIP NIP EXIT THEN  WALK-PATH ;
+    T{ S" walk" ' STOP-UNREADABLE WALKED-WITH S" walk/kept/ " S= -> -306 TRUE }T
 [THEN]
 T{ 448 S" walk/locked" SET-FILE-MODE S" walk" DELETE-TREE S" walk" DIR-EXISTS? -> 0 0 FALSE }T
 T{ WALKED $FREE -> }T
@@ -284,7 +284,7 @@ T{ S\" a\zb" ' PROGRAM-PATH CATCH NIP NIP -> -24 }T
 
 TESTING COPY-FILE FILE-MODIFIED FILE-MODE SET-FILE-MODE
 
-: SLURPED ( addr u -- addr2 u2 ) SLURP-FILE OVER >R PAD SWAP DUP >R CMOVE R> R> FREE THROW PAD SWAP ;
+: SLURPED ( addr u -- addr2 u2 )  SLURP-FILE OVER >R PAD SWAP DUP >R CMOVE R> R> FREE THROW PAD SWAP ;
 
 T{ S" Original" S" copyme.txt" SPIT-FILE S" copyme.txt" S" copied.txt" COPY-FILE -> 0 }T
 T{ S" copied.txt" SLURPED S" Original" S= -> TRUE }T

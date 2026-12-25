@@ -1,9 +1,9 @@
 REQUIRE ../weather.fth
 
 BEGIN-IMPLEMENTATION FROZEN-STATION
-  STATION IMPLEMENTATION
-  : TEMPERATURE ( n -- tenths )  DROP -35 ;
-  : WIND-SPEED ( n -- kmh )  DROP 40 ;
+    STATION IMPLEMENTATION
+    : TEMPERATURE ( n -- tenths )  DROP -35 ;
+    : WIND-SPEED ( n -- kmh )  DROP 40 ;
 END-IMPLEMENTATION
 
 : READINGS ( station -- tenths kmh )  DUP TEMPERATURE  SWAP WIND-SPEED ;

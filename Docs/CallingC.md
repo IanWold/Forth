@@ -241,9 +241,9 @@ When a function has another name on some systems, or its constants differ, `S" P
 S" PLATFORM" ENVIRONMENT? DROP  S" win-" STRING-PREFIX? CONSTANT WINDOWS?
 C-LIBRARY process
 WINDOWS? [IF]
-C-FUNCTION PROCESS-ID _getpid -- int
+    C-FUNCTION PROCESS-ID _getpid -- int
 [ELSE]
-C-FUNCTION PROCESS-ID getpid -- int
+    C-FUNCTION PROCESS-ID getpid -- int
 [THEN]
 END-C-LIBRARY
 ```

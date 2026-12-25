@@ -1,6 +1,6 @@
 TESTING N>S
 
-: BAD-BASE ( xt -- n ) BASE @ >R 1 BASE ! 5 SWAP CATCH NIP R> BASE ! ;
+: BAD-BASE ( xt -- n )  BASE @ >R 1 BASE ! 5 SWAP CATCH NIP R> BASE ! ;
 
 T{ 42 N>S S" 42" S= -> TRUE }T
 T{ -42 N>S S" -42" S= -> TRUE }T
@@ -204,10 +204,10 @@ T{ ' DIGIT? CATCH -> -4 }T
 TESTING SPLIT
 
 VARIABLE JOINED
-: ADD-PIECE ( addr u -- ) S" [" JOINED $+! JOINED $+! S" ]" JOINED $+! ;
-: SPLITTED ( addr u char -- addr2 u2 ) JOINED $FREE ['] ADD-PIECE SPLIT JOINED $@ ;
-: COUNT-PIECE ( n1 addr u -- n2 ) 2DROP 1+ ;
-: STOP-AT-B ( addr u -- ) S" b" S= IF 7 THROW THEN ;
+: ADD-PIECE ( addr u -- )  S" [" JOINED $+! JOINED $+! S" ]" JOINED $+! ;
+: SPLITTED ( addr u char -- addr2 u2 )  JOINED $FREE ['] ADD-PIECE SPLIT JOINED $@ ;
+: COUNT-PIECE ( n1 addr u -- n2 )  2DROP 1+ ;
+: STOP-AT-B ( addr u -- )  S" b" S= IF 7 THROW THEN ;
 
 T{ S" a,b,c" ',' SPLITTED S" [a][b][c]" S= -> TRUE }T
 T{ S" a,,b" ',' SPLITTED S" [a][][b]" S= -> TRUE }T
@@ -242,7 +242,7 @@ T{ 0 -1 'a' ' SKIP CATCH NIP NIP NIP -> -9 }T
 
 TESTING FORMAT
 
-: FORMAT-PI ( -- addr u ) PRECISION 3 SET-PRECISION 3.14159E0 S" %g" FORMAT ROT SET-PRECISION ;
+: FORMAT-PI ( -- addr u )  PRECISION 3 SET-PRECISION 3.14159E0 S" %g" FORMAT ROT SET-PRECISION ;
 
 T{ 3 10 S" %d of %d done" FORMAT S" 3 of 10 done" S= -> TRUE }T
 T{ S" plain" FORMAT S" plain" S= -> TRUE }T
@@ -371,7 +371,7 @@ TESTING $! $@ $+! $FREE
 
 VARIABLE HELD
 VARIABLE OTHER
-: GROW ( n -- ) 0 ?DO S" ab" HELD $+! LOOP ;
+: GROW ( n -- )  0 ?DO S" ab" HELD $+! LOOP ;
 
 T{ HELD $@ -> 0 0 }T
 T{ S" Ada" HELD $! HELD $@ S" Ada" S= -> TRUE }T

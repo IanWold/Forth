@@ -1,8 +1,8 @@
 TESTING XML WORD LIST
 
-: XML-WID ( -- wid ) ALSO XML GET-ORDER OVER >R 0 DO DROP LOOP R> PREVIOUS ;
-: COUNT-XML-NAME ( n nt -- n+1 flag ) DROP 1+ TRUE ;
-: EMPTY-ORDER-XML ( -- n ) GET-ORDER 0 SET-ORDER ['] XML CATCH >R SET-ORDER R> ;
+: XML-WID ( -- wid )  ALSO XML GET-ORDER OVER >R 0 DO DROP LOOP R> PREVIOUS ;
+: COUNT-XML-NAME ( n nt -- n+1 flag )  DROP 1+ TRUE ;
+: EMPTY-ORDER-XML ( -- n )  GET-ORDER 0 SET-ORDER ['] XML CATCH >R SET-ORDER R> ;
 
 T{ S" S>XML" FIND-NAME -> 0 }T
 T{ [DEFINED] S>XML -> FALSE }T
@@ -19,10 +19,10 @@ ALSO XML
 TESTING an RSS feed
 
 VARIABLE XS
-: X+ ( addr u -- ) XS $+! ;
-: X-DOC ( -- x ) XS $@ S>XML XS $FREE ;
-: X-THROWN ( addr u -- n ) ['] S>XML CATCH DUP IF NIP NIP ELSE SWAP FREE THROW THEN ;
-: X-TEXT ( addr1 u1 addr2 u2 -- addr3 u3 ) 2SWAP S>XML DUP >R XML$@ R> FREE THROW ;
+: X+ ( addr u -- )  XS $+! ;
+: X-DOC ( -- x )  XS $@ S>XML XS $FREE ;
+: X-THROWN ( addr u -- n )  ['] S>XML CATCH DUP IF NIP NIP ELSE SWAP FREE THROW THEN ;
+: X-TEXT ( addr1 u1 addr2 u2 -- addr3 u3 )  2SWAP S>XML DUP >R XML$@ R> FREE THROW ;
 
 S\" <?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- a feed -->\n" XS $!
 S\" <rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\" xmlns:media=\"http://search.yahoo.com/mrss/\">\n" X+
@@ -109,7 +109,7 @@ T{ S" *[2]" PATHS XML$@ S" 3" S= S" *[3]" PATHS XML$@ S" 4" S= S" *[6].*.*" PATH
 T{ S" b[3]" PATHS XML? S" b[99999999999]" PATHS XML? S" d.e" PATHS XML? S" B" PATHS XML? -> FALSE FALSE FALSE FALSE }T
 T{ S" b[2]" PATHS XML$@ S" 4" S= S" b[0]" PATHS XML$@ S" 1" S= S" b[1]" PATHS XML$@ S" 2" S= S" c.b[0]" PATHS XML$@ S" 3" S= S" b[2]" PATHS XML$@ S" 4" S= S" b[1]" PATHS XML$@ S" 2" S= -> TRUE TRUE TRUE TRUE TRUE TRUE }T
 
-: BAD-PATH ( addr u -- n ) PATHS ['] XML? CATCH DUP IF NIP NIP NIP ELSE NIP THEN ;
+: BAD-PATH ( addr u -- n )  PATHS ['] XML? CATCH DUP IF NIP NIP NIP ELSE NIP THEN ;
 T{ S" .b" BAD-PATH S" b." BAD-PATH S" b..c" BAD-PATH S" [0]" BAD-PATH S" b[]" BAD-PATH S" b[x]" BAD-PATH S" b[0" BAD-PATH -> -281 -281 -281 -281 -281 -281 -281 }T
 T{ S" @" BAD-PATH S" b.@" BAD-PATH S" b@c" BAD-PATH S\" [\"\"]" BAD-PATH S\" [\"b\"" BAD-PATH S" b.[0]" BAD-PATH -> -281 -281 -281 -281 -281 -281 }T
 T{ S" b.@c.d" BAD-PATH S" @c" BAD-PATH S" b[0].@c" BAD-PATH -> 0 0 0 }T
@@ -117,8 +117,8 @@ T{ S" b.@c.d" BAD-PATH S" @c" BAD-PATH S" b[0].@c" BAD-PATH -> 0 0 0 }T
 TESTING going through many elements
 
 VARIABLE MANY
-: MAKE-MANY ( n -- x ) S" <list>" MANY $! 0 ?DO I S" <n>%d</n><m/>" FORMAT MANY $+! LOOP S" </list>" MANY $+! MANY $@ S>XML MANY $FREE ;
-: SUM-MANY ( x -- n ) 0 S" n" 3 PICK XML-COUNT 0 ?DO I S" n[%d]" FORMAT 3 PICK XML$@ S>N? DROP + LOOP NIP ;
+: MAKE-MANY ( n -- x )  S" <list>" MANY $! 0 ?DO I S" <n>%d</n><m/>" FORMAT MANY $+! LOOP S" </list>" MANY $+! MANY $@ S>XML MANY $FREE ;
+: SUM-MANY ( x -- n )  0 S" n" 3 PICK XML-COUNT 0 ?DO I S" n[%d]" FORMAT 3 PICK XML$@ S>N? DROP + LOOP NIP ;
 
 T{ 20000 MAKE-MANY CONSTANT MANY-DOC -> }T
 T{ MANY-DOC SUM-MANY -> 199990000 }T

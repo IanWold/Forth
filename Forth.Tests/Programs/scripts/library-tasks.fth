@@ -1,5 +1,5 @@
 \ Tasks that give each other turns in the middle of their work share the statistics words.
-CREATE LOW   3 FLOATS ALLOT  1E LOW F!   2E LOW FLOAT+ F!   4E LOW 2 FLOATS + F!
+CREATE LOW  3 FLOATS ALLOT  1E LOW F!  2E LOW FLOAT+ F!  4E LOW 2 FLOATS + F!
 CREATE HIGH  3 FLOATS ALLOT  10E HIGH F!  20E HIGH FLOAT+ F!  40E HIGH 2 FLOATS + F!
 VARIABLE WRONG
 : EXPECT ( F: r1 r2 -- )  F= 0= IF  1 WRONG +!  THEN ;

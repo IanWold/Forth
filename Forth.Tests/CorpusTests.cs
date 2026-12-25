@@ -13,6 +13,9 @@ public partial class CorpusTests {
     [GeneratedRegex(@"^\\ Check: (?<text>.*?)\r?$", RegexOptions.Multiline)]
     private static partial Regex Check();
 
+    [GeneratedRegex(@"^\\ Format: (?<text>.*?)\r?$", RegexOptions.Multiline)]
+    private static partial Regex Layout();
+
     private static readonly string Folder = Path.Combine(Suite.Root, "Forth.Tests/Programs/corpus");
 
     public static TheoryData<string> Files =>
@@ -20,13 +23,43 @@ public partial class CorpusTests {
 
     [Theory(Timeout = 30_000)]
     [MemberData(nameof(Files))]
-    public async Task Corpus(string file) {
+    public Task Corpus(string file) =>
+        Run(Folder, file, text => text, TestContext.Current.CancellationToken);
+
+    [Theory(Timeout = 30_000)]
+    [MemberData(nameof(Files))]
+    public Task FormattedCorpus(string file) =>
+        Run(Formatted.Copy(Folder), file, text => Formatted.Relocate(Folder, text), TestContext.Current.CancellationToken);
+
+    [Theory(Timeout = 30_000)]
+    [MemberData(nameof(Files))]
+    public Task Checked(string file) =>
+        Check(Folder, file, text => text, TestContext.Current.CancellationToken);
+
+    [Theory(Timeout = 30_000)]
+    [MemberData(nameof(Files))]
+    public Task FormattedChecked(string file) =>
+        Check(Formatted.Copy(Folder), file, text => Formatted.Relocate(Folder, text), TestContext.Current.CancellationToken);
+
+    [Theory(Timeout = 30_000)]
+    [MemberData(nameof(Files))]
+    public async Task Format(string file) {
         var cancellation = TestContext.Current.CancellationToken;
-        var path = Path.Combine(Folder, file);
-        var text = await File.ReadAllTextAsync(path, cancellation);
+        var text = await File.ReadAllTextAsync(Path.Combine(Folder, file), cancellation);
+        var expected = Layout().Matches(text).Select(line => line.Groups["text"].Value).ToList();
+        var (status, output, errors) = Formatted.Run(Folder, ["--format", "--check", file], cancellation);
+
+        Assert.Equal("", output);
+        Assert.Equal(expected, errors.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Assert.Equal(expected.Any(line => line.Contains(": warning: ", StringComparison.Ordinal)) ? 1 : 0, status);
+    }
+
+    private static async Task Run(string folder, string file, Func<string, string> relocate, CancellationToken cancellation) {
+        var path = Path.Combine(folder, file);
+        var text = relocate(await File.ReadAllTextAsync(Path.Combine(Folder, file), cancellation));
 
         using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), [file]) {
-            WorkingDirectory = Folder,
+            WorkingDirectory = folder,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -51,14 +84,11 @@ public partial class CorpusTests {
         }
     }
 
-    [Theory(Timeout = 30_000)]
-    [MemberData(nameof(Files))]
-    public async Task Checked(string file) {
-        var cancellation = TestContext.Current.CancellationToken;
-        var text = await File.ReadAllTextAsync(Path.Combine(Folder, file), cancellation);
+    private static async Task Check(string folder, string file, Func<string, string> relocate, CancellationToken cancellation) {
+        var text = relocate(await File.ReadAllTextAsync(Path.Combine(Folder, file), cancellation));
 
         using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["--check", file]) {
-            WorkingDirectory = Folder,
+            WorkingDirectory = folder,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,

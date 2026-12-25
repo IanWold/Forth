@@ -8,4 +8,5 @@ internal class Document(string path, string[] lines, bool package) {
     public List<Use>[] Uses { get; } = [.. lines.Select(_ => new List<Use>())];
     public WordList[][] Orders { get; } = new WordList[lines.Length][];
     public int[] Ticks { get; } = new int[lines.Length];
+    public Opening?[] Opens { get; } = new Opening?[lines.Length + 1];
 }

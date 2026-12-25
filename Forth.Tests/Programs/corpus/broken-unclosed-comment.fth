@@ -12,3 +12,4 @@ T{ 3 9 SPREAD -> 6 }T
 : LARGEST  MAX MAX ;
 
 \ Check: broken-unclosed-comment.fth:8:1: error: (: Unclosed comment. [-39]
+\ Format: broken-unclosed-comment.fth:8:1: note: Left as written through line 15, since it's a ( comment over several lines. [format]

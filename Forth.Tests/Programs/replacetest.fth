@@ -29,8 +29,8 @@ T{ S" replacing/new.txt" S" replacing/final.txt" RENAME-FILE  S" replacing/final
 T{ ' REPLACE-FILE CATCH -> -4 }T
 
 S" /dev/shm" DIR-EXISTS? [IF]
-T{ RT-SHM-NAME  S" Elsewhere" RT-SHM $@ SPIT-FILE  RT-SHM $@ S" replacing/final.txt" REPLACE-FILE -> -307 }T
-T{ RT-SHM $@ S" Elsewhere" RT-HOLDS?  S" replacing/final.txt" S" Draft" RT-HOLDS? -> TRUE TRUE }T
+    T{ RT-SHM-NAME  S" Elsewhere" RT-SHM $@ SPIT-FILE  RT-SHM $@ S" replacing/final.txt" REPLACE-FILE -> -307 }T
+    T{ RT-SHM $@ S" Elsewhere" RT-HOLDS?  S" replacing/final.txt" S" Draft" RT-HOLDS? -> TRUE TRUE }T
 [THEN]
 
 : RT-MEMORY-RENAME ( -- ior1 ior2 flag1 flag2 )
@@ -74,9 +74,9 @@ T{ S" replacing/broken.txt" W/O ' RT-NEW REPLACE-FILE-EXECUTE  S" replacing/nowh
 T{ 420 S" replacing/settings.txt" SET-FILE-MODE -> 0 }T
 
 S" /dev/shm" DIR-EXISTS? [IF]
-T{ RT-SHM $@ S" ln -s %s replacing/shm-link.txt" FORMAT SYSTEM $? -> 0 }T
-T{ S" replacing/shm-link.txt" W/O ' RT-NEW REPLACE-FILE-EXECUTE  RT-SHM $@ S" New settings" RT-HOLDS?  S" replacing/shm-link.txt" S" New settings" RT-HOLDS?  S" replacing" RT-HIDDEN -> TRUE TRUE 0 }T
-T{ RT-SHM $@ DELETE-FILE -> 0 }T
+    T{ RT-SHM $@ S" ln -s %s replacing/shm-link.txt" FORMAT SYSTEM $? -> 0 }T
+    T{ S" replacing/shm-link.txt" W/O ' RT-NEW REPLACE-FILE-EXECUTE  RT-SHM $@ S" New settings" RT-HOLDS?  S" replacing/shm-link.txt" S" New settings" RT-HOLDS?  S" replacing" RT-HIDDEN -> TRUE TRUE 0 }T
+    T{ RT-SHM $@ DELETE-FILE -> 0 }T
 [THEN]
 
 T{ S" replacing" W/O ' RT-NEW RT-CAUGHT -> -63 }T
@@ -161,9 +161,9 @@ T{ ' TEMP-DIR-EXECUTE CATCH -> -4 }T
 T{ 12345 ' TEMP-FILE-EXECUTE CATCH NIP -> -256 }T
 
 RT-ROOT? 0= [IF]
-: RT-LOCK ( addr u -- )  2DUP RT-PATH $!  2DUP S" locked" PATH-JOIN MAKE-DIR THROW  2DUP S" locked/stuck.txt" PATH-JOIN  S" Stuck" 2SWAP SPIT-FILE  S" chmod 500 %s/locked" FORMAT SYSTEM ;
-T{ ' RT-LOCK ' TEMP-DIR-EXECUTE CATCH NIP  RT-PATH $@ S" locked/stuck.txt" PATH-JOIN FILE-EXISTS? -> -284 TRUE }T
-T{ RT-PATH $@ S" chmod 700 %s/locked" FORMAT SYSTEM  RT-PATH $@ DELETE-TREE -> 0 }T
+    : RT-LOCK ( addr u -- )  2DUP RT-PATH $!  2DUP S" locked" PATH-JOIN MAKE-DIR THROW  2DUP S" locked/stuck.txt" PATH-JOIN  S" Stuck" 2SWAP SPIT-FILE  S" chmod 500 %s/locked" FORMAT SYSTEM ;
+    T{ ' RT-LOCK ' TEMP-DIR-EXECUTE CATCH NIP  RT-PATH $@ S" locked/stuck.txt" PATH-JOIN FILE-EXISTS? -> -284 TRUE }T
+    T{ RT-PATH $@ S" chmod 700 %s/locked" FORMAT SYSTEM  RT-PATH $@ DELETE-TREE -> 0 }T
 [THEN]
 
 TESTING DELETE-LATER
@@ -199,9 +199,9 @@ T{ S" brief.txt" DELETE-FILE -> 0 }T
 T{ S" " ' DELETE-LATER CATCH NIP NIP  ' DELETE-LATER CATCH -> -24 -4 }T
 
 RT-ROOT? 0= [IF]
-: RT-LATER-LOCKED ( -- )  S" replacing/locked/stuck.txt" DELETE-LATER DROP  S" chmod 500 replacing/locked" SYSTEM ;
-T{ S" replacing/locked" MAKE-DIR  S" Stuck" S" replacing/locked/stuck.txt" SPIT-FILE  ' RT-LATER-LOCKED ' SCOPE-EXECUTE CATCH NIP -> 0 -64 }T
-T{ S" chmod 700 replacing/locked" SYSTEM $? -> 0 }T
+    : RT-LATER-LOCKED ( -- )  S" replacing/locked/stuck.txt" DELETE-LATER DROP  S" chmod 500 replacing/locked" SYSTEM ;
+    T{ S" replacing/locked" MAKE-DIR  S" Stuck" S" replacing/locked/stuck.txt" SPIT-FILE  ' RT-LATER-LOCKED ' SCOPE-EXECUTE CATCH NIP -> 0 -64 }T
+    T{ S" chmod 700 replacing/locked" SYSTEM $? -> 0 }T
 [THEN]
 
 T{ S" replacing" DELETE-TREE -> 0 }T

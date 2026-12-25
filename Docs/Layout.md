@@ -1,6 +1,6 @@
 Forth doesn't mind where a line ends or how far it's indented, so two programs that do the same thing can look nothing alike, and a program that someone else wrote can take a while to find your way around. Idiomatic Ian's Forth is a series of guides about writing programs that read well, and that read like each other. This first one is about how source is laid out: where a definition breaks its lines, how control structures are indented, stack comments and other comments, blank lines, names, and how a project's files are laid out. It assumes you've read the [tutorial](Tutorial.md).
 
-Each convention here is advice, with the reason for it and an example before and after, so you can see what it changes and decide for yourself. Nothing enforces them: the checker and `--check` warn about what a program does, never about how it's laid out, so a program laid out another way still runs and gets the same warnings. They're the conventions that Ian's Forth's own guides and examples follow, though, so code written with them looks like the code you'll read there.
+Each convention here is advice, with the reason for it and an example before and after, so you can see what it changes and decide for yourself. The checker and `--check` warn about what a program does, never about how it's laid out, so a program laid out another way still runs and gets the same warnings. The conventions about indentation and spaces are ones that Ian's Forth can follow for you, though, as [the last section](#the-formatter) shows, and they're all the conventions that Ian's Forth's own guides and examples follow, so code written with them looks like the code you'll read there.
 
 ## One line or several
 
@@ -288,3 +288,62 @@ Both tests pass, and since `bill-test.fth` only `REQUIRE`s `bill.fth`, running t
 A `README.md` beside `project.fth` says what the program does and how to run, test and build it. The [weather station](https://github.com/IanWold/Forth/tree/main/Examples/weather) in Examples is laid out this way, with a file for the station, one for the task that samples it, the program itself, and their tests.
 
 A package is laid out the same way, with its main file named after the package, and its project file saying which version of Ian's Forth it needs, as the [package tutorial](WritePackage.md) shows.
+
+## The formatter
+
+`ians-forth --format` lays out the files you name by the conventions about indentation and spaces, and `ians-forth --format --check` says what it would change, without changing anything. Here's the `.LEVELS` from [Control structures](#control-structures) as it was before it was indented, saved as `levels.fth` in the folder that `tip` is in:
+
+```forth levels.fth
+: .LEVELS ( n -- )
+    0 ?DO
+    I 3 MOD 0= IF
+    ." | "
+    ELSE
+    ." . "
+    THEN
+    LOOP ;
+```
+
+```console
+$ cd ..
+$ ians-forth --format --check levels.fth
+levels.fth:3:1: warning: Indented 4 spaces, not 8. [format]
+levels.fth:4:1: warning: Indented 4 spaces, not 12. [format]
+levels.fth:5:1: warning: Indented 4 spaces, not 8. [format]
+levels.fth:6:1: warning: Indented 4 spaces, not 12. [format]
+levels.fth:7:1: warning: Indented 4 spaces, not 8. [format]
+$ ians-forth --format levels.fth
+levels.fth
+$ cat levels.fth
+: .LEVELS ( n -- )
+    0 ?DO
+        I 3 MOD 0= IF
+            ." | "
+        ELSE
+            ." . "
+        THEN
+    LOOP ;
+```
+
+The formatter changes only spaces and blank lines. It indents each line four spaces for each structure it's inside, puts two spaces after a stack comment, turns three or more spaces between words into two, takes the spaces off the end of a line, and makes several blank lines in a row into one. It never changes a word or where a line ends, and never touches the text that a word reads, such as a string, a comment or a name, so the `IF` above stays on five lines: putting it on one, as the indented `.LEVELS` does, is a choice about how the code reads, and that's yours. `--format` prints the name of each file it changes, and `--format --check` exits with status 1 when a file would change, so it can stop a CI job, as [Editing Ian's Forth](Editing.md#checking-programs-in-ci) shows, along with formatting in an editor. Given a folder, it lays out the `.fth`, `.4th` and `.forth` files in it and in the folders inside it, and given nothing, it lays out the project that the current folder is in, the folder with the nearest `project.fth`, skipping its `packages` folder.
+
+Any word can read the text after it, so the formatter leaves a line as you wrote it when it can't be sure what's text and what's code, and `--check` says so with a note, which doesn't change the exit status. A line that uses a word of the program's own that reads the text after it, as `STATION` reads a name, is left, and so is a branch of `[IF]` that isn't taken, since it might be written for another system:
+
+```forth stations.fth
+: STATION ( "name" -- )  CREATE 0 , ;
+STATION   NORTH-RIDGE
+[DEFINED] FLOATS [IF]
+    S" floats" TYPE
+[ELSE]
+  S" no floats"    TYPE
+[THEN]
+```
+
+```console
+$ ians-forth --format --check stations.fth; echo "Exit status $?"
+stations.fth:2:1: note: Left as written, since it uses STATION, which reads the text after it. [format]
+stations.fth:6:1: note: Left as written, since the [ELSE] on line 5 skips it. [format]
+Exit status 0
+```
+
+The branch that's taken is indented, as an `IF`'s would be, and so are the fields of a structure and the words of an interface, but the words between `PACKAGE` and `END-PACKAGE`, or `C-LIBRARY` and `END-C-LIBRARY`, aren't, since they're usually most of a file.

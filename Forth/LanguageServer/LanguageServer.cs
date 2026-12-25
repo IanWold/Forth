@@ -7,7 +7,7 @@ internal class LanguageServer(Stream input, Stream output) {
     private static readonly string[] TokenTypes = ["keyword", "function", "type", "number", "string", "comment"];
     private static readonly string[] TokenModifiers = ["declaration", "defaultLibrary"];
 
-    private const long Largest = 64 * 1024 * 1024;
+    public const long Largest = 64 * 1024 * 1024;
     private const int MaxHeader = 4096;
 
     private readonly Dictionary<string, (string Uri, string[] Lines)> open = [];
@@ -144,6 +144,8 @@ internal class LanguageServer(Stream input, Stream output) {
                         ("definitionProvider", true),
                         ("referencesProvider", true),
                         ("documentSymbolProvider", true),
+                        ("documentFormattingProvider", true),
+                        ("documentRangeFormattingProvider", true),
                         ("semanticTokensProvider", Of(
                             ("legend", Of(("tokenTypes", List(TokenTypes)), ("tokenModifiers", List(TokenModifiers)))),
                             ("full", true)
@@ -195,6 +197,9 @@ internal class LanguageServer(Stream input, Stream output) {
 
             case "textDocument/semanticTokens/full":
                 return Tokens(parameters);
+
+            case "textDocument/formatting" or "textDocument/rangeFormatting":
+                return Format(parameters, method == "textDocument/rangeFormatting");
 
             default:
                 known = false;
@@ -588,6 +593,42 @@ internal class LanguageServer(Stream input, Stream output) {
         return Of(("data", data));
     }
 
+    private List<object?> Format(object? parameters, bool ranged) {
+        if (Get(Get(parameters, "textDocument"), "uri") is not string uri) {
+            return [];
+        }
+
+        var path = PathOf(uri);
+        var analysis = analyses.TryGetValue(path, out var known) ? known : Analyze(path);
+
+        if (!analysis.Documents.TryGetValue(path, out var document)) {
+            return [];
+        }
+
+        var formatted = Formatter.Format(analysis, document);
+        var lines = document.Lines;
+        var range = Get(parameters, "range");
+        var first = ranged ? Integer(Get(Get(range, "start"), "line")) : 0;
+        var last = ranged ? Integer(Get(Get(range, "end"), "line")) : lines.Length - 1;
+
+        if (ranged && last > first && Integer(Get(Get(range, "end"), "character")) == 0) {
+            last--;
+        }
+
+        List<object?> edits = [];
+
+        for (var i = Math.Max(0, first); i <= Math.Min(last, lines.Length - 1); i++) {
+            if (formatted.Lines[i] is not { } text) {
+                edits.Add(Of(("range", i + 1 < lines.Length ? Range(i, 0, i + 1, 0) : Range(i, 0, i, lines[i].Length)), ("newText", "")));
+            }
+            else if (text != lines[i]) {
+                edits.Add(Of(("range", Range(i, 0, i, lines[i].Length)), ("newText", text)));
+            }
+        }
+
+        return edits;
+    }
+
     private OrderedDictionary<string, object?> Location(string path, int line, int start, int end) =>
         Of(("uri", open.TryGetValue(path, out var document) ? document.Uri : new Uri(path).AbsoluteUri), ("range", Range(line, start, line, end)));
 
@@ -597,7 +638,7 @@ internal class LanguageServer(Stream input, Stream output) {
     private static string PathOf(string uri) =>
         Uri.TryCreate(uri, UriKind.Absolute, out var parsed) && parsed.IsFile ? Path.GetFullPath(parsed.LocalPath) : Path.GetFullPath(Uri.EscapeDataString(uri), WorkingFolder.Current ?? Path.GetTempPath());
 
-    private static string[]? Disk(string path) {
+    public static string[]? Disk(string path) {
         try {
             return new FileInfo(path) is { Exists: true, Length: <= Largest } ? Reader.Split(File.ReadAllText(path)) : null;
         }

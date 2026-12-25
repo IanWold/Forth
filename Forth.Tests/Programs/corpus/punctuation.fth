@@ -121,3 +121,4 @@ T{ DEPTH FDEPTH -> 0 0 }T
 CR .( End of punctuation corpus) CR
 
 \ Check: punctuation.fth:81:1: warning: 1+ replaces a built-in word. [redefined]
+\ Format: punctuation.fth:102:18: warning: A tab after the stack comment, not 2 spaces. [format]

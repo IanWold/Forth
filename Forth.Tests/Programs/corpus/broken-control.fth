@@ -13,3 +13,4 @@ T{ 0 DRY? -> TRUE }T
 .( INCORRECT RESULT: ran after the unclosed IF) CR
 
 \ Check: broken-control.fth:11:5: error: ;: Unclosed ELSE. [-22]
+\ Format: broken-control.fth:8:1: note: Left as written through line 11, since its control structures don't match. [format]

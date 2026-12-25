@@ -209,10 +209,10 @@ The arrow keys turn the snake, by changing `DX` and `DY`. The snake can't turn r
     EKEY? 0= IF EXIT THEN
     EKEY EKEY>FKEY IF
         CASE
-            K-UP    OF   0 -1 TURN  ENDOF
-            K-DOWN  OF   0  1 TURN  ENDOF
+            K-UP  OF  0 -1 TURN  ENDOF
+            K-DOWN  OF  0  1 TURN  ENDOF
             K-LEFT  OF  -1  0 TURN  ENDOF
-            K-RIGHT OF   1  0 TURN  ENDOF
+            K-RIGHT OF  1  0 TURN  ENDOF
         ENDCASE
     ELSE
         [CHAR] q = IF  FALSE PLAYING !  THEN
@@ -302,10 +302,10 @@ VARIABLE PLAYING
     EKEY? 0= IF EXIT THEN
     EKEY EKEY>FKEY IF
         CASE
-            K-UP    OF   0 -1 TURN  ENDOF
-            K-DOWN  OF   0  1 TURN  ENDOF
+            K-UP  OF  0 -1 TURN  ENDOF
+            K-DOWN  OF  0  1 TURN  ENDOF
             K-LEFT  OF  -1  0 TURN  ENDOF
-            K-RIGHT OF   1  0 TURN  ENDOF
+            K-RIGHT OF  1  0 TURN  ENDOF
         ENDCASE
     ELSE
         [CHAR] q = IF  FALSE PLAYING !  THEN

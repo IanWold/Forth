@@ -56,7 +56,7 @@ Reading an error, watching the stack with `~~`, stopping where a program failed 
 
 ### [Editing Ian's Forth](Editing.md)
 
-Setting up VS Code, Neovim and Helix with Ian's Forth's language server, for colors, help on hover, completion and warnings as you type, and checking programs in CI with `--check`.
+Setting up VS Code, Neovim and Helix with Ian's Forth's language server, for colors, help on hover, completion, warnings as you type and formatting, and checking programs and their layout in CI with `--check` and `--format --check`.
 
 ### [Programming with Coding Agents](CodingAgents.md)
 
@@ -78,7 +78,7 @@ Running Ian's Forth inside a program written in C#: making an interpreter, runni
 
 ### [Laying Out Source](Layout.md)
 
-Where to break a definition into lines, indenting control structures, stack comments, comments that say why, the order of definitions, names, and the files of a project.
+Where to break a definition into lines, indenting control structures, stack comments, comments that say why, the order of definitions, names, the files of a project, and having `--format` lay out a file for you.
 
 ### [Small Words](Factoring.md)
 

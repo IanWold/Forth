@@ -16,227 +16,227 @@ S" PLATFORM" ENVIRONMENT? DROP  2DUP S" win-" STRING-PREFIX? CONSTANT WINDOWS  S
 
 WINDOWS [IF]
 
-C-LIBRARY serial-windows
-S" kernel32.dll" ADD-LIB
-S" advapi32.dll" ADD-LIB
-C-FUNCTION CREATEFILE CreateFileW ws uint uint 0 uint uint 0 -- n
-STDCALL
-C-FUNCTION GETCOMMSTATE GetCommState n a -- int
-STDCALL
-C-FUNCTION SETCOMMSTATE SetCommState n a -- int
-STDCALL
-C-FUNCTION SETCOMMTIMEOUTS SetCommTimeouts n a -- int
-STDCALL
-C-FUNCTION CLEARCOMMERROR ClearCommError n *uint a -- int
-STDCALL
-C-FUNCTION READFILE ReadFile n a uint *uint 0 -- int
-STDCALL
-C-FUNCTION WRITEFILE WriteFile n b uint *uint 0 -- int
-STDCALL
-C-FUNCTION CLOSEHANDLE CloseHandle n -- int
-STDCALL
-C-FUNCTION FORMATMESSAGE FormatMessageW uint 0 uint uint a uint 0 -- uint
-STDCALL
-C-FUNCTION REGOPENKEYEX RegOpenKeyExW n ws uint uint *n -- int
-STDCALL
-C-FUNCTION REGENUMVALUE RegEnumValueW n uint a a 0 a a a -- int
-STDCALL
-C-FUNCTION REGCLOSEKEY RegCloseKey n -- int
-STDCALL
-END-C-LIBRARY
+    C-LIBRARY serial-windows
+    S" kernel32.dll" ADD-LIB
+    S" advapi32.dll" ADD-LIB
+    C-FUNCTION CREATEFILE CreateFileW ws uint uint 0 uint uint 0 -- n
+    STDCALL
+    C-FUNCTION GETCOMMSTATE GetCommState n a -- int
+    STDCALL
+    C-FUNCTION SETCOMMSTATE SetCommState n a -- int
+    STDCALL
+    C-FUNCTION SETCOMMTIMEOUTS SetCommTimeouts n a -- int
+    STDCALL
+    C-FUNCTION CLEARCOMMERROR ClearCommError n *uint a -- int
+    STDCALL
+    C-FUNCTION READFILE ReadFile n a uint *uint 0 -- int
+    STDCALL
+    C-FUNCTION WRITEFILE WriteFile n b uint *uint 0 -- int
+    STDCALL
+    C-FUNCTION CLOSEHANDLE CloseHandle n -- int
+    STDCALL
+    C-FUNCTION FORMATMESSAGE FormatMessageW uint 0 uint uint a uint 0 -- uint
+    STDCALL
+    C-FUNCTION REGOPENKEYEX RegOpenKeyExW n ws uint uint *n -- int
+    STDCALL
+    C-FUNCTION REGENUMVALUE RegEnumValueW n uint a a 0 a a a -- int
+    STDCALL
+    C-FUNCTION REGCLOSEKEY RegCloseKey n -- int
+    STDCALL
+    END-C-LIBRARY
 
-: DESCRIBED ( n a -- addr u )
-    {: code text :}
-    $1200 code 0 text 512 FORMATMESSAGE  2* text SWAP NATIVE>BYTES UTF16>
-    DUP 0= IF  2DROP code S" Windows error %d" FORMAT  THEN ;
+    : DESCRIBED ( n a -- addr u )
+        {: code text :}
+        $1200 code 0 text 512 FORMATMESSAGE  2* text SWAP NATIVE>BYTES UTF16>
+        DUP 0= IF  2DROP code S" Windows error %d" FORMAT  THEN ;
 
-: REASON ( n -- addr u )  1024 ['] DESCRIBED NATIVE-ALLOCATE-EXECUTE TRIMMED ;
+    : REASON ( n -- addr u )  1024 ['] DESCRIBED NATIVE-ALLOCATE-EXECUTE TRIMMED ;
 
-: SHUT ( handle -- )  CLOSEHANDLE DROP ;
+    : SHUT ( handle -- )  CLOSEHANDLE DROP ;
 
-: CONFIGURED ( n1 n2 a -- n3 n4 )
-    {: baud port settings :}
-    28 settings NATIVE-L!
-    port settings GETCOMMSTATE 0= IF  0 2 EXIT  THEN
-    baud settings 4 + NATIVE-L!  $1011 settings 8 + NATIVE-L!
-    8 settings 18 + NATIVE-C!  0 settings 19 + NATIVE-C!  0 settings 20 + NATIVE-C!
-    port settings SETCOMMSTATE 0= IF  ERRNO 3 EXIT  THEN
-    -1 settings 32 + NATIVE-L!
-    port settings 32 + SETCOMMTIMEOUTS 0= IF  ERRNO 4 EXIT  THEN
-    0 0 ;
+    : CONFIGURED ( n1 n2 a -- n3 n4 )
+        {: baud port settings :}
+        28 settings NATIVE-L!
+        port settings GETCOMMSTATE 0= IF  0 2 EXIT  THEN
+        baud settings 4 + NATIVE-L!  $1011 settings 8 + NATIVE-L!
+        8 settings 18 + NATIVE-C!  0 settings 19 + NATIVE-C!  0 settings 20 + NATIVE-C!
+        port settings SETCOMMSTATE 0= IF  ERRNO 3 EXIT  THEN
+        -1 settings 32 + NATIVE-L!
+        port settings 32 + SETCOMMTIMEOUTS 0= IF  ERRNO 4 EXIT  THEN
+        0 0 ;
 
-: OPENED ( addr u -- n )
-    2DUP S" \\" STRING-PREFIX? 0= IF  S" \\.\%s" FORMAT  THEN
-    $C0000000 0 3 0 CREATEFILE ;
+    : OPENED ( addr u -- n )
+        2DUP S" \\" STRING-PREFIX? 0= IF  S" \\.\%s" FORMAT  THEN
+        $C0000000 0 3 0 CREATEFILE ;
 
-: RECEIVED ( addr u port -- u2 ior true | false )
-    {: addr length port :}
-    port @  port BUFFERED  length ROOM MIN  READFILE
-    0= IF  DROP 0 -70 TRUE EXIT  THEN
-    DUP 0= IF  DROP FALSE EXIT  THEN
-    DUP port BUFFERED addr ROT NATIVE>  0 TRUE ;
+    : RECEIVED ( addr u port -- u2 ior true | false )
+        {: addr length port :}
+        port @  port BUFFERED  length ROOM MIN  READFILE
+        0= IF  DROP 0 -70 TRUE EXIT  THEN
+        DUP 0= IF  DROP FALSE EXIT  THEN
+        DUP port BUFFERED addr ROT NATIVE>  0 TRUE ;
 
-: AWAIT-INPUT ( port -- )
-    BEGIN
-        DUP @  OVER CELL+ @  CLEARCOMMERROR NIP
-        0= IF  DROP EXIT  THEN
-        DUP CELL+ @ 4 + NATIVE-L@ 0=
-    WHILE
-        10 MS
-    REPEAT
-    DROP ;
+    : AWAIT-INPUT ( port -- )
+        BEGIN
+            DUP @  OVER CELL+ @  CLEARCOMMERROR NIP
+            0= IF  DROP EXIT  THEN
+            DUP CELL+ @ 4 + NATIVE-L@ 0=
+        WHILE
+            10 MS
+        REPEAT
+        DROP ;
 
-: WRITE-PORT ( addr u port -- ior )
-    {: port :}
-    BEGIN  DUP  WHILE
-        2DUP port @ -ROT DUP WRITEFILE
-        0= IF  DROP 2DROP -75 EXIT  THEN
-        DUP 0= IF  10 MS  THEN
-        /STRING
-    REPEAT
-    2DROP 0 ;
+    : WRITE-PORT ( addr u port -- ior )
+        {: port :}
+        BEGIN  DUP  WHILE
+            2DUP port @ -ROT DUP WRITEFILE
+            0= IF  DROP 2DROP -75 EXIT  THEN
+            DUP 0= IF  10 MS  THEN
+            /STRING
+        REPEAT
+        2DROP 0 ;
 
-: ENTRY ( n1 n2 a -- n3 )
-    {: key index entries :}
-    16384 entries 32768 + NATIVE-L!  1024 entries 32776 + NATIVE-L!
-    key index entries  entries 32768 +  entries 32772 +  entries 32780 +  entries 32776 +  REGENUMVALUE ;
+    : ENTRY ( n1 n2 a -- n3 )
+        {: key index entries :}
+        16384 entries 32768 + NATIVE-L!  1024 entries 32776 + NATIVE-L!
+        key index entries  entries 32768 +  entries 32772 +  entries 32780 +  entries 32776 +  REGENUMVALUE ;
 
-: UNPADDED ( addr u1 -- addr u2 )
-    BEGIN  DUP  WHILE  2DUP 1- CHARS + C@ 0=  WHILE  1-  REPEAT  THEN ;
+    : UNPADDED ( addr u1 -- addr u2 )
+        BEGIN  DUP  WHILE  2DUP 1- CHARS + C@ 0=  WHILE  1-  REPEAT  THEN ;
 
-: NAMED ( table a u -- table )
-    NATIVE>BYTES ['] UTF16> CATCH IF  2DROP EXIT  THEN
-    UNPADDED  0 -ROT 3 PICK TABLE! ;
+    : NAMED ( table a u -- table )
+        NATIVE>BYTES ['] UTF16> CATCH IF  2DROP EXIT  THEN
+        UNPADDED  0 -ROT 3 PICK TABLE! ;
 
-: ENUMERATED ( table n a -- table )
-    {: table key entries :}
-    0 BEGIN
-        key OVER entries ENTRY
-        DUP 0= OVER 234 = OR
-    WHILE
-        0= IF
-            entries 32772 + NATIVE-L@ 1 3 WITHIN IF
-                table  entries 32780 +  entries 32776 + NATIVE-L@ -2 AND  NAMED DROP
+    : ENUMERATED ( table n a -- table )
+        {: table key entries :}
+        0 BEGIN
+            key OVER entries ENTRY
+            DUP 0= OVER 234 = OR
+        WHILE
+            0= IF
+                entries 32772 + NATIVE-L@ 1 3 WITHIN IF
+                    table  entries 32780 +  entries 32776 + NATIVE-L@ -2 AND  NAMED DROP
+                THEN
             THEN
+            1+
+        REPEAT
+        2DROP table ;
+
+    : GATHER ( table -- table )
+        -2147483646 S" HARDWARE\DEVICEMAP\SERIALCOMM" 0 $20019 REGOPENKEYEX  IF  DROP EXIT  THEN
+        {: table key :}
+        table key 33808 ['] ENUMERATED ['] NATIVE-ALLOCATE-EXECUTE CATCH
+        key REGCLOSEKEY DROP  THROW ;
+
+[ELSE]
+
+    C-LIBRARY serial-unix
+    C-FUNCTION OPEN-PATH open s int -- int
+    C-FUNCTION CLOSE-FD close int -- int
+    C-FUNCTION READ-FD read int a u -- n
+    C-FUNCTION WRITE-FD write int b u -- n
+    C-FUNCTION POLL-FD poll a u int -- int
+    BLOCKING
+    C-FUNCTION IOCTL ioctl int ulong -- int
+    C-FUNCTION TCGETATTR tcgetattr int a -- int
+    C-FUNCTION TCSETATTR tcsetattr int int a -- int
+    C-FUNCTION CFMAKERAW cfmakeraw a -- void
+    C-FUNCTION CFSETSPEED cfsetspeed a u -- int
+    C-FUNCTION STRERROR strerror int -- s
+    END-C-LIBRARY
+
+    MACOS [IF]
+        2 4 OR $20000 OR $1000000 OR CONSTANT OPEN-FLAGS
+        16 CONSTANT CONTROL-AT
+        $8800 CONSTANT CONTROL-ON
+        $30400 CONSTANT CONTROL-OFF
+        $2000740D CONSTANT TIOCEXCL
+        $2000740E CONSTANT TIOCNXCL
+        35 CONSTANT EAGAIN
+    [ELSE]
+        2 $100 OR $800 OR $80000 OR CONSTANT OPEN-FLAGS
+        8 CONSTANT CONTROL-AT
+        $880 CONSTANT CONTROL-ON
+        $80000040 CONSTANT CONTROL-OFF
+        $540C CONSTANT TIOCEXCL
+        $540D CONSTANT TIOCNXCL
+        11 CONSTANT EAGAIN
+    [THEN]
+    4 CONSTANT EINTR
+    5 CONSTANT EIO
+
+    : REASON ( n -- addr u )  STRERROR TRIMMED ;
+
+    : SHUT ( fd -- )  DUP TIOCNXCL IOCTL DROP  CLOSE-FD DROP ;
+
+    : CONFIGURED ( n1 n2 a -- n3 n4 )
+        {: baud port settings :}
+        port settings TCGETATTR IF  0 2 EXIT  THEN
+        settings CFMAKERAW
+        settings CONTROL-AT +  DUP NATIVE-L@  CONTROL-ON OR  CONTROL-OFF INVERT AND  SWAP NATIVE-L!
+        settings baud CFSETSPEED IF  ERRNO 3 EXIT  THEN
+        port 0 settings TCSETATTR IF  ERRNO 3 EXIT  THEN
+        port TIOCEXCL IOCTL DROP  0 0 ;
+
+    : OPENED ( addr u -- n )  OPEN-FLAGS OPEN-PATH ;
+
+    : RECEIVED ( addr u port -- u2 ior true | false )
+        {: addr length port :}
+        port @  port BUFFERED  length ROOM MIN  READ-FD
+        DUP 0< 0= IF  DUP port BUFFERED addr ROT NATIVE>  0 TRUE EXIT  THEN
+        DROP ERRNO
+        DUP EAGAIN = OVER EINTR = OR IF  DROP FALSE EXIT  THEN
+        EIO = IF  0 0  ELSE  0 -70  THEN  TRUE ;
+
+    : AWAIT ( port u1 u2 -- )
+        {: port at events :}
+        port CELL+ @ at +
+        port @ OVER NATIVE-L!  events OVER 4 + NATIVE-W!  0 OVER 6 + NATIVE-W!
+        1 50 POLL-FD DROP ;
+
+    : AWAIT-INPUT ( port -- )  0 1 AWAIT ;
+
+    : WRITTEN ( addr u port -- n )  @ -ROT DUP WRITE-FD ;
+
+    : ADVANCED ( addr1 u1 port n -- addr2 u2 ior )
+        DUP 0> IF  NIP /STRING 0 EXIT  THEN
+        0< IF
+            ERRNO DUP EAGAIN = SWAP EINTR = OR 0= IF  DROP -75 EXIT  THEN
         THEN
-        1+
-    REPEAT
-    2DROP table ;
+        8 4 AWAIT 0 ;
 
-: GATHER ( table -- table )
-    -2147483646 S" HARDWARE\DEVICEMAP\SERIALCOMM" 0 $20019 REGOPENKEYEX  IF  DROP EXIT  THEN
-    {: table key :}
-    table key 33808 ['] ENUMERATED ['] NATIVE-ALLOCATE-EXECUTE CATCH
-    key REGCLOSEKEY DROP  THROW ;
+    : WRITE-PORT ( addr u port -- ior )
+        {: port :}
+        BEGIN  DUP  WHILE
+            2DUP ROOM MIN port WRITTEN  port SWAP ADVANCED
+            ?DUP IF  NIP NIP EXIT  THEN
+        REPEAT
+        2DROP 0 ;
 
-[ELSE]
+    MACOS [IF]
 
-C-LIBRARY serial-unix
-C-FUNCTION OPEN-PATH open s int -- int
-C-FUNCTION CLOSE-FD close int -- int
-C-FUNCTION READ-FD read int a u -- n
-C-FUNCTION WRITE-FD write int b u -- n
-C-FUNCTION POLL-FD poll a u int -- int
-BLOCKING
-C-FUNCTION IOCTL ioctl int ulong -- int
-C-FUNCTION TCGETATTR tcgetattr int a -- int
-C-FUNCTION TCSETATTR tcsetattr int int a -- int
-C-FUNCTION CFMAKERAW cfmakeraw a -- void
-C-FUNCTION CFSETSPEED cfsetspeed a u -- int
-C-FUNCTION STRERROR strerror int -- s
-END-C-LIBRARY
+        : ADD-PORT ( table addr u -- table )  0 -ROT 3 PICK TABLE! ;
 
-MACOS [IF]
-2 4 OR $20000 OR $1000000 OR CONSTANT OPEN-FLAGS
-16 CONSTANT CONTROL-AT
-$8800 CONSTANT CONTROL-ON
-$30400 CONSTANT CONTROL-OFF
-$2000740D CONSTANT TIOCEXCL
-$2000740E CONSTANT TIOCNXCL
-35 CONSTANT EAGAIN
-[ELSE]
-2 $100 OR $800 OR $80000 OR CONSTANT OPEN-FLAGS
-8 CONSTANT CONTROL-AT
-$880 CONSTANT CONTROL-ON
-$80000040 CONSTANT CONTROL-OFF
-$540C CONSTANT TIOCEXCL
-$540D CONSTANT TIOCNXCL
-11 CONSTANT EAGAIN
-[THEN]
-4 CONSTANT EINTR
-5 CONSTANT EIO
+        : GATHER ( table -- table )  S" /dev/cu.*" ['] ADD-PORT GLOB ;
 
-: REASON ( n -- addr u )  STRERROR TRIMMED ;
+    [ELSE]
 
-: SHUT ( fd -- )  DUP TIOCNXCL IOCTL DROP  CLOSE-FD DROP ;
+        : DEVICE? ( addr u -- flag )
+            2DUP BASENAME S" ttyS" STRING-PREFIX? IF
+                2DUP S" %s/device/id" FORMAT FILE-EXISTS? IF  2DROP TRUE EXIT  THEN
+                S" %s/device/of_node" FORMAT DIR-EXISTS? EXIT
+            THEN
+            S" %s/device/tty" FORMAT DIR-EXISTS? ;
 
-: CONFIGURED ( n1 n2 a -- n3 n4 )
-    {: baud port settings :}
-    port settings TCGETATTR IF  0 2 EXIT  THEN
-    settings CFMAKERAW
-    settings CONTROL-AT +  DUP NATIVE-L@  CONTROL-ON OR  CONTROL-OFF INVERT AND  SWAP NATIVE-L!
-    settings baud CFSETSPEED IF  ERRNO 3 EXIT  THEN
-    port 0 settings TCSETATTR IF  ERRNO 3 EXIT  THEN
-    port TIOCEXCL IOCTL DROP  0 0 ;
+        : ADD-TTY ( table addr u -- table )
+            2DUP DEVICE?  -ROT BASENAME ROT
+            0= IF  2DUP S" /sys/bus/usb-serial/devices/%s" FORMAT DIR-EXISTS? 0= IF  2DROP EXIT  THEN  THEN
+            S" /dev/%s" FORMAT  2DUP FILE-EXISTS? IF  0 -ROT 3 PICK TABLE!  ELSE  2DROP  THEN ;
 
-: OPENED ( addr u -- n )  OPEN-FLAGS OPEN-PATH ;
+        : GATHER ( table -- table )  S" /sys/class/tty/*" ['] ADD-TTY GLOB ;
 
-: RECEIVED ( addr u port -- u2 ior true | false )
-    {: addr length port :}
-    port @  port BUFFERED  length ROOM MIN  READ-FD
-    DUP 0< 0= IF  DUP port BUFFERED addr ROT NATIVE>  0 TRUE EXIT  THEN
-    DROP ERRNO
-    DUP EAGAIN = OVER EINTR = OR IF  DROP FALSE EXIT  THEN
-    EIO = IF  0 0  ELSE  0 -70  THEN  TRUE ;
-
-: AWAIT ( port u1 u2 -- )
-    {: port at events :}
-    port CELL+ @ at +
-    port @ OVER NATIVE-L!  events OVER 4 + NATIVE-W!  0 OVER 6 + NATIVE-W!
-    1 50 POLL-FD DROP ;
-
-: AWAIT-INPUT ( port -- )  0 1 AWAIT ;
-
-: WRITTEN ( addr u port -- n )  @ -ROT DUP WRITE-FD ;
-
-: ADVANCED ( addr1 u1 port n -- addr2 u2 ior )
-    DUP 0> IF  NIP /STRING 0 EXIT  THEN
-    0< IF
-        ERRNO DUP EAGAIN = SWAP EINTR = OR 0= IF  DROP -75 EXIT  THEN
-    THEN
-    8 4 AWAIT 0 ;
-
-: WRITE-PORT ( addr u port -- ior )
-    {: port :}
-    BEGIN  DUP  WHILE
-        2DUP ROOM MIN port WRITTEN  port SWAP ADVANCED
-        ?DUP IF  NIP NIP EXIT  THEN
-    REPEAT
-    2DROP 0 ;
-
-MACOS [IF]
-
-: ADD-PORT ( table addr u -- table )  0 -ROT 3 PICK TABLE! ;
-
-: GATHER ( table -- table )  S" /dev/cu.*" ['] ADD-PORT GLOB ;
-
-[ELSE]
-
-: DEVICE? ( addr u -- flag )
-    2DUP BASENAME S" ttyS" STRING-PREFIX? IF
-        2DUP S" %s/device/id" FORMAT FILE-EXISTS? IF  2DROP TRUE EXIT  THEN
-        S" %s/device/of_node" FORMAT DIR-EXISTS? EXIT
-    THEN
-    S" %s/device/tty" FORMAT DIR-EXISTS? ;
-
-: ADD-TTY ( table addr u -- table )
-    2DUP DEVICE?  -ROT BASENAME ROT
-    0= IF  2DUP S" /sys/bus/usb-serial/devices/%s" FORMAT DIR-EXISTS? 0= IF  2DROP EXIT  THEN  THEN
-    S" /dev/%s" FORMAT  2DUP FILE-EXISTS? IF  0 -ROT 3 PICK TABLE!  ELSE  2DROP  THEN ;
-
-: GATHER ( table -- table )  S" /sys/class/tty/*" ['] ADD-TTY GLOB ;
-
-[THEN]
+    [THEN]
 
 [THEN]
 

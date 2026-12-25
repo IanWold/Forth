@@ -237,6 +237,9 @@ internal static partial class Highlighter {
         : word.Source is { } source && Commented().Match(source) is { Success: true } match ? Contract.Groups(source, match.Groups["effect"].Index)
         : "";
 
+    public static bool Parses(Word word) =>
+        Delimiter(word) is not null || Parsed(word).Length > 0 || IsBuiltIn(word) && word.Name.ToUpperInvariant() is "\\" or "(" or "{:" or "LOCALS|";
+
     private static bool Takes(Word word, string[] items) =>
         Delimiter(word) is null && items.Any(item => item != "digits");
 

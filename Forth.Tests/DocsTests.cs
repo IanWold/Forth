@@ -6,6 +6,14 @@ namespace Forth.Tests;
 public partial class DocsTests {
     private static readonly string Folder = Path.Combine(Suite.Root, "Docs");
 
+    private static readonly string[] Unformatted = [
+        ": .BOTH ( celsius -- ) DUP",
+        ": .RECEIPT ( loaves rolls -- ) .\"",
+        "    0 ?DO\n    I 3 MOD",
+        ": SPLIT-BILL ( total people tip -- share ) {:",
+        ": AVERAGE ( t1 t2 -- t )\n  + 2 / ;",
+    ];
+
     public static TheoryData<string> Pages =>
         [.. Directory.GetFiles(Folder, "*.md").Select(path => Path.GetFileName(path)).Order()];
 
@@ -105,6 +113,39 @@ public partial class DocsTests {
 
         static string[] Lines(string text) =>
             text.Length == 0 ? [] : [.. text.TrimEnd('\n').Split('\n').Select(line => line.TrimEnd())];
+    }
+
+    [Theory(Timeout = 60_000)]
+    [MemberData(nameof(Pages))]
+    public async Task Layout(string page) {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(DocsTests), nameof(Layout), Path.GetFileNameWithoutExtension(page)));
+        List<string> files = [];
+
+        foreach (Match block in Block().Matches(await File.ReadAllTextAsync(Path.Combine(Folder, page), cancellation))) {
+            var body = block.Groups["body"].Value;
+
+            if (block.Groups["info"].Value.Split(' ') is not ["forth", .. var named] || Unformatted.Any(body.Contains)) {
+                continue;
+            }
+
+            var file = named is [var name] ? name : $"block-{files.Count + 1}.fth";
+
+            if (files.Contains(file)) {
+                file = Path.Combine($"again-{files.Count + 1}", file);
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(workspace, file))!);
+            await File.WriteAllTextAsync(Path.Combine(workspace, file), body, cancellation);
+            files.Add(file);
+        }
+
+        if (files.Count > 0) {
+            var (status, output, errors) = Formatted.Run(workspace, ["--format", "--check", .. files], cancellation);
+
+            Assert.DoesNotContain(": warning: ", errors, StringComparison.Ordinal);
+            Assert.Equal((0, ""), (status, output));
+        }
     }
 
     [GeneratedRegex(@"^```(?<info>.*)\n(?<body>(?:(?!```).*\n)*)```$", RegexOptions.Multiline)]

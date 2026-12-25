@@ -1,17 +1,17 @@
 INTERFACE
-  SELECTOR TEMPERATURE ( station -- tenths )
-  SELECTOR WIND-SPEED ( station -- kmh )
+    SELECTOR TEMPERATURE ( station -- tenths )
+    SELECTOR WIND-SPEED ( station -- kmh )
 END-INTERFACE STATION
 
 BEGIN-IMPLEMENTATION SIMULATED-STATION
-  STATION IMPLEMENTATION
-  : TEMPERATURE ( seed -- tenths )  7 * 400 MOD 100 - ;
-  : WIND-SPEED ( seed -- kmh )  3 * 50 MOD ;
+    STATION IMPLEMENTATION
+    : TEMPERATURE ( seed -- tenths )  7 * 400 MOD 100 - ;
+    : WIND-SPEED ( seed -- kmh )  3 * 50 MOD ;
 END-IMPLEMENTATION
 
 : .TENTHS ( n -- )  DUP 0< IF  '-' EMIT  THEN  ABS 10 /MOD 0 .R  '.' EMIT  0 .R ;
 
 : REPORT ( station -- )
-  ." Temperature " DUP TEMPERATURE .TENTHS ."  C, wind " WIND-SPEED 0 .R ."  km/h" ;
+    ." Temperature " DUP TEMPERATURE .TENTHS ."  C, wind " WIND-SPEED 0 .R ."  km/h" ;
 
 42 SIMULATED-STATION  DUP REPORT CR  FREE THROW

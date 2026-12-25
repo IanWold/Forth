@@ -12,3 +12,4 @@ T{ S" Sunny" ' SUNNY PRINTS? -> TRUE }T
 
 \ Check: broken-string.fth:9:3: error: FORECAST: Unable to recognize word. [-13]
 \ Check: broken-string.fth:10:26: error: FORECAST: Unable to recognize word. [-13]
+\ Format: broken-string.fth:8:1: note: Left as written through line 9, since : starts a definition inside another. [format]

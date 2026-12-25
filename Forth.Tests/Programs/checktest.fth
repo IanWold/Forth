@@ -44,7 +44,7 @@ T{ : CHK-SECOND ( first ) ( -- )  1 ; S" CHK-SECOND says ( -- ) but leaves 1 ite
 T{ : CHK-LATE  1 ( -- ) ; S" " PRINTS -> TRUE }T
 T{ : CHK-UNCOMMENTED  1 2 ; S" " PRINTS -> TRUE }T
 T{ :NONAME ( n -- )  DUP ; DROP S" :NONAME says ( n -- ) but leaves 2 items." MENTIONS -> TRUE }T
-T{ : CHK-QUOTE ( -- xt )  [: ( n -- n*n ) DUP DUP * ;] ; S" The quotation in CHK-QUOTE says ( n -- n*n ) but leaves 2 items." MENTIONS -> TRUE }T
+T{ : CHK-QUOTE ( -- xt )  [: ( n -- n*n )  DUP DUP * ;] ; S" The quotation in CHK-QUOTE says ( n -- n*n ) but leaves 2 items." MENTIONS -> TRUE }T
 T{ : CHK-INNER ( -- xt )  [: DUP DUP * ;] ; S" " PRINTS -> TRUE }T
 
 TESTING control flow
@@ -87,7 +87,7 @@ T{ 1E FVALUE CHK-FVALUE : CHK-FVAL ( -- )  CHK-FVALUE ; S" CHK-FVAL says ( -- ) 
 T{ 7 CONSTANT CHK-SEVEN : CHK-CONST ( -- )  CHK-SEVEN ; S" CHK-CONST says ( -- ) but leaves 1 item." MENTIONS -> TRUE }T
 T{ 7. 2CONSTANT CHK-PAIR : CHK-2CONST ( -- d )  CHK-PAIR ; S" " PRINTS -> TRUE }T
 T{ 7E FCONSTANT CHK-FSEVEN : CHK-FCONST ( F: -- r )  CHK-FSEVEN ; S" " PRINTS -> TRUE }T
-T{ : CHK-ARRAY ( n "name" -- )  CREATE CELLS ALLOT DOES> ( n -- addr ) SWAP CELLS + ; S" " PRINTS -> TRUE }T
+T{ : CHK-ARRAY ( n "name" -- )  CREATE CELLS ALLOT DOES> ( n -- addr )  SWAP CELLS + ; S" " PRINTS -> TRUE }T
 T{ 5 CHK-ARRAY CHK-ITEMS : CHK-ITEM ( -- )  2 CHK-ITEMS ; S" CHK-ITEM says ( -- ) but leaves 1 item." MENTIONS -> TRUE }T
 T{ BEGIN-STRUCTURE CHK-POINT FIELD: CHK-X END-STRUCTURE : CHK-PX ( -- )  0 CHK-X ; S" CHK-PX says ( -- ) but leaves 1 item." MENTIONS -> TRUE }T
 T{ SYNONYM CHK-EXEC EXECUTE : CHK-SYNONYM ( xt -- )  CHK-EXEC 1 ; S" " PRINTS -> TRUE }T

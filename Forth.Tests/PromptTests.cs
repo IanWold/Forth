@@ -23,13 +23,24 @@ public partial class PromptTests {
 
     [Theory(Timeout = 30_000)]
     [MemberData(nameof(Files))]
-    public async Task Prompt(string file) {
-        var cancellation = TestContext.Current.CancellationToken;
-        var path = Path.Combine(Folder, file);
+    public Task Prompt(string file) =>
+        Run(Folder, file, text => text, TestContext.Current.CancellationToken);
+
+    [Theory(Timeout = 30_000)]
+    [MemberData(nameof(Files))]
+    public Task FormattedPrompt(string file) {
+        Assert.SkipWhen(file == "debugger.fth", "Its blank lines are keys pressed in the debugger, which formatting would remove.");
+
+        return Run(Formatted.Copy(Folder), file, text => Formatted.Relocate(Folder, text), TestContext.Current.CancellationToken);
+    }
+
+    private static async Task Run(string folder, string file, Func<string, string> relocate, CancellationToken cancellation) {
+        var path = Path.Combine(folder, file);
         var typed = await File.ReadAllTextAsync(path, cancellation);
+        var expected = relocate(await File.ReadAllTextAsync(Path.Combine(Folder, file), cancellation));
 
         using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth")) {
-            WorkingDirectory = Folder,
+            WorkingDirectory = folder,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -48,12 +59,12 @@ public partial class PromptTests {
 
             Assert.Empty(Suite.FindFailures(path, Result.Ok, printed));
 
-            if (Status().Matches(typed) is { Count: > 0 } statuses) {
+            if (Status().Matches(expected) is { Count: > 0 } statuses) {
                 Assert.Equal(statuses.Select(match => match.Groups["status"].Value), Printed().Matches(printed).Select(match => match.Groups["status"].Value));
             }
 
-            Assert.Equal(Expected().Matches(typed).Select(match => match.Groups["message"].Value), (await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries));
-            Assert.Equal(ExitCode().Match(typed) is { Success: true } code ? int.Parse(code.Groups["code"].Value) : 0, forth.ExitCode);
+            Assert.Equal(Expected().Matches(expected).Select(match => match.Groups["message"].Value), (await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries));
+            Assert.Equal(ExitCode().Match(expected) is { Success: true } code ? int.Parse(code.Groups["code"].Value) : 0, forth.ExitCode);
         }
         finally {
             forth.Kill();

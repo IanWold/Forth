@@ -9,9 +9,9 @@ REQUIRE shelves.fth
 : .ORDER ( addr u n -- )  >R .QUOTED-CSV  CSV-SEPARATOR EMIT  R> 0 .R CR ;
 
 : ROW ( addr1 u1 addr2 u2 n -- )
-  DROP  S>N? 0= IF  DROP 2DROP EXIT  THEN
-  DUP SHORT? 0= IF  DROP 2DROP EXIT  THEN
-  TO-ORDER .ORDER ;
+    DROP  S>N? 0= IF  DROP 2DROP EXIT  THEN
+    DUP SHORT? 0= IF  DROP 2DROP EXIT  THEN
+    TO-ORDER .ORDER ;
 
 : ORDERS ( -- )  ." seed,packets" CR  SHELF ['] ROW EACH-ROW ;
 

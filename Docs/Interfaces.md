@@ -159,7 +159,7 @@ An implementation has to define every selector of the interfaces it implements, 
 ```forth
 BEGIN-IMPLEMENTATION HALF-STATION
     STATION IMPLEMENTATION
-    : HUMIDITY ( n -- n ) ;
+    : HUMIDITY ( n -- n )  ;
 END-IMPLEMENTATION
 \ END-IMPLEMENTATION: HALF-STATION is missing EACH-READING.
 ```

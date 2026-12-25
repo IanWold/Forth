@@ -42,11 +42,11 @@ A portable file that needs a word only some Forths have can define it where it's
 
 ```forth slurp.fth
 [UNDEFINED] SLURP-FILE [IF]
-: SLURP-FILE ( addr1 u1 -- addr2 u2 )
-    R/O OPEN-FILE THROW >R
-    R@ FILE-SIZE THROW DROP  DUP ALLOCATE THROW
-    SWAP 2DUP R@ READ-FILE THROW NIP
-    R> CLOSE-FILE THROW ;
+    : SLURP-FILE ( addr1 u1 -- addr2 u2 )
+        R/O OPEN-FILE THROW >R
+        R@ FILE-SIZE THROW DROP  DUP ALLOCATE THROW
+        SWAP 2DUP R@ READ-FILE THROW NIP
+        R> CLOSE-FILE THROW ;
 [THEN]
 ```
 

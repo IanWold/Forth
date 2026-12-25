@@ -4,6 +4,6 @@
 12 CONSTANT WIND-SPEED
 
 : REPORT ( -- )
-  ." Temperature " TEMPERATURE .TENTHS ."  C, wind " WIND-SPEED 0 .R ."  km/h" ;
+    ." Temperature " TEMPERATURE .TENTHS ."  C, wind " WIND-SPEED 0 .R ."  km/h" ;
 
 REPORT CR

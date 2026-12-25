@@ -35,12 +35,12 @@ T{ 0E 1E -1 ' PLOT CATCH NIP FDROP FDROP -> -256 }T
 TESTING PLOT-DATA
 
 VECTOR VALUE POINTS
-: POINT ( F: r -- ) POINTS FPUSH ;
-: ALL-POINTS ( -- addr n ) POINTS CELL+ POINTS @ ;
-: NEW-POINTS ( -- ) POINTS FREE THROW VECTOR TO POINTS ;
-: SAME ( F: x -- y ) ;
-: RAMP ( -- ) NEW-POINTS 120 0 DO I S>F 119E F/ POINT LOOP ;
-: NAN ( F: -- r ) 0E 0E F/ ;
+: POINT ( F: r -- )  POINTS FPUSH ;
+: ALL-POINTS ( -- addr n )  POINTS CELL+ POINTS @ ;
+: NEW-POINTS ( -- )  POINTS FREE THROW VECTOR TO POINTS ;
+: SAME ( F: x -- y )  ;
+: RAMP ( -- )  NEW-POINTS 120 0 DO I S>F 119E F/ POINT LOOP ;
+: NAN ( F: -- r )  0E 0E F/ ;
 VARIABLE PLOTTED
 
 T{ ' FIVE 0E 1E PLOT PRINTED PLOTTED $! -> }T
@@ -173,18 +173,18 @@ TESTING SAVE-CHART
     S" picturetest.svg" SAVE-CHART  S" picturetest.svg" SLURP-FILE  2DUP 2>R  S=  2R> DROP FREE THROW ;
 : CHART-SVG-HAS ( addr u -- flag )
     S" picturetest.svg" SAVE-CHART  S" picturetest.svg" SLURP-FILE  2DUP 2>R  2SWAP SEARCH NIP NIP  2R> DROP FREE THROW ;
-: PNG@ ( n -- addr ) PNG-DATA 2@ DROP SWAP CHARS + ;
-: RAW@ ( n -- addr ) RAW-DATA 2@ DROP SWAP CHARS + ;
-: KEEP ( addr u -- addr2 u ) DUP ALLOCATE THROW SWAP 2DUP 2>R MOVE 2R> ;
-: LOAD-PNG ( addr u -- ) R/O BIN OPEN-FILE THROW  DUP SLURP-FID  ROT CLOSE-FILE THROW  PNG-DATA 2!  41 PNG@ 33 PNG@ 4 BE@ INFLATE KEEP RAW-DATA 2! ;
-: FREE-PNG ( -- ior ) RAW-DATA 2@ DROP FREE THROW  PNG-DATA 2@ DROP FREE ;
-: PIXEL ( x y -- c ) 16 PNG@ 4 BE@ 1+ * 1+ +  RAW@ C@ ;
-: DARKEST ( x y w h -- c ) 255 SWAP 0 DO  OVER 0 DO  2OVER SWAP I + SWAP J + PIXEL MIN  LOOP  LOOP NIP NIP NIP ;
-: CHUNK-OK? ( n -- flag ) DUP PNG@ 4 BE@ OVER 4 + PNG@ OVER 4 + CRC32 SWAP ROT 8 + + PNG@ 4 BE@ = ;
+: PNG@ ( n -- addr )  PNG-DATA 2@ DROP SWAP CHARS + ;
+: RAW@ ( n -- addr )  RAW-DATA 2@ DROP SWAP CHARS + ;
+: KEEP ( addr u -- addr2 u )  DUP ALLOCATE THROW SWAP 2DUP 2>R MOVE 2R> ;
+: LOAD-PNG ( addr u -- )  R/O BIN OPEN-FILE THROW  DUP SLURP-FID  ROT CLOSE-FILE THROW  PNG-DATA 2!  41 PNG@ 33 PNG@ 4 BE@ INFLATE KEEP RAW-DATA 2! ;
+: FREE-PNG ( -- ior )  RAW-DATA 2@ DROP FREE THROW  PNG-DATA 2@ DROP FREE ;
+: PIXEL ( x y -- c )  16 PNG@ 4 BE@ 1+ * 1+ +  RAW@ C@ ;
+: DARKEST ( x y w h -- c )  255 SWAP 0 DO  OVER 0 DO  2OVER SWAP I + SWAP J + PIXEL MIN  LOOP  LOOP NIP NIP NIP ;
+: CHUNK-OK? ( n -- flag )  DUP PNG@ 4 BE@ OVER 4 + PNG@ OVER 4 + CRC32 SWAP ROT 8 + + PNG@ 4 BE@ = ;
 TABLE VALUE ODD-KEYS
 TABLE VALUE MANY-KEYS
-: FILL-MANY ( n -- ) 0 ?DO I I N>S MANY-KEYS TABLE! LOOP ;
-: DENSE ( -- ) NEW-POINTS 100000 0 DO  I 50001 = IF 1E ELSE I 70000 = IF -1E ELSE 0E THEN THEN POINT  LOOP ;
+: FILL-MANY ( n -- )  0 ?DO I I N>S MANY-KEYS TABLE! LOOP ;
+: DENSE ( -- )  NEW-POINTS 100000 0 DO  I 50001 = IF 1E ELSE I 70000 = IF -1E ELSE 0E THEN THEN POINT  LOOP ;
 
 T{ TWO BAR-CHART S\" <svg xmlns=\"http://www.w3.org/2000/svg\" width=\"470\" height=\"88\" viewBox=\"0 0 470 88\">\n  <rect width=\"470\" height=\"88\" fill=\"white\"/>\n  <rect x=\"36\" y=\"20\" width=\"400\" height=\"20\" fill=\"#444444\"/>\n  <text x=\"16\" y=\"37\" font-family=\"monospace\" font-size=\"17\" xml:space=\"preserve\">a</text>\n  <text x=\"444\" y=\"37\" font-family=\"monospace\" font-size=\"17\" xml:space=\"preserve\">2</text>\n  <rect x=\"36\" y=\"48\" width=\"200\" height=\"20\" fill=\"#444444\"/>\n  <text x=\"16\" y=\"65\" font-family=\"monospace\" font-size=\"17\" xml:space=\"preserve\">b</text>\n  <text x=\"244\" y=\"65\" font-family=\"monospace\" font-size=\"17\" xml:space=\"preserve\">1</text>\n</svg>\n" CHART-SVG= -> TRUE }T
 T{ 3 S\" <a&b>\t" ODD-KEYS TABLE! ODD-KEYS BAR-CHART S" >&lt;a&amp;b&gt;?</text>" CHART-SVG-HAS -> TRUE }T

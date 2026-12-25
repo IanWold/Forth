@@ -9,24 +9,24 @@ VARIABLE #SLOW
 : STATUS ( i -- n )  101 MOD 0= IF  500  ELSE  200  THEN ;
 
 : REQUEST ( i -- addr u )
-  DUP 3 MOD 0= IF  DROP S" GET /timetable" EXIT  THEN
-  DUP 3 MOD 1 = IF  DROP S" POST /bookings" EXIT  THEN
-  S" GET /bookings/%d" FORMAT ;
+    DUP 3 MOD 0= IF  DROP S" GET /timetable" EXIT  THEN
+    DUP 3 MOD 1 = IF  DROP S" POST /bookings" EXIT  THEN
+    S" GET /bookings/%d" FORMAT ;
 
 : LOG-LINE ( i -- addr u )
-  >R  R@ 60 / 60 MOD  R@ 60 MOD  R@ REQUEST  R@ STATUS  R> DURATION
-  S" 2026-12-14T09:%02d:%02dZ %s %d %dms" FORMAT ;
+    >R  R@ 60 / 60 MOD  R@ 60 MOD  R@ REQUEST  R@ STATUS  R> DURATION
+    S" 2026-12-14T09:%02d:%02dZ %s %d %dms" FORMAT ;
 
 : EXPECT ( addr u -- )  EXPECTED $+!  S\" \n" EXPECTED $+!  1 #SLOW +! ;
 
 : WRITE-LOG ( -- )
-  S" large.log" W/O CREATE-FILE THROW TO LOG
-  REQUESTS 0 DO
-    I LOG-LINE  2DUP LOG WRITE-LINE THROW
-    I DURATION LIMIT < IF  2DROP  ELSE  EXPECT  THEN
-  LOOP
-  LOG CLOSE-FILE THROW
-  #SLOW @ REQUESTS LIMIT S\" %d of %d requests took %dms or more.\n" FORMAT EXPECTED $+! ;
+    S" large.log" W/O CREATE-FILE THROW TO LOG
+    REQUESTS 0 DO
+        I LOG-LINE  2DUP LOG WRITE-LINE THROW
+        I DURATION LIMIT < IF  2DROP  ELSE  EXPECT  THEN
+    LOOP
+    LOG CLOSE-FILE THROW
+    #SLOW @ REQUESTS LIMIT S\" %d of %d requests took %dms or more.\n" FORMAT EXPECTED $+! ;
 
 : SLOW-REQUESTS ( -- addr u )  S" ians-forth" S" slow.fth" S" large.log" LIMIT N>S 4 RUN ;
 

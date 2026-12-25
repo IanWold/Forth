@@ -4,7 +4,7 @@ TESTING OUTFILE-EXECUTE >STRING-EXECUTE
 : SLURPED ( addr1 u1 addr2 u2 -- flag )  2SWAP SLURP-FILE 2SWAP CAPTURED ;
 
 : GREETING ( -- )  ." Hello" CR 42 . 1.5E0 F. ;
-: NOTHING-PRINTED ( -- ) ;
+: NOTHING-PRINTED ( -- )  ;
 : ECHOED ( -- )  ." inner" ;
 : BRACKETED ( -- )  ." [" ['] ECHOED >STRING-EXECUTE TYPE ." ]" ;
 : FAILING ( -- )  ." lost" 99 THROW ;

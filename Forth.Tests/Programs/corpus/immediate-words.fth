@@ -85,3 +85,15 @@ T{ [DEFINED] INNER -> FALSE }T
 T{ DEPTH FDEPTH -> 0 0 }T
 
 CR .( End of immediate words corpus) CR
+\ Format: immediate-words.fth:4:1: note: Left as written through line 5, since it uses ;;, an immediate word of the program's own. [format]
+\ Format: immediate-words.fth:16:1: note: Left as written through line 21, since it uses UNLESS, an immediate word of the program's own. [format]
+\ Format: immediate-words.fth:22:1: note: Left as written through line 26, since it uses WHILE-WET, an immediate word of the program's own. [format]
+\ Format: immediate-words.fth:27:1: note: Left as written, since it uses TIMES, an immediate word of the program's own. [format]
+\ Format: immediate-words.fth:36:1: note: Left as written, since it uses TWICE, which reads the text after it. [format]
+\ Format: immediate-words.fth:37:1: note: Left as written through line 38, since it uses NAMED, which reads the text after it. [format]
+\ Format: immediate-words.fth:46:1: note: Left as written, since it uses [WIND], an immediate word of the program's own. [format]
+\ Format: immediate-words.fth:54:1: note: Left as written, since it uses ANSWER, an immediate word of the program's own. [format]
+\ Format: immediate-words.fth:62:1: note: Left as written, since it uses COMPILE-DUP, an immediate word of the program's own. [format]
+\ Format: immediate-words.fth:63:1: note: Left as written, since it uses ALSO-IF, an immediate word of the program's own. [format]
+\ Format: immediate-words.fth:72:1: note: Left as written through line 73, since the [ELSE] on line 71 skips it. [format]
+\ Format: immediate-words.fth:77:1: note: Left as written through line 78, since the [IF] on line 76 skips it. [format]

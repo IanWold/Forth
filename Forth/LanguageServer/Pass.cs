@@ -111,8 +111,11 @@ internal class Pass {
                     continue;
                 }
 
+                document.Opens[line] = reading.Open;
                 document.Marks[line] = Highlighter.Scan(state, current, reading);
             }
+
+            document.Opens[lines.Length] = reading.Open;
 
             line = Math.Max(0, lines.Length - 1);
             Finish();
@@ -271,6 +274,8 @@ internal class Pass {
                 definition.Reads |= symbol.Reads;
                 definition.Skips |= symbol.Skips;
                 definition.Trials |= symbol.Trials;
+                definition.Refills |= symbol.Refills;
+                definition.Parses |= symbol.Parses;
             }
 
             if (word.Immediate) {
@@ -299,6 +304,7 @@ internal class Pass {
         definition.Reads |= Readers.Contains(name);
         definition.Skips |= Skippers.Contains(name);
         definition.Trials |= name == "}T";
+        definition.Refills |= name is "REFILL" or "SOURCE-ID";
     }
 
     private void Name(Mark mark, string token) {
@@ -321,6 +327,10 @@ internal class Pass {
         }
 
         if (Referrers.Contains(name)) {
+            if (name is "POSTPONE" or "[COMPILE]" && reading.Compiling && draft is { } postponing && state.TryFind(token, out var postponed) && Highlighter.Parses(postponed)) {
+                postponing.Parses = true;
+            }
+
             if (!(name is "TO" or "IS" or "ACTION-OF" && reading.IsLocal(token))) {
                 Reference(mark, token, report: name is not ("[DEFINED]" or "[UNDEFINED]"));
             }
@@ -398,6 +408,8 @@ internal class Pass {
         symbol.Reads = definition.Reads;
         symbol.Skips = definition.Skips;
         symbol.Trials = definition.Trials;
+        symbol.Refills = definition.Refills;
+        symbol.Parses = definition.Parses;
         word ??= Placeholder(definition, symbol);
         symbol.Word = word;
         symbol.Tick = ++analysis.Tick;

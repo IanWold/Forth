@@ -1,6 +1,6 @@
 TESTING [: ;]
 
-: TWICE ( x xt -- x ) DUP >R EXECUTE R> EXECUTE ;
+: TWICE ( x xt -- x )  DUP >R EXECUTE R> EXECUTE ;
 
 T{ : Q1 [: 1 ;] ; Q1 EXECUTE -> 1 }T
 T{ : Q2 0 [: 1+ ;] TWICE ; Q2 -> 2 }T
@@ -41,7 +41,7 @@ TESTING QUOTATIONS OVER SEVERAL LINES
 
 : Q21
     [: 1
-       2 + ;]
+        2 + ;]
     EXECUTE ;
 
 T{ Q21 -> 3 }T

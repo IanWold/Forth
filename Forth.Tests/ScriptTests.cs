@@ -41,14 +41,21 @@ public partial class ScriptTests {
 
     [Theory(Timeout = 30_000)]
     [MemberData(nameof(Files))]
-    public async Task Script(string file) {
+    public Task Script(string file) =>
+        Run(Folder, file, text => text, TestContext.Current.CancellationToken);
+
+    [Theory(Timeout = 30_000)]
+    [MemberData(nameof(Files))]
+    public Task FormattedScript(string file) =>
+        Run(Formatted.Copy(Folder), file, text => Formatted.Relocate(Folder, text), TestContext.Current.CancellationToken);
+
+    private static async Task Run(string folder, string file, Func<string, string> relocate, CancellationToken cancellation) {
         WebServer.Start();
 
-        var cancellation = TestContext.Current.CancellationToken;
-        var path = Path.Combine(Folder, file);
-        var text = await File.ReadAllTextAsync(path, cancellation);
+        var path = Path.Combine(folder, file);
+        var text = relocate(await File.ReadAllTextAsync(Path.Combine(Folder, file), cancellation));
         var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth")) {
-            WorkingDirectory = Folder,
+            WorkingDirectory = folder,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,

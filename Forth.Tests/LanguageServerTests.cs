@@ -8,10 +8,15 @@ public partial class LanguageServerTests {
     [GeneratedRegex(@"^\\ Check: (?<text>.*?)\r?$", RegexOptions.Multiline)]
     private static partial Regex Check();
 
-    private static readonly string Folder = Path.Combine(Suite.Root, "Forth.Tests/Programs/corpus");
+    private static readonly string Programs = Path.Combine(Suite.Root, "Forth.Tests/Programs");
+
+    private static readonly string Folder = Path.Combine(Programs, "corpus");
 
     public static TheoryData<string> Files =>
         [.. Directory.GetFiles(Folder, "*.fth").Select(path => Path.GetFileName(path)).Order()];
+
+    public static TheoryData<string> Layouts =>
+        [.. ((string[])["corpus", "prompt"]).SelectMany(folder => Directory.GetFiles(Path.Combine(Programs, folder), "*.fth")).Select(path => Path.GetRelativePath(Programs, path)).Order()];
 
     [Theory(Timeout = 30_000)]
     [MemberData(nameof(Files))]
@@ -248,6 +253,71 @@ public partial class LanguageServerTests {
 
         Assert.Single(await server.Open("broken-unknown-word.fth"));
         Assert.Equal(0, await server.Exit());
+    }
+
+    [Theory(Timeout = 30_000)]
+    [MemberData(nameof(Layouts))]
+    public async Task FormatsAsFormatWrites(string file) {
+        await using var server = await LanguageClient.Start(Programs, TestContext.Current.CancellationToken);
+        var text = await File.ReadAllTextAsync(Path.Combine(Programs, file), TestContext.Current.CancellationToken);
+
+        await server.Open(file, text);
+
+        Assert.Equal(
+            await File.ReadAllTextAsync(Formatted.Copy(Path.Combine(Programs, file)), TestContext.Current.CancellationToken),
+            Apply(text, await Format(server, file))
+        );
+        Assert.Equal(0, await server.Exit());
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task FormatsOnlyTheLinesInARange() {
+        await using var server = await LanguageClient.Start(Folder, TestContext.Current.CancellationToken);
+        var text = ": .LEVELS ( n -- )\n    0 ?DO\n    I 3 MOD 0= IF\n    .\" | \"\n    ELSE\n    .\" . \"\n    THEN\n    LOOP ;\n\n  ";
+
+        await server.Open("levels.fth", text);
+
+        var ranged = await Format(server, "levels.fth", (2, 4));
+
+        Assert.All(ranged, edit => Assert.InRange((int)edit!["range"]!["start"]!["line"]!, 2, 3));
+        Assert.Equal(": .LEVELS ( n -- )\n    0 ?DO\n        I 3 MOD 0= IF\n            .\" | \"\n    ELSE\n    .\" . \"\n    THEN\n    LOOP ;\n\n  ", Apply(text, ranged));
+        Assert.Equal(": .LEVELS ( n -- )\n    0 ?DO\n        I 3 MOD 0= IF\n            .\" | \"\n        ELSE\n            .\" . \"\n        THEN\n    LOOP ;\n\n", Apply(text, await Format(server, "levels.fth")));
+        Assert.Equal(0, await server.Exit());
+    }
+
+    private static async Task<JsonArray> Format(LanguageClient server, string file, (int First, int End)? lines = null) {
+        var parameters = new JsonObject {
+            ["textDocument"] = new JsonObject { ["uri"] = server.Uri(file) },
+            ["options"] = new JsonObject { ["tabSize"] = 4, ["insertSpaces"] = true },
+        };
+
+        if (lines is var (first, end)) {
+            parameters["range"] = new JsonObject {
+                ["start"] = new JsonObject { ["line"] = first, ["character"] = 0 },
+                ["end"] = new JsonObject { ["line"] = end, ["character"] = 0 },
+            };
+        }
+
+        return (await server.Request(lines is null ? "textDocument/formatting" : "textDocument/rangeFormatting", parameters))!.AsArray();
+    }
+
+    private static string Apply(string text, JsonArray edits) {
+        var starts = text.Split('\n').Select(line => line.Length + 1).Prepend(0).ToArray();
+
+        for (var i = 1; i < starts.Length; i++) {
+            starts[i] += starts[i - 1];
+        }
+
+        int Offset(JsonNode position) =>
+            starts[(int)position["line"]!] + (int)position["character"]!;
+
+        foreach (var edit in edits.OrderByDescending(edit => Offset(edit!["range"]!["start"]!))) {
+            var start = Offset(edit!["range"]!["start"]!);
+
+            text = text[..start] + (string)edit["newText"]! + text[Offset(edit["range"]!["end"]!)..];
+        }
+
+        return text;
     }
 
     private static async Task<string[]> Open(LanguageClient server, string file) {
