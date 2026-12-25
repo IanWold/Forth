@@ -487,10 +487,12 @@ internal class Scheduler(State state) {
                 return Interrupted();
             }
 
-            Switch(me, Operator);
+            if (Operator.Wait != Wait.Blocking) {
+                Switch(me, Operator);
 
-            if (Ends(me)) {
-                return Leave();
+                if (Ends(me)) {
+                    return Leave();
+                }
             }
         }
 
@@ -563,39 +565,45 @@ internal class Scheduler(State state) {
             return Leave();
         }
 
-        Advance();
+        do {
+            Advance();
 
-        while ((next = Next(me == Operator ? null : me.Link)) is null) {
-            if (Advance()) {
-                continue;
-            }
-
-            if (!ring.Any(Waiting) && !Waiting(Operator)) {
-                if (me == Operator) {
-                    return Deadlock();
+            while ((next = Next(me == Operator ? null : me.Link)) is null) {
+                if (Advance()) {
+                    continue;
                 }
 
-                deadlocked = true;
-                next = Operator;
-                break;
+                if (!ring.Any(Waiting) && !Waiting(Operator)) {
+                    if (me == Operator) {
+                        return Deadlock();
+                    }
+
+                    deadlocked = true;
+                    next = Operator;
+                    break;
+                }
+
+                Doze();
             }
 
-            Doze();
-        }
+            if (next != me) {
+                Switch(me, next);
+            }
 
-        if (next != me) {
-            Switch(me, next);
-        }
-
-        if (Ends(me)) {
-            return Leave();
-        }
+            if (Ends(me)) {
+                return Leave();
+            }
+        } while (me.Wait == Wait.Blocking && me.Pending is { IsCompleted: false });
 
         if (me == Operator && !Idle && deadlocked) {
             return Deadlock();
         }
 
-        if (me.Cancelled && me.Wait != Wait.Blocking) {
+        if (me.Wait == Wait.Blocking) {
+            return Result.Ok;
+        }
+
+        if (me.Cancelled) {
             return Landed();
         }
 
@@ -643,12 +651,13 @@ internal class Scheduler(State state) {
     }
 
     private bool Runnable(Job job) =>
-        job == Operator && (state.Pressed || Leaving is not null) || job.Cancelled && job.Wait != Wait.Blocking || Expired(job) || job.Wait switch {
+        job.Wait == Wait.Blocking ? job.Pending is { IsCompleted: true } || job == Operator && Leaving is not null
+        : job == Operator && (state.Pressed || Leaving is not null) || job.Cancelled || Expired(job) || job.Wait switch {
             Wait.None => true,
             Wait.Sleep => Now(job) >= job.Until,
             Wait.Stop => job.Awakened,
             Wait.Mutex => state.Memory[job.Mutex] == 0,
-            Wait.Network or Wait.Blocking => job.Pending is { IsCompleted: true },
+            Wait.Network => job.Pending is { IsCompleted: true },
             Wait.Channel => job.Ready!() || Now(job) >= job.Until,
             Wait.Ready => job.Ready!(),
             _ => false,

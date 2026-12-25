@@ -209,7 +209,21 @@ TASK COUNTING  COUNTING CONSTRUCT
 
 The other task counted to 100 while `NAP` waited. Without `BLOCKING`, it wouldn't have counted at all.
 
-Another task can then call into C while the function is still in it, so use `BLOCKING` only for libraries that allow calls from several threads at once. It isn't the default, because taking the turn back means waiting for whichever task has it to `PAUSE`, which would slow down a loop of short calls. Pressing Ctrl+C while a `BLOCKING` function waits throws exception -28 when it returns.
+Another task can then call into C while the function is still in it, so use `BLOCKING` only for libraries that allow calls from several threads at once. It isn't the default, because taking the turn back means waiting for whichever task has it to `PAUSE`, which would slow down a loop of short calls.
+
+Nothing can stop a C function partway, so Ctrl+C, a `TIMEOUT-EXECUTE` whose time runs out, and `KILL` wait for a `BLOCKING` function to return, and then throw exception -28, -292 or -299 as it does. The other tasks keep running until then. Here the time runs out after 50 milliseconds, and `NAP` still sleeps for all 200 before the -292:
+
+```forth
+: LONG-NAP ( -- )  200000 NAP DROP ;
+: TRY-NAP ( -- )  50 ['] LONG-NAP TIMEOUT-EXECUTE ;
+' TRY-NAP CATCH .  \ -292
+```
+
+A function that isn't `BLOCKING` keeps the turn until it returns, so the other tasks wait for it too, but Ctrl+C and the time limit still land as it returns.
+
+When Ctrl+C has come and its -28 hasn't been thrown yet, or the time is up, a `BLOCKING` function isn't called at all, and the exception is thrown instead, so a program that's stopping doesn't start a wait that might never end. A `CATCH` inside `TIMEOUT-EXECUTE` doesn't change that, since the time stays up until `TIMEOUT-EXECUTE` finishes. The releases of a scope are the exception: they run with the limit lifted, so a release that closes a port or frees memory through C, as `CLOSE-LATER` on a serial port does, still makes its C calls.
+
+On Linux and macOS, a signal can make a function that waits return early instead. `usleep` returns -1 when Ctrl+C comes while it sleeps, with `ERRNO` at 4, which is `EINTR`, and so do `poll` and `select`. Ian's Forth throws -28 as such a function returns, `BLOCKING` or not, so a program doesn't carry on as though the function had finished, and the same goes for SIGTERM and SIGHUP. A program that takes its signals from `SIGNALS` gets the early return and the signal on its channel instead, and its own code decides what to do.
 
 Each task has its own thread, so a library that has to be called from the same thread every time, as some GUI toolkits do, can be used from one task only.
 

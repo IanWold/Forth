@@ -115,13 +115,19 @@ internal record CFunction : Word {
                 }
             }
 
+            if (Blocking && state.Interrupted && CallContext.Stopped(state) is Error stopped) {
+                return stopped;
+            }
+
             var context = CallContext.Enter(state, Blocking);
+            var signals = Signals.Received;
             long raw;
             int error;
 
             try {
                 context.Release();
                 raw = Call(signature, function, values, out error);
+                Signals.Land(signals, error);
                 context.Reclaim();
             }
             finally {
@@ -167,6 +173,8 @@ internal record CFunction : Word {
         var stack = stackalloc long[Signature.MostSlots];
         var places = signature.Places;
         long raw;
+
+        Marshal.SetLastSystemError(0);
 
         switch (Platform.Abi) {
             case Abi.X86:

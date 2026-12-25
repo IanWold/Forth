@@ -964,7 +964,7 @@ internal static partial class Words {
             ( -- channel )
 
             Makes a channel that receives the signals that ask the program to stop, so that it can stop in its own way.
-            Without one, SIGINT, which Ctrl+C sends, SIGTERM and SIGHUP each throw exception -28 in the main task of a program, at its next loop or wait.
+            Without one, SIGINT, which Ctrl+C sends, SIGTERM and SIGHUP each throw exception -28 in the main task of a program, at its next loop or wait, or when the C function it's in returns.
             A program that doesn't catch it cancels its tasks and waits for their cleanup, and runs its scopes, without printing an error.
             Then it ends as killed by the signal, as other programs do, so a shell shows exit status 130, 143 or 129, which is 128 plus the signal's number, and a shell loop that runs it stops at Ctrl+C.
             Another signal while it's stopping ends it at once, and the releases that haven't run yet don't run.
@@ -1210,14 +1210,17 @@ internal static partial class Words {
                 : TRY-SPIN ( -- )  50 ['] SPIN TIMEOUT-EXECUTE ;
                 ' TRY-SPIN CATCH .  \ -292
 
-            The limit stops xt wherever Ctrl+C would: each time a loop in a definition goes round, and while it waits for MS, KEY, a command, a program, a socket, an HTTP request or a serial port.
+            The limit stops xt wherever Ctrl+C would: each time a loop in a definition goes round, as a C function returns, and while it waits for MS, KEY, a command, a program, a socket, an HTTP request or a serial port.
             It stops a program that RUN or SYSTEM started too, with every program that one started, and $? then leaves 137.
             The regex words, such as MATCH?, stop when the time is up, so a pattern that would backtrack for ever stops as well, and they stop by themselves after REGEX-TIMEOUT.
             B**MOD on numbers of more than 8,192 bits, PBKDF2-SHA256 with many rounds, and the tar words on a big tar file stop partway too.
             Built-in words that run long without waiting, such as SORT on millions of numbers, finish first.
+            A C function can't be stopped partway either, so it finishes first too, and -292 is thrown as it returns.
 
             Ctrl+C throws -28 instead, so CATCH can tell the two apart.
-            Once the time is up, everything in xt that loops or waits throws -292, even after xt catches it, until TIMEOUT-EXECUTE finishes.
+            Once the time is up, everything in xt that loops, waits or calls C throws -292, even after xt catches it, until TIMEOUT-EXECUTE finishes, and a C function declared BLOCKING isn't called at all.
+            The releases of the scopes in xt, such as what CLOSE-LATER registered, run with the limit lifted, so they finish closing what they close, and then the -292 goes on.
+            A release that never finishes holds TIMEOUT-EXECUTE up with it.
 
             Limits nest, and the nearest one wins, so an inner limit can't give xt more time than an outer one allows.
             Each task has its own limits.

@@ -566,7 +566,7 @@ So a program can count on thousands of tasks at once, but not tens of thousands,
 
 ## Stopping in order
 
-Ctrl+C, SIGTERM and SIGHUP ask a program to stop, and Ian's Forth turns each of them into exception -28 in the main task, at its next loop or wait, as Ctrl+C has always been at the prompt.
+Ctrl+C, SIGTERM and SIGHUP ask a program to stop, and Ian's Forth turns each of them into exception -28 in the main task, as Ctrl+C has always been at the prompt, at its next loop or wait, or when the C function it's in returns.
 So a program that's asked to stop stops as it does for any exception that nothing catches: its tasks are cancelled and their CATCHes and scopes run, then the main task's scopes run, open files are saved, and Ian's Forth leaves.
 Being asked to stop isn't an error, so nothing is printed, and once the cleanup is done, Ian's Forth restores the signal's default and raises it again, so the process ends as killed by the signal, as a C program that didn't handle it would.
 A shell then shows 128 plus the signal's number, 130, 143 or 129, and one that runs the program in a loop stops at Ctrl+C, which it wouldn't for a program that merely exited with 130.
@@ -590,7 +590,7 @@ Some cleanups can't run, however a program is written:
 - A power cut, or a crash in C code, ends the process too.
 - A second signal before the first lands, or while the program is stopping from the first, or one while SIGNALS's channel is full, ends it with the system's default, so the releases that haven't run yet don't run.
 - BYE and (BYE) leave from any task at once, so the main task's scopes run and files are saved, but the other tasks stop where they are, without their CATCHes or releases.
-- A C function declared BLOCKING takes -28 or a cancel only when it returns, and a task that computes takes them only at its next wait.
+- A C function takes -28 or a cancel only when it returns, and a task that computes takes them only at its next wait.
 - A signal while the main task reads standard input stops the program at once, since that read can't be stopped.
 - On Windows, closing the console window gives a program about 5 seconds before Windows ends it.
 - A program that a script started and left open keeps running after the script ends.
@@ -618,6 +618,7 @@ A TIMEOUT-EXECUTE around FAKE-CLOCK-EXECUTE keeps to the real clock, so it still
 A deadline belongs to the task, so a TIMEOUT-EXECUTE inside another ends at the earlier of the two.
 Around a task group, a deadline that passes cancels the group's tasks, but a task only stops at a wait, so one that computes without ever waiting keeps the group, and the deadline, waiting until it does, which is the cost of tasks that take turns.
 A task started inside TIMEOUT-EXECUTE but outside any group belongs to the program, so the deadline doesn't reach it.
+A scope's releases run with the deadline lifted, so one that loops, waits or calls C to close a port or give back memory finishes even once the time is up, and the -292 goes on after it, while one that never finishes holds the deadline up, as a group's task that never waits does.
 
 ## Packages load the same everywhere
 
@@ -762,7 +763,7 @@ Cancel, from any thread, and a call's CancellationToken make the running call fa
 Cancel does nothing when no call is running, each call starts without an interrupt left over from before, and a call given a token that's already cancelled returns -28 without running.
 A C# word defined with waits set can wait with Stacks.Wait while other tasks take turns, and a cancel ends the wait with its error and cancels the token that the work was given.
 Stacks.Wait from any other C# word throws InvalidOperationException.
-A C# word that computes, or a C function declared BLOCKING, can't be stopped partway, so a cancel lands when it returns.
+A C# word that computes, or a C function, can't be stopped partway, so a cancel lands when it returns.
 
 Dispose is the hard stop.
 From any thread, it ends the running call, which returns -28 with the message "The interpreter was disposed.", and cancels the program's tasks as KILL does, so their cleanup runs.

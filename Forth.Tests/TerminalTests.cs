@@ -367,6 +367,48 @@ public class TerminalTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task CtrlCAtThePromptStopsACFunctionThatReturnsEarly() {
+        Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        using var session = InTerminal("");
+
+        try {
+            await session.StandardInput.WriteAsync("""
+                C-LIBRARY naps
+                C-FUNCTION NAP usleep uint -- int
+                END-C-LIBRARY
+                0 NAP DROP
+                : NAPPED ( -- )  ." Res" ." ting"  10000000 NAP DROP  ." carried" ."  on" ;  NAPPED
+
+                """
+            );
+            await session.StandardInput.FlushAsync(cancellation);
+
+            var seen = new StringBuilder();
+            var buffer = new char[256];
+
+            while (!seen.ToString().Contains("Resting") && await session.StandardOutput.ReadAsync(buffer, cancellation) is > 0 and var count) {
+                seen.Append(buffer, 0, count);
+            }
+
+            await Task.Delay(300, cancellation);
+            await session.StandardInput.WriteAsync("\x03");
+            await session.StandardInput.FlushAsync(cancellation);
+            await session.StandardInput.WriteAsync("BYE\n");
+            await session.StandardInput.FlushAsync(cancellation);
+
+            seen.Append(await session.StandardOutput.ReadToEndAsync(cancellation));
+
+            Assert.Contains("NAPPED: NAP: User interrupt.", seen.ToString());
+            Assert.DoesNotContain("carried on", seen.ToString());
+        }
+        finally {
+            session.Kill(entireProcessTree: true);
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task PicturesFitTheTerminal() {
         Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
 
