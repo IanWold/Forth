@@ -771,7 +771,7 @@ internal static partial class Words {
     };
 
     internal static string Shown(string path) =>
-        Path.GetRelativePath(Environment.CurrentDirectory, path) is var relative && !relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative) ? relative : path;
+        WorkingFolder.Current is { } folder && Path.GetRelativePath(folder, Path.GetFullPath(path, folder)) is var relative && !relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative) ? relative : path;
 
     public static string Duration(double seconds) {
         var rounded = seconds > 0 ? Math.Round(seconds, Math.Clamp(2 - (int)Math.Floor(Math.Log10(seconds)), 0, 15)) : 0;

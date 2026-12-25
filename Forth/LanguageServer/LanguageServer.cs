@@ -36,6 +36,12 @@ internal class LanguageServer(Stream input, Stream output) {
         var failed = false;
 
         foreach (var file in files) {
+            if (!WorkingFolder.TryFull(file, out _)) {
+                Write(Theme.Paint($"Unable to read {file}: {WorkingFolder.Deleted}", Role.Error, Theme.OnErrors));
+                failed = true;
+                continue;
+            }
+
             if (!File.Exists(file)) {
                 Write(Theme.Paint($"File not found: {file}", Role.Error, Theme.OnErrors));
                 failed = true;
@@ -589,7 +595,7 @@ internal class LanguageServer(Stream input, Stream output) {
         Of(("start", Of(("line", Number(line)), ("character", Number(start)))), ("end", Of(("line", Number(lastLine)), ("character", Number(end)))));
 
     private static string PathOf(string uri) =>
-        Uri.TryCreate(uri, UriKind.Absolute, out var parsed) && parsed.IsFile ? Path.GetFullPath(parsed.LocalPath) : Path.GetFullPath(Uri.EscapeDataString(uri));
+        Uri.TryCreate(uri, UriKind.Absolute, out var parsed) && parsed.IsFile ? Path.GetFullPath(parsed.LocalPath) : Path.GetFullPath(Uri.EscapeDataString(uri), WorkingFolder.Current ?? Path.GetTempPath());
 
     private static string[]? Disk(string path) {
         try {

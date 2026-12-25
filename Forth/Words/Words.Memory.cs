@@ -779,7 +779,7 @@ internal static partial class Words {
 
                 var system = state.FileSystem;
 
-                stateStack.Push(Register(state, 0, Deleting("DELETE-LATER", system, system is DiskSystem ? Path.GetFullPath(name) : name)));
+                stateStack.Push(Register(state, 0, Deleting("DELETE-LATER", system, system is not DiskSystem ? name : WorkingFolder.TryFull(name, out var full) ? full : null)));
 
                 return Result.Ok;
             }),
@@ -1158,14 +1158,14 @@ internal static partial class Words {
         return EndScope(state, depth, word.Call(state));
     }
 
-    private static Word Deleting(string name, FileSystem system, string path) => new(state => {
+    private static Word Deleting(string name, FileSystem system, string? path) => new(state => {
         var address = state.Stack.Pop();
 
         if (address != 0) {
             state.Memory.TryFree(address);
         }
 
-        return TemporaryFiles.Delete(system, path) is { } error ? error : Result.Ok;
+        return path is not null && TemporaryFiles.Delete(system, path) is { } error ? error : Result.Ok;
     }) { Name = name };
 
     private static Word BuiltIn(string name) =>

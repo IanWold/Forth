@@ -3,7 +3,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Forth;
 
-internal class Blocks(Memory memory, string path) {
+internal class Blocks(Memory memory, string? path) {
     public const int Size = 1024;
     public const int LineLength = 64;
     private const int Count = 8;
@@ -153,7 +153,7 @@ internal class Blocks(Memory memory, string path) {
 
     private SafeFileHandle? Open(bool create) {
         if (file is null && (create || File.Exists(path))) {
-            file = File.OpenHandle(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite);
+            file = File.OpenHandle(path ?? throw new DirectoryNotFoundException("Ian's Forth started in a folder that had been deleted."), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite);
         }
 
         return file;

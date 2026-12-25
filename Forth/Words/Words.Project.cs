@@ -166,6 +166,6 @@ internal static partial class Words {
             parts[i] = token.ToString();
         }
 
-        return describe(state.Project ??= new Project(Environment.CurrentDirectory), parts) is string problem ? Errors.Argument(problem) : Result.Ok;
+        return describe(state.Project ??= new Project(WorkingFolder.Current ?? ""), parts) is string problem ? Errors.Argument(problem) : Result.Ok;
     });
 }
