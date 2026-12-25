@@ -3,6 +3,8 @@ using System.Numerics;
 namespace Forth;
 
 internal static partial class Words {
+    private const int MaxModPowBits = 65536;
+
     private static WordSet BigWords() => new("Big integers") {
         ["BIG", """
             ( "digits" -- ) ( B: -- b )
@@ -480,7 +482,8 @@ internal static partial class Words {
 
                 BIG -2 BIG 3 BIG 5 B**MOD B.  \ 2
 
-            It throws exception -24 if b3 isn't above 0 or b2 is negative, and leaves all three numbers where they are.
+            It throws exception -24 if b3 isn't above 0 or b2 is negative, or if any of the three numbers has more than 65,536 bits, and leaves all three numbers where they are.
+            The limit keeps one B**MOD to a few minutes at most, since the time grows about sevenfold each time the numbers double in length, and above 8,192 bits TIMEOUT-EXECUTE and Ctrl+C stop it partway.
             For a negative power, find the inverse with BMODINV first.
 
             B**MOD isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -500,11 +503,42 @@ internal static partial class Words {
                     return Errors.Argument("Requires a modulus above 0.");
                 }
 
-                if (bigs.PeekAt(1).Sign < 0) {
+                var power = bigs.PeekAt(1);
+
+                if (power.Sign < 0) {
                     return Errors.Argument("Requires a power that isn't negative.");
                 }
 
-                var result = BigInteger.ModPow(bigs.PeekAt(2), bigs.PeekAt(1), modulus);
+                var number = bigs.PeekAt(2);
+                var bits = Math.Max(Math.Max(number.GetBitLength(), power.GetBitLength()), modulus.GetBitLength());
+
+                if (bits > MaxModPowBits) {
+                    return Errors.Argument($"Requires numbers of at most {MaxModPowBits} bits, not {bits}.");
+                }
+
+                BigInteger result;
+
+                if (bits <= 8192) {
+                    result = BigInteger.ModPow(number, power, modulus);
+                }
+                else {
+                    var start = number % modulus;
+                    var digits = power.ToByteArray(isUnsigned: true);
+
+                    result = BigInteger.One % modulus;
+
+                    for (var bit = power.GetBitLength() - 1; bit >= 0; bit--) {
+                        result = result * result % modulus;
+
+                        if ((digits[bit >> 3] >> (int)(bit & 7) & 1) != 0) {
+                            result = result * start % modulus;
+                        }
+
+                        if ((bit & 15) == 0 && state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
+                            return interrupted;
+                        }
+                    }
+                }
 
                 return ReplaceBigs(bigs, 3, result.Sign < 0 ? result + modulus : result);
             }),

@@ -4,6 +4,8 @@ using System.Security.Cryptography;
 namespace Forth;
 
 internal static partial class Words {
+    private const long MaxRounds = 10_000_000;
+
     private static WordSet HashWords() => new("Hashes and checksums") {
         ["SHA256", """
             ( addr1 u1 -- addr2 u2 )
@@ -182,7 +184,8 @@ internal static partial class Words {
             Store the key rather than the password, and check a password by making its key again and comparing them with DIGEST?.
             Each password needs a salt of its own, such as 16 bytes from RANDOM-BYTES, kept with the key, so that two people with the same password don't get the same key.
             It works on copies of the password and the salt outside Forth's memory, and doesn't clear the copies afterwards, so the password can stay in the process's memory until that memory is reused.
-            It throws exception -24 if u is less than 1, and -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
+            It takes at most 10,000,000 rounds, about four seconds, so a count of rounds that comes from outside the program can't keep it busy for hours.
+            It throws exception -24 if u is less than 1 or more than 10,000,000, and -12 if a character is above 255, since it isn't a byte, so use >UTF8 first for text.
 
             PBKDF2-SHA256 isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -203,8 +206,8 @@ internal static partial class Words {
                     return Errors.Range();
                 }
 
-                if (rounds < 1) {
-                    return Errors.Argument($"Requires at least 1 round, not {rounds}.");
+                if (rounds is < 1 or > MaxRounds) {
+                    return Errors.Argument($"Requires from 1 to {MaxRounds} rounds, not {rounds}.");
                 }
 
                 if (ReadBytes(state, password, passwordLength, out var key) is Error badPassword) {

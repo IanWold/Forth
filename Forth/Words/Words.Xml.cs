@@ -55,7 +55,8 @@ internal static partial class Words {
             It skips the DOCTYPE, comments and processing instructions, and reads CDATA as text.
             It turns the five entities that XML defines, such as &amp;, and character references, such as &#233;, into the characters they stand for.
             It leaves other entities as they're written, such as &nbsp;, because only a DOCTYPE can define them, so a document can't make it read other files or fill memory.
-            It throws exception -280 if the text isn't well-formed XML, with a message that gives the line and column of the problem.
+            It reads elements nested up to 1,000 deep, with up to 10,000 attributes on each, so a document made to cause trouble fails quickly rather than taking minutes.
+            It throws exception -280 if the text isn't well-formed XML, or goes past those limits, with a message that gives the line and column of the problem.
 
             S>XML is in the XML word list, so type ALSO XML before using it.
             It isn't part of the Forth 2012 standard, so other Forths may not have it.

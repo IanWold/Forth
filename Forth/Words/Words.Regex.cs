@@ -36,11 +36,11 @@ internal static partial class Words {
 
             Write patterns with S" rather than S\", so their \ characters stay as they are.
             To match a " character, which can't go inside S", write \x22.
-            It throws exception -268 if the pattern isn't valid, with a message that says what's wrong with it.
+            It throws exception -268 if the pattern isn't valid, with a message that says what's wrong with it, and -292 if it takes longer to search than REGEX-TIMEOUT allows, 5 seconds at first.
 
             MATCH? isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: GROUP, EACH-MATCH, REPLACE-ALL, SPLIT-MATCHES, SEARCH
+            See also: GROUP, EACH-MATCH, REPLACE-ALL, SPLIT-MATCHES, SEARCH, REGEX-TIMEOUT
             """
         ] =
             Regions((state, text, textLength, pattern, patternLength) => {
@@ -147,8 +147,8 @@ internal static partial class Words {
                         }
                     }
                 }
-                catch (RegexMatchTimeoutException) {
-                    return state.Scheduler.TimeLimit();
+                catch (RegexMatchTimeoutException exception) {
+                    return TimedOut(state, exception);
                 }
                 finally {
                     job.LastMatch = previous;
@@ -228,8 +228,8 @@ internal static partial class Words {
                         start = cell;
                     }
                 }
-                catch (RegexMatchTimeoutException) {
-                    return state.Scheduler.TimeLimit();
+                catch (RegexMatchTimeoutException exception) {
+                    return TimedOut(state, exception);
                 }
 
                 stateStack.Push(text + start, textLength - start);
@@ -283,8 +283,8 @@ internal static partial class Words {
                 try {
                     replaced = Compile(state, expression).Replace(input, substitute);
                 }
-                catch (RegexMatchTimeoutException) {
-                    return state.Scheduler.TimeLimit();
+                catch (RegexMatchTimeoutException exception) {
+                    return TimedOut(state, exception);
                 }
                 catch (ArgumentException exception) {
                     return new Error(Errors.InvalidPattern, exception.Message);
@@ -298,6 +298,30 @@ internal static partial class Words {
 
                 return Result.Ok;
             }),
+
+        ["REGEX-TIMEOUT", """
+            ( -- n )
+
+            Leaves how many milliseconds a regular expression can spend looking for a match before it throws exception -292.
+            It's 5,000 at first, which is 5 seconds, and it's a VALUE, so TO changes it.
+            When it's 0, a search can take as long as it needs.
+
+                10 TO REGEX-TIMEOUT
+                S" aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!" S" (a+)+$" ' MATCH? CATCH .  2DROP 2DROP  \ -292
+                5000 TO REGEX-TIMEOUT
+
+            Some patterns, such as (a+)+$, try twice as many ways to match for each character of text that almost matches, and text from outside the program can be made to do that.
+            The limit makes such a search stop with an error rather than leave the program stuck.
+            The time counts for each search: once for MATCH?, SCAN? and the whole of REPLACE-ALL, and once for each match that EACH-MATCH and SPLIT-MATCHES find.
+            Inside TIMEOUT-EXECUTE, whichever limit ends sooner stops the search.
+            Ctrl+C doesn't stop a search partway, so the limit is also what keeps Ctrl+C from waiting for one for ever.
+
+            REGEX-TIMEOUT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: MATCH?, TIMEOUT-EXECUTE, HTTP-TIMEOUT, CATCH
+            """
+        ] =
+            new Value(State.RegexTimeout),
     };
 
     private static Regex Compile(State state, string source, bool anchored = false) {
@@ -316,10 +340,20 @@ internal static partial class Words {
         }
 
         var pattern = (Pattern)found;
-        pattern.Limit = state.Scheduler.TimeLeft() ?? Regex.InfiniteMatchTimeout;
+        var limit = state.Memory[State.RegexTimeout];
+        var left = state.Scheduler.TimeLeft();
+
+        pattern.Limit = limit > 0 && (left is null || limit < left.Value.TotalMilliseconds)
+            ? TimeSpan.FromMilliseconds(Math.Min(limit, int.MaxValue - 1))
+            : left ?? Regex.InfiniteMatchTimeout;
 
         return pattern;
     }
+
+    private static Error TimedOut(State state, RegexMatchTimeoutException exception) =>
+        Scheduler.Expired(state.Job) || state.Job.Deadline != long.MaxValue && exception.MatchTimeout != TimeSpan.FromMilliseconds(Math.Min(state.Memory[State.RegexTimeout], int.MaxValue - 1))
+            ? state.Scheduler.TimeLimit()
+            : new Error(Errors.TimeLimit, $"Timed out after {exception.MatchTimeout.TotalMilliseconds} ms of matching, which REGEX-TIMEOUT sets.");
 
     private static Result FindMatch(State state, string input, string pattern, out Match match) {
         match = Match.Empty;
@@ -328,8 +362,8 @@ internal static partial class Words {
             match = Compile(state, pattern).Match(input);
             return Result.Ok;
         }
-        catch (RegexMatchTimeoutException) {
-            return state.Scheduler.TimeLimit();
+        catch (RegexMatchTimeoutException exception) {
+            return TimedOut(state, exception);
         }
         catch (ArgumentException exception) {
             return new Error(Errors.InvalidPattern, exception.Message);

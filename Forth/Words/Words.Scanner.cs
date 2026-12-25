@@ -99,8 +99,8 @@ internal static partial class Words {
                 try {
                     match = Compile(state, ReadText(state, address, length).ToString(), anchored: true).Match(scanner.Text, scanner.Index);
                 }
-                catch (RegexMatchTimeoutException) {
-                    return state.Scheduler.TimeLimit();
+                catch (RegexMatchTimeoutException exception) {
+                    return TimedOut(state, exception);
                 }
                 catch (ArgumentException exception) {
                     return new Error(Errors.InvalidPattern, exception.Message);

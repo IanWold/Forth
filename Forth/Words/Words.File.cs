@@ -956,6 +956,7 @@ internal static partial class Words {
 
             It reads the file as UTF-8 text, as READ-FILE does when the file was opened without BIN, so bytes that aren't UTF-8 read as U+FFFD, the replacement character.
             It throws exception -38 if there's no file with that name, -37 if it can't read it, or -59 if it holds more than 16,777,216 characters, the most a string can hold.
+            A file bigger than 67,108,864 bytes can't fit, even at 4 bytes a character, so for one of those it throws -59 before reading anything.
 
             Under FILE-SYSTEM-EXECUTE, it reads the file from that file system instead of the disk.
 
@@ -1800,7 +1801,13 @@ internal static partial class Words {
     }
 
     private static Result Slurp(State state, Fid file) {
-        var codes = new long[4096];
+        var left = file.CanSeek ? file.Length - file.Position : -1;
+
+        if (left > 4L * Memory.Limit) {
+            return new Error(Errors.AllocateFailed, $"Requires a file of at most {Memory.Limit} characters, but it has {left} bytes, more than that many characters can take even at 4 bytes each.");
+        }
+
+        var codes = new long[left >= 0 ? (int)Math.Clamp(left + 1, 1, Memory.Limit) : 4096];
         var count = 0;
 
         while (true) {

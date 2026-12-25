@@ -917,7 +917,8 @@ internal static partial class Words {
 
             The limit stops xt wherever Ctrl+C would: each time a loop in a definition goes round, and while it waits for MS, KEY, a command, a program, a socket, an HTTP request or a serial port.
             It stops a program that RUN or SYSTEM started too.
-            The regex words, such as MATCH?, stop when the time is up, so a pattern that would backtrack for ever stops as well.
+            The regex words, such as MATCH?, stop when the time is up, so a pattern that would backtrack for ever stops as well, and they stop by themselves after REGEX-TIMEOUT.
+            B**MOD on numbers of more than 8,192 bits, PBKDF2-SHA256 with many rounds, and the tar words on a big tar file stop partway too.
             Built-in words that run long without waiting, such as SORT on millions of numbers, finish first.
 
             Ctrl+C throws -28 instead, so CATCH can tell the two apart.

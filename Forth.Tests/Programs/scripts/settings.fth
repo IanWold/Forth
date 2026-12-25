@@ -50,6 +50,18 @@ T{ EXECUTABLE-PATH S" tides.fth" S" --config" S" tides.json" 4 RUN-ERRORS RAN ->
 T{ S\" station=9414290 days=2 every=30m feet=-1 left=0\n" PRINTED? -> TRUE }T
 S" " S" TIDES_CONFIG" SETENV
 
+TESTING a settings file over 1 MiB
+
+: BIG-SETTINGS ( -- )
+    1048578 DUP CHARS ALLOCATE THROW  2DUP SWAP BLANK
+    [CHAR] { OVER C!  [CHAR] } OVER 1048577 CHARS + C!
+    SWAP 2DUP S" big.json" SPIT-FILE  DROP FREE THROW ;
+
+T{ BIG-SETTINGS EXECUTABLE-PATH S" tides.fth" S" --config=big.json" 3 RUN-ERRORS RAN -> 2 }T
+T{ S" " PRINTED? -> TRUE }T
+T{ S\" big.json: Requires a settings file of at most 1048576 bytes, not 1048578.\n" COMPLAINED-FIRST? -> TRUE }T
+T{ S" big.json" DELETE-FILE -> 0 }T
+
 TESTING every problem at once
 
 S" x" S" TIDES_DAYS" SETENV

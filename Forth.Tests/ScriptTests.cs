@@ -575,6 +575,26 @@ public partial class ScriptTests {
         }
     }
 
+    [Fact(Timeout = 60_000)]
+    public async Task UntrustedInputLeavesNothingBehind() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(UntrustedInputLeavesNothingBehind));
+
+        using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["--test", Path.Combine(Suite.Root, "Forth.Tests/Programs/untrustedtest.fth")]) {
+            WorkingDirectory = workspace,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        })!;
+
+        var output = forth.StandardOutput.ReadToEndAsync(cancellation);
+        var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+        await forth.WaitForExitAsync(cancellation);
+
+        Assert.Equal(("", 0), (await errors, forth.ExitCode));
+        Assert.Matches(@"^\nEnd of untrusted input tests\n\d+ tests passed\.\n$", await output);
+    }
+
     [Fact(Timeout = 30_000)]
     public async Task BuiltProgramRuns() {
         var cancellation = TestContext.Current.CancellationToken;

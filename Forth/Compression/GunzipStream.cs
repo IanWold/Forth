@@ -1,9 +1,12 @@
 namespace Forth;
 
 internal class GunzipStream(Stream input) : ReadOnlyStream(input.Dispose) {
+    public const int MaxField = 1 << 20;
+
     private readonly Inflater inflater = new(input);
     private uint crc;
     private uint size;
+    private uint headerCrc;
     private bool inside;
     private bool started;
     private bool ended;
@@ -30,12 +33,14 @@ internal class GunzipStream(Stream input) : ReadOnlyStream(input.Dispose) {
                 return read;
             }
 
+            var at = inflater.NextByte;
+
             if (Word() != crc) {
-                throw Inflater.Invalid("Requires gzip data whose CRC32 matches what it holds.");
+                throw inflater.Invalid("Requires gzip data whose CRC32 matches what it holds.", at);
             }
 
             if (Word() != size) {
-                throw Inflater.Invalid("Requires gzip data whose length matches what it holds.");
+                throw inflater.Invalid("Requires gzip data whose length matches what it holds.", at + 4);
             }
 
             inside = false;
@@ -45,6 +50,7 @@ internal class GunzipStream(Stream input) : ReadOnlyStream(input.Dispose) {
     }
 
     private bool Header() {
+        var at = inflater.NextByte;
         var first = inflater.ReadByte();
 
         if (started) {
@@ -55,20 +61,27 @@ internal class GunzipStream(Stream input) : ReadOnlyStream(input.Dispose) {
             if (first < 0) {
                 return false;
             }
+
+            at = inflater.NextByte - 1;
+        }
+        else if (first < 0) {
+            throw inflater.Truncated();
         }
 
+        headerCrc = Checksum.Crc32([(byte)first]);
+
         if (first != 0x1F || Byte() != 0x8B) {
-            throw Inflater.Invalid("Requires gzip data, which starts with the bytes 31 and 139.");
+            throw inflater.Invalid("Requires gzip data, which starts with the bytes 31 and 139.", at);
         }
 
         if (Byte() != 8) {
-            throw Inflater.Invalid("Requires gzip data compressed with deflate.");
+            throw inflater.Invalid("Requires gzip data compressed with deflate.", at + 2);
         }
 
         var flags = Byte();
 
         if ((flags & 0xE0) != 0) {
-            throw Inflater.Invalid("Requires gzip data without reserved flags.");
+            throw inflater.Invalid("Requires gzip data without reserved flags.", at + 3);
         }
 
         for (var i = 0; i < 6; i++) {
@@ -85,21 +98,37 @@ internal class GunzipStream(Stream input) : ReadOnlyStream(input.Dispose) {
 
         for (var text = 8; text <= 16; text <<= 1) {
             if ((flags & text) != 0) {
-                while (Byte() != 0) {
+                for (var length = 0; Byte() != 0; length++) {
+                    if (length == MaxField) {
+                        throw inflater.Invalid($"Requires a gzip header whose name and comment are at most {MaxField} bytes each");
+                    }
                 }
             }
         }
 
         if ((flags & 2) != 0) {
-            Byte();
-            Byte();
+            var check = inflater.NextByte;
+            var expected = (ushort)headerCrc;
+
+            if ((Byte() | Byte() << 8) != expected) {
+                throw inflater.Invalid("Requires a gzip header whose CRC16 matches what it holds.", check);
+            }
         }
 
         return true;
     }
 
-    private int Byte() =>
-        inflater.ReadByte() is var value and >= 0 ? value : throw Inflater.Truncated();
+    private int Byte() {
+        var value = inflater.ReadByte();
+
+        if (value < 0) {
+            throw inflater.Truncated();
+        }
+
+        headerCrc = Checksum.Crc32([(byte)value], headerCrc);
+
+        return value;
+    }
 
     private uint Word() =>
         (uint)(Byte() | Byte() << 8 | Byte() << 16 | Byte() << 24);

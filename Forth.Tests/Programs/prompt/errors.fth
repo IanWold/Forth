@@ -174,7 +174,7 @@ S" 486" HEX>                         \ Error: HEX>: Requires hexadecimal digits 
 S" Zm9vY" BASE64>                     \ Error: BASE64>: Requires base64 whose last character makes a whole byte, not the one at index 4.
 S" MZX" BASE32>                       \ Error: BASE32>: Requires base32 whose last character makes a whole byte, not the one at index 2.
 S" 日" SHA256                        \ Error: SHA256: Requires bytes from 0 to 255, not 26085 at index 0, so use >UTF8 first for text.
-S" 100%" URL>                         \ Error: URL>: Requires two hexadecimal digits after the % at index 3.
+S" 100%" URL>                         \ Error: URL>: Requires two hexadecimal digits after the % at index 3, but the text ends at index 4.
 S" a%C3x" URL>                        \ Error: URL>: Requires UTF-8, not the malformed character at index 1.
 S" ab%E2%82" URL>                     \ Error: URL>: Requires the rest of the UTF-8 character that starts at index 2, but the text ends at index 8.
 S" 63c328" HEX> UTF8>                 \ Error: UTF8>: Requires UTF-8, not the malformed character at index 1.

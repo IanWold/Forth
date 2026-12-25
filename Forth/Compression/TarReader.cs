@@ -2,15 +2,26 @@ using System.Text;
 
 namespace Forth;
 
-internal class TarReader(Stream input) {
+internal class TarReader(Stream input, Action? check = null) {
+    public const int MaxRecord = 1 << 20;
+    public const long MaxSize = 1L << 62;
+
     private readonly byte[] header = new byte[512];
     private long skip;
     private long left;
+    private long offset;
+    private long at;
 
     public string Name { get; private set; } = "";
     public long Size { get; private set; }
     public bool IsFile { get; private set; }
     public bool IsFolder { get; private set; }
+
+    public static Action Checking(State state) => () => {
+        if (state.Interrupted && state.Scheduler.Check() is Error error) {
+            throw new Interruption(error);
+        }
+    };
 
     public static Stream Open(Stream file) {
         Span<byte> magic = stackalloc byte[2];
@@ -26,17 +37,21 @@ internal class TarReader(Stream input) {
         long? longSize = null;
 
         while (true) {
+            check?.Invoke();
             Skip(skip + left);
             skip = left = 0;
+            at = offset;
 
             var read = input.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+
+            offset += read;
 
             if (read == 0 || read == header.Length && !header.AsSpan().ContainsAnyExcept((byte)0)) {
                 return false;
             }
 
             if (read < header.Length) {
-                throw Invalid("Requires a tar file that doesn't end in the middle of a header.");
+                throw Invalid("Requires a tar file that doesn't end in the middle of a header");
             }
 
             var sum = 0L;
@@ -46,29 +61,29 @@ internal class TarReader(Stream input) {
             }
 
             if (Number(header.AsSpan(148, 8)) != sum) {
-                throw Invalid("Requires a tar file whose headers match their checksums.");
+                throw Invalid("Requires a tar file whose headers match their checksums");
             }
 
             var type = (char)header[156];
             var size = longSize ?? Number(header.AsSpan(124, 12));
 
-            if (size < 0) {
-                throw Invalid("Requires a tar file whose sizes aren't negative.");
+            if (size is < 0 or > MaxSize) {
+                throw Invalid("Requires a tar file whose sizes are from 0 to 2^62");
             }
 
             left = size;
             skip = (512 - size % 512) % 512;
 
             switch (type) {
-                case 'L' or 'x' when size > 1 << 20:
-                    throw Invalid("Requires a tar file whose long names and extended headers are at most 1 MB.");
+                case 'L' or 'x' when size > MaxRecord:
+                    throw Invalid($"Requires a tar file whose long names and extended headers are at most {MaxRecord} bytes");
 
                 case 'L':
                     longName = Text(Data(size));
                     continue;
 
                 case 'x':
-                    foreach (var (key, value) in Records(Text(Data(size)))) {
+                    foreach (var (key, value) in Records(Data(size))) {
                         if (key == "path") {
                             longName = value;
                         }
@@ -103,14 +118,31 @@ internal class TarReader(Stream input) {
     }
 
     public byte[] Data(long size) {
-        if (size > left) {
-            throw Invalid("Requires a tar file whose entries are as long as their headers say.");
+        if (size > left || size > Array.MaxLength) {
+            throw Invalid("Requires a tar file whose entries are as long as their headers say");
         }
 
-        var data = new byte[size];
+        if (input.CanSeek && input.Length - input.Position < size) {
+            throw Invalid("Requires a tar file that doesn't end in the middle of a file");
+        }
 
-        if (input.ReadAtLeast(data, data.Length, throwOnEndOfStream: false) < data.Length) {
-            throw Invalid("Requires a tar file that doesn't end in the middle of a file.");
+        var data = new byte[Math.Min(size, 1 << 16)];
+        var read = 0;
+
+        while (read < size) {
+            if (read == data.Length) {
+                Array.Resize(ref data, (int)Math.Min(size, data.Length * 2L));
+                check?.Invoke();
+            }
+
+            var got = input.Read(data, read, data.Length - read);
+
+            if (got == 0) {
+                throw Invalid("Requires a tar file that doesn't end in the middle of a file");
+            }
+
+            read += got;
+            offset += got;
         }
 
         left -= size;
@@ -125,10 +157,11 @@ internal class TarReader(Stream input) {
 
         if (input.CanSeek) {
             if (input.Position + count > input.Length) {
-                throw Invalid("Requires a tar file that doesn't end in the middle of a file.");
+                throw Invalid("Requires a tar file that doesn't end in the middle of a file");
             }
 
             input.Position += count;
+            offset += count;
             return;
         }
 
@@ -138,18 +171,24 @@ internal class TarReader(Stream input) {
             var read = input.Read(scratch, 0, (int)Math.Min(count, scratch.Length));
 
             if (read == 0) {
-                throw Invalid("Requires a tar file that doesn't end in the middle of a file.");
+                throw Invalid("Requires a tar file that doesn't end in the middle of a file");
             }
 
             count -= read;
+            offset += read;
+            check?.Invoke();
         }
     }
 
-    private static long Number(ReadOnlySpan<byte> field) {
+    private long Number(ReadOnlySpan<byte> field) {
         if ((field[0] & 0x80) != 0) {
             var value = (long)(field[0] & 0x3F);
 
             foreach (var digit in field[1..]) {
+                if (value > MaxSize >> 8) {
+                    throw Invalid("Requires a tar file whose sizes are from 0 to 2^62");
+                }
+
                 value = value << 8 | digit;
             }
 
@@ -168,7 +207,7 @@ internal class TarReader(Stream input) {
         }
 
         if (i < field.Length && field[i] is not ((byte)' ' or 0)) {
-            throw Invalid("Requires a tar file whose numbers are written in octal.");
+            throw Invalid("Requires a tar file whose numbers are written in octal");
         }
 
         return number;
@@ -180,26 +219,42 @@ internal class TarReader(Stream input) {
         return Encoding.UTF8.GetString(end < 0 ? field : field[..end]);
     }
 
-    private static List<(string Key, string Value)> Records(string text) {
+    private List<(string Key, string Value)> Records(ReadOnlySpan<byte> bytes) {
         var records = new List<(string, string)>();
-        var at = 0;
+        var place = 0;
 
-        while (at < text.Length) {
-            var space = text.IndexOf(' ', at);
-            var equals = space < 0 ? -1 : text.IndexOf('=', space);
-            var end = text.IndexOf('\n', Math.Max(equals, at));
+        while (place < bytes.Length) {
+            var rest = bytes[place..];
+            var space = rest.IndexOf((byte)' ');
+            var length = 0;
 
-            if (space < 0 || equals < 0 || end < 0) {
-                break;
+            for (var i = 0; i < space && i < 8; i++) {
+                length = rest[i] is >= (byte)'0' and <= (byte)'9' ? length * 10 + rest[i] - '0' : -1;
+
+                if (length < 0) {
+                    break;
+                }
             }
 
-            records.Add((text[(space + 1)..equals], text[(equals + 1)..end]));
-            at = end + 1;
+            if (space is < 1 or > 7 || length <= space + 2 || length > rest.Length || rest[length - 1] != '\n') {
+                throw Invalid("Requires extended header records whose lengths match them");
+            }
+
+            var record = rest[(space + 1)..(length - 1)];
+            var equals = record.IndexOf((byte)'=');
+
+            if (equals < 1) {
+                throw Invalid("Requires extended header records written as key=value");
+            }
+
+            records.Add((Encoding.UTF8.GetString(record[..equals]), Encoding.UTF8.GetString(record[(equals + 1)..])));
+            
+            place += length;
         }
 
         return records;
     }
 
-    private static Corrupt Invalid(string message) =>
-        new(message);
+    private Corrupt Invalid(string message) =>
+        new($"{message}, at byte {at}.");
 }

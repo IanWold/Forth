@@ -142,6 +142,7 @@ internal static partial class Words {
 
             It adds a --config option, as it adds --help, which names a file to read instead, as TIDES_CONFIG does.
             It's fine for tides.json not to be there, but the file that --config names has to be.
+            The file can be at most 1 MiB, 1,048,576 bytes, and one that's bigger is a problem with the settings, as a wrong value is, rather than something to read into memory.
             An empty string for the file reads no file and adds no --config, and an empty prefix reads no environment variables.
 
             It uses up the options and answers --help as PARSE-OPTIONS does.
@@ -331,6 +332,8 @@ internal static partial class Words {
         return Result.Ok;
     }
 
+    private const int MaxSettings = 1 << 20;
+
     private static Result ParseSettings(State state, string file, string prefix) {
         state.SettingsFile = file;
         state.SettingsPrefix = prefix;
@@ -412,9 +415,18 @@ internal static partial class Words {
             string? text = null;
 
             var read = Reading(state, path, opened => {
+                if (opened.CanSeek && opened.Length - opened.Position > MaxSettings) {
+                    return new Error(Errors.AllocateFailed, $"{path}: Requires a settings file of at most {MaxSettings} bytes, not {opened.Length - opened.Position}");
+                }
+
                 var builder = new StringBuilder();
+                var count = 0;
 
                 for (var code = opened.Read(); code >= 0; code = opened.Read()) {
+                    if (++count > MaxSettings) {
+                        return new Error(Errors.AllocateFailed, $"{path}: Requires a settings file of at most {MaxSettings} characters");
+                    }
+
                     builder.Append(code is >= 0 and <= 0x10FFFF && Rune.IsValid((int)code) ? new Rune((int)code) : Rune.ReplacementChar);
                 }
 

@@ -700,6 +700,20 @@ XML skips a DOCTYPE, so it expands no entities and fetches nothing, and nothing 
 If a word ever does, it will keep each entry inside the folder it's given.
 The limits that a program might need to change are settings, and the rest are fixed.
 
+The limits are these, and each is in the help of the words it applies to.
+JSON nests up to 1,000 deep, and JSON@ and JSONF@ refuse a number written with more than 4,300 digits, as Python does, since working out what it stands for takes seconds.
+XML nests up to 1,000 deep, with up to 10,000 attributes on an element, and a CSV row holds up to 65,536 fields.
+A zip file lists up to 1,000,000 files in up to 64 MiB, and a gzip header's name or comment and a tar file's long name or extended header are up to 1 MiB each.
+B**MOD takes numbers of up to 65,536 bits, PARSE-SETTINGS reads a settings file of up to 1 MiB, and SLURP-FILE refuses a file of more than 64 MiB before reading any of it, since it could never fit in a string.
+PBKDF2-SHA256 takes from 1 to 10,000,000 rounds, which is about four seconds at most.
+The language server reads a message of up to 64 MiB, and skips a bigger one without keeping it.
+A regex stops after REGEX-TIMEOUT milliseconds of matching, 5,000 unless the program changes it, which makes it the one limit here that's a setting.
+A word that can run long within its limits, as B**MOD can above 8,192 bits, PBKDF2-SHA256 can with many rounds and the tar readers can on a big file, stops for TIMEOUT-EXECUTE and Ctrl+C partway through.
+
+Each format has a corpus in Forth.Tests/Programs/untrusted, of valid files, malformed ones and ones at the limits, and untrustedtest.fth checks the code and the place each one gives.
+It also cuts every valid file short at every length, and runs thousands of damaged copies of them, and only the format's own codes may come back, with nothing left allocated or open.
+FUZZ_SEED and FUZZ_ROUNDS change how it damages them, and an input that the run catches doing something else is kept in the format's found folder once it's fixed.
+
 ## Security code is checked as if someone else maintained it
 
 Code whose mistakes are security problems is either maintained elsewhere, by people who specialize in it, or verified as rigorously as if it were.

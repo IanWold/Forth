@@ -3,6 +3,9 @@ using System.Text;
 namespace Forth;
 
 internal class Xml(XmlElement root) {
+    public const int MaxDepth = 1000;
+    public const int MaxAttributes = 10000;
+
     private XmlElement? lastParent;
     private string? lastName;
     private int lastMatch;
@@ -198,7 +201,7 @@ internal class Xml(XmlElement root) {
             var open = new List<object>();
 
             while (true) {
-                position++;
+                var opening = position++;
 
                 if (!TryName(out var name)) {
                     return false;
@@ -218,6 +221,11 @@ internal class Xml(XmlElement root) {
                 }
 
                 if (!empty) {
+                    if (open.Count == MaxDepth) {
+                        position = opening;
+                        return Fail($"expected elements nested at most {MaxDepth} deep");
+                    }
+
                     open.Add(element);
                 }
 
@@ -290,6 +298,7 @@ internal class Xml(XmlElement root) {
 
         private bool TryAttributes(XmlElement element, out bool empty) {
             empty = false;
+            HashSet<string>? seen = null;
 
             while (true) {
                 var spaced = SkipSpace();
@@ -311,11 +320,26 @@ internal class Xml(XmlElement root) {
                     return Fail("expected a space, > or />");
                 }
 
+                var written = element.Attributes;
+                var count = written is null ? 0 : written.Count / 2;
+
+                if (count == MaxAttributes) {
+                    return Fail($"expected at most {MaxAttributes} attributes on an element");
+                }
+
                 if (!TryName(out var name)) {
                     return false;
                 }
 
-                if (element.Attribute(name) is not null) {
+                if (written is not null && count >= 8 && seen is null) {
+                    seen = new HashSet<string>(count * 2, StringComparer.Ordinal);
+
+                    for (var i = 0; i < written.Count; i += 2) {
+                        seen.Add(written[i]);
+                    }
+                }
+
+                if (seen is not null ? !seen.Add(name) : element.Attribute(name) is not null) {
                     return Fail($"expected only one {name} attribute");
                 }
 
@@ -396,6 +420,12 @@ internal class Xml(XmlElement root) {
 
             while (position < text.Length && text[position] != '<') {
                 var c = text[position];
+
+                if (c == '>' && position >= start + 2 && text[position - 1] == ']' && text[position - 2] == ']') {
+                    position -= 2;
+
+                    return Fail("expected ]]&gt; in place of ]]> in text, since ]]> only ends CDATA");
+                }
 
                 if (c is '&' or '\r' || c < ' ' && c is not ('\t' or '\n')) {
                     builder ??= new StringBuilder();

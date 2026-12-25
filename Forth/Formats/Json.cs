@@ -6,6 +6,7 @@ namespace Forth;
 
 internal class Json(object? root) {
     public const int MaxDepth = 1000;
+    public const int MaxDigits = 4300;
 
     private static readonly object True = true;
     private static readonly object False = false;

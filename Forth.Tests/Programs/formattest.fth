@@ -26,7 +26,7 @@ T{ S\" \"a\"\"b\"\n" ROWS S\" a\"b|;" S= -> TRUE }T
 T{ S\" \"\",\"\"\"\"\n" ROWS S\" |\"|;" S= -> TRUE }T
 T{ S\" \"ab\"c,d\n" ROWS S" abc|d|;" S= -> TRUE }T
 T{ S\" a\"b,c\n" ROWS S\" a\"b|c|;" S= -> TRUE }T
-T{ S\" \"abc\n" ROWS S\" abc\n|;" S= -> TRUE }T
+T{ S\" \"abc\n" S" rows.csv" SPIT-FILE S" rows.csv" R/O OPEN-FILE THROW DUP ' ROW ' EACH-ROW CATCH NIP NIP SWAP CLOSE-FILE THROW -> -39 }T
 T{ S\" é,日本,😀\n" ROWS S" é|日本|😀|;" S= -> TRUE }T
 T{ S\" é\n" R/O BIN ROWS-IN NIP -> 4 }T
 
@@ -244,14 +244,14 @@ T{ S\" -----BEGIN A-----\nSG\n  kh\n-----END A-----\n" PEM> S" Hi!" S= -> TRUE }
 T{ TWO-BLOCKS PEM> S" Hi!" S= -> TRUE }T
 T{ TWO-BLOCKS 39 /STRING PEM> S" Yes" S= -> TRUE }T
 T{ S\" -----BEGIN X-----\n-----END X-----\n" PEM> NIP -> 0 }T
-T{ S" " ' PEM> CATCH NIP NIP -> -273 }T
-T{ S" SGkh" ' PEM> CATCH NIP NIP -> -273 }T
+T{ S" " ' PEM> CATCH NIP NIP -> -39 }T
+T{ S" SGkh" ' PEM> CATCH NIP NIP -> -39 }T
 T{ S\" -----BEGIN A-----\nSGkh\n-----END B-----\n" ' PEM> CATCH NIP NIP -> -273 }T
 T{ S\" -----BEGIN A-----\nSG!h\n-----END A-----\n" ' PEM> CATCH NIP NIP -> -273 }T
-T{ S\" -----BEGIN A-----\nSGkh\n" ' PEM> CATCH NIP NIP -> -273 }T
+T{ S\" -----BEGIN A-----\nSGkh\n" ' PEM> CATCH NIP NIP -> -39 }T
 T{ S\" -----BEGIN A-----\nSG!h\n-----END A-----\n-----BEGIN B-----\nWWVz\n-----END B-----\n" ' PEM> CATCH NIP NIP -> -273 }T
 T{ S\" -----BEGIN A-----\nSGkh\n-----END B-----\n-----BEGIN B-----\nWWVz\n-----END B-----\n" ' PEM> CATCH NIP NIP -> -273 }T
-T{ S" -----BEGIN A-----" ' PEM> CATCH NIP NIP -> -273 }T
+T{ S" -----BEGIN A-----" ' PEM> CATCH NIP NIP -> -39 }T
 T{ 0 -1 ' PEM> CATCH NIP NIP -> -9 }T
 
 TESTING SHA256 HMAC-SHA256
@@ -309,8 +309,8 @@ T{ S" %ED%A0%80" ' URL> CATCH NIP NIP -> -273 }T
 T{ S" %C0%AF" ' URL> CATCH NIP NIP -> -273 }T
 T{ S" %C3" ' URL> CATCH NIP NIP -> -39 }T
 T{ S" a%E2%82" ' URL> CATCH NIP NIP -> -39 }T
-T{ S" 100%" ' URL> CATCH NIP NIP -> -273 }T
-T{ S" %4" ' URL> CATCH NIP NIP -> -273 }T
+T{ S" 100%" ' URL> CATCH NIP NIP -> -39 }T
+T{ S" %4" ' URL> CATCH NIP NIP -> -39 }T
 T{ S" %4g" ' URL> CATCH NIP NIP -> -273 }T
 T{ S" %%41" ' URL> CATCH NIP NIP -> -273 }T
 

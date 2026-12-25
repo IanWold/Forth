@@ -752,6 +752,30 @@ PREVIOUS
 
 The words that unpack data throw an exception rather than fill memory when the result would be more than a string can hold, so a small file that unpacks to something huge does no harm.
 
+## Data you didn't write
+
+A file that someone sends you, an answer from a server or an upload can be damaged, cut short, or made to cause trouble, and the words in this guide expect that. Each format throws its own exception for input it can't read, with a message that says where the trouble starts, so `CATCH` can deal with it and `ERROR$` can tell the person who sent it:
+
+```forth
+ALSO JSON
+S\" {\"station\": \"North ridge\", \"wind\": 12,}" ' S>JSON CATCH .  2DROP  \ -270
+-270 ERROR$ TYPE  \ Invalid JSON at line 1, column 39: expected a key in double quotes.
+PREVIOUS
+```
+
+The decoders tell input that stops partway apart from input that's wrong. `UTF8>` throws -39 for bytes that end in the middle of a character, as they can when they arrive from a socket a few at a time, and -273 for bytes that can never be UTF-8, so a program knows whether to wait for more or to give up:
+
+```forth
+S" 636166c3" HEX> ' UTF8> CATCH .  2DROP  \ -39
+S" 636166c328" HEX> ' UTF8> CATCH .  2DROP  \ -273
+```
+
+`GUNZIP`, `INFLATE`, `PEM>` and `URL>` do the same, and the CSV words throw -39 for a file that ends inside quotes, while `BASE64>` and `BASE32>` are lenient, as most programs that read them are, so check that a key or a token decodes to as many bytes as it should.
+
+Each reader also has limits, so that a few bytes of input can't make it nest forever, fill memory or work for minutes: JSON and XML nest up to 1,000 deep, a CSV row has up to 65,536 fields, a zip file lists up to 1,000,000 files, and `JSON@` refuses a number written with more than 4,300 digits. Each word's help gives its limits. A regular expression stops matching after `REGEX-TIMEOUT` milliseconds, 5,000 unless you change it, since some patterns backtrack for hours on text made for them, and `TIMEOUT-EXECUTE` puts a limit on everything a word does.
+
+Archives keep each file's name as it was written, and the person who made one can write any name, such as `../../.profile`. `EACH-ZIP-FILE` and `EACH-TAR-FILE` give you those names as they are, so check one before you write a file by it on the disk. `ZIP-SYSTEM` and `TAR-SYSTEM` leave out names that start with `/` or have `..` in them, so a word that reads through them can't reach outside the archive. `EACH-TAR-FILE` reads a tar file as it goes, so it runs your word on the files before any damage further on, and a program that should only act on a whole, sound archive runs it once to check, then again to act.
+
 ## Secrets
 
 `RANDOM` and `CHOOSE` are quick and repeatable, which suits games and tests, but someone who sees a few of their numbers can work out the rest. `RANDOM-BYTES` gets bytes from the operating system's secure generator instead, for anything that has to be hard to guess, such as a token in a link that resets a password:

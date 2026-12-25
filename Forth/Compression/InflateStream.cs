@@ -18,11 +18,12 @@ internal class InflateStream(Stream input, bool zlib) : ReadOnlyStream(input.Dis
             started = true;
 
             if (zlib) {
+                var at = inflater.NextByte;
                 var method = Byte();
                 var flags = Byte();
 
                 if ((method & 0x0F) != 8 || method >> 4 > 7 || (method << 8 | flags) % 31 != 0) {
-                    throw Inflater.Invalid("Requires zlib data, which starts with a deflate header.");
+                    throw inflater.Invalid("Requires zlib data, which starts with a deflate header.", at);
                 }
 
                 if ((flags & 0x20) != 0) {
@@ -45,13 +46,23 @@ internal class InflateStream(Stream input, bool zlib) : ReadOnlyStream(input.Dis
 
         ended = true;
 
-        if (zlib && (uint)(Byte() << 24 | Byte() << 16 | Byte() << 8 | Byte()) != adler) {
-            throw Inflater.Invalid("Requires zlib data whose Adler-32 matches what it holds.");
+        if (zlib) {
+            var at = inflater.NextByte;
+
+            if ((uint)(Byte() << 24 | Byte() << 16 | Byte() << 8 | Byte()) != adler) {
+                throw inflater.Invalid("Requires zlib data whose Adler-32 matches what it holds.", at);
+            }
+        }
+
+        var after = inflater.NextByte;
+
+        if (inflater.ReadByte() >= 0) {
+            throw inflater.Invalid("Requires nothing after the compressed data", after);
         }
 
         return 0;
     }
 
     private int Byte() =>
-        inflater.ReadByte() is var value and >= 0 ? value : throw Inflater.Truncated();
+        inflater.ReadByte() is var value and >= 0 ? value : throw inflater.Truncated();
 }

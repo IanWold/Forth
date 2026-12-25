@@ -28,6 +28,9 @@ internal static partial class Words {
             EXECUTE runs the template, OUTFILE-EXECUTE writes what it prints to a file, and >STRING-EXECUTE makes a string of it.
             If HTML-ESCAPE is TRUE, the template escapes what its code prints, to suit a web page.
 
+            A template is a program, since its blocks can run any word, so make one only from text you'd INCLUDE, never from what someone else sends, such as a form on a web page or a file from a download.
+            To put text from outside into a page, give it to the template's word on the stack and TYPE it from a block, as AGE does above, with HTML-ESCAPE on for a web page.
+
             It throws exception -22 if a {{ has no }}, if a control structure such as DO is unfinished at the end, or if a block ends the definition with ; or [.
             An error in the code says which line of the string the code is on.
             It can't be used while a definition is being written.
@@ -53,6 +56,7 @@ internal static partial class Words {
                 \ </ul>
 
             The lines with only {{ 4 1 DO }} and {{ LOOP }} on them don't print, since they hold nothing but blocks and white space.
+            The file is a program, as TEMPLATE explains, so read only a template file you'd INCLUDE.
 
             An error in the code says the file's name and the line, as it would for INCLUDE.
             It throws exception -38 if the file isn't there, -37 if it can't be read, and -22 for the same mistakes as TEMPLATE.

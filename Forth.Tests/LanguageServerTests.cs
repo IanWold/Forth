@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -188,6 +189,17 @@ public partial class LanguageServerTests {
 
         Assert.Single(await server.Open("broken-unknown-word.fth", text));
         Assert.Empty(await server.Change("broken-unknown-word.fth", text.Replace("CELCIUS", "CELSIUS")));
+        Assert.Equal(0, await server.Exit());
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task DropsAMessageTooBigToRead() {
+        await using var server = await LanguageClient.Start(Folder, TestContext.Current.CancellationToken);
+
+        await server.Write(Encoding.ASCII.GetBytes($"X-Padding: {new string('a', 1 << 20)}\r\nContent-Length: {70 << 20}\r\n\r\n"));
+        await server.Write(new byte[70 << 20]);
+
+        Assert.Single(await server.Open("broken-unknown-word.fth"));
         Assert.Equal(0, await server.Exit());
     }
 

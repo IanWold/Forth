@@ -1,0 +1,465 @@
+TESTING untrusted input: the readers and the corpus in untrusted/
+
+MARKER UNTRUSTED-FORGET
+ALSO JSON ALSO XML
+
+VARIABLE ACTIVE
+VARIABLE WHY
+VARIABLE PROBLEMS
+VARIABLE NAMED
+VARIABLE COUNTED
+MEMORY-SYSTEM VALUE SCRATCH
+
+: >READER ( input -- xt )  @ ;
+: TEXT-INPUT? ( input -- flag )  CELL+ @ ;
+: >SEEDS ( input -- a-addr )  2 CELLS + ;
+: CUT-OFF ( input -- n )  3 CELLS + @ ;
+: ALLOWED? ( n input -- flag )
+    OVER 0= IF  2DROP TRUE EXIT  THEN
+    3 CELLS +  BEGIN  DUP @  WHILE  2DUP @ = IF  2DROP TRUE EXIT  THEN  CELL+  REPEAT  2DROP FALSE ;
+
+: READ-JSON ( addr u -- )  S>JSON FREE THROW ;
+: READ-XML ( addr u -- )  S>XML FREE THROW ;
+: DROP-ROW ( i*x n -- )  0 ?DO  2DROP  LOOP ;
+: READ-ROWS ( addr u -- )  S>FILE DUP CLOSE-LATER DROP  ['] DROP-ROW EACH-ROW ;
+: READ-GZIP ( addr u -- )  GUNZIP 2DROP ;
+: READ-ZLIB ( addr u -- )  INFLATE 2DROP ;
+: SPIT-BYTES ( addr u -- )  S" input" W/O BIN CREATE-FILE THROW >R  R@ WRITE-FILE THROW  R> CLOSE-FILE THROW ;
+: UNZIP-ONE ( addr u -- )  S" input" UNZIP-FILE DROP FREE THROW ;
+: ZIP-HERE ( addr u -- )  SPIT-BYTES  S" input" ['] UNZIP-ONE EACH-ZIP-FILE ;
+: READ-ZIP ( addr u -- )  SCRATCH ['] ZIP-HERE FILE-SYSTEM-EXECUTE ;
+: UNTAR-ONE ( addr u -- )  S" input" UNTAR-FILE DROP FREE THROW ;
+: TAR-HERE ( addr u -- )  SPIT-BYTES  S" input" ['] UNTAR-ONE EACH-TAR-FILE ;
+: READ-TAR ( addr u -- )  SCRATCH ['] TAR-HERE FILE-SYSTEM-EXECUTE ;
+: READ-PEM ( addr u -- )  PEM> 2DROP ;
+: READ-BASE64 ( addr u -- )  BASE64> 2DROP ;
+: READ-BASE32 ( addr u -- )  BASE32> 2DROP ;
+: READ-HEX ( addr u -- )  HEX> 2DROP ;
+: READ-URL ( addr u -- )  URL> 2DROP ;
+: READ-UTF8 ( addr u -- )  UTF8> 2DROP ;
+: READ-UTF16 ( addr u -- )  UTF16> 2DROP ;
+: READ-VARINTS ( addr u -- )  BEGIN  DUP  WHILE  2DUP VARINT@ NIP /STRING  REPEAT  2DROP ;
+
+CREATE JSON-INPUT  ' READ-JSON , TRUE , 0 , -270 , 0 ,
+CREATE XML-INPUT  ' READ-XML , TRUE , 0 , -280 , 0 ,
+CREATE CSV-INPUT  ' READ-ROWS , TRUE , 0 , -39 , -11 , -59 , 0 ,
+CREATE GZIP-INPUT  ' READ-GZIP , FALSE , 0 , -39 , -288 , -59 , 0 ,
+CREATE DEFLATE-INPUT  ' READ-ZLIB , FALSE , 0 , -39 , -288 , -21 , -59 , 0 ,
+CREATE ZIP-INPUT  ' READ-ZIP , FALSE , 0 , -289 , -21 , -59 , 0 ,
+CREATE TAR-INPUT  ' READ-TAR , FALSE , 0 , -289 , -59 , 0 ,
+CREATE PEM-INPUT  ' READ-PEM , TRUE , 0 , -39 , -273 , 0 ,
+CREATE BASE64-INPUT  ' READ-BASE64 , TRUE , 0 , -273 , 0 ,
+CREATE BASE32-INPUT  ' READ-BASE32 , TRUE , 0 , -273 , 0 ,
+CREATE HEX-INPUT  ' READ-HEX , TRUE , 0 , -273 , 0 ,
+CREATE URL-INPUT  ' READ-URL , TRUE , 0 , -39 , -273 , 0 ,
+CREATE UTF8-INPUT  ' READ-UTF8 , FALSE , 0 , -39 , -273 , 0 ,
+CREATE UTF16-INPUT  ' READ-UTF16 , FALSE , 0 , -39 , -273 , 0 ,
+CREATE VARINT-INPUT  ' READ-VARINTS , FALSE , 0 , -39 , -273 , 0 ,
+
+: TRY-INPUT ( addr u -- )  ACTIVE @ >READER SCOPE-EXECUTE ;
+: CAUGHT ( addr u -- n )  ['] TRY-INPUT CATCH  DUP IF  NIP NIP  DUP ERROR$ WHY $!  THEN ;
+: UNTRUSTED ( addr u -- addr2 u2 )  S" untrusted/%s" FORMAT PROGRAM-PATH ;
+: LOADED ( addr u -- addr2 u2 )  UNTRUSTED  ACTIVE @ TEXT-INPUT? IF  R/O  ELSE  R/O BIN  THEN  OPEN-FILE THROW  DUP SLURP-FID  ROT CLOSE-FILE THROW ;
+: CORPUS ( addr u input -- n )  ACTIVE !  LOADED  OVER >R  CAUGHT  R> FREE THROW ;
+: SAID? ( addr u -- flag )  WHY $@ 2SWAP SEARCH NIP NIP ;
+: PROBLEM ( -- )  1 PROBLEMS +!  ." INCORRECT RESULT: " ;
+: VALID-ONE ( addr u -- )  2DUP ACTIVE @ CORPUS ?DUP IF  PROBLEM >R TYPE ."  gave " R> . WHY $@ TYPE CR  ELSE  2DROP  THEN ;
+: VALID ( input addr u -- n )  ROT DUP ACTIVE !  >SEEDS $!  0 PROBLEMS !  ACTIVE @ >SEEDS $@ BL ['] VALID-ONE SPLIT  PROBLEMS @ ;
+
+TESTING the valid files in the corpus, which every reader reads
+
+T{ JSON-INPUT S" json/valid/stations.json json/valid/scalars.json json/valid/nested.json json/valid/unicode.json json/valid/number.json" VALID -> 0 }T
+T{ XML-INPUT S" xml/valid/catalog.xml xml/valid/minimal.xml xml/valid/text.xml xml/valid/unicode.xml xml/valid/other-entity.xml" VALID -> 0 }T
+T{ CSV-INPUT S" csv/valid/harvest.csv csv/valid/harvest-crlf.csv csv/valid/empty.csv csv/valid/no-final-line-break.csv" VALID -> 0 }T
+T{ GZIP-INPUT S" gzip/valid/note.txt.gz gzip/valid/poem.gz gzip/valid/stored.gz gzip/valid/empty.gz gzip/valid/two-members.gz gzip/valid/every-field.gz" VALID -> 0 }T
+T{ DEFLATE-INPUT S" deflate/valid/hello.zz deflate/valid/poem.zz deflate/valid/stored.zz deflate/valid/empty.zz deflate/valid/fast.zz" VALID -> 0 }T
+T{ ZIP-INPUT S" zip/valid/site.zip zip/valid/empty.zip zip/valid/commented.zip zip/valid/odd-names.zip" VALID -> 0 }T
+T{ TAR-INPUT S" tar/valid/garden.tar tar/valid/garden.tar.gz tar/valid/long-name.tar tar/valid/pax.tar tar/valid/empty.tar" VALID -> 0 }T
+T{ PEM-INPUT S" pem/valid/certificate.pem pem/valid/chain.pem pem/valid/crlf.pem pem/valid/empty-block.pem" VALID -> 0 }T
+T{ BASE64-INPUT S" base64/valid/hello.b64 base64/valid/wrapped.b64 base64/valid/url.b64 base64/valid/empty.b64" VALID -> 0 }T
+T{ BASE32-INPUT S" base32/valid/hello.b32 base32/valid/long.b32 base32/valid/unpadded.b32" VALID -> 0 }T
+T{ HEX-INPUT S" hex/valid/hello.hex hex/valid/spaced.hex hex/valid/upper.hex" VALID -> 0 }T
+T{ URL-INPUT S" url/valid/query.url url/valid/plain.url url/valid/emoji.url" VALID -> 0 }T
+T{ UTF8-INPUT S" utf8/valid/mixed.txt utf8/valid/ascii.txt utf8/valid/edges.txt" VALID -> 0 }T
+T{ UTF16-INPUT S" utf16/valid/mixed.txt utf16/valid/ascii.txt utf16/valid/bom.txt" VALID -> 0 }T
+T{ VARINT-INPUT S" varint/valid/numbers.bin varint/valid/one.bin" VALID -> 0 }T
+
+TESTING what the valid files hold, where a reader is lenient or keeps names as they're written
+
+: NAME+ ( addr u -- )  NAMED $+!  S" |" NAMED $+! ;
+: ZIP-NAMES ( addr u -- addr2 u2 )  S" " NAMED $!  UNTRUSTED ['] NAME+ EACH-ZIP-FILE  NAMED $@ ;
+: TAR-NAMES ( addr u -- addr2 u2 )  S" " NAMED $!  UNTRUSTED ['] NAME+ EACH-TAR-FILE  NAMED $@ ;
+: TOP-NAMES ( -- )  S" *" ['] NAME+ GLOB ;
+: ZIP-TOP ( addr u -- addr2 u2 )
+    S" " NAMED $!  UNTRUSTED R/O BIN OPEN-FILE THROW  DUP ZIP-SYSTEM  DUP ['] TOP-NAMES FILE-SYSTEM-EXECUTE
+    FREE THROW  CLOSE-FILE THROW  NAMED $@ ;
+: TAR-TOP ( addr u -- addr2 u2 )
+    S" " NAMED $!  UNTRUSTED R/O BIN OPEN-FILE THROW  DUP TAR-SYSTEM  DUP ['] TOP-NAMES FILE-SYSTEM-EXECUTE
+    FREE THROW  CLOSE-FILE THROW  NAMED $@ ;
+: NAME-LENGTH ( addr u -- )  NIP COUNTED ! ;
+: XML-TEXT ( addr u -- addr2 u2 )  UNTRUSTED SLURP-FILE  OVER >R  S>XML  R> FREE THROW  S" " 2 PICK XML$@ SAVE-MEM  ROT FREE THROW ;
+: BYTES-IN ( addr u xt -- addr2 u2 )  >R  UNTRUSTED SLURP-FILE  OVER R> SWAP >R  EXECUTE SAVE-MEM  R> FREE THROW ;
+
+T{ S" zip/valid/odd-names.zip" ZIP-NAMES S" ok.txt|../outside.txt|/rooted.txt|C:\win.txt|a\..\..\b.txt|" COMPARE -> 0 }T
+T{ S" zip/valid/odd-names.zip" ZIP-TOP S" C:\win.txt|a\..\..\b.txt|ok.txt|" COMPARE -> 0 }T
+T{ S" zip/valid/site.zip" ZIP-NAMES S" index.html|css/style.css|" COMPARE -> 0 }T
+T{ S" tar/valid/garden.tar" TAR-NAMES S" notes/plan.txt|notes/seeds.txt|" COMPARE -> 0 }T
+T{ S" tar/valid/garden.tar.gz" TAR-TOP S" notes|" COMPARE -> 0 }T
+T{ S" tar/valid/pax.tar" TAR-NAMES S" café-☕-" SEARCH NIP NIP -> TRUE }T
+T{ S" tar/valid/long-name.tar" TAR-NAMES NIP -> 159 }T
+T{ S" xml/valid/other-entity.xml" XML-TEXT OVER >R S" &nbsp;&copy;" COMPARE R> FREE THROW -> 0 }T
+T{ S" base64/valid/url.b64" ' BASE64> BYTES-IN SWAP FREE THROW -> 50 }T
+T{ S" base32/valid/unpadded.b32" ' BASE32> BYTES-IN OVER >R S" Hello" COMPARE R> FREE THROW -> 0 }T
+
+TESTING the malformed files in the corpus, each with its code and where it goes wrong
+
+T{ S" json/malformed/bad-escape.json" JSON-INPUT CORPUS S" line 1, column 4:" SAID? -> -270 TRUE }T
+T{ S" json/malformed/bare-exponent.json" JSON-INPUT CORPUS S" line 1, column 4:" SAID? -> -270 TRUE }T
+T{ S" json/malformed/comment.json" JSON-INPUT CORPUS S" line 1, column 9:" SAID? -> -270 TRUE }T
+T{ S" json/malformed/control-character.json" JSON-INPUT CORPUS S" line 1, column 4:" SAID? -> -270 TRUE }T
+T{ S" json/malformed/empty.json" JSON-INPUT CORPUS S" line 1, column 1:" SAID? -> -270 TRUE }T
+T{ S" json/malformed/leading-zero.json" JSON-INPUT CORPUS S" line 1, column 3:" SAID? -> -270 TRUE }T
+T{ S" json/malformed/lone-minus.json" JSON-INPUT CORPUS S" line 1, column 3:" SAID? -> -270 TRUE }T
+T{ S" json/malformed/missing-colon.json" JSON-INPUT CORPUS S" line 1, column 6:" SAID? -> -270 TRUE }T
+T{ S" json/malformed/not-a-number.json" JSON-INPUT CORPUS S" line 1, column 2:" SAID? -> -270 TRUE }T
+T{ S" json/malformed/single-quotes.json" JSON-INPUT CORPUS S" line 1, column 2:" SAID? -> -270 TRUE }T
+T{ S" json/malformed/third-line.json" JSON-INPUT CORPUS S" line 3, column 8:" SAID? -> -270 TRUE }T
+T{ S" json/malformed/trailing-comma.json" JSON-INPUT CORPUS S" line 1, column 9:" SAID? -> -270 TRUE }T
+T{ S" json/malformed/trailing-text.json" JSON-INPUT CORPUS S" line 1, column 10:" SAID? -> -270 TRUE }T
+T{ S" json/malformed/two-values.json" JSON-INPUT CORPUS S" line 1, column 3:" SAID? -> -270 TRUE }T
+T{ S" json/malformed/unclosed-array.json" JSON-INPUT CORPUS S" line 1, column 6:" SAID? -> -270 TRUE }T
+T{ S" json/malformed/unclosed-string.json" JSON-INPUT CORPUS S" line 1, column 13:" SAID? -> -270 TRUE }T
+T{ S" json/malformed/unquoted-key.json" JSON-INPUT CORPUS S" line 1, column 2:" SAID? -> -270 TRUE }T
+
+T{ S" xml/malformed/cdata-end-in-text.xml" XML-INPUT CORPUS S" line 1, column 6:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/duplicate-attribute.xml" XML-INPUT CORPUS S" line 1, column 11:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/empty.xml" XML-INPUT CORPUS S" line 1, column 1:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/less-than-in-attribute.xml" XML-INPUT CORPUS S" line 1, column 7:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/mismatched.xml" XML-INPUT CORPUS S" line 1, column 7:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/null-reference.xml" XML-INPUT CORPUS S" line 1, column 4:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/text-before-root.xml" XML-INPUT CORPUS S" line 1, column 1:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/third-line.xml" XML-INPUT CORPUS S" line 3, column 3:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/two-roots.xml" XML-INPUT CORPUS S" line 1, column 5:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/unclosed-cdata.xml" XML-INPUT CORPUS S" line 1, column 18:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/unclosed-comment.xml" XML-INPUT CORPUS S" line 1, column 18:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/unclosed.xml" XML-INPUT CORPUS S" line 1, column 11:" SAID? -> -280 TRUE }T
+T{ S" xml/malformed/unquoted-attribute.xml" XML-INPUT CORPUS S" line 1, column 6:" SAID? -> -280 TRUE }T
+
+T{ S" csv/malformed/unclosed.csv" CSV-INPUT CORPUS S" field 2 of row 1," SAID? -> -39 TRUE }T
+T{ S" csv/malformed/unclosed-third-row.csv" CSV-INPUT CORPUS S" field 3 of row 3," SAID? -> -39 TRUE }T
+
+T{ S" gzip/malformed/bad-block-type.gz" GZIP-INPUT CORPUS S" at byte 10." SAID? -> -288 TRUE }T
+T{ S" gzip/malformed/bad-crc.gz" GZIP-INPUT CORPUS S" at byte 25." SAID? -> -288 TRUE }T
+T{ S" gzip/malformed/bad-header-crc.gz" GZIP-INPUT CORPUS S" whose CRC16 matches what it holds, at byte 45." SAID? -> -288 TRUE }T
+T{ S" gzip/malformed/bad-magic.gz" GZIP-INPUT CORPUS S" at byte 0." SAID? -> -288 TRUE }T
+T{ S" gzip/malformed/bad-method.gz" GZIP-INPUT CORPUS S" at byte 2." SAID? -> -288 TRUE }T
+T{ S" gzip/malformed/bad-size.gz" GZIP-INPUT CORPUS S" at byte 29." SAID? -> -288 TRUE }T
+T{ S" gzip/malformed/cut-header.gz" GZIP-INPUT CORPUS S" ends at byte 3." SAID? -> -39 TRUE }T
+T{ S" gzip/malformed/cut-trailer.gz" GZIP-INPUT CORPUS S" ends at byte 32." SAID? -> -39 TRUE }T
+T{ S" gzip/malformed/distance-too-far.gz" GZIP-INPUT CORPUS S" at byte 12." SAID? -> -288 TRUE }T
+T{ S" gzip/malformed/not-gzip.gz" GZIP-INPUT CORPUS S" at byte 0." SAID? -> -288 TRUE }T
+T{ S" gzip/malformed/oversubscribed-lengths.gz" GZIP-INPUT CORPUS S" at byte 19." SAID? -> -288 TRUE }T
+T{ S" gzip/malformed/reserved-flags.gz" GZIP-INPUT CORPUS S" at byte 3." SAID? -> -288 TRUE }T
+T{ S" gzip/malformed/stored-length-mismatch.gz" GZIP-INPUT CORPUS S" at byte 14." SAID? -> -288 TRUE }T
+T{ S" gzip/malformed/trailing-garbage.gz" GZIP-INPUT CORPUS S" at byte 33." SAID? -> -288 TRUE }T
+
+T{ S" deflate/malformed/after-end.zz" DEFLATE-INPUT CORPUS S" Requires nothing after the compressed data, at byte 13." SAID? -> -288 TRUE }T
+T{ S" deflate/malformed/bad-adler.zz" DEFLATE-INPUT CORPUS S" at byte 17." SAID? -> -288 TRUE }T
+T{ S" deflate/malformed/bad-block-type.zz" DEFLATE-INPUT CORPUS S" at byte 2." SAID? -> -288 TRUE }T
+T{ S" deflate/malformed/bad-check.zz" DEFLATE-INPUT CORPUS S" stored block whose length matches its check, at byte 4." SAID? -> -288 TRUE }T
+T{ S" deflate/malformed/bad-method.zz" DEFLATE-INPUT CORPUS S" stored block whose length matches its check, at byte 4." SAID? -> -288 TRUE }T
+T{ S" deflate/malformed/cut-adler.zz" DEFLATE-INPUT CORPUS S" ends at byte 19." SAID? -> -39 TRUE }T
+T{ S" deflate/malformed/cut-header.zz" DEFLATE-INPUT CORPUS S" ends at byte 1." SAID? -> -39 TRUE }T
+T{ S" deflate/malformed/dictionary.zz" DEFLATE-INPUT CORPUS S" preset dictionary" SAID? -> -21 TRUE }T
+T{ S" deflate/malformed/distance-too-far.zz" DEFLATE-INPUT CORPUS S" at byte 4." SAID? -> -288 TRUE }T
+T{ S" deflate/malformed/oversubscribed-lengths.zz" DEFLATE-INPUT CORPUS S" at byte 11." SAID? -> -288 TRUE }T
+
+T{ S" zip/malformed/bad-crc.zip" ZIP-INPUT CORPUS S" note.txt to match its CRC32" SAID? -> -289 TRUE }T
+T{ S" zip/malformed/bzip2.zip" ZIP-INPUT CORPUS S" compression method 12" SAID? -> -21 TRUE }T
+T{ S" zip/malformed/cut-end.zip" ZIP-INPUT CORPUS S" ends with a list of the files" SAID? -> -289 TRUE }T
+T{ S" zip/malformed/encrypted.zip" ZIP-INPUT CORPUS S" note.txt is encrypted" SAID? -> -21 TRUE }T
+T{ S" zip/malformed/list-outside.zip" ZIP-INPUT CORPUS S" list of files inside the zip file" SAID? -> -289 TRUE }T
+T{ S" zip/malformed/local-header-moved.zip" ZIP-INPUT CORPUS S" note.txt to be where the list" SAID? -> -289 TRUE }T
+T{ S" zip/malformed/name-past-list.zip" ZIP-INPUT CORPUS S" name to fit in the list" SAID? -> -289 TRUE }T
+T{ S" zip/malformed/not-zip.zip" ZIP-INPUT CORPUS S" ends with a list of the files" SAID? -> -289 TRUE }T
+T{ S" zip/malformed/size-lies.zip" ZIP-INPUT CORPUS S" note.txt has 100000000" SAID? -> -59 TRUE }T
+T{ S" zip/malformed/size-lies-small.zip" ZIP-INPUT CORPUS S" note.txt to be as long as" SAID? -> -289 TRUE }T
+T{ S" zip/malformed/too-many-claimed.zip" ZIP-INPUT CORPUS S" list of files inside the zip file" SAID? -> -289 TRUE }T
+
+T{ S" tar/malformed/bad-checksum.tar" TAR-INPUT CORPUS S" checksums, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/cut-data.tar" TAR-INPUT CORPUS S" middle of a file, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/cut-header.tar" TAR-INPUT CORPUS S" middle of a header, at byte 1024." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/huge-size.tar" TAR-INPUT CORPUS S" from 0 to 2^62, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/negative-size.tar" TAR-INPUT CORPUS S" from 0 to 2^62, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/not-octal.tar" TAR-INPUT CORPUS S" octal, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/not-tar.tar" TAR-INPUT CORPUS S" checksums, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/pax-length-wrong.tar" TAR-INPUT CORPUS S" lengths match them, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/pax-no-equals.tar" TAR-INPUT CORPUS S" key=value, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/pax-no-line-break.tar" TAR-INPUT CORPUS S" lengths match them, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/second-bad-checksum.tar" TAR-INPUT CORPUS S" checksums, at byte 1024." SAID? -> -289 TRUE }T
+T{ S" tar/malformed/second-bad-checksum.tar" ' TAR-NAMES CATCH NIP NIP  NAMED $@ S" plan.txt|" COMPARE -> -289 0 }T
+NAMED $FREE
+
+T{ S" pem/malformed/bad-character.pem" PEM-INPUT CORPUS S" not * at index 23." SAID? -> -273 TRUE }T
+T{ S" pem/malformed/bad-length.pem" PEM-INPUT CORPUS S" ends at index 25." SAID? -> -273 TRUE }T
+T{ S" pem/malformed/control-in-label.pem" PEM-INPUT CORPUS S" character 1 at index 13." SAID? -> -273 TRUE }T
+T{ S" pem/malformed/early-padding.pem" PEM-INPUT CORPUS S" not at index 23." SAID? -> -273 TRUE }T
+T{ S" pem/malformed/mismatched-label.pem" PEM-INPUT CORPUS S" line at index 26 to name DATA" SAID? -> -273 TRUE }T
+T{ S" pem/malformed/no-begin.pem" PEM-INPUT CORPUS S" before a -----BEGIN line." SAID? -> -39 TRUE }T
+T{ S" pem/malformed/no-end.pem" PEM-INPUT CORPUS S" ends at index 26." SAID? -> -39 TRUE }T
+
+T{ S" base64/malformed/bad-character.b64" BASE64-INPUT CORPUS S" not $ at index 4." SAID? -> -273 TRUE }T
+T{ S" base64/malformed/early-padding.b64" BASE64-INPUT CORPUS S" not at index 2." SAID? -> -273 TRUE }T
+T{ S" base64/malformed/one-left-over.b64" BASE64-INPUT CORPUS S" the one at index 4." SAID? -> -273 TRUE }T
+T{ S" base32/malformed/bad-character.b32" BASE32-INPUT CORPUS S" not 1 at index 5." SAID? -> -273 TRUE }T
+T{ S" base32/malformed/early-padding.b32" BASE32-INPUT CORPUS S" not at index 4." SAID? -> -273 TRUE }T
+T{ S" hex/malformed/not-hex.hex" HEX-INPUT CORPUS S" not g at index 7." SAID? -> -273 TRUE }T
+T{ S" hex/malformed/odd.hex" HEX-INPUT CORPUS S" the one at index 4 has no partner." SAID? -> -273 TRUE }T
+
+T{ S" url/malformed/bad-utf8.url" URL-INPUT CORPUS S" at index 3." SAID? -> -273 TRUE }T
+T{ S" url/malformed/cut-character.url" URL-INPUT CORPUS S" ends at index 6." SAID? -> -39 TRUE }T
+T{ S" url/malformed/cut-escape.url" URL-INPUT CORPUS S" % at index 3, but the text ends at index 4." SAID? -> -39 TRUE }T
+T{ S" url/malformed/not-hex.url" URL-INPUT CORPUS S" % at index 4." SAID? -> -273 TRUE }T
+T{ S" url/malformed/surrogate.url" URL-INPUT CORPUS S" at index 0." SAID? -> -273 TRUE }T
+
+T{ S" utf8/malformed/above-unicode.txt" UTF8-INPUT CORPUS S" at index 0." SAID? -> -273 TRUE }T
+T{ S" utf8/malformed/cut-character.txt" UTF8-INPUT CORPUS S" starts at index 4, but the bytes end at index 6." SAID? -> -39 TRUE }T
+T{ S" utf8/malformed/overlong.txt" UTF8-INPUT CORPUS S" at index 3." SAID? -> -273 TRUE }T
+T{ S" utf8/malformed/stray-continuation.txt" UTF8-INPUT CORPUS S" at index 2." SAID? -> -273 TRUE }T
+T{ S" utf8/malformed/surrogate.txt" UTF8-INPUT CORPUS S" at index 1." SAID? -> -273 TRUE }T
+T{ S" utf16/malformed/cut-pair.txt" UTF16-INPUT CORPUS S" starts at index 4, but the bytes end at index 6." SAID? -> -39 TRUE }T
+T{ S" utf16/malformed/lone-high.txt" UTF16-INPUT CORPUS S" at index 4." SAID? -> -273 TRUE }T
+T{ S" utf16/malformed/lone-low.txt" UTF16-INPUT CORPUS S" at index 4." SAID? -> -273 TRUE }T
+T{ S" utf16/malformed/odd-length.txt" UTF16-INPUT CORPUS S" the unit at index 4." SAID? -> -39 TRUE }T
+T{ S" varint/malformed/cut.bin" VARINT-INPUT CORPUS S" they end at index 1." SAID? -> -39 TRUE }T
+T{ S" varint/malformed/too-big.bin" VARINT-INPUT CORPUS S" carries on at index 9." SAID? -> -273 TRUE }T
+T{ S" varint/malformed/too-long.bin" VARINT-INPUT CORPUS S" carries on at index 9." SAID? -> -273 TRUE }T
+
+TESTING the limits on untrusted input
+
+: DIGITS-READ ( addr u -- n )  UNTRUSTED SLURP-FILE  OVER >R  S>JSON  R> FREE THROW  S" [0]" 2 PICK ['] JSON@ CATCH  DUP IF  NIP NIP NIP  DUP ERROR$ WHY $!  ELSE  NIP  THEN  SWAP FREE THROW ;
+: FRACTION-READ ( addr u -- n )  UNTRUSTED SLURP-FILE  OVER >R  S>JSON  R> FREE THROW  S" [0]" 2 PICK ['] JSONF@ CATCH  DUP IF  NIP NIP NIP  DUP ERROR$ WHY $!  ELSE  FDROP  THEN  SWAP FREE THROW ;
+
+T{ S" json/limits/depth-1000.json" JSON-INPUT CORPUS -> 0 }T
+T{ S" json/limits/depth-1001.json" JSON-INPUT CORPUS S" line 1, column 1001: arrays and objects nested more than 1000 deep" SAID? -> -270 TRUE }T
+T{ S" json/limits/digits-4300.json" DIGITS-READ S" at most 4300 digits" SAID? -> -11 FALSE }T
+T{ S" json/limits/digits-4301.json" DIGITS-READ S" at most 4300 digits, not 4301." SAID? -> -11 TRUE }T
+T{ S" json/limits/fraction-4300.json" FRACTION-READ -> 0 }T
+T{ S" json/limits/fraction-4301.json" FRACTION-READ S" at most 4300 digits, not 4301." SAID? -> -11 TRUE }T
+
+T{ S" xml/limits/depth-1000.xml" XML-INPUT CORPUS -> 0 }T
+T{ S" xml/limits/depth-1001.xml" XML-INPUT CORPUS S" line 1, column 3001: expected elements nested at most 1000 deep" SAID? -> -280 TRUE }T
+
+VARIABLE BUILT
+VARIABLE ROW-AT
+: ATTRIBUTES ( n -- addr u )  S" <a" BUILT $!  0 ?DO  I S"  n%d=''" FORMAT BUILT $+!  LOOP  S" />" BUILT $+!  BUILT $@ ;
+: FIELDS ( n -- addr u )  DUP CHARS ALLOCATE THROW  SWAP 2DUP [CHAR] , FILL  1- 2DUP CHARS + 10 SWAP C!  1+  OVER ROW-AT !  ;
+: COUNT-ROW ( i*x n -- )  DUP COUNTED !  DROP-ROW ;
+: ROW-WIDTH ( addr u -- n )  S>FILE DUP CLOSE-LATER DROP  ['] COUNT-ROW EACH-ROW  COUNTED @ ;
+: WIDEST ( addr u field line -- )  DROP 1+ COUNTED @ MAX COUNTED !  2DROP ;
+: CSV-WIDTH ( addr u -- n )  0 COUNTED !  SPIT-BYTES  S" input" ['] WIDEST READ-CSV  COUNTED @ ;
+
+T{ XML-INPUT ACTIVE !  10000 ATTRIBUTES CAUGHT -> 0 }T
+T{ 10001 ATTRIBUTES CAUGHT S" line 1, column 88894: expected at most 10000 attributes on an element" SAID? -> -280 TRUE }T
+T{ BUILT $FREE -> }T
+
+T{ 65536 FIELDS ' ROW-WIDTH SCOPE-EXECUTE ROW-AT @ FREE THROW -> 65536 }T
+T{ 65537 FIELDS ' ROW-WIDTH ' SCOPE-EXECUTE CATCH NIP NIP NIP ROW-AT @ FREE THROW -> -11 }T
+T{ -11 ERROR$ S" at most 65536 fields, but row 1 has more" SEARCH NIP NIP -> TRUE }T
+T{ 65536 FIELDS SCRATCH ' CSV-WIDTH FILE-SYSTEM-EXECUTE ROW-AT @ FREE THROW -> 65536 }T
+T{ 65537 FIELDS SCRATCH ' CSV-WIDTH ' FILE-SYSTEM-EXECUTE CATCH NIP NIP NIP NIP ROW-AT @ FREE THROW -> -11 }T
+
+: GZIP-NAMED ( u -- addr u2 )
+    S" 1f8b0808000000000003" HEX> BUILT $!  DUP CHARS ALLOCATE THROW  SWAP 2DUP [CHAR] a FILL  2DUP BUILT $+!  DROP FREE THROW
+    S" 0003000000000000000000" HEX> BUILT $+!  BUILT $@ ;
+
+T{ GZIP-INPUT ACTIVE !  1048576 GZIP-NAMED CAUGHT -> 0 }T
+T{ 1048577 GZIP-NAMED CAUGHT S" at most 1048576 bytes each, at byte 1048586." SAID? -> -288 TRUE }T
+T{ BUILT $FREE -> }T
+
+: SPARSE ( addr u -- )
+    LOADED  S" sparse.zip" W/O BIN CREATE-FILE THROW >R
+    67112960. R@ RESIZE-FILE THROW  67112862. R@ REPOSITION-FILE THROW
+    OVER SWAP R@ WRITE-FILE THROW  FREE THROW  R> CLOSE-FILE THROW ;
+: SPARSE-NAMES ( addr u -- n )  ZIP-INPUT ACTIVE !  SPARSE  S" sparse.zip" ['] 2DROP ['] EACH-ZIP-FILE CATCH  DUP IF  NIP NIP NIP  DUP ERROR$ WHY $!  THEN ;
+
+T{ S" zip/limits/entries-tail.bin" SPARSE-NAMES S" at most 1000000 files, listed in at most 67108864 bytes, not 1000001 in 46000046." SAID? -> -289 TRUE }T
+T{ S" zip/limits/listing-tail.bin" SPARSE-NAMES S" not 1 in 67108865." SAID? -> -289 TRUE }T
+T{ S" sparse.zip" DELETE-FILE -> 0 }T
+
+T{ S" tar/limits/long-name-over.tar" TAR-INPUT CORPUS S" at most 1048576 bytes, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/limits/pax-over.tar" TAR-INPUT CORPUS S" at most 1048576 bytes, at byte 0." SAID? -> -289 TRUE }T
+T{ S" tar/limits/long-name-limit.tar.gz" TAR-INPUT CORPUS -> 0 }T
+T{ 0 COUNTED !  S" tar/limits/long-name-limit.tar.gz" UNTRUSTED ' NAME-LENGTH EACH-TAR-FILE  COUNTED @ -> 1048575 }T
+
+TESTING cut-off input: every prefix of every valid file gives the reader's code for input that ends early, or reads
+
+2VARIABLE PLACE
+: PREFIXES ( addr u -- )
+    DUP 0 ?DO
+        OVER I CAUGHT  DUP 0<>  OVER ACTIVE @ CUT-OFF <>  AND IF
+            PROBLEM  ." cut to " I .  ." characters, " PLACE 2@ TYPE ."  gave " . WHY $@ TYPE CR
+        ELSE  DROP  THEN
+    LOOP  2DROP ;
+: CUT-ONE ( addr u -- )  2DUP PLACE 2!  LOADED  DUP 4096 > IF  DROP FREE THROW EXIT  THEN  OVER >R  PREFIXES  R> FREE THROW ;
+: CUT-SHORT ( input -- n )  DUP ACTIVE !  0 PROBLEMS !  >SEEDS $@ BL ['] CUT-ONE SPLIT  PROBLEMS @ ;
+
+T{ JSON-INPUT CUT-SHORT -> 0 }T
+T{ XML-INPUT CUT-SHORT -> 0 }T
+T{ CSV-INPUT CUT-SHORT -> 0 }T
+T{ GZIP-INPUT CUT-SHORT -> 0 }T
+T{ DEFLATE-INPUT CUT-SHORT -> 0 }T
+T{ ZIP-INPUT CUT-SHORT -> 0 }T
+T{ TAR-INPUT CUT-SHORT -> 0 }T
+T{ PEM-INPUT CUT-SHORT -> 0 }T
+T{ BASE64-INPUT CUT-SHORT -> 0 }T
+T{ BASE32-INPUT CUT-SHORT -> 0 }T
+T{ HEX-INPUT CUT-SHORT -> 0 }T
+T{ URL-INPUT CUT-SHORT -> 0 }T
+T{ UTF8-INPUT CUT-SHORT -> 0 }T
+T{ UTF16-INPUT CUT-SHORT -> 0 }T
+T{ VARINT-INPUT CUT-SHORT -> 0 }T
+
+TESTING fuzzing: damaged copies of the valid files give only each reader's own codes, set FUZZ_SEED and FUZZ_ROUNDS to change the run
+
+: SETTING ( addr u n1 -- n2 )  >R  GETENV S>N? IF  R> DROP  ELSE  DROP R>  THEN ;
+S" FUZZ_SEED" 61 SETTING CONSTANT FUZZ-SEED
+S" FUZZ_ROUNDS" 2000 SETTING CONSTANT FUZZ-ROUNDS
+
+16384 CONSTANT ROOM
+CREATE CASE-BYTES ROOM CHARS ALLOT
+VARIABLE CASE-LENGTH
+VARIABLE CASE-SEED
+VARIABLE ROUNDS-RUN
+CREATE SEED-TABLE 64 CELLS ALLOT
+VARIABLE #LOADED
+
+: >SEED ( n -- a-addr )  4 * CELLS SEED-TABLE + ;
+: LOAD-SEED ( addr u -- )
+    #LOADED @ 16 = IF  2DROP EXIT  THEN
+    2DUP LOADED  DUP 4096 > IF  DROP FREE THROW 2DROP EXIT  THEN
+    #LOADED @ >SEED 2!  #LOADED @ >SEED 2 CELLS + 2!  1 #LOADED +! ;
+: DROP-SEEDS ( -- )  #LOADED @ 0 ?DO  I >SEED 2@ DROP FREE THROW  LOOP  0 #LOADED ! ;
+: SEED-BYTES ( n -- addr u )  >SEED 2@ ;
+: SEED-NAME ( n -- addr u )  >SEED 2 CELLS + 2@ ;
+
+: AT-CASE ( n -- c-addr )  CHARS CASE-BYTES + ;
+: SPOT ( -- n )  CASE-LENGTH @ 1+ CHOOSE ;
+: SOME ( -- n )  CASE-LENGTH @ CHOOSE ;
+: GAP {: n u -- :}  n AT-CASE  n u + AT-CASE  CASE-LENGTH @ n - CHARS MOVE  u CASE-LENGTH +! ;
+: SHUT {: n u -- :}  n u + AT-CASE  n AT-CASE  CASE-LENGTH @ n - u - CHARS MOVE  u NEGATE CASE-LENGTH +! ;
+: FITS? ( u -- flag )  CASE-LENGTH @ + ROOM <= ;
+: FLIP ( -- )  CASE-LENGTH @ IF  SOME AT-CASE  DUP C@  1 8 CHOOSE LSHIFT XOR  SWAP C!  THEN ;
+: ADD-BYTE ( -- )  1 FITS? IF  SPOT  DUP 1 GAP  256 CHOOSE SWAP AT-CASE C!  THEN ;
+: CUT-BYTE ( -- )  CASE-LENGTH @ IF  SOME 1 SHUT  THEN ;
+: SPLICE ( -- )
+    #LOADED @ CHOOSE SEED-BYTES  DUP 1+ CHOOSE /STRING  {: from length :}
+    SPOT {: at :}  ROOM at - length MIN {: count :}
+    from at AT-CASE count CHARS MOVE  at count + CASE-LENGTH ! ;
+: ENLARGE ( -- )
+    ACTIVE @ TEXT-INPUT? IF
+        9 FITS? IF  SPOT  DUP 9 GAP  AT-CASE 9 [CHAR] 9 FILL  THEN  EXIT
+    THEN
+    CASE-LENGTH @ 4 < IF  EXIT  THEN
+    CASE-LENGTH @ 3 - CHOOSE AT-CASE  4 CHOOSE IF  $FF OVER C!  $FF OVER CHAR+ C!  $FF OVER 2 CHARS + C!  $7F SWAP 3 CHARS + C!  ELSE  4 $FF FILL  THEN ;
+: REPEAT-PART ( -- )
+    CASE-LENGTH @ 0= IF  EXIT  THEN
+    SOME {: from :}  CASE-LENGTH @ from - 64 MIN 1+ CHOOSE {: count :}
+    count FITS? 0= IF  EXIT  THEN
+    SPOT {: at :}  at count GAP
+    from at < IF  from  ELSE  from count +  THEN  AT-CASE  at AT-CASE  count CHARS MOVE ;
+: MUTATE ( -- )
+    6 CHOOSE CASE
+        0 OF  FLIP  ENDOF
+        1 OF  ADD-BYTE  ENDOF
+        2 OF  CUT-BYTE  ENDOF
+        3 OF  SPLICE  ENDOF
+        4 OF  ENLARGE  ENDOF
+        REPEAT-PART
+    ENDCASE ;
+: MAKE-CASE ( -- )
+    #LOADED @ CHOOSE DUP CASE-SEED !  SEED-BYTES  DUP CASE-LENGTH !  CASE-BYTES SWAP CHARS MOVE
+    4 CHOOSE 1+ 0 DO  MUTATE  LOOP ;
+
+: SHOW-CASE ( -- )
+    CASE-BYTES CASE-LENGTH @  ACTIVE @ TEXT-INPUT? IF  ['] >UTF8 CATCH IF  2DROP S" (not UTF-8)" TYPE EXIT  THEN  THEN
+    >HEX TYPE ;
+: ATTEMPT ( -- n )
+    CASE-BYTES CASE-LENGTH @  2000 ['] TRY-INPUT ['] TIMEOUT-EXECUTE CATCH
+    DUP IF  >R 2DROP 2DROP R>  DUP ERROR$ WHY $!  THEN ;
+: REPORT ( n -- )
+    PROBLEM  ." fuzzing " CASE-SEED @ SEED-NAME TYPE  ."  with seed " FUZZ-SEED .  ." round " ROUNDS-RUN @ .
+    ." gave " . WHY $@ TYPE  ."  Input: " SHOW-CASE CR ;
+: FUZZ-ROUND ( -- )  MAKE-CASE  ATTEMPT  DUP ACTIVE @ ALLOWED? IF  DROP  ELSE  REPORT  THEN ;
+: FUZZ-ROUNDS-RUN ( -- )  FUZZ-SEED TO SEED  FUZZ-ROUNDS 0 ?DO  I ROUNDS-RUN !  FUZZ-ROUND  LOOP ;
+
+TASK FUZZER  FUZZER CONSTRUCT
+
+: FUZZ ( input -- n )
+    DUP ACTIVE !  0 PROBLEMS !  >SEEDS $@ BL ['] LOAD-SEED SPLIT
+    ['] FUZZ-ROUNDS-RUN FUZZER START-TASK  FUZZER ['] JOIN CATCH  ?DUP IF  NIP  DUP ERROR$ WHY $!  REPORT  THEN
+    DROP-SEEDS  PROBLEMS @ ;
+
+T{ JSON-INPUT FUZZ -> 0 }T
+T{ XML-INPUT FUZZ -> 0 }T
+T{ CSV-INPUT FUZZ -> 0 }T
+T{ GZIP-INPUT FUZZ -> 0 }T
+T{ DEFLATE-INPUT FUZZ -> 0 }T
+T{ ZIP-INPUT FUZZ -> 0 }T
+T{ TAR-INPUT FUZZ -> 0 }T
+T{ PEM-INPUT FUZZ -> 0 }T
+T{ BASE64-INPUT FUZZ -> 0 }T
+T{ BASE32-INPUT FUZZ -> 0 }T
+T{ HEX-INPUT FUZZ -> 0 }T
+T{ URL-INPUT FUZZ -> 0 }T
+T{ UTF8-INPUT FUZZ -> 0 }T
+T{ UTF16-INPUT FUZZ -> 0 }T
+T{ VARINT-INPUT FUZZ -> 0 }T
+
+TESTING what the readers leave behind when they work, fail or run out of time
+
+: STOPPED ( addr u input -- n )  ACTIVE !  LOADED  OVER >R  0 ['] TRY-INPUT ['] TIMEOUT-EXECUTE CATCH  DUP IF  >R 2DROP 2DROP R>  THEN  R> FREE THROW ;
+: SETTLED? ( n -- flag )  DUP 0= SWAP -292 = OR ;
+
+T{ S" json/valid/stations.json" JSON-INPUT STOPPED SETTLED? -> TRUE }T
+T{ S" xml/valid/catalog.xml" XML-INPUT STOPPED SETTLED? -> TRUE }T
+T{ S" csv/valid/harvest.csv" CSV-INPUT STOPPED SETTLED? -> TRUE }T
+T{ S" gzip/valid/poem.gz" GZIP-INPUT STOPPED SETTLED? -> TRUE }T
+T{ S" zip/valid/site.zip" ZIP-INPUT STOPPED SETTLED? -> TRUE }T
+T{ S" tar/valid/garden.tar.gz" TAR-INPUT STOPPED SETTLED? -> TRUE }T
+
+: OPENED ( addr u -- fileid )  UNTRUSTED R/O BIN OPEN-FILE THROW  DUP CLOSE-LATER DROP ;
+: GUNZIPPED ( addr u -- fileid )  OPENED OPEN-GUNZIP THROW  DUP CLOSE-LATER DROP ;
+: SLURP-GUNZIPPED ( addr u -- u2 )  GUNZIPPED SLURP-FID  SWAP FREE THROW ;
+: SLURP-QUIETLY ( addr u -- )  SLURP-GUNZIPPED DROP ;
+: LINE-COUNTED ( addr u -- )  2DROP 1 COUNTED +! ;
+: EACH-GUNZIPPED ( addr u -- n )  0 COUNTED !  GUNZIPPED ['] LINE-COUNTED EACH-LINE  COUNTED @ ;
+: SCOPED ( addr u xt -- i*x n )  ['] SCOPE-EXECUTE CATCH  DUP IF  >R 2DROP DROP R>  THEN ;
+: ZIP-FILE ( -- u )  S" note.txt" SLURP-FILE  SWAP FREE THROW ;
+: IN-ZIP ( addr u -- u2 )  OPENED ZIP-SYSTEM  DUP FREE-LATER DROP  ['] ZIP-FILE FILE-SYSTEM-EXECUTE ;
+: TAR-FILE ( -- u )  S" notes/plan.txt" SLURP-FILE  SWAP FREE THROW ;
+: IN-TAR ( addr u -- u2 )  OPENED TAR-SYSTEM  DUP FREE-LATER DROP  ['] TAR-FILE FILE-SYSTEM-EXECUTE ;
+: TAR-QUIETLY ( addr u -- )  IN-TAR DROP ;
+: CSV-FIELD ( addr u field line -- )  2DROP 2DROP ;
+: CSV-IN ( addr u -- )  SPIT-BYTES  S" input" ['] CSV-FIELD READ-CSV ;
+: CSV-FILE ( addr u -- )  UNTRUSTED SLURP-FILE  OVER FREE-LATER DROP  SCRATCH ['] CSV-IN FILE-SYSTEM-EXECUTE ;
+: TIMED-OUT ( addr u xt1 xt2 -- n )  0 SWAP ['] TIMEOUT-EXECUTE CATCH  DUP IF  >R 2DROP 2DROP DROP R>  THEN ;
+
+T{ S" gzip/valid/poem.gz" ' SLURP-GUNZIPPED SCOPED -> 984 0 }T
+T{ S" gzip/malformed/bad-crc.gz" ' SLURP-GUNZIPPED SCOPED -> -37 }T
+T{ S" gzip/malformed/bad-header-crc.gz" ' SLURP-GUNZIPPED SCOPED -> -37 }T
+T{ S" gzip/malformed/cut-trailer.gz" ' EACH-GUNZIPPED SCOPED -> -37 }T
+T{ S" gzip/valid/poem.gz" ' EACH-GUNZIPPED SCOPED -> 20 0 }T
+T{ S" zip/valid/commented.zip" ' IN-ZIP SCOPED -> 18 0 }T
+T{ S" zip/malformed/bad-crc.zip" ' IN-ZIP SCOPED  -37 ERROR$ S" note.txt to match its CRC32" SEARCH NIP NIP -> -37 TRUE }T
+T{ S" tar/valid/garden.tar.gz" ' IN-TAR SCOPED -> 43 0 }T
+T{ S" tar/malformed/cut-data.tar" ' IN-TAR SCOPED -> -289 }T
+T{ S" csv/malformed/unclosed.csv" ' CSV-FILE SCOPED -> -39 }T
+T{ S" gzip/valid/poem.gz" ' SLURP-QUIETLY ' SCOPE-EXECUTE TIMED-OUT SETTLED? -> TRUE }T
+T{ S" tar/valid/garden.tar.gz" ' TAR-QUIETLY ' SCOPE-EXECUTE TIMED-OUT SETTLED? -> TRUE }T
+
+SCRATCH FREE THROW
+PREVIOUS PREVIOUS
+UNTRUSTED-FORGET
+
+CR .( End of untrusted input tests) CR

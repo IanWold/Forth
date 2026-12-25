@@ -30,7 +30,8 @@ internal class State {
     public const int LogLevel = HtmlEscape + 1;
     public const int LogJson = LogLevel + 1;
     public const int LogFid = LogJson + 1;
-    public const int UserArea = LogFid + 1;
+    public const int RegexTimeout = LogFid + 1;
+    public const int UserArea = RegexTimeout + 1;
     public const int UserSize = 256;
     public const int Reserved = UserArea + UserSize;
     public const int ShallowDepth = 1000;
@@ -66,6 +67,7 @@ internal class State {
         Memory[CsvSeparator] = ',';
         Memory[CsvQuote] = '"';
         Memory[HttpTimeout] = 100_000;
+        Memory[RegexTimeout] = 5_000;
         Memory[Warnings] = -1;
         Memory[AssertLevel] = 1;
         Memory[RelativeNear] = BitConverter.DoubleToInt64Bits(1e-12);
