@@ -149,3 +149,21 @@ jobs:
       env:
         IANS_FORTH: ${{ github.workspace }}/output/ians-forth
       run: dotnet test --project Forth.Tests --filter-class Forth.Tests.HashComparisonTests
+
+  action:
+    name: action (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest, windows-11-arm ]
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - uses: actions/checkout@v7
+    - name: Install the latest release
+      uses: ./
+    - name: Test the package template
+      working-directory: Templates/package
+      run: ians-forth --test tests/*.fth

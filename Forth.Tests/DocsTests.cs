@@ -6,6 +6,8 @@ namespace Forth.Tests;
 public partial class DocsTests {
     private static readonly string Folder = Path.Combine(Suite.Root, "Docs");
 
+    private static readonly string Template = Path.Combine(Suite.Root, "Templates/package");
+
     private static readonly string[] Unformatted = [
         ": .BOTH ( celsius -- ) DUP",
         ": .RECEIPT ( loaves rolls -- ) .\"",
@@ -38,7 +40,26 @@ public partial class DocsTests {
         Environment.CurrentDirectory = workspace;
 
         try {
-            foreach (Match block in Block().Matches(await File.ReadAllTextAsync(Path.Combine(Folder, page), cancellation))) {
+            var text = await File.ReadAllTextAsync(Path.Combine(Folder, page), cancellation);
+            var repositories = Repository().Matches(text).Select(match => match.Groups["name"].Value).Distinct().ToList();
+
+            if (repositories.Count > 0) {
+                await File.WriteAllTextAsync(Path.Combine(workspace, ".gitconfig"), $"[init]\n\tdefaultBranch = main\n[url \"{new Uri(Path.Combine(workspace, ".remotes")).AbsoluteUri}/\"]\n\tinsteadOf = https://github.com/you/\n", cancellation);
+            }
+
+            foreach (var name in repositories) {
+                Assert.Empty(await Run($"""
+                    git init -q .template
+                    cp -R '{Template}/.' .template
+                    git -C .template add -A
+                    git -C .template commit -q -m 'Initial commit'
+                    git clone -q --bare .template .remotes/{name}
+                    rm -rf .template
+                    """
+                ));
+            }
+
+            foreach (Match block in Block().Matches(text)) {
                 var body = block.Groups["body"].Value;
 
                 switch (block.Groups["info"].Value.Split(' ')) {
@@ -157,4 +178,7 @@ public partial class DocsTests {
 
     [GeneratedRegex(@"Include=""[^""]*Forth/Forth\.csproj""")]
     private static partial Regex Reference();
+
+    [GeneratedRegex(@"^\$ git clone (?:-q )?https://github\.com/you/(?<name>[\w-]+)", RegexOptions.Multiline)]
+    private static partial Regex Repository();
 }

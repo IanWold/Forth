@@ -1,10 +1,32 @@
-This tutorial writes a package, which is a folder of Forth that other programs load by its name. It writes `roman`, a small package that prints numbers as Roman numerals, publishes it on GitHub, and then uses it from another program. It assumes you've read the [tutorial](Tutorial.md) and have [git](https://git-scm.com) installed. The [packages guide](Packages.md) explains everything here in more detail.
+This tutorial writes a package, which is a folder of Forth that other programs load by its name. It writes `roman`, a small package that prints numbers as Roman numerals, starting from the package template, publishes it on GitHub, and then uses it from another program. It assumes you've read the [tutorial](Tutorial.md), have [git](https://git-scm.com) installed, and have a GitHub account. The [packages guide](Packages.md) explains everything here in more detail.
+
+## Starting from the template
+
+The [package template](https://github.com/IanWold/forth-package-template) is a repository with everything a package needs at the start: a project file, a package with one word and its help, tests, a README, a license, notes for coding agents, and a workflow that tests the package on Linux, macOS and Windows whenever you push. On its page on GitHub, choose **Use this template**, then **Create a new repository**, and call the new repository `roman-forth`. GitHub copies the template's files into it, so you can clone it into a folder called `roman` and run its tests straight away:
+
+```console
+$ git clone -q https://github.com/you/roman-forth roman
+$ cd roman
+$ ians-forth --test tests/*.fth
+5 tests passed.
+```
+
+Put your own GitHub name in place of `you`, here and below. The template's package is called `wind`, and its one word, `BEAUFORT`, gives the force on the Beaufort scale of a wind speed. The rest of this tutorial turns it into `roman`, one file at a time.
 
 ## The package
 
-A package is a folder with the package's name, holding a file with the same name. Make a folder called `roman`, and save this in it as `roman.fth`:
+A package's code is in its main file, which is `wind.fth` in the template. Delete it, along with its tests, since they're for `BEAUFORT`:
+
+```console
+$ git rm -q wind.fth tests/wind-test.fth
+```
+
+Then save this as `roman.fth` in its place:
 
 ```forth roman/roman.fth
+\ Roman numerals: numbers printed as the Romans wrote them.
+\ Exports: .ROMAN
+
 PACKAGE ROMAN-HELPERS
 
 CREATE AMOUNTS  1000 , 900 , 500 , 400 , 100 , 90 , 50 , 40 , 10 , 9 , 5 , 4 , 1 ,
@@ -27,7 +49,7 @@ PUBLIC
 END-PACKAGE
 ```
 
-`.ROMAN` works through the amounts from the biggest down, printing each one's numeral for as long as the number is at least that big, and taking it off each time. The `\G` lines after it are its help, which `HELP .ROMAN` shows as it does a built-in word's, so a program that uses the package can find out what `.ROMAN` does without reading its code. Every public word of a package should have some.
+The first two lines say what the package is and which words it exports, for anyone reading the file, as the packages that come with Ian's Forth do. `.ROMAN` works through the amounts from the biggest down, printing each one's numeral for as long as the number is at least that big, and taking it off each time. The `\G` lines after it are its help, which `HELP .ROMAN` shows as it does a built-in word's, so a program that uses the package can find out what `.ROMAN` does without reading its code. Every public word of a package should have some.
 
 When a program loads the package with `REQUIRE`, its words go in a word list called `roman`, so they can't clash with words of the same name in another package without a warning. `PACKAGE` keeps some of them out of the way of the program too: `AMOUNTS`, `AMOUNT` and `NUMERAL` are only there to help `.ROMAN`, so they go in a word list of their own. `PUBLIC` sends the words after it back to the package's word list, and `END-PACKAGE` takes the helpers' word list away again, so only `.ROMAN` can still use them.
 
@@ -46,34 +68,57 @@ HELP .ROMAN
 
 ## The project file
 
-A package can have a project file, called `project.fth`, beside its code. A package's project file says which version of Ian's Forth it needs, and which other packages it uses, if any. Save this as `project.fth` in the `roman` folder:
+A package's project file, called `project.fth`, says which file is the package's main one, which version of Ian's Forth it needs, and which other packages it uses, if any. The template's names `wind.fth`, so change it to name `roman.fth`, along with the description on its first line:
 
 ```forth roman/project.fth
 \ roman prints numbers as Roman numerals
-IANS-FORTH 0.9.0
+MAIN roman.fth
+IANS-FORTH 0.12.0
 ```
 
-`IANS-FORTH` names the oldest version of Ian's Forth that the package works with. If someone with an older one loads it, `REQUIRE` stops with a message saying which version they need.
+`MAIN` names the file that `REQUIRE` loads. A program chooses the name it gives a package, and without `MAIN`, `REQUIRE` would look for a file with that name, so a program that called this package `numerals` couldn't load it. `IANS-FORTH` names the oldest version of Ian's Forth that the package works with. If someone with an older one loads it, `REQUIRE` stops with a message saying which version they need.
+
+## Testing it
+
+The tests go in the `tests` folder, and `ians-forth --test` runs them. `.ROMAN` prints its numeral rather than leaving it on the stack, so its tests use `PRINTS?`, which runs a word and leaves true if it printed exactly the string you give it. Save this as `tests/roman-test.fth`:
+
+```forth roman/tests/roman-test.fth
+REQUIRE ../roman.fth
+
+TESTING .ROMAN
+T{ 1994 S" MCMXCIV" ' .ROMAN PRINTS? -> TRUE }T
+T{ 2026 S" MMXXVI" ' .ROMAN PRINTS? -> TRUE }T
+T{ 4 S" IV" ' .ROMAN PRINTS? -> TRUE }T
+T{ 0 S" " ' .ROMAN PRINTS? -> TRUE }T
+```
+
+The tests load the package by its path, as `../roman.fth`, rather than as `REQUIRE roman`, since the name that a program gives the package is the program's to choose. Run them, and check the package too:
+
+```console
+$ ians-forth --test tests/*.fth
+4 tests passed.
+$ ians-forth --check tests/*.fth
+$ ians-forth --format --check
+```
+
+`--check` reads the tests and the files that they load, and reports words it doesn't know and definitions that disagree with their stack comments, without running anything. `--format --check` reports any file that isn't laid out by Ian's Forth's conventions. Neither has anything to say, so the package is ready to publish. These are the commands that the template's workflow runs, too.
+
+## The rest of the template
+
+The template's other files are about `wind` as well. Rewrite `README.md` for `roman`, with what it does, the `DEPENDS` line that a program needs to use it, an example, and how to test it, and delete its section about starting from the template. Change the first paragraph of `AGENTS.md`, which tells a coding agent what the package is, and put your name in `LICENSE`, or choose another license. The workflow, in `.github/workflows/test.yml`, runs whatever tests are in `tests`, so it can stay as it is.
 
 ## Publishing it
 
-A version of a package is a tag in its git repository. Tags are versions such as `v1.0.0`: change the last number for a fix, the middle one when you add words, and the first one when you change words in a way that could break the programs that use them. Make the folder a repository, and tag the first version:
+A version of a package is a tag in its git repository. Tags are versions such as `v1.0.0`: change the last number for a fix, the middle one when you add words, and the first one when you change words in a way that could break the programs that use them. Commit the package, tag the first version, and push them both to GitHub:
 
 ```console
-$ cd roman
-$ git init -q
-$ git add .
+$ git add -A
 $ git commit -q -m "Print numbers as Roman numerals"
 $ git tag v1.0.0
+$ git push -q origin main --tags
 ```
 
-Then make an empty repository on GitHub, called `roman-forth`, and push the package and its tag to it:
-
-```sh
-git branch -M main
-git remote add origin https://github.com/you/roman-forth.git
-git push -u origin main --tags
-```
+Pushing runs the template's workflow, which installs the latest release of Ian's Forth on Linux, macOS and Windows and runs the checks and the tests on each, and the repository's Actions tab on GitHub shows how they went. It runs again for every push and pull request, and once a week, so you'll hear about a release of Ian's Forth that breaks the package even when you haven't changed anything. The [packages guide](Packages.md#testing-a-package-on-every-system) says more about it.
 
 That's all publishing takes. There's no registry: anyone who knows the repository's URL can use the package.
 
@@ -83,10 +128,10 @@ Programs that use packages live in a folder with a project file of their own. Ma
 
 ```forth years/project.fth
 MAIN years.fth
-DEPENDS roman ../roman v1.0.0
+DEPENDS roman https://github.com/you/roman-forth v1.0.0
 ```
 
-`MAIN` names the program's main file, which `ians-forth --build` makes into a command. `DEPENDS` takes the package's name, where its repository is, and the version to use. The repository here is the folder you just made, which is a handy way to try a package before you push it. Once it's on GitHub, put the URL there instead, as in `DEPENDS roman https://github.com/you/roman-forth v1.0.0`.
+`MAIN` names the program's main file, which `ians-forth --build` makes into a command. `DEPENDS` takes the package's name, where its repository is, and the version to use. The repository can also be a folder on your computer, as in `DEPENDS roman ../roman v1.0.0`, which is a handy way to try a package before you push it.
 
 `--get` fetches the packages that the project file names:
 
@@ -96,7 +141,7 @@ $ ians-forth --get
 Got roman v1.0.0
 ```
 
-It puts each package in a folder called `packages`, beside `project.fth`, in a folder named for where the package came from: `packages/roman` here, and `packages/github.com/you/roman-forth` once it comes from GitHub. It writes down the exact version it got, and a hash of its files, in `project.lock`. Commit both of them with the program, so the program still runs if the package's repository changes or goes away.
+It puts each package in a folder called `packages`, beside `project.fth`, in a folder named for where the package came from, which is `packages/github.com/you/roman-forth` here. It writes down the exact version it got, and a hash of its files, in `project.lock`. Commit both of them with the program, so the program still runs if the package's repository changes or goes away.
 
 Now save the program as `years.fth`:
 
@@ -108,7 +153,7 @@ REQUIRE roman
 2026 .YEAR
 ```
 
-`REQUIRE roman` looks for `roman` among the `DEPENDS` lines in `project.fth`, finds the package in the `packages` folder, checks its files against `project.lock`, loads it, and puts its word list in the search order, so `.ROMAN` is there for `.YEAR` to use:
+`REQUIRE roman` looks for `roman` among the `DEPENDS` lines in `project.fth`, finds the package in the `packages` folder, checks its files against `project.lock`, loads the file that its `MAIN` names, and puts its word list in the search order, so `.ROMAN` is there for `.YEAR` to use:
 
 ```console
 $ ians-forth years.fth
@@ -120,6 +165,9 @@ $ ians-forth years.fth
 Medieval scholars wrote zero as N, for *nulla*, which `.ROMAN` can't do yet. A change goes in the package's own folder rather than in `years/packages`, since `REQUIRE` would stop at files that don't match `project.lock`. Change `.ROMAN` in `roman/roman.fth` so the whole file reads like this:
 
 ```forth roman/roman.fth
+\ Roman numerals: numbers printed as the Romans wrote them.
+\ Exports: .ROMAN
+
 PACKAGE ROMAN-HELPERS
 
 CREATE AMOUNTS  1000 , 900 , 500 , 400 , 100 , 90 , 50 , 40 , 10 , 9 , 5 , 4 , 1 ,
@@ -143,19 +191,34 @@ PUBLIC
 END-PACKAGE
 ```
 
-It's a new feature, so it's version 1.1.0. Commit it and tag it, and push the tag too if the package is on GitHub:
+The test for zero changes too, since zero is what the new version does differently:
+
+```forth roman/tests/roman-test.fth
+REQUIRE ../roman.fth
+
+TESTING .ROMAN
+T{ 1994 S" MCMXCIV" ' .ROMAN PRINTS? -> TRUE }T
+T{ 2026 S" MMXXVI" ' .ROMAN PRINTS? -> TRUE }T
+T{ 4 S" IV" ' .ROMAN PRINTS? -> TRUE }T
+T{ 0 S" N" ' .ROMAN PRINTS? -> TRUE }T
+```
+
+It's a new feature, so it's version 1.1.0. Run the tests, then commit it, tag it and push it:
 
 ```console
 $ cd ../roman
+$ ians-forth --test tests/*.fth
+4 tests passed.
 $ git commit -q -a -m "Print zero as N"
 $ git tag v1.1.0
+$ git push -q origin main --tags
 ```
 
 Programs keep using the version they asked for until they ask for a new one. `--get` with a package's name, where it comes from and a version changes the program's `DEPENDS` line and gets that version:
 
 ```console
 $ cd ../years
-$ ians-forth --get roman ../roman v1.1.0
+$ ians-forth --get roman https://github.com/you/roman-forth v1.1.0
 Got roman v1.1.0
 $ ians-forth -e "REQUIRE roman  0 .ROMAN"
 N
@@ -216,4 +279,4 @@ The guide also covers what a package does when the library isn't on every platfo
 
 ## Where to go next
 
-The [packages guide](Packages.md) has the rest: how `REQUIRE` finds packages, what happens when two packages need different versions of a third, getting packages for scripts that aren't in a project, and building a program that uses packages into a command of its own.
+The [packages guide](Packages.md) has the rest: how `REQUIRE` finds packages, what happens when two packages need different versions of a third, getting packages for scripts that aren't in a project, testing a package on every system with the Action that the template's workflow uses, and building a program that uses packages into a command of its own.
