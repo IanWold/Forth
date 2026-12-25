@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Text;
 
 namespace Forth;
 
@@ -23,8 +24,28 @@ internal static class FirstParty {
     public static bool IsPackage(string name) =>
         files.ContainsKey($"{name}/{name}.fth");
 
-    public static string? Text(string path) =>
-        files.TryGetValue(path, out var file) ? file.Text : null;
+    public static bool IsFile(string path) =>
+        files.ContainsKey(path);
+
+    public static string? Text(string path) {
+        if (!files.TryGetValue(path, out var file)) {
+            return null;
+        }
+
+        var lines = Encoding.UTF8.GetString(FirstPartyPackages.Code(file.Number)).Split('\n');
+
+        foreach (var word in FirstPartyPackages.Words) {
+            if (word.File == file.Number) {
+                var said = word.Help.Split('\n');
+
+                for (var i = 0; i < said.Length; i++) {
+                    lines[word.Line + i] = said[i].Length > 0 ? $"\\G {said[i]}" : "\\G";
+                }
+            }
+        }
+
+        return string.Join('\n', lines);
+    }
 
     public static bool TryGetWord(string name, [MaybeNullWhen(false)] out Word word, out string package) {
         if (words.TryGetValue(name, out var found)) {

@@ -110,6 +110,25 @@ public partial class LanguageServerTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task HoversOverAPackagesWordsWithTheirHelp() {
+        await using var server = await LanguageClient.Start(Folder, TestContext.Current.CancellationToken);
+        var line = Array.FindIndex(await File.ReadAllLinesAsync(Path.Combine(Suite.Root, "Packages/turtle/turtle.fth"), TestContext.Current.CancellationToken), text => text.StartsWith(": FORWARD ")) + 1;
+
+        await server.Open("scratch.fth", """
+            REQUIRE turtle
+            100 FORWARD
+
+            """
+        );
+
+        var hover = (string)(await server.Ask("textDocument/hover", "scratch.fth", 1, 4))!["contents"]!["value"]!;
+
+        Assert.StartsWith("```forth\n: FORWARD ( n -- )\n```\n\nMoves the turtle n steps the way it's facing, and draws a line along the way if its pen is down.\n\n    100 FORWARD  90 RIGHT  50 FORWARD\n", hover);
+        Assert.EndsWith($"turtle/turtle.fth:{line}\n", hover);
+        Assert.Equal(0, await server.Exit());
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task AnswersAboutTheRestOfABrokenFile() {
         await using var server = await LanguageClient.Start(Folder, TestContext.Current.CancellationToken);
         var lines = await Open(server, "broken-unknown-word.fth");
