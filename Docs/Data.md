@@ -417,6 +417,30 @@ FEED FREE THROW
 
 `XML?` checks whether there's an element or an attribute at a path, for when there might not be one, since `XML$@` and `XML-COUNT` throw when there's nothing there. `XML-NAME@` gives the names of the elements inside one, for documents whose names you don't know in advance. A prefix is part of a name, as in `atom:link`. The DOCTYPE is skipped, so the entities that it defines stay as they're written.
 
+`S>XML` needs the whole document in a string. `EACH-XML-ELEMENT` reads an open file as it goes instead, and runs a word on each element at a path as soon as the element ends, with a handle to that element alone. The path is written as for `S>XML`, without indexes or attributes, so `channel.item` is each item in turn:
+
+```forth
+: .TITLE ( xml -- )  S" title" ROT XML$@ TYPE CR ;
+S" feed.xml" R/O OPEN-FILE THROW VALUE FEED-FILE
+S" channel.item" FEED-FILE ' .TITLE EACH-XML-ELEMENT  \ On the Analytical Engine
+\ Notes & Translations
+FEED-FILE CLOSE-FILE THROW
+```
+
+The handle is freed when the word finishes, so copy anything you want to keep. Only the element at hand is in memory, so a feed of a million items needs no more room than a feed of two.
+
+`EACH-XML-EVENT` goes a level lower, and runs a word on each start tag, each run of text and each end tag, with `XML-START`, `XML-TEXT` or `XML-END` to say which. This counts the items without building any of them:
+
+```forth
+VARIABLE ITEMS
+: ?ITEM ( addr u xml n -- )  NIP XML-START = IF  S" item" COMPARE 0= IF  1 ITEMS +!  THEN  ELSE  2DROP  THEN ;
+S" feed.xml" R/O OPEN-FILE THROW TO FEED-FILE
+FEED-FILE ' ?ITEM EACH-XML-EVENT  ITEMS ?  \ 2
+FEED-FILE CLOSE-FILE THROW
+```
+
+Both check the XML as `S>XML` does, but they find a problem only when they reach it, after running the word on everything before it. A program that mustn't act on part of a broken document can read it once to check it, and again to act on it.
+
 There are no words that write XML, because `FORMAT` and `>HTML`, which turns `&`, `<` and the other characters that XML gives a meaning to into entities, write it as easily as any other text:
 
 ```forth

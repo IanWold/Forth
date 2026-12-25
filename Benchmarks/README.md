@@ -54,6 +54,7 @@ allocate reserves blocks of 4, 16 and 64 cells, stores and reads a number in eac
 The next ones time the words that the guides lean on.
 read-line and each-line count the lines of a file of a million lines with `READ-LINE` and `EACH-LINE`, and regex adds up a number that `MATCH?` and `GROUP` find on each of them.
 json reads a file of 500,000 readings with `S>JSON`, about 14 MB, which is near the most that one string can hold.
+xml-events counts the readings in a file of 500,000 with `EACH-XML-EVENT`, about 28 MB, which is more than one string can hold, so `S>XML` couldn't read it.
 format makes a row of a table a million times with `FORMAT`.
 statistics finds the sum, mean, median, standard deviation and 95th percentile of 1,000 readings as many times as its size says, as a program that summarizes its readings would.
 collections goes through 200,000 requests as a log report would, counting the slow ones with `COUNT-IF`, finding the first stuck one with `FIND-NTH`, asking whether any failed with `ANY?` and grouping them by status with `GROUP-BY`, and then counts the weather stations, out of 50,000 with eight readings each, whose readings are all sensible, with `ALL?` inside `COUNT-IF`, as many times as its size says.
