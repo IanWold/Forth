@@ -16,10 +16,10 @@ internal class FirstPartySystem(State state) : FileSystem {
     public override IReadOnlyList<string> List(string folder) =>
         folders.Contains(Inside(folder))
             ? Children(FirstParty.Files.Select(file => file.Path).Concat(folders), Inside(folder))
-            : throw (FirstParty.Text(Inside(folder)) is not null ? new IOException($"Requires a folder, but {folder} is a file.") : new DirectoryNotFoundException());
+            : throw (FirstParty.IsFile(Inside(folder)) ? new IOException($"Requires a folder, but {folder} is a file.") : new DirectoryNotFoundException());
 
     public override PathKind Status(string path) =>
-        FirstParty.Text(Inside(path)) is not null
+        FirstParty.IsFile(Inside(path))
         ? PathKind.File
         : folders.Contains(Inside(path))
             ? PathKind.Folder
