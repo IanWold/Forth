@@ -43,7 +43,7 @@ internal partial class Interpreter : IDebugger {
 
         Bootstrap.Run(state, Bootstrap.Order);
 
-        state.Scheduler.Failed = (job, error) => Report(string.Join('\n', Placed(error with { Task = job.Name }).Lines()));
+        state.Scheduler.Failed = (job, error) => Failed(Placed(error with { Task = job.Name }));
         editor = terminal is null ? null : new LineEditor(terminal, Complete, Idle, Annotate);
         user = typing = new UserSource(ReadMore);
         state.Push(user);
@@ -51,6 +51,8 @@ internal partial class Interpreter : IDebugger {
     }
 
     public bool Debugging { get; init; }
+
+    public Action<Error>? Diagnosed { get; init; }
 
     public bool CanBreak => terminal is not null || prompting || Debugging;
 
@@ -91,6 +93,9 @@ internal partial class Interpreter : IDebugger {
 
     public List<string> Leaked(string name) =>
         state.Memory.Leaks?.Describe(name) ?? [];
+
+    public OrderedDictionary<string, object?>? LeakedJson(string name) =>
+        state.Memory.Leaks?.Json(name);
 
     public IEnumerable<(string Word, LifetimeKind Kind)> Makers() =>
         state.Memory.Leaks?.Makers() ?? [];
@@ -1109,6 +1114,15 @@ internal partial class Interpreter : IDebugger {
         var text = string.Join('\n', diverted.ToString().Split('\n').Select(line => line.Length > 0 ? Margin + line : line));
 
         return new(text, scheduler.CanRun, interrupted);
+    }
+
+    private void Failed(Error error) {
+        if (Diagnosed is { } diagnosed) {
+            diagnosed(error);
+            return;
+        }
+
+        Report(Describe(error));
     }
 
     private void Report(string message) {

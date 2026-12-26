@@ -12,6 +12,7 @@ internal static class Usage {
         ("ians-forth --watch FILE ARG...", "Run a program again whenever it changes"),
         ("ians-forth --test FILE...", "Run files of tests and count how many passed"),
         ("ians-forth --test --cover FILE...", "Run tests and list the definitions that they didn't run"),
+        ("ians-forth --test FILE:LINE", "Run only the test that starts on LINE, and the rest of FILE without its other tests"),
         ("ians-forth --build FILE -o OUT", "Make OUT, a program that runs FILE"),
         ("ians-forth --build", "Make the program that project.fth names"),
         ("ians-forth --build --embed PATTERN", "With either of those, put the files that match PATTERN inside too"),
@@ -29,9 +30,12 @@ internal static class Usage {
         ("ians-forth --words", "List the word sets"),
         ("ians-forth --words SET", "List the words in a set, with their stack effects"),
         ("ians-forth --version", "Print Ian's Forth's version"),
-        ("ians-forth --json ...", "With --version, --help, --search, --words or --portability, print JSON instead of text"),
+        ("ians-forth --json ...", "With --version, --help, --search, --words, --portability, --test, --check, or a program to run, print JSON instead of text"),
         ("ians-forth --markdown ...", "With --help WORD or --words SET, print Markdown instead of text"),
     ];
+
+    public static IEnumerable<string> Options =>
+        Lines.SelectMany(line => line.Command.Split(' ')).Where(word => word.StartsWith("--", StringComparison.Ordinal)).Distinct();
 
     public static string Text =>
         $"Usage:\n{string.Join('\n', Lines.Select(line => $"  {line.Command,-36}{line.Does}"))}";

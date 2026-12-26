@@ -1,0 +1,3 @@
+\ Command line: ians-forth --test --json test-json.fth:8 test-json.fth:16
+\ Output: {"format":1,"release":null,"tests":[{"file":"test-json.fth","line":8,"column":1,"label":"température \"outside\" \\ ✓","kind":"T{","result":"failed","problem":"INCORRECT RESULT","expected":"41","actual":"42","seed":null},{"file":"test-json.fth","line":16,"column":23,"label":"température \"outside\" \\ ✓","kind":"FOR-ALL","result":"failed","problem":"Run 14 of 100 failed with 741 785.","expected":null,"actual":"741 785","seed":"1270680123050334796"}],"totals":{"passed":0,"failed":2},"leaks":[],"coverage":null,"output":"{\"format\":2,\"tests\":[]} \"quoted\" \\ back\n{\"format\":2,\"tests\":[]} \"quoted\" \\ back\n","diagnostics":[]}
+\ Exit code: 1

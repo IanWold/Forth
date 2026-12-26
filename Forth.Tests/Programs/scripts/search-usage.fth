@@ -1,3 +1,3 @@
 \ Command line: ians-forth --search
 \ Error: Usage: ians-forth --search TEXT
-\ Exit code: 1
+\ Exit code: 2

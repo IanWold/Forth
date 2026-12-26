@@ -539,7 +539,7 @@ public partial class ScriptTests {
         Assert.Equal(("Finished\n1 test passed.\n", "", 0), await Test("--test", "wait-test.fth"));
         Assert.Equal(("2 tests passed.\n2 of 4 definitions ran. These didn't:\ncalc.fth:2: CUBE\ncalc.fth:5: AVERAGE\n", "", 0), await Test("--test", "--cover", "pass-test.fth"));
         Assert.Equal(($"{failure}3 tests passed, 1 failed.\nAll 4 definitions ran.\n", "", 1), await Test("--test", "--cover", "pass-test.fth", "fail-test.fth"));
-        Assert.Equal(("", "Usage: ians-forth --test FILE..., or ians-forth --test --cover FILE...\n", 1), await Test("--test", "--cover"));
+        Assert.Equal(("", "Usage: ians-forth --test FILE..., ians-forth --test --cover FILE..., or ians-forth --test FILE:LINE\n", 2), await Test("--test", "--cover"));
 
         async Task<(string Output, string Errors, int Status)> Test(params string[] arguments) {
             using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), arguments) {
@@ -843,7 +843,7 @@ public partial class ScriptTests {
         Assert.Equal((1, "", "No files match nothing/*.\n"), await Run(app, forth, "--build", "main.fth", "-o", "missing", "--embed", "nothing/*"));
         Assert.Equal((1, "", "No files match missing.txt.\n"), await Run(app, forth, "--build", "--embed", "missing.txt"));
         Assert.Equal((1, "", "Unable to embed ../elsewhere/*, because embedded files have to be in main.fth's folder or a folder inside it.\n"), await Run(app, forth, "--build", "main.fth", "-o", "missing", "--embed", "../elsewhere/*"));
-        Assert.Equal((1, "", "Usage: ians-forth --build FILE -o OUT, or ians-forth --build in a project, with --embed PATTERN for each pattern of files to embed\n"), await Run(app, forth, "--build", "main.fth", "--embed"));
+        Assert.Equal((2, "", "Usage: ians-forth --build FILE -o OUT, or ians-forth --build in a project, with --embed PATTERN for each pattern of files to embed\n"), await Run(app, forth, "--build", "main.fth", "--embed"));
         Assert.False(File.Exists(Path.Combine(app, "missing")));
 
         File.Move(Path.Combine(app, "reader"), Path.Combine(elsewhere, "reader"));

@@ -5,27 +5,15 @@ namespace Forth;
 internal static class FindCommand {
     public const int Shown = 20;
 
-    private const string Json = "--json";
-    private const string Markdown = "--markdown";
-
-    public static string[]? Parse(string[] arguments, out bool json, out bool markdown) {
-        var own = Own(arguments).Where(index => arguments[index] is Json or Markdown).ToHashSet();
-        var rest = arguments.Where((_, index) => !own.Contains(index)).ToArray();
-
-        json = own.Any(index => arguments[index] == Json);
-        markdown = own.Any(index => arguments[index] == Markdown);
-
-        return own.Count > 0 || rest is ["--version"] or ["--help", ..] or ["--search", ..] or ["--words", ..] ? rest : null;
-    }
+    public static bool Finds(string[] arguments, bool json) =>
+        arguments is ["--version"] or ["--help", ..] or ["--search", ..] or ["--words", ..]
+        || json && arguments is ["--portability", ..];
 
     public static int Run(string[] arguments, bool json, bool markdown, Output output) {
         if (markdown) {
-            return arguments switch {
-                _ when json => Fail("Use --json or --markdown, not both.", null, output),
-                ["--help", var name] => Help(name, null, output, markdown: true),
-                ["--words", .. var set] when string.Join(' ', set).Trim() is { Length: > 0 } name => Set(name, null, output, markdown: true),
-                _ => Fail("--markdown works with --help WORD and --words SET.", null, output),
-            };
+            return arguments is ["--help", var name]
+                ? Help(name, null, output, markdown: true)
+                : Set(string.Join(' ', arguments[1..]).Trim(), null, output, markdown: true);
         }
 
         var report = json ? new JsonReport() : null;
@@ -38,33 +26,11 @@ internal static class FindCommand {
             ["--search", ..] => Fail("Usage: ians-forth --search TEXT", report, output),
             ["--words", .. var set] when string.Join(' ', set).Trim() is { Length: > 0 } name => Set(name, report, output),
             ["--words", ..] => Sets(report, output),
-            ["--portability", .. var files] => PortabilityCommand.Run(files, report),
-            _ => Fail("--json works with --version, --help, --search, --words and --portability.", report, output),
+            _ => PortabilityCommand.Run(arguments[1..], report),
         };
 
         report?.Write(output);
         return status;
-    }
-
-    private static IEnumerable<int> Own(string[] arguments) {
-        if (arguments.Length == 0) {
-            yield break;
-        }
-
-        var running = arguments[0] is "--debug" or "--profile" or "--watch" or "-e" or "-n" || !arguments[0].StartsWith('-');
-
-        for (var i = 0; i < arguments.Length; i++) {
-            if (running && !arguments[i].StartsWith('-')) {
-                yield break;
-            }
-
-            if (running && arguments[i] is "-e" or "-n") {
-                i++;
-                continue;
-            }
-
-            yield return i;
-        }
     }
 
     private static int Version(JsonReport? report, Output output) {
@@ -262,7 +228,7 @@ internal static class FindCommand {
             report.Error(message);
         }
 
-        return 1;
+        return 2;
     }
 
     private static List<object?> Records(IEnumerable<WordRecord> records) =>

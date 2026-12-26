@@ -11,4 +11,6 @@ internal class Trial(int depth, int floats, Source source, string line, int star
     public double[] FloatResults { get; set; } = [];
     public int ResultDepth { get; set; }
     public int FloatResultDepth { get; set; }
+    public (string? File, int Line, int Column) Place { get; init; }
+    public bool Counted { get; init; } = true;
 }

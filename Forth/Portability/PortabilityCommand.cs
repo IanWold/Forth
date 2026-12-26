@@ -8,7 +8,7 @@ internal static class PortabilityCommand {
     public static int Run(string[] files, JsonReport? report = null) {
         if (files.Length == 0) {
             Fail("Usage: ians-forth --portability FILE...", report);
-            return 1;
+            return 2;
         }
 
         List<string> read = [];

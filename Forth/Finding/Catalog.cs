@@ -77,7 +77,9 @@ internal static class Catalog {
         var help = word.Help.ReplaceLineEndings("\n");
         var list = set.List is { } named && !named.Equals(word.Name, StringComparison.OrdinalIgnoreCase) && !Words.Aliases.Any(alias => alias.Alias == word.Name) ? named : "FORTH";
 
-        return new(word, word.Name, list, set.Heading, Layers.Of(set), help.Contains(WordRecord.NotStandard, StringComparison.Ordinal) ? "ians-forth" : "standard", null, Highlighter.Effect(word), "contract", help, help, Words.Address(set.Heading, word.Name), null, null);
+        var standard = list == "FORTH" ? Standard.Contains(word.Name) : !help.Contains(WordRecord.NotStandard, StringComparison.Ordinal);
+
+        return new(word, word.Name, list, set.Heading, Layers.Of(set), standard ? "standard" : "ians-forth", null, Highlighter.Effect(word), "contract", help, help, Words.Address(set.Heading, word.Name), null, null);
     }
 
     private static WordRecord Packaged(Word word, string heading, string package) =>

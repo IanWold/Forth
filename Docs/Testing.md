@@ -94,6 +94,27 @@ Given more than one file, `--test` runs each in a fresh Ian's Forth and adds up 
 
 Without `--test`, a test that fails prints the same thing, and the program goes on. `#ERRORS` counts the tests that failed, so a program that runs its own tests can check it at the end.
 
+With `--json`, `--test` prints one JSON document instead, with a record for each test that says where it is, whether it passed, and what it expected and got, for a script or a coding agent to read. [Output for other programs](Scripting.md#output-for-other-programs) describes it.
+
+## One test at a time
+
+While you fix a test, the others only add to what there is to read. A file's name with a colon and the line that a test starts on runs only that test:
+
+```console
+$ ians-forth --test calc-test.fth:8
+1 test passed.
+```
+
+The rest of the file still runs, so the `REQUIRE` and the definitions that the test needs are there, but the file's other tests are skipped. The line is the one with the test's `T{`, which is the line that a failure names, or the one with a `FOR-ALL`, and two tests on that line both run. Any other line is refused before anything runs, and when the line is inside a test that spans more than one, the message names the line that the test starts on, so a line from the middle of a test still leads to it:
+
+```console
+$ ians-forth --test calc-test.fth:7; echo "Exit status $?"
+calc-test.fth:7: No test starts on this line.
+Exit status 2
+```
+
+Give more than one, as in `ians-forth --test calc-test.fth:4 calc-test.fth:8`, to run each in a fresh Ian's Forth and add up what they counted, as for files. A test inside a definition runs wherever the definition does, so it can't be picked this way.
+
 ## What the tests miss
 
 `--cover` lists the definitions that the tests never ran. The tests above never try `AVERAGE`:

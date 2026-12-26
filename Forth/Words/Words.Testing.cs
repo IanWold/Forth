@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 
 namespace Forth;
@@ -36,7 +36,15 @@ internal static partial class Words {
                     return Errors.Mismatch("Unclosed T{.") with { Opened = (open.Number, open.Start + 1) };
                 }
 
-                state.Job.Trial = new Trial(state.Stack.Count, state.Floats.Count, state.Source, state.Source.Text, state.TokenStart, state.Source.Line);
+                var testing = state.Testing;
+                var place = testing.Placing ? Place(state) : default;
+                var counted = testing.Only is not { } only || Chosen(only, place);
+
+                if (!counted && state.Depth == 0) {
+                    return SkipTest(state);
+                }
+
+                state.Job.Trial = new Trial(state.Stack.Count, state.Floats.Count, state.Source, state.Source.Text, state.TokenStart, state.Source.Line) { Place = place, Counted = counted };
 
                 return Result.Ok;
             }),
@@ -97,7 +105,10 @@ internal static partial class Words {
                 }
 
                 state.Job.Trial = null;
-                state.Testing.TestsRun++;
+
+                if (trial.Counted) {
+                    state.Testing.TestsRun++;
+                }
 
                 var expected = Above(state.Stack, trial.Depth);
                 var expectedFloats = Above(state.Floats, trial.Floats);
@@ -112,6 +123,16 @@ internal static partial class Words {
                                 ? "INCORRECT FP RESULT"
                                 : null;
 
+                if (trial.Counted && state.Testing.Results is { } recorded) {
+                    TestResult record = new(trial.Place, state.Testing.Label, "T{", problem is null ? "passed" : "failed") {
+                        Problem = problem,
+                        Expected = Items(expected, expectedFloats, 10),
+                        Actual = Items(results, trial.FloatResults, 10),
+                    };
+
+                    recorded.Add(record);
+                }
+
                 if (problem is null) {
                     state.Stack.Resize(Math.Min(state.Stack.Count, trial.Depth));
                     state.Floats.Resize(Math.Min(state.Floats.Count, trial.Floats));
@@ -122,6 +143,10 @@ internal static partial class Words {
                 state.Stack.Resize(trial.Depth);
                 state.Floats.Resize(trial.Floats);
 
+                if (!trial.Counted) {
+                    return Result.Ok;
+                }
+
                 var source = state.Source;
                 var end = state.Tokens.End;
                 var single = ReferenceEquals(source, trial.Source) && ReferenceEquals(source.Text, trial.Line) && end > trial.Start && end <= source.Text.Length;
@@ -129,7 +154,7 @@ internal static partial class Words {
                 var start = single ? trial.Start : source.Text.Length - source.Text.TrimStart().Length;
                 var where = ReferenceEquals(source, state.Reading()?.File) ? state.Location(column: start + 1) : state.Location();
 
-                Fail(state, problem, test, where, $"Actual: {Items(state, results, trial.FloatResults)}");
+                Fail(state, problem, test, where, $"Actual: {Shown(state, results, trial.FloatResults)}");
 
                 return Result.Ok;
             }),
@@ -148,7 +173,14 @@ internal static partial class Words {
             See also: T{, \
             """
         ] =
-            Write(SkipLine),
+            Write(state => {
+                if (state.Testing.Results is not null && state.Source.Block <= 0) {
+                    state.Testing.Label = state.Tokens.ReadUntil('\n', out _).Trim().ToString();
+                    return;
+                }
+
+                SkipLine(state);
+            }),
 
         ["#ERRORS", """
             ( -- addr )
@@ -337,8 +369,16 @@ internal static partial class Words {
 
                 var line = state.Source.Text;
                 var where = state.Location();
+                var testing = state.Testing;
+                var place = testing.Placing ? Place(state) : default;
 
-                state.Testing.TestsRun++;
+                if (testing.Only is { } only && !Chosen(only, place)) {
+                    return Result.Ok;
+                }
+
+                testing.TestsRun++;
+
+                var initial = state.Memory[State.Seed];
 
                 for (var run = 1L; run <= count; run++) {
                     var seed = state.Memory[State.Seed];
@@ -375,10 +415,19 @@ internal static partial class Words {
                     }
 
                     if (!holds) {
-                        var with = made is null || made.Length + madeFloats.Length == 0 ? "" : $" with {Items(state, made, madeFloats)}";
+                        var with = made is null || made.Length + madeFloats.Length == 0 ? "" : $" with {Shown(state, made, madeFloats)}";
                         var what = result is Error error ? $"threw an exception{with}: {error.Message}" : $"failed{with}.";
+                        var seeded = seed.ToString(CultureInfo.InvariantCulture);
 
-                        Fail(state, "FOR-ALL FAILED", line, where, $"Run {run} of {count} {what}", $"Set SEED to {seed} to run it first.");
+                        TestResult record = new(place, testing.Label, "FOR-ALL", result is Error ? "threw" : "failed") {
+                            Problem = $"Run {run} of {count} {what}",
+                            Actual = made is null ? null : Items(made, madeFloats, 10),
+                            Seed = seeded,
+                        };
+
+                        testing.Results?.Add(record);
+
+                        Fail(state, "FOR-ALL FAILED", line, where, $"Run {run} of {count} {what}", $"Set SEED to {seeded} to run it first.");
 
                         return Result.Ok;
                     }
@@ -387,6 +436,8 @@ internal static partial class Words {
                         return interrupted;
                     }
                 }
+
+                testing.Results?.Add(new(place, testing.Label, "FOR-ALL", "passed") { Seed = initial.ToString(CultureInfo.InvariantCulture) });
 
                 return Result.Ok;
             }),
@@ -578,8 +629,10 @@ internal static partial class Words {
         return true;
     }
 
-    private static string Items(State state, long[] cells, double[] floats) {
-        var radix = state.Radix > 0 ? state.Radix : 10;
+    private static string Shown(State state, long[] cells, double[] floats) =>
+        Items(cells, floats, state.Radix > 0 ? state.Radix : 10) is { Length: > 0 } items ? items : "nothing";
+
+    private static string Items(long[] cells, double[] floats, int radix) {
         var items = new StringBuilder();
 
         foreach (var cell in cells) {
@@ -594,7 +647,7 @@ internal static partial class Words {
             }
         }
 
-        return items.Length > 0 ? items.ToString() : "nothing";
+        return items.ToString();
 
         static string Shortest(double value) {
             for (var precision = 15; ; precision++) {
@@ -607,10 +660,45 @@ internal static partial class Words {
         }
     }
 
+    private static (string? File, int Line, int Column) Place(State state) =>
+        state.Reading() is ({ } file, var column)
+            ? (file.FullPath, file.Line, column)
+            : (null, state.Source.Line, state.TokenStart + 1);
+
+    private static bool Chosen((string File, int Line) only, (string? File, int Line, int Column) place) =>
+        place.Line == only.Line && string.Equals(place.File, only.File, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+
+    private static Result SkipTest(State state) {
+        var line = state.Source.Line;
+        var column = state.TokenStart + 1;
+
+        while (true) {
+            var token = state.Tokens.Next();
+
+            if (token.IsEmpty) {
+                if (!state.Refill()) {
+                    return state.Source is FileSource
+                        ? Errors.Mismatch("Unclosed T{.") with { Opened = (line, column) }
+                        : Result.Ok;
+                }
+
+                continue;
+            }
+
+            if (token.Equals("}T", StringComparison.OrdinalIgnoreCase)) {
+                return Result.Ok;
+            }
+        }
+    }
+
     private static void Fail(State state, string problem, string test, string? where, params string[] details) {
         state.Testing.TestsFailed++;
         state.Memory[State.TestErrors]++;
-        
+
+        if (state.Testing.Results is not null) {
+            return;
+        }
+
         state.Output.EndLine();
         state.Output.WriteLine(where is null ? $"{problem}: {test.Trim()}" : state.Reading() is null ? $"{where}: {problem}: {test.Trim()}" : $"{where}: error: {problem}: {test.Trim()}");
 
