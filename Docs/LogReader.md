@@ -201,7 +201,7 @@ S" 2026-12-13T12:30:00Z 192.0.2.9 GET /alerts 503 0 952ms" TALLY  DROP
     REPEAT  DROP ;
 ```
 
-`TALLY-LINES` reads a file's lines with a request and a buffer from `ALLOCATE-EXECUTE`, which gives them back when it's done. `TALLY-ALL` says which line it was reading when reading failed, since `READ-FILE failed` alone doesn't say where in a year of logs to look:
+`TALLY-LINES` reads a file's lines with a request and a buffer from `ALLOCATE-EXECUTE`, which gives them back when it's done. `TALLY-ALL` says which line it was reading when reading failed, since the error alone, such as `Unexpected end of file.` for a gzipped log cut short, doesn't say where in a year of logs to look:
 
 ```forth
 : TALLY-LINES ( fileid -- )
