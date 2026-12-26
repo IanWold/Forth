@@ -4,7 +4,7 @@ These are the words in the readings package for Ian's Forth, with the help that 
 
 A program whose project.fth depends on the package types `REQUIRE readings` before using them.
 
-## `BAD-READING`
+## `BAD-READING ( -- n )`
 
 The exception that EACH-READING throws for a row of a file that isn't a reading, such as one with a time it can't read, a humidity that isn't a whole number from 0 to 100, or the wrong number of fields.
 Its message says which row of which file it was.
@@ -95,7 +95,7 @@ The word can use what's under the time on the stack, as EACH-LINE's can, so this
 ```
 
 It reads the file a row at a time through OPEN-GUNZIP, so a day's readings never have to fit in memory at once.
-It throws BAD-READING for a row that isn't a reading, with the row's number and the file's name in the message, and -37 for a file that isn't gzip or that ends partway through, as EACH-ROW does.
+It throws BAD-READING for a row that isn't a reading, with the row's number and the file's name in the message, -37 for a file that isn't gzip, and -39 for one that ends partway through, as OPEN-GUNZIP explains.
 When the file isn't there, it throws the ior of OPEN-FILE, with a message that names the file.
 
 See also: `APPEND-READINGS`, `READINGS-PATH`, `BAD-READING`

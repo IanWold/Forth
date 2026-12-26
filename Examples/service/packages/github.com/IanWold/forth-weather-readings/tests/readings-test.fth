@@ -76,8 +76,8 @@ T{ BAD-READING ERROR$ S" Row 2 of when.csv.gz isn't a reading." COMPARE -> 0 }T
 T{ S" named.csv.gz" FAILS -> BAD-READING }T
 T{ S" high.csv.gz" FAILS -> BAD-READING }T
 T{ S" plain.csv.gz" FAILS -> -37 }T
-T{ S" cut.csv.gz" FAILS -> -37 }T
-T{ -37 ERROR$ S" Unable to read the file: Requires the rest of the compressed data, but it ends at byte 61." COMPARE -> 0 }T
+T{ S" cut.csv.gz" FAILS -> -39 }T
+T{ -39 ERROR$ S" Requires the rest of the compressed data, but it ends at byte 61." COMPARE -> 0 }T
 
 TESTING a word that fails
 

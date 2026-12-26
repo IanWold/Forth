@@ -140,7 +140,7 @@ PUBLIC
 \G     0 S" today.csv.gz" ' COUNTED EACH-READING .  \ 1
 \G
 \G It reads the file a row at a time through OPEN-GUNZIP, so a day's readings never have to fit in memory at once.
-\G It throws BAD-READING for a row that isn't a reading, with the row's number and the file's name in the message, and -37 for a file that isn't gzip or that ends partway through, as EACH-ROW does.
+\G It throws BAD-READING for a row that isn't a reading, with the row's number and the file's name in the message, -37 for a file that isn't gzip, and -39 for one that ends partway through, as OPEN-GUNZIP explains.
 \G When the file isn't there, it throws the ior of OPEN-FILE, with a message that names the file.
 \G
 \G See also: APPEND-READINGS, READINGS-PATH, BAD-READING
