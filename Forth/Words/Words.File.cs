@@ -1107,7 +1107,7 @@ internal static partial class Words {
 
             It writes the string as UTF-8 text.
             It doesn't add a line break at the end, so put one in the string with S\" if you want one.
-            It throws exception -37 if it can't write the file.
+            It throws exception -37 if it can't write the file, or the ior that a file id made in Forth leaves when CREATE-ZIP-SYSTEM writes the zip file to one that fails.
             It writes over the file as it goes, so a program stopped partway leaves only part of the string in it, and another program reading the file can see it half-written.
             For a file that something else reads, such as settings, REPLACE-FILE-EXECUTE puts the whole new file in place in one step instead.
 
@@ -1126,6 +1126,9 @@ internal static partial class Words {
                     Fid.Of(stream, binary: false).Write(state.Memory.Span(text, length));
 
                     return Result.Ok;
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException) {
                     return new Error(Errors.FileError, $"Unable to write {name}: {exception.Message}");
@@ -1415,7 +1418,7 @@ internal static partial class Words {
             ( fileid1 fileid2 -- ior )
 
             Copies the rest of the open file fileid1 into the open file fileid2.
-            The ior is 0 if it worked or -290 if it didn't.
+            The ior is 0 if it worked or -290 if it didn't, unless reading fileid1 or writing fileid2 failed with an ior of its own, such as -39 from OPEN-GUNZIP for gzip data that ends partway, and then it's that one.
 
                 S" Hello" S" example.txt" SPIT-FILE
                 S" example.txt" R/O OPEN-FILE THROW VALUE EXAMPLE
@@ -1426,6 +1429,7 @@ internal static partial class Words {
             When both files carry bytes, as files, sockets, pipes and serial ports do, beneath any text from OPEN-TEXT or a file opened without BIN, it copies the bytes exactly as they are.
             Otherwise it copies characters, so text from S>FILE becomes UTF-8 in a file opened without BIN, and throws exception -12 at a character above 255 in a file opened with BIN or a socket.
             A layer from UTF8 STRICT is copied a character at a time too, so the copy is checked.
+            TIMEOUT-EXECUTE and Ctrl+C stop it partway, even when fileid1 never ends and always has more to read.
             It doesn't close either file.
 
             COPY-FID isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -1454,6 +1458,10 @@ internal static partial class Words {
 
                         for (var read = input.ReadBytes(bytes); read > 0; read = input.ReadBytes(bytes)) {
                             output.WriteBytes(bytes.AsSpan(0, read));
+
+                            if (state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
+                                return interrupted;
+                            }
                         }
                     }
                     else {
@@ -1461,6 +1469,10 @@ internal static partial class Words {
 
                         for (var read = from.Read(codes); read > 0; read = from.Read(codes)) {
                             to.Write(codes.AsSpan(0, read));
+
+                            if (state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
+                                return interrupted;
+                            }
                         }
                     }
 

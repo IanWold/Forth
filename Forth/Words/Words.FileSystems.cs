@@ -143,6 +143,7 @@ internal static partial class Words {
             Files whose names start with / or have .. in them aren't in the file system, so it can't lead outside itself.
             Only / separates folders, so a name with a \ in it, such as C:\notes.txt, is a file of that name at the top, as the zip file writes it.
             It reads zip files of up to 1,000,000 files, listed in at most 64 MiB.
+            The names of the files and of the folders they're in can come to at most 67,108,864 characters, with each folder counted once by its whole path, so a/b/c.txt adds a/b/c.txt, a/b and a.
             It throws exception -269 if fileid isn't a READER and a SEEKER, as a file from OPEN-FILE is, -289 if it isn't a zip file, is damaged or goes past those limits, or -37 if it can't read it.
 
             ZIP-SYSTEM isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -195,7 +196,8 @@ internal static partial class Words {
             Links aren't in the file system, and neither are files whose names start with / or have .. in them, so it can't lead outside itself.
             Only / separates folders, so a name with a \ in it, such as C:\notes.txt, is a file of that name at the top, as the tar file writes it.
             A long name or an extended header can be at most 1 MiB, and TIMEOUT-EXECUTE and Ctrl+C stop it partway through a big tar file.
-            It throws exception -269 if fileid isn't a READER and a SEEKER, as a file from OPEN-FILE is, -289 if it isn't a tar file or is damaged, with the byte where the damage starts, or -37 if it can't read it.
+            It reads tar files of up to 1,000,000 entries, and the names of the files and of the folders they're in can come to at most 67,108,864 characters, counted as ZIP-SYSTEM counts them.
+            It throws exception -269 if fileid isn't a READER and a SEEKER, as a file from OPEN-FILE is, -289 if it isn't a tar file, is damaged or goes past those limits, with the byte where the trouble starts, or -37 if it can't read it.
 
             TAR-SYSTEM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -246,7 +248,7 @@ internal static partial class Words {
             FREE closes a file that's still open, writes the list of files that ends a zip file, and leaves 0 or the ior of the writes that failed, -75 unless the file id gave another.
             One still unfinished when the program ends, at BYE or the end of its file, is finished then, before Ian's Forth closes the files the program left open.
             The file id fileid stays yours and stays open, so close it after FREE, and it doesn't have to seek, so it can be a pipe, a socket or a file id from OPEN-GZIP.
-            Once a write to fileid fails, the zip file can't be finished, so the writes and CLOSE-FILE after that leave an ior, CREATE-FILE gives -63, and FREE gives the ior.
+            A write to fileid that fails gives the ior that fileid left, so SPIT-FILE throws it, and the zip file can't be finished after that, so the writes and CLOSE-FILE after it leave an ior, CREATE-FILE gives -63, and FREE gives the ior.
 
             Folders come from the / in the names, as in zip files, so stations/ needs no MAKE-DIR, which writes a folder of its own, as for an empty one.
             Each file is compressed with deflate and has the time from the task's clock when CREATE-FILE made it, so under FAKE-CLOCK-EXECUTE the zip file is the same byte for byte each time.

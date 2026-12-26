@@ -597,7 +597,7 @@ internal class LanguageServer(Stream input, Stream output) {
             ("name", symbol.Name),
             ("detail", symbol.Comment ?? (symbol.Word is { } word ? Highlighter.Effect(word) : "")),
             ("kind", Number(symbol.Definer.ToUpperInvariant() switch {
-                "VARIABLE" or "2VARIABLE" or "FVARIABLE" or "VALUE" or "2VALUE" or "FVALUE" or "CREATE" or "BUFFER:" or "+USER" or "TASK" => 13,
+                "VARIABLE" or "2VARIABLE" or "FVARIABLE" or "VALUE" or "2VALUE" or "FVALUE" or "CREATE" or "BUFFER:" or "+USER" or "$USER" or "TASK" => 13,
                 "CONSTANT" or "2CONSTANT" or "FCONSTANT" or "MARKER" => 14,
                 "+FIELD" or "FIELD:" or "CFIELD:" or "FFIELD:" or "SFFIELD:" or "DFFIELD:" => 8,
                 "BEGIN-STRUCTURE" => 23,

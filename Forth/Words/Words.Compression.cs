@@ -137,8 +137,10 @@ internal static partial class Words {
             It's -21 for STDIN, STDOUT or STDERR, so use STDIN >BYTES for what's piped in, -37 if fileid1 isn't open, and -269 if fileid1 doesn't read, as a file opened with W/O doesn't.
             Then fileid2 is 0, and fileid1 stays open.
             It reads the bytes beneath any text in fileid1, as >BYTES leaves them, and the new file gives bytes, so put OPEN-TEXT over it to read UTF-8 text with characters beyond ASCII.
-            If the data isn't gzip, or is damaged or cut off, reading the new file fails as reading a damaged file does: READ-FILE leaves the ior -70, READ-LINE leaves -71, and words that throw, such as EACH-LINE and SLURP-FID, throw -37 with a message that says what's wrong.
+            If the data ends partway through, reading the new file leaves the ior -39, from READ-FILE and READ-LINE alike, and words that throw, such as EACH-LINE and SLURP-FID, throw -39 with a message that says at which byte it ends.
+            If the data isn't gzip or is damaged, reading the new file fails as reading a damaged file does: READ-FILE leaves the ior -70, READ-LINE leaves -71, and words that throw throw -37 with a message that says what's wrong.
             It checks what GUNZIP checks, and a name or a comment in the gzip header can be at most 1 MiB, as GUNZIP explains.
+            TIMEOUT-EXECUTE and Ctrl+C stop a read partway, even through gzip data that never ends and never unpacks to anything, such as empty members one after another.
 
             OPEN-GUNZIP isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -162,7 +164,9 @@ internal static partial class Words {
                     return Result.Ok;
                 }
 
-                state.Stack.Push(state.OpenFile(new StreamFid(new GunzipStream(new FidStream(file.Beneath, () => { })))), 0);
+                var gunzip = new GunzipStream(new FidStream(file.Beneath, () => { }), TarReader.Checking(state));
+
+                state.Stack.Push(state.OpenFile(new StreamFid(new GunzipFileStream(gunzip))), 0);
 
                 return Result.Ok;
             }),
@@ -419,9 +423,10 @@ internal static partial class Words {
                 var name = ReadText(state, address, length).ToString();
 
                 try {
-                    using var stream = TarReader.Open(state.FileSystem.Read(name));
+                    var check = TarReader.Checking(state);
+                    using var stream = TarReader.Open(state.FileSystem.Read(name), check);
 
-                    return EachText(state, Files(new TarReader(stream, TarReader.Checking(state))), visit);
+                    return EachText(state, Files(new TarReader(stream, check)), visit);
 
                     static IEnumerable<string> Files(TarReader reader) {
                         while (reader.Next()) {
@@ -470,8 +475,9 @@ internal static partial class Words {
                 }
 
                 try {
-                    using var stream = TarReader.Open(state.FileSystem.Read(name));
-                    var reader = new TarReader(stream, TarReader.Checking(state));
+                    var check = TarReader.Checking(state);
+                    using var stream = TarReader.Open(state.FileSystem.Read(name), check);
+                    var reader = new TarReader(stream, check);
 
                     while (reader.Next()) {
                         if (!reader.IsFile || reader.Name != member) {
@@ -562,8 +568,9 @@ internal static partial class Words {
                     var head = new byte[2];
                     var count = input.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
                     var prefixed = new Prefixed(head[..count], input);
-                    using Stream stream = count == 2 && head[0] == 0x1F && head[1] == 0x8B ? new GunzipStream(prefixed) : prefixed;
-                    var reader = new TarReader(stream, TarReader.Checking(state));
+                    var check = TarReader.Checking(state);
+                    using Stream stream = count == 2 && head[0] == 0x1F && head[1] == 0x8B ? new GunzipStream(prefixed, check) : prefixed;
+                    var reader = new TarReader(stream, check);
 
                     while (reader.Next()) {
                         if (!reader.IsFile || FileSystem.Clean(reader.Name) is not { Length: > 0 } clean) {

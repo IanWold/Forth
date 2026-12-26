@@ -169,6 +169,7 @@ internal class State {
     public Graphics Graphics { get; } = new();
     public int UserUsed { get; set; } = 1;
     public List<int> CatchRestores { get; } = [];
+    public List<int> UserStrings { get; } = [];
     public List<Interface> Interfaces { get; } = [];
     public List<Implementation> Implementations { get; } = [];
     public Action<string, string, string?, int, int>? Warned { get; set; }

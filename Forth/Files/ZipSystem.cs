@@ -10,17 +10,27 @@ internal class ZipSystem : FileSystem {
         this.state = state;
         this.id = id;
 
+        var names = 0L;
+
         foreach (var entry in Zip.Entries(new FidStream(file.Beneath, () => { }))) {
             if (Clean(entry.Name) is not { Length: > 0 } name) {
                 continue;
             }
 
-            if (entry.Name.EndsWith('/')) {
-                AddFolders(folders, name);
+            var folder = entry.Name.EndsWith('/');
+
+            if (!folder) {
+                names += name.Length;
             }
-            else {
+
+            names += AddFolders(folders, folder ? name : Parent(name), Zip.MaxList - names);
+
+            if (names > Zip.MaxList) {
+                throw new Corrupt($"Requires a zip file whose names and the folders in them take at most {Zip.MaxList} characters.");
+            }
+
+            if (!folder) {
                 files[name] = entry;
-                AddFolders(folders, Parent(name));
             }
         }
     }

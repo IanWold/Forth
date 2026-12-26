@@ -372,11 +372,12 @@ internal static partial class Words {
             The path is written as S>XML explains, without indexes or attributes: it starts inside the outermost element, has a dot before each element's name except at the start, and * stands for an element with any name.
             The empty path is the outermost element itself, which reads the whole document into memory, as S>XML does.
             Everything outside the elements at the path is checked but not kept, so the memory it takes depends on the biggest of those elements rather than on the whole document.
+            Each element at the path can be at most 16,777,216 characters long, counted from its start tag, so one that never ends, such as an outermost element that goes on and on, throws exception -59 instead of filling memory.
 
             It checks the XML as S>XML does, with the same limits, but reads it as it goes, so it runs the word on every element before a problem further on, and then throws.
             A program that has to know the whole document is sound before it acts on any of it can run EACH-XML-ELEMENT once to check, and again to act.
             It reads the characters that fileid gives, as EACH-XML-EVENT explains, and TIMEOUT-EXECUTE and Ctrl+C stop it partway through a big document.
-            It throws exception -281 if the path isn't written that way, and -280, -39, -59 and -37 as EACH-XML-EVENT does.
+            It throws exception -281 if the path isn't written that way, -59 for an element at the path that's too long, and -280, -39, -59 and -37 as EACH-XML-EVENT does.
 
             EACH-XML-ELEMENT is in the XML word list, so type ALSO XML before using it.
             It isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -414,10 +415,18 @@ internal static partial class Words {
                     var builder = new XmlBuilder();
                     var level = 0;
                     var matched = 0;
+                    var begun = 0L;
+                    var building = "";
 
                     while (tokens.TryNext(out var kind)) {
                         if (kind == XmlToken.Done) {
                             return Result.Ok;
+                        }
+
+                        if (builder.Building && source.Offset - begun > Memory.Limit) {
+                            var (line, column) = XmlTokenizer.Where(source.Text[..source.Start], source.Lines, source.Columns);
+
+                            return new Error(Errors.AllocateFailed, $"Requires each element at the path to be at most {Memory.Limit} characters long, but the {building} element is still open at line {line}, column {column}.");
                         }
 
                         if (kind == XmlToken.Start) {
@@ -425,6 +434,11 @@ internal static partial class Words {
 
                             if (!builder.Building && matched == level && step) {
                                 matched = level + 1;
+                            }
+
+                            if (!builder.Building && matched == steps.Count + 1 && level == steps.Count) {
+                                begun = source.Offset;
+                                building = tokens.Name;
                             }
 
                             if (builder.Building || matched == steps.Count + 1 && level == steps.Count) {

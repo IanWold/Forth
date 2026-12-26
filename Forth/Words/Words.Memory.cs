@@ -1038,6 +1038,15 @@ internal static partial class Words {
             result = RunRelease(state, entry, result);
         }
 
+        foreach (var offset in state.UserStrings) {
+            var variable = state.Job.Address + offset;
+
+            if (state.Memory[variable] is not 0 and var buffer) {
+                state.Memory.TryFree(buffer);
+                state.Memory[variable] = 0;
+            }
+        }
+
         return result;
     }
 
