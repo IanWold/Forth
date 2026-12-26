@@ -51,6 +51,8 @@ internal static partial class Words {
                 ' HELLO 1 WORKER START-TASK
                 PAUSE  \ Hello from worker 1
 
+            A task made this way has no name of its own, as one from TASK has, so each time it starts, it takes the name of the word it runs, as one from EXECUTE-TASK does, and errors and log lines name it HELLO.
+
             /TASK isn't part of the Forth 2012 standard, so other Forths may not have it.
             It follows a proposal for the next version of the standard.
 

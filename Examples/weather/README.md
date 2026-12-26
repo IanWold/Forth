@@ -1,32 +1,60 @@
 # Weather station
 
-This program reads the humidity from a weather station every so often and logs each reading. The station is a board with a humidity sensor that the program reads over a serial port, or a simulated station when there's no board, so it runs on any computer. It's the station from the [Interfaces guide](../../Docs/Interfaces.md) grown into a program.
+This program reads the humidity from weather stations every so often, logs each reading, and keeps the readings in a folder, a day to a file of gzipped CSV. A station is a board with a humidity sensor that the program reads over a serial port, or a simulated station when there's no board, so it runs on any computer. It reads each station in a task of its own, so a slow station doesn't hold up the others, and it can run for months: it keeps the readings it hasn't saved yet in memory for a few minutes at most, and stops in order however it's asked to. It's the station from the [Interfaces guide](../../Docs/Interfaces.md) grown into a program.
 
 ## Running it
 
-From this folder, `ians-forth weather.fth` runs it with the simulated station until you stop it, and `--count` stops it after that many readings:
+From this folder, `ians-forth weather.fth` reads a simulated station called garden once a minute until you stop it. `--every` sets the time between readings, and `--count` stops it after that many readings from each station:
 
 ```console
-$ ians-forth weather.fth --count 3
-2026-12-14T09:30:00Z INFO Reading humidity=52
-2026-12-14T09:30:01Z INFO Reading humidity=59
-2026-12-14T09:30:02Z INFO Reading humidity=66
+$ ians-forth weather.fth --every 1s --count 3
+2026-12-14T09:30:00Z INFO Reading station=garden humidity=52
+2026-12-14T09:30:01Z INFO Reading station=garden humidity=59
+2026-12-14T09:30:02Z INFO Reading station=garden humidity=66
+2026-12-14T09:30:02Z INFO Saved readings=3 file=readings/2026-12-14.csv.gz
 2026-12-14T09:30:02Z INFO Stopped readings=3 reason=done
 ```
 
-Ctrl+C, or the SIGTERM that `kill`, docker or systemd sends, stops it in order: it stops reading, logs how many readings it took and the signal's number, as in `Stopped readings=3 reason=signal signal=15` after SIGTERM, closes the station, and leaves with exit status 0. The log goes to standard error, as Ian's Forth's logs do. `--every` sets the time between readings, such as `--every 5m`, and `--help` lists the options.
+The readings go into the `readings` folder, in a file for each day in UTC, and `zcat` shows what's in one:
 
-`--port` names the serial port of a real station, such as `--port /dev/ttyACM0`, and `--baud` its speed, which is 9600 unless you say otherwise. The board answers each line that says `humidity` with a line holding the humidity in percent, as the board in the Interfaces guide does. The port carries bytes and the board speaks ASCII, so its lines read as they are.
+```console
+$ zcat readings/2026-12-14.csv.gz
+time,station,humidity
+2026-12-14T09:30:00Z,garden,52
+2026-12-14T09:30:01Z,garden,59
+2026-12-14T09:30:02Z,garden,66
+```
+
+The program saves the readings every five minutes, as `--save` says, and once more as it stops, adding to the day's file each time. The [readings service](../service) answers questions about them over TCP, and the [readings package](../readings) reads and writes them for both programs. The log goes to standard error, as Ian's Forth's logs do.
+
+`--stations` names the stations to read, separated by commas. A name on its own is a simulated station, which makes up its readings from its name, so each one reads differently, and `name=port` is a board on a serial port, such as `--stations garden,shed=/dev/ttyACM0`. `--baud` sets the serial ports' speed, which is 9600 unless you say otherwise. A board answers each line that says `humidity` with a line holding the humidity in percent, as the board in the Interfaces guide does. The port carries bytes and the board speaks ASCII, so its lines read as they are. A station's name is lowercase letters, digits and hyphens, since it goes in each row of the files.
+
+Ctrl+C, or the SIGTERM that `kill`, docker or systemd sends, stops the program in order: it stops reading, saves what it hasn't saved yet, logs how many readings it took and the signal's number, as in `Stopped readings=3 reason=signal signal=15` after SIGTERM, closes the stations, and leaves with exit status 0.
+
+A station that doesn't answer within five seconds, as `--timeout` says, or that answers with something other than a number, misses that reading, and the program logs a warning, such as `Missed a reading station=shed reason=timeout`, and reads it again at the next tick. A station whose port fails stops the whole program, after it saves what it has, with `Stopped readings=… reason=failed`, the error, and exit status 1, since a program that runs under a service manager is better restarted than left reading the stations that still work. A station that can't be opened at the start stops it before it reads anything, with an error that names the station, followed by the words it happened in:
+
+```console
+$ ians-forth weather.fth --stations garden,porch=/dev/ttyUSB9
+weather.fth:21:32: error: Unable to connect to the porch station: OPEN-SERIAL: serial: Unable to open /dev/ttyUSB9: No such file or directory. [-276]
+```
+
+The same settings can go in `~/.config/weather/settings.json`, such as `{"stations": "garden,shed=/dev/ttyACM0", "every": "5m"}`, or in environment variables such as `WEATHER_STATIONS`, and `--help` lists the options.
 
 ## How it works
 
-`station.fth` declares the `STATION` interface, whose `HUMIDITY` reads the humidity, and implements it twice: `SIMULATED-STATION` makes up readings from a seed, and `SERIAL-STATION` asks the board. `CONNECT` chooses between them.
+`station.fth` declares the `STATION` interface, whose `HUMIDITY` reads the humidity, and implements it twice: `SIMULATED-STATION` makes up readings from a seed, and `SERIAL-STATION` asks a board. `CONNECT` chooses between them. A board that answers after the program has given up on it would leave its answer waiting on the port, to be read as the answer to the next question, so `ASK` reads and drops anything waiting before it asks again after a missed reading.
 
-`sampler.fth` reads the station in a task of its own, which sends each reading down a channel. It takes the first reading straight away and the rest on the ticks of a `TICKER`, which `TICKER-EXECUTE` makes and gives back, so the readings keep to the interval however long the station takes to answer, rather than drifting later each time. `WATCH` starts the task with `START-TASK-WITH`, which hands it the station, the interval and the count on its stack, and then takes the readings from the channel and logs them, until the task closes the channel once it's taken as many as it was asked for. It does this inside `TASK-GROUP-EXECUTE`, so when the station fails, the group stops `WATCH` from waiting for more readings and throws the station's error, and when `WATCH` is stopped by a time limit, the group cancels the task and waits for it, so the next `WATCH` can start it again.
+`sites.fth` keeps a *site* for each station: its name, its station, a channel for its readings, its recent readings for the dashboard, and the task that reads it, all in one structure. `CHECK-STATIONS` checks `--stations` before anything is opened. `CONNECTED` opens every station inside `SCOPE-EXECUTE`, so they're all closed when the program ends, however it ends, and so are the ones already open when a later one fails to open.
 
-`WATCH` also takes a channel to stop on, and waits on it with `WAIT-CHANNELS` beside the readings, first so that it matters most. When a number comes down it, `WATCH` cancels the task with `KILL`, which stops it even partway through asking the station, and logs that it stopped and why. `weather.fth` gives it the channel of `SIGNALS-EXECUTE`, which the signals that ask a program to stop come down as their numbers, and registers `DISCONNECT` with `EXECUTE-LATER`, so the station is closed however the program ends.
+`sampler.fth` reads a station in a task of its own, which sends each reading down the site's channel. It takes the first reading straight away and the rest on the ticks of a `TICKER`, so the readings keep to the interval however long the station takes to answer, rather than drifting later each time. It gives the station `--timeout` to answer with `TIMEOUT-EXECUTE`, and sends a miss down the channel as a negative number, so that the task that logs the readings logs the misses too.
 
-`weather.fth` is the program itself: it declares the options, reads them, connects to the station, and runs `WATCH`.
+`recorder.fth` takes the readings from the channels, logs them, and keeps them in memory until it saves them. `RECORD` waits on every site's channel at once with `WAIT-CHANNELS`, along with the channel that tells it to stop and a ticker that tells it to save. It runs inside `TASK-GROUP-EXECUTE`, which the sampler tasks belong to, so when a station fails, the group cancels the other tasks and throws the station's error. `WATCH` registers the last save with `EXECUTE-LATER`, so the readings are saved, and the stop is logged, whether the program stops because it took all it was asked for, because of a signal, or because a station failed.
+
+`dashboard.fth` writes the stations' recent readings as JSON with `WRITE-STATIONS-JSON`, and as a web page with a chart of each station's last 1440 readings, a day's worth at one a minute, with `WRITE-PAGE`, from the template in `templates/page.html`. They're for the program to serve over HTTP, which it will do once Ian's Forth has a web server, so for now nothing calls them but their tests.
+
+`weather.fth` is the program itself: it declares the options and reads them along with the settings file, and runs `WATCH-STATIONS` inside `SIGNALS-EXECUTE`, whose channel brings the signal that stops it.
+
+The program's project file names the readings package in a `DEPENDS` line, and `project.lock` says which commit of it the program was tested with. The package's files are in `packages`, which `ians-forth --get` filled in, so the program builds without fetching anything.
 
 ## Testing it
 
@@ -34,7 +62,7 @@ Ctrl+C, or the SIGTERM that `kill`, docker or systemd sends, stops it in order: 
 ians-forth --test tests/*.fth
 ```
 
-The tests use the simulated station, a stand-in for the board's serial port, a station that's slow to answer, one that fails partway through, and one that never answers, so they don't need a board. They stop `WATCH` with a channel of their own and a task that sends 15 down it, as SIGTERM would. They run on the fake clock of `FAKE-CLOCK-EXECUTE`, which starts at the same moment each time and jumps ahead whenever the program waits, so they check whole log lines, times included, and three readings an hour apart take no time at all.
+The tests use simulated stations and stand-ins for a board's serial port, so they don't need a board: a station that answers, one that's slow, one that answers late, one that answers with nonsense, one that fails partway through, and one that never answers at all. They save the readings into a memory file system with `MEMORY-SYSTEM`, and stop `WATCH` with a channel of their own, as a signal would. They run on the fake clock of `FAKE-CLOCK-EXECUTE`, which starts at the same moment each time and jumps ahead whenever the program waits, so they check whole log lines, times included, and a day of readings an hour apart takes no time at all, midnight included. `dotnet test`, at the repository's root, also runs the program and stops it with SIGTERM, with a board on a pseudo-terminal, to check that it saves the readings and leaves as it should.
 
 ## Building it
 
@@ -42,5 +70,5 @@ The tests use the simulated station, a stand-in for the board's serial port, a s
 
 ```console
 $ ians-forth --build
-$ ./weather --port /dev/ttyACM0
+$ ./weather --stations garden=/dev/ttyACM0 --data /var/lib/weather/readings
 ```

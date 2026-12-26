@@ -151,6 +151,23 @@ jobs:
       env:
         IANS_FORTH: ${{ github.workspace }}/output/ians-forth
       run: dotnet test --project Forth.Tests --filter-class Forth.Tests.HashComparisonTests
+    - name: Test the reference applications
+      run: for app in Examples/*/project.fth; do (cd "$(dirname "$app")" && ../../output/ians-forth --test tests/*.fth) || exit 1; done
+    - name: Run the reference applications as commands from another folder
+      run: |
+        root=$(pwd)
+        for app in logs service weather; do (cd "Examples/$app" && ../../output/ians-forth --build) || exit 1; done
+        mkdir "$RUNNER_TEMP/apps"
+        cd "$RUNNER_TEMP/apps"
+        "$root/Examples/weather/weather" --stations garden,shed --every 1s --count 2 --data readings
+        "$root/output/ians-forth" "$root/Examples/logs/sample.fth"
+        "$root/Examples/logs/logs" --format json sample/access.log | grep -q '"requests":1155'
+        "$root/Examples/service/weather-service" --port 7171 --data readings &
+        service=$!
+        for try in $(seq 50); do "$root/output/ians-forth" "$root/Examples/service/ask.fth" --port 7171 json stations > answer.json 2> /dev/null && break; sleep 0.2; done
+        cat answer.json
+        grep -q '{"name":"garden","readings":2},{"name":"shed","readings":2}' answer.json
+        if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM weather-service.exe; wait "$service" || true; else kill "$service"; wait "$service"; fi
 
   action:
     name: action (${{ matrix.os }})

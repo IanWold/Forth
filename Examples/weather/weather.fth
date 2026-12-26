@@ -1,14 +1,21 @@
-REQUIRE station.fth
-REQUIRE sampler.fth
+REQUIRE dashboard.fth
+LOAD-TEMPLATES
 
-S" The station's serial port, such as /dev/ttyACM0, or none for a simulated station" S" " S" -p --port" TEXT-OPTION PORT
-S" The serial port's speed in baud" 9600 S" -b --baud" NUMBER-OPTION BAUD
-S" How long to wait between readings" 1000 S" --every" DURATION-OPTION EVERY
-S" How many readings to take, or 0 to keep going" 0 S" -n --count" NUMBER-OPTION TAKE
-PARSE-OPTIONS
+S" The stations to read, separated by commas: a name for a simulated station, or name=port for one on a serial port" S" garden" S" -s --stations" TEXT-OPTION STATIONS
+S" The serial ports' speed in baud" 9600 S" -b --baud" NUMBER-OPTION BAUD
+S" How long to wait between readings" 60000 S" --every" DURATION-OPTION EVERY
+S" How long a station has to answer before its reading is missed" 5000 S" --timeout" DURATION-OPTION WAITING
+S" How many readings to take from each station, or 0 to keep going" 0 S" -n --count" NUMBER-OPTION TAKE
+S" The folder to keep the readings in" S" readings" S" -d --data" TEXT-OPTION DATA
+S" How often to save the readings in the folder" 300000 S" --save" DURATION-OPTION SAVING
+CONFIG-DIR S" weather/settings.json" PATH-JOIN  S" WEATHER" PARSE-SETTINGS
 
 NEXT-ARG DUP [IF] S" Unexpected argument %s." FORMAT USAGE-ERROR [ELSE] 2DROP [THEN]
 TAKE 0< [IF] TAKE S" --count needs a number of 0 or more, not %d." FORMAT USAGE-ERROR [THEN]
 EVERY 1 < [IF] EVERY DURATION>S S" --every needs a time above 0s, not %s." FORMAT USAGE-ERROR [THEN]
+WAITING 1 < [IF] WAITING DURATION>S S" --timeout needs a time above 0s, not %s." FORMAT USAGE-ERROR [THEN]
+SAVING 1 < [IF] SAVING DURATION>S S" --save needs a time above 0s, not %s." FORMAT USAGE-ERROR [THEN]
+STATIONS ' CHECK-STATIONS CATCH ?DUP [IF] NIP NIP ERROR$ S" --stations: %s" FORMAT USAGE-ERROR [THEN]
 
-PORT BAUD CONNECT  DUP ' DISCONNECT EXECUTE-LATER DROP  EVERY TAKE ' WATCH SIGNALS-EXECUTE
+EVERY TO INTERVAL  WAITING TO PATIENCE  TAKE TO QUOTA  DATA TO FOLDER  SAVING TO SAVE-EVERY
+STATIONS BAUD ' WATCH-STATIONS SIGNALS-EXECUTE

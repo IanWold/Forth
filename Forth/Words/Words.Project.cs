@@ -93,6 +93,7 @@ internal static partial class Words {
 
             The name is relative to the folder that holds project.fth.
             Without OUTPUT, the program is named after MAIN's file, without .fth.
+            On Windows, --build puts .exe on the end of the name if it isn't there already, so OUTPUT server makes server.exe.
 
             OUTPUT isn't part of the Forth 2012 standard, so other Forths may not have it.
 

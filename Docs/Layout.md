@@ -285,7 +285,7 @@ $ ians-forth --test tests/*.fth
 
 Both tests pass, and since `bill-test.fth` only `REQUIRE`s `bill.fth`, running them never reads an option or prints a tip.
 
-A `README.md` beside `project.fth` says what the program does and how to run, test and build it. The [weather station](https://github.com/IanWold/Forth/tree/main/Examples/weather) in Examples is laid out this way, with a file for the station, one for the task that samples it, the program itself, and their tests.
+A `README.md` beside `project.fth` says what the program does and how to run, test and build it. The [weather station](https://github.com/IanWold/Forth/tree/main/Examples/weather) in Examples is laid out this way, with a file for the station, one for the sites it reads, one for the task that samples each station, one that records the readings, one for its dashboard, the program itself, and their tests.
 
 A package is laid out the same way, with its main file named after the package, and its project file saying which version of Ian's Forth it needs, as the [package tutorial](WritePackage.md) shows.
 
