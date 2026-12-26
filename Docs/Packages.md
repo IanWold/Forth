@@ -1,18 +1,18 @@
-A package is a folder of Forth that someone else wrote, which a program loads by its name, as in `REQUIRE sqlite`. Packages come straight from git repositories, and there's no registry: a program's project file names each package it uses, where its repository is, and which version to use. The [package tutorial](WritePackage.md) writes one and uses it from start to finish, and this guide covers the details.
+A package is a folder of Forth that someone else wrote, which a program loads by its name, as in `REQUIRE markdown`. Packages come straight from git repositories, and there's no registry: a program's project file names each package it uses, where its repository is, and which version to use. The [package tutorial](WritePackage.md) writes one and uses it from start to finish, and this guide covers the details.
 
 ## Using packages
 
 A program that uses packages lives in a folder with a project file, called `project.fth`. It's Forth, so it can have comments, but it can only use the project words: `DEPENDS`, `MAIN`, `OUTPUT`, `EMBED` and `IANS-FORTH`.
 
 ```forth server/project.fth
-\ A server that keeps its data in SQLite
+\ A server that renders its pages from Markdown
 MAIN server.fth
 OUTPUT server
 IANS-FORTH 0.9.0
-DEPENDS sqlite https://github.com/someone/sqlite-forth v1.2.0
+DEPENDS markdown https://github.com/someone/markdown-forth v1.2.0
 ```
 
-Each `DEPENDS` line names a package, the git repository it comes from, and the tag of the version to use. `ians-forth --get` reads the project file and fetches each package into a folder called `packages`, beside `project.fth`, in a folder named for its repository, such as `packages/github.com/someone/sqlite-forth`. Packages can use other packages, and `--get` fetches those too.
+Each `DEPENDS` line names a package, the git repository it comes from, and the tag of the version to use. `ians-forth --get` reads the project file and fetches each package into a folder called `packages`, beside `project.fth`, in a folder named for its repository, such as `packages/github.com/someone/markdown-forth`. Packages can use other packages, and `--get` fetches those too.
 
 `--get` also writes `project.lock`, which records the commit that each tag gave and a SHA-256 hash of the package's files. Commit the `packages` folder and `project.lock` along with the program. Then the program still runs, and builds, if a package's repository changes or disappears, and the code that people read is the code that runs.
 
@@ -111,7 +111,7 @@ A few packages come with Ian's Forth, such as `turtle` for turtle graphics, `net
 A script that isn't part of a project can still use packages, from your own packages folder, which works like a project of its own. Outside a folder with a project file, `--get` with a package's name, its repository and a version fetches the package into your packages folder, and adds it to the project file that `--get` keeps beside it:
 
 ```sh
-ians-forth --get sqlite https://github.com/someone/sqlite-forth v1.2.0
+ians-forth --get markdown https://github.com/someone/markdown-forth v1.2.0
 ```
 
 It's `~/.local/share/ians-forth/packages` on Linux, `~/Library/Application Support/ians-forth/packages` on macOS, and `%LOCALAPPDATA%\ians-forth\packages` on Windows. A script outside a project, the prompt outside a project, and `-e` find packages there, by the names in that project file, and `REQUIRE` checks them against its `project.lock`. `ians-forth --get` on its own, outside a project, gets them all again.
@@ -130,7 +130,7 @@ To upgrade a package, change its tag in the project file and run `--get` again. 
 
 A tag can be moved to another commit after it's been published. When a tag gives anything different from what `project.lock` says it gave, `--get` stops and says so, rather than quietly fetching code that nobody has looked at. If you trust the change, delete the package's line from `project.lock` and run `--get` again.
 
-The repository can be an `https://` or `ssh://` URL, an ssh address such as `git@github.com:someone/sqlite-forth`, or a folder on your computer, relative to the project file. A package from a folder on your computer goes in a folder of `packages` with the same name as its own, as `packages/hello` here, and `--get` stops if two repositories would go in the same folder. `--get` fetches only the tag, with git, leaves out submodules, and never runs the package's code. It reads each package's project file with only the project words available, so that can't run any code either.
+The repository can be an `https://` or `ssh://` URL, an ssh address such as `git@github.com:someone/markdown-forth`, or a folder on your computer, relative to the project file. A package from a folder on your computer goes in a folder of `packages` with the same name as its own, as `packages/hello` here, and `--get` stops if two repositories would go in the same folder. `--get` fetches only the tag, with git, leaves out submodules, and never runs the package's code. It reads each package's project file with only the project words available, so that can't run any code either.
 
 ## Checking packages
 
@@ -148,7 +148,7 @@ Since `REQUIRE` checks a package's files, a package can't be changed where it is
 
 ## Writing a package
 
-A package is a git repository with the package's code at its top, and one package to a repository. The main file has the package's name, as in `sqlite.fth`, unless `MAIN` in the package's project file names another, and the program can load any other file in it by its path, as in `REQUIRE sqlite/extras.fth`. A package's own files load each other by their paths, as in `REQUIRE extras.fth`, since the name that a program gives the package is the program's to choose. A package's name has only lowercase letters, digits and hyphens, so that it's the same on every computer, including ones whose folders ignore case.
+A package is a git repository with the package's code at its top, and one package to a repository. The main file has the package's name, as in `markdown.fth`, unless `MAIN` in the package's project file names another, and the program can load any other file in it by its path, as in `REQUIRE markdown/extras.fth`. A package's own files load each other by their paths, as in `REQUIRE extras.fth`, since the name that a program gives the package is the program's to choose. A package's name has only lowercase letters, digits and hyphens, so that it's the same on every computer, including ones whose folders ignore case.
 
 The [package template](https://github.com/IanWold/forth-package-template) is a repository to start one from, with a project file that sets `MAIN`, a package with one word and its help, tests, a README, a license, notes for coding agents and a workflow that tests it, and the [package tutorial](WritePackage.md) starts from it.
 

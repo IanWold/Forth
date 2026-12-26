@@ -470,6 +470,7 @@ A `vector`, a `table`, a `channel` and a `scanner` are what VECTOR, TABLE, CHANN
 JSON read by S>JSON is `json`, and XML read by S>XML is `xml`.
 An `interface` is an interface, and a `value` is a value of an implementation of one.
 A C library from OPEN-LIB is a `lib`, a color for the terminal is a `color`, and how OPEN-TEXT turns bytes into text, from UTF8, is an `encoding`.
+A database that OPEN-DB opened is a `db`, and a statement that PREPARE made from it is a `stmt`.
 A registration from FREE-LATER, CLOSE-LATER, DELETE-LATER or EXECUTE-LATER, which HAND-OVER, GIVE and DISMISS take, is a `reg`.
 
 Items on other stacks go in a group of their own after the data stack's.
@@ -644,19 +645,19 @@ Every word set belongs to one of four layers, which say what a program can count
 The **core language** is the standard's word sets, with quotations, interfaces and tasks: Stack, Arithmetic, Memory, Output, Compiler, Input source, Strings, Double-cell numbers, Floating point, Structures, Interfaces, Word lists, Tools, Files, Blocks, Keyboard and Tasks.
 
 The **standard library** is what most applications need beyond the language.
-Its sets are Directories and paths, File systems, Terminal, System, Options, Logging, Project files, Text, Regular expressions, Scanner, Collections, Statistics, Random numbers, Dates and times, JSON, XML, Data formats, Hashes and checksums, Compression and archives, Big integers, Pictures, Templates, Testing, C libraries and Networking.
+Its sets are Directories and paths, File systems, Terminal, System, Options, Logging, Project files, Text, Regular expressions, Scanner, Collections, Statistics, Random numbers, Dates and times, JSON, XML, Data formats, Hashes and checksums, Compression and archives, Big integers, Pictures, Templates, Testing, C libraries, Networking and Databases.
 
-The **official packages** ship with Ian's Forth for work that fewer programs do, such as Turtle graphics, HTTP requests, Serial ports and the stream test kit.
+The **official packages** ship with Ian's Forth for work that fewer programs do, such as Turtle graphics, HTTP requests, Serial ports, SQLite and the stream test kit.
 Each is Forth source in Packages/, written as anyone's package is, which the binary carries and REQUIRE loads with no DEPENDS line, and only these need REQUIRE.
-A set that binds a device or a C library of the system's, as Serial ports and HTTP requests do, is a package over the C interface, and an official one binds only what the system has, so it needs nothing installed.
-HTTP requests are the one exception, since libcurl isn't on Debian's and Ubuntu's container images, so there REQUIRE net says how to install it rather than the binary carrying its own.
+A set that binds a device or a C library of the system's, as Serial ports, HTTP requests and SQLite do, is a package over the C interface, and an official one binds only what the system has, so it needs nothing installed.
+HTTP requests and SQLite are the exceptions, since libcurl and libsqlite3 aren't on Debian's and Ubuntu's container images, so there REQUIRE net and REQUIRE sqlite say how to install them rather than the binary carrying its own.
 The common statistics words stay in the standard library, and anything more advanced would be a package.
 
 **Everyone else's packages** are for specialized domains, such as a binding for one web service's API or one instrument's protocol.
 
 All but the last layer ship in the one binary.
 Since everyone else's packages are for specialized domains, a facility that most applications need belongs in one of the first three.
-A database is one, which is why SQLite will come as a first-party package.
+A database is one, which is why Databases is in the standard library, with SQLite's driver an official package.
 
 Ian's Forth implements its standard library in Forth wherever Forth can express it simply, correctly and efficiently.
 A word is written in C# when it reaches the system or a .NET library, when it's part of the core language, or when measurements show that it gains materially from it, as tight loops over every item do.
@@ -679,6 +680,7 @@ Statistics is written that way: FMEAN, FMEDIAN and FPERCENTILE are Forth, over F
 Each set that stays C# has a reason.
 The core language is what the rest is written in.
 Directories and paths, File systems, Terminal, System, Dates and times, C libraries and Networking reach the system.
+Databases declares DATABASE and STATEMENT, which are built-in interfaces so that the language server and `--check` know their selectors, and a library written in Forth can't declare those.
 Regular expressions and Scanner use .NET's regex engine, Big integers uses .NET's BigInteger, and Text uses Unicode's tables for case, normalization and widths.
 JSON, XML, Data formats, Hashes and checksums, and Compression and archives loop over every byte or character, as FSUM, FSTDDEV and FSORT loop over every number and most of Collections over every item.
 Project files and Testing serve parts of `ians-forth` that are C#, since REQUIRE and `--get` read project files and `--test` counts the tests.

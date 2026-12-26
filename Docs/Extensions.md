@@ -44,7 +44,7 @@ The command line has more to offer too. `-e` runs code without a file, `-n` runs
 
 ## Packages
 
-`REQUIRE sqlite` loads a package, which is a folder of Forth that someone else wrote, by its name. It finds the package through the `DEPENDS` line with that name in the program's project file, or in your own packages folder outside a project, checks its files against `project.lock`, and loads it against the built-in words, so nothing the program has defined can change what the package's code means. The package's words go in a word list named for it, which `REQUIRE` adds to the search order, and `PACKAGE-PATH` finds the package's own files.
+`REQUIRE markdown` loads a package, which is a folder of Forth that someone else wrote, by its name. It finds the package through the `DEPENDS` line with that name in the program's project file, or in your own packages folder outside a project, checks its files against `project.lock`, and loads it against the built-in words, so nothing the program has defined can change what the package's code means. The package's words go in a word list named for it, which `REQUIRE` adds to the search order, and `PACKAGE-PATH` finds the package's own files.
 
 A program's project file, `project.fth`, names the packages it uses with `DEPENDS`, and `ians-forth --get` fetches them from their git repositories, picks one version of each, and records what it got in `project.lock`. `MAIN` and `OUTPUT` tell `--build` which program to make, `EMBED` names data files to put inside it, and `IANS-FORTH` names the oldest Ian's Forth that a program or package works with. A program finds its data files with `PROGRAM-PATH`, which leads to the ones beside its main file before it's built and to the ones inside it afterwards, so it runs the same either way.
 
@@ -61,7 +61,7 @@ END-C-LIBRARY
 3e 4e HYPOTENUSE F.  \ 5.
 ```
 
-Nothing is compiled, so a package can bind a library such as SQLite in Forth, and carry a copy of it for the platforms that lack one. `C-CALLBACK` makes a function pointer that runs a Forth word, `C-HANDLE` makes a type for the pointers that C gives back, which become handles that check their type, and `BLOCKING` lets other tasks run while a function waits. `NATIVE-ALLOCATE` and the words like `NATIVE-L@` work with memory that C can use, since Forth's memory is cells. The [Calling C guide](CallingC.md) shows each of them, and `\G` documents a binding's words so that `HELP` explains them as it does the built-in ones.
+Nothing is compiled, so a package can bind a library in Forth, as the sqlite package that comes with Ian's Forth binds SQLite, and carry a copy of the library for the platforms that lack one. `C-CALLBACK` makes a function pointer that runs a Forth word, `C-HANDLE` makes a type for the pointers that C gives back, which become handles that check their type, and `BLOCKING` lets other tasks run while a function waits. `NATIVE-ALLOCATE` and the words like `NATIVE-L@` work with memory that C can use, since Forth's memory is cells. The [Calling C guide](CallingC.md) shows each of them, and `\G` documents a binding's words so that `HELP` explains them as it does the built-in ones.
 
 ## Interfaces
 
@@ -126,6 +126,10 @@ A vector is a list that grows as you add to it, and a table keeps a value under 
 Sockets make TCP connections that the file words read and write as bytes, `OPEN-TEXT` puts a layer of UTF-8 text over one, and `SERVE` runs a word on every connection to a port, so a server only takes a few lines. `HTTP-SERVE` runs a word on every HTTP request instead, which reads the request with words such as `REQUEST-PATH` and `REQUEST-FORM` and answers it with `RESPOND`, so a program can serve its own pages and APIs. UDP sockets send and receive datagrams, `SET-SOCKET-TIMEOUT` keeps a read from waiting for ever, and `LOOKUP-HOST` finds the addresses that a name stands for. These words are in the `NET` word list, and [Networking](Networking.md) shows them at work, with `IP?` and `IP-IN?`, which check addresses and ranges without the network, while [Building a Web App](WebApp.md) builds a small site with them.
 
 `OPEN-SERIAL` opens a serial port, which is how a computer talks to a microcontroller board such as an Arduino, and the file words read and write its bytes like a socket's. `EACH-SERIAL-PORT` finds the ports a computer has. They're in the `serial` package, which comes with Ian's Forth, after `REQUIRE serial`, and [Networking](Networking.md) has an example of each.
+
+## Databases
+
+`OPEN-DB` opens a database with a driver that it names, and `EXEC-SQL` runs SQL on it, as Go's database/sql does, so the words that use a database work the same whatever the driver. `PREPARE` makes a statement whose parameters `BIND` and the other binding words fill in, `STEP` runs it a row at a time, and `COLUMN@` and the other column words read each row, while `EACH-RESULT` runs a word on every row. `DATABASE` and `STATEMENT` are the interfaces that a driver implements, and `SQL-DRIVER` registers it. These words are in the `SQL` word list, and the `sqlite` package, which comes with Ian's Forth, adds the driver for SQLite after `REQUIRE sqlite`, over the SQLite that the system has. [Databases](Databases.md) shows them at work, writes a driver, and talks to Redis over a socket.
 
 ## The terminal
 

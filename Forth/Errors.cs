@@ -91,6 +91,8 @@ internal static class Errors {
     public const long UnreadableFolder = -306;
     public const long ReplaceFileFailed = -307;
     public const long ClosedOutput = -308;
+    public const long DatabaseFailure = -309;
+    public const long UnknownDriver = -310;
     public const long Leaving = long.MinValue;
     public const long FirstException = -2048;
 
@@ -234,6 +236,8 @@ internal static class Errors {
             UnreadableFolder => "Unable to read a folder.",
             ReplaceFileFailed => "REPLACE-FILE failed.",
             ClosedOutput => "Standard output closed.",
+            DatabaseFailure => "Database failure.",
+            UnknownDriver => "Unknown database driver.",
             _ => $"Uncaught exception {code}.",
         });
 

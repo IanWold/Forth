@@ -172,6 +172,7 @@ internal class State {
     public List<int> CatchRestores { get; } = [];
     public List<Interface> Interfaces { get; } = [];
     public List<Implementation> Implementations { get; } = [];
+    public Dictionary<string, long> Drivers { get; } = [with(StringComparer.Ordinal)];
     public Action<string, string, string?, int, int>? Warned { get; set; }
     public IDebugger? Debugger { get; set; }
     public Profile? Profile { get; set; }
