@@ -33,20 +33,11 @@ internal class Library {
         }
 
         var target = targets[word.Index];
-        var job = state.Job;
-        var caught = job.Caught;
 
-        job.Caught = null;
-
-        try {
-            return target.Action(state) switch {
-                Error error => Outside(error.In(target)),
-                var result => result,
-            };
-        }
-        finally {
-            job.Caught = caught;
-        }
+        return target.Action(state) switch {
+            Error error => Outside(error.In(target)),
+            var result => result,
+        };
     }
 
     private static Error Outside(Error error) {

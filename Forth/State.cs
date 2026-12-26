@@ -118,6 +118,7 @@ internal class State {
     public LoopStack Loops { get; private set; } = new();
     public long[] Locals { get; private set; } = new long[64];
     public int Depth { get; set; }
+    public int CaughtDepth { get; private set; }
     public int LocalBase { get; set; }
     public int LocalTop { get; set; }
     public WordList Forth { get; }
@@ -586,9 +587,31 @@ internal class State {
     }
 
     public void Reload() {
-        Job.Caught = null;
+        Forget(Depth);
         Tokens.Reset(Source);
         Compiler.Definition?.Continue(Source);
+    }
+
+    public Error? Rethrown(long code) =>
+        Job.Caught is [.., var (error, depth)] && depth == Depth && error.Code == code ? error : null;
+
+    public void Caught(Error error, int depth) {
+        Forget(depth);
+        Job.Caught.Add((error, depth));
+        CaughtDepth = depth;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public void Forget(int depth) {
+        var caught = Job.Caught;
+        var kept = caught.Count;
+
+        while (kept > 0 && caught[kept - 1].Depth >= depth) {
+            kept--;
+        }
+
+        caught.RemoveRange(kept, caught.Count - kept);
+        CaughtDepth = kept > 0 ? caught[kept - 1].Depth : 0;
     }
 
     public long SourceAddress() {
@@ -1068,6 +1091,7 @@ internal class State {
         LocalBase = job.LocalBase;
         LocalTop = job.LocalTop;
         Depth = job.Depth;
+        CaughtDepth = job.Caught is [.., var (_, depth)] ? depth : 0;
         Memory[Base] = Memory[job.Address];
         text = job.Text!;
         Memory[In] = text.In;
@@ -1164,6 +1188,7 @@ internal class State {
         ReturnStack.Clear();
         Loops.Count = 0;
         Depth = 0;
+        Forget(0);
         LocalBase = LocalTop = 0;
         Job.LogFields = [];
         Compiler.Control.Clear();
