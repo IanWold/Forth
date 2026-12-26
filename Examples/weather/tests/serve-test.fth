@@ -1,0 +1,126 @@
+REQUIRE ../dashboard.fth
+REQUIRE net
+ALSO NET
+
+: TEST-PAGE-FILE ( -- addr u )  S" ../templates/page.html" ;
+TEST-PAGE-FILE TO PAGE-FILE
+LOAD-TEMPLATES
+
+VARIABLE LOGGED
+VARIABLE PLAIN
+: UNSTAMP ( addr u -- )  21 /STRING PLAIN $+!  S\" \n" PLAIN $+! ;
+: LOG-LINES ( -- addr u )  PLAIN $FREE  LOGGED $@ S>FILE DUP ['] UNSTAMP EACH-LINE CLOSE-FILE THROW  LOGGED $FREE  PLAIN $@ ;
+: LINES ( -- addr u )  PLAIN $@ ;
+LOGGED $>FILE TO LOG-FID
+
+MEMORY-SYSTEM VALUE DISKLESS
+: ON-DISKLESS ( i*x xt -- j*x )  DISKLESS SWAP FILE-SYSTEM-EXECUTE ;
+: FRESH ( -- )  DISKLESS FREE THROW  MEMORY-SYSTEM TO DISKLESS ;
+: DATA ( -- addr u )  S" data" ;
+DATA TO FOLDER
+: PLAN ( ms1 ms2 n ms3 -- )  TO SAVE-EVERY  TO QUOTA  TO PATIENCE  TO INTERVAL ;
+
+0 VALUE SERVER
+0 VALUE PORT
+: OPEN-TEST-SERVER ( -- )  0 CREATE-SERVER TO SERVER  SERVER SERVER-PORT TO PORT ;
+: URL ( addr u -- addr2 u2 )  PORT -ROT S" http://localhost:%d%s" FORMAT ;
+VARIABLE BODY
+: FETCH ( addr u -- n )  URL HTTP-GET >R  OVER >R BODY $!  R> FREE THROW  R> ;
+: CONTAINS? ( addr1 u1 addr2 u2 -- flag )  SEARCH NIP NIP ;
+: FINISHED? ( task -- flag )  TASK-STATE  DUP TASK-ENDED =  SWAP TASK-CANCELLED =  OR ;
+
+S" 2026-12-14T09:30:00Z" S>TIME? DROP CONSTANT MORNING
+: GARDEN ( sites -- )
+    S" garden" NEW-SITE SITE.RECENT @ >R
+    MORNING 52 R@ REMEMBER  MORNING 60 + 59 R@ REMEMBER  MORNING 120 + 66 R> REMEMBER ;
+: SHED ( sites -- )  S" shed" NEW-SITE DROP ;
+VARIABLE OUT
+: WRITTEN ( sites xt -- addr u )  OUT $FREE  [: OUT $>FILE  DUP CLOSE-LATER DROP  SWAP EXECUTE ;] SCOPE-EXECUTE  OUT $@ ;
+
+TESTING DASHBOARD
+
+2 NEW-SITES  DUP GARDEN  DUP SHED  TO SHOWING
+OPEN-TEST-SERVER
+SERVER 1 ' SERVE-DASHBOARD WEB START-TASK-WITH
+
+T{ S" /readings.json" FETCH -> 200 }T
+T{ S" Content-Type" HTTP-HEADER@ S" application/json" COMPARE -> 0 }T
+T{ BODY $@  SHOWING ' WRITE-STATIONS-JSON WRITTEN  COMPARE -> 0 }T
+T{ S" /" FETCH -> 200 }T
+T{ S" Content-Type" HTTP-HEADER@ S" text/html; charset=utf-8" COMPARE -> 0 }T
+T{ BODY $@  SHOWING ' WRITE-PAGE WRITTEN  COMPARE -> 0 }T
+T{ S" /?station=shed" FETCH -> 200 }T
+T{ S" /readings" FETCH -> 404 }T
+T{ S" /templates/page.html" FETCH -> 404 }T
+T{ LOG-LINES S\" INFO Answered task=DASHBOARD method=GET path=/readings.json status=200\nINFO Answered task=DASHBOARD method=GET path=/ status=200\nINFO Answered task=DASHBOARD method=GET path=/ status=200\nINFO Answered task=DASHBOARD method=GET path=/readings status=404\nINFO Answered task=DASHBOARD method=GET path=/templates/page.html status=404\n" COMPARE -> 0 }T
+
+T{ SERVER CLOSE-SERVER  WEB JOIN -> }T
+T{ S" /" ' FETCH CATCH NIP NIP -> -274 }T
+
+TESTING WATCH-AND-SERVE
+
+1 CHANNEL VALUE STOPS
+: SITES-OF ( station addr u -- sites )  1 NEW-SITES  DUP >R  -ROT NEW-SITE SITE.STATION !  R> ;
+
+VARIABLE JSON-TEXT
+VARIABLE PAGE-TEXT
+2VARIABLE STATUSES
+TASK VISITOR  VISITOR CONSTRUCT
+: VISIT ( -- )
+    BEGIN  TAKEN @ 0=  WHILE  1 MS  REPEAT
+    S" /readings.json" FETCH  BODY $@ JSON-TEXT $!
+    S" /" FETCH  BODY $@ PAGE-TEXT $!
+    STATUSES 2!  15 STOPS SEND ;
+
+: WATCH-GARDEN ( -- )
+    0 TAKEN !  ['] VISIT VISITOR START-TASK
+    [: 42 SIMULATE S" garden" SITES-OF  SERVER STOPS WATCH-AND-SERVE ;] SCOPE-EXECUTE ;
+60000 5000 0 300000 PLAN
+OPEN-TEST-SERVER
+T{ ' WATCH-GARDEN ON-DISKLESS  VISITOR JOIN -> }T
+T{ STATUSES 2@ -> 200 200 }T
+T{ JSON-TEXT $@ S\" {\"stations\":[{\"name\":\"garden\",\"latest\":{\"time\":\"" STRING-PREFIX? -> TRUE }T
+T{ JSON-TEXT $@ S\" \"humidity\":52},\"recent\":[{\"time\":\"" CONTAINS? -> TRUE }T
+T{ PAGE-TEXT $@ S" <h2>garden</h2>" CONTAINS? -> TRUE }T
+T{ PAGE-TEXT $@ S" <p>52% at " CONTAINS? -> TRUE }T
+T{ LOG-LINES  PORT S\" INFO Serving port=%d\nINFO Reading station=garden humidity=52\nINFO Answered task=DASHBOARD method=GET path=/readings.json status=200\nINFO Answered task=DASHBOARD method=GET path=/ status=200\nINFO Saved readings=1 file=data/" FORMAT STRING-PREFIX? -> TRUE }T
+T{ LINES S\" .csv.gz\nINFO Stopped readings=1 reason=signal signal=15\n" STRING-SUFFIX? -> TRUE }T
+T{ WEB TASK-STATE -> TASK-ENDED }T
+T{ S" /" ' FETCH CATCH NIP NIP -> -274 }T
+
+BEGIN-IMPLEMENTATION BROKEN-STATION
+    STATION IMPLEMENTATION
+    : HUMIDITY ( broken -- percent )  IF  SILENT THROW  THEN  50 ;
+    : CLOSE-STATION ( broken -- )  DROP ;
+END-IMPLEMENTATION
+
+: WATCH-BROKEN ( -- )  [: TRUE BROKEN-STATION S" shed" SITES-OF  SERVER STOPS WATCH-AND-SERVE ;] SCOPE-EXECUTE ;
+FRESH  OPEN-TEST-SERVER
+T{ ' WATCH-BROKEN ' ON-DISKLESS CATCH NIP -> SILENT }T
+T{ SILENT ERROR$ S" Unable to read the shed station: " STRING-PREFIX? -> TRUE }T
+T{ LOG-LINES  PORT S\" INFO Serving port=%d\nERROR Stopped readings=0 reason=failed\n" FORMAT COMPARE -> 0 }T
+T{ WEB FINISHED? -> TRUE }T
+T{ S" /" ' FETCH CATCH NIP NIP -> -274 }T
+
+TESTING SERVE-STATIONS
+
+: SERVE-GARDEN ( n -- )  [: >R S" garden" 9600 R> STOPS SERVE-STATIONS ;] ON-DISKLESS ;
+60000 5000 1 300000 PLAN
+FRESH
+T{ 0 SERVE-GARDEN -> }T
+T{ LOG-LINES S" ^INFO Serving port=\d+\nINFO Reading station=garden humidity=52\nINFO Saved readings=1 file=data/\d{4}-\d\d-\d\d\.csv\.gz\nINFO Stopped readings=1 reason=done\n$" MATCH? -> TRUE }T
+T{ WEB TASK-STATE -> TASK-ENDED }T
+
+FRESH  OPEN-TEST-SERVER
+T{ PORT ' SERVE-GARDEN CATCH NIP -> -274 }T
+VARIABLE EXPECTED
+PORT S" Unable to serve the dashboard: Unable to listen on port %d: " FORMAT EXPECTED $!
+T{ -274 ERROR$ EXPECTED $@ STRING-PREFIX? -> TRUE }T
+T{ LOG-LINES NIP -> 0 }T
+T{ DATA ' DIR-EXISTS? ON-DISKLESS -> FALSE }T
+T{ SERVER CLOSE-SERVER -> }T
+
+LOG-FID CLOSE-FILE THROW  STDERR TO LOG-FID
+LOGGED $FREE  PLAIN $FREE  BODY $FREE  OUT $FREE  JSON-TEXT $FREE  PAGE-TEXT $FREE  EXPECTED $FREE
+STOPS FREE THROW
+DISKLESS FREE THROW

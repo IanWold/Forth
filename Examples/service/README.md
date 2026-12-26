@@ -2,7 +2,7 @@
 
 This program answers questions about the readings that the [weather station](../weather) keeps, over TCP, a request to a line: the latest reading from each station, how many readings each station has, and what a station read on a given day. It reads the station's files as they are, a day to a file of gzipped CSV, through the [readings package](../readings), which the station uses to write them, so the two programs agree on the format without either of them spelling it out. It answers in text for a person at `nc` or in JSON for another program, and it answers many connections at once, a task to each.
 
-It's a small service of its own rather than a web server, since its protocol is one line in and a short answer out, which `nc` or a few lines of any language can speak. The weather station will serve its readings over HTTP itself, once Ian's Forth has a web server.
+It's a small service of its own rather than a web server, since its protocol is one line in and a short answer out, which `nc` or a few lines of any language can speak. The weather station serves its own readings over HTTP, as a page and as JSON.
 
 ## Running it
 

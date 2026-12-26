@@ -224,7 +224,7 @@ T{ 1000 ' SLOWLY ' TICKER-EXECUTE IN-THE-MORNING -> MORNING 1+ MORNING 2 + MORNI
 
 The ticks are a second apart, but the word takes two and a half seconds between them, so it gets the tick it missed straight away, and the ticks between are dropped.
 
-The tasks that the word starts are on the fake clock too, and `FAKE-CLOCK-EXECUTE` waits for them, as `TASK-GROUP-EXECUTE` does. The clock only jumps once every one of them is waiting, so tasks that pass work to each other get as far as they can before time moves. It doesn't jump while one of them waits on the outside world, such as a socket, a program or a key, since it can't tell when the answer will come, so those waits take their real time. A loop that only `PAUSE`s never sees the clock move, so wait with `MS` instead.
+The tasks that the word starts are on the fake clock too, and `FAKE-CLOCK-EXECUTE` waits for them, as `TASK-GROUP-EXECUTE` does. The clock only jumps once every one of them is waiting, so tasks that pass work to each other get as far as they can before time moves. It doesn't jump while one of them waits on the outside world, such as a socket, a program or a key, since it can't tell when the answer will come, so those waits take their real time. A server waiting for its next connection is such a wait, so while one runs under `FAKE-CLOCK-EXECUTE` the clock never moves: serve outside it, or test serving on the real clock. A loop that only `PAUSE`s never sees the clock move, so wait with `MS` instead.
 
 A `TIMEOUT-EXECUTE` around `FAKE-CLOCK-EXECUTE` keeps to the real clock, so it still stops a test that never ends.
 

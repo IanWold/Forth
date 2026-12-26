@@ -29,7 +29,7 @@ ALSO JSON
     JSON-OUT JSON{  S" stations" JSON-OUT JSON-KEY  JSON-OUT JSON[
     SWAP ['] JSON-SITE EACH-SITE
     JSON-OUT ]JSON  JSON-OUT }JSON
-    JSON-OUT SWAP WRITE-JSON THROW ;
+    JSON-OUT SWAP WRITE-JSON  JSON-OUT $FREE  THROW ;
 
 : .LATEST ( site -- )
     LATEST 0= IF  2DROP ." No readings yet"  EXIT  THEN
@@ -50,5 +50,48 @@ PAGE-FILE-DEFAULT 2VALUE PAGE-FILE
 : LOAD-TEMPLATES ( -- )  TRUE TO HTML-ESCAPE  PAGE-FILE PROGRAM-PATH TEMPLATE-FILE TO PAGE-TEMPLATE  FALSE TO HTML-ESCAPE ;
 
 : WRITE-PAGE ( sites fileid -- )  >R PAGE-TEMPLATE R> OUTFILE-EXECUTE ;
+
+PREVIOUS
+ALSO NET
+
+0 VALUE SHOWING
+1 CELLS +USER ANSWER-TEXT
+
+: ANSWERED ( n -- )
+    REQUEST-METHOD S" method" LOG-FIELD  REQUEST-PATH S" path" LOG-FIELD  S" status" LOG-FIELD#
+    S" Answered" LOG-INFO ;
+
+: ANSWER ( xt addr u -- )
+    RESPONSE-HEADER  {: xt :}
+    ANSWER-TEXT DUP ['] $FREE EXECUTE-LATER DROP  $>FILE  DUP CLOSE-LATER DROP
+    SHOWING SWAP xt EXECUTE
+    200 ANSWERED  ANSWER-TEXT $@ 200 RESPOND ;
+
+: PATH? ( addr u -- flag )  REQUEST-PATH COMPARE 0= ;
+
+: DASHBOARD ( -- )
+    S" /" PATH? IF  ['] WRITE-PAGE S" Content-Type: text/html; charset=utf-8" ANSWER  EXIT  THEN
+    S" /readings.json" PATH? IF  ['] WRITE-STATIONS-JSON S" Content-Type: application/json" ANSWER  EXIT  THEN
+    404 ANSWERED ;
+
+: SERVE-DASHBOARD ( server -- )  ['] DASHBOARD HTTP-SERVE-ON ;
+
+TASK WEB  WEB CONSTRUCT
+
+: SERVED ( sites server stop -- )
+    {: sites server stop :}
+    server ['] CLOSE-SERVER EXECUTE-LATER DROP
+    sites TO SHOWING  server 1 ['] SERVE-DASHBOARD WEB START-TASK-WITH
+    server SERVER-PORT S" port" LOG-FIELD#  S" Serving" LOG-INFO
+    sites stop WATCH ;
+
+: WATCH-AND-SERVE ( sites server stop -- )  [: ['] SERVED SCOPE-EXECUTE ;] TASK-GROUP-EXECUTE ;
+
+: OPEN-DASHBOARD ( n -- server )
+    DUP ['] CREATE-SERVER CATCH ?DUP IF  NIP NIP S" Unable to serve the dashboard" THROW$  THEN  NIP ;
+
+: SERVING ( stop n sites -- )  SWAP OPEN-DASHBOARD ROT WATCH-AND-SERVE ;
+
+: SERVE-STATIONS ( addr u baud n stop -- )  {: addr u baud port stop :}  stop port addr u baud ['] SERVING CONNECTED ;
 
 PREVIOUS

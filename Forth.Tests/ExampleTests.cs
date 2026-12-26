@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Net.Sockets;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Forth.Tests;
 
@@ -80,7 +82,7 @@ public class ExampleTests {
 
         var start = new ProcessStartInfo(
             Path.Combine(AppContext.BaseDirectory, "ians-forth"),
-            ["weather.fth", "--stations", $"garden={pair.First}", "--every", "1s", "--data", data]
+            ["weather.fth", "--stations", $"garden={pair.First}", "--every", "1s", "--port", "0", "--data", data]
         ) {
             WorkingDirectory = Path.Combine(Folder, "weather"),
             RedirectStandardInput = true,
@@ -94,9 +96,17 @@ public class ExampleTests {
 
         try {
             var output = forth.StandardOutput.ReadToEndAsync(cancellation);
+            var serving = await forth.StandardError.ReadLineAsync(cancellation).AsTask().WaitAsync(TimeSpan.FromSeconds(10), cancellation) ?? "";
             var errors = forth.StandardError.ReadToEndAsync(cancellation);
+            var port = Regex.Match(serving, @" INFO Serving port=(\d+)$").Groups[1].Value;
+
+            Assert.NotEqual("", port);
 
             await Board("ANSWER ANSWER ASKED");
+
+            using var http = new HttpClient();
+            using var stations = JsonDocument.Parse(await http.GetStringAsync($"http://localhost:{port}/readings.json", cancellation));
+            var page = await http.GetStringAsync($"http://localhost:{port}/", cancellation);
 
             using (var kill = Process.Start("kill", ["-TERM", forth.Id.ToString()])!) {
                 await kill.WaitForExitAsync(cancellation);
@@ -105,17 +115,26 @@ public class ExampleTests {
             await forth.WaitForExitAsync(cancellation).WaitAsync(TimeSpan.FromSeconds(10), cancellation);
 
             var saved = Directory.GetFiles(data, "*.csv.gz").Single();
+            var garden = stations.RootElement.GetProperty("stations").EnumerateArray().Single();
 
             Assert.Equal((0, ""), (forth.ExitCode, await output));
             Assert.Equal(
                 [
+                    $"INFO Serving port={port}",
                     "INFO Reading station=garden humidity=71",
                     "INFO Reading station=garden humidity=71",
+                    "INFO Answered task=DASHBOARD method=GET path=/readings.json status=200",
+                    "INFO Answered task=DASHBOARD method=GET path=/ status=200",
                     $"INFO Saved readings=2 file={saved}",
                     "INFO Stopped readings=2 reason=signal signal=15",
                 ],
-                (await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line[(line.IndexOf(' ') + 1)..])
+                (await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries).Prepend(serving).Select(line => line[(line.IndexOf(' ') + 1)..])
             );
+            Assert.Equal("garden", garden.GetProperty("name").GetString());
+            Assert.Equal(71, garden.GetProperty("latest").GetProperty("humidity").GetInt32());
+            Assert.Equal([71, 71], garden.GetProperty("recent").EnumerateArray().Select(reading => reading.GetProperty("humidity").GetInt32()));
+            Assert.Contains("<h2>garden</h2>", page, StringComparison.Ordinal);
+            Assert.Contains("<p>71% at ", page, StringComparison.Ordinal);
 
             using var gunzip = new StreamReader(new GZipStream(File.OpenRead(saved), CompressionMode.Decompress));
             var rows = (await gunzip.ReadToEndAsync(cancellation)).Split('\n', StringSplitOptions.RemoveEmptyEntries);

@@ -819,6 +819,7 @@ internal static partial class Words {
             The clock jumps only once every task on it waits and the other tasks have each had a turn, so a task off the clock can answer one on it first.
             It never jumps while one of them waits on the outside world, such as a socket, an HTTP request, a program, a serial port, a key, a C function declared BLOCKING, or a TICKER or ALARM made before FAKE-CLOCK-EXECUTE, which keeps the real clock.
             Those take their real time while the fake clock stands still, so a TIMEOUT-EXECUTE on the fake clock can't stop them.
+            A server waiting for its next connection is such a wait, so while one runs under FAKE-CLOCK-EXECUTE the clock never moves: serve outside it, or test serving on the real clock.
             A loop that only PAUSEs never sees the time move, and a TIMEOUT-EXECUTE around a loop that never waits never runs out, so wait with MS instead.
 
             As TASK-GROUP-EXECUTE does, it waits for the tasks that xt starts, and if one of them throws an exception that it doesn't catch, it cancels the rest and throws that exception.

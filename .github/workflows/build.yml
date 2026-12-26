@@ -161,7 +161,7 @@ jobs:
         for app in logs service weather; do (cd "Examples/$app" && ../../output/ians-forth --build) || exit 1; done
         mkdir "$RUNNER_TEMP/apps"
         cd "$RUNNER_TEMP/apps"
-        "$root/Examples/weather/weather" --stations garden,shed --every 1s --count 2 --data readings
+        "$root/Examples/weather/weather" --stations garden,shed --every 1s --count 2 --port 0 --data readings
         "$root/output/ians-forth" "$root/Examples/logs/sample.fth"
         "$root/Examples/logs/logs" --format json sample/access.log | grep -q '"requests":1155'
         "$root/Examples/service/weather-service" --port 7171 --data readings &
@@ -170,6 +170,17 @@ jobs:
         cat answer.json
         grep -q '{"name":"garden","readings":2},{"name":"shed","readings":2}' answer.json
         if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM weather-service.exe; wait "$service" || true; else kill "$service"; wait "$service"; fi
+        "$root/Examples/weather/weather" --stations garden --every 1s --port 0 --data served 2> weather.log &
+        weather=$!
+        for try in $(seq 50); do port=$(grep -o 'Serving port=[0-9]*' weather.log | cut -d= -f2) && [ -n "$port" ] && break; sleep 0.2; done
+        curl -fsS -o readings.json "http://localhost:$port/readings.json"
+        curl -fsS -o page.html "http://localhost:$port/"
+        cat readings.json
+        grep -q '"name":"garden"' readings.json
+        grep -q '<h2>garden</h2>' page.html
+        if [ "$RUNNER_OS" = Windows ]; then taskkill //F //IM weather.exe; wait "$weather" || true; else kill "$weather"; wait "$weather"; fi
+        cat weather.log
+        grep -q 'Answered task=DASHBOARD method=GET path=/ status=200' weather.log
 
   action:
     name: action (${{ matrix.os }})
