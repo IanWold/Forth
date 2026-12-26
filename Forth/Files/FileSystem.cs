@@ -246,12 +246,14 @@ internal abstract class FileSystem {
         return [.. names];
     }
 
-    protected static void AddFolders(HashSet<string> folders, string folder) {
-        for (var end = folder.IndexOf('/'); end > 0; end = folder.IndexOf('/', end + 1)) {
-            folders.Add(folder[..end]);
+    protected static long AddFolders(HashSet<string> folders, string folder, long room = long.MaxValue) {
+        var added = 0L;
+
+        for (var end = folder.Length; end > 0 && added <= room && folders.Add(folder[..end]); end = folder.LastIndexOf('/', end - 1)) {
+            added += end;
         }
 
-        folders.Add(folder);
+        return added;
     }
 
     private static UnauthorizedAccessException ReadOnly() =>

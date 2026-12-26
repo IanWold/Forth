@@ -388,6 +388,34 @@ public class SignalTests {
     }
 
     [Theory(Timeout = 30_000)]
+    [InlineData("OPEN-GUNZIP", "OPEN-GUNZIP THROW  DRAIN")]
+    [InlineData("COPY-FID", "S\" /dev/null\" W/O BIN OPEN-FILE THROW  COPY-FID THROW")]
+    public async Task ASignalStopsAWordReadingEndlessInput(string word, string reading) {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
+
+        var workspace = await Workspace(
+            $"{nameof(ASignalStopsAWordReadingEndlessInput)}-{word}",
+            ("members.fth", """
+                VARIABLE MEMBERS
+                : EMPTY-MEMBERS ( -- )  3000 0 DO  S" 1f8b08000000000000ff03000000000000000000" HEX> MEMBERS $+!  LOOP ;
+                : ENDLESS ( fileid -- )  BEGIN  MEMBERS $@ 2 PICK WRITE-FILE THROW  AGAIN ;
+                EMPTY-MEMBERS  STDOUT >BYTES ENDLESS
+                """
+            ),
+            ("endless.fth", $"""
+                : DRAIN ( fileid -- )  BEGIN  PAD 80 2 PICK READ-FILE THROW  0=  UNTIL  DROP ;
+                S" '{Forth}' members.fth" R/O BIN OPEN-PIPE THROW VALUE ENDLESS
+                PAD 20 ENDLESS READ-EXACTLY THROW DROP
+                {Waiting}ENDLESS {reading}
+                .( Never) CR
+                """
+            )
+        );
+
+        Assert.Equal((143, "Released\n", ""), await Signalled(Start(workspace, Forth, "endless.fth"), TimeSpan.FromMilliseconds(100), "TERM"));
+    }
+
+    [Theory(Timeout = 30_000)]
     [InlineData(""": Y ( -- )  BEGIN ." y" CR AGAIN ;  Y""")]
     [InlineData(""": Y ( -- )  BEGIN S" y" STDOUT WRITE-LINE THROW AGAIN ;  Y""")]
     [InlineData(""": Y ( -- )  BEGIN ." y" CR  10 MS AGAIN ;  Y""")]

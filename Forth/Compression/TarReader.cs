@@ -24,13 +24,13 @@ internal class TarReader(Stream input, Action? check = null) {
         }
     };
 
-    public static Stream Open(Stream file) {
+    public static Stream Open(Stream file, Action? check = null) {
         Span<byte> magic = stackalloc byte[2];
         var gzipped = file.ReadAtLeast(magic, 2, throwOnEndOfStream: false) == 2 && magic[0] == 0x1F && magic[1] == 0x8B;
 
         file.Position = 0;
 
-        return gzipped ? new GunzipStream(file) : file;
+        return gzipped ? new GunzipStream(file, check) : file;
     }
 
     public bool Next() {
@@ -265,6 +265,6 @@ internal class TarReader(Stream input, Action? check = null) {
         return records;
     }
 
-    private Corrupt Invalid(string message) =>
+    public Corrupt Invalid(string message) =>
         new($"{message}, at byte {at}.");
 }

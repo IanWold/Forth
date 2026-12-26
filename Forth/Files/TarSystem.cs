@@ -1,6 +1,9 @@
 namespace Forth;
 
 internal class TarSystem : FileSystem {
+    public const int MaxEntries = Zip.MaxEntries;
+    public const long MaxNames = Zip.MaxList;
+
     private readonly State state;
     private readonly long id;
     private readonly bool gzipped;
@@ -11,22 +14,38 @@ internal class TarSystem : FileSystem {
         this.state = state;
         this.id = id;
 
-        using var stream = TarReader.Open(Rewound(file));
-        var reader = new TarReader(stream, TarReader.Checking(state));
+        var check = TarReader.Checking(state);
+        using var stream = TarReader.Open(Rewound(file), check);
+        var reader = new TarReader(stream, check);
 
         gzipped = stream is GunzipStream;
 
+        var entries = 0;
+        var names = 0L;
+
         while (reader.Next()) {
+            if (++entries > MaxEntries) {
+                throw reader.Invalid($"Requires a tar file of at most {MaxEntries} entries");
+            }
+
             if (Clean(reader.Name) is not { Length: > 0 } name) {
                 continue;
             }
 
             if (reader.IsFile) {
-                files[name] = (reader.Start, reader.Size);
-                AddFolders(folders, Parent(name));
+                names += name.Length;
+                names += AddFolders(folders, Parent(name), MaxNames - names);
             }
             else if (reader.IsFolder) {
-                AddFolders(folders, name);
+                names += AddFolders(folders, name, MaxNames - names);
+            }
+
+            if (names > MaxNames) {
+                throw reader.Invalid($"Requires a tar file whose names and the folders in them take at most {MaxNames} characters");
+            }
+
+            if (reader.IsFile) {
+                files[name] = (reader.Start, reader.Size);
             }
         }
     }

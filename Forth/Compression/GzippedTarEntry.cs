@@ -6,7 +6,7 @@ internal class GzippedTarEntry(Stream archive, long start, long size, Action che
 
     protected override int Next(Span<byte> output) {
         if (gunzip is null) {
-            gunzip = new GunzipStream(new Window(archive, 0, whole, cut));
+            gunzip = new GunzipStream(new Window(archive, 0, whole, cut), Check);
 
             var scratch = new byte[1 << 16];
 

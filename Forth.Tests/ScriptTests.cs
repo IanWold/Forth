@@ -131,6 +131,40 @@ public partial class ScriptTests {
         Assert.Equal("Saved without CLOSE-FILE\n", await File.ReadAllTextAsync(Path.Combine(workspace, "unclosed.txt"), cancellation));
     }
 
+    [Fact(Timeout = 60_000)]
+    public async Task EndedTasksGiveBackTheirStrings() {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Reads the memory in use from Linux's /proc.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(EndedTasksGiveBackTheirStrings));
+
+        await File.WriteAllTextAsync(
+            Path.Combine(workspace, "kept.fth"),
+            """
+            : RESIDENT ( -- u )  S" /proc/self/status" SLURP-FILE  OVER >R  S" VmRSS:" SEARCH 0= THROW  6 /STRING TRIM  0. 2SWAP >NUMBER 2DROP D>S  R> FREE THROW ;
+            $USER KEPT
+            300000 CHARS ALLOCATE THROW CONSTANT READINGS
+            READINGS 300000 CHARS ERASE
+            : KEEP ( -- )  READINGS 300000 KEPT $! ;
+            : KEEP-EACH ( n -- )  0 ?DO  ['] KEEP EXECUTE-TASK  DUP JOIN  FREE THROW  LOOP ;
+            20 KEEP-EACH  RESIDENT  200 KEEP-EACH  RESIDENT  SWAP - .
+            """,
+            cancellation
+        );
+
+        using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["kept.fth"]) {
+            WorkingDirectory = workspace,
+            RedirectStandardOutput = true,
+        })!;
+
+        var printed = await forth.StandardOutput.ReadToEndAsync(cancellation);
+
+        await forth.WaitForExitAsync(cancellation);
+
+        Assert.Equal(0, forth.ExitCode);
+        Assert.InRange(long.Parse(printed.Trim(), CultureInfo.InvariantCulture), long.MinValue, 100_000);
+    }
+
     [Theory(Timeout = 30_000)]
     [InlineData("", "BYE")]
     [InlineData("", "")]

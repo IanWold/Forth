@@ -47,6 +47,6 @@ internal class ZipEntryStream : EntryStream {
     private (Window, Inflater?) Begin() {
         var window = new Window(archive, start, entry.Packed, $"Requires all of {entry.Name} to be inside the zip file.");
 
-        return (window, entry.Method == 8 ? new Inflater(window, start) : null);
+        return (window, entry.Method == 8 ? new Inflater(window, start, Check) : null);
     }
 }

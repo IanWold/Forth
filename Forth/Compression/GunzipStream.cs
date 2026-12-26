@@ -1,9 +1,9 @@
 namespace Forth;
 
-internal class GunzipStream(Stream input) : ReadOnlyStream(input.Dispose) {
+internal class GunzipStream(Stream input, Action? check = null) : ReadOnlyStream(input.Dispose) {
     public const int MaxField = 1 << 20;
 
-    private readonly Inflater inflater = new(input);
+    private readonly Inflater inflater = new(input, 0, check);
     private uint crc;
     private uint size;
     private uint headerCrc;

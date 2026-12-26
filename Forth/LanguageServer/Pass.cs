@@ -7,7 +7,7 @@ internal class Pass {
         "CREATE", "BUFFER:", "DEFER", "MARKER", "VOCABULARY", "SYNONYM",
         "BEGIN-STRUCTURE", "END-STRUCTURE", "+FIELD", "FIELD:", "CFIELD:", "FFIELD:", "SFFIELD:", "DFFIELD:",
         "INTERFACE", "SELECTOR", "END-INTERFACE", "BEGIN-IMPLEMENTATION", "IMPLEMENTATION", "END-IMPLEMENTATION",
-        "PACKAGE", "PRIVATE", "PUBLIC", "END-PACKAGE", "TASK", "+USER",
+        "PACKAGE", "PRIVATE", "PUBLIC", "END-PACKAGE", "TASK", "+USER", "$USER",
         "C-LIBRARY", "END-C-LIBRARY", "C-HANDLE", "C-FUNCTION", "C-FUNPTR", "C-VALUE", "C-VARIABLE", "C-CALLBACK",
         "SWITCH", "NUMBER-OPTION", "DURATION-OPTION", "TEXT-OPTION", "IMMEDIATE", "\\G",
     ];
@@ -650,7 +650,7 @@ internal class Pass {
             "CONSTANT" or "VALUE" => new(name) { Cells = [top], Known = known, Doubt = topDoubt },
             "2CONSTANT" => new(name) { Cells = [second, top], Known = known && secondKnown, Doubt = Max(topDoubt, secondDoubt) },
             "FCONSTANT" => new(name) { Floats = [real], Known = floats },
-            "2VALUE" or "FVALUE" or "SWITCH" or "NUMBER-OPTION" or "DURATION-OPTION" or "TEXT-OPTION" or "+USER" => new(name),
+            "2VALUE" or "FVALUE" or "SWITCH" or "NUMBER-OPTION" or "DURATION-OPTION" or "TEXT-OPTION" or "+USER" or "$USER" => new(name),
             "VARIABLE" or "2VARIABLE" or "FVARIABLE" or "CREATE" or "BUFFER:" or "TASK" when made is Data data => new(name) { Cells = [data.Address], Known = true },
             "END-INTERFACE" when made is Interface declared => new(name) { Cells = [declared.Address], Known = true },
             "BEGIN-STRUCTURE" when state.Stack.Count > 1 => new(name) { Cell = state.Stack.PeekAt(1) },

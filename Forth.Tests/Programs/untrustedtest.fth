@@ -73,6 +73,12 @@ CREATE JSON-ITEM-INPUT  ' STREAM-ITEMS , TRUE , 0 , -39 , -270 , -12 , -59 , 0 ,
 : STREAM-ELEMENTS ( addr u -- )  TRICKLED >R  S" *" R> ['] DROP EACH-XML-ELEMENT ;
 CREATE XML-STREAM-INPUT  ' STREAM-XML , TRUE , 0 , -39 , -280 , -59 , 0 ,
 CREATE XML-ELEMENT-INPUT  ' STREAM-ELEMENTS , TRUE , 0 , -39 , -280 , -59 , 0 ,
+CREATE SPARE 4096 CHARS ALLOT
+: DRAIN ( fileid -- )  BEGIN  SPARE 4096 2 PICK READ-FILE THROW  0=  UNTIL  DROP ;
+: STREAM-GZIP ( addr u -- )  STREAMED OPEN-GUNZIP THROW  DUP CLOSE-LATER DROP  DRAIN ;
+CREATE GZIP-STREAM-INPUT  ' STREAM-GZIP , FALSE , 0 , -39 , -70 , 0 ,
+: READ-ONE-JSON ( addr u -- )  STREAMED >R  R@ READ-JSON 0= -39 AND THROW  FREE THROW  R> READ-JSON IF  FREE THROW  -270 THROW  THEN  DROP ;
+CREATE JSON-READ-INPUT  ' READ-ONE-JSON , TRUE , 0 , -39 , -270 , -59 , 0 ,
 
 : TRY-INPUT ( addr u -- )  ACTIVE @ >READER SCOPE-EXECUTE ;
 : CAUGHT ( addr u -- n )  ['] TRY-INPUT CATCH  DUP IF  NIP NIP  DUP ERROR$ WHY $!  THEN ;
@@ -106,6 +112,8 @@ T{ UTF16-INPUT S" utf16/valid/mixed.txt utf16/valid/ascii.txt utf16/valid/bom.tx
 T{ VARINT-INPUT S" varint/valid/numbers.bin varint/valid/one.bin" VALID -> 0 }T
 T{ JSON-STREAM-INPUT S" json/valid/stations.json json/valid/scalars.json json/valid/nested.json json/valid/unicode.json json/valid/number.json" VALID -> 0 }T
 T{ JSON-ITEM-INPUT S" json/valid/stations.json json/valid/scalars.json json/valid/nested.json json/valid/unicode.json" VALID -> 0 }T
+T{ JSON-READ-INPUT JSON-INPUT >SEEDS $@ VALID -> 0 }T
+T{ GZIP-STREAM-INPUT GZIP-INPUT >SEEDS $@ VALID -> 0 }T
 
 TESTING what the valid files hold, where a reader is lenient or keeps names as they're written
 
@@ -345,6 +353,23 @@ T{ S" gzip/malformed/reserved-flags.gz" GZIP-INPUT CORPUS S" at byte 3." SAID? -
 T{ S" gzip/malformed/stored-length-mismatch.gz" GZIP-INPUT CORPUS S" at byte 14." SAID? -> -288 TRUE }T
 T{ S" gzip/malformed/trailing-garbage.gz" GZIP-INPUT CORPUS S" at byte 33." SAID? -> -288 TRUE }T
 
+VARIABLE WHOLE
+VARIABLE PAIRS
+CREATE GZIP-PAIRS  0 , 0 ,  -39 , -39 ,  -70 , -288 ,  0 , -59 ,  1 ,
+CREATE JSON-PAIRS  0 , 0 ,  -39 , -270 ,  -270 , -270 ,  -59 , -59 ,  1 ,
+CREATE XML-PAIRS  0 , 0 ,  -39 , -280 ,  -280 , -280 ,  -59 , -59 ,  1 ,
+: ALIKE? ( n1 n2 -- flag )
+    PAIRS @ BEGIN  DUP @ 1 <>  WHILE  >R  2DUP R@ 2@ SWAP D= IF  2DROP R> DROP TRUE EXIT  THEN  R> 2 CELLS +  REPEAT
+    DROP 2DROP FALSE ;
+: PAIR-ONE ( addr u -- )
+    2DUP COMPARED @ CORPUS >R  2DUP WHOLE @ CORPUS R> SWAP
+    2DUP ALIKE? IF  2DROP 2DROP  ELSE  PROBLEM 2SWAP TYPE ."  gave " SWAP . ." through the stream and " . ." whole" CR  THEN ;
+: PAIRED ( input1 input2 pairs addr u -- n )  2>R  PAIRS ! WHOLE ! COMPARED !  0 PROBLEMS !  2R> BL ['] PAIR-ONE SPLIT  PROBLEMS @ ;
+
+T{ GZIP-STREAM-INPUT GZIP-INPUT GZIP-PAIRS S" gzip/malformed/bad-block-type.gz gzip/malformed/bad-crc.gz gzip/malformed/bad-header-crc.gz gzip/malformed/bad-magic.gz gzip/malformed/bad-method.gz gzip/malformed/bad-size.gz gzip/malformed/cut-header.gz gzip/malformed/cut-trailer.gz gzip/malformed/distance-too-far.gz gzip/malformed/not-gzip.gz gzip/malformed/oversubscribed-lengths.gz gzip/malformed/reserved-flags.gz gzip/malformed/stored-length-mismatch.gz gzip/malformed/trailing-garbage.gz" PAIRED -> 0 }T
+T{ S" gzip/malformed/cut-header.gz" GZIP-STREAM-INPUT CORPUS  S" gzip/malformed/bad-crc.gz" GZIP-STREAM-INPUT CORPUS -> -39 -70 }T
+T{ JSON-READ-INPUT JSON-INPUT JSON-PAIRS S" json/malformed/bad-escape.json json/malformed/bare-exponent.json json/malformed/comment.json json/malformed/control-character.json json/malformed/empty.json json/malformed/leading-zero.json json/malformed/lone-minus.json json/malformed/missing-colon.json json/malformed/not-a-number.json json/malformed/single-quotes.json json/malformed/third-line.json json/malformed/trailing-comma.json json/malformed/trailing-text.json json/malformed/two-values.json json/malformed/unclosed-array.json json/malformed/unclosed-string.json json/malformed/unquoted-key.json" PAIRED -> 0 }T
+
 T{ S" deflate/malformed/after-end.zz" DEFLATE-INPUT CORPUS S" Requires nothing after the compressed data, at byte 13." SAID? -> -288 TRUE }T
 T{ S" deflate/malformed/bad-adler.zz" DEFLATE-INPUT CORPUS S" at byte 17." SAID? -> -288 TRUE }T
 T{ S" deflate/malformed/bad-block-type.zz" DEFLATE-INPUT CORPUS S" at byte 2." SAID? -> -288 TRUE }T
@@ -505,6 +530,124 @@ T{ S" tar/limits/long-name-over.tar" TAR-STREAM-INPUT CORPUS S" at most 1048576 
 T{ S" tar/limits/pax-over.tar" TAR-STREAM-INPUT CORPUS S" at most 1048576 bytes, at byte 0." SAID? -> -289 TRUE }T
 T{ S" tar/limits/long-name-limit.tar.gz" TAR-STREAM-INPUT CORPUS -> 0 }T
 
+: INDEX-TAR ( addr u -- )  SPIT-BYTES  S" input" R/O BIN OPEN-FILE THROW  DUP CLOSE-LATER DROP  TAR-SYSTEM FREE THROW ;
+: TAR-INDEX ( addr u -- )  SCRATCH ['] INDEX-TAR FILE-SYSTEM-EXECUTE ;
+: ZIP-INDEX ( addr u -- )  S>FILE  DUP CLOSE-LATER DROP  ZIP-SYSTEM FREE THROW ;
+CREATE TAR-SYSTEM-INPUT  ' TAR-INDEX , FALSE , 0 , -289 , 0 ,
+CREATE ZIP-SYSTEM-INPUT  ' ZIP-INDEX , FALSE , 0 , -289 , 0 ,
+: BYTE+ ( c -- )  PAD C!  PAD 1 BUILT $+! ;
+: LITTLE+ ( u n -- )  0 ?DO  DUP $FF AND BYTE+  8 RSHIFT  LOOP  DROP ;
+: DEEP-NAME ( u -- addr u )  S" " NAMED $!  2/ 0 ?DO  S" a/" NAMED $+!  LOOP  S" a" NAMED $+!  NAMED $@ ;
+: ZIP-NAMED ( u -- addr u2 )
+    DEEP-NAME NIP {: n :}
+    S" 504b0304 0a00 0000 0000 0000 0000 00000000 00000000 00000000" HEX> BUILT $!  n 2 LITTLE+  0 2 LITTLE+  NAMED $@ BUILT $+!
+    S" 504b0102 1400 0a00 0000 0000 0000 0000 00000000 00000000 00000000" HEX> BUILT $+!  n 2 LITTLE+  0 12 LITTLE+  0 4 LITTLE+  NAMED $@ BUILT $+!
+    S" 504b0506 0000 0000 0100 0100" HEX> BUILT $+!  46 n + 4 LITTLE+  30 n + 4 LITTLE+  0 2 LITTLE+  BUILT $@ ;
+
+T{ S" tar/limits/deep-name-limit.tar.gz" TAR-SYSTEM-INPUT CORPUS -> 0 }T
+T{ S" tar/limits/deep-name-over.tar.gz" TAR-SYSTEM-INPUT CORPUS S" whose names and the folders in them take at most 67108864 characters, at byte 17408." SAID? -> -289 TRUE }T
+T{ ZIP-SYSTEM-INPUT ACTIVE !  16383 ZIP-NAMED CAUGHT -> 0 }T
+T{ 16385 ZIP-NAMED CAUGHT S" Requires a zip file whose names and the folders in them take at most 67108864 characters." SAID? -> -289 TRUE }T
+T{ BUILT $FREE NAMED $FREE -> }T
+
+TESTING endless input: the readers stop at their limits, when TIMEOUT-EXECUTE's time is up and when KILL ends their task
+
+BEGIN-STRUCTURE ENDLESS
+    FIELD: ENDLESS-HEAD
+    FIELD: #ENDLESS-HEAD
+    FIELD: ENDLESS-BODY
+    FIELD: #ENDLESS-BODY
+    FIELD: ENDLESS-AT
+END-STRUCTURE
+: GIVEN ( addr u a-addr -- addr2 u2 )
+    {: to n st :}
+    st #ENDLESS-HEAD @ IF
+        st ENDLESS-HEAD @  to  st #ENDLESS-HEAD @ n MIN  DUP >R CHARS MOVE
+        R@ NEGATE st #ENDLESS-HEAD +!  R@ CHARS st ENDLESS-HEAD +!
+        to R@ CHARS +  n R> -  EXIT
+    THEN
+    st ENDLESS-BODY @ st ENDLESS-AT @ CHARS +  to  st #ENDLESS-BODY @ st ENDLESS-AT @ - n MIN  DUP >R CHARS MOVE
+    st ENDLESS-AT @ R@ + st #ENDLESS-BODY @ MOD st ENDLESS-AT !
+    to R@ CHARS +  n R> - ;
+: ENDLESS-READ ( addr u a-addr -- u2 ior )  {: to n st :}  to n BEGIN  DUP  WHILE  st GIVEN  REPEAT  2DROP  n 0 ;
+BEGIN-IMPLEMENTATION ENDLESS-READER
+    READER IMPLEMENTATION
+    CLOSER IMPLEMENTATION
+    : READ-FILE ( addr u fileid -- u2 ior )  ENDLESS-READ ;
+    : CLOSE-FILE ( fileid -- ior )  FREE ;
+END-IMPLEMENTATION
+BEGIN-IMPLEMENTATION NOWHERE-WRITER
+    WRITER IMPLEMENTATION
+    CLOSER IMPLEMENTATION
+    : WRITE-FILE ( addr u fileid -- ior )  DROP 2DROP 0 ;
+    : FLUSH-FILE ( fileid -- ior )  DROP 0 ;
+    : CLOSE-FILE ( fileid -- ior )  DROP 0 ;
+END-IMPLEMENTATION
+
+FALSE VALUE SLOWLY
+: OPEN-ENDLESS ( addr1 u1 addr2 u2 -- fileid )
+    ENDLESS ALLOCATE THROW >R
+    R@ #ENDLESS-BODY ! R@ ENDLESS-BODY !  R@ #ENDLESS-HEAD ! R@ ENDLESS-HEAD !  0 R@ ENDLESS-AT !
+    R> ENDLESS-READER  DUP CLOSE-LATER DROP
+    SLOWLY IF  1 OPEN-SLOW THROW  DUP CLOSE-LATER DROP  THEN ;
+: NOWHERE ( -- fileid )  0 NOWHERE-WRITER  DUP CLOSE-LATER DROP ;
+: KEPT ( addr u -- addr2 u2 )  SAVE-MEM  OVER FREE-LATER DROP ;
+: BLOCK+ ( addr u char -- )  >R  S" " BUILT $!  BUILT $+!  65536 CHARS ALLOCATE THROW  DUP 65536 R> FILL  DUP 65536 BUILT $+!  FREE THROW ;
+
+: LONG-ELEMENTS ( -- )  S" <r><t>"  S" <a>" [CHAR] a BLOCK+  S" </a>" BUILT $+!  BUILT $@ KEPT OPEN-ENDLESS >R  S" *" R> ['] DROP EACH-XML-ELEMENT ;
+: LONG-ARRAY ( -- )  S" ["  S\" \"" [CHAR] a BLOCK+  S\" \"," BUILT $+!  BUILT $@ KEPT OPEN-ENDLESS ['] DROP EACH-JSON-VALUE ;
+: LONG-TEXT ( -- )  S" <r>"  S" " [CHAR] a BLOCK+  BUILT $@ KEPT OPEN-ENDLESS ['] DROP-EVENT EACH-XML-EVENT ;
+
+T{ ' LONG-ELEMENTS ' SCOPE-EXECUTE CATCH NIP  -59 ERROR$ S" at most 16777216 characters long, but the t element is still open at line 1, column 16779011." SEARCH NIP NIP -> -59 TRUE }T
+T{ ' LONG-ARRAY ' SCOPE-EXECUTE CATCH NIP  -59 ERROR$ S" at most 16777216 characters" SEARCH NIP NIP -> -59 TRUE }T
+T{ ' LONG-TEXT ' SCOPE-EXECUTE CATCH NIP  -59 ERROR$ S" at most 16777216 characters in each tag and between any two tags" SEARCH NIP NIP -> -59 TRUE }T
+T{ BUILT $FREE -> }T
+
+: HEX-KEPT ( addr u -- addr2 u2 )  HEX> SAVE-MEM ;
+S" 1f8b08000000000000ff03000000000000000000" HEX-KEPT 2CONSTANT EMPTY-MEMBER
+S" 1f8b08000000000000ff" HEX-KEPT 2CONSTANT GZIP-HEADER
+S" 000000ffff" HEX-KEPT 2CONSTANT EMPTY-BLOCK
+512 CHARS ALLOCATE THROW  DUP 512 CHARS ERASE  512 2CONSTANT ZEROS
+: EMPTY-ENTRY ( fileid -- )  CREATE-TAR-SYSTEM  DUP [: S" " S" a" SPIT-FILE ;] FILE-SYSTEM-EXECUTE  FREE THROW ;
+S" " BUILT $!  BUILT $>FILE DUP EMPTY-ENTRY CLOSE-FILE THROW  BUILT $@ DROP 512 SAVE-MEM 2CONSTANT TAR-ENTRY  BUILT $FREE
+
+: GUNZIP-DRAIN ( fileid -- )  OPEN-GUNZIP THROW  DUP CLOSE-LATER DROP  DRAIN ;
+: MEMBERS ( -- )  S" " EMPTY-MEMBER OPEN-ENDLESS GUNZIP-DRAIN ;
+: PADDING ( -- )  EMPTY-MEMBER ZEROS OPEN-ENDLESS GUNZIP-DRAIN ;
+: BLOCKS ( -- )  GZIP-HEADER EMPTY-BLOCK OPEN-ENDLESS GUNZIP-DRAIN ;
+: COPIES ( -- )  S" " S" readings " OPEN-ENDLESS NOWHERE COPY-FID THROW ;
+: LINES ( -- )  S" " S\" ws-07,21.5\n" OPEN-ENDLESS ['] 2DROP EACH-LINE ;
+: ROWS ( -- )  S" " S\" ws-07,21.5\n" OPEN-ENDLESS ['] DROP-ROW EACH-ROW ;
+: VALUES ( -- )  S" " S" 1 " OPEN-ENDLESS ['] DROP EACH-JSON-VALUE ;
+: ITEMS ( -- )  S" [" S" 1," OPEN-ENDLESS >R  S" " R> ['] DROP-ITEM EACH-JSON-ITEM ;
+: ONE-VALUE ( -- )  S" [" S" 1," OPEN-ENDLESS READ-JSON 2DROP ;
+: EVENTS ( -- )  S" <r>" S" <a/>" OPEN-ENDLESS ['] DROP-EVENT EACH-XML-EVENT ;
+: ELEMENTS ( -- )  S" <r>" S" <a/>" OPEN-ENDLESS >R  S" *" R> ['] DROP EACH-XML-ELEMENT ;
+: ENTRIES ( -- )  S" " TAR-ENTRY OPEN-ENDLESS ['] DROP-ENTRY EACH-TAR-ENTRY ;
+: GZIPPED-ENTRIES ( -- )  S" " EMPTY-MEMBER OPEN-ENDLESS ['] DROP-ENTRY EACH-TAR-ENTRY ;
+
+: TIMED ( xt -- n )  20 SWAP ['] TIMEOUT-EXECUTE ['] SCOPE-EXECUTE CATCH  DUP IF  >R 2DROP DROP R>  THEN ;
+TASK READING  READING CONSTRUCT
+VARIABLE WORK
+VARIABLE ENDED
+: WORKING ( -- )  WORK @ ['] SCOPE-EXECUTE CATCH  DUP IF  NIP  THEN  ENDED ! ;
+: SETTLE ( -- )  100 0 DO  PAUSE  READING TASK-STATE TASK-WAITING = IF  LEAVE  THEN  LOOP ;
+: KILLED ( xt -- n )  WORK !  0 ENDED !  TRUE TO SLOWLY  ['] WORKING READING START-TASK  SETTLE  READING KILL  FALSE TO SLOWLY  ENDED @ ;
+
+T{ ' MEMBERS TIMED  ' MEMBERS KILLED -> -292 -299 }T
+T{ ' PADDING TIMED  ' PADDING KILLED -> -292 -299 }T
+T{ ' BLOCKS TIMED  ' BLOCKS KILLED -> -292 -299 }T
+T{ ' COPIES TIMED  ' COPIES KILLED -> -292 -299 }T
+T{ ' LINES TIMED  ' LINES KILLED -> -292 -299 }T
+T{ ' ROWS TIMED  ' ROWS KILLED -> -292 -299 }T
+T{ ' VALUES TIMED  ' VALUES KILLED -> -292 -299 }T
+T{ ' ITEMS TIMED  ' ITEMS KILLED -> -292 -299 }T
+T{ ' ONE-VALUE TIMED  ' ONE-VALUE KILLED -> -292 -299 }T
+T{ ' EVENTS TIMED  ' EVENTS KILLED -> -292 -299 }T
+T{ ' ELEMENTS TIMED  ' ELEMENTS KILLED -> -292 -299 }T
+T{ ' ENTRIES TIMED  ' ENTRIES KILLED -> -292 -299 }T
+T{ ' GZIPPED-ENTRIES TIMED  ' GZIPPED-ENTRIES KILLED -> -292 -299 }T
+
 TESTING cut-off input: every prefix of every valid file gives the reader's code for input that ends early, or reads
 
 2VARIABLE PLACE
@@ -537,6 +680,7 @@ T{ UTF16-INPUT CUT-SHORT -> 0 }T
 T{ VARINT-INPUT CUT-SHORT -> 0 }T
 T{ JSON-STREAM-INPUT CUT-SHORT -> 0 }T
 T{ JSON-ITEM-INPUT CUT-SHORT -> 0 }T
+T{ GZIP-STREAM-INPUT CUT-SHORT -> 0 }T
 
 TESTING fuzzing: damaged copies of the valid files give only each reader's own codes, set FUZZ_SEED and FUZZ_ROUNDS to change the run
 
@@ -613,14 +757,23 @@ VARIABLE #LOADED
 
 TASK FUZZER  FUZZER CONSTRUCT
 
-: FUZZ ( input -- n )
-    DUP ACTIVE !  0 PROBLEMS !  >SEEDS $@ BL ['] LOAD-SEED SPLIT
-    ['] FUZZ-ROUNDS-RUN FUZZER START-TASK  FUZZER ['] JOIN CATCH  ?DUP IF  NIP  DUP ERROR$ WHY $!  REPORT  THEN
+: FUZZ-WITH ( input xt -- n )
+    >R  DUP ACTIVE !  0 PROBLEMS !  >SEEDS $@ BL ['] LOAD-SEED SPLIT
+    R> FUZZER START-TASK  FUZZER ['] JOIN CATCH  ?DUP IF  NIP  DUP ERROR$ WHY $!  REPORT  THEN
     DROP-SEEDS  PROBLEMS @ ;
+: FUZZ ( input -- n )  ['] FUZZ-ROUNDS-RUN FUZZ-WITH ;
+: WHOLE-ATTEMPT ( -- n )  ACTIVE @  WHOLE @ ACTIVE !  ATTEMPT  SWAP ACTIVE ! ;
+: DIFFER-ROUND ( -- )
+    MAKE-CASE  ATTEMPT  DUP ACTIVE @ ALLOWED? 0= IF  REPORT EXIT  THEN
+    WHOLE-ATTEMPT  2DUP ALIKE? IF  2DROP EXIT  THEN
+    PROBLEM  ." fuzzing " CASE-SEED @ SEED-NAME TYPE  ."  with seed " FUZZ-SEED .  ." round " ROUNDS-RUN @ .
+    ." gave " SWAP . ." through the stream and " . ." whole. Input: " SHOW-CASE CR ;
+: DIFFER-ROUNDS-RUN ( -- )  FUZZ-SEED TO SEED  FUZZ-ROUNDS 0 ?DO  I ROUNDS-RUN !  DIFFER-ROUND  LOOP ;
+: DIFFER ( input1 input2 pairs -- n )  PAIRS ! WHOLE !  ['] DIFFER-ROUNDS-RUN FUZZ-WITH ;
 
 T{ JSON-INPUT FUZZ -> 0 }T
 T{ XML-INPUT FUZZ -> 0 }T
-T{ XML-STREAM-INPUT FUZZ -> 0 }T
+T{ XML-STREAM-INPUT XML-INPUT XML-PAIRS DIFFER -> 0 }T
 T{ XML-ELEMENT-INPUT FUZZ -> 0 }T
 T{ CSV-INPUT FUZZ -> 0 }T
 T{ GZIP-INPUT FUZZ -> 0 }T
@@ -638,6 +791,21 @@ T{ UTF16-INPUT FUZZ -> 0 }T
 T{ VARINT-INPUT FUZZ -> 0 }T
 T{ JSON-STREAM-INPUT FUZZ -> 0 }T
 T{ JSON-ITEM-INPUT FUZZ -> 0 }T
+T{ GZIP-STREAM-INPUT GZIP-INPUT GZIP-PAIRS DIFFER -> 0 }T
+T{ JSON-READ-INPUT JSON-INPUT JSON-PAIRS DIFFER -> 0 }T
+
+TESTING the inputs too big for every run, which run when FUZZ_ROUNDS asks for more than 2000 rounds
+
+: MANY-ENTRIES ( u -- )
+    S" many.tar.gz" W/O BIN CREATE-FILE THROW  DUP CLOSE-LATER DROP  OPEN-GZIP THROW  DUP CLOSE-LATER DROP
+    SWAP 0 ?DO  TAR-ENTRY 2 PICK WRITE-FILE THROW  LOOP  ZEROS 2 PICK WRITE-FILE THROW  ZEROS ROT WRITE-FILE THROW ;
+: MANY-INDEXED ( u -- )
+    [: MANY-ENTRIES ;] SCOPE-EXECUTE  S" many.tar.gz" R/O BIN OPEN-FILE THROW  DUP CLOSE-LATER DROP  TAR-SYSTEM FREE THROW ;
+: MANY ( u -- n )  SCRATCH [: ['] MANY-INDEXED SCOPE-EXECUTE ;] ['] FILE-SYSTEM-EXECUTE CATCH  DUP IF  NIP NIP NIP  DUP ERROR$ WHY $!  THEN ;
+
+FUZZ-ROUNDS 2000 > [IF]
+    T{ 1000001 MANY S" Requires a tar file of at most 1000000 entries, at byte 512000000." SAID? -> -289 TRUE }T
+[THEN]
 
 TESTING what the readers leave behind when they work, fail or run out of time
 
@@ -681,7 +849,7 @@ T{ S" json/valid/stations.json" JSON-ITEM-INPUT STOPPED SETTLED? -> TRUE }T
 T{ S" gzip/valid/poem.gz" ' SLURP-GUNZIPPED SCOPED -> 984 0 }T
 T{ S" gzip/malformed/bad-crc.gz" ' SLURP-GUNZIPPED SCOPED -> -37 }T
 T{ S" gzip/malformed/bad-header-crc.gz" ' SLURP-GUNZIPPED SCOPED -> -37 }T
-T{ S" gzip/malformed/cut-trailer.gz" ' EACH-GUNZIPPED SCOPED -> -37 }T
+T{ S" gzip/malformed/cut-trailer.gz" ' EACH-GUNZIPPED SCOPED -> -39 }T
 T{ S" gzip/valid/poem.gz" ' EACH-GUNZIPPED SCOPED -> 20 0 }T
 T{ S" zip/valid/commented.zip" ' IN-ZIP SCOPED -> 18 0 }T
 T{ S" zip/malformed/bad-crc.zip" ' IN-ZIP SCOPED  -37 ERROR$ S" note.txt to match its CRC32" SEARCH NIP NIP -> -37 TRUE }T
@@ -698,6 +866,7 @@ T{ S" tar/valid/garden.tar.gz" ' TAR-QUIETLY ' SCOPE-EXECUTE TIMED-OUT SETTLED? 
 T{ S" tar/valid/garden.tar.gz" ' STREAM-QUIETLY ' SCOPE-EXECUTE TIMED-OUT SETTLED? -> TRUE }T
 T{ S" xml/valid/catalog.xml" ' XML-EVENTS-IN ' SCOPE-EXECUTE TIMED-OUT SETTLED? -> TRUE }T
 
+EMPTY-MEMBER DROP FREE THROW  GZIP-HEADER DROP FREE THROW  EMPTY-BLOCK DROP FREE THROW  ZEROS DROP FREE THROW  TAR-ENTRY DROP FREE THROW
 SCRATCH FREE THROW
 PREVIOUS PREVIOUS
 UNTRUSTED-FORGET

@@ -1,6 +1,6 @@
 namespace Forth;
 
-internal class Inflater(Stream input, long origin = 0) {
+internal class Inflater(Stream input, long origin = 0, Action? check = null) {
     private static int[]? fixedLiterals;
     private static int[]? fixedDistances;
 
@@ -399,6 +399,8 @@ internal class Inflater(Stream input, long origin = 0) {
     }
 
     private bool Fill() {
+        check?.Invoke();
+
         start = 0;
         end = input.Read(buffer, 0, buffer.Length);
         filled += end;

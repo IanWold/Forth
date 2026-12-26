@@ -678,7 +678,7 @@ internal static partial class Words {
             +USER isn't part of the Forth 2012 standard, so other Forths may not have it.
             It follows a proposal for the next version of the standard.
 
-            See also: HIS, CATCH-RESTORES, CONSTRUCT, VARIABLE
+            See also: $USER, HIS, CATCH-RESTORES, CONSTRUCT, VARIABLE
             """
         ] =
             Defining((state, name) => {
@@ -702,6 +702,54 @@ internal static partial class Words {
                     })
                     {
                         Source = $"{size} +USER {name}",
+                        Effect = Effect.Push
+                    }
+                );
+
+                return Result.Ok;
+            }),
+
+        ["$USER", """
+            ( "name" -- )
+
+            Makes a user variable for a string, which each task has its own copy of, and gives back the string's memory when the task ends.
+            The name leaves the address of the running task's copy, which holds 0, an empty string, until $! or $+! keeps a string in it.
+
+                $USER GREETING
+                S" main" GREETING $!
+                TASK HELPER  HELPER CONSTRUCT
+                : HELLO ( -- )  S" helper" GREETING $!  GREETING $@ TYPE ;
+                ' HELLO HELPER START-TASK
+                PAUSE  \ helper
+                GREETING $@ TYPE  \ main
+
+            When the task's word ends, whether it returns, throws or is stopped by KILL, the string is given back as $FREE does and the variable holds 0 again, so a task that keeps a string there leaves nothing allocated.
+            Another task can't read the string through HIS once its task has ended, since it's been given back.
+            The main task's string is given back when the program ends.
+            It takes one cell of the room for user variables that +USER explains, and throws exception -8 if there isn't enough left.
+
+            $USER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: +USER, $!, $@, $FREE, HIS
+            """
+        ] =
+            Defining((state, name) => {
+                var offset = state.UserUsed;
+
+                if (offset >= State.UserSize) {
+                    return new Error(Errors.DictionaryOverflow, "Not enough room for another user variable.");
+                }
+
+                state.UserUsed++;
+                state.UserStrings.Add(offset);
+                state.Define(
+                    name,
+                    new Word(s => {
+                        s.Stack.Push(s.Job.Address + offset);
+                        return Result.Ok;
+                    })
+                    {
+                        Source = $"$USER {name}",
                         Effect = Effect.Push
                     }
                 );

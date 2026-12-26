@@ -10,9 +10,12 @@ internal class XmlSource(Fid file, State state) {
     private int length;
     private int lines;
     private int columns;
+    private long settled;
     private bool ended;
 
     public int Start { get; set; }
+
+    public long Offset => settled + Start;
 
     public int Lines => lines;
 
@@ -80,6 +83,7 @@ internal class XmlSource(Fid file, State state) {
 
         buffer.AsSpan(position, length - position).CopyTo(buffer);
         length -= position;
+        settled += position;
 
         return 0;
     }
