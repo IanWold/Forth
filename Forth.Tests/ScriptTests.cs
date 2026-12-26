@@ -277,6 +277,52 @@ public partial class ScriptTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task PipesAndFilesGetExactlyWhatTheProgramWrote() {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Uses sh and gzip.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(PipesAndFilesGetExactlyWhatTheProgramWrote));
+        var forth = Path.Combine(AppContext.BaseDirectory, "ians-forth");
+
+        await File.WriteAllTextAsync(Path.Combine(workspace, "backup.fth"), """S" 2026-12-25 ws-07 19.5" GZIP STDOUT >BYTES WRITE-FILE THROW""", cancellation);
+        await File.WriteAllTextAsync(
+            Path.Combine(workspace, "warned.fth"),
+            """
+            STDOUT >BYTES OPEN-GZIP THROW VALUE PACKED
+            S" 2026-12-25 ws-07 19.5" PACKED WRITE-LINE THROW  PACKED FLUSH-FILE THROW
+            : TWICE ( n -- n )  DUP ;
+            S" 2026-12-25 ws-08 -3.5" PACKED WRITE-LINE THROW  PACKED CLOSE-FILE THROW
+            """,
+            cancellation
+        );
+
+        Assert.Equal(("2026-12-25 ws-07 19.5", "", 0), await Run("sh", "-c", $"'{forth}' backup.fth | gzip -dc"));
+        Assert.Equal(
+            ("2026-12-25 ws-07 19.5\n2026-12-25 ws-08 -3.5\n", "warned.fth:3:1: warning: TWICE says ( n -- n ) but leaves 2 items. [stack-comment]\n", 0),
+            await Run("sh", "-c", $"'{forth}' warned.fth | gzip -dc")
+        );
+        Assert.Equal(("42", "", 0), await Run(forth, "-e", """." 42" """));
+        Assert.Equal(("42", "", 0), await Run(forth, "-e", """." 42" BYE"""));
+        Assert.Equal(("42", "/: Division by zero.\n", 1), await Run(forth, "-e", """." 42" 1 0 /"""));
+        Assert.Equal(("", "", 0), await Run("sh", "-c", $"""'{forth}' -e '." 42"' > printed.txt"""));
+        Assert.Equal("42", await File.ReadAllTextAsync(Path.Combine(workspace, "printed.txt"), cancellation));
+
+        async Task<(string, string, int)> Run(string command, params string[] arguments) {
+            using var process = Process.Start(new ProcessStartInfo(command, arguments) {
+                WorkingDirectory = workspace,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            })!;
+            var printed = process.StandardOutput.ReadToEndAsync(cancellation);
+            var errors = process.StandardError.ReadToEndAsync(cancellation);
+
+            await process.WaitForExitAsync(cancellation);
+
+            return (await printed, await errors, process.ExitCode);
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task ProgramsLeftOpenKeepRunning() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Uses sh and sleep.");
 

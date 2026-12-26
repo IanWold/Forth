@@ -443,7 +443,7 @@ internal partial class Interpreter : IDebugger {
                     break;
 
                 case Bye:
-                    output.EndLine();
+                    output.EndLastLine();
                     ReportWarnings();
                     return result;
             }
@@ -590,8 +590,7 @@ internal partial class Interpreter : IDebugger {
         string.Join('\n', error.Lines());
 
     public static void ReportError(Output output, string message, string[]? pointer = null, string? suggestion = null, string margin = "") {
-        output.EndStandardLine();
-        output.Flush();
+        output.EndLineBefore(Console.Error);
 
         var colors = Theme.OnErrors;
         var lines = message.Split('\n');

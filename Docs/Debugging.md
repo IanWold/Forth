@@ -145,7 +145,7 @@ A program with tasks fails in more ways, since a task can fail while the others 
 ```forth party.fth
 1 CHANNEL VALUE PARTIES
 : SLICES ( guests -- each )  8 SWAP / ;
-: SERVING ( -- )  BEGIN PARTIES RECEIVE WHILE SLICES . REPEAT DROP ;
+: SERVING ( -- )  BEGIN PARTIES RECEIVE WHILE SLICES . CR REPEAT DROP ;
 TASK WAITER  WAITER CONSTRUCT  ' SERVING WAITER START-TASK
 4 PARTIES SEND  2 PARTIES SEND  0 PARTIES SEND  1 PARTIES SEND  8 PARTIES SEND
 PARTIES CLOSE-CHANNEL
@@ -153,7 +153,8 @@ PARTIES CLOSE-CHANNEL
 
 ```console
 $ ians-forth party.fth
-2 4
+2
+4
 party.fth:5:59: error: /: Division by zero. [-10]
   at SLICES (party.fth:2:37)
   at SERVING (party.fth:3:47)
@@ -167,7 +168,8 @@ With `--debug`, a task that fails stops in that task, with its stacks as they we
 
 ```
 $ ians-forth --debug party.fth
-2 4
+2
+4
 party.fth:5:59: error: /: Division by zero. [-10]
   at SLICES (party.fth:2:37)
   at SERVING (party.fth:3:47)

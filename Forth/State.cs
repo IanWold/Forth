@@ -469,8 +469,7 @@ internal class State {
             return;
         }
 
-        Output.EndStandardLine();
-        Output.Flush();
+        Output.EndLineBefore(errors);
         errors.WriteLine(Reading() is null
             ? $"{Output.Margin}{location}: {Caution("Warning:")} {message}"
             : $"{Output.Margin}{location}: {Caution("warning:")} {message} [{name}]");
@@ -524,8 +523,7 @@ internal class State {
     private string Caution(string text) => Theme.Paint(text, Role.Warning, errors == Console.Error && Theme.OnErrors);
 
     public void WriteErrors(List<string> lines) {
-        Output.EndStandardLine();
-        Output.Flush();
+        Output.EndLineBefore(errors);
 
         foreach (var line in lines) {
             errors.WriteLine(line);
@@ -539,8 +537,7 @@ internal class State {
             return;
         }
 
-        Output.EndStandardLine();
-        Output.Flush();
+        Output.EndLineBefore(errors);
 
         foreach (var warning in warnings) {
             errors.WriteLine($"{Output.Margin}{Caution("Warning:")} {warning}");

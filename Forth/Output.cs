@@ -55,7 +55,7 @@ internal class Output(TextWriter writer, bool terminal = false) {
     public Action? Losing { get; set; }
     public Stream? Raw { get; init; }
     public TextWriter Writer => original;
-    public bool IsConsole => Direct && original == Console.Out && !Console.IsOutputRedirected;
+    public bool IsConsole => Direct && OnConsole;
     public bool IsStandard => Direct && (Raw is not null || original == Console.Out);
     public bool IsMarked => position == Position.Marked;
     public bool IsTerminal => Direct && (terminal || IsConsole && Theme.Escapes);
@@ -63,6 +63,10 @@ internal class Output(TextWriter writer, bool terminal = false) {
     public string Margin => indenter is not null && target == indenter ? indenter.Margin : "";
 
     private bool Direct => Job?.Redirect is null && (target == original || target == indenter);
+
+    private bool OnConsole => original == Console.Out && !Console.IsOutputRedirected;
+
+    private bool OnTerminal => terminal || OnConsole;
 
     public static int Columns(int code) =>
         code is >= 0x1100 and <= 0x115F
@@ -237,6 +241,20 @@ internal class Output(TextWriter writer, bool terminal = false) {
             target.WriteLine();
             position = Position.LineStart;
         }
+    }
+
+    public void EndLastLine() {
+        if (OnTerminal) {
+            EndLine();
+        }
+    }
+
+    public void EndLineBefore(TextWriter messages) {
+        if (OnTerminal || messages == original) {
+            EndStandardLine();
+        }
+
+        Flush();
     }
 
     public void MoveTo(int column, int row) {

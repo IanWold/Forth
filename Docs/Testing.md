@@ -268,7 +268,7 @@ An assertion, from Gforth, checks something that should always be true when a de
 ```forth stock.fth
 VARIABLE STOCK  10 STOCK !
 : TAKE ( n -- )  ASSERT( DUP STOCK @ > 0= )  NEGATE STOCK +! ;
-3 TAKE  STOCK ?
+3 TAKE  STOCK ? CR
 20 TAKE
 ```
 
@@ -283,7 +283,8 @@ stock.fth:4:4: error: Assertion failed at stock.fth:2. [-279]
 
 ```console
 $ ians-forth -e "0 ASSERT-LEVEL !" stock.fth -e "STOCK ?"
-7 -13
+7
+-13
 ```
 
 `ASSERT0(` is compiled even then, for checks that matter too much to leave out. `ASSERT2(` and `ASSERT3(` are only compiled when `ASSERT-LEVEL` is 2 or 3, for checks too slow to make all the time.
