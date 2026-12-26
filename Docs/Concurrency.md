@@ -39,7 +39,7 @@ We can fix all three with a group. The cook gets the dish and the channel on its
 0 ' DINNER CATCH NIP BURNT = .  \ -1
 ```
 
-The [weather station](https://github.com/IanWold/Forth/tree/main/Examples/weather)'s `sampler.fth` is the same shape, with a station in place of the cook. When the number of tasks depends on what the program reads, `EXECUTE-TASK` makes each one in memory of its own, as the [tasks guide](Tasks.md#a-pool-of-workers)'s pool of workers does.
+The [weather station](https://github.com/IanWold/Forth/tree/main/Examples/weather) is the same shape, with a cook for each station in `sampler.fth`, and the waiter in `recorder.fth`, which takes the readings from all of them inside one group. When the number of tasks depends on what the program reads, `EXECUTE-TASK` makes each one in memory of its own, as the [tasks guide](Tasks.md#a-pool-of-workers)'s pool of workers does.
 
 ## Channels between tasks
 

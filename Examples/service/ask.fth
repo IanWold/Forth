@@ -1,0 +1,34 @@
+ALSO NET
+
+S" The computer that the service runs on" S" localhost" S" --host" TEXT-OPTION HOST
+S" The port that the service listens on" 7070 S" -p --port" NUMBER-OPTION PORT
+PARSE-OPTIONS
+
+VARIABLE ASKED
+: GATHER ( -- )
+    BEGIN  NEXT-ARG DUP WHILE
+        ASKED $@ NIP IF  S"  " ASKED $+!  THEN  ASKED $+!
+    REPEAT  2DROP ;
+GATHER
+ASKED $@ NIP 0= [IF] S" Name a request, such as latest or help." USAGE-ERROR [THEN]
+
+: JSON? ( -- flag )  ASKED $@ S" json " STRING-PREFIX? ;
+
+VARIABLE REFUSED
+: REFUSAL? ( addr u -- flag )  2DUP S" error: " STRING-PREFIX?  -ROT S\" {\"error\":" STRING-PREFIX?  OR ;
+
+CREATE LINE  1024 ALLOT
+: SHOW ( fileid -- )
+    BEGIN  LINE 1024 2 PICK READ-LINE THROW  WHILE
+        DUP 0= IF  2DROP EXIT  THEN
+        LINE SWAP  2DUP REFUSAL? REFUSED @ OR REFUSED !  TYPE CR
+        JSON? IF  DROP EXIT  THEN
+    REPEAT  2DROP ;
+
+HOST PORT OPEN-SOCKET VALUE SERVICE
+ASKED $@ SERVICE WRITE-LINE THROW
+SERVICE SHOW
+SERVICE CLOSE-SOCKET
+ASKED $FREE
+PREVIOUS
+REFUSED @ [IF] 1 (BYE) [THEN]

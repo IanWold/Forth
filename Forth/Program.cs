@@ -269,7 +269,11 @@ static int Build(string[] arguments, Output output) {
 
         file = Path.Combine(project, main);
         target = Path.Combine(project, described.Output ?? Path.GetFileNameWithoutExtension(main));
-        
+
+        if (OperatingSystem.IsWindows() && !target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) {
+            target += ".exe";
+        }
+
         patterns.InsertRange(0, described.Embeds);
     }
     else {

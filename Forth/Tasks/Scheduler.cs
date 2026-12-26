@@ -138,6 +138,10 @@ internal class Scheduler(State state) {
             return forgotten.Fail();
         }
 
+        if (!names.ContainsKey(address)) {
+            job.Name = word.Name.Length > 0 ? word.Name : $"Task {address}";
+        }
+
         try {
             new Thread(() => Run(job, word), StackSize) { IsBackground = true, Name = job.Name }.Start();
         }

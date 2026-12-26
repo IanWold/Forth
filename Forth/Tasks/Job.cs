@@ -8,7 +8,7 @@ internal class Job(long address, string name) {
     public const int LargeTransient = 4096;
 
     public long Address { get; } = address;
-    public string Name { get; } = name;
+    public string Name { get; set; } = name;
     public bool Running { get; set; }
     public Word? Word { get; set; }
     public Wait Wait { get; set; }

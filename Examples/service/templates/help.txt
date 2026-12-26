@@ -1,0 +1,7 @@
+Requests, one to a line:
+latest	The latest reading from each station
+stations	How many readings each station has on the newest day
+day STATION DATE	What a station read on a day, as in day garden 2026-12-14
+help	This list
+quit	Closes the connection
+Put json before a request, as in json latest, for an answer in JSON.

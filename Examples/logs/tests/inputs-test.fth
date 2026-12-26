@@ -39,7 +39,7 @@ MEMORY-SYSTEM VALUE DAMAGED
     S\" 2026-12-14T00:00:10Z 192.0.2.4 GET /readings 200 5120 9ms\n" GZIP 12 - R@ WRITE-FILE THROW  R> CLOSE-FILE THROW
     S\" 2026-12-14T00:01:00Z 192.0.2.4 GET / 200 1187 2ms\n" S" access.log" SPIT-FILE ;
 DAMAGED ' DAMAGE FILE-SYSTEM-EXECUTE
-: REPORT-DAMAGED ( -- )  [: S" access.log" OPEN-LOG 0 FALSE 5 REPORT ;] SCOPE-EXECUTE ;
+: REPORT-DAMAGED ( -- )  [: S" access.log" OPEN-LOG 0 FALSE 5 STDOUT REPORT ;] SCOPE-EXECUTE ;
 T{ DAMAGED ' REPORT-DAMAGED ' FILE-SYSTEM-EXECUTE CATCH NIP NIP -> -39 }T
 T{ -39 ERROR$ S" Stopped reading at line 2: Unexpected end of file." COMPARE -> 0 }T
 
@@ -49,8 +49,8 @@ MEMORY-SYSTEM VALUE SAMPLE
 : WRITE-THE-SAMPLE ( -- )  S" access.log" WRITE-SAMPLE ;
 SAMPLE ' WRITE-THE-SAMPLE FILE-SYSTEM-EXECUTE
 : SAMPLE-REPORT ( -- addr u )
-    S\" Bytes: 69242, SHA-256 ee6c990d7aa7f178c756753dbf61ad7150cc38bf2d3d621b15e6e51998b617cf\nRequests: 1155, from 2026-12-11T00:07:25Z to 2026-12-14T23:59:22Z\nClients: 40\nStatuses: 2xx 1033, 3xx 40, 4xx 76, 5xx 6\nTimes: median 9ms, 95th percentile 251ms, slowest 1877ms\nBusiest paths:\n    482 /readings\n    237 /readings/latest\n    131 /\n     94 /stations\n     86 /alerts\nOther lines: 9\n" ;
-: REPORT-SAMPLE ( -- addr u )  [: S" access.log" OPEN-LOG 0 FALSE 5 ['] REPORT >STRING-EXECUTE KEPT ;] SCOPE-EXECUTE ;
+    S\" Bytes: 69242, SHA-256 ee6c990d7aa7f178c756753dbf61ad7150cc38bf2d3d621b15e6e51998b617cf\nRequests: 1155, from 2026-12-11T00:07:25Z to 2026-12-14T23:59:22Z\nClients: 40\nStatuses: 2xx 1033, 3xx 40, 4xx 76, 5xx 6\nTimes: median 9ms, 95th percentile 251ms, slowest 1877ms\nBy hour, 00 to 23 UTC: ▄▃▃█▅▇▆▃▅▄▅▅▇▃▁▃▅▅▃▃▅▂▅▅\nBusiest paths:\nPath              Requests  5xx  Mean ms  Slowest ms\n/readings              482    0       37         595\n/readings/latest       237    0       32         552\n/                      131    0       36         602\n/stations               94    0       12         320\n/alerts                 86    6      117        1877\nOther lines: 9\n" ;
+: REPORT-SAMPLE ( -- addr u )  PRINTED $FREE  [: S" access.log" OPEN-LOG 0 FALSE 5 PRINTED $>FILE  DUP CLOSE-LATER DROP  REPORT ;] SCOPE-EXECUTE  PRINTED $@ ;
 : REPORTED-SAMPLE ( -- addr u )  SAMPLE ['] REPORT-SAMPLE FILE-SYSTEM-EXECUTE ;
 T{ REPORTED-SAMPLE SAMPLE-REPORT COMPARE -> 0 }T
 

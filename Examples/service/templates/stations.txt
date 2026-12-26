@@ -1,0 +1,5 @@
+Stations, on {{ DUP SUMMARY.DAY @ .DATE }}
+Station	Readings
+{{ SUMMARY.STATIONS @  DUP @ 0 ?DO  I OVER NTH @ }}
+{{ DUP STATION.NAME TYPE  9 EMIT  STATION.COUNT @ 0 .R  CR }}
+{{ LOOP  DROP }}
