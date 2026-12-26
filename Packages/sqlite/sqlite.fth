@@ -242,7 +242,11 @@ PRIVATE
     length 0= IF  query 0 EXIT  THEN
     from length u query SLOT KEPT ;
 
-: RAN ( query -- n )  DUP RAW @ ['] STEP-RAW ROT OWNER @ GATED ;
+: ADVANCED ( query -- n )
+    DUP RAW @ SWAP FRESH @ IF  DUP RESET-RAW DROP  THEN
+    STEP-RAW ;
+
+: RAN ( query -- n )  DUP ['] ADVANCED ROT OWNER @ GATED ;
 
 : STEPPED ( query -- flag )
     {: query :}
