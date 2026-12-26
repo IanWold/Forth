@@ -237,7 +237,7 @@ internal static partial class Words {
                     return Errors.Underflow(1);
                 }
 
-                state.Define(name, new Value(state.Memory.Here) { Source = $"VALUE {name}" });
+                state.Define(name, new Value(state.Memory.Here) { Source = $"VALUE {name}{StackComment(state)}" });
                 state.Memory.Add(state.Stack.Pop());
 
                 return Result.Ok;
@@ -331,7 +331,7 @@ internal static partial class Words {
             """
         ] =
             Defining((state, name) => {
-                state.Define(name, new Deferred(state.Memory.Here) { Source = $"DEFER {name}" });
+                state.Define(name, new Deferred(state.Memory.Here) { Source = $"DEFER {name}{StackComment(state)}" });
                 state.Memory.Add(0);
             }),
 
@@ -2014,6 +2014,13 @@ internal static partial class Words {
         state.IsCompiling = true;
 
         return Result.Ok;
+    }
+
+    private static string StackComment(State state) {
+        var rest = state.Tokens.Line.AsSpan(state.Tokens.End).TrimStart(" \t");
+        var close = rest.IndexOfAny(')', '\n');
+
+        return rest is ['(', ' ' or '\t', ..] && close > 0 && rest[close] == ')' ? $" {rest[..(close + 1)]}" : "";
     }
 
     private static Result Unclosed(State state) =>

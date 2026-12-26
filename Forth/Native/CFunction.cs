@@ -47,7 +47,7 @@ internal record CFunction : Word {
         if (Pointer) {
             var address = stack.Pop();
 
-            if ((ulong)address < Native.Lowest) {
+            if (Native.Outside(address)) {
                 return Errors.Address();
             }
 
@@ -115,7 +115,7 @@ internal record CFunction : Word {
                 }
             }
 
-            if (Blocking && state.Interrupted && CallContext.Stopped(state) is Error stopped) {
+            if (Blocking && state.Interrupted && state.Scheduler.Stopped() is Error stopped) {
                 return stopped;
             }
 

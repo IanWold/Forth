@@ -299,7 +299,7 @@ internal class Scheduler(State state) {
         Waited();
 
         if (ring.Count == 0) {
-            return Result.Ok;
+            return Stopped();
         }
 
         state.Job.Wait = Wait.None;
@@ -507,6 +507,18 @@ internal class Scheduler(State state) {
 
         state.Settle(expired: false);
         return Result.Ok;
+    }
+
+    public Result Stopped() {
+        if (Landed() is Error cancelled) {
+            return cancelled;
+        }
+
+        if ((state.Interrupted || Expired(state.Job)) && Check() is Error stopped) {
+            return stopped;
+        }
+
+        return Landed();
     }
 
     public Result Landed() {

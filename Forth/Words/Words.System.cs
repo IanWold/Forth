@@ -1210,7 +1210,7 @@ internal static partial class Words {
                 : TRY-SPIN ( -- )  50 ['] SPIN TIMEOUT-EXECUTE ;
                 ' TRY-SPIN CATCH .  \ -292
 
-            The limit stops xt wherever Ctrl+C would: each time a loop in a definition goes round, as a C function returns, and while it waits for MS, KEY, a command, a program, a socket, an HTTP request or a serial port.
+            The limit stops xt wherever Ctrl+C would: each time a loop in a definition goes round, as a C function returns, at STOP-POINT, and while it waits for MS, KEY, a command, a program, a socket, an HTTP request or a serial port.
             It stops a program that RUN or SYSTEM started too, with every program that one started, and $? then leaves 137.
             The regex words, such as MATCH?, stop when the time is up, so a pattern that would backtrack for ever stops as well, and they stop by themselves after REGEX-TIMEOUT.
             B**MOD on numbers of more than 8,192 bits, PBKDF2-SHA256 with many rounds, and the tar words on a big tar file stop partway too.
@@ -1220,6 +1220,7 @@ internal static partial class Words {
             Ctrl+C throws -28 instead, so CATCH can tell the two apart.
             Once the time is up, everything in xt that loops, waits or calls C throws -292, even after xt catches it, until TIMEOUT-EXECUTE finishes, and a C function declared BLOCKING isn't called at all.
             The releases of the scopes in xt, such as what CLOSE-LATER registered, run with the limit lifted, so they finish closing what they close, and then the -292 goes on.
+            So a C call that has to happen after the time is up, such as one that frees what a library made, belongs in a release that EXECUTE-LATER registers, rather than after a CATCH in xt, where it would throw -292 again.
             A release that never finishes holds TIMEOUT-EXECUTE up with it.
 
             Limits nest, and the nearest one wins, so an inner limit can't give xt more time than an outer one allows.
@@ -1230,7 +1231,7 @@ internal static partial class Words {
 
             TIMEOUT-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CATCH, EXECUTE, MS, ALARM, HTTP-TIMEOUT, RUN, FAKE-CLOCK-EXECUTE
+            See also: CATCH, EXECUTE, MS, ALARM, HTTP-TIMEOUT, RUN, FAKE-CLOCK-EXECUTE, STOP-POINT, EXECUTE-LATER
             """
         ] =
             new(state => {

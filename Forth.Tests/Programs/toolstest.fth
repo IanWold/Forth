@@ -253,6 +253,14 @@ T{ HELP GT-SQUARE S" DUP * ;" MENTIONS -> FALSE }T
 T{ HELP GT-CUBE S" : GT-CUBE ( n -- n*n*n )  DUP DUP * * ;" MENTIONS -> TRUE }T
 T{ 5 GT-SQUARE -> 25 }T
 
+DEFER GT-HOOK ( n -- m )
+\G Runs whatever the hook is set to.
+5 VALUE GT-LIMIT ( -- n )
+\G The most there can be.
+T{ HELP GT-HOOK S\" GT-HOOK ( n -- m )\n\nRuns whatever the hook is set to." MENTIONS -> TRUE }T
+T{ HELP GT-LIMIT S\" GT-LIMIT ( -- n )\n\nThe most there can be." MENTIONS -> TRUE }T
+T{ SEE GT-HOOK S" DEFER GT-HOOK ( n -- m )" MENTIONS -> TRUE }T
+
 TESTING HELP with every stack group
 
 : SG-SCALE ( n1 -- n2 ) ( F: r1 -- r2 )  2* FDUP F+ ;

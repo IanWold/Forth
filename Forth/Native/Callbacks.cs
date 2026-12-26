@@ -3,7 +3,7 @@ namespace Forth;
 internal static unsafe partial class Callbacks {
     private static readonly Lock Gate = new();
     private static readonly Callback?[]?[] Pools = new Callback?[]?[32];
-    private static readonly (string Message, TextWriter? Output)?[]?[] Ended = new (string, TextWriter?)?[]?[32];
+    private static readonly (string Message, TextWriter? Output, long Thrown)?[]?[] Ended = new (string, TextWriter?, long)?[]?[32];
 
     public static int PoolSize(int shape) =>
         Platform.Abi == Abi.Windows64 && shape >= 2 ? SmallPool : Pool;
@@ -14,7 +14,7 @@ internal static unsafe partial class Callbacks {
 
         lock (Gate) {
             var pool = Pools[shape] ??= new Callback?[PoolSize(shape)];
-            var ended = Ended[shape] ??= new (string, TextWriter?)?[pool.Length];
+            var ended = Ended[shape] ??= new (string, TextWriter?, long)?[pool.Length];
             var index = Array.FindIndex(pool, made => made is { Removed: false } && ReferenceEquals(made.State, callback.State) && ReferenceEquals(made.Signature, signature) && ReferenceEquals(made.Word, callback.Word));
 
             if (index < 0) {
@@ -49,7 +49,7 @@ internal static unsafe partial class Callbacks {
 
                 for (var index = 0; index < pool.Length; index++) {
                     if (pool[index] is { } callback && ReferenceEquals(callback.State, state)) {
-                        Ended[shape]![index] = ($"A C function called a callback that {callback.Name} made for {Label(callback)} in an interpreter that has ended.", output);
+                        Ended[shape]![index] = ($"A C function called a callback that {callback.Name} made for {Label(callback)} in an interpreter that has ended.", output, callback.Signature.Thrown);
                         pool[index] = null;
                     }
                 }
@@ -57,7 +57,7 @@ internal static unsafe partial class Callbacks {
         }
     }
 
-    private static int Vacant(Callback?[] pool, (string, TextWriter?)?[] ended) {
+    private static int Vacant(Callback?[] pool, (string, TextWriter?, long)?[] ended) {
         var freed = -1;
 
         for (var index = 0; index < pool.Length; index++) {
@@ -74,8 +74,8 @@ internal static unsafe partial class Callbacks {
     }
 
     private static long Enter(int shape, int index, long* ints, double* floats, long* stack) {
-        if (Find(shape, index) is not { } callback) {
-            return 0;
+        if (Find(shape, index, out var thrown) is not { } callback) {
+            return thrown;
         }
 
         var signature = callback.Signature;
@@ -105,8 +105,8 @@ internal static unsafe partial class Callbacks {
     }
 
     private static long EnterX86(int shape, int index, int* stack) {
-        if (Find(shape, index) is not { } callback) {
-            return 0;
+        if (Find(shape, index, out var thrown) is not { } callback) {
+            return thrown;
         }
 
         var signature = callback.Signature;
@@ -128,12 +128,14 @@ internal static unsafe partial class Callbacks {
         return result;
     }
 
-    private static Callback? Find(int shape, int index) {
+    private static Callback? Find(int shape, int index, out long thrown) {
+        thrown = 0;
+
         if (Pools[shape]?[index] is { } callback) {
             return callback;
         }
 
-        (string Message, TextWriter? Output)? ended;
+        (string Message, TextWriter? Output, long Thrown)? ended;
 
         lock (Gate) {
             if (Pools[shape]?[index] is { } made) {
@@ -153,6 +155,7 @@ internal static unsafe partial class Callbacks {
         }
 
         context.Error ??= new Error(Errors.Forgotten, given.Message);
+        thrown = given.Thrown;
 
         return null;
     }
@@ -182,34 +185,49 @@ internal static unsafe partial class Callbacks {
     private static long Run(Callback callback, CallContext context, ReadOnlySpan<long> values) {
         var state = callback.State;
         var signature = callback.Signature;
+        var depth = state.Stack.Count;
+        var floats = state.Floats.Count;
+        var returns = state.ReturnStack.Count;
+        var loops = state.Loops.Count;
+        var frame = state.LocalBase;
+        var top = state.LocalTop;
+
+        long Failed(Error error) {
+            context.Error ??= error;
+
+            state.Stack.Resize(depth);
+            state.Floats.Resize(floats);
+            state.ReturnStack.Resize(returns);
+
+            state.Loops.Count = loops;
+            state.LocalBase = frame;
+            state.LocalTop = top;
+
+            return signature.Thrown;
+        }
 
         try {
             for (var i = 0; i < values.Length; i++) {
                 if (Native.Push(state, signature.Arguments[i], values[i]) is Error error) {
-                    context.Error ??= error;
-                    return 0;
+                    return Failed(error);
                 }
             }
 
             if (callback.Word.Call(state) is Error failed) {
-                context.Error ??= failed;
-                return 0;
+                return Failed(failed);
             }
 
             if (Native.Pop(state, signature.Result, out var result) is Error wrong) {
-                context.Error ??= wrong;
-                return 0;
+                return Failed(wrong);
             }
 
             return result;
         }
         catch (OutOfMemoryException) {
-            context.Error ??= Errors.OutOfMemory().Within(callback.Word);
-            return 0;
+            return Failed(Errors.OutOfMemory().Within(callback.Word));
         }
         catch (Exception exception) {
-            context.Error ??= new Error(Errors.Unsupported, $"Internal error: {exception.Message}");
-            return 0;
+            return Failed(new Error(Errors.Unsupported, $"Internal error: {exception.Message}"));
         }
     }
 
