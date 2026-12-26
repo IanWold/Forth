@@ -506,7 +506,7 @@ A task gives the programs that it starts a folder and environment variables of t
 | The process | The terminal, standard input, output and error, the signals, the working directory and the environment variables |
 | The interpreter | Memory and the dictionary, word lists, the scheduler, interfaces and implementations, packages and the project, the disk and blocks, exception messages and options |
 | The interpreter's subsystems | Testing's counts and coverage; the C interface's callbacks and the last library error; and graphics' last chart |
-| A task | Its stacks, loops and locals, BASE and its other user variables, PAD and pictured numeric output, its text interpreter, what it caught, the test it's partway through, the last regex match, HTTP headers, log fields, the socket timeout, its file system and redirected output, its programs' folder and environment, the last command's status and errno |
+| A task | Its stacks, loops and locals, BASE and its other user variables, PAD and pictured numeric output, its text interpreter, what it caught, the test it's partway through, the last regex match, HTTP headers, the HTTP request it's answering, log fields, the socket timeout, its file system and redirected output, its programs' folder and environment, the last command's status and errno |
 | A running word | Nothing of its own, since its place, its loops and its locals are on its task's stacks |
 
 A new feature's state goes on the task when two tasks could each be partway through using it, as two tasks can each be building a pictured number, adding log fields, or running a word under OUTFILE-EXECUTE.
@@ -693,6 +693,7 @@ Serial ports moved from C# to a package over the C interface, with one binding o
 Over a pair of pseudo-terminals, a line there and back takes as long as it did in C#, and a stream of lines or bytes takes 1.4× to 2.5× as long, which still moves megabytes a second, far more than a serial line carries.
 HTTP moved from C# to a package too, over libcurl on Linux and macOS and WinHTTP on Windows, which took .NET's HTTP client and TLS out of the binary, about 3.2 MB of it, while the sockets and servers stayed built in.
 The HTTP words kept their names, stack effects and throw codes, and stay in the NET word list beside the sockets, so a program that used them adds only REQUIRE net.
+HTTP-SERVE, the HTTP server, is built in over the sockets, since it needs nothing from the system, so it speaks plain HTTP until the sockets have TLS.
 
 ## Code runs with your authority
 
@@ -815,7 +816,10 @@ A zip file lists up to 1,000,000 files in up to 64 MiB, and a gzip header's name
 B**MOD takes numbers of up to 65,536 bits, PARSE-SETTINGS reads a settings file of up to 1 MiB, and SLURP-FILE refuses a file of more than 64 MiB before reading any of it, since it could never fit in a string.
 PBKDF2-SHA256 takes from 1 to 10,000,000 rounds, which is about four seconds at most.
 The language server reads a message of up to 64 MiB, and skips a bigger one without keeping it.
-A regex stops after REGEX-TIMEOUT milliseconds of matching, 5,000 unless the program changes it, which makes it the one limit here that's a setting.
+HTTP-SERVE reads a request's line and headers of up to 1 MB together, answering 431 past that, and closes a connection that waits 5 seconds for its next request.
+It answers 408 to a request whose line and headers haven't all arrived 10 seconds after their first byte, or whose body goes 5 seconds without a byte, so a client can't hold a connection, and the task that answers it, by sending slowly.
+A request whose path has . or .. segments or repeated slashes once it's decoded gets 301 to the cleaned path, and one with a NUL or a backslash gets 400, so REQUEST-PATH never has them, and a \ can't act as a folder's separator on Windows.
+A regex stops after REGEX-TIMEOUT milliseconds of matching, 5,000 unless the program changes it, and HTTP-SERVE answers 413 to a request body of more than REQUEST-LIMIT bytes, 1 MiB unless the program changes it, which makes those the two limits here that are settings.
 A word that can run long within its limits, as B**MOD can above 8,192 bits, PBKDF2-SHA256 can with many rounds and the tar readers can on a big file, stops for TIMEOUT-EXECUTE and Ctrl+C partway through.
 
 Each format has a corpus in Forth.Tests/Programs/untrusted, of valid files, malformed ones and ones at the limits, and untrustedtest.fth checks the code and the place each one gives.

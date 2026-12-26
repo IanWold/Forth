@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 
 namespace Forth;
 
@@ -17,13 +18,13 @@ internal static partial class Words {
 
             PREVIOUS takes the NET word list out of the search order again.
             HELP explains the words in it even when it isn't in the search order.
-            Its sockets and servers are built in, and REQUIRE net adds HTTP-GET and the other words that talk to web servers, from the net package that comes with Ian's Forth.
+            Its sockets, servers and HTTP-SERVE are built in, and REQUIRE net adds HTTP-GET and the other words that talk to web servers, from the net package that comes with Ian's Forth.
 
             It throws exception -50 if the search order is empty.
 
             NET isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: HTTP-GET, OPEN-SOCKET, SERVE, ALSO, PREVIOUS
+            See also: HTTP-GET, HTTP-SERVE, OPEN-SOCKET, SERVE, ALSO, PREVIOUS
             """
         ] =
             new(state => Replace(state, state.WordLists.First(list => list.Name == "NET"))),
@@ -353,7 +354,7 @@ internal static partial class Words {
 
             SERVE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CREATE-SERVER, ACCEPT-SOCKET, START-TASK, CATCH
+            See also: HTTP-SERVE, CREATE-SERVER, ACCEPT-SOCKET, START-TASK, CATCH
             """,
             Waiting.Always
         ] =
@@ -395,6 +396,662 @@ internal static partial class Words {
                     }
                 }
             }),
+
+        ["HTTP-SERVE", """
+            ( n xt -- )
+
+            Listens for HTTP requests on port n, and answers each one by running the word with the execution token xt.
+            The word takes ( -- ), reads the request with REQUEST-PATH and the other REQUEST- words, and answers it with RESPOND:
+
+                : HELLO ( -- )  S" Hello from Forth" 200 RESPOND ;
+
+            Then 8080 ' HELLO HTTP-SERVE answers every request to port 8080 with that text, so a browser at http://localhost:8080 shows it.
+            HTTP-SERVE goes on until Ctrl+C or SIGTERM stops the program, or KILL cancels the task it runs in, so here it runs in a task, the net package's HTTP-GET asks it for a page, and LOG-INFO writes a line for each request:
+
+                REQUIRE net
+                : SITE ( -- )  REQUEST-PATH S" path" LOG-FIELD  REQUEST-METHOD LOG-INFO  S" Hello from Forth" 200 RESPOND ;
+                : OPEN-SITE ( -- )  8811 ['] SITE HTTP-SERVE ;
+                TASK WEB  WEB CONSTRUCT  ' OPEN-SITE WEB START-TASK  PAUSE
+                S" http://localhost:8811/hello" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 2026-12-14T09:30:00Z INFO GET task=SITE path=/hello
+                \ 200 Hello from Forth
+                WEB KILL
+
+            A request that the word doesn't answer gets 404 Not Found, so a word that picks what to do by the path, with MATCH? or COMPARE, needs nothing for paths it doesn't know.
+            If the word throws an exception, the request gets 500 Internal Server Error, the exception and where it happened are written on standard error, and HTTP-SERVE goes on serving.
+
+            Each connection gets a task of its own, named after the word, which answers the connection's requests one after another, so a slow request holds up only its own connection.
+            The tasks are in a task group of HTTP-SERVE's own, as TASK-GROUP-EXECUTE makes one, so when KILL or a group around it cancels HTTP-SERVE, the requests it's answering are cancelled too, and their scopes run.
+            A connection closes once it has waited 5 seconds for a request.
+            It reads HTTP/1.1 and HTTP/1.0, keeps connections open between requests, and takes bodies sent with a Content-Length or in chunks.
+            A request with more than 1 MB in its first line and headers gets 431, one with a body longer than REQUEST-LIMIT gets 413, and one it can't make sense of gets 400, all without running the word.
+            A request gets 408 Request Timeout, and its connection closes, if its first line and headers haven't all arrived 10 seconds after their first byte, or if its body goes 5 seconds without a byte, so a client can't hold a connection open by sending slowly.
+            A path with . or .. segments or repeated slashes gets 301 Moved Permanently to its cleaned path, and one with a NUL or a backslash gets 400, as REQUEST-PATH says, also without running the word.
+            It answers OPTIONS * itself, with 200 and no body, since it asks about the server rather than a path, and a target of * with any other method gets 400, so REQUEST-PATH always starts with a /.
+            It doesn't serve HTTPS, so a program that needs it can run behind a server that does, such as Caddy or nginx.
+            It throws exception -274 if it can't listen, usually because another program already listens on the port, and -24 if n isn't from 1 to 65535.
+
+            HTTP-SERVE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: RESPOND, REQUEST-PATH, REQUEST-METHOD, RESPOND-FILE, REQUEST-LIMIT, SERVE, KILL
+            """,
+            Waiting.Always
+        ] =
+            new(state => {
+                static Result Visit(State state, Connection connection, Word visit) {
+                    var job = state.Job;
+
+                    try {
+                        while (true) {
+                            if (connection.Next(state, state.Memory[State.RequestLimit], out var request, out var refusal) is Error stopped) {
+                                return stopped;
+                            }
+
+                            if (refusal != 0) {
+                                return connection.Refuse(state, refusal);
+                            }
+
+                            if (request is null) {
+                                return Result.Ok;
+                            }
+
+                            var answered = request.Moved is { } moved
+                                ? Answer(state, request, 301, $"Location: {moved}")
+                                : request.Target == "*"
+                                    ? connection.Send(state, request.Answer(200, 0, []))
+                                    : Run(state, job, request, visit);
+
+                            if (answered is not Ok) {
+                                return answered;
+                            }
+
+                            if (connection.Broken) {
+                                return Result.Ok;
+                            }
+
+                            if (request.Closing || !request.KeepAlive) {
+                                return connection.Linger(state);
+                            }
+                        }
+                    }
+                    finally {
+                        connection.Close();
+                    }
+                }
+
+                static Result Run(State state, Job job, Request request, Word visit) {
+                    job.Request = request;
+
+                    var depth = OpenScope(job);
+                    var result = EndScope(state, depth, visit.Call(state));
+
+                    job.Request = null;
+
+                    if (result is Bye or Error { Code: Errors.Cancelled } or Error { Leaving: not null }) {
+                        request.Release(state);
+                        return result;
+                    }
+
+                    if (result is Error error) {
+                        state.Scheduler.Failed?.Invoke(job, error.Reworded($"{request.Method} {request.Target}"));
+                    }
+
+                    var answered = request.Answered ? Result.Ok : Answer(state, request, result is Error ? 500 : 404);
+
+                    request.Release(state);
+                    state.Stack.Clear();
+                    state.Floats.Clear();
+                    job.LogFields.Clear();
+
+                    return answered;
+                }
+
+                static Result Answer(State state, Request request, int status, params string[] lines) {
+                    var reason = Encoding.UTF8.GetBytes(Statuses.Reason(status));
+                    var head = request.Answer(status, reason.Length, [.. lines]);
+
+                    request.Answered = true;
+
+                    return request.Connection.Send(state, request.Head ? head : [.. head, .. reason]);
+                }
+
+                var stateStack = state.Stack;
+                if (stateStack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var token = stateStack.Pop();
+                var port = stateStack.Pop();
+
+                if (!state.TryGetWord(token, out var visit)) {
+                    return Errors.Token();
+                }
+
+                if (visit is Forgotten forgotten) {
+                    return forgotten.Fail();
+                }
+
+                if (Listen(state, port, out var server) is Error error) {
+                    return error;
+                }
+
+                var name = visit.Name.Length > 0 ? visit.Name : "HTTP-SERVE";
+                List<long> tasks = [];
+
+                var accepting = new Word(serving => {
+                    var scheduler = serving.Scheduler;
+
+                    while (true) {
+                        using var cancel = new CancellationTokenSource();
+                        var accept = server.AcceptAsync(cancel.Token).AsTask();
+
+                        if (scheduler.Await(accept, waits: "waits for a connection") is Error stopped) {
+                            cancel.Cancel();
+                            return stopped;
+                        }
+
+                        if (!accept.IsCompletedSuccessfully) {
+                            return new Error(Errors.NetworkFailure, $"Unable to accept a connection: {accept.Exception?.GetBaseException().Message}");
+                        }
+
+                        if (serving.Interrupted && Interrupt(serving) is not Ok and var interrupted) {
+                            accept.Result.Dispose();
+                            return interrupted;
+                        }
+
+                        tasks.RemoveAll(task => {
+                            if (scheduler.TryGet(task, out var job) && job.Running) {
+                                return false;
+                            }
+
+                            scheduler.ForgetBlock(task);
+                            serving.Memory.TryFree(task);
+
+                            return true;
+                        });
+
+                        var socket = accept.Result;
+                        socket.NoDelay = true;
+
+                        if (!serving.Memory.TryAllocate(State.UserSize, out var address)) {
+                            socket.Dispose();
+                            return Errors.Thrown(-59);
+                        }
+
+                        var connection = new Connection(socket);
+
+                        scheduler.Name(address, name);
+                        scheduler.Construct(address);
+
+                        if (scheduler.Start(address, new Word(visiting => Visit(visiting, connection, visit))) is Error refused) {
+                            scheduler.ForgetBlock(address);
+                            serving.Memory.TryFree(address);
+                            connection.Close();
+
+                            return refused;
+                        }
+
+                        tasks.Add(address);
+                    }
+                });
+
+                try {
+                    return state.Scheduler.Group(accepting);
+                }
+                finally {
+                    server.Dispose();
+
+                    foreach (var task in tasks) {
+                        if (!state.Scheduler.TryGet(task, out var job) || !job.Running) {
+                            state.Scheduler.ForgetBlock(task);
+                            state.Memory.TryFree(task);
+                        }
+                    }
+                }
+            }),
+
+        ["REQUEST-METHOD", """
+            ( -- addr u )
+
+            Leaves the method of the request that HTTP-SERVE is answering, such as GET or POST, as the client sent it.
+
+                REQUIRE net
+                : SITE ( -- )  REQUEST-METHOD 200 RESPOND ;
+                : OPEN-SITE ( -- )  8812 ['] SITE HTTP-SERVE ;
+                TASK WEB  WEB CONSTRUCT  ' OPEN-SITE WEB START-TASK  PAUSE
+                S" Ada" S" http://localhost:8812/" HTTP-POST .  2DUP TYPE  DROP FREE THROW  \ 200 POST
+                WEB KILL
+
+            A request for HEAD runs the word as GET would, and HTTP-SERVE leaves out the body that RESPOND gives it, since an answer to HEAD has none.
+            It throws exception -21 outside the word that HTTP-SERVE runs, and in other tasks, since the request belongs to the task that answers it.
+
+            REQUEST-METHOD isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: HTTP-SERVE, REQUEST-PATH, RESPOND
+            """,
+            Lifetime.Owner("The string", "the request's", "the word that HTTP-SERVE runs returns")
+        ] =
+            new(state => Requested(state, out var request) is Error error ? error : PushOwned(state, request, "method", () => request.Method)),
+
+        ["REQUEST-PATH", """
+            ( -- addr u )
+
+            Leaves the path of the request that HTTP-SERVE is answering, without the query that comes after a ?.
+
+                REQUIRE net
+                : SITE ( -- )  REQUEST-PATH 200 RESPOND ;
+                : OPEN-SITE ( -- )  8813 ['] SITE HTTP-SERVE ;
+                TASK WEB  WEB CONSTRUCT  ' OPEN-SITE WEB START-TASK  PAUSE
+                S" http://localhost:8813/birds/robin?season=winter" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 /birds/robin
+
+            It's decoded, so %20 is a space, and the bytes are read as UTF-8, so /caf%C3%A9 is /café.
+            A + stays a +, as it does in a path.
+            A request whose path doesn't decode, or has a NUL or a backslash in it once it's decoded, gets 400 before the word runs, so a \ can't act as a folder's separator on Windows.
+
+            A path with . or .. segments or repeated slashes once it's decoded, such as /birds/../notes.txt, gets 301 Moved Permanently to its cleaned path, /notes.txt, with the same query, as Go's ServeMux does, so the word never sees one.
+            A %2F decodes to a /, so it's cleaned too, and HTTP-GET follows the 301, as it does here with the server above:
+
+                S" http://localhost:8813/birds/wren%2F..%2Frobin" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 /birds/robin
+                WEB KILL
+
+            It throws exception -21 outside the word that HTTP-SERVE runs.
+
+            REQUEST-PATH isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: HTTP-SERVE, REQUEST-QUERY, MATCH?, PATH-JOIN
+            """,
+            Lifetime.Owner("The string", "the request's", "the word that HTTP-SERVE runs returns")
+        ] =
+            new(state => Requested(state, out var request) is Error error ? error : PushOwned(state, request, "path", () => request.Path)),
+
+        ["REQUEST-QUERY", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Leaves the value of the query parameter with the name in the string, from the part of the request's URL after the ?, or an empty string if there isn't one.
+
+                REQUIRE net
+                : SITE ( -- )  S" bird" REQUEST-QUERY 200 RESPOND ;
+                : OPEN-SITE ( -- )  8814 ['] SITE HTTP-SERVE ;
+                TASK WEB  WEB CONSTRUCT  ' OPEN-SITE WEB START-TASK  PAUSE
+                S" http://localhost:8814/?bird=blue+tit" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 blue tit
+                WEB KILL
+
+            It's decoded as a browser encodes a form, so + is a space and %2B is a +, and the bytes are read as UTF-8.
+            Upper and lower case are different in the name, and when the query has the name more than once, it leaves the first value.
+            A request whose query doesn't decode gets 400 before the word runs.
+            It throws exception -21 outside the word that HTTP-SERVE runs.
+
+            REQUEST-QUERY isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: HTTP-SERVE, REQUEST-PATH, REQUEST-FORM, URL>
+            """,
+            Lifetime.Owner("The string", "the request's", "the word that HTTP-SERVE runs returns")
+        ] =
+            Text((state, name) => Requested(state, out var request) is Error error ? error : PushOwned(state, request, $"query {name}", () => request.Asked(name))),
+
+        ["REQUEST-HEADER@", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Leaves the value of the header with the name in the string, from the request that HTTP-SERVE is answering, or an empty string if the request didn't have one.
+
+                REQUIRE net
+                : SITE ( -- )  S" Accept" REQUEST-HEADER@ 200 RESPOND ;
+                : OPEN-SITE ( -- )  8815 ['] SITE HTTP-SERVE ;
+                TASK WEB  WEB CONSTRUCT  ' OPEN-SITE WEB START-TASK  PAUSE
+                S" Accept: text/csv" HTTP-HEADER
+                S" http://localhost:8815/" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 text/csv
+                WEB KILL
+
+            Upper and lower case are the same in the name.
+            When the request has the header more than once, the values come together, with a comma and a space between them, as HTTP-HEADER@ gives them for an answer.
+            Each byte of the value is a character, as headers are sent.
+            It throws exception -21 outside the word that HTTP-SERVE runs.
+
+            REQUEST-HEADER@ isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: HTTP-SERVE, RESPONSE-HEADER, HTTP-HEADER@
+            """,
+            Lifetime.Owner("The string", "the request's", "the word that HTTP-SERVE runs returns")
+        ] =
+            Text((state, name) => Requested(state, out var request) is Error error ? error : PushOwned(state, request, $"header {name.ToUpperInvariant()}", () => request.Header(name))),
+
+        ["REQUEST-BODY", """
+            ( -- addr u )
+
+            Leaves the body of the request that HTTP-SERVE is answering, as text read from UTF-8, or an empty string if it has none.
+
+                REQUIRE net
+                : SITE ( -- )  REQUEST-BODY 200 RESPOND ;
+                : OPEN-SITE ( -- )  8816 ['] SITE HTTP-SERVE ;
+                TASK WEB  WEB CONSTRUCT  ' OPEN-SITE WEB START-TASK  PAUSE
+                S\" {\"bird\":\"wren\"}" S" http://localhost:8816/" HTTP-POST .  2DUP TYPE  DROP FREE THROW  \ 200 {"bird":"wren"}
+                WEB KILL
+
+            So S>JSON reads a JSON body, and REQUEST-FORM reads the fields of a form.
+            A byte that isn't part of UTF-8 comes out as the character U+FFFD.
+            HTTP-SERVE reads the whole body before the word runs, sent with a Content-Length or in chunks, and a body longer than REQUEST-LIMIT gets 413 instead.
+            It throws exception -21 outside the word that HTTP-SERVE runs.
+
+            REQUEST-BODY isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: HTTP-SERVE, REQUEST-FORM, REQUEST-LIMIT, S>JSON
+            """,
+            Lifetime.Owner("The string", "the request's", "the word that HTTP-SERVE runs returns")
+        ] =
+            new(state => Requested(state, out var request) is Error error ? error : PushOwned(state, request, "body", () => Encoding.UTF8.GetString(request.Body))),
+
+        ["REQUEST-FORM", """
+            ( addr1 u1 -- addr2 u2 )
+
+            Leaves the value of the field with the name in the string, from a form that the request sent, or an empty string if it didn't have one.
+
+                REQUIRE net
+                : SITE ( -- )  S" bird" REQUEST-FORM 200 RESPOND ;
+                : OPEN-SITE ( -- )  8817 ['] SITE HTTP-SERVE ;
+                TASK WEB  WEB CONSTRUCT  ' OPEN-SITE WEB START-TASK  PAUSE
+                S" Content-Type: application/x-www-form-urlencoded" HTTP-HEADER
+                S" bird=song+thrush&count=2" S" http://localhost:8817/" HTTP-POST .  2DUP TYPE  DROP FREE THROW  \ 200 song thrush
+                WEB KILL
+
+            It reads the two kinds of form that browsers send: application/x-www-form-urlencoded, decoded as REQUEST-QUERY decodes a query, and multipart/form-data, which forms that upload files use.
+            For a field that holds an uploaded file, it leaves the file's name as the browser sent it, and SAVE-UPLOAD saves the file.
+            Upper and lower case are different in the name, and when the form has the name more than once, it leaves the first value.
+            A request whose form doesn't decode gets 400 before the word runs.
+            It throws exception -21 outside the word that HTTP-SERVE runs.
+
+            REQUEST-FORM isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: HTTP-SERVE, SAVE-UPLOAD, REQUEST-QUERY, REQUEST-BODY
+            """,
+            Lifetime.Owner("The string", "the request's", "the word that HTTP-SERVE runs returns")
+        ] =
+            Text((state, name) => Requested(state, out var request) is Error error ? error : PushOwned(state, request, $"form {name}", () => request.Field(name))),
+
+        ["SAVE-UPLOAD", """
+            ( addr1 u1 addr2 u2 -- ior )
+
+            Saves the file uploaded in the form field named by the first string to the file named by the second, byte for byte, and leaves an ior, which is 0 if it worked.
+            Here the net package's HTTP-POST sends a form with a file in it, as a browser would:
+
+                REQUIRE net
+                : SITE ( -- )  S" notes" S" saved.txt" SAVE-UPLOAD THROW  S" notes" REQUEST-FORM 200 RESPOND ;
+                : OPEN-SITE ( -- )  8821 ['] SITE HTTP-SERVE ;
+                TASK WEB  WEB CONSTRUCT  ' OPEN-SITE WEB START-TASK  PAUSE
+                S" Content-Type: multipart/form-data; boundary=XYZ" HTTP-HEADER
+                S\" --XYZ\mContent-Disposition: form-data; name=\"notes\"; filename=\"garden.txt\"\m\mRobin at the feeder\m--XYZ--\m"
+                S" http://localhost:8821/" HTTP-POST .  2DUP TYPE  DROP FREE THROW  \ 200 garden.txt
+                S" saved.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ Robin at the feeder
+                WEB KILL
+
+            The form has to be multipart/form-data, as a browser sends one with a file in it, and REQUEST-FORM leaves the name of the file as the browser sent it.
+            It replaces anything that was in the file, and the file's name is the program's to choose, so take care with a name that came from the client.
+            The ior is -38 if the form has no field with that name, and -37 if it can't write the file.
+            It throws exception -21 outside the word that HTTP-SERVE runs.
+
+            Under FILE-SYSTEM-EXECUTE, it saves the file to that file system instead of the disk, as CREATE-FILE does.
+
+            SAVE-UPLOAD isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: REQUEST-FORM, HTTP-SERVE, REQUEST-LIMIT, HTTP-SAVE
+            """
+        ] =
+            Regions((state, field, fieldLength, path, pathLength) => {
+                if (Requested(state, out var request) is Error error) {
+                    return error;
+                }
+
+                var name = ReadText(state, field, fieldLength).ToString();
+                var file = ReadText(state, path, pathLength).ToString();
+
+                if (request.Parts.Find(part => part.Name == name) is not { } part) {
+                    state.Stack.Push(Errors.MissingFile);
+                    return Result.Ok;
+                }
+
+                try {
+                    using var stream = state.FileSystem.Create(file, FileMode.Create, FileAccess.Write);
+
+                    stream.Write(request.Body, part.Start, part.Length);
+                    state.Stack.Push(0);
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+                    state.Stack.Push(Errors.FileError);
+                }
+
+                return Result.Ok;
+            }),
+
+        ["RESPOND", """
+            ( addr u n -- )
+
+            Answers the request that HTTP-SERVE is answering with the string as the body and n as the HTTP status, such as 200 for OK or 404 for Not Found.
+
+                REQUIRE net
+                : SITE ( -- )  S" No birds yet" 200 RESPOND ;
+                : OPEN-SITE ( -- )  8818 ['] SITE HTTP-SERVE ;
+                TASK WEB  WEB CONSTRUCT  ' OPEN-SITE WEB START-TASK  PAUSE
+                S" http://localhost:8818/" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 No birds yet
+                S" Content-Type" HTTP-HEADER@ TYPE  \ text/plain; charset=utf-8
+                WEB KILL
+
+            The body goes as UTF-8, with a Content-Type of text/plain unless RESPONSE-HEADER gives another, such as text/html for a page or application/json for JSON.
+            RESPONSE-HEADER adds headers before RESPOND, and a status of 303 with a Location header sends a browser to another page, as after a form.
+            A request can be answered only once, and one that the word doesn't answer gets 404.
+            RESPOND copies the string before it waits to send it, so the string can be one that other requests share, such as a variable's, if nothing waits between making it and RESPOND.
+            It throws exception -24 if n isn't from 200 to 599, or if it's 204 or 304 and the string isn't empty, since those answers have no body, and -21 if the request has already been answered, or outside the word that HTTP-SERVE runs.
+
+            RESPOND isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: HTTP-SERVE, RESPONSE-HEADER, RESPOND-FILE, JSON>S, TEMPLATE-FILE
+            """,
+            Waiting.Always
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                var status = stateStack.Pop();
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                if (Unanswered(state, out var request) is Error error) {
+                    return error;
+                }
+
+                if (status is < 200 or > 599) {
+                    return Errors.Argument($"Requires a status from 200 to 599, not {status}.");
+                }
+
+                if (status is 204 or 304 && length > 0) {
+                    return Errors.Argument($"Requires an empty body for status {status}, which has none.");
+                }
+
+                var body = ToUtf8(state.Memory.Span(address, length));
+                var head = request.Answer((int)status, body.Length);
+
+                request.Answered = true;
+
+                return request.Connection.Send(state, request.Head ? head : [.. head, .. body]);
+            }),
+
+        ["RESPONSE-HEADER", """
+            ( addr u -- )
+
+            Adds the header in the string to the answer to the request that HTTP-SERVE is answering, written as a name, a colon and a value, as HTTP-HEADER takes one.
+
+                REQUIRE net
+                : SITE ( -- )  S" Content-Type: application/json" RESPONSE-HEADER  S\" {\"birds\":3}" 200 RESPOND ;
+                : OPEN-SITE ( -- )  8819 ['] SITE HTTP-SERVE ;
+                TASK WEB  WEB CONSTRUCT  ' OPEN-SITE WEB START-TASK  PAUSE
+                S" http://localhost:8819/" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 {"birds":3}
+                S" Content-Type" HTTP-HEADER@ TYPE  \ application/json
+                WEB KILL
+
+            Use it once for each header, before RESPOND or RESPOND-FILE.
+            A Content-Type that it adds takes the place of the one that RESPOND or RESPOND-FILE would give, a Connection: close closes the connection after the answer, and other headers go as they are, so a Set-Cookie can go more than once.
+            The value goes as UTF-8.
+            It throws exception -275 if the string doesn't start with a name and a colon, or has a line break in it, -24 for a Content-Length or Transfer-Encoding, which RESPOND works out itself, and -21 if the request has already been answered, or outside the word that HTTP-SERVE runs.
+
+            RESPONSE-HEADER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: RESPOND, REQUEST-HEADER@, HTTP-HEADER
+            """
+        ] =
+            Text((state, line) => {
+                if (Unanswered(state, out var request) is Error error) {
+                    return error;
+                }
+
+                var colon = line.IndexOf(':');
+                var name = colon < 0 ? "" : line[..colon].Trim(' ', '\t');
+
+                if (!Connection.Token(name) || line.AsSpan().IndexOfAny('\r', '\n', '\0') >= 0) {
+                    return new Error(Errors.InvalidRequest, $"Requires a header written as Name: value, not {line}.");
+                }
+
+                if (name.Equals("Content-Length", StringComparison.OrdinalIgnoreCase) || name.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase)) {
+                    return Errors.Argument($"Requires a header other than {name}, which RESPOND works out itself.");
+                }
+
+                var value = line[(colon + 1)..].Trim(' ', '\t');
+
+                if (name.Equals("Connection", StringComparison.OrdinalIgnoreCase) && value.Split(',').Any(part => part.Trim().Equals("close", StringComparison.OrdinalIgnoreCase))) {
+                    request.Closing = true;
+                }
+
+                request.Add($"{name}: {value}");
+
+                return Result.Ok;
+            }),
+
+        ["RESPOND-FILE", """
+            ( addr u -- )
+
+            Answers the request that HTTP-SERVE is answering with the file named in the string, byte for byte, and the status 200.
+
+                REQUIRE net
+                S" body { color: green }" S" garden.css" SPIT-FILE
+                : SITE ( -- )  S" garden.css" RESPOND-FILE ;
+                : OPEN-SITE ( -- )  8820 ['] SITE HTTP-SERVE ;
+                TASK WEB  WEB CONSTRUCT  ' OPEN-SITE WEB START-TASK  PAUSE
+                S" http://localhost:8820/garden.css" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 body { color: green }
+                S" Content-Type" HTTP-HEADER@ TYPE  \ text/css; charset=utf-8
+                WEB KILL
+
+            The Content-Type comes from the file's extension, as text/html for .html or image/png for .png, unless RESPONSE-HEADER gives one, and it's application/octet-stream for an extension it doesn't know.
+            It knows .avif, .css, .csv, .gif, .htm, .html, .ico, .jpeg, .jpg, .js, .json, .mjs, .pdf, .png, .svg, .txt, .wasm, .webp, .woff, .woff2 and .xml.
+            It sends the whole file, so it doesn't answer requests for part of one, and it reads the file as it sends it, so a big file doesn't have to fit in memory.
+            The name is used as it is, as OPEN-FILE uses one, so the program decides which files it serves.
+            REQUEST-PATH never has a . or .. segment, since HTTP-SERVE sends a request with one to the cleaned path, but a path can still name any file from the top of the disk, so a program that serves the files in a folder checks the path, as with MATCH?, before making a name from it.
+            It throws exception -38 if the file doesn't exist, -37 if it can't read it, and -21 if the request has already been answered, or outside the word that HTTP-SERVE runs.
+
+            Under FILE-SYSTEM-EXECUTE, it reads the file from that file system instead of the disk, as OPEN-FILE does.
+
+            RESPOND-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: RESPOND, HTTP-SERVE, RESPONSE-HEADER, FILE-EXISTS?, PATH-JOIN
+            """,
+            Waiting.Always
+        ] =
+            Text((state, path) => {
+                if (Unanswered(state, out var request) is Error error) {
+                    return error;
+                }
+
+                Stream stream;
+
+                try {
+                    stream = state.FileSystem.Read(path);
+
+                    if (!stream.CanSeek) {
+                        var copy = new MemoryStream();
+
+                        using (stream) {
+                            stream.CopyTo(copy);
+                        }
+
+                        copy.Position = 0;
+                        stream = copy;
+                    }
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
+                catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) {
+                    return new Error(Errors.MissingFile, $"File not found: {path}");
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+                    return new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}");
+                }
+
+                using (stream) {
+                    if (!request.Answers("Content-Type")) {
+                        request.Add($"Content-Type: {MediaTypes.Of(path)}");
+                    }
+
+                    request.Answered = true;
+
+                    var connection = request.Connection;
+
+                    var sent = connection.Send(state, request.Answer(200, stream.Length - stream.Position));
+
+                    if (sent is Error || request.Head) {
+                        return sent;
+                    }
+
+                    var chunk = new byte[64 * 1024];
+
+                    while (!connection.Broken) {
+                        int read;
+
+                        try {
+                            read = stream.Read(chunk);
+                        }
+                        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException) {
+                            request.Closing = true;
+                            return new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}");
+                        }
+
+                        if (read == 0) {
+                            break;
+                        }
+
+                        if (connection.Send(state, chunk.AsMemory(0, read)) is Error interrupted) {
+                            return interrupted;
+                        }
+                    }
+
+                    return Result.Ok;
+                }
+            }),
+
+        ["REQUEST-LIMIT", """
+            ( -- n )
+
+            Leaves the most bytes that HTTP-SERVE takes in the body of a request, and a request with a longer body gets 413 Content Too Large without the word running.
+            It's 1,048,576 at first, which is 1 MiB, and it's a VALUE, so TO changes it, as for a form that uploads photos:
+
+                REQUEST-LIMIT .  \ 1048576
+                20 1024 * 1024 * TO REQUEST-LIMIT
+                REQUEST-LIMIT .  \ 20971520
+                1024 1024 * TO REQUEST-LIMIT
+
+            HTTP-SERVE holds a request's body in memory while the word runs, so the limit keeps a client from making it hold more than the program expects.
+            A request that says how long its body is gets 413 before any of it is read, and HTTP-SERVE then closes the connection.
+            It counts for each request as it arrives, so a change applies to the next request that any HTTP-SERVE reads.
+
+            REQUEST-LIMIT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: HTTP-SERVE, REQUEST-BODY, SAVE-UPLOAD, HTTP-TIMEOUT
+            """
+        ] =
+            new Value(State.RequestLimit),
 
         ["HOSTNAME", """
             ( -- addr u )
@@ -826,6 +1483,31 @@ internal static partial class Words {
         }
 
         found = lookup.Result;
+
+        return Result.Ok;
+    }
+
+    private static Result Requested(State state, out Request request) {
+        request = state.Job.Request!;
+
+        return request is null
+            ? new Error(Errors.Unsupported, "Requires a request, so use it in the word that HTTP-SERVE runs.")
+            : Result.Ok;
+    }
+
+    private static Result Unanswered(State state, out Request request) =>
+        Requested(state, out request) is Error error
+            ? error
+            : request.Answered
+                ? new Error(Errors.Unsupported, "Requires a request that hasn't been answered, but this one has.")
+                : Result.Ok;
+
+    private static Result PushOwned(State state, Request request, string key, Func<string> text) {
+        if (request.Own(state, key, text, out var address, out var length) is Error error) {
+            return error;
+        }
+
+        state.Stack.Push(address, length);
 
         return Result.Ok;
     }
