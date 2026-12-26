@@ -1,4 +1,4 @@
-Ian's Forth can fetch web pages, talk to web services, make TCP connections and servers of its own, and send and receive UDP datagrams. It can also talk to a board such as an Arduino over a serial port. The words for the network are in the `NET` word list, so put it in the search order first with `ALSO NET`. The ones that talk to web servers, such as `HTTP-GET`, come from the `net` package, which comes with Ian's Forth, so `REQUIRE net` loads them without fetching anything. This guide assumes you've read the [tutorial](Tutorial.md), and it reads JSON the way that [Text and Data](Data.md) shows.
+Ian's Forth can fetch web pages, talk to web services, serve pages and APIs of its own, make TCP connections and servers, and send and receive UDP datagrams. It can also talk to a board such as an Arduino over a serial port. The words for the network are in the `NET` word list, so put it in the search order first with `ALSO NET`. The ones that talk to web servers, such as `HTTP-GET`, come from the `net` package, which comes with Ian's Forth, so `REQUIRE net` loads them without fetching anything. This guide assumes you've read the [tutorial](Tutorial.md), and it reads JSON the way that [Text and Data](Data.md) shows.
 
 The examples ask a test server on port 8765, which Ian's Forth's tests start. To try them, put the address of a real server in place of `http://localhost:8765`.
 
@@ -46,9 +46,45 @@ S" café & co" >URL S" http://localhost:8765/search?q=%s" FORMAT HTTP-GET .  2DU
 
 ## Linux without libcurl
 
-On Linux, the `net` package needs libcurl, which Fedora, openSUSE and Arch have from the start. Debian's and Ubuntu's container images don't, and there `REQUIRE net` fails with a message that names the command for each distribution, such as `apt-get install libcurl4` on Debian and Ubuntu, or `apk add libcurl-openssl4` on Wolfi. The sockets and servers below are built in, so they work either way.
+On Linux, the `net` package needs libcurl, which Fedora, openSUSE and Arch have from the start. Debian's and Ubuntu's container images don't, and there `REQUIRE net` fails with a message that names the command for each distribution, such as `apt-get install libcurl4` on Debian and Ubuntu, or `apk add libcurl-openssl4` on Wolfi. The web server, sockets and servers below are built in, so they work either way.
 
 Images with no package manager, such as Google's distroless images and Ubuntu's chiseled .NET images, can't install it, so copy it in from a build stage of the same distribution instead, such as debian:12 for distroless's debian12 images or ubuntu:24.04 for the chiseled noble ones. Copy libcurl.so.4 and the libraries that `ldd` lists for it into the final image's /usr/lib, leaving out the C library's, which the image already has.
+
+## Serving HTTP
+
+`HTTP-SERVE` makes a web server out of a word. It listens on a port and runs the word for each request, and the word reads the request with `REQUEST-PATH` and the other `REQUEST-` words, and answers it with `RESPOND`, which takes the body and the status:
+
+```forth
+: BIRDS ( -- )
+    REQUEST-PATH S" /birds" COMPARE 0= IF  S" robin, wren, blue tit" 200 RESPOND  THEN ;
+```
+
+`8080 ' BIRDS HTTP-SERVE` serves it until Ctrl+C stops the program, and a browser at http://localhost:8080/birds shows the list. A request that the word doesn't answer gets 404, so the word only has to deal with the paths it knows. `HTTP-SERVE` doesn't return while it serves, so to try a server from the prompt or from the program itself, run it in a task. The rest of the program goes on, here asking the server for pages with `HTTP-GET`, and `KILL` stops it:
+
+```forth
+: OPEN-BIRDS ( -- )  8851 ['] BIRDS HTTP-SERVE ;
+TASK BIRD-SERVER  BIRD-SERVER CONSTRUCT  ' OPEN-BIRDS BIRD-SERVER START-TASK  PAUSE
+S" http://localhost:8851/birds" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 robin, wren, blue tit
+S" http://localhost:8851/cats" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 404 Not Found
+BIRD-SERVER KILL
+```
+
+Each connection gets a task of its own, named after the word, which answers that connection's requests in turn, so a slow request holds up only its own connection. Cancelling `HTTP-SERVE`, as `KILL` does here, cancels the requests it's answering too, and their scopes run, so what they opened gets closed. When the word throws, the request gets 500 Internal Server Error, the error goes to standard error with the lines that say where it happened, as an error in a task does, and the server goes on to the next request.
+
+`REQUEST-QUERY` reads a value from the query, the part of the URL after the `?`, and `REQUEST-HEADER@` reads a header. `REQUEST-BODY` leaves the body as text, which `S>JSON` reads when it's JSON, and `REQUEST-FORM` reads a field of a form that a browser sent. `RESPONSE-HEADER` adds a header to the answer before `RESPOND` sends it, such as a Content-Type, which is `text/plain` unless a header says otherwise. `>HTML` keeps what the request sent from being read as HTML:
+
+```forth
+: SEEN ( -- )
+    S" Content-Type: text/html; charset=utf-8" RESPONSE-HEADER
+    S" bird" REQUEST-QUERY >HTML S" <p>You saw a %s.</p>" FORMAT 200 RESPOND ;
+: OPEN-SEEN ( -- )  8851 ['] SEEN HTTP-SERVE ;
+' OPEN-SEEN BIRD-SERVER START-TASK  PAUSE
+S" http://localhost:8851/?bird=blue+tit" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 <p>You saw a blue tit.</p>
+S" http://localhost:8851/?bird=<b>owl</b>" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 <p>You saw a &lt;b&gt;owl&lt;/b&gt;.</p>
+BIRD-SERVER KILL
+```
+
+`RESPOND-FILE` answers with a file, with a Content-Type from its extension, such as `text/css` for a style sheet, and `SAVE-UPLOAD` saves a file that a form uploaded. A body can be up to `REQUEST-LIMIT` bytes, which is 1 MiB at first, and a longer one gets 413 without the word running, so a form that uploads photos needs a bigger limit. A request that stalls partway gets 408 Request Timeout, if its headers take more than 10 seconds or its body goes quiet for 5, so a client can't hold a connection open by sending slowly. And a request for a path with `.` or `..` in it, such as `/notes/../secret.txt`, is sent on to its cleaned path, `/secret.txt`, before the word sees it, so `REQUEST-PATH` never has a `..` in it, and one with a `\` in it gets 400, since Windows reads a `\` as a `/`. `HTTP-SERVE` doesn't serve HTTPS, so a server that needs it can run behind one that does, such as Caddy or nginx. [Building a Web App](WebApp.md) puts these together into a small site with a page, a form and a JSON API.
 
 ## Sockets
 
@@ -86,7 +122,7 @@ ALSO NET
 
 While `ians-forth server.fth` runs, `nc localhost 8080` prints the greeting, until Ctrl+C stops the server.
 
-Other tasks get a turn while a network word waits, so a task can run a server, or wait for a page, while the rest of the program goes on. Each task has its own headers for `HTTP-HEADER` and `HTTP-HEADER@`, so tasks that make requests at the same time don't mix them up.
+`SERVE` suits a protocol of your own, and `HTTP-SERVE` suits HTTP, which it reads and writes for you. Other tasks get a turn while a network word waits, so a task can run a server, or wait for a page, while the rest of the program goes on. Each task has its own headers for `HTTP-HEADER` and `HTTP-HEADER@`, so tasks that make requests at the same time don't mix them up.
 
 ## Datagrams
 

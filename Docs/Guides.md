@@ -12,6 +12,10 @@ Builds a snake game that you steer with the arrow keys, and shows how to draw on
 
 Writes a calculator for expressions such as `2 + 3 * (4 - 1)`, reading them a token at a time with a scanner, and turning a grammar into Forth words that call each other.
 
+### [Building a Web App](WebApp.md)
+
+Builds a small web app that keeps count of the birds that visit a garden, with a page, a form, a JSON API and photo uploads, serving it with `HTTP-SERVE` and growing it one route at a time while it runs.
+
 ### [Writing a Package](WritePackage.md)
 
 Writes a small package, publishes it on GitHub, and uses it from another program, updating it to a new version along the way.
@@ -36,7 +40,7 @@ Running words side by side in tasks, passing work between them through channels,
 
 ### [Networking](Networking.md)
 
-Fetching web pages, talking to web services, making connections and servers of your own, and talking to boards over serial ports.
+Fetching web pages, talking to web services, serving HTTP, making connections and servers of your own, and talking to boards over serial ports.
 
 ### [The Terminal](Terminal.md)
 

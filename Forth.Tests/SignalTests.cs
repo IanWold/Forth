@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.Sockets;
 
 namespace Forth.Tests;
 
@@ -385,6 +386,53 @@ public class SignalTests {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "Reads the wait status with Linux's pipe2.");
 
         Assert.Equal(("y", 13), await ClosedPipe.Run(Forth, ["-e", code], TimeSpan.FromSeconds(10)) is var (line, signal, _) ? (line, signal) : default);
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task ASignalStopsAServerAndTheRequestsItIsAnswering() {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = await Workspace(nameof(ASignalStopsAServerAndTheRequestsItIsAnswering), ("serve.fth", $"""
+            : LET-GO ( x -- )  DROP ." Request released" CR ;
+            : KEEP-WAITING ( -- )  0 ['] LET-GO EXECUTE-LATER DROP  ." Holding" CR  STDOUT FLUSH-FILE THROW  60000 MS ;
+            {Waiting}ALSO NET  8834 ' KEEP-WAITING HTTP-SERVE
+            .( Never) CR
+            """
+        ));
+        using var forth = Start(workspace, Forth, "serve.fth");
+
+        try {
+            var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+            Assert.Equal("Waiting", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
+
+            using var client = new TcpClient();
+
+            for (var tries = 0; !client.Connected; tries++) {
+                try {
+                    await client.ConnectAsync("localhost", 8834, cancellation);
+                }
+                catch (SocketException) when (tries < 50) {
+                    await Task.Delay(100, cancellation);
+                }
+            }
+
+            var stream = client.GetStream();
+
+            await stream.WriteAsync("GET /hold HTTP/1.1\r\nHost: localhost\r\n\r\n"u8.ToArray(), cancellation);
+
+            Assert.Equal("Holding", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
+
+            await Send(forth, "TERM");
+            await forth.WaitForExitAsync(cancellation).WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+
+            Assert.Equal((143, "Request released\nReleased\n", ""), (forth.ExitCode, await forth.StandardOutput.ReadToEndAsync(cancellation), await errors));
+            Assert.Equal(0, await stream.ReadAsync(new byte[256], cancellation));
+        }
+        finally {
+            forth.Kill();
+        }
     }
 
     private static async Task<string> Workspace(string name, params (string Path, string Text)[] files) {

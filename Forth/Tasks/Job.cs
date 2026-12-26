@@ -37,6 +37,7 @@ internal class Job(long address, string name) {
     public Mount? Mount { get; set; }
     public ProgramSetting? Programs { get; set; }
     public Escaper? Escaper { get; set; }
+    public Request? Request { get; set; }
     public long CommandStatus { get; set; }
     public long Errno { get; set; }
     public long? Pad { get; set; }
@@ -88,6 +89,7 @@ internal class Job(long address, string name) {
         Mount = null;
         Programs = null;
         Escaper = null;
+        Request = null;
         CommandStatus = 0;
         Errno = 0;
         Held = 0;
