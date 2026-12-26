@@ -1,4 +1,5 @@
-﻿using Forth;
+﻿using System.Globalization;
+using Forth;
 using static Forth.Interpreter;
 
 WorkingFolder.Remember();
@@ -28,8 +29,14 @@ if (Bundle.Read(Environment.ProcessPath) is { } bundle) {
     return Ended(exit, output);
 }
 
-if (FindCommand.Parse(args, out var json, out var markdown) is { } finding) {
-    return FindCommand.Run(finding, json, markdown, output);
+args = OutputOptions.Parse(args, out var json, out var markdown);
+
+if (OutputOptions.Refusal(args, json, markdown) is { } refusal) {
+    return Ended(Misused(refusal, output, json && !markdown ? new JsonReport() : null), output);
+}
+
+if (FindCommand.Finds(args, json)) {
+    return FindCommand.Run(args, json, markdown, output);
 }
 
 switch (args) {
@@ -46,14 +53,13 @@ switch (args) {
         return Get(new Dependency(name, url, tag), output);
 
     case ["--get", ..]:
-        ReportError(output, "Usage: ians-forth --get, ians-forth --get --check, or ians-forth --get NAME URL TAG");
-        return 1;
+        return Misused("Usage: ians-forth --get, ians-forth --get --check, or ians-forth --get NAME URL TAG", output);
 
     case ["--lsp"]:
         return LanguageServer.Serve();
 
     case ["--check", ..]:
-        return LanguageServer.Check(args[1..]);
+        return Ended(LanguageServer.Check(args[1..], json ? output : null), output);
 
     case ["--portability", ..]:
         return PortabilityCommand.Run(args[1..]);
@@ -65,50 +71,75 @@ switch (args) {
         return Ended(Debug(args[1..], output, input), output);
 
     case ["--debug"]:
-        ReportError(output, "Usage: ians-forth --debug FILE ARG...");
-        return 1;
+        return Misused("Usage: ians-forth --debug FILE ARG...", output);
 
     case ["--profile", _, ..]:
         return Ended(Profile(args[1..], output, input), output);
 
     case ["--profile"]:
-        ReportError(output, "Usage: ians-forth --profile FILE ARG...");
-        return 1;
+        return Misused("Usage: ians-forth --profile FILE ARG...", output);
 
     case ["--watch", _, ..]:
         return Ended(Watch(args[1..], output, input), output);
     
     case ["--watch"]:
-        ReportError(output, "Usage: ians-forth --watch FILE ARG...");
-        return 1;
+        return Misused("Usage: ians-forth --watch FILE ARG...", output);
     
     case ["--test", "--cover", _, ..]:
-        return Ended(Test(args[2..], cover: true, output, input), output);
+        return Ended(Test(args[2..], cover: true, output, input, json ? new JsonReport() : null), output);
     
     case ["--test", _, ..] when args[1] != "--cover":
-        return Ended(Test(args[1..], cover: false, output, input), output);
+        return Ended(Test(args[1..], cover: false, output, input, json ? new JsonReport() : null), output);
 
     case ["--test", ..]:
-        ReportError(output, "Usage: ians-forth --test FILE..., or ians-forth --test --cover FILE...");
-        return 1;
+        return Ended(Misused("Usage: ians-forth --test FILE..., ians-forth --test --cover FILE..., or ians-forth --test FILE:LINE", output, json ? new JsonReport() : null), output);
 }
 
-var terminal = ConsoleTerminal.TryCreate();
-var interpreter = new Interpreter(output, input, ["ians-forth", .. args], terminal, message => ReportError(output, message, margin: output.Margin));
+var report = json ? new JsonReport() : null;
+var printed = json ? new StringWriter() : null;
+var running = printed is null ? output : new Output(printed);
+var terminal = json ? null : ConsoleTerminal.TryCreate();
+var interpreter = new Interpreter(
+    running,
+    input,
+    ["ians-forth", .. args],
+    terminal,
+    message => ReportError(output, message, margin: output.Margin)
+) {
+    Diagnosed = report is null ? null : report.Error,
+};
+
+if (report is not null) {
+    interpreter.State.Warned = report.Warning;
+}
 
 Signals.Install(prompt: args.Length == 0);
 Signals.Listen(interpreter);
 
-var status = args.Length > 0 ? Exit(interpreter.End(interpreter.AwaitTasks(RunArguments(interpreter))), output, interpreter.Unjoined > 0, interpreter.Signalled) : RunRepl(interpreter, output, terminal);
+var status = args.Length > 0 ? Exit(interpreter.End(interpreter.AwaitTasks(RunArguments(interpreter))), output, interpreter.Unjoined > 0, interpreter.Signalled, report) : RunRepl(interpreter, output, terminal);
 
 interpreter.CloseFiles();
+
+if (report is not null) {
+    running.Flush();
+    report["output"] = printed!.ToString();
+    report.Write(output);
+}
+
 return Ended(status, output);
 
 static Result RunArguments(Interpreter interpreter) {
+    var included = false;
+
     while (interpreter.NextArgument() is string argument) {
+        var option = !included && argument.Length > 2 && argument.StartsWith("--", StringComparison.Ordinal) && !File.Exists(argument);
+
+        included |= argument is not ("-e" or "-n") && !option;
+
         var result = argument switch {
             "-e" or "-n" when interpreter.NextArgument() is string code => argument == "-e" ? interpreter.Evaluate(code) : interpreter.EachLine(code),
-            "-e" or "-n" => Errors.Argument($"Missing code after {argument}."),
+            "-e" or "-n" => Errors.Argument($"Missing code after {argument}.") with { Located = true, Misuse = "" },
+            _ when option => Unknown(argument),
             _ => interpreter.Include(argument),
         };
 
@@ -118,9 +149,19 @@ static Result RunArguments(Interpreter interpreter) {
     }
 
     return Result.Ok;
+
+    static Error Unknown(string option) {
+        var known = Usage.Options.Contains(option);
+        var near = known ? null : Suggestions.Sentence(Suggestions.Near(option, Usage.Options, name => name));
+
+        return Errors.Argument(known ? $"Misplaced option {option}." : $"Unknown option {option}.") with {
+            Located = true,
+            Misuse = near ?? "ians-forth --help lists the command line's options.",
+        };
+    }
 }
 
-static int Exit(Result result, Output output, bool unjoined, int signalled) {
+static int Exit(Result result, Output output, bool unjoined, int signalled, JsonReport? report = null) {
     output.RestoreTerminal();
 
     switch (result) {
@@ -143,12 +184,36 @@ static int Exit(Result result, Output output, bool unjoined, int signalled) {
             output.EndLine();
             return 1;
 
+        case Error { Misuse: { } hint } error when report is null:
+            ReportError(output, error.Text, suggestion: hint.Length > 0 ? hint : null);
+            return 2;
+
+        case Error { Misuse: not null } error:
+            report!.Error(error.Text);
+            return 2;
+
+        case Error error when report is not null:
+            report.Error(error);
+            return 1;
+
         case Error error:
             ReportError(output, Describe(error));
             return 1;
     }
 
     return 0;
+}
+
+static int Misused(string message, Output output, JsonReport? report = null) {
+    if (report is null) {
+        ReportError(output, message);
+    }
+    else {
+        report.Error(message);
+        report.Write(output);
+    }
+
+    return 2;
 }
 
 static int Ended(int status, Output output) {
@@ -208,8 +273,7 @@ static int Build(string[] arguments, Output output) {
         patterns.InsertRange(0, described.Embeds);
     }
     else {
-        ReportError(output, "Usage: ians-forth --build FILE -o OUT, or ians-forth --build in a project, with --embed PATTERN for each pattern of files to embed");
-        return 1;
+        return Misused("Usage: ians-forth --build FILE -o OUT, or ians-forth --build in a project, with --embed PATTERN for each pattern of files to embed", output);
     }
 
     if (!WorkingFolder.TryFull(file, out var program) || !WorkingFolder.TryFull(target, out var built)) {
@@ -301,17 +365,68 @@ static int Check(Output output) {
     return problems.Count == 0 ? 0 : 1;
 }
 
-static int Test(string[] files, bool cover, Output output, Input input) {
+static int Test(string[] arguments, bool cover, Output output, Input input, JsonReport? report) {
     var passed = 0L;
     var failed = 0L;
     List<Covered> covered = [];
     List<string> leaks = [];
+    List<object?> left = [];
     var places = new Dictionary<string, int>();
+    List<(string File, int? Line)> files = [];
+    var refused = false;
+
+    foreach (var argument in arguments) {
+        if (File.Exists(argument) || !Chosen(argument, out var file, out var line) || !File.Exists(file)) {
+            files.Add((argument, null));
+            continue;
+        }
+
+        if (Read(file) is { } text && TestLines.Refusal(text, line) is { } refusal) {
+            if (report is null) {
+                ReportError(output, $"{file}:{line}: {refusal}");
+            }
+            else {
+                report.Error(refusal, file: file, line: line);
+            }
+
+            refused = true;
+        }
+
+        files.Add((file, line));
+    }
+
+    if (refused) {
+        report?.Write(output);
+        return 2;
+    }
+
+    var printed = report is null ? null : new StringWriter();
+    var running = printed is null ? output : new Output(printed);
+    List<TestResult>? results = report is null ? null : [];
+    int? stopped = null;
 
     Signals.Install(prompt: false);
 
-    foreach (var file in files) {
-        var interpreter = new Interpreter(output, input, ["ians-forth", file], ConsoleTerminal.TryCreate(), message => ReportError(output, message));
+    foreach (var (file, chosen) in files) {
+        var interpreter = new Interpreter(
+            running,
+            input,
+            ["ians-forth", file],
+            report is null ? ConsoleTerminal.TryCreate() : null,
+            message => ReportError(output, message)
+        ) {
+            Diagnosed = report is null ? null : report.Error,
+        };
+        var testing = interpreter.State.Testing;
+
+        if (report is not null) {
+            interpreter.State.Warned = report.Warning;
+            testing.Results = results;
+        }
+
+        if (chosen is { } line && WorkingFolder.TryFull(file, out var full)) {
+            testing.Only = (full, line);
+        }
 
         if (cover) {
             interpreter.Cover();
@@ -321,47 +436,64 @@ static int Test(string[] files, bool cover, Output output, Input input) {
 
         Signals.Listen(interpreter);
 
-        var result = interpreter.End(interpreter.AwaitTasks(interpreter.Include(file)));
+        var included = interpreter.Include(file);
+        var open = interpreter.State.Job.Trial;
+        var result = interpreter.End(interpreter.AwaitTasks(included));
         var leaked = interpreter.Leaked(file);
+        var leakedJson = interpreter.LeakedJson(file);
 
         Signals.Listen(null);
-        output.RestoreTerminal();
+        running.RestoreTerminal();
         interpreter.CloseFiles();
 
+        var (run, failures) = interpreter.Tests;
+        passed += run - failures;
+        failed += failures;
+
         if (result is Error { Code: Errors.UserInterrupt } && interpreter.Signalled > 0) {
-            output.EndLine();
-            return Signals.Stop(interpreter.Signalled);
+            running.EndLine();
+            stopped = Signals.Stop(interpreter.Signalled);
+            break;
         }
 
         if (result is Error { Code: Errors.ClosedOutput } && output.Closed) {
             return Signals.Lost();
         }
 
-        var (run, failures) = interpreter.Tests;
-        passed += run - failures;
-        failed += failures;
+        if (results is not null && result is Error { Code: not Errors.Quit } thrown && open is { Counted: true }) {
+            results.Add(new(open.Place, testing.Label, "T{", "threw") { Problem = JsonReport.Message(thrown) });
+        }
 
         switch (result) {
             case Bye { Status: not 0 and var status }:
-                ReportError(output, $"{file}: Exit status {status}.");
+                Failed($"Exit status {status}.");
                 failed++;
                 break;
 
             case Error { Code: not Errors.Quit } error:
                 if (error.Text.Length > 0) {
-                    ReportError(output, Describe(error));
+                    if (report is null) {
+                        ReportError(output, Describe(error));
+                    }
+                    else {
+                        report.Error(error);
+                    }
                 }
 
                 failed++;
                 break;
 
             case var _ when interpreter.Unjoined > 0:
-                ReportError(output, $"{file}: A task failed, and nothing joined it.");
+                Failed("A task failed, and nothing joined it.");
                 failed++;
                 break;
         }
 
         leaks.AddRange(leaked);
+
+        if (leakedJson is not null) {
+            left.Add(leakedJson);
+        }
 
         var seen = new Dictionary<string, int>();
 
@@ -376,6 +508,32 @@ static int Test(string[] files, bool cover, Output output, Input input) {
                 covered.Add(definition);
             }
         }
+
+        void Failed(string message) {
+            if (report is null) {
+                ReportError(output, $"{file}: {message}");
+            }
+            else {
+                report.Error(message, file: file);
+            }
+        }
+    }
+
+    if (report is not null) {
+        running.Flush();
+
+        report["tests"] = results!.Select(result => (object?)result.Json()).ToList();
+        report["totals"] = new OrderedDictionary<string, object?> { ["passed"] = JsonReport.Number(passed), ["failed"] = JsonReport.Number(failed) };
+        report["leaks"] = left;
+        report["coverage"] = cover ? Coverage.Json(covered) : null;
+        report["output"] = printed!.ToString();
+        report.Write(output);
+
+        return stopped ?? (failed > 0 ? 1 : 0);
+    }
+
+    if (stopped is { } signal) {
+        return signal;
     }
 
     output.EndLine();
@@ -397,6 +555,24 @@ static int Test(string[] files, bool cover, Output output, Input input) {
     }
 
     return failed > 0 ? 1 : 0;
+
+    static string? Read(string file) {
+        try {
+            return File.ReadAllText(file);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+            return null;
+        }
+    }
+
+    static bool Chosen(string argument, out string file, out int line) {
+        var colon = argument.LastIndexOf(':');
+
+        file = colon > 0 ? argument[..colon] : argument;
+        line = 0;
+
+        return colon > 0 && int.TryParse(argument.AsSpan(colon + 1), NumberStyles.None, CultureInfo.InvariantCulture, out line) && line > 0;
+    }
 }
 
 static int Watch(string[] arguments, Output output, Input input) {
@@ -502,7 +678,7 @@ static int Debug(string[] arguments, Output output, Input input) {
 
     var result = RunArguments(interpreter);
 
-    if (result is Error { Code: not Errors.Quit } error && !(error.Code == Errors.UserInterrupt && interpreter.Signalled > 0)) {
+    if (result is Error { Code: not Errors.Quit, Misuse: null } error && !(error.Code == Errors.UserInterrupt && interpreter.Signalled > 0)) {
         output.RestoreTerminal();
 
         if (error.Code != Errors.Abort) {

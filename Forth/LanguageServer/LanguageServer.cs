@@ -29,10 +29,19 @@ internal class LanguageServer(Stream input, Stream output) {
         return new LanguageServer(input, output).Run();
     }
 
-    public static int Check(string[] files) {
+    public static int Check(string[] files, Output? json = null) {
+        var report = json is null ? null : new JsonReport();
+        var status = Check(files, report);
+
+        report?.Write(json!);
+
+        return status;
+    }
+
+    private static int Check(string[] files, JsonReport? report) {
         if (files.Length == 0) {
-            Write(Theme.Paint("Usage: ians-forth --check FILE...", Role.Error, Theme.OnErrors));
-            return 1;
+            Fail("Usage: ians-forth --check FILE...");
+            return 2;
         }
 
         HashSet<string> seen = [];
@@ -40,13 +49,13 @@ internal class LanguageServer(Stream input, Stream output) {
 
         foreach (var file in files) {
             if (!WorkingFolder.TryFull(file, out _)) {
-                Write(Theme.Paint($"Unable to read {file}: {WorkingFolder.Deleted}", Role.Error, Theme.OnErrors));
+                Fail($"Unable to read {file}: {WorkingFolder.Deleted}", file);
                 failed = true;
                 continue;
             }
 
             if (!File.Exists(file)) {
-                Write(Theme.Paint($"File not found: {file}", Role.Error, Theme.OnErrors));
+                Fail($"File not found: {file}", file);
                 failed = true;
                 continue;
             }
@@ -68,11 +77,26 @@ internal class LanguageServer(Stream input, Stream output) {
                 }
 
                 failed |= diagnostic.Severity == Severity.Error;
-                Write(diagnostic.Severity == Severity.Error ? Theme.Paint(line, role, Theme.OnErrors) : $"{place}: {Theme.Paint($"{kind}:", role, Theme.OnErrors)} {diagnostic.Message} [{diagnostic.Code}]");
+
+                if (report is not null) {
+                    report.Add(diagnostic);
+                }
+                else {
+                    Write(diagnostic.Severity == Severity.Error ? Theme.Paint(line, role, Theme.OnErrors) : $"{place}: {Theme.Paint($"{kind}:", role, Theme.OnErrors)} {diagnostic.Message} [{diagnostic.Code}]");
+                }
             }
         }
 
         return failed ? 1 : 0;
+
+        void Fail(string message, string? file = null) {
+            if (report is not null) {
+                report.Error(message, file: file);
+            }
+            else {
+                Write(Theme.Paint(message, Role.Error, Theme.OnErrors));
+            }
+        }
 
         static void Write(string line) =>
             Console.Error.WriteLine(line);

@@ -1,3 +1,3 @@
 \ Command line: ians-forth --profile
 \ Error: Usage: ians-forth --profile FILE ARG...
-\ Exit code: 1
+\ Exit code: 2

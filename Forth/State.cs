@@ -170,7 +170,7 @@ internal class State {
     public List<int> CatchRestores { get; } = [];
     public List<Interface> Interfaces { get; } = [];
     public List<Implementation> Implementations { get; } = [];
-    public Action<string, string, string, int, int>? Warned { get; set; }
+    public Action<string, string, string?, int, int>? Warned { get; set; }
     public IDebugger? Debugger { get; set; }
     public Profile? Profile { get; set; }
     public Word[]?[] LibraryTargets { get; set; } = [];
@@ -453,8 +453,14 @@ internal class State {
             return;
         }
 
-        if (Warned is { } warned && Reading() is ({ } file, var at)) {
-            warned(message, name, file.FullPath, line > 0 ? line : file.Line, column > 0 ? column : at);
+        if (Warned is { } warned) {
+            if (Reading() is ({ } file, var at)) {
+                warned(message, name, file.FullPath, line > 0 ? line : file.Line, column > 0 ? column : at);
+            }
+            else {
+                warned(message, name, null, line, column);
+            }
+
             return;
         }
 

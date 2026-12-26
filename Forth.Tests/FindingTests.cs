@@ -63,6 +63,7 @@ public partial class FindingTests {
         var jsonNull = Record(await Run(workspace, "--json", "--help", "JSON-NULL"));
 
         Assert.Equal(("ians-forth", "Floating point"), ((string)sqrt["origin"]!, (string)sqrt["set"]!));
+        Assert.Equal("ians-forth", (string)Record(await Run(workspace, "--json", "--help", "FIND-NAME"))["origin"]!);
         Assert.Equal(("JSON", "standard-library"), ((string)jsonNull["wordList"]!, (string)jsonNull["layer"]!));
     }
 
@@ -74,16 +75,22 @@ public partial class FindingTests {
     [InlineData(1, "--json", "--help", "NUMBER")]
     [InlineData(0, "--json", "--search", "read", "a", "line")]
     [InlineData(1, "--json", "--search", "qqzzx")]
-    [InlineData(1, "--json", "--search")]
+    [InlineData(2, "--json", "--search")]
     [InlineData(0, "--json", "--words")]
     [InlineData(0, "--words", "file systems", "--json")]
     [InlineData(1, "--json", "--words", "nothing")]
-    [InlineData(1, "--json")]
+    [InlineData(2, "--json")]
     [InlineData(1, "--json", "--test", "weather.fth")]
-    [InlineData(1, "--json", "-e", "1 .")]
+    [InlineData(2, "--json", "--test")]
+    [InlineData(0, "--json", "-e", "1 .")]
+    [InlineData(1, "--json", "-e", "1 0 /")]
+    [InlineData(2, "--json", "-e")]
+    [InlineData(2, "--json", "--verison")]
+    [InlineData(2, "--json", "--debug", "weather.fth")]
     [InlineData(1, "--check", "weather.fth", "--json")]
-    [InlineData(1, "--json", "--portability")]
+    [InlineData(2, "--json", "--portability")]
     [InlineData(1, "--portability", "weather.fth", "--json")]
+    [InlineData(2, "--check", "--json")]
     public async Task PrintsOneDocument(int status, params string[] arguments) {
         var workspace = Suite.CreateWorkspace(nameof(PrintsOneDocument));
         var (exit, output, errors) = await Run(workspace, arguments);
@@ -108,7 +115,7 @@ public partial class FindingTests {
 
         Assert.Empty(number["words"]!.AsArray());
         Assert.Equal([">NUMBER"], number["suggestions"]!.AsArray().Select(word => (string)word!["name"]!));
-        Assert.Equal("""[{"code":-13,"severity":"error","message":"Unable to recognize NUMBER."}]""", number["diagnostics"]!.ToJsonString());
+        Assert.Equal("""[{"code":-13,"severity":"error","file":null,"line":null,"column":null,"message":"Unable to recognize NUMBER.","trace":[]}]""", number["diagnostics"]!.ToJsonString());
 
         Assert.Equal(("STR=", "COMPARE"), ((string)search["query"]!, (string)search["words"]![0]!["name"]!));
         Assert.True((int)search["total"]! > search["words"]!.AsArray().Count);
@@ -320,9 +327,9 @@ public partial class FindingTests {
         );
 
         Assert.Equal((1, "", "Unable to recognize the word set lunar.\nians-forth --words lists the word sets.\n"), await Run(repository, "--words", "lunar", "--markdown"));
-        Assert.Equal((1, "", "--markdown works with --help WORD and --words SET.\n"), await Run(repository, "--search", "tide", "--markdown"));
-        Assert.Equal((1, "", "--markdown works with --help WORD and --words SET.\n"), await Run(repository, "--words", "--markdown"));
-        Assert.Equal((1, "", "Use --json or --markdown, not both.\n"), await Run(repository, "--json", "--words", "tides", "--markdown"));
+        Assert.Equal((2, "", "--markdown works with --help WORD and --words SET.\n"), await Run(repository, "--search", "tide", "--markdown"));
+        Assert.Equal((2, "", "--markdown works with --help WORD and --words SET.\n"), await Run(repository, "--words", "--markdown"));
+        Assert.Equal((2, "", "Use --json or --markdown, not both.\n"), await Run(repository, "--json", "--words", "tides", "--markdown"));
     }
 
     [Fact(Timeout = 120_000)]

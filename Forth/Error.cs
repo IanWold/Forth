@@ -15,6 +15,7 @@ internal record Error(long Code, string Text) {
     public Bye? Leaving { get; init; }
     public (string Text, int Depth)[]? Labels { get; init; }
     public Word? Gone { get; init; }
+    public string? Misuse { get; init; }
 
     public Error Within(ReadOnlySpan<char> context) =>
         Located ? this : Add(context.ToString(), null, null, 0);
@@ -127,53 +128,58 @@ internal record Error(long Code, string Text) {
         var frames = Frames();
         var at = frames.FindIndex(frame => frame.Body is not null);
         var marker = frames.FindIndex(Math.Max(at, 0), frame => frame.Task is not null);
-        var where = at >= 0 ? frames[at].Calling!["at ".Length..]
-            : marker >= 0 ? frames.Select(Named).FirstOrDefault(name => name is { Length: > 0 }) ?? ""
-            : line ?? "";
+        var where = at >= 0
+            ? frames[at].Calling!.Text["at ".Length..]
+            : marker >= 0
+                ? frames.Select(Named).FirstOrDefault(name => name is { Length: > 0 }) ?? ""
+                : line ?? "";
 
         return marker >= 0 ? $"{where} in task {frames[marker].Task}".TrimStart() : where;
     }
 
-    public List<string> Lines() {
-        List<string> lines = [Message];
+    public List<string> Lines() =>
+        [Message, .. Steps().Select(step => $"  {step.Text}")];
+
+    public List<Step> Steps() {
+        List<Step> steps = [];
         var frames = Frames();
         var all = Place is not null;
-        var since = lines.Count;
+        var since = 0;
 
         for (var i = 0; i < frames.Count; i++) {
             var frame = frames[i];
 
             if (frame.Task is { } boundary) {
-                if (all || lines.Count > since) {
-                    lines.Add($"  in task {boundary}");
+                if (all || steps.Count > since) {
+                    steps.Add(new(Step.Task, boundary, null));
                 }
 
-                since = lines.Count;
+                since = steps.Count;
                 continue;
             }
 
             if (i > 0 && frames[i - 1].Code is null && frame.Name.Length > 0 && (all || frame.Word is { File: not null })) {
-                lines.Add($"  {frame.Called}");
+                steps.Add(frame.Called);
             }
 
             if (frame.Calling is { } calling && (all || frame.FromFile)) {
-                lines.Add(frame.Count > 1 ? $"  {calling}, {frame.Count} times" : $"  {calling}");
+                steps.Add(calling with { Times = frame.Count });
             }
         }
 
-        if (Dropped && lines.Count > 1) {
-            lines.Add("  ...");
+        if (Dropped && steps.Count > 0) {
+            steps.Add(new(Step.More, null, null));
         }
 
         foreach (var place in Included ?? []) {
-            lines.Add($"  included from {place}");
+            steps.Add(new(Step.Include, null, place));
         }
 
         if (all && Task is { } task) {
-            lines.Add($"  in task {task}");
+            steps.Add(new(Step.Task, task, null));
         }
 
-        return lines;
+        return steps;
     }
 
     private string Compose(bool named) {

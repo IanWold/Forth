@@ -63,19 +63,7 @@ internal class Coverage {
     }
 
     public static List<string> Describe(List<Covered> results) {
-        List<int> missed = [];
-
-        for (var i = 0; i < results.Count; i++) {
-            if (!results[i].Ran) {
-                missed.Add(i);
-            }
-        }
-
-        missed.Sort((x, y) => {
-            var (a, b) = (results[x], results[y]);
-            return string.CompareOrdinal(a.File, b.File) is not 0 and var byFile ? byFile : a.Line != b.Line ? a.Line.CompareTo(b.Line) : string.CompareOrdinal(a.Name, b.Name);
-        });
-
+        var missed = Missed(results);
         var count = results.Count;
 
         if (count == 0) {
@@ -88,11 +76,39 @@ internal class Coverage {
 
         List<string> lines = [$"{count - missed.Count} of {count} {(count == 1 ? "definition" : "definitions")} ran. {(missed.Count == 1 ? "This one didn't" : "These didn't")}:"];
 
-        foreach (var i in missed) {
-            lines.Add($"{Words.Shown(results[i].File)}:{results[i].Line}: {results[i].Name}");
+        foreach (var covered in missed) {
+            lines.Add($"{Words.Shown(covered.File)}:{covered.Line}: {covered.Name}");
         }
 
         return lines;
+    }
+
+    public static OrderedDictionary<string, object?> Json(List<Covered> results) {
+        var missed = Missed(results);
+
+        return new() {
+            ["definitions"] = JsonReport.Number(results.Count),
+            ["ran"] = JsonReport.Number(results.Count - missed.Count),
+            ["missed"] = missed.Select(covered => (object?)new OrderedDictionary<string, object?> {
+                ["file"] = Words.Shown(covered.File),
+                ["line"] = JsonReport.Number(covered.Line),
+                ["name"] = covered.Name,
+            }).ToList(),
+        };
+    }
+
+    private static List<Covered> Missed(List<Covered> results) {
+        List<Covered> missed = [.. results.Where(covered => !covered.Ran)];
+
+        missed.Sort((a, b) =>
+            string.CompareOrdinal(a.File, b.File) is not 0 and var byFile
+                ? byFile
+                : a.Line != b.Line
+                    ? a.Line.CompareTo(b.Line)
+                    : string.CompareOrdinal(a.Name, b.Name)
+        );
+
+        return missed;
     }
 
     private void Watch(Word word) {

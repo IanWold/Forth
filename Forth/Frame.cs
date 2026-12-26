@@ -9,15 +9,17 @@ internal record Frame(string Name, Word? Word, Word[]? Code, int Index, Frame? I
     public bool Repeats(Word[] code, int index) =>
         ReferenceEquals(Code, code) && Index == index;
 
-    public string Called =>
-        Word is { } word ? $"at {Name}{Defined(word)}"
-        : Words.TryGetBuiltIn(Name, out _, out _) ? $"at {Name} (built in)"
-        : $"at {Name}";
+    public Step Called =>
+        Word is { } word
+            ? Defined(word)
+            : Words.TryGetBuiltIn(Name, out _, out _)
+                ? new(Step.BuiltIn, Name, null)
+                : new(Step.Word, Name, null);
 
-    public string? Calling =>
-        Body is not { Owner: var owner } body ? null
-        : Place is { } place ? $"at {(ReferenceEquals(owner.Body, body) ? owner.Label : $"[: in {owner.Label}")} ({place})"
-        : $"at {(ReferenceEquals(owner.Body, body) ? owner.Label : $"[: in {owner.Label}")}";
+    public Step? Calling =>
+        Body is not { Owner: var owner } body
+            ? null
+            : new(Step.Word, ReferenceEquals(owner.Body, body) ? owner.Label : $"[: in {owner.Label}", Place);
 
     public bool FromFile =>
         Body is { Owner.File: not null };
@@ -43,8 +45,8 @@ internal record Frame(string Name, Word? Word, Word[]? Code, int Index, Frame? I
         }
     }
 
-    private static string Defined(Word word) =>
-        Words.TryGetBuiltIn(word.Name, out var builtIn, out _) && ReferenceEquals(builtIn, word) ? " (built in)"
-        : word.File is { } file ? $" ({Words.Shown(file)}:{word.Line})"
-        : "";
+    private Step Defined(Word word) =>
+        Words.TryGetBuiltIn(word.Name, out var builtIn, out _) && ReferenceEquals(builtIn, word)
+            ? new(Step.BuiltIn, Name, null)
+            : new(Step.Word, Name, word.File is { } file ? $"{Words.Shown(file)}:{word.Line}" : null);
 }

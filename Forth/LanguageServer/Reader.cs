@@ -16,6 +16,10 @@ internal class Reader(Func<string, string[]?> open) {
         };
 
         state.Warned = (message, name, file, line, column) => {
+            if (file is null) {
+                return;
+            }
+
             var lines = analysis.Documents.TryGetValue(file, out var document) ? document.Lines : [];
             var start = Math.Max(0, column - 1);
 
