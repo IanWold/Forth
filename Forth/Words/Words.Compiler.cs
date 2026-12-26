@@ -1716,6 +1716,7 @@ internal static partial class Words {
 
             Errors in Forth's own words have negative numbers, and your program can make its own with THROW.
             ERROR$ leaves the message of the error it caught, and ERROR-LOCATION where it happened.
+            THROW or THROW$ with that number throws the same error again, in the definition that ran CATCH, until the definition finishes or starts another CATCH.
 
             See also: THROW, ERROR$, ERROR-LOCATION, CATCH-RESTORES, ', ['], EXECUTE
             """
@@ -1745,6 +1746,8 @@ internal static partial class Words {
                 if (restores > 0) {
                     state.SaveRestores(saved);
                 }
+
+                state.Forget(calls);
 
                 try {
                     result = word.Call(state);
@@ -1777,7 +1780,7 @@ internal static partial class Words {
                 state.Loops.Count = loops;
                 state.LocalBase = frame;
                 state.LocalTop = top;
-                job.Caught = error;
+                state.Caught(error, calls);
 
                 if (error.Code == Errors.UserInterrupt) {
                     state.Scheduler.Caught();
@@ -1814,6 +1817,15 @@ internal static partial class Words {
 
             It does nothing for 0 so that it can follow a word that leaves 0 for success, such as OPEN-FILE.
 
+            In a definition that caught an error with CATCH, THROW with that error's number throws it again as it was, with its message and the trace of where it happened, so the definition can pass on an error it doesn't deal with:
+
+                : LOAD-STATIONS ( -- )  S" stations.json" SLURP-FILE 2DROP ;
+                : SETUP ( -- )  ['] LOAD-STATIONS CATCH ?DUP IF  ." Not loaded. "  THROW  THEN ;
+                ' SETUP CATCH ERROR$ TYPE  \ Not loaded. File not found: stations.json
+
+            That lasts until the definition finishes or starts another CATCH, or at the prompt and in a file, until the line ends.
+            Anywhere else, THROW throws n with the message that goes with it, even after a word that the definition called caught an error with that number.
+
             If there's no CATCH, it clears the stack, prints a message and goes back to the prompt, or stops the program if it was run from a file.
 
             See also: CATCH, THROW$, EXCEPTION, ABORT, ABORT"
@@ -1821,7 +1833,7 @@ internal static partial class Words {
         ] =
             Take((state, code) => code switch {
                 0 => Result.Ok,
-                _ when state.Job.Caught is { } caught && caught.Code == code => caught,
+                _ when state.Rethrown(code) is { } caught => caught,
                 _ => Thrown(state, code),
             }),
 
@@ -1837,13 +1849,16 @@ internal static partial class Words {
             The message can be made as the program runs, such as with FORMAT, so it can say which value was wrong.
             An empty string throws n with the message that goes with it, as THROW does.
 
-            If n is the number of the error that CATCH caught last, in the same definition or on the same line, it throws that error again with the string in front, so the message says what the program was doing and still says why it failed:
+            If a CATCH in the same definition, or on the same line, caught an error with the number n, it throws that error again with the string in front, so the message says what the program was doing and still says why it failed:
 
                 : LOAD-STATIONS ( -- )  S" stations.json" SLURP-FILE 2DROP ;
                 : SETUP ( -- )  ['] LOAD-STATIONS CATCH ?DUP IF S" Unable to load the stations." THROW$ THEN ;
                 ' SETUP CATCH ERROR$ TYPE  \ Unable to load the stations: File not found: stations.json
 
             The full stop at the end of the string is left out there, and the error keeps its number and the trace of where it happened.
+            As with THROW, that lasts until the definition finishes or starts another CATCH.
+            An error caught in a word that the definition called isn't thrown again, even when that word leaves its number as CATCH does, so THROW$ there throws a new error with the string as its message.
+            A quotation is a definition of its own, so the same goes for a CATCH inside one, as in [: ['] LOAD-STATIONS CATCH ;] EXECUTE, though ERROR$ still finds the error it caught.
             When a package's word throws, the message starts with the package's name, such as tides: Requires a station, and it leaves out the words that the package keeps private.
 
             THROW$ isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -1864,7 +1879,7 @@ internal static partial class Words {
 
                 return state.Stack.Pop() switch {
                     0 => Result.Ok,
-                    var code when state.Job.Caught is { } caught && caught.Code == code => text.Length == 0 ? caught : caught.Reworded(text),
+                    var code when state.Rethrown(code) is { } caught => text.Length == 0 ? caught : caught.Reworded(text),
                     var code => text.Length == 0 ? Thrown(state, code) : new Error(code, text),
                 };
             }),
@@ -1879,6 +1894,7 @@ internal static partial class Words {
 
             It leaves out the place and the name of the word that threw it, which ERROR-LOCATION and the error's trace give.
             If the program reworded the error with THROW$, the new text is in front, and if a package's word threw it, the package's name is.
+            Unlike THROW and THROW$, which throw an error again only in the definition that caught it, ERROR$ finds it wherever this task caught it.
 
             If this task hasn't caught an error with that number, it leaves the message that goes with the number, as THROW would print it, and it leaves an empty string for 0:
 

@@ -100,6 +100,24 @@ DBG FAILS                           \ Error: DBG: FAILS: /: Division by zero.
 c
 T{ DEPTH -> 0 }T
 
+: DIGITS ( -- )  -24 S" Requires digits." THROW$ ;
+: NO-SPEED ( -- )  -24 S" Requires a speed." THROW$ ;
+: QUIETLY ( -- )  ['] DIGITS CATCH DROP ;
+: CHECK-SPEED ( -- )  QUIETLY  -24 S" Requires a positive speed." THROW$ ;
+: SETTLE ( -- )  ['] NO-SPEED CATCH ?DUP IF  QUIETLY  S" Unable to settle." THROW$  THEN ;
+
+DBG CHECK-SPEED                     \ Error: DBG: CHECK-SPEED: Requires a positive speed.
+i
+c
+DBG SETTLE                          \ Error: DBG: SETTLE: Unable to settle: NO-SPEED: Requires a speed.
+
+
+
+
+i
+c
+T{ DEPTH -> 0 }T
+
 CR .( End of debugger tests) CR
 
 7 DBG SQUARE

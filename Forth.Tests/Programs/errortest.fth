@@ -326,4 +326,78 @@ T{ ' GAUGE GAUGE-TASK START-TASK  GAUGE-TASK ' JOIN CATCH NIP -> -24 }T
 T{ -24 ERROR$ S" Requires a wind speed." S= -> TRUE }T
 T{ -24 ERROR-LOCATION S" WIND-ERROR (" S" errortest.fth:290:53) in task GAUGE-TASK" PLACED? -> TRUE }T
 
+TESTING THROW and THROW$ again in the definition that caught the error
+
+: NO-BIRD ( -- )  -24 S" Requires a bird's name." THROW$ ;
+: NO-NUMBER ( -- )  -24 THROW ;
+: NO-WING ( -- )  -24 S" Requires a wingspan." THROW$ ;
+: ANSWERS? ( xt addr u -- flag )  2>R CATCH ?DUP IF ERROR$ ELSE S" " THEN 2R> S= ;
+: SIGHTINGS ( -- flag1 flag2 flag3 )
+    ['] NO-BIRD S" Requires a bird's name." ANSWERS?
+    ['] NO-NUMBER S" Invalid numeric argument." ANSWERS?
+    ['] NO-WING S" Requires a wingspan." ANSWERS? ;
+: HUSHED ( -- )  ['] NO-BIRD CATCH DROP ;
+: HUSHED-THEN-NAMED ( -- )  HUSHED  NO-NUMBER ;
+: HUSHED-THEN-THROWN ( -- )  HUSHED  -24 THROW ;
+: HUSHED-THEN-REWORDED ( -- )  HUSHED  -24 S" Requires a wingspan." THROW$ ;
+: PASSES-ON ( -- )  ['] NO-BIRD CATCH ?DUP IF THROW THEN ;
+: RELAYS ( -- )  ['] PASSES-ON CATCH ?DUP IF S" Unable to log the sighting." THROW$ THEN ;
+: TIDY ( -- )  ;
+: TIDIES ( -- )  ['] TIDY CATCH DROP ;
+: TIDIES-BADLY ( -- )  ['] NO-WING CATCH DROP ;
+: TIDIED ( -- )  ['] NO-BIRD CATCH ?DUP IF  TIDIES  S" Unable to log the sighting." THROW$  THEN ;
+: TIDIED-BADLY ( -- )  ['] NO-BIRD CATCH ?DUP IF  TIDIES-BADLY  S" Unable to log the sighting." THROW$  THEN ;
+: CATCHES-AGAIN ( -- )  ['] NO-BIRD CATCH DROP  ['] TIDY CATCH DROP  -24 S" Requires a wingspan." THROW$ ;
+: TRY ( xt -- n )  CATCH ;
+: TRIES ( -- )  ['] NO-BIRD TRY ?DUP IF S" Unable to log the sighting." THROW$ THEN ;
+: TRIES-QUOTED ( -- )  [: ['] NO-BIRD CATCH ;] EXECUTE ?DUP IF S" Unable to log the sighting." THROW$ THEN ;
+: QUOTED-CAUSE ( -- addr u )  [: ['] NO-BIRD CATCH ;] EXECUTE ERROR$ ;
+: RECORD ( -- )  ['] NO-WING CATCH ?DUP IF S" Unable to record" THROW$ THEN ;
+: RECORDS ( n -- )  0 ?DO  ['] RECORD CATCH DROP  LOOP ;
+CREATE SPANS  3 FLOATS ALLOT  1E SPANS F!  2E SPANS FLOAT+ F!  3E SPANS 2 FLOATS + F!
+: MEASURED ( -- )  ['] NO-BIRD CATCH DROP  SPANS 3 100.5E FPERCENTILE FDROP ;
+: EXECUTES-THROW ( -- )  ['] NO-BIRD CATCH ['] THROW EXECUTE ;
+
+T{ SIGHTINGS -> TRUE TRUE TRUE }T
+T{ ' HUSHED-THEN-NAMED CATCH -24 ERROR$ S" Invalid numeric argument." S= -> -24 TRUE }T
+T{ -24 ERROR-LOCATION S" NO-NUMBER (" S" errortest.fth:332:25)" PLACED? -> TRUE }T
+T{ ' HUSHED-THEN-THROWN CATCH -24 ERROR$ S" Invalid numeric argument." S= -> -24 TRUE }T
+T{ -24 ERROR-LOCATION S" HUSHED-THEN-THROWN (" S" errortest.fth:341:42)" PLACED? -> TRUE }T
+T{ ' HUSHED-THEN-REWORDED CATCH -24 ERROR$ S" Requires a wingspan." S= -> -24 TRUE }T
+T{ -24 ERROR-LOCATION S" HUSHED-THEN-REWORDED (" S" errortest.fth:342:69)" PLACED? -> TRUE }T
+T{ ' PASSES-ON CATCH -24 ERROR$ S" Requires a bird's name." S= -> -24 TRUE }T
+T{ -24 ERROR-LOCATION S" NO-BIRD (" S" errortest.fth:331:51)" PLACED? -> TRUE }T
+T{ ' RELAYS CATCH -24 ERROR$ S" Unable to log the sighting: Requires a bird's name." S= -> -24 TRUE }T
+T{ -24 ERROR-LOCATION S" NO-BIRD (" S" errortest.fth:331:51)" PLACED? -> TRUE }T
+T{ ' TIDIED CATCH -24 ERROR$ S" Unable to log the sighting: Requires a bird's name." S= -> -24 TRUE }T
+T{ -24 ERROR-LOCATION S" NO-BIRD (" S" errortest.fth:331:51)" PLACED? -> TRUE }T
+T{ ' TIDIED-BADLY CATCH -24 ERROR$ S" Unable to log the sighting: Requires a bird's name." S= -> -24 TRUE }T
+T{ -24 ERROR-LOCATION S" NO-BIRD (" S" errortest.fth:331:51)" PLACED? -> TRUE }T
+T{ ' CATCHES-AGAIN CATCH -24 ERROR$ S" Requires a wingspan." S= -> -24 TRUE }T
+T{ -24 ERROR-LOCATION S" CATCHES-AGAIN (" S" errortest.fth:350:99)" PLACED? -> TRUE }T
+T{ ' TRIES CATCH -24 ERROR$ S" Unable to log the sighting." S= -> -24 TRUE }T
+T{ -24 ERROR-LOCATION S" TRIES (" S" errortest.fth:352:73)" PLACED? -> TRUE }T
+T{ ' TRIES-QUOTED CATCH -24 ERROR$ S" Unable to log the sighting." S= -> -24 TRUE }T
+T{ -24 ERROR-LOCATION S" TRIES-QUOTED (" S" errortest.fth:353:96)" PLACED? -> TRUE }T
+T{ QUOTED-CAUSE S" Requires a bird's name." S= -> TRUE }T
+T{ 1000 RECORDS -24 ERROR$ S" Unable to record: Requires a wingspan." S= -> TRUE }T
+T{ -24 ERROR-LOCATION S" NO-WING (" S" errortest.fth:333:48)" PLACED? -> TRUE }T
+T{ ' MEASURED CATCH -24 ERROR$ S" Requires a percentage from 0 to 100, not 100.5." S= -> -24 TRUE }T
+T{ ' NO-BIRD CATCH ' NO-NUMBER CATCH -24 ERROR$ S" Invalid numeric argument." S= -> -24 -24 TRUE }T
+T{ ' EXECUTES-THROW CATCH -24 ERROR$ S" Requires a bird's name." S= -> -24 TRUE }T
+
+TASK SPOTTER  SPOTTER CONSTRUCT
+TASK RINGER  RINGER CONSTRUCT
+: SPOT ( -- )  ['] NO-BIRD CATCH  PAUSE  THROW ;
+: WATCHES ( -- n1 flag1 n2 flag2 )
+    ['] SPOT SPOTTER START-TASK  PAUSE
+    ['] NO-NUMBER CATCH  -24 ERROR$ S" Invalid numeric argument." S=
+    SPOTTER ['] JOIN CATCH NIP  -24 ERROR$ S" Requires a bird's name." S= ;
+: RINGS ( -- )  PAUSE ;
+: HANDS-OVER ( -- )  ['] NO-BIRD CATCH DROP  ['] RINGS RINGER START-TASK  RINGER JOIN ;
+: AFTER-RINGING ( -- )  HANDS-OVER  NO-NUMBER ;
+
+T{ WATCHES -> -24 TRUE -24 TRUE }T
+T{ ' AFTER-RINGING CATCH -24 ERROR$ S" Invalid numeric argument." S= -> -24 TRUE }T
+
 CR .( End of error tests) CR

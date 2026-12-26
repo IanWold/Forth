@@ -172,17 +172,23 @@ internal static partial class Words {
             var result = word is Branch branch ? Follow(branch, state, ref ip) : word.Action(state);
 
             if (!ReferenceEquals(result.Value, Ok.Instance)) {
-                state.Depth--;
-                return Failed(result, code, word, ip);
+                return Failed(state, result, code, word, ip);
             }
         }
 
-        state.Depth--;
+        if (--state.Depth < state.CaughtDepth) {
+            state.Forget(state.Depth + 1);
+        }
+
         return Result.Ok;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static Result Failed(Result result, Word[] code, Word word, int ip) {
+    private static Result Failed(State state, Result result, Word[] code, Word word, int ip) {
+        if (--state.Depth < state.CaughtDepth) {
+            state.Forget(state.Depth + 1);
+        }
+
         if (result is not Error error) {
             return result;
         }
