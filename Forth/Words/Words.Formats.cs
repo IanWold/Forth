@@ -1420,6 +1420,88 @@ internal static partial class Words {
 
                 return PushCodes(state, codes[..count]);
             }),
+
+        ["IP?", """
+            ( addr u -- flag )
+
+            Leaves true if the string is an IPv4 address, such as 192.168.1.20, or an IPv6 address, such as 2001:db8::1, and false if it isn't.
+
+                S" 192.168.1.20" IP? .  \ -1
+                S" 2001:db8::1" IP? .  \ -1
+                S" 192.168.1.256" IP? .  \ 0
+                S" weather.example" IP? .  \ 0
+
+            It reads addresses as Go's net/netip does.
+            An IPv4 address is four numbers from 0 to 255 with dots between them, and none of them can start with 0 unless it is 0, since some programs read 010 as octal and others as decimal.
+            An IPv6 address can use :: for a run of zeros, can end with an IPv4 address, as in ::ffff:192.168.1.20, and can have a zone after %, as in fe80::1%eth0.
+            It takes the address alone, without a port, brackets or spaces around it.
+
+            IP? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: IP-IN?, LOOKUP-HOST, SOCKET-PEER
+            """
+        ] =
+            new(state => {
+                if (state.Stack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                Span<byte> bytes = stackalloc byte[16];
+
+                state.Stack.Push(Flag(IpText.TryParse(state.Memory.Span(address, length), bytes, out _, out _)));
+
+                return Result.Ok;
+            }),
+
+        ["IP-IN?", """
+            ( addr1 u1 addr2 u2 -- flag )
+
+            Leaves true if the address in the first string is in the range of addresses that the second string gives in CIDR form, and false if it isn't.
+            A range in CIDR form is an address, a slash, and how many of the address's leading bits every address in the range shares, such as 10.0.0.0/8 for every address that starts with 10:
+
+                S" 10.1.2.3" S" 10.0.0.0/8" IP-IN? .  \ -1
+                S" 192.168.1.20" S" 10.0.0.0/8" IP-IN? .  \ 0
+                S" 2001:db8::1" S" 2001:db8::/32" IP-IN? .  \ -1
+
+            It works as Go's net/netip does, so an IPv4 address is never in an IPv6 range, or the other way around, even when it's written as an IPv6 address such as ::ffff:10.1.2.3, and an address with a zone, such as fe80::1%eth0, isn't in any range.
+            The range's address can have bits set after the ones that count, as in 10.1.2.3/8, and they're ignored.
+            It leaves false when the first string isn't an address that IP? accepts, so it can check text read from a log without IP? first.
+            It throws exception -24 if the second string isn't a range, such as an address without the slash and the number of bits.
+
+            IP-IN? isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: IP?, SOCKET-PEER, LOOKUP-HOST
+            """
+        ] =
+            new(state => {
+                if (state.Stack.Count < 4) {
+                    return Errors.Underflow(4);
+                }
+
+                if (!TryPopRegion(state, out var rangeAddress, out var rangeLength) || !TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                Span<byte> range = stackalloc byte[16];
+                Span<byte> member = stackalloc byte[16];
+
+                if (!IpText.TryParseRange(state.Memory.Span(rangeAddress, rangeLength), range, out var rangeSix, out var bits)) {
+                    return Errors.Argument($"Requires a range such as 10.0.0.0/8, not {ReadText(state, rangeAddress, rangeLength)}.");
+                }
+
+                var inside = IpText.TryParse(state.Memory.Span(address, length), member, out var six, out var zoned)
+                    && !zoned
+                    && six == rangeSix
+                    && IpText.Contains(range, bits, member);
+
+                state.Stack.Push(Flag(inside));
+
+                return Result.Ok;
+            }),
     };
 
     private static Word ReadingBytes(bool bigEndian) => new(state => {

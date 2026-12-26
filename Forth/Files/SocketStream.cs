@@ -1,13 +1,19 @@
+using System.Net;
 using System.Net.Sockets;
 
 namespace Forth;
 
 internal class SocketStream(Socket socket, Scheduler scheduler) : NetworkStream(socket, ownsSocket: true) {
+    public long Timeout { get; set; }
+
+    public EndPoint? Peer =>
+        Socket.RemoteEndPoint;
+
     public override int Read(byte[] buffer, int offset, int count) {
         using var cancel = new CancellationTokenSource();
         var read = ReadAsync(buffer, offset, count, cancel.Token);
 
-        Await(read, cancel);
+        Patience.Await(scheduler, read, cancel, Patience.Until(Timeout));
 
         return read.GetAwaiter().GetResult();
     }
@@ -16,14 +22,7 @@ internal class SocketStream(Socket socket, Scheduler scheduler) : NetworkStream(
         using var cancel = new CancellationTokenSource();
         var write = WriteAsync(buffer, offset, count, cancel.Token);
 
-        Await(write, cancel);
+        Patience.Await(scheduler, write, cancel);
         write.GetAwaiter().GetResult();
-    }
-
-    private void Await(Task task, CancellationTokenSource cancel) {
-        if (scheduler.Await(task, waits: "waits for the network") is Error error) {
-            cancel.Cancel();
-            throw new Interruption(error);
-        }
     }
 }

@@ -203,14 +203,21 @@ internal static partial class Words {
 
                 8705 CREATE-SERVER CLOSE-SERVER
 
-            It throws exception -269 if server isn't one from CREATE-SERVER.
+            It closes a server from CREATE-UDP-SERVER too.
+            It throws exception -269 if server isn't one from CREATE-SERVER or CREATE-UDP-SERVER.
 
             CLOSE-SERVER is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CREATE-SERVER, CLOSE-SOCKET
+            See also: CREATE-SERVER, CREATE-UDP-SERVER, CLOSE-SOCKET
             """
         ] =
-            Take((state, id) => Server(state, id, out _) is Error error ? error : state.CloseFile(id) ? Result.Ok : Errors.Thrown(-62)),
+            Take((state, id) =>
+                !state.TryGetFile(id, out var file) || file is not (ServerFid or DatagramFid { Datagrams.Server: true })
+                ? new Error(Errors.InvalidHandle, "Requires a server from CREATE-SERVER or CREATE-UDP-SERVER.")
+                : state.CloseFile(id)
+                    ? Result.Ok
+                    : Errors.Thrown(-62)
+            ),
 
         ["CLOSE-SOCKET", """
             ( fileid -- )
@@ -256,50 +263,20 @@ internal static partial class Words {
                 ANSWERER CLOSE-SOCKET  SERVER CLOSE-SERVER
 
             It reads what has arrived, as READ-FILE does on a socket, so it suits messages that don't end with a line break.
+            On a socket from OPEN-UDP-SOCKET or CREATE-UDP-SERVER, it reads one datagram, cut to u1 characters if it's longer.
             The connection comes first, as in Gforth.
-            Gforth's READ-SOCKET gives up after a while and leaves an empty string, but this one waits until something arrives or the connection closes.
+            It waits until something arrives or the connection closes, unless SET-SOCKET-TIMEOUT has set a limit, and then it leaves an empty string if nothing arrives in time.
+            Gforth's READ-SOCKET has a limit of 2 milliseconds at first, so a program from Gforth that relies on it sets one.
             The connection can be any file id that reads, such as a string from S>FILE, a layer from OPEN-TEXT or a file id made in Forth, and then it reads what one READ-FILE of it leaves.
             It throws exception -37 if it can't read from the connection.
 
             READ-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: WRITE-SOCKET, READ-LINE, READ-FILE, OPEN-SOCKET
+            See also: WRITE-SOCKET, READ-SOCKET-FROM, SET-SOCKET-TIMEOUT, READ-LINE, READ-FILE, OPEN-SOCKET
             """,
             Waiting.Always
         ] =
-            new(state => {
-                var stateStack = state.Stack;
-                if (stateStack.Count < 3) {
-                    return Errors.Underflow(3);
-                }
-
-                if (!TryPopRegion(state, out var address, out var length)) {
-                    return Errors.Range();
-                }
-
-                if (!state.TryGetFile(stateStack.Pop(), out var file) || !file.CanRead) {
-                    return new Error(Errors.FileError, "Invalid file.");
-                }
-
-                var count = 0;
-
-                try {
-                    var codes = new long[Math.Min(length, 1 << 16)];
-
-                    count = file.Read(codes);
-                    codes.AsSpan(0, count).CopyTo(state.Memory.Span(address, count));
-                }
-                catch (Interruption interruption) {
-                    return interruption.Error;
-                }
-                catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException) {
-                    return new Error(Errors.FileError, $"Unable to read from the connection: {exception.Message}");
-                }
-
-                stateStack.Push(address, count);
-
-                return Result.Ok;
-            }),
+            ReadingSocket(fromServer: false),
 
         ["WRITE-SOCKET", """
             ( addr u fileid -- )
@@ -314,6 +291,7 @@ internal static partial class Words {
                 CALLER CLOSE-SOCKET  ANSWERER CLOSE-SOCKET  SERVER CLOSE-SERVER
 
             It sends each character as a byte, as WRITE-FILE does, so put UTF8 OPEN-TEXT over the connection to send UTF-8 text, and it doesn't add a line break, so use WRITE-LINE for a line.
+            On a socket from OPEN-UDP-SOCKET or CREATE-UDP-SERVER, it sends the string as one datagram.
             The connection can also be a file id made in Forth, a value of WRITER, and then it runs the value's WRITE-FILE and FLUSH-FILE.
             It throws exception -37 if it can't send, as when the connection has broken.
 
@@ -428,12 +406,429 @@ internal static partial class Words {
 
             HOSTNAME is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CREATE-SERVER, GETENV
+            See also: CREATE-SERVER, LOOKUP-HOST, GETENV
             """,
             Lifetime.ShortLived()
         ] =
             new(state => PushText(state, Dns.GetHostName())),
+
+        ["LOOKUP-HOST", """
+            ( addr u xt -- )
+
+            Looks up the addresses of the computer named in the string, and runs the word with the execution token xt on each one.
+            The word gets each address as text, so it takes ( addr u -- ):
+
+                : .ADDRESS ( addr u -- )  TYPE SPACE ;
+                S" 192.168.1.20" ' .ADDRESS LOOKUP-HOST  \ 192.168.1.20
+
+            A name that's already an address gives that address, as here.
+            The word can also use what's under the string on the stack, as with EACH-LINE, so this checks that localhost has an address on this computer, whether it's IPv4 or IPv6:
+
+                : LOOPBACK? ( flag addr u -- flag )  2DUP S" 127.0.0.0/8" IP-IN? >R  S" ::1/128" IP-IN? R> OR OR ;
+                FALSE S" localhost" ' LOOPBACK? LOOKUP-HOST .  \ -1
+
+            It gives the addresses in the order the system gives them, as Go's net.LookupHost does, with IPv6 addresses such as 2001:db8::1 as text too.
+            It finds them all before it runs the word.
+            It throws exception -274 if the name doesn't resolve.
+
+            LOOKUP-HOST isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: HOSTNAME, IP?, IP-IN?, OPEN-SOCKET
+            """,
+            Lifetime.Owner("The address", "LOOKUP-HOST's", "the word finishes, since LOOKUP-HOST uses the same memory for the next address"),
+            Waiting.Always
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                var token = stateStack.Pop();
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                if (!state.TryGetWord(token, out var visit)) {
+                    return Errors.Token();
+                }
+
+                var host = ReadText(state, address, length).ToString();
+
+                if (Resolve(state, host, $"Unable to look up {host}", out var found) is Error error) {
+                    return error;
+                }
+
+                var memory = state.Memory;
+                var buffer = memory.Allocate(64);
+
+                try {
+                    foreach (var each in found) {
+                        stateStack.Push(buffer, memory.Store(buffer, each.ToString()));
+
+                        if (visit.Call(state) is not Ok and var result) {
+                            return result;
+                        }
+
+                        if (state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
+                            return interrupted;
+                        }
+                    }
+
+                    return Result.Ok;
+                }
+                finally {
+                    memory.TryFree(buffer);
+                }
+            }),
+
+        ["OPEN-UDP-SOCKET", """
+            ( addr u n -- fileid )
+
+            Makes a UDP socket that sends datagrams to port n of the computer named in the string, and leaves a file id, fileid, that stands for it.
+            Each WRITE-SOCKET sends one datagram, and each READ-SOCKET reads one that the computer sends back:
+
+                8710 CREATE-UDP-SERVER VALUE STATION
+                S" localhost" 8710 OPEN-UDP-SOCKET VALUE SENSOR
+                S" 21.5" SENSOR WRITE-SOCKET
+                STATION PAD 80 READ-SOCKET-FROM TYPE  \ 21.5
+                S" ok" STATION WRITE-SOCKET
+                SENSOR PAD 80 READ-SOCKET TYPE  \ ok
+                SENSOR CLOSE-SOCKET  STATION CLOSE-SERVER
+
+            UDP doesn't connect, so OPEN-UDP-SOCKET works even when nothing receives on the port, and a datagram can be lost on the way without either end hearing of it.
+            SET-SOCKET-TIMEOUT keeps READ-SOCKET from waiting for ever for an answer that was lost.
+            It reads only the datagrams that come from that computer and port.
+            READ-FILE reads one datagram as READ-SOCKET does, while READ-LINE and EACH-LINE read the datagrams one after another as one stream of bytes, so they suit datagrams that each end with a line break, and WRITE-LINE sends the line and its end as one datagram.
+            It carries bytes, as a connection from OPEN-SOCKET does, so UTF8 OPEN-TEXT puts a layer of UTF-8 text over it.
+            The name can also be an address, and when it has several addresses, the socket sends to the first one the system gives.
+            It throws exception -274 if the name doesn't resolve, and -24 if n isn't from 1 to 65535.
+
+            OPEN-UDP-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CREATE-UDP-SERVER, READ-SOCKET, WRITE-SOCKET, CLOSE-SOCKET, SET-SOCKET-TIMEOUT, OPEN-SOCKET
+            """,
+            Lifetime.Caller("The socket", "CLOSE-SOCKET"),
+            Waiting.Always
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                var port = stateStack.Pop();
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                if (Port(port) is Error invalid) {
+                    return invalid;
+                }
+
+                var host = ReadText(state, address, length).ToString();
+                var failure = $"Unable to send to {host} on port {port}";
+
+                if (Resolve(state, host, failure, out var found) is Error error) {
+                    return error;
+                }
+
+                var socket = new Socket(found[0].AddressFamily, SocketType.Dgram, ProtocolType.Udp);
+
+                try {
+                    socket.Connect(new IPEndPoint(found[0], (int)port));
+                }
+                catch (SocketException exception) {
+                    socket.Dispose();
+                    return new Error(Errors.NetworkFailure, $"{failure}: {exception.Message}");
+                }
+
+                stateStack.Push(state.OpenFile(new DatagramFid(new DatagramStream(socket, state.Scheduler, server: false))));
+
+                return Result.Ok;
+            }),
+
+        ["CREATE-UDP-SERVER", """
+            ( n -- server )
+
+            Makes a UDP socket that receives the datagrams sent to port n of this computer, and leaves server, a number that stands for it.
+            READ-SOCKET-FROM reads each datagram and remembers who sent it, so WRITE-SOCKET on the server answers them:
+
+                8711 CREATE-UDP-SERVER VALUE STATION
+                S" localhost" 8711 OPEN-UDP-SOCKET VALUE SENSOR
+                S" 21.5" SENSOR WRITE-SOCKET
+                STATION PAD 80 READ-SOCKET-FROM TYPE  \ 21.5
+                S" ok" STATION WRITE-SOCKET
+                SENSOR PAD 80 READ-SOCKET TYPE  \ ok
+                SENSOR CLOSE-SOCKET  STATION CLOSE-SERVER
+
+            It receives on every network the computer is on, for IPv4 and IPv6 at once, as CREATE-SERVER listens on both, so Gforth's CREATE-UDP-SERVER6 and CREATE-UDP-SERVER46 aren't needed.
+            SOCKET-PEER gives the address and port of the last datagram's sender.
+            WRITE-SOCKET throws exception -37 until the server has read a datagram, since there's no one to answer yet.
+            It throws exception -274 if it can't receive on the port, usually because another program already uses it, and -24 if n isn't from 1 to 65535.
+
+            CREATE-UDP-SERVER is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: READ-SOCKET-FROM, OPEN-UDP-SOCKET, SOCKET-PEER, CLOSE-SERVER, CREATE-SERVER
+            """,
+            Lifetime.Caller("The server", "CLOSE-SERVER")
+        ] =
+            Take((state, port) => {
+                if (state.Inspecting) {
+                    return Errors.Inspecting();
+                }
+
+                if (Port(port) is Error invalid) {
+                    return invalid;
+                }
+
+                var socket = new Socket(SocketType.Dgram, ProtocolType.Udp);
+
+                try {
+                    if (OperatingSystem.IsWindows()) {
+                        socket.IOControl(UdpConnectionReset, [0, 0, 0, 0], null);
+                    }
+
+                    socket.Bind(new IPEndPoint(socket.AddressFamily == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any, (int)port));
+                }
+                catch (SocketException exception) {
+                    socket.Dispose();
+                    return new Error(Errors.NetworkFailure, $"Unable to receive on port {port}: {exception.Message}");
+                }
+
+                state.Stack.Push(state.OpenFile(new DatagramFid(new DatagramStream(socket, state.Scheduler, server: true))));
+
+                return Result.Ok;
+            }),
+
+        ["READ-SOCKET-FROM", """
+            ( server addr u1 -- addr u2 )
+
+            Waits for a datagram to arrive at the server, from CREATE-UDP-SERVER, then stores it in memory at addr and leaves it as a string, cut to u1 characters if it's longer.
+            It remembers who sent the datagram, so WRITE-SOCKET on the server answers them, and SOCKET-PEER gives their address:
+
+                8712 CREATE-UDP-SERVER VALUE STATION
+                S" 127.0.0.1" 8712 OPEN-UDP-SOCKET VALUE SENSOR
+                S" 21.5" SENSOR WRITE-SOCKET
+                STATION PAD 80 READ-SOCKET-FROM TYPE  \ 21.5
+                STATION SOCKET-PEER DROP TYPE  \ 127.0.0.1
+                SENSOR CLOSE-SOCKET  STATION CLOSE-SERVER
+
+            The rest of a datagram longer than u1 is lost, as it is in Gforth and in C's recv.
+            An empty datagram carries nothing to read, so it's skipped.
+            READ-SOCKET and READ-FILE read from the server the same way, and remember the sender too.
+            SET-SOCKET-TIMEOUT sets how long it waits, and then it leaves an empty string if nothing arrives in time.
+            It throws exception -269 if server isn't one from CREATE-UDP-SERVER, and -37 if it can't read from it.
+
+            READ-SOCKET-FROM is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: CREATE-UDP-SERVER, READ-SOCKET, WRITE-SOCKET, SOCKET-PEER, SET-SOCKET-TIMEOUT
+            """,
+            Waiting.Always
+        ] =
+            ReadingSocket(fromServer: true),
+
+        ["SOCKET-PEER", """
+            ( fileid -- addr u n )
+
+            Leaves the address and port n of the computer at the other end of the connection fileid, or for a server from CREATE-UDP-SERVER, of whoever sent the last datagram it read.
+
+                8713 CREATE-SERVER VALUE SERVER
+                S" 127.0.0.1" 8713 OPEN-SOCKET VALUE CALLER
+                SERVER ACCEPT-SOCKET VALUE ANSWERER
+                CALLER SOCKET-PEER . TYPE  \ 8713 127.0.0.1
+                ANSWERER SOCKET-PEER DROP TYPE  \ 127.0.0.1
+                CALLER CLOSE-SOCKET  ANSWERER CLOSE-SOCKET  SERVER CLOSE-SERVER
+
+            The address is text, such as 192.168.1.20 or 2001:db8::1, which IP-IN? can check against a range.
+            A server listens for IPv4 and IPv6 at once, and an IPv4 address that reaches it is given as IPv4 rather than as ::ffff:192.168.1.20.
+            The file id can be a connection from OPEN-SOCKET or ACCEPT-SOCKET, a socket from OPEN-UDP-SOCKET, a server from CREATE-UDP-SERVER, or a layer from OPEN-TEXT over any of them.
+            A server from CREATE-UDP-SERVER that hasn't read a datagram yet leaves an empty string and 0.
+            It throws exception -269 if fileid isn't one of these.
+
+            SOCKET-PEER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: OPEN-SOCKET, ACCEPT-SOCKET, READ-SOCKET-FROM, IP-IN?
+            """,
+            Lifetime.ShortLived("The address")
+        ] =
+            Take((state, id) => {
+                static Error NotSocket() =>
+                    new(Errors.InvalidHandle, "Requires a socket from OPEN-SOCKET, ACCEPT-SOCKET, OPEN-UDP-SOCKET or CREATE-UDP-SERVER.");
+                    
+                EndPoint? peer;
+
+                if (!state.TryGetFile(id, out var file)) {
+                    return NotSocket();
+                }
+
+                try {
+                    switch (file.Beneath) {
+                        case DatagramFid datagrams:
+                            peer = datagrams.Datagrams.Peer;
+                            break;
+                        case StreamFid { Connection: { } connection }:
+                            peer = connection.Peer;
+                            break;
+                        default:
+                            return NotSocket();
+                    }
+                }
+                catch (Exception exception) when (exception is SocketException or ObjectDisposedException) {
+                    return new Error(Errors.FileError, $"Unable to find the other end of the connection: {exception.Message}");
+                }
+
+                var text = peer is IPEndPoint { Address: var ip }
+                    ? (ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip).ToString()
+                    : "";
+
+                if (PushText(state, text) is Error error) {
+                    return error;
+                }
+
+                state.Stack.Push(peer is IPEndPoint point ? point.Port : 0);
+
+                return Result.Ok;
+            }),
+
+        ["SET-SOCKET-TIMEOUT", """
+            ( u -- )
+
+            Makes READ-SOCKET and READ-SOCKET-FROM leave an empty string when nothing arrives within u milliseconds, rather than waiting for ever, so a lost datagram or a quiet connection doesn't hold the program up.
+
+                8714 CREATE-UDP-SERVER VALUE STATION
+                100 SET-SOCKET-TIMEOUT
+                STATION PAD 80 READ-SOCKET-FROM NIP .  \ 0
+                0 SET-SOCKET-TIMEOUT
+                STATION CLOSE-SERVER
+
+            0, the setting at first, waits for ever.
+            On a connection from OPEN-SOCKET or ACCEPT-SOCKET, an empty string then means either that nothing arrived in time or that the other end closed the connection.
+            The timeout covers READ-SOCKET and READ-SOCKET-FROM only, as in Gforth, so READ-LINE, READ-FILE and EACH-LINE still wait until something arrives, and TIMEOUT-EXECUTE limits them instead.
+            It covers them on a connection, a UDP socket or server, and a layer from OPEN-TEXT over one of them, while READ-SOCKET of any other file id waits as READ-FILE does.
+            Each task has its own timeout, which starts at 0, so a task that reads with a timeout sets it itself.
+            It counts real time, as waits for the network do under FAKE-CLOCK-EXECUTE.
+            Gforth counts microseconds, so a program from Gforth may need its number divided by 1000.
+
+            SET-SOCKET-TIMEOUT is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: GET-SOCKET-TIMEOUT, READ-SOCKET, READ-SOCKET-FROM, TIMEOUT-EXECUTE
+            """
+        ] =
+            Take((state, milliseconds) => state.Job.SocketTimeout = milliseconds),
+
+        ["GET-SOCKET-TIMEOUT", """
+            ( -- u )
+
+            Leaves how many milliseconds READ-SOCKET and READ-SOCKET-FROM wait for something to arrive, which SET-SOCKET-TIMEOUT sets, or 0 if they wait for ever.
+
+                GET-SOCKET-TIMEOUT .  \ 0
+                500 SET-SOCKET-TIMEOUT  GET-SOCKET-TIMEOUT .  \ 500
+                0 SET-SOCKET-TIMEOUT
+
+            Each task has its own timeout, which starts at 0.
+            Gforth counts microseconds, so a program from Gforth may need its number divided by 1000.
+
+            GET-SOCKET-TIMEOUT is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SET-SOCKET-TIMEOUT
+            """
+        ] =
+            new(state => {
+                state.Stack.Push(state.Job.SocketTimeout);
+                return Result.Ok;
+            }),
     };
+
+    private const int UdpConnectionReset = unchecked((int)0x9800000C);
+
+    private static Word ReadingSocket(bool fromServer) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 3) {
+            return Errors.Underflow(3);
+        }
+
+        if (!TryPopRegion(state, out var address, out var length)) {
+            return Errors.Range();
+        }
+
+        var id = stateStack.Pop();
+
+        if (fromServer && (!state.TryGetFile(id, out var server) || server.Beneath is not DatagramFid { Datagrams.Server: true })) {
+            return new Error(Errors.InvalidHandle, "Requires a server from CREATE-UDP-SERVER.");
+        }
+
+        if (!state.TryGetFile(id, out var file) || !file.CanRead) {
+            return new Error(Errors.FileError, "Invalid file.");
+        }
+
+        var timeout = state.Job.SocketTimeout;
+        var count = 0;
+
+        try {
+            var codes = new long[Math.Min(length, 1 << 16)];
+
+            Patient(file, timeout);
+            count = file.Read(codes);
+            codes.AsSpan(0, count).CopyTo(state.Memory.Span(address, count));
+        }
+        catch (SocketTimeout) {
+            count = 0;
+        }
+        catch (Interruption interruption) {
+            return interruption.Error;
+        }
+        catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException) {
+            return new Error(Errors.FileError, $"Unable to read from the connection: {exception.Message}");
+        }
+        finally {
+            Patient(file, 0);
+        }
+
+        stateStack.Push(address, count);
+
+        return Result.Ok;
+    });
+
+    private static void Patient(Fid file, long timeout) {
+        switch (file.Beneath) {
+            case DatagramFid datagrams:
+                datagrams.Datagrams.Timeout = timeout;
+                break;
+            case StreamFid { Connection: { } connection }:
+                connection.Timeout = timeout;
+                break;
+        }
+    }
+
+    private static Result Resolve(State state, string host, string failure, out IPAddress[] found) {
+        found = [];
+
+        if (state.Inspecting) {
+            return Errors.Inspecting();
+        }
+
+        if (host.Length == 0) {
+            return new Error(Errors.NetworkFailure, "Unable to look up an empty host name.");
+        }
+
+        using var cancel = new CancellationTokenSource();
+        var lookup = Dns.GetHostAddressesAsync(host, cancel.Token);
+
+        if (Await(state, lookup, cancel, failure) is Error error) {
+            return error;
+        }
+
+        if (lookup.Result.Length == 0) {
+            return new Error(Errors.NetworkFailure, $"{failure}: The name has no addresses.");
+        }
+
+        found = lookup.Result;
+
+        return Result.Ok;
+    }
 
     private static Result Await(State state, Task task, CancellationTokenSource cancel, string failure) {
         if (state.Scheduler.Await(task, waits: "waits for the network") is Error error) {
