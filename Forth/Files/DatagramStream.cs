@@ -17,6 +17,9 @@ internal class DatagramStream(Socket socket, Scheduler scheduler, bool server) :
     public EndPoint? Peer =>
         server ? Sender : socket.RemoteEndPoint;
 
+    public EndPoint? Local =>
+        socket.LocalEndPoint;
+
     public bool Holding => start < end;
 
     public override bool CanRead => true;

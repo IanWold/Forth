@@ -423,7 +423,9 @@ public class SignalTests {
         var workspace = await Workspace(nameof(ASignalStopsAServerAndTheRequestsItIsAnswering), ("serve.fth", $"""
             : LET-GO ( x -- )  DROP ." Request released" CR ;
             : KEEP-WAITING ( -- )  0 ['] LET-GO EXECUTE-LATER DROP  ." Holding" CR  STDOUT FLUSH-FILE THROW  60000 MS ;
-            {Waiting}ALSO NET  8834 ' KEEP-WAITING HTTP-SERVE
+            {Waiting}ALSO NET  0 CREATE-SERVER VALUE LISTENER
+            LISTENER SERVER-PORT . CR  STDOUT FLUSH-FILE THROW
+            LISTENER ' KEEP-WAITING HTTP-SERVE-ON
             .( Never) CR
             """
         ));
@@ -434,16 +436,11 @@ public class SignalTests {
 
             Assert.Equal("Waiting", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
 
+            var port = int.Parse((await forth.StandardOutput.ReadLineAsync(cancellation))!.Trim());
+
             using var client = new TcpClient();
 
-            for (var tries = 0; !client.Connected; tries++) {
-                try {
-                    await client.ConnectAsync("localhost", 8834, cancellation);
-                }
-                catch (SocketException) when (tries < 50) {
-                    await Task.Delay(100, cancellation);
-                }
-            }
+            await client.ConnectAsync("localhost", port, cancellation);
 
             var stream = client.GetStream();
 
