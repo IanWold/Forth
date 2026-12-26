@@ -302,6 +302,25 @@ EXPORT int32_t fail_after(int32_t ms, int32_t code) {
 }
 #endif
 
+static int32_t gathered;
+static int32_t missed;
+
+EXPORT int32_t gather(int32_t count) {
+    int32_t arrived = __atomic_add_fetch(&gathered, 1, __ATOMIC_SEQ_CST);
+    int32_t all = (arrived + count - 1) / count * count;
+
+    for (int32_t i = 0; __atomic_load_n(&gathered, __ATOMIC_SEQ_CST) < all; i++) {
+        if (i == 6000 || __atomic_load_n(&missed, __ATOMIC_SEQ_CST)) {
+            __atomic_store_n(&missed, 1, __ATOMIC_SEQ_CST);
+            return 0;
+        }
+
+        sleep_ms(10);
+    }
+
+    return 1;
+}
+
 static int64_t uploaded;
 
 EXPORT int64_t upload(int64_t (*read)(char *buffer, int64_t room)) {
