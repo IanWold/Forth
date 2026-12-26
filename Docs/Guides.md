@@ -54,6 +54,10 @@ Running words side by side in tasks, passing work between them through channels,
 
 Fetching web pages, talking to web services, serving HTTP, making connections and servers of your own, and talking to boards over serial ports.
 
+### [Databases](Databases.md)
+
+Keeping data in SQLite, in a file or in memory: running SQL, reading rows, binding parameters, transactions, tasks that share a database, and writing a driver of your own, and then talking to Redis over a socket.
+
 ### [The Terminal](Terminal.md)
 
 Printing in color, drawing on the screen, graphs and charts that can be saved as pictures, and turtle graphics.

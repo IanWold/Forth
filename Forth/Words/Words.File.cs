@@ -967,7 +967,7 @@ internal static partial class Words {
                 S" example.fth" INCLUDED  \ 5
 
             If it's used in a file, it looks for the other file in the same folder first, and then in the current folder.
-            It always loads a file, so S" sqlite" INCLUDED loads a file named sqlite, where REQUIRED loads the package of that name.
+            It always loads a file, so S" markdown" INCLUDED loads a file named markdown, where REQUIRED loads the package of that name.
             It throws exception -38 if it can't find the file.
 
             Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk.
@@ -991,7 +991,7 @@ internal static partial class Words {
             The name ends at the next space, so use INCLUDED for a file with a space in its name.
 
             If it's used in a file, it looks for the other file in the same folder first, and then in the current folder.
-            It always loads a file, so INCLUDE sqlite loads a file named sqlite, where REQUIRE loads the package of that name.
+            It always loads a file, so INCLUDE markdown loads a file named markdown, where REQUIRE loads the package of that name.
             It throws exception -38 if it can't find the file.
 
             Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk.
@@ -1043,9 +1043,9 @@ internal static partial class Words {
             The name ends at the next space, so use REQUIRED for a file with a space in its name.
 
             If it's used in a file, it looks for the other file in the same folder first, and then in the current folder.
-            A name with only lowercase letters, digits and hyphens, such as sqlite, is always a package, which is a folder of Forth that ians-forth --get fetched, and never a file.
-            It loads the package's main file, which MAIN in the package's project.fth names, or sqlite.fth, and a path such as sqlite/extras.fth loads another file in the package.
-            To load a file with a name like a package's, start it with ./, as in REQUIRE ./sqlite.
+            A name with only lowercase letters, digits and hyphens, such as markdown, is always a package, which is a folder of Forth that ians-forth --get fetched, and never a file.
+            It loads the package's main file, which MAIN in the package's project.fth names, or markdown.fth, and a path such as markdown/extras.fth loads another file in the package.
+            To load a file with a name like a package's, start it with ./, as in REQUIRE ./markdown.
 
             In a project, the name has to be one that DEPENDS in the program's project.fth gives a package, and in a package's files, one that the package's own project.fth gives.
             Outside a project, your own packages folder works the same way.

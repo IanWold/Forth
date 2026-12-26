@@ -78,7 +78,16 @@ internal record Implementation : Word {
         Description = interfaces.Length == 0
             ? $"( x -- value )\n\nMakes a value from x, which {Name}'s methods get in place of the value."
             : $"( x -- value )\n\nMakes a value of {Interface.Join(interfaces.Select(owner => owner.Name))} from x, which {Name}'s methods get in place of the value.";
-        Lifetime = Lifetime.Caller("The value", MethodsOf(Interface.Closer) is null ? "FREE" : "CLOSE-FILE");
+
+        var release = MethodsOf(Interface.Closer) is not null
+            ? "CLOSE-FILE"
+            : MethodsOf(Interface.Database) is not null
+                ? "CLOSE-DB"
+                : MethodsOf(Interface.Statement) is not null
+                    ? "FINALIZE"
+                    : "FREE";
+
+        Lifetime = Lifetime.Caller("The value", release);
     }
 
     public void Finish() {

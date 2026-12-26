@@ -39,6 +39,8 @@ S" nettest.fth" INCLUDED
 S" httptest.fth" INCLUDED
 S" servetest.fth" INCLUDED
 S" serialtest.fth" INCLUDED
+S" sqltest.fth" INCLUDED
+S" sqlitetest.fth" INCLUDED
 S" streamtest.fth" INCLUDED
 S" adaptertest.fth" INCLUDED
 S" conformancetest.fth" INCLUDED

@@ -29,11 +29,11 @@ internal static partial class Words {
 
             Says, in a project file, that the program uses a package, and where ians-forth --get finds it: the package's name, the git repository it comes from, and the tag of the version to use.
 
-                DEPENDS sqlite https://github.com/someone/sqlite-forth v1.2.0
+                DEPENDS markdown https://github.com/someone/markdown-forth v1.2.0
 
-            The program loads the package by its name, with REQUIRE sqlite, so a name has only lowercase letters, digits and hyphens.
-            The name is only this project's name for the package: --get puts it in a folder named for its repository, such as packages/github.com/someone/sqlite-forth, so two packages can use the same name for different repositories.
-            The repository's URL can start with https:// or ssh://, be an ssh address such as git@github.com:someone/sqlite-forth, or be a folder on this computer, relative to project.fth.
+            The program loads the package by its name, with REQUIRE markdown, so a name has only lowercase letters, digits and hyphens.
+            The name is only this project's name for the package: --get puts it in a folder named for its repository, such as packages/github.com/someone/markdown-forth, so two packages can use the same name for different repositories.
+            The repository's URL can start with https:// or ssh://, be an ssh address such as git@github.com:someone/markdown-forth, or be a folder on this computer, relative to project.fth.
             The tag is a version, such as v1.2.0 or v2.0.0-beta.1.
 
             When packages need different versions of another package, --get uses the newest version that any of them asks for, and stops if they ask for different major versions, or for different minor versions before 1.0.

@@ -6,6 +6,7 @@ internal static class Kinds {
         "addr", "a-addr", "xt", "nt", "wid", "ior", "r", "fileid", "fam", "encoding",
         "$addr", "a", "b", "dirid", "fs", "server", "interface", "value",
         "vector", "table", "channel", "scanner", "json", "xml", "lib", "color", "reg",
+        "db", "stmt",
     ];
 
     public static string? Of(ReadOnlySpan<char> item) {

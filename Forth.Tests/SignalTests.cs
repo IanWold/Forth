@@ -232,6 +232,40 @@ public class SignalTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task CtrlCAtThePromptStopsAnSQLiteQuery() {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = await Workspace(nameof(CtrlCAtThePromptStopsAnSQLiteQuery));
+        using var forth = Start(workspace, Forth);
+
+        try {
+            var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+            await forth.StandardInput.WriteLineAsync("""REQUIRE sqlite  ALSO SQL  S" :memory:" OPEN-SQLITE VALUE WEATHER  S" WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n" WEATHER PREPARE VALUE ENDLESS  .( Waiting) CR  STDOUT FLUSH-FILE THROW  ENDLESS ' STEP CATCH .""".AsMemory(), cancellation);
+            await forth.StandardInput.FlushAsync(cancellation);
+
+            Assert.Equal("Waiting", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
+
+            await Task.Delay(300, cancellation);
+            await Send(forth, "INT");
+            await forth.StandardInput.WriteLineAsync("""CR S" SELECT 6 * 7" WEATHER PREPARE DUP STEP DROP 0 OVER COLUMN@ . FINALIZE  ENDLESS FINALIZE  WEATHER CLOSE-DB""".AsMemory(), cancellation);
+            await forth.StandardInput.WriteLineAsync("BYE".AsMemory(), cancellation);
+            forth.StandardInput.Close();
+            await forth.WaitForExitAsync(cancellation).WaitAsync(TimeSpan.FromSeconds(5), cancellation);
+
+            var printed = await forth.StandardOutput.ReadToEndAsync(cancellation);
+
+            Assert.StartsWith("-28 ", printed);
+            Assert.Contains("\n42 ", printed);
+            Assert.Empty(await errors);
+        }
+        finally {
+            forth.Kill();
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task OtherTasksRunUntilABlockingFunctionThatASignalStoppedReturns() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
