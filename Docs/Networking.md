@@ -1,4 +1,4 @@
-Ian's Forth can fetch web pages, talk to web services, and make TCP connections and servers of its own. It can also talk to a board such as an Arduino over a serial port. The words for the network are in the `NET` word list, so put it in the search order first with `ALSO NET`. The ones that talk to web servers, such as `HTTP-GET`, come from the `net` package, which comes with Ian's Forth, so `REQUIRE net` loads them without fetching anything. This guide assumes you've read the [tutorial](Tutorial.md), and it reads JSON the way that [Text and Data](Data.md) shows.
+Ian's Forth can fetch web pages, talk to web services, make TCP connections and servers of its own, and send and receive UDP datagrams. It can also talk to a board such as an Arduino over a serial port. The words for the network are in the `NET` word list, so put it in the search order first with `ALSO NET`. The ones that talk to web servers, such as `HTTP-GET`, come from the `net` package, which comes with Ian's Forth, so `REQUIRE net` loads them without fetching anything. This guide assumes you've read the [tutorial](Tutorial.md), and it reads JSON the way that [Text and Data](Data.md) shows.
 
 The examples ask a test server on port 8765, which Ian's Forth's tests start. To try them, put the address of a real server in place of `http://localhost:8765`.
 
@@ -87,6 +87,53 @@ ALSO NET
 While `ians-forth server.fth` runs, `nc localhost 8080` prints the greeting, until Ctrl+C stops the server.
 
 Other tasks get a turn while a network word waits, so a task can run a server, or wait for a page, while the rest of the program goes on. Each task has its own headers for `HTTP-HEADER` and `HTTP-HEADER@`, so tasks that make requests at the same time don't mix them up.
+
+## Datagrams
+
+UDP sends separate messages, called datagrams, rather than a stream, and nothing connects first, so it suits small messages such as a sensor's readings, where a lost one matters less than a slow one. `CREATE-UDP-SERVER` receives the datagrams sent to a port, and `OPEN-UDP-SOCKET` makes a socket that sends them to one. Each `WRITE-SOCKET` sends one datagram, and `READ-SOCKET-FROM` reads one and remembers who sent it, so a `WRITE-SOCKET` on the server answers them:
+
+```forth
+8715 CREATE-UDP-SERVER VALUE STATION
+S" localhost" 8715 OPEN-UDP-SOCKET VALUE SENSOR
+S" 21.5" SENSOR WRITE-SOCKET
+STATION PAD 80 READ-SOCKET-FROM TYPE  \ 21.5
+S" ok" STATION WRITE-SOCKET
+SENSOR PAD 80 READ-SOCKET TYPE  \ ok
+```
+
+A datagram can be lost on the way without either end hearing of it, so a program that waits for an answer shouldn't wait for ever. `SET-SOCKET-TIMEOUT` makes `READ-SOCKET` and `READ-SOCKET-FROM` give up after a number of milliseconds and leave an empty string:
+
+```forth
+100 SET-SOCKET-TIMEOUT
+SENSOR PAD 80 READ-SOCKET NIP .  \ 0
+0 SET-SOCKET-TIMEOUT
+SENSOR CLOSE-SOCKET  STATION CLOSE-SERVER
+```
+
+The timeout works on a connection from `OPEN-SOCKET` too, where an empty string can also mean that the other end closed it. It covers those two words only, as in Gforth, so `READ-LINE` and `EACH-LINE` still wait until something arrives, and `TIMEOUT-EXECUTE` limits them instead. Each task has its own timeout, so a task that asks a sensor for a reading can give up quickly while another serves connections that wait as long as they need to.
+
+## Addresses
+
+`SOCKET-PEER` gives the address and port at the other end of a connection, or of the last datagram's sender, and `IP-IN?` checks an address against a range of them written in CIDR form, such as `10.0.0.0/8`, so a server can tell a computer on its own network from one outside it:
+
+```forth
+8716 CREATE-UDP-SERVER TO STATION
+S" 127.0.0.1" 8716 OPEN-UDP-SOCKET TO SENSOR
+S" 21.5" SENSOR WRITE-SOCKET
+STATION PAD 80 READ-SOCKET-FROM 2DROP
+STATION SOCKET-PEER DROP  S" 127.0.0.0/8" IP-IN? .  \ -1
+SENSOR CLOSE-SOCKET  STATION CLOSE-SERVER
+```
+
+`LOOKUP-HOST` runs a word on each address that a name stands for, IPv4 and IPv6, in the order the system gives them, and an address stands for itself. `IP?` tells an address from a name:
+
+```forth
+: .ADDRESS ( addr u -- )  TYPE SPACE ;
+S" 192.168.1.20" ' .ADDRESS LOOKUP-HOST  \ 192.168.1.20
+S" weather.example" IP? .  \ 0
+```
+
+`IP?` and `IP-IN?` don't use the network, so they're in the `FORTH` word list rather than `NET`, for a program that reads addresses from a log, say, and never opens a socket.
 
 ## Serial ports
 

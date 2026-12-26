@@ -367,3 +367,34 @@ T{ S" &amp;" >HTML S" &amp;amp;" S= -> TRUE }T
 T{ S" café ☕ plain" >HTML S" café ☕ plain" S= -> TRUE }T
 T{ S" " >HTML NIP -> 0 }T
 T{ 0 -1 ' >HTML CATCH NIP NIP -> -9 }T
+
+TESTING IP? IP-IN?
+
+T{ S" 0.0.0.0" IP? S" 192.168.1.20" IP? S" 255.255.255.255" IP? -> TRUE TRUE TRUE }T
+T{ S" ::" IP? S" ::1" IP? S" 2001:db8::1" IP? S" 2001:DB8::AB:CD" IP? -> TRUE TRUE TRUE TRUE }T
+T{ S" 1:2:3:4:5:6:7:8" IP? S" 1::" IP? S" 1:2:3:4:5:6:7::" IP? S" ::2:3:4:5:6:7:8" IP? S" 0001:00a::" IP? -> TRUE TRUE TRUE TRUE TRUE }T
+T{ S" ::ffff:192.168.1.20" IP? S" ::1.2.3.4" IP? S" 1:2:3:4:5:6:1.2.3.4" IP? -> TRUE TRUE TRUE }T
+T{ S" fe80::1%eth0" IP? S" fe80::%2" IP? S" ::ffff:1.2.3.4%en0" IP? -> TRUE TRUE TRUE }T
+T{ S" " IP? S" 1" IP? S" 1.2.3" IP? S" 1.2.3.4.5" IP? S" 256.0.0.1" IP? S" 1.2.3.256" IP? -> FALSE FALSE FALSE FALSE FALSE FALSE }T
+T{ S" 01.2.3.4" IP? S" 1.2.3.04" IP? S" 1.2.3.00" IP? S" 1..2.3" IP? S" .1.2.3" IP? S" 1.2.3." IP? -> FALSE FALSE FALSE FALSE FALSE FALSE }T
+T{ S"  1.2.3.4" IP? S" 1.2.3.4 " IP? S" 1.2.3.4:80" IP? S" 1.2.3.4%eth0" IP? S" 0x7f.0.0.1" IP? S" １.２.３.４" IP? -> FALSE FALSE FALSE FALSE FALSE FALSE }T
+T{ S" [::1]" IP? S" ::1/128" IP? S" 1:2:3:4:5:6:7:8:9" IP? S" 1:2:3:4:5:6:7:8::" IP? S" :::1" IP? S" 1::2::3" IP? -> FALSE FALSE FALSE FALSE FALSE FALSE }T
+T{ S" 12345::" IP? S" ::g" IP? S" fe80::1%" IP? S" %eth0" IP? S" 1:2:3:4:5:1.2.3.4" IP? S" ::1.2.3" IP? -> FALSE FALSE FALSE FALSE FALSE FALSE }T
+T{ S" ::01.2.3.4" IP? S" 1:" IP? S" :1" IP? S" 1:2:3:4:5:6:7" IP? S" ::ffff:1.2.3.4:5" IP? S" weather.example" IP? -> FALSE FALSE FALSE FALSE FALSE FALSE }T
+T{ 0 -1 ' IP? CATCH NIP NIP -> -9 }T
+
+T{ S" 10.1.2.3" S" 10.0.0.0/8" IP-IN? S" 11.0.0.1" S" 10.0.0.0/8" IP-IN? -> TRUE FALSE }T
+T{ S" 10.1.2.3" S" 10.1.2.3/32" IP-IN? S" 10.1.2.4" S" 10.1.2.3/32" IP-IN? S" 8.8.8.8" S" 0.0.0.0/0" IP-IN? -> TRUE FALSE TRUE }T
+T{ S" 192.168.1.200" S" 192.168.1.128/25" IP-IN? S" 192.168.1.100" S" 192.168.1.128/25" IP-IN? -> TRUE FALSE }T
+T{ S" 172.31.255.255" S" 172.16.0.0/12" IP-IN? S" 172.32.0.0" S" 172.16.0.0/12" IP-IN? -> TRUE FALSE }T
+T{ S" 10.1.2.3" S" 10.200.0.0/8" IP-IN? S" 10.1.2.3" S" 10.0.0.0/0" IP-IN? -> TRUE TRUE }T
+T{ S" 2001:db8::1" S" 2001:db8::/32" IP-IN? S" 2001:db9::1" S" 2001:db8::/32" IP-IN? S" ::1" S" ::1/128" IP-IN? S" 2001:db8::1" S" ::/0" IP-IN? -> TRUE FALSE TRUE TRUE }T
+T{ S" fe80::1" S" fe80::/10" IP-IN? S" febf::1" S" fe80::/10" IP-IN? S" fec0::1" S" fe80::/10" IP-IN? -> TRUE TRUE FALSE }T
+T{ S" 10.1.2.3" S" ::/0" IP-IN? S" ::ffff:10.1.2.3" S" 10.0.0.0/8" IP-IN? S" ::ffff:10.1.2.3" S" ::ffff:10.0.0.0/104" IP-IN? -> FALSE FALSE TRUE }T
+T{ S" fe80::1%eth0" S" fe80::/10" IP-IN? S" not an address" S" 10.0.0.0/8" IP-IN? S" " S" 10.0.0.0/8" IP-IN? -> FALSE FALSE FALSE }T
+
+: RANGE-ERROR ( addr u -- n )  S" 10.1.2.3" 2SWAP ['] IP-IN? CATCH >R 2DROP 2DROP R> ;
+T{ S" 10.0.0.0" RANGE-ERROR S" 10.0.0.0/33" RANGE-ERROR S" ::/129" RANGE-ERROR S" 10.0.0.0/08" RANGE-ERROR -> -24 -24 -24 -24 }T
+T{ S" 10.0.0.0/" RANGE-ERROR S" 10.0.0.0/+8" RANGE-ERROR S" 10.0.0/8" RANGE-ERROR S" 10.0.0.0/8/8" RANGE-ERROR -> -24 -24 -24 -24 }T
+T{ S" fe80::%eth0/10" RANGE-ERROR S" /8" RANGE-ERROR S" " RANGE-ERROR S" 10.0.0.0/1000" RANGE-ERROR -> -24 -24 -24 -24 }T
+T{ S" 10.1.2.3" 0 -1 ' IP-IN? CATCH >R 2DROP 2DROP R> -> -9 }T

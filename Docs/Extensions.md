@@ -123,7 +123,7 @@ A vector is a list that grows as you add to it, and a table keeps a value under 
 
 `HTTP-GET` fetches a web page, over HTTP or HTTPS, and the words for the other methods, such as `HTTP-POST`, talk to web services. They're in the `net` package, which comes with Ian's Forth, after `REQUIRE net`, and go through libcurl on Linux and macOS and WinHTTP on Windows.
 
-Sockets make TCP connections that the file words read and write as bytes, `OPEN-TEXT` puts a layer of UTF-8 text over one, and `SERVE` runs a word on every connection to a port, so a server only takes a few lines. These words are in the `NET` word list, and [Networking](Networking.md) shows them at work.
+Sockets make TCP connections that the file words read and write as bytes, `OPEN-TEXT` puts a layer of UTF-8 text over one, and `SERVE` runs a word on every connection to a port, so a server only takes a few lines. UDP sockets send and receive datagrams, `SET-SOCKET-TIMEOUT` keeps a read from waiting for ever, and `LOOKUP-HOST` finds the addresses that a name stands for. These words are in the `NET` word list, and [Networking](Networking.md) shows them at work, with `IP?` and `IP-IN?`, which check addresses and ranges without the network.
 
 `OPEN-SERIAL` opens a serial port, which is how a computer talks to a microcontroller board such as an Arduino, and the file words read and write its bytes like a socket's. `EACH-SERIAL-PORT` finds the ports a computer has. They're in the `serial` package, which comes with Ian's Forth, after `REQUIRE serial`, and [Networking](Networking.md) has an example of each.
 
