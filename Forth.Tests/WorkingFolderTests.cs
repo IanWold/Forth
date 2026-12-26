@@ -178,7 +178,7 @@ public class WorkingFolderTests {
         var script = ("", $"{boom}:2:1: error: /: Division by zero. [-10]\n  at BOOM ({boom}:1:22)\n", 1);
 
         Assert.Equal(script, await Both(null, boom));
-        Assert.Equal(("3 \n", "BOOM: /: Division by zero.\n", 1), await Both(null, "-e", ": BOOM ( -- n )  1 0 / ;  1 2 + .  BOOM"));
+        Assert.Equal(("3 ", "BOOM: /: Division by zero.\n", 1), await Both(null, "-e", ": BOOM ( -- n )  1 0 / ;  1 2 + .  BOOM"));
         Assert.Equal(("", "Unable to read boom.fth: The current folder has been deleted.\n", 1), await Deleted(null, "boom.fth"));
         Assert.Equal(("", "Unable to read boom.fth: The current folder has been deleted.\n", 1), await Deleted(null, "--check", "boom.fth"));
         Assert.Equal(("0 tests passed, 1 failed.\n", "Unable to read boom.fth: The current folder has been deleted.\n", 1), await Deleted(null, "--test", "boom.fth"));

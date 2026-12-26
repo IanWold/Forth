@@ -846,7 +846,7 @@ public class PackageTests {
         Assert.Equal((0, "Checked station v1.0.0 from ../repos/station\n", ""), await Run(workspace, "app", "--get", "--check"));
         Assert.False(File.Exists(loaded));
 
-        Assert.Equal((0, "21 \n", ""), await Run(workspace, "app", "-e", "REQUIRE station READING ."));
+        Assert.Equal((0, "21 ", ""), await Run(workspace, "app", "-e", "REQUIRE station READING ."));
         Assert.True(File.Exists(loaded));
 
         var got = await Run(workspace, "careful", "--get");

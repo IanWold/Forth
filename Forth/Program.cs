@@ -166,22 +166,22 @@ static int Exit(Result result, Output output, bool unjoined, int signalled, Json
 
     switch (result) {
         case Error { Code: Errors.UserInterrupt } when signalled > 0:
-            output.EndLine();
+            output.EndLastLine();
             return Signals.Stop(signalled);
 
         case Error { Code: Errors.ClosedOutput } when output.Closed:
             return Signals.Lost();
 
         case Error { Code: Errors.Quit } or Ok or Bye { Given: false }:
-            output.EndLine();
+            output.EndLastLine();
             return unjoined ? 1 : 0;
 
         case Bye { Status: var status }:
-            output.EndLine();
+            output.EndLastLine();
             return status;
 
         case Error { Code: Errors.Abort }:
-            output.EndLine();
+            output.EndLastLine();
             return 1;
 
         case Error { Misuse: { } hint } error when report is null:
@@ -451,7 +451,7 @@ static int Test(string[] arguments, bool cover, Output output, Input input, Json
         failed += failures;
 
         if (result is Error { Code: Errors.UserInterrupt } && interpreter.Signalled > 0) {
-            running.EndLine();
+            running.EndLastLine();
             stopped = Signals.Stop(interpreter.Signalled);
             break;
         }
@@ -640,7 +640,7 @@ static int Watch(string[] arguments, Output output, Input input) {
 
         if (result is Error { Code: Errors.UserInterrupt } && interpreter.Signalled > 0) {
             interpreter.CloseFiles();
-            output.EndLine();
+            output.EndLastLine();
             output.Flush();
 
             return Signals.Stop(interpreter.Signalled);
@@ -697,7 +697,7 @@ static int Debug(string[] arguments, Output output, Input input) {
         }
 
         output.RestoreTerminal();
-        output.EndLine();
+        output.EndLastLine();
         return 1;
     }
 

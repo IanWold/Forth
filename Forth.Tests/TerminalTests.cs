@@ -113,6 +113,26 @@ public class TerminalTests {
         }
     }
 
+    [Theory(Timeout = 30_000)]
+    [InlineData("", "")]
+    [InlineData(" 1 0 /", "/: Division by zero.")]
+    public async Task ATerminalGetsANewlineAtTheEnd(string ending, string error) {
+        Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        using var session = InTerminal($"-e '.\" 42\"{ending}'");
+
+        try {
+            Assert.Equal(
+                error.Length > 0 ? $"42\r\n{Theme.Paint(error, Role.Error)}\r\n" : "42\r\n",
+                await session.StandardOutput.ReadToEndAsync(cancellation)
+            );
+        }
+        finally {
+            session.Kill(entireProcessTree: true);
+        }
+    }
+
     [Fact(Timeout = 30_000)]
     public async Task TheTerminalIsRestoredBeforeThePrompt() {
         Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");

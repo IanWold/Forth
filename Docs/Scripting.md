@@ -168,6 +168,8 @@ Messages that aren't part of a program's output belong on standard error, so the
 S" Something went wrong" STDERR WRITE-LINE THROW  \ Something went wrong
 ```
 
+A pipe or a file gets exactly what the program wrote to standard output, text or bytes, so a program that writes a gzip stream through `STDOUT >BYTES` can go in front of `gzip -dc`, and one that prints `42` without `CR` leaves just `42` in the file. On a terminal, Ian's Forth ends a line that the program left unfinished, when the program ends and before it prints an error or a warning, so the shell's prompt and the message each start on a line of their own. When standard output and standard error go to the same pipe or file, as they do with `2>&1`, a message that comes after an unfinished line starts partway along it, as it would for other commands.
+
 When standard output is a pipe and the command at the other end stops reading, as `head` does once it has its lines, printing throws exception -308. A program that doesn't catch it ends straight away, without an error message, as killed by SIGPIPE, as other commands do, so the shell shows exit status 141, and a program that prints for ever can still go in front of `head`:
 
 ```console
