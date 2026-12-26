@@ -103,13 +103,14 @@ internal static partial class Words {
 
             The system makes a connection as soon as OPEN-SOCKET asks for it, even before ACCEPT-SOCKET takes it, which is why one program can play both ends here.
             The server listens on every network the computer is on, for IPv4 and IPv6, so other computers can connect to it too.
+            On port 0, the system chooses a port that's free, and SERVER-PORT gives it, so a test or a program that tells its clients where to connect never asks for a port that something else holds.
             Ports below 1024 usually need an administrator.
             In Gforth, a server doesn't listen until LISTEN, so Gforth programs use LISTEN after CREATE-SERVER, which works here too.
-            It throws exception -274 if it can't listen, usually because another program already listens on the port, and -24 if n isn't from 1 to 65535.
+            It throws exception -274 if it can't listen, usually because another program already listens on the port, and -24 if n isn't from 0 to 65535.
 
             CREATE-SERVER is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: ACCEPT-SOCKET, CLOSE-SERVER, SERVE, LISTEN, OPEN-SOCKET
+            See also: ACCEPT-SOCKET, CLOSE-SERVER, SERVER-PORT, SERVE-ON, LISTEN, OPEN-SOCKET
             """,
             Lifetime.Caller("The server", "CLOSE-SERVER")
         ] =
@@ -154,7 +155,7 @@ internal static partial class Words {
                     return error;
                 }
 
-                server.Listen((int)Math.Clamp(backlog, 1, int.MaxValue));
+                server.Socket.Listen((int)Math.Clamp(backlog, 1, int.MaxValue));
 
                 return Result.Ok;
             }),
@@ -187,7 +188,7 @@ internal static partial class Words {
                     return error;
                 }
 
-                if (Accept(state, server, out var connection) is Error failure) {
+                if (Accept(state, server.Socket, out var connection) is Error failure) {
                     return failure;
                 }
 
@@ -204,12 +205,13 @@ internal static partial class Words {
 
                 8705 CREATE-SERVER CLOSE-SERVER
 
+            Closing a server that SERVE-ON or HTTP-SERVE-ON serves on, from another task, makes it return, so it's how a program stops serving without stopping the task.
             It closes a server from CREATE-UDP-SERVER too.
             It throws exception -269 if server isn't one from CREATE-SERVER or CREATE-UDP-SERVER.
 
             CLOSE-SERVER is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CREATE-SERVER, CREATE-UDP-SERVER, CLOSE-SOCKET
+            See also: CREATE-SERVER, CREATE-UDP-SERVER, CLOSE-SOCKET, SERVE-ON, HTTP-SERVE-ON
             """
         ] =
             Take((state, id) =>
@@ -219,6 +221,48 @@ internal static partial class Words {
                     ? Result.Ok
                     : Errors.Thrown(-62)
             ),
+
+        ["SERVER-PORT", """
+            ( server -- n )
+
+            Leaves the port n that the server listens on, which is the one the system chose when the server was made on port 0.
+            A program or a test that only needs a port that's free makes its server on 0, then asks which one it got:
+
+                0 CREATE-SERVER VALUE SERVER
+                S" localhost" SERVER SERVER-PORT OPEN-SOCKET VALUE CALLER
+                SERVER ACCEPT-SOCKET VALUE ANSWERER
+                S" Hello" CALLER WRITE-LINE THROW
+                PAD 80 ANSWERER READ-LINE THROW DROP  PAD SWAP TYPE  \ Hello
+                CALLER CLOSE-SOCKET  ANSWERER CLOSE-SOCKET  SERVER CLOSE-SERVER
+
+            Each server made on port 0 gets a port of its own, so two programs, or two tests that run at once, never get the same one.
+            It gives the port of a server from CREATE-UDP-SERVER too, and for a server made on any other port, it leaves that port.
+            SERVE-ON and HTTP-SERVE-ON serve on a server made this way, so a program can say where its web server is before it starts serving.
+            It throws exception -269 if server isn't one from CREATE-SERVER or CREATE-UDP-SERVER, such as a connection from ACCEPT-SOCKET.
+
+            SERVER-PORT isn't part of the Forth 2012 standard, so other Forths may not have it.
+            Gforth's CREATE-SERVER takes port 0 too, but Gforth has no word that says which port it got.
+
+            See also: CREATE-SERVER, CREATE-UDP-SERVER, SERVE-ON, HTTP-SERVE-ON, SOCKET-PEER
+            """
+        ] =
+            Take((state, id) => {
+                EndPoint? local = state.TryGetFile(id, out var file)
+                    ? file switch {
+                        ServerFid server => server.Socket.LocalEndPoint,
+                        DatagramFid { Datagrams: { Server: true } datagrams } => datagrams.Local,
+                        _ => null,
+                    }
+                    : null;
+
+                if (local is not IPEndPoint point) {
+                    return new Error(Errors.InvalidHandle, "Requires a server from CREATE-SERVER or CREATE-UDP-SERVER.");
+                }
+
+                state.Stack.Push(point.Port);
+
+                return Result.Ok;
+            }),
 
         ["CLOSE-SOCKET", """
             ( fileid -- )
@@ -350,52 +394,43 @@ internal static partial class Words {
                 8709 ' GREET-ONCE ' SERVE CATCH .  2DROP  100 MS  \ 1 Hello from Forth
 
             Since other tasks take turns while SERVE waits for a connection, a task can run a server while the rest of the program goes on.
-            It throws exception -274 if it can't listen, usually because another program already listens on the port.
+            On port 0, it serves on a port that the system chooses and nothing can find out, so a program that needs a free port makes its server with 0 CREATE-SERVER, asks SERVER-PORT, and serves on it with SERVE-ON.
+            It throws exception -274 if it can't listen, usually because another program already listens on the port, and -24 if n isn't from 0 to 65535.
 
             SERVE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: HTTP-SERVE, CREATE-SERVER, ACCEPT-SOCKET, START-TASK, CATCH
+            See also: SERVE-ON, HTTP-SERVE, CREATE-SERVER, ACCEPT-SOCKET, START-TASK, CATCH
             """,
             Waiting.Always
         ] =
-            new(state => {
-                var stateStack = state.Stack;
-                if (stateStack.Count < 2) {
-                    return Errors.Underflow(2);
-                }
+            Serving(onServer: false),
 
-                var token = stateStack.Pop();
-                var port = stateStack.Pop();
+        ["SERVE-ON", """
+            ( server xt -- )
 
-                if (!state.TryGetWord(token, out var visit)) {
-                    return Errors.Token();
-                }
+            Runs the word with the execution token xt on each connection to the server, one at a time, as SERVE does on a port.
+            The word gets the connection's file id, so it takes ( fileid -- ), and SERVE-ON closes the connection when the word finishes.
+            A server made on port 0 gets a port that's free, and SERVER-PORT says which, so a program can tell its clients where to connect before it starts serving:
 
-                if (Listen(state, port, out var server) is Error error) {
-                    return error;
-                }
+                : GREET ( fileid -- )  S" Hello from Forth" ROT WRITE-LINE THROW ;
+                0 CREATE-SERVER VALUE GREETER
+                TASK DOOR  DOOR CONSTRUCT
+                :NONAME ( -- )  GREETER ['] GREET SERVE-ON ; DOOR START-TASK
+                S" localhost" GREETER SERVER-PORT OPEN-SOCKET  DUP SLURP-FID  2DUP TYPE  DROP FREE THROW  CLOSE-SOCKET  \ Hello from Forth
+                GREETER CLOSE-SERVER  DOOR JOIN
 
-                using (server) {
-                    while (true) {
-                        if (Accept(state, server, out var connection) is Error failure) {
-                            return failure;
-                        }
+            SERVE-ON goes on until the word throws, Ctrl+C or KILL stops it, or CLOSE-SERVER closes the server, as here.
+            Closing the server makes SERVE-ON return once the word it's running has finished, since it runs the word itself rather than in a task.
+            The server stays open when SERVE-ON returns or throws, since it's still its owner's to close.
+            It throws exception -269 if server isn't one from CREATE-SERVER.
 
-                        stateStack.Push(connection);
+            SERVE-ON isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-                        var result = visit.Call(state);
-                        state.CloseFile(connection);
-
-                        if (result is not Ok) {
-                            return result;
-                        }
-
-                        if (state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
-                            return interrupted;
-                        }
-                    }
-                }
-            }),
+            See also: SERVE, CREATE-SERVER, SERVER-PORT, CLOSE-SERVER, HTTP-SERVE-ON
+            """,
+            Waiting.Always
+        ] =
+            Serving(onServer: true),
 
         ["HTTP-SERVE", """
             ( n xt -- )
@@ -428,186 +463,45 @@ internal static partial class Words {
             A path with . or .. segments or repeated slashes gets 301 Moved Permanently to its cleaned path, and one with a NUL or a backslash gets 400, as REQUEST-PATH says, also without running the word.
             It answers OPTIONS * itself, with 200 and no body, since it asks about the server rather than a path, and a target of * with any other method gets 400, so REQUEST-PATH always starts with a /.
             It doesn't serve HTTPS, so a program that needs it can run behind a server that does, such as Caddy or nginx.
-            It throws exception -274 if it can't listen, usually because another program already listens on the port, and -24 if n isn't from 1 to 65535.
+            On port 0, it serves on a port that the system chooses and nothing can find out, so a program that needs a free port, as a test does, makes its server with 0 CREATE-SERVER, asks SERVER-PORT, and serves on it with HTTP-SERVE-ON.
+            It throws exception -274 if it can't listen, usually because another program already listens on the port, and -24 if n isn't from 0 to 65535.
 
             HTTP-SERVE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: RESPOND, REQUEST-PATH, REQUEST-METHOD, RESPOND-FILE, REQUEST-LIMIT, SERVE, KILL
+            See also: HTTP-SERVE-ON, RESPOND, REQUEST-PATH, REQUEST-METHOD, RESPOND-FILE, REQUEST-LIMIT, SERVE, KILL
             """,
             Waiting.Always
         ] =
-            new(state => {
-                static Result Visit(State state, Connection connection, Word visit) {
-                    var job = state.Job;
+            HttpServing(onServer: false),
 
-                    try {
-                        while (true) {
-                            if (connection.Next(state, state.Memory[State.RequestLimit], out var request, out var refusal) is Error stopped) {
-                                return stopped;
-                            }
+        ["HTTP-SERVE-ON", """
+            ( server xt -- )
 
-                            if (refusal != 0) {
-                                return connection.Refuse(state, refusal);
-                            }
+            Answers each HTTP request to the server by running the word with the execution token xt, as HTTP-SERVE does on a port.
+            A server made on port 0 gets a port that's free, and SERVER-PORT says which, so a program can say where its web server is before it starts serving, as a test does here:
 
-                            if (request is null) {
-                                return Result.Ok;
-                            }
+                REQUIRE net
+                : HELLO ( -- )  S" Hello from Forth" 200 RESPOND ;
+                0 CREATE-SERVER VALUE SITE
+                : SITE-URL ( -- addr u )  SITE SERVER-PORT S" http://localhost:%d/" FORMAT ;
+                TASK WEB  WEB CONSTRUCT
+                :NONAME ( -- )  SITE ['] HELLO HTTP-SERVE-ON ; WEB START-TASK
+                SITE-URL HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 Hello from Forth
+                SITE CLOSE-SERVER  WEB JOIN
 
-                            var answered = request.Moved is { } moved
-                                ? Answer(state, request, 301, $"Location: {moved}")
-                                : request.Target == "*"
-                                    ? connection.Send(state, request.Answer(200, 0, []))
-                                    : Run(state, job, request, visit);
+            It serves as HTTP-SERVE does in every other way, with a task for each connection, named after the word, and the same answers to requests that the word doesn't answer or that it can't make sense of.
+            HTTP-SERVE-ON goes on until Ctrl+C or SIGTERM stops the program, KILL cancels the task it runs in, or CLOSE-SERVER closes the server, as here.
+            Closing the server makes it return, cancelling the requests it's answering as KILL does, so their scopes run and their connections close.
+            The server stays open when HTTP-SERVE-ON returns or throws, since it's still its owner's to close.
+            It throws exception -269 if server isn't one from CREATE-SERVER.
 
-                            if (answered is not Ok) {
-                                return answered;
-                            }
+            HTTP-SERVE-ON isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-                            if (connection.Broken) {
-                                return Result.Ok;
-                            }
-
-                            if (request.Closing || !request.KeepAlive) {
-                                return connection.Linger(state);
-                            }
-                        }
-                    }
-                    finally {
-                        connection.Close();
-                    }
-                }
-
-                static Result Run(State state, Job job, Request request, Word visit) {
-                    job.Request = request;
-
-                    var depth = OpenScope(job);
-                    var result = EndScope(state, depth, visit.Call(state));
-
-                    job.Request = null;
-
-                    if (result is Bye or Error { Code: Errors.Cancelled } or Error { Leaving: not null }) {
-                        request.Release(state);
-                        return result;
-                    }
-
-                    if (result is Error error) {
-                        state.Scheduler.Failed?.Invoke(job, error.Reworded($"{request.Method} {request.Target}"));
-                    }
-
-                    var answered = request.Answered ? Result.Ok : Answer(state, request, result is Error ? 500 : 404);
-
-                    request.Release(state);
-                    state.Stack.Clear();
-                    state.Floats.Clear();
-                    job.LogFields.Clear();
-
-                    return answered;
-                }
-
-                static Result Answer(State state, Request request, int status, params string[] lines) {
-                    var reason = Encoding.UTF8.GetBytes(Statuses.Reason(status));
-                    var head = request.Answer(status, reason.Length, [.. lines]);
-
-                    request.Answered = true;
-
-                    return request.Connection.Send(state, request.Head ? head : [.. head, .. reason]);
-                }
-
-                var stateStack = state.Stack;
-                if (stateStack.Count < 2) {
-                    return Errors.Underflow(2);
-                }
-
-                var token = stateStack.Pop();
-                var port = stateStack.Pop();
-
-                if (!state.TryGetWord(token, out var visit)) {
-                    return Errors.Token();
-                }
-
-                if (visit is Forgotten forgotten) {
-                    return forgotten.Fail();
-                }
-
-                if (Listen(state, port, out var server) is Error error) {
-                    return error;
-                }
-
-                var name = visit.Name.Length > 0 ? visit.Name : "HTTP-SERVE";
-                List<long> tasks = [];
-
-                var accepting = new Word(serving => {
-                    var scheduler = serving.Scheduler;
-
-                    while (true) {
-                        using var cancel = new CancellationTokenSource();
-                        var accept = server.AcceptAsync(cancel.Token).AsTask();
-
-                        if (scheduler.Await(accept, waits: "waits for a connection") is Error stopped) {
-                            cancel.Cancel();
-                            return stopped;
-                        }
-
-                        if (!accept.IsCompletedSuccessfully) {
-                            return new Error(Errors.NetworkFailure, $"Unable to accept a connection: {accept.Exception?.GetBaseException().Message}");
-                        }
-
-                        if (serving.Interrupted && Interrupt(serving) is not Ok and var interrupted) {
-                            accept.Result.Dispose();
-                            return interrupted;
-                        }
-
-                        tasks.RemoveAll(task => {
-                            if (scheduler.TryGet(task, out var job) && job.Running) {
-                                return false;
-                            }
-
-                            scheduler.ForgetBlock(task);
-                            serving.Memory.TryFree(task);
-
-                            return true;
-                        });
-
-                        var socket = accept.Result;
-                        socket.NoDelay = true;
-
-                        if (!serving.Memory.TryAllocate(State.UserSize, out var address)) {
-                            socket.Dispose();
-                            return Errors.Thrown(-59);
-                        }
-
-                        var connection = new Connection(socket);
-
-                        scheduler.Name(address, name);
-                        scheduler.Construct(address);
-
-                        if (scheduler.Start(address, new Word(visiting => Visit(visiting, connection, visit))) is Error refused) {
-                            scheduler.ForgetBlock(address);
-                            serving.Memory.TryFree(address);
-                            connection.Close();
-
-                            return refused;
-                        }
-
-                        tasks.Add(address);
-                    }
-                });
-
-                try {
-                    return state.Scheduler.Group(accepting);
-                }
-                finally {
-                    server.Dispose();
-
-                    foreach (var task in tasks) {
-                        if (!state.Scheduler.TryGet(task, out var job) || !job.Running) {
-                            state.Scheduler.ForgetBlock(task);
-                            state.Memory.TryFree(task);
-                        }
-                    }
-                }
-            }),
+            See also: HTTP-SERVE, CREATE-SERVER, SERVER-PORT, CLOSE-SERVER, RESPOND, SERVE-ON
+            """,
+            Waiting.Always
+        ] =
+            HttpServing(onServer: true),
 
         ["REQUEST-METHOD", """
             ( -- addr u )
@@ -1223,12 +1117,13 @@ internal static partial class Words {
 
             It receives on every network the computer is on, for IPv4 and IPv6 at once, as CREATE-SERVER listens on both, so Gforth's CREATE-UDP-SERVER6 and CREATE-UDP-SERVER46 aren't needed.
             SOCKET-PEER gives the address and port of the last datagram's sender.
+            On port 0, the system chooses a port that's free, and SERVER-PORT gives it, so a program can tell its senders where to send.
             WRITE-SOCKET throws exception -37 until the server has read a datagram, since there's no one to answer yet.
-            It throws exception -274 if it can't receive on the port, usually because another program already uses it, and -24 if n isn't from 1 to 65535.
+            It throws exception -274 if it can't receive on the port, usually because another program already uses it, and -24 if n isn't from 0 to 65535.
 
             CREATE-UDP-SERVER is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: READ-SOCKET-FROM, OPEN-UDP-SOCKET, SOCKET-PEER, CLOSE-SERVER, CREATE-SERVER
+            See also: READ-SOCKET-FROM, OPEN-UDP-SOCKET, SOCKET-PEER, SERVER-PORT, CLOSE-SERVER, CREATE-SERVER
             """,
             Lifetime.Caller("The server", "CLOSE-SERVER")
         ] =
@@ -1237,7 +1132,7 @@ internal static partial class Words {
                     return Errors.Inspecting();
                 }
 
-                if (Port(port) is Error invalid) {
+                if (ListeningPort(port) is Error invalid) {
                     return invalid;
                 }
 
@@ -1401,6 +1296,256 @@ internal static partial class Words {
 
     private const int UdpConnectionReset = unchecked((int)0x9800000C);
 
+    private static Word Serving(bool onServer) => new(state => {
+        var stateStack = state.Stack;
+        if (stateStack.Count < 2) {
+            return Errors.Underflow(2);
+        }
+
+        var token = stateStack.Pop();
+        var place = stateStack.Pop();
+
+        if (!state.TryGetWord(token, out var visit)) {
+            return Errors.Token();
+        }
+
+        if (Served(state, place, onServer, out var server) is Error error) {
+            return error;
+        }
+
+        try {
+            while (!server.Closed) {
+                if (Accept(state, server.Socket, out var connection) is Error failure) {
+                    return failure is { Code: Errors.NetworkFailure } && server.Closed ? Result.Ok : failure;
+                }
+
+                stateStack.Push(connection);
+
+                var result = visit.Call(state);
+                state.CloseFile(connection);
+
+                if (result is not Ok) {
+                    return result;
+                }
+
+                if (state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
+                    return interrupted;
+                }
+            }
+
+            return Result.Ok;
+        }
+        finally {
+            if (!onServer) {
+                server.Close();
+            }
+        }
+    });
+
+    private static Result Served(State state, long place, bool onServer, out ServerFid server) {
+        server = null!;
+
+        if (onServer) {
+            return Server(state, place, out server);
+        }
+
+        if (Listen(state, place, out var socket) is Error error) {
+            return error;
+        }
+
+        server = new ServerFid(socket);
+
+        return Result.Ok;
+    }
+
+    private static Word HttpServing(bool onServer) => new(state => {
+        static Result Visit(State state, Connection connection, Word visit) {
+            var job = state.Job;
+
+            try {
+                while (true) {
+                    if (connection.Next(state, state.Memory[State.RequestLimit], out var request, out var refusal) is Error stopped) {
+                        return stopped;
+                    }
+
+                    if (refusal != 0) {
+                        return connection.Refuse(state, refusal);
+                    }
+
+                    if (request is null) {
+                        return Result.Ok;
+                    }
+
+                    var answered = request.Moved is { } moved
+                        ? Answer(state, request, 301, $"Location: {moved}")
+                        : request.Target == "*"
+                            ? connection.Send(state, request.Answer(200, 0, []))
+                            : Run(state, job, request, visit);
+
+                    if (answered is not Ok) {
+                        return answered;
+                    }
+
+                    if (connection.Broken) {
+                        return Result.Ok;
+                    }
+
+                    if (request.Closing || !request.KeepAlive) {
+                        return connection.Linger(state);
+                    }
+                }
+            }
+            finally {
+                connection.Close();
+            }
+        }
+
+        static Result Run(State state, Job job, Request request, Word visit) {
+            job.Request = request;
+
+            var depth = OpenScope(job);
+            var result = EndScope(state, depth, visit.Call(state));
+
+            job.Request = null;
+
+            if (result is Bye or Error { Code: Errors.Cancelled } or Error { Leaving: not null }) {
+                request.Release(state);
+                return result;
+            }
+
+            if (result is Error error) {
+                state.Scheduler.Failed?.Invoke(job, error.Reworded($"{request.Method} {request.Target}"));
+            }
+
+            var answered = request.Answered ? Result.Ok : Answer(state, request, result is Error ? 500 : 404);
+
+            request.Release(state);
+            state.Stack.Clear();
+            state.Floats.Clear();
+            job.LogFields.Clear();
+
+            return answered;
+        }
+
+        static Result Answer(State state, Request request, int status, params string[] lines) {
+            var reason = Encoding.UTF8.GetBytes(Statuses.Reason(status));
+            var head = request.Answer(status, reason.Length, [.. lines]);
+
+            request.Answered = true;
+
+            return request.Connection.Send(state, request.Head ? head : [.. head, .. reason]);
+        }
+
+        var stateStack = state.Stack;
+        if (stateStack.Count < 2) {
+            return Errors.Underflow(2);
+        }
+
+        var token = stateStack.Pop();
+        var place = stateStack.Pop();
+
+        if (!state.TryGetWord(token, out var visit)) {
+            return Errors.Token();
+        }
+
+        if (visit is Forgotten forgotten) {
+            return forgotten.Fail();
+        }
+
+        if (Served(state, place, onServer, out var server) is Error error) {
+            return error;
+        }
+
+        var name = visit.Name.Length > 0
+            ? visit.Name
+            : onServer
+                ? "HTTP-SERVE-ON"
+                : "HTTP-SERVE";
+        List<long> tasks = [];
+
+        var accepting = new Word(serving => {
+            var scheduler = serving.Scheduler;
+
+            while (true) {
+                if (server.Closed) {
+                    scheduler.CancelGroup();
+                    return Result.Ok;
+                }
+
+                using var cancel = new CancellationTokenSource();
+                var accept = server.Socket.AcceptAsync(cancel.Token).AsTask();
+
+                if (scheduler.Await(accept, waits: "waits for a connection") is Error stopped) {
+                    cancel.Cancel();
+                    return stopped;
+                }
+
+                if (!accept.IsCompletedSuccessfully) {
+                    if (server.Closed) {
+                        continue;
+                    }
+
+                    return new Error(Errors.NetworkFailure, $"Unable to accept a connection: {accept.Exception?.GetBaseException().Message}");
+                }
+
+                if (serving.Interrupted && Interrupt(serving) is not Ok and var interrupted) {
+                    accept.Result.Dispose();
+                    return interrupted;
+                }
+
+                tasks.RemoveAll(task => {
+                    if (scheduler.TryGet(task, out var job) && job.Running) {
+                        return false;
+                    }
+
+                    scheduler.ForgetBlock(task);
+                    serving.Memory.TryFree(task);
+
+                    return true;
+                });
+
+                var socket = accept.Result;
+                socket.NoDelay = true;
+
+                if (!serving.Memory.TryAllocate(State.UserSize, out var address)) {
+                    socket.Dispose();
+                    return Errors.Thrown(-59);
+                }
+
+                var connection = new Connection(socket);
+
+                scheduler.Name(address, name);
+                scheduler.Construct(address);
+
+                if (scheduler.Start(address, new Word(visiting => Visit(visiting, connection, visit))) is Error refused) {
+                    scheduler.ForgetBlock(address);
+                    serving.Memory.TryFree(address);
+                    connection.Close();
+
+                    return refused;
+                }
+
+                tasks.Add(address);
+            }
+        });
+
+        try {
+            return state.Scheduler.Group(accepting);
+        }
+        finally {
+            if (!onServer) {
+                server.Close();
+            }
+
+            foreach (var task in tasks) {
+                if (!state.Scheduler.TryGet(task, out var job) || !job.Running) {
+                    state.Scheduler.ForgetBlock(task);
+                    state.Memory.TryFree(task);
+                }
+            }
+        }
+    });
+
     private static Word ReadingSocket(bool fromServer) => new(state => {
         var stateStack = state.Stack;
         if (stateStack.Count < 3) {
@@ -1530,7 +1675,7 @@ internal static partial class Words {
             return Errors.Inspecting();
         }
 
-        if (Port(port) is Error invalid) {
+        if (ListeningPort(port) is Error invalid) {
             return invalid;
         }
 
@@ -1570,18 +1715,21 @@ internal static partial class Words {
         return state.OpenFile(new StreamFid(new SocketStream(socket, state.Scheduler)));
     }
 
-    private static Result Server(State state, long id, out Socket server) {
+    private static Result Server(State state, long id, out ServerFid server) {
         server = null!;
 
         if (!state.TryGetFile(id, out var file) || file is not ServerFid listener) {
             return new Error(Errors.InvalidHandle, "Requires a server from CREATE-SERVER.");
         }
 
-        server = listener.Socket;
+        server = listener;
 
         return Result.Ok;
     }
 
     private static Result Port(long port) =>
         port is >= 1 and <= 65535 ? Result.Ok : Errors.Argument($"Requires a port from 1 to 65535, not {port}.");
+
+    private static Result ListeningPort(long port) =>
+        port is >= 0 and <= 65535 ? Result.Ok : Errors.Argument($"Requires a port from 0 to 65535, not {port}.");
 }

@@ -241,19 +241,19 @@ public class ReplTests {
 
     [Fact]
     public async Task InterruptStopsWaitingForAConnection() {
-        var interpreter = Run(Start(), "ALSO NET  8781 CREATE-SERVER VALUE SERVER");
+        var interpreter = Run(Start(), "ALSO NET  0 CREATE-SERVER VALUE SERVER");
         var error = await Interrupted(interpreter, "SERVER ACCEPT-SOCKET");
 
         Assert.Equal(Errors.UserInterrupt, error.Code);
         Assert.Equal("ACCEPT-SOCKET: User interrupt.", error.Message);
 
-        Run(interpreter, "S\" localhost\" 8781 OPEN-SOCKET VALUE CALLER  SERVER ACCEPT-SOCKET VALUE ANSWERER  CALLER CLOSE-SOCKET  ANSWERER CLOSE-SOCKET  SERVER CLOSE-SERVER");
+        Run(interpreter, "S\" localhost\" SERVER SERVER-PORT OPEN-SOCKET VALUE CALLER  SERVER ACCEPT-SOCKET VALUE ANSWERER  CALLER CLOSE-SOCKET  ANSWERER CLOSE-SOCKET  SERVER CLOSE-SERVER");
         Assert.Equal("ok", interpreter.Status);
     }
 
     [Fact]
     public async Task InterruptStopsReadingFromASocket() {
-        var interpreter = Run(Start(), "ALSO NET  8782 CREATE-SERVER VALUE SERVER  S\" localhost\" 8782 OPEN-SOCKET VALUE CALLER  SERVER ACCEPT-SOCKET VALUE ANSWERER");
+        var interpreter = Run(Start(), "ALSO NET  0 CREATE-SERVER VALUE SERVER  S\" localhost\" SERVER SERVER-PORT OPEN-SOCKET VALUE CALLER  SERVER ACCEPT-SOCKET VALUE ANSWERER");
         var error = await Interrupted(interpreter, "PAD 80 ANSWERER READ-LINE");
 
         Assert.Equal("READ-LINE: User interrupt.", error.Message);
@@ -277,7 +277,7 @@ public class ReplTests {
 
     [Fact]
     public async Task InterruptStopsANetworkWaitWhileTasksRun() {
-        var interpreter = Run(Start(), "ALSO NET  TASK NAPPER  NAPPER CONSTRUCT  :NONAME 10000 MS ; NAPPER START-TASK  8783 CREATE-SERVER VALUE SERVER");
+        var interpreter = Run(Start(), "ALSO NET  TASK NAPPER  NAPPER CONSTRUCT  :NONAME 10000 MS ; NAPPER START-TASK  0 CREATE-SERVER VALUE SERVER");
         var error = await Interrupted(interpreter, "SERVER ACCEPT-SOCKET");
 
         Assert.Equal("ACCEPT-SOCKET: User interrupt.", error.Message);
@@ -289,32 +289,25 @@ public class ReplTests {
         var screen = new Screen();
         var interpreter = new Interpreter(new Output(screen.Writer), new Input(TextReader.Null), terminal: screen);
 
-        Run(interpreter, "ALSO NET  TASK HOST  HOST CONSTRUCT  : GREET ( n -- )  S\" Hello\" ROT WRITE-LINE THROW  1 THROW ;");
-        Run(interpreter, ":NONAME  8784 ['] GREET ['] SERVE CATCH DROP 2DROP ; HOST START-TASK");
+        Run(interpreter, "ALSO NET  TASK HOST  HOST CONSTRUCT  : GREET ( n -- )  S\" Hello\" ROT WRITE-LINE THROW  1 THROW ;  0 CREATE-SERVER VALUE GREETER  GREETER SERVER-PORT");
+
+        var port = int.Parse(interpreter.Status.Split(' ')[^1]);
+
+        Run(interpreter, "DROP  :NONAME  GREETER ['] GREET ['] SERVE-ON CATCH DROP 2DROP ; HOST START-TASK");
         screen.Type("\r");
 
         var reading = Task.Run(interpreter.ReadLine, cancellation);
-        TcpClient client;
 
-        while (true) {
-            client = new TcpClient();
+        using (var client = new TcpClient()) {
+            await client.ConnectAsync("localhost", port, cancellation);
 
-            try {
-                await client.ConnectAsync("localhost", 8784, cancellation);
-                break;
-            }
-            catch (SocketException) {
-                client.Dispose();
-                await Task.Delay(10, cancellation);
-            }
-        }
-
-        using (client) {
             using var reader = new StreamReader(client.GetStream());
             Assert.Equal("Hello", await reader.ReadLineAsync(cancellation));
         }
 
         Assert.Equal("", await reading.WaitAsync(TimeSpan.FromSeconds(10), cancellation));
+
+        Run(interpreter, "GREETER CLOSE-SERVER");
     }
 
     [Fact]

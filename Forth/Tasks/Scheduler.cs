@@ -928,6 +928,12 @@ internal class Scheduler(State state) {
         return group.Failure?.Joined() ?? Result.Ok;
     }
 
+    public void CancelGroup() {
+        if (state.Job.Inner is { } group) {
+            Cancel(group);
+        }
+    }
+
     private Result AwaitMembers(Group group, bool cleanup) {
         var me = state.Job;
         var deadline = me.Deadline;

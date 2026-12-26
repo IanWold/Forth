@@ -84,6 +84,19 @@ S" http://localhost:8851/?bird=<b>owl</b>" HTTP-GET .  2DUP TYPE  DROP FREE THRO
 BIRD-SERVER KILL
 ```
 
+A test, or a program that runs beside others, can't count on a port such as 8851 being free. Port 0 asks the system for one that is, so make the server with `0 CREATE-SERVER`, ask `SERVER-PORT` which port it got, and serve on it with `HTTP-SERVE-ON`, which takes the server in place of a port. Two servers made on port 0 never get the same one, so tests that run at the same time don't trip over each other. The server stays the program's, and `CLOSE-SERVER` makes `HTTP-SERVE-ON` cancel the requests it's answering and return, so the task ends without a `KILL`:
+
+```forth
+0 CREATE-SERVER VALUE BIRD-SITE
+: BIRD-URL ( addr u -- addr2 u2 )  BIRD-SITE SERVER-PORT -ROT S" http://localhost:%d%s" FORMAT ;
+: OPEN-BIRD-SITE ( -- )  BIRD-SITE ['] BIRDS HTTP-SERVE-ON ;
+' OPEN-BIRD-SITE BIRD-SERVER START-TASK
+S" /birds" BIRD-URL HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 robin, wren, blue tit
+BIRD-SITE CLOSE-SERVER  BIRD-SERVER JOIN
+```
+
+The server is listening before the task starts, so there's no `PAUSE` this time: a request that arrives first waits for the task to take it.
+
 `RESPOND-FILE` answers with a file, with a Content-Type from its extension, such as `text/css` for a style sheet, and `SAVE-UPLOAD` saves a file that a form uploaded. A body can be up to `REQUEST-LIMIT` bytes, which is 1 MiB at first, and a longer one gets 413 without the word running, so a form that uploads photos needs a bigger limit. A request that stalls partway gets 408 Request Timeout, if its headers take more than 10 seconds or its body goes quiet for 5, so a client can't hold a connection open by sending slowly. And a request for a path with `.` or `..` in it, such as `/notes/../secret.txt`, is sent on to its cleaned path, `/secret.txt`, before the word sees it, so `REQUEST-PATH` never has a `..` in it, and one with a `\` in it gets 400, since Windows reads a `\` as a `/`. `HTTP-SERVE` doesn't serve HTTPS, so a server that needs it can run behind one that does, such as Caddy or nginx. [Building a Web App](WebApp.md) puts these together into a small site with a page, a form and a JSON API.
 
 ## Sockets
@@ -120,7 +133,7 @@ ALSO NET
 8080 ' GREET SERVE
 ```
 
-While `ians-forth server.fth` runs, `nc localhost 8080` prints the greeting, until Ctrl+C stops the server.
+While `ians-forth server.fth` runs, `nc localhost 8080` prints the greeting, until Ctrl+C stops the server. `SERVE-ON` does the same on a server from `CREATE-SERVER`, so a server on port 0 works as it does for [`HTTP-SERVE-ON`](#serving-http).
 
 `SERVE` suits a protocol of your own, and `HTTP-SERVE` suits HTTP, which it reads and writes for you. Other tasks get a turn while a network word waits, so a task can run a server, or wait for a page, while the rest of the program goes on. Each task has its own headers for `HTTP-HEADER` and `HTTP-HEADER@`, so tasks that make requests at the same time don't mix them up.
 
@@ -147,6 +160,16 @@ SENSOR CLOSE-SOCKET  STATION CLOSE-SERVER
 ```
 
 The timeout works on a connection from `OPEN-SOCKET` too, where an empty string can also mean that the other end closed it. It covers those two words only, as in Gforth, so `READ-LINE` and `EACH-LINE` still wait until something arrives, and `TIMEOUT-EXECUTE` limits them instead. Each task has its own timeout, so a task that asks a sensor for a reading can give up quickly while another serves connections that wait as long as they need to.
+
+A station that tells its sensors where to send doesn't need a port of its own choosing, so `0 CREATE-UDP-SERVER` lets the system choose one that's free, and `SERVER-PORT` says which:
+
+```forth
+0 CREATE-UDP-SERVER TO STATION
+S" localhost" STATION SERVER-PORT OPEN-UDP-SOCKET TO SENSOR
+S" 19.0" SENSOR WRITE-SOCKET
+STATION PAD 80 READ-SOCKET-FROM TYPE  \ 19.0
+SENSOR CLOSE-SOCKET  STATION CLOSE-SERVER
+```
 
 ## Addresses
 
