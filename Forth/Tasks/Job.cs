@@ -31,8 +31,6 @@ internal class Job(long address, string name) {
     public List<(Error Error, string? Line)> Recent { get; } = [];
     public Trial? Trial { get; set; }
     public Match? LastMatch { get; set; }
-    public List<(string Name, string Value)> RequestHeaders { get; set; } = [];
-    public Dictionary<string, string> ResponseHeaders { get; set; } = [with(StringComparer.OrdinalIgnoreCase)];
     public List<LogField> LogFields { get; set; } = [];
     public long? LogFid { get; set; }
     public Redirection? Redirect { get; set; }
@@ -83,8 +81,6 @@ internal class Job(long address, string name) {
         Recent.Clear();
         Trial = null;
         LastMatch = null;
-        RequestHeaders.Clear();
-        ResponseHeaders.Clear();
         LogFields.Clear();
         LogFid = null;
         Redirect = null;

@@ -126,7 +126,7 @@ internal record Error(long Code, string Text) {
 
     public string Where(string? line) {
         var frames = Frames();
-        var at = frames.FindIndex(frame => frame.Body is not null);
+        var at = frames.FindIndex(frame => frame.Body is not null && !frame.Private);
         var marker = frames.FindIndex(Math.Max(at, 0), frame => frame.Task is not null);
         var where = at >= 0
             ? frames[at].Calling!.Text["at ".Length..]
@@ -148,6 +148,10 @@ internal record Error(long Code, string Text) {
 
         for (var i = 0; i < frames.Count; i++) {
             var frame = frames[i];
+
+            if (frame.Private) {
+                continue;
+            }
 
             if (frame.Task is { } boundary) {
                 if (all || steps.Count > since) {
@@ -185,8 +189,28 @@ internal record Error(long Code, string Text) {
     private string Compose(bool named) {
         var frames = Frames();
         var (labels, package) = Parts(frames);
+        var entry = named ? Entry(frames) : -1;
+        var outer = entry < 0 ? 0 : (Labels ?? []).Count(label => label.Depth > entry);
 
-        return $"{string.Concat(labels.Select(label => $"{label}: "))}{package}{(named ? Innermost(frames) : "")}{Text}";
+        return $"{string.Concat(labels.Take(outer).Select(label => $"{label}: "))}{(entry < 0 ? "" : $"{frames[entry].Name}: ")}{string.Concat(labels.Skip(outer).Select(label => $"{label}: "))}{package}{(named ? Innermost(frames) : "")}{Text}";
+    }
+
+    private static int Entry(List<Frame> frames) {
+        if (frames.Find(frame => frame.Body is not null)?.Body!.Package is null) {
+            return -1;
+        }
+
+        var boundary = frames.FindIndex(frame => frame.Task is not null);
+
+        for (var i = 1; i < (boundary < 0 ? frames.Count : boundary); i++) {
+            var called = frames[i].Word ?? frames[i - 1].Body?.Owner;
+
+            if (Named(frames[i]) is { } name && called is { Body.Package: { } home } && called.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && frames[i].Body?.Package != home) {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private (List<string> Labels, string Package) Parts(List<Frame> frames) {
@@ -211,7 +235,7 @@ internal record Error(long Code, string Text) {
         frames.Count > 0 && Named(frames[0]) is { } name ? $"{name}: " : "";
 
     private static string? Named(Frame frame) =>
-        frame.Task is not null || frame.Name.Length == 0 || Throws(frame) ? null : frame.Name;
+        frame.Task is not null || frame.Name.Length == 0 || frame.Private || Throws(frame) ? null : frame.Name;
 
     private static bool Throws(Frame frame) =>
         (frame.Name.Equals("THROW", StringComparison.OrdinalIgnoreCase) || frame.Name.Equals("THROW$", StringComparison.OrdinalIgnoreCase))

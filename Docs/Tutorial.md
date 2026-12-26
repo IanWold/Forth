@@ -556,6 +556,7 @@ Tasks pass work to each other through channels. `CHANNEL` makes one that holds a
 Here two tasks fetch web pages at the same time. Each one takes an address from one channel, fetches the page with `HTTP-GET`, and sends the page back through another channel:
 
 ```forth
+REQUIRE net
 ALSO NET
 2 CHANNEL VALUE ADDRESSES
 2 CHANNEL VALUE PAGES
@@ -569,7 +570,7 @@ SHOW-PAGE SHOW-PAGE  \ Hello, world!
 \ Done
 ```
 
-`ALSO NET` makes the networking words available. The addresses belong to a test server that Ian's Forth's tests start, as in the [networking guide](Networking.md), so put real ones in their place to try it. The page at `/slow` takes two seconds, so the page from `/hello` arrives first, although it was asked for second, because both tasks wait at the same time.
+`REQUIRE net` loads `HTTP-GET` from a package that comes with Ian's Forth, and `ALSO NET` makes the networking words available. The addresses belong to a test server that Ian's Forth's tests start, as in the [networking guide](Networking.md), so put real ones in their place to try it. The page at `/slow` takes two seconds, so the page from `/hello` arrives first, although it was asked for second, because both tasks wait at the same time.
 
 `HTTP-GET` leaves the page in memory that you give back with `FREE` too. `FREE-LATER` gives back a string's memory when the task's word ends, rather than straight away, so `FETCH` uses it as soon as it has each string, and the address is given back even if `HTTP-GET` throws an exception because the server can't be reached. It leaves a number for what it registered, which `FETCH` drops, since it has no other use for it. The [memory guide](Memory.md) has more on how long things last.
 

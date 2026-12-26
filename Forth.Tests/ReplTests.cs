@@ -266,11 +266,13 @@ public class ReplTests {
     public async Task InterruptStopsAnHttpRequest() {
         WebServer.Start();
 
-        var interpreter = Run(Start(), "ALSO NET");
+        var interpreter = Run(Start(), "REQUIRE net  ALSO NET");
         var error = await Interrupted(interpreter, "S\" http://localhost:8765/slow\" HTTP-GET");
 
-        Assert.Equal("HTTP-GET: User interrupt.", error.Message);
+        Assert.Equal("HTTP-GET: net: User interrupt.", error.Message);
         Assert.Equal("ok", interpreter.Status);
+
+        Suite.EndProgram(interpreter);
     }
 
     [Fact]

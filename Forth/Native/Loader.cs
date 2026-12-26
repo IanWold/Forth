@@ -20,6 +20,10 @@ internal static class Loader {
     public static bool IsPath(string name) =>
         name.Contains('.') || name.Contains('/') || name.Contains('\\');
 
+    private static bool IsSystemPath(string path) =>
+        OperatingSystem.IsMacOS()
+        && (path.StartsWith("/usr/lib/", StringComparison.Ordinal) || path.StartsWith("/System/Library/", StringComparison.Ordinal));
+
     public static IEnumerable<string> Candidates(string name, string folder) {
         if (IsPath(name)) {
             yield return name;
@@ -46,7 +50,7 @@ internal static class Loader {
             if (full) {
                 path = extract(candidate) ?? candidate;
 
-                if (!File.Exists(path)) {
+                if (!File.Exists(path) && !IsSystemPath(path)) {
                     reasons.Add($"{candidate} doesn't exist");
                     continue;
                 }

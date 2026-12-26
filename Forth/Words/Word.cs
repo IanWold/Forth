@@ -17,6 +17,7 @@ internal record Word(Instruction Action, bool Immediate = false) {
     public Lifetime? Lifetime { get; set; }
     public Waiting? Waiting { get; set; }
     public bool Documented { get; set; }
+    public bool Private { get; set; }
 
     public virtual string Help {
         get {

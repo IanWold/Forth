@@ -121,7 +121,7 @@ A vector is a list that grows as you add to it, and a table keeps a value under 
 
 ## Networking
 
-`HTTP-GET` fetches a web page, over HTTP or HTTPS, and the words for the other methods, such as `HTTP-POST`, talk to web services.
+`HTTP-GET` fetches a web page, over HTTP or HTTPS, and the words for the other methods, such as `HTTP-POST`, talk to web services. They're in the `net` package, which comes with Ian's Forth, after `REQUIRE net`, and go through libcurl on Linux and macOS and WinHTTP on Windows.
 
 Sockets make TCP connections that the file words read and write as bytes, `OPEN-TEXT` puts a layer of UTF-8 text over one, and `SERVE` runs a word on every connection to a port, so a server only takes a few lines. These words are in the `NET` word list, and [Networking](Networking.md) shows them at work.
 

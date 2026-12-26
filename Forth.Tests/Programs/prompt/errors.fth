@@ -141,7 +141,7 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -301 THROW                          \ Error: Registration not in this scope.
 -302 THROW                          \ Error: Task isn't running.
 -303 THROW                          \ Error: Uncaught exception -303.
--304 THROW                          \ Error: TLS unavailable.
+-304 THROW                          \ Error: Uncaught exception -304.
 -305 THROW                          \ Error: Word forgotten.
 -306 THROW                          \ Error: Unable to read a folder.
 -307 THROW                          \ Error: REPLACE-FILE failed.
@@ -200,9 +200,10 @@ S" abc" 3 1 SLICE                     \ Error: SLICE: Requires 1 character from 
 ALSO NET
 S" localhost" 0 OPEN-SOCKET         \ Error: OPEN-SOCKET: Requires a port from 1 to 65535, not 0.
 S" localhost" 1 OPEN-SOCKET         \ Error: OPEN-SOCKET: Unable to connect to localhost on port 1: Connection refused
-S" localhost:80" HTTP-GET           \ Error: HTTP-GET: Requires a URL that starts with http:// or https://, not localhost:80.
-S" http://localhost:1/" HTTP-GET    \ Error: HTTP-GET: Unable to reach http://localhost:1/: Connection refused (localhost:1)
-S" Accept" HTTP-HEADER              \ Error: HTTP-HEADER: Requires a header written as Name: value, not Accept.
+S" localhost:80" HTTP-GET           \ Error: HTTP-GET: Unable to recognize word. HTTP-GET is in the net package, so REQUIRE net and ALSO NET first.
+REQUIRE net
+S" localhost:80" HTTP-GET           \ Error: HTTP-GET: net: Requires a URL that starts with http:// or https://, not localhost:80.
+S" Accept" HTTP-HEADER              \ Error: HTTP-HEADER: net: Requires a header written as Name: value, not Accept.
 STDIN ACCEPT-SOCKET                 \ Error: ACCEPT-SOCKET: Requires a server from CREATE-SERVER.
 PREVIOUS
 

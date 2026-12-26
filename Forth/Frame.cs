@@ -21,6 +21,9 @@ internal record Frame(string Name, Word? Word, Word[]? Code, int Index, Frame? I
             ? null
             : new(Step.Word, ReferenceEquals(owner.Body, body) ? owner.Label : $"[: in {owner.Label}", Place);
 
+    public bool Private =>
+        Word is { Private: true } || Body is { Owner.Private: true };
+
     public bool FromFile =>
         Body is { Owner.File: not null };
 

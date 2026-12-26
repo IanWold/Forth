@@ -60,7 +60,7 @@ public class PackageTests {
         ], cancellation);
 
         Assert.Equal(
-            (1, "packages/portions/portions.fth:1\n: PORTION ( n1 n2 -- n3 )  / ;\n", "main.fth:3:6: error: portions: /: Division by zero. [-10]\n  at PORTION (packages/portions/portions.fth:1:28)\n"),
+            (1, "packages/portions/portions.fth:1\n: PORTION ( n1 n2 -- n3 )  / ;\n", "main.fth:3:6: error: PORTION: portions: /: Division by zero. [-10]\n  at PORTION (packages/portions/portions.fth:1:28)\n"),
             await Run(workspace, "app", "main.fth")
         );
     }
@@ -93,7 +93,7 @@ public class PackageTests {
         ], cancellation);
 
         Assert.Equal(
-            (1, "tides: Requires a station other than 0.\ntides: Unable to read the tide table: File not found: tables/9414290.json\nUnable to draw the chart: tides: Unable to read the tide table: File not found: tables/9414290.json\n", "main.fth:7:3: error: tides: Requires a station other than 0. [-24]\n  at STATION-OFFSET (packages/tides/tides.fth:1:81)\n  at ROW (main.fth:2:17)\n"),
+            (1, "tides: Requires a station other than 0.\ntides: Unable to read the tide table: File not found: tables/9414290.json\nUnable to draw the chart: tides: Unable to read the tide table: File not found: tables/9414290.json\n", "main.fth:7:3: error: STATION-OFFSET: tides: Requires a station other than 0. [-24]\n  at STATION-OFFSET (packages/tides/tides.fth:1:81)\n  at ROW (main.fth:2:17)\n"),
             await Run(workspace, "app", "main.fth")
         );
     }
@@ -127,8 +127,45 @@ public class PackageTests {
         ], cancellation);
 
         Assert.Equal(
-            (1, "2. 2. 2. 0. \n", "main.fth:7:7: error: readings: FMEAN: Requires at least 1 number. [-24]\n  at TYPICAL (packages/readings/readings.fth:4:38)\n"),
+            (1, "2. 2. 2. 0. \n", "main.fth:7:7: error: TYPICAL: readings: FMEAN: Requires at least 1 number. [-24]\n  at TYPICAL (packages/readings/readings.fth:4:38)\n"),
             await Run(workspace, "app", "main.fth")
+        );
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task ErrorsLeaveOutAPackagesPrivateWords() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(ErrorsLeaveOutAPackagesPrivateWords)));
+        var gauge = """
+            PACKAGE GAUGE-PARTS
+            : CHECKED ( n -- n )  DUP 0< IF  -24 S" Requires a reading of 0 or more." THROW$  THEN ;
+            : SCALED ( n -- n )  CHECKED 10 * ;
+            PUBLIC
+            : READING ( n -- n )  SCALED ;
+            END-PACKAGE
+
+            """;
+
+        await Install(workspace, [
+            ("app/packages/gauge/gauge.fth", gauge),
+            ("app/main.fth", "REQUIRE gauge\n: SHOW ( n -- )  READING . ;\n3 SHOW CR\n-5 ' SHOW CATCH NIP DUP . ERROR$ TYPE CR\n-5 SHOW\n"),
+        ], cancellation);
+        await Write(workspace, [
+            ("gauge/gauge.fth", gauge),
+            ("gauge/tests/gauge-test.fth", "REQUIRE ../gauge.fth\n-5 READING\n"),
+        ], cancellation);
+
+        Assert.Equal(
+            (1, "30 \n-24 gauge: Requires a reading of 0 or more.\n", "main.fth:5:4: error: READING: gauge: Requires a reading of 0 or more. [-24]\n  at SHOW (main.fth:2:18)\n"),
+            await Run(workspace, "app", "main.fth")
+        );
+        Assert.Equal((1, "", "READING: gauge: Requires a reading of 0 or more.\n"), await Run(workspace, "app", "-e", "REQUIRE gauge  -5 READING"));
+        Assert.Equal(
+            (1, "", "tests/gauge-test.fth:2:4: error: Requires a reading of 0 or more. [-24]\n  at CHECKED (gauge.fth:2:75)\n  at SCALED (gauge.fth:3:22)\n  at READING (gauge.fth:5:23)\n"),
+            await Run(workspace, "gauge", "tests/gauge-test.fth")
         );
     }
 
@@ -952,6 +989,55 @@ public class PackageTests {
         Assert.Contains(note, (await Run(workspace, "app", "-e", "HELP PEN-UP")).Output);
         Assert.Equal((1, "", "': Unable to recognize FORWARD. FORWARD is in the turtle package, so REQUIRE turtle first.\n"), await Run(workspace, "app", "-e", "' FORWARD"));
         Assert.Equal((0, "", "main.fth:2:1: warning: STRIDE says ( n -- ) but takes 2 items and leaves none. [stack-comment]\n"), await Run(workspace, "app", "--check", "main.fth"));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task NetComesWithIansForth() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        WebServer.Start();
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(NetComesWithIansForth)));
+        var elsewhere = Directory.CreateDirectory(Path.Combine(workspace, "elsewhere")).FullName;
+        var fetch = "S\" http://localhost:8765/hello\" HTTP-GET . TYPE CR";
+        var hello = "200 Hello, world!\n";
+        var needed = "HTTP-GET is in the net package, so REQUIRE net and ALSO NET first.";
+
+        await Install(workspace, [
+            ("own/project.fth", "\\ A project with a net of its own\n"),
+            ("own/packages/net/net.fth", ": HTTP-GET ( addr u -- )  .\" The project's net fetches \" TYPE CR ;\n"),
+            ("own/main.fth", "REQUIRE net\nS\" http://localhost:8765/hello\" HTTP-GET\n"),
+            ("forecast/project.fth", "\\ A project whose package loads net after the project has\n"),
+            ("forecast/packages/weather/weather.fth", $"REQUIRE net\nALSO NET\n: FORECAST ( -- )  {fetch} ;\nPREVIOUS\n"),
+            ("forecast/main.fth", "REQUIRE net\nREQUIRE weather\nFORECAST\n"),
+        ], cancellation);
+        await Write(workspace, [
+            ("app/project.fth", "\\ A project that fetches, with no DEPENDS line for net\n"),
+            ("app/main.fth", $"REQUIRE net\nORDER\nALSO NET\n{fetch}\n"),
+            ("plain/project.fth", "\\ A project that forgets to load net\n"),
+            ("plain/main.fth", $"ALSO NET\n{fetch}\n"),
+            ("built/project.fth", "MAIN main.fth\nOUTPUT fetcher\n"),
+            ("built/main.fth", $"REQUIRE net\nALSO NET\n{fetch}\n"),
+        ], cancellation);
+
+        Assert.Equal((0, $"Search order: FORTH\nCompilation: FORTH\n{hello}", ""), await Run(workspace, "app", "main.fth"));
+        Assert.Equal((0, hello, ""), await Run(workspace, "elsewhere", "-e", $"REQUIRE net  ALSO NET  {fetch}"));
+        Assert.Equal((1, "", $"main.fth:2:33: error: HTTP-GET: Unable to recognize word. {needed} [-13]\n"), await Run(workspace, "plain", "main.fth"));
+        Assert.Equal((1, "", $"HTTP-GET: Unable to recognize word. {needed}\n"), await Run(workspace, "plain", "-e", "HTTP-GET"));
+        Assert.Equal((0, "The project's net fetches http://localhost:8765/hello\n", ""), await Run(workspace, "own", "main.fth"));
+        Assert.Equal((0, hello, ""), await Run(workspace, "forecast", "main.fth"));
+
+        Assert.Equal((0, "", ""), await Run(workspace, "built", "--build"));
+
+        foreach (var name in (string[])["ians-forth.dll", "ians-forth.runtimeconfig.json", "ians-forth.deps.json"]) {
+            File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(elsewhere, name));
+        }
+
+        File.Move(Path.Combine(workspace, "built/fetcher"), Path.Combine(elsewhere, "fetcher"));
+
+        Assert.Equal((0, hello, ""), await Run(workspace, "elsewhere", [], program: Path.Combine(elsewhere, "fetcher")));
     }
 
     [Fact(Timeout = 60_000)]

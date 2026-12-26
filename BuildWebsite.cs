@@ -40,7 +40,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             .Select(set => new Section(
                 set.Name,
                 Words.Page(set.Name),
-                set.Package is null && set.WordList != "FORTH" ? set.WordList : null,
+                set.Package is null && set.WordList != "FORTH" || set.Package is { } named && set.WordList != named ? set.WordList : null,
                 set.Package,
                 [.. set.Words.Select(record => new Entry(record.Name, record.Written, record.Reference![Words.Site.Length..]))],
                 set
@@ -93,11 +93,17 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     """;
             });
 
+            var note = (section.List, section.Package) switch {
+                ({ } list, null) => $"<p>Apart from <code>{list}</code> itself, these words are in the {list} word list, so type <code>ALSO {list}</code> before using them.</p>",
+                ({ } list, { } package) => $"<p>These words are in the {package} package, which comes with Ian's Forth, and go in the {list} word list, so type <code>REQUIRE {package}</code> and <code>ALSO {list}</code> before using them.</p>",
+                (null, { } package) => $"<p>These words are in the {package} package, which comes with Ian's Forth, so type <code>REQUIRE {package}</code> before using them.</p>",
+                _ => "",
+            };
+
             project.AddOutput(new MetalsharpFile(
                 $"""
                 <h2>{section.Heading}</h2>
-                {(section.List is { } list ? $"<p>Apart from <code>{list}</code> itself, these words are in the {list} word list, so type <code>ALSO {list}</code> before using them.</p>" : "")}
-                {(section.Package is { } package ? $"<p>These words are in the {package} package, which comes with Ian's Forth, so type <code>REQUIRE {package}</code> before using them.</p>" : "")}
+                {note}
                 {string.Join('\n', entryHtmls)}
                 """
                 ,

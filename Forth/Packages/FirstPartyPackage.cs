@@ -1,3 +1,3 @@
 namespace Forth;
 
-internal record FirstPartyPackage(string Name, string Heading);
+internal record FirstPartyPackage(string Name, string Heading, string? List);

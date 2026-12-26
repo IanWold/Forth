@@ -13,6 +13,8 @@ namespace Forth.Generators;
 [Generator]
 public class LibraryGenerator : IIncrementalGenerator {
     private const string Header = "\\ Exports:";
+    private const string Listed = "\\ Word list:";
+    private const string Valued = " VALUE ";
 
     private record Export(string Name, string Contract, string Help, string Text, int Line) {
         public string Description => $"{Contract}\n\n{Help}";
@@ -22,7 +24,7 @@ public class LibraryGenerator : IIncrementalGenerator {
         Rule("FORTH002", "Library word without a contract", "{0} needs a stack comment straight after its name, such as ( addr u -- ), since its contract comes from it");
 
     private static readonly DiagnosticDescriptor Orphaned =
-        Rule("FORTH003", "Library help without a definition", "This help has to come straight after a definition that starts with : at the start of a line and ends with ; at the end of one");
+        Rule("FORTH003", "Library help without a definition", "This help has to come straight after a definition that starts with : at the start of a line and ends with ; at the end of one, or a VALUE on a line of its own");
 
     private static readonly DiagnosticDescriptor Unlisted =
         Rule("FORTH004", "Library word that isn't exported", "{0} has help, but the Exports line doesn't list it");
@@ -74,8 +76,9 @@ public class LibraryGenerator : IIncrementalGenerator {
             if (name == $"{package}/{package}.fth") {
                 var first = lines.FirstOrDefault().ToString();
                 var heading = first.StartsWith("\\ ", StringComparison.Ordinal) && first.IndexOf(':') is > 2 and var colon ? first.Substring(2, colon - 2) : package;
+                var list = lines.Select(line => line.ToString()).FirstOrDefault(line => line.StartsWith(Listed, StringComparison.Ordinal))?.Substring(Listed.Length).Trim();
 
-                packages.Append($"        new({Literal(package)}, {Literal(heading)}),\n");
+                packages.Append($"        new({Literal(package)}, {Literal(heading)}, {(list is { Length: > 0 } ? Literal(list) : "null")}),\n");
             }
 
             foreach (var word in exports) {
@@ -150,8 +153,9 @@ public class LibraryGenerator : IIncrementalGenerator {
             }
 
             var text = string.Join("\n", lines.Skip(i).Take(end - i).Select(line => line.ToString().TrimEnd()));
-            var name = text.Substring(2).TrimStart().Split(' ', '\n')[0];
-            var groups = Groups(text.Substring(text.IndexOf(name, 2, StringComparison.Ordinal) + name.Length));
+            var named = text.StartsWith(": ", StringComparison.Ordinal) ? 2 : text.IndexOf(Valued, StringComparison.Ordinal) + Valued.Length;
+            var name = text.Substring(named).TrimStart().Split(' ', '\n')[0];
+            var groups = Groups(text.Substring(text.IndexOf(name, named, StringComparison.Ordinal) + name.Length));
             var contract = string.Join(" ", groups);
 
             if (groups.Count == 0 || groups.Exists(group => Contract.Parse(group.AsSpan()) is null)) {
@@ -182,12 +186,15 @@ public class LibraryGenerator : IIncrementalGenerator {
             output.ReportDiagnostic(Diagnostic.Create(rule, Location.Create(path, line.Span, lines.GetLinePositionSpan(line.Span)), about));
     }
 
+    private static bool IsValue(string line) =>
+        !line.StartsWith(" ", StringComparison.Ordinal) && !line.StartsWith("\\", StringComparison.Ordinal) && line.IndexOf(Valued, StringComparison.Ordinal) is > 0 and var at && line.Substring(at + Valued.Length).TrimStart().Length > 0;
+
     private static bool IsHelp(string line) =>
         line == "\\G" || line.StartsWith("\\G ", StringComparison.Ordinal);
 
     private static int End(TextLineCollection lines, int start) {
         if (!lines[start].ToString().StartsWith(": ", StringComparison.Ordinal)) {
-            return start;
+            return IsValue(lines[start].ToString()) ? start + 1 : start;
         }
 
         for (var i = start; i < lines.Count; i++) {

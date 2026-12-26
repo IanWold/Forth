@@ -225,7 +225,7 @@ START  \ 2026-12-14T09:30:00Z ERROR Unable to load the stations: File not found:
 
 In a file, the place has the file, line and column too, such as `LOAD-STATIONS (stations.fth:1:43)`.
 
-An error that a task passes on through `JOIN` keeps the task's trace, with an `in task` line where the task's part of it ends, and `ERROR-LOCATION` ends with the task's name. An error in a package's words starts with the package's name, such as `tides: Requires a station other than 0.`, so it's clear which package it came from. And a program that runs out of memory throws -59, which `CATCH` can catch as it catches any other error.
+An error that a task passes on through `JOIN` keeps the task's trace, with an `in task` line where the task's part of it ends, and `ERROR-LOCATION` ends with the task's name. An error in a package's words starts with the package's name, such as `tides: Requires a station other than 0.`, so it's clear which package it came from, and it leaves out the words the package keeps private, so it names the word that the program called. And a program that runs out of memory throws -59, which `CATCH` can catch as it catches any other error.
 
 ## Files
 

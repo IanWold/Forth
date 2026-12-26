@@ -298,7 +298,7 @@ internal static partial class Packages {
         var root = found.Package!;
         var package = state.PackageScopes[root];
         var name = package.Name!;
-        var list = List(state, root, name);
+        var list = List(state, found, root, name);
         var order = state.Order.ToArray();
         var current = state.Compiler.Current;
         var radix = state.Memory[State.Base];
@@ -331,6 +331,14 @@ internal static partial class Packages {
             if (result is Ok && state.Stack.Count is > 0 and var left) {
                 result = new Error(Errors.ControlMismatch, $"{name} left {left} {(left == 1 ? "item" : "items")} on the stack, but a package has to leave it empty. Check that each PACKAGE has its END-PACKAGE.");
             }
+
+            if (result is Ok && found.FileSystem == state.FirstParty) {
+                Forth.FirstParty.Document(name, list);
+            }
+
+            if (state.WordLists.IndexOf(list) is >= 0 and var index && index < state.BuiltInLists) {
+                state.PackageWords[root] = [.. sealing[index].Added];
+            }
         }
         finally {
             if (seals is not null) {
@@ -356,7 +364,25 @@ internal static partial class Packages {
     }
 
     public static Result Use(State state, Location found) {
-        if (!state.PackageLists.TryGetValue(found.Package!, out var list) || !state.WordLists.Contains(list) || state.Order.Contains(list)) {
+        if (!state.PackageLists.TryGetValue(found.Package!, out var list) || !state.WordLists.Contains(list)) {
+            return Result.Ok;
+        }
+
+        var index = state.WordLists.IndexOf(list);
+
+        if (index < state.BuiltInLists) {
+            if (state.Job.Seals is { } seals && state.PackageWords.TryGetValue(found.Package!, out var added)) {
+                foreach (var word in added) {
+                    if (!seals[index].TryGet(word.Name, out var known) || !ReferenceEquals(known, word)) {
+                        seals[index].Remember(word);
+                    }
+                }
+            }
+
+            return Result.Ok;
+        }
+
+        if (state.Order.Contains(list)) {
             return Result.Ok;
         }
 
@@ -378,12 +404,14 @@ internal static partial class Packages {
         return Result.Ok;
     }
 
-    private static WordList List(State state, string root, string name) {
+    private static WordList List(State state, Location found, string root, string name) {
         if (state.PackageLists.TryGetValue(root, out var list) && state.WordLists.Contains(list)) {
             return list;
         }
 
-        list = state.CreateWordList(name);
+        list = found.FileSystem == state.FirstParty && Forth.FirstParty.List(name) is { } builtIn
+            ? state.WordLists.First(candidate => candidate.Name == builtIn)
+            : state.CreateWordList(name);
         state.PackageLists[root] = list;
 
         return list;

@@ -93,6 +93,7 @@ internal static partial class Words {
                     state.Define(word.Name, word, definition.Column);
                 }
                 else {
+                    word.Private = state.Job.Scope is not null;
                     state.Stack.Push(state.ExecutionToken(word));
                 }
 
@@ -1727,8 +1728,6 @@ internal static partial class Words {
                 var frame = state.LocalBase;
                 var top = state.LocalTop;
                 var job = state.Job;
-                var headers = job.RequestHeaders;
-                var headerCount = headers.Count;
                 var fields = job.LogFields;
                 var fieldCount = fields.Count;
                 var calls = state.Depth;
@@ -1768,7 +1767,6 @@ internal static partial class Words {
                     return result;
                 }
 
-                Discard(job.RequestHeaders, headers, headerCount);
                 Discard(job.LogFields, fields, fieldCount);
                 state.PutBackRestores(saved);
 
@@ -1791,7 +1789,7 @@ internal static partial class Words {
 
                 var defined = error.Trace;
 
-                while (defined is { Body: null }) {
+                while (defined is { Body: null } or { Private: true }) {
                     defined = defined.Inner;
                 }
 
@@ -1846,7 +1844,7 @@ internal static partial class Words {
                 ' SETUP CATCH ERROR$ TYPE  \ Unable to load the stations: File not found: stations.json
 
             The full stop at the end of the string is left out there, and the error keeps its number and the trace of where it happened.
-            When a package's word throws, the message starts with the package's name, such as tides: Requires a station.
+            When a package's word throws, the message starts with the package's name, such as tides: Requires a station, and it leaves out the words that the package keeps private.
 
             THROW$ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
