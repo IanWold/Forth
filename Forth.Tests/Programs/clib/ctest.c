@@ -302,6 +302,45 @@ EXPORT int32_t fail_after(int32_t ms, int32_t code) {
 }
 #endif
 
+static int64_t uploaded;
+
+EXPORT int64_t upload(int64_t (*read)(char *buffer, int64_t room)) {
+    char buffer[16];
+
+    for (uploaded = 0;;) {
+        int64_t got = read(buffer, (int64_t)sizeof buffer);
+
+        if (got == 0x10000000) {
+            uploaded = -1;
+            return -1;
+        }
+
+        if (got == 0) {
+            return uploaded;
+        }
+
+        uploaded += got;
+    }
+}
+
+EXPORT int64_t last_upload(void) { return uploaded; }
+
+static int32_t stepped;
+
+EXPORT int32_t run_steps(int32_t steps, int32_t ms, int32_t (*progress)(void)) {
+    for (stepped = 0; stepped < steps; stepped++) {
+        if (progress() != 0) {
+            return 9;
+        }
+
+        sleep_ms(ms);
+    }
+
+    return 101;
+}
+
+EXPORT int32_t steps_done(void) { return stepped; }
+
 typedef struct stream {
     char *data;
     size_t length;

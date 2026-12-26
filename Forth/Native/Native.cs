@@ -4,7 +4,14 @@ using System.Runtime.Intrinsics;
 namespace Forth;
 
 internal static unsafe class Native {
-    public const long Lowest = 65536;
+    private const long Lowest = 65536;
+
+    private static readonly ulong Highest = Platform.Is64Bit
+        ? Platform.Abi is Abi.SystemV or Abi.Windows64 ? 1UL << 47 : 1UL << 48
+        : 1UL << 32;
+
+    public static bool Outside(long address, long count = 1) =>
+        (ulong)address < Lowest || (ulong)address >= Highest || (ulong)count > Highest - (ulong)address;
 
     public static long Allocate(long size) {
         try {
@@ -96,6 +103,10 @@ internal static unsafe class Native {
                 if (pointer == 0) {
                     state.Stack.Push(0, 0);
                     return Result.Ok;
+                }
+
+                if (Outside(pointer)) {
+                    return Errors.Address();
                 }
 
                 if (state.Transient(type.Kind == CKind.String ? CType.Text(pointer) : CType.WideText(pointer), out var address, out var length) is Error error) {

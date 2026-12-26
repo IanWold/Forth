@@ -16,6 +16,7 @@ internal class Compiler(WordList current) {
     public CLibrary? CLibrary { get; set; }
     public CFunction? LastFunction { get; set; }
     public Signature? LastSignature { get; set; }
+    public Signature? LastCallback { get; set; }
     public Library? Library { get; init; }
 
     public bool IsDefining => Definition is not null;

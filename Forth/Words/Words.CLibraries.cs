@@ -46,7 +46,7 @@ internal static partial class Words {
                 END-C-LIBRARY
                 27e CUBE-ROOT F.  \ 3.
 
-            It throws exception -22 without a C-LIBRARY.
+            It throws exception -22 without a C-LIBRARY, and after an OPTIONAL that no declaration followed.
 
             END-C-LIBRARY is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -54,12 +54,12 @@ internal static partial class Words {
             """
         ] =
             new(state => {
-                if (state.Compiler.CLibrary is null) {
+                if (state.Compiler.CLibrary is not { } library) {
                     return Errors.Mismatch("END-C-LIBRARY without C-LIBRARY.");
                 }
 
                 state.Compiler.CLibrary = null;
-                return Result.Ok;
+                return Unmarked(library, "END-C-LIBRARY");
             }),
 
         ["ADD-LIB", """
@@ -91,6 +91,10 @@ internal static partial class Words {
             Text((state, name) => {
                 if (state.Compiler.CLibrary is not { } library) {
                     return Errors.Mismatch("ADD-LIB without C-LIBRARY.");
+                }
+
+                if (Unmarked(library, "ADD-LIB") is Error marked) {
+                    return marked;
                 }
 
                 if (OpenLibrary(state, name) is Error error) {
@@ -138,6 +142,10 @@ internal static partial class Words {
                     return Errors.Mismatch("C-HANDLE without C-LIBRARY.");
                 }
 
+                if (Unmarked(library, "C-HANDLE") is Error marked) {
+                    return marked;
+                }
+
                 if (CType.Parse(name, null) is not null || name.Equals("va", StringComparison.OrdinalIgnoreCase)) {
                     return Errors.Argument($"{name} is already a C type.");
                 }
@@ -183,7 +191,7 @@ internal static partial class Words {
             C mustn't keep the pointer to an s or b argument after it returns, so give a library that keeps one memory from NATIVE-ALLOCATE.
 
             The function is looked up at once, so a misspelled name fails when the declaration is loaded.
-            It throws exception -295 when none of the libraries has it, naming the libraries it looked in, and exception -22 without a C-LIBRARY.
+            It throws exception -295 when none of the libraries has it, naming the libraries it looked in, unless OPTIONAL comes before it, and exception -22 without a C-LIBRARY.
 
             Nothing checks a declaration against the library's header, so a wrong one crashes rather than throws: test every declaration.
 
@@ -191,7 +199,7 @@ internal static partial class Words {
             Gforth's C compiler reads each function's prototype, so its n becomes whatever C's type is, but here a declaration has to say an int is 32 bits.
             Gforth's d and ud aren't needed, since every C integer fits a cell here.
 
-            See also: C-LIBRARY, ADD-LIB, C-HANDLE, C-FUNPTR, C-CALLBACK, BLOCKING
+            See also: C-LIBRARY, ADD-LIB, C-HANDLE, C-FUNPTR, C-CALLBACK, BLOCKING, OPTIONAL
             """
         ] =
             Defining((state, name) => {
@@ -199,7 +207,10 @@ internal static partial class Words {
                     return Errors.Mismatch("C-FUNCTION without C-LIBRARY.");
                 }
 
+                var optional = library.Optional;
                 var symbol = state.Tokens.Next().ToString();
+
+                library.Optional = false;
 
                 if (symbol.Length == 0) {
                     return Errors.Argument("Requires the name of a C function.");
@@ -218,8 +229,8 @@ internal static partial class Words {
                         address = library.Find($"_{symbol}@{signature.StackBytes}") is var decorated and not 0 ? decorated : library.Find($"{symbol}@{signature.StackBytes}");
                     }
 
-                    if (address == 0) {
-                        return new Error(Errors.MissingFunction, $"C function not found: {symbol} isn't in {library.Searched()}.");
+                    if (address == 0 && !optional) {
+                        return Missing(library, symbol);
                     }
                 }
 
@@ -227,10 +238,20 @@ internal static partial class Words {
 
                 state.Define(name, word);
 
-                word.Description += $"\n\nCalls {symbol} in C.";
+                if (address == 0 && !state.Inspecting) {
+                    var missing = Missing(library, symbol);
+
+                    word.Action = _ => missing;
+                    word.Description += $"\n\nWould call {symbol} in C, but throws exception -295, since {symbol} isn't in {library.Searched()}.";
+                }
+                else {
+                    word.Description += $"\n\nCalls {symbol} in C.";
+                }
+
                 word.Source = $"C-FUNCTION {name} {symbol} {types}";
                 state.Compiler.LastFunction = word;
                 state.Compiler.LastSignature = signature;
+                state.Compiler.LastCallback = null;
 
                 return Result.Ok;
             }),
@@ -247,7 +268,7 @@ internal static partial class Words {
                 21 DOUBLER CALL-INT .  \ 42
 
             It doesn't need a C-LIBRARY, unless it uses a type of handle.
-            It throws exception -9 for a pointer below 65,536, which can't be a function, but any other bad pointer crashes.
+            It throws exception -9 for a pointer that no function can be at, such as one below 65,536, but any other bad pointer crashes.
 
             C-FUNPTR is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
             Gforth's C typecast in braces isn't needed.
@@ -256,6 +277,10 @@ internal static partial class Words {
             """
         ] =
             Defining((state, name) => {
+                if (state.Compiler.CLibrary is { } library && Unmarked(library, "C-FUNPTR") is Error marked) {
+                    return marked;
+                }
+
                 if (ReadSignature(state, out var signature, out var types) is Error error) {
                     return error;
                 }
@@ -267,6 +292,7 @@ internal static partial class Words {
                 word.Source = $"C-FUNPTR {name} {types}";
                 state.Compiler.LastFunction = word;
                 state.Compiler.LastSignature = signature;
+                state.Compiler.LastCallback = null;
 
                 return Result.Ok;
             }),
@@ -284,11 +310,11 @@ internal static partial class Words {
             It reads the variable each time it runs, so it sees what C changed.
             The type can't be an out-parameter, b, 0 or void.
 
-            The variable is looked up at once, and it throws exception -295 when none of the libraries has it, and exception -22 without a C-LIBRARY.
+            The variable is looked up at once, and it throws exception -295 when none of the libraries has it, unless OPTIONAL comes before it, and exception -22 without a C-LIBRARY.
 
             C-VALUE is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: C-VARIABLE, C-FUNCTION, C-LIBRARY
+            See also: C-VARIABLE, C-FUNCTION, C-LIBRARY, OPTIONAL
             """
         ] =
             Defining((state, name) => {
@@ -296,18 +322,22 @@ internal static partial class Words {
                     return Errors.Mismatch("C-VALUE without C-LIBRARY.");
                 }
 
+                var optional = library.Optional;
                 var symbol = state.Tokens.Next().ToString();
                 var dashes = state.Tokens.Next();
                 var token = state.Tokens.Next().ToString();
+
+                library.Optional = false;
 
                 if (symbol.Length == 0 || dashes is not "--" || CType.Parse(token, library) is not { Out: false, Release: false, Kind: not (CKind.Void or CKind.Null or CKind.Bytes) } type) {
                     return Errors.Argument($"Requires a C name, -- and a type, as in C-VALUE {name} errno -- int.");
                 }
 
                 var address = state.Inspecting ? 0 : library.Find(symbol);
+                var missing = address == 0 && !state.Inspecting ? Missing(library, symbol) : null;
 
-                if (address == 0 && !state.Inspecting) {
-                    return new Error(Errors.MissingFunction, $"C function not found: {symbol} isn't in {library.Searched()}.");
+                if (missing is not null && !optional) {
+                    return missing;
                 }
 
                 var comment = $"( -- {(type.ResultFloats > 0 ? "" : $"{type.Item} ")})";
@@ -316,7 +346,7 @@ internal static partial class Words {
                     comment += " ( F: -- r )";
                 }
 
-                state.Define(name, new Word(s => s.Inspecting ? Errors.Inspecting() : Native.Push(s, type, type.Read(address))) {
+                state.Define(name, new Word(s => s.Inspecting ? Errors.Inspecting() : missing ?? Native.Push(s, type, type.Read(address))) {
                     Description = $"{comment}\n\nThe value of {symbol} in C.",
                     Source = $"C-VALUE {name} {symbol} -- {token}",
                     Lifetime = type.Kind is CKind.String or CKind.WideString ? Lifetime.ShortLived() : null,
@@ -335,11 +365,11 @@ internal static partial class Words {
                 END-C-LIBRARY
                 ENVIRONMENT NATIVE@ NATIVE@ NATIVE>STRING S" =" SEARCH NIP NIP .  \ -1
 
-            The variable is looked up at once, and it throws exception -295 when none of the libraries has it, and exception -22 without a C-LIBRARY.
+            The variable is looked up at once, and it throws exception -295 when none of the libraries has it, unless OPTIONAL comes before it, and exception -22 without a C-LIBRARY.
 
             C-VARIABLE is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: C-VALUE, NATIVE@, NATIVE!, C-LIBRARY
+            See also: C-VALUE, NATIVE@, NATIVE!, C-LIBRARY, OPTIONAL
             """
         ] =
             Defining((state, name) => {
@@ -347,24 +377,61 @@ internal static partial class Words {
                     return Errors.Mismatch("C-VARIABLE without C-LIBRARY.");
                 }
 
+                var optional = library.Optional;
                 var symbol = state.Tokens.Next().ToString();
+
+                library.Optional = false;
 
                 if (symbol.Length == 0) {
                     return Errors.Argument("Requires the name of a C variable.");
                 }
 
                 var address = state.Inspecting ? 0 : library.Find(symbol);
+                var missing = address == 0 && !state.Inspecting ? Missing(library, symbol) : null;
 
-                if (address == 0 && !state.Inspecting) {
-                    return new Error(Errors.MissingFunction, $"C function not found: {symbol} isn't in {library.Searched()}.");
+                if (missing is not null && !optional) {
+                    return missing;
                 }
 
-                state.Define(name, new Word(Literal(address)) {
+                state.Define(name, new Word(missing is null ? Literal(address) : _ => missing) {
                     Description = $"( -- a )\n\nThe native address of {symbol} in C.",
                     Source = $"C-VARIABLE {name} {symbol}",
                     Effect = Effect.Nonzero,
                 });
 
+                return Result.Ok;
+            }),
+
+        ["OPTIONAL", """
+            ( -- )
+
+            Makes the C-FUNCTION, C-VALUE or C-VARIABLE after it define its word even when none of the libraries has what it names, for a function that only newer versions of a library have.
+            The word throws exception -295 when it runs, rather than the declaration throwing it as it's loaded:
+
+                C-LIBRARY text
+                OPTIONAL C-FUNCTION NEWER-LENGTH no_such_strlen s -- n
+                C-FUNCTION STRING-LENGTH strlen s -- n
+                END-C-LIBRARY
+                S" hello" STRING-LENGTH .  \ 5
+                S" hello" ' NEWER-LENGTH CATCH . 2DROP  \ -295
+
+            So a package that binds a newer function still loads with an older library, and only the words that need the function fail.
+            To find out whether the library has it, CATCH the -295, or look for the function with LIB-SYM in the library that OPEN-LIB loads.
+
+            It marks only the declaration right after it.
+            It throws exception -22 without a C-LIBRARY, and when the next declaration is one it can't mark, such as C-HANDLE or ADD-LIB, that declaration throws -22.
+
+            OPTIONAL isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: C-FUNCTION, C-VALUE, C-VARIABLE, LIB-SYM
+            """
+        ] =
+            new(state => {
+                if (state.Compiler.CLibrary is not { } library) {
+                    return Errors.Mismatch("OPTIONAL without C-LIBRARY.");
+                }
+
+                library.Optional = true;
                 return Result.Ok;
             }),
 
@@ -390,16 +457,21 @@ internal static partial class Words {
             Callbacks can't take out-parameters, b or 0, or give back s or ws.
 
             The xt runs in the task whose call into C is on the same thread.
-            A THROW out of it can't pass through C, so the callback gives back 0, and the THROW happens when the C function that called it returns to Forth.
+            A THROW out of it can't pass through C, so the callback puts the stacks back as CATCH does and gives back 0, or the value that ON-THROW declared, and the THROW happens when the C function that called it returns to Forth.
+            If C calls it again before then, the xt runs again, and the first THROW is the one that happens.
             A callback on a thread that isn't in a call from Ian's Forth to C, such as a library's own thread, or one that MARKER gave back for a word that's still defined, ends the program with a message, since C is waiting for a value and Forth can't run there.
-            One whose word MARKER forgot, or whose interpreter has ended, gives back 0, and throws exception -305 when the C function returns, as a THROW out of it would.
+            One whose word MARKER forgot, or whose interpreter has ended, gives back 0, or ON-THROW's value, and throws exception -305 when the C function returns, as a THROW out of it would.
 
             C-CALLBACK is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: C-FUNCTION, C-FUNPTR, MARKER
+            See also: C-FUNCTION, C-FUNPTR, ON-THROW, MARKER
             """
         ] =
             Defining((state, name) => {
+                if (state.Compiler.CLibrary is { } library && Unmarked(library, "C-CALLBACK") is Error marked) {
+                    return marked;
+                }
+
                 if (ReadSignature(state, out var signature, out var types) is Error error) {
                     return error;
                 }
@@ -455,7 +527,49 @@ internal static partial class Words {
 
                 state.Compiler.LastFunction = null;
                 state.Compiler.LastSignature = signature;
+                state.Compiler.LastCallback = signature;
 
+                return Result.Ok;
+            }),
+
+        ["ON-THROW", """
+            ( x -- )
+
+            Makes the callback that C-CALLBACK just declared give back x to C when its word throws, for a library that stops at a value of its own.
+            Here ftw walks a folder, and stops as soon as its callback gives back anything but 0:
+
+                C-LIBRARY files
+                C-FUNCTION WALK ftw s func int -- int
+                END-C-LIBRARY
+                C-CALLBACK VISITOR s a int -- int
+                -1 ON-THROW
+                VARIABLE VISITS
+                : VISIT ( addr u a n -- n )  2DROP 2DROP  1 VISITS +!  100 THROW ;
+                : WALK-HERE ( -- n )  S" ." ['] VISIT VISITOR 4 WALK ;
+                ' WALK-HERE CATCH . VISITS ?  \ 100 1
+
+            A THROW can't pass through C, so the callback gives back x instead, and the THROW happens when the C function that called it returns to Forth.
+            Without ON-THROW it gives back 0, which ftw takes to mean go on, so VISIT would run for every file in the folder and the walk would only stop at the end.
+            Libraries differ in the value they stop at: libcurl's read callback gives back CURL_READFUNC_ABORT, which is $10000000, and SQLite's progress handler gives back anything but 0.
+
+            x is cut to the size of the callback's result, as a result is.
+            It throws exception -24 for a callback that gives back void, a float or a handle, which give back nothing, 0e or NULL when their word throws, and exception -22 if the last C declaration wasn't C-CALLBACK.
+
+            ON-THROW isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: C-CALLBACK, THROW, CATCH
+            """
+        ] =
+            Take((state, value) => {
+                if (state.Compiler.LastCallback is not { } signature) {
+                    return Errors.Mismatch("ON-THROW without C-CALLBACK.");
+                }
+
+                if (signature.Result.Kind is CKind.Void or CKind.Float or CKind.Double or CKind.Handle) {
+                    return Errors.Argument("Only a callback that gives back an integer, a flag or an address can give back a value of its own when its word throws.");
+                }
+
+                signature.Thrown = signature.Result.Narrow(value);
                 return Result.Ok;
             }),
 
@@ -473,6 +587,7 @@ internal static partial class Words {
             Only one task runs at a time, so a C function that waits stops them all, as a word in a tight loop does.
             A BLOCKING function gives the other tasks the turn while it's in C, and takes it back when it returns, which waits for the task that has it to PAUSE.
             Nothing can stop a C function partway, so Ctrl+C while one is in C throws exception -28 as it returns, and a TIMEOUT-EXECUTE whose time runs out throws -292 then, whether or not it's BLOCKING.
+            A callback it calls can stop it sooner, with STOP-POINT and ON-THROW, when the library stops at a value the callback gives back.
             KILL throws -299 as a BLOCKING one returns, and the other tasks keep running until then.
             When Ctrl+C has come and its -28 hasn't been thrown yet, or the time is up, a BLOCKING function isn't called at all, and the exception is thrown instead, so a program that's stopping doesn't start a wait that might never end.
             On Linux and macOS, a signal can make a function that waits return early, as usleep does with EINTR, and Ctrl+C, SIGTERM or SIGHUP throws -28 then too.
@@ -484,7 +599,7 @@ internal static partial class Words {
 
             BLOCKING isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: C-FUNCTION, PAUSE, KILL, STDCALL
+            See also: C-FUNCTION, PAUSE, KILL, STDCALL, STOP-POINT
             """
         ] =
             new(state => {
@@ -698,7 +813,7 @@ internal static partial class Words {
             """
         ] =
             Take((state, address) => {
-                if (address != 0 && (ulong)address < Native.Lowest) {
+                if (address != 0 && Native.Outside(address)) {
                     return Errors.Address();
                 }
 
@@ -719,7 +834,9 @@ internal static partial class Words {
                 END-C-LIBRARY
                 ENVIRONMENT NATIVE@ NATIVE@ NATIVE>STRING NIP 0> .  \ -1
 
-            It throws exception -9 for an address below 65,536, such as NULL plus a field's offset, but any other bad address crashes.
+            It throws exception -9 for an address that no memory can be at.
+            That's one below 65,536, such as NULL plus a field's offset, or one past the highest address a program can have, which is 128 TiB on x64, 256 TiB on ARM64 and 4 GiB on 32-bit Windows, where a number that was never an address usually is.
+            Any other bad address crashes, as it does in C.
 
             NATIVE@ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -737,11 +854,11 @@ internal static partial class Words {
                 LINK LINK 8 + NATIVE!
                 LINK 8 + NATIVE@ LINK = .  \ -1
 
-            It throws exception -9 for an address below 65,536, but any other bad address crashes.
+            It throws exception -9 for an address that no memory can be at, such as one below 65,536, but any other bad address crashes.
 
             NATIVE! isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: NATIVE@, NATIVE-X!
+            See also: NATIVE@, NATIVE-X!, NATIVE-CELL+
             """
         ] =
             NativeStore((address, value) => {
@@ -752,6 +869,46 @@ internal static partial class Words {
                     Marshal.WriteInt32(address, (int)value);
                 }
             }),
+
+        ["NATIVE-CELLS", """
+            ( n1 -- n2 )
+
+            Leaves the size of n1 native pointers, which are 8 bytes each, or 4 on 32-bit Windows, as CELLS does for Forth's cells.
+            Use it to find a pointer in a C array of them, such as environ, which lists the program's environment variables:
+
+                C-LIBRARY process
+                C-VARIABLE ENVIRONMENT environ
+                END-C-LIBRARY
+                : SETTING ( n -- a )  NATIVE-CELLS ENVIRONMENT NATIVE@ + NATIVE@ ;
+                0 SETTING NATIVE>STRING NIP 0> .  \ -1
+
+            Forth's cells are 8 bytes on every platform, so CELLS gives the size of pointers only on 64-bit ones.
+
+            NATIVE-CELLS isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: NATIVE-CELL+, NATIVE@, CELLS
+            """
+        ] =
+            Take((state, count) => state.Stack.Push(count * IntPtr.Size)),
+
+        ["NATIVE-CELL+", """
+            ( a1 -- a2 )
+
+            Adds the size of a native pointer to a1, which is 8 bytes, or 4 on 32-bit Windows, as CELL+ does for Forth's cells.
+            Use it to step through a C array of pointers, such as environ, which ends with NULL:
+
+                C-LIBRARY process
+                C-VARIABLE ENVIRONMENT environ
+                END-C-LIBRARY
+                : SETTINGS ( -- n )  0 ENVIRONMENT NATIVE@ BEGIN DUP NATIVE@ WHILE NATIVE-CELL+ SWAP 1+ SWAP REPEAT DROP ;
+                SETTINGS 0> .  \ -1
+
+            NATIVE-CELL+ isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: NATIVE-CELLS, NATIVE@, CELL+
+            """
+        ] =
+            Take((state, address) => state.Stack.Push(address + IntPtr.Size)),
 
         ["NATIVE-C@", """
             ( a -- u )
@@ -764,7 +921,7 @@ internal static partial class Words {
                 FIELD NATIVE-C@ C>S .  \ -1
 
             The byte is zero-extended, so use C>S after it for a signed one.
-            It throws exception -9 for an address below 65,536, but any other bad address crashes.
+            It throws exception -9 for an address that no memory can be at, such as one below 65,536, but any other bad address crashes.
 
             NATIVE-C@ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -784,7 +941,7 @@ internal static partial class Words {
                 FIELD NATIVE-W@ W>S .  \ -2
 
             The value is zero-extended, as Gforth's W@ is, so use W>S after it for a signed one.
-            It throws exception -9 for an address below 65,536, but any other bad address crashes.
+            It throws exception -9 for an address that no memory can be at, such as one below 65,536, but any other bad address crashes.
 
             NATIVE-W@ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -804,7 +961,7 @@ internal static partial class Words {
                 FIELD NATIVE-L@ L>S .  \ -5
 
             The value is zero-extended, as Gforth's L@ is, so use L>S after it for a signed one.
-            It throws exception -9 for an address below 65,536, but any other bad address crashes.
+            It throws exception -9 for an address that no memory can be at, such as one below 65,536, but any other bad address crashes.
 
             NATIVE-L@ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -822,7 +979,7 @@ internal static partial class Words {
                 -7 FIELD NATIVE-X!
                 FIELD NATIVE-X@ .  \ -7
 
-            It throws exception -9 for an address below 65,536, but any other bad address crashes.
+            It throws exception -9 for an address that no memory can be at, such as one below 65,536, but any other bad address crashes.
 
             NATIVE-X@ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -840,7 +997,7 @@ internal static partial class Words {
                 258 FIELD NATIVE-C!
                 FIELD NATIVE-C@ .  \ 2
 
-            It throws exception -9 for an address below 65,536, but any other bad address crashes.
+            It throws exception -9 for an address that no memory can be at, such as one below 65,536, but any other bad address crashes.
 
             NATIVE-C! isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -858,7 +1015,7 @@ internal static partial class Words {
                 1000 FIELD NATIVE-W!
                 FIELD NATIVE-W@ .  \ 1000
 
-            It throws exception -9 for an address below 65,536, but any other bad address crashes.
+            It throws exception -9 for an address that no memory can be at, such as one below 65,536, but any other bad address crashes.
 
             NATIVE-W! isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -876,7 +1033,7 @@ internal static partial class Words {
                 100000 FIELD NATIVE-L!
                 FIELD NATIVE-L@ .  \ 100000
 
-            It throws exception -9 for an address below 65,536, but any other bad address crashes.
+            It throws exception -9 for an address that no memory can be at, such as one below 65,536, but any other bad address crashes.
 
             NATIVE-L! isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -894,7 +1051,7 @@ internal static partial class Words {
                 123456789012 FIELD NATIVE-X!
                 FIELD NATIVE-X@ .  \ 123456789012
 
-            It throws exception -9 for an address below 65,536, but any other bad address crashes.
+            It throws exception -9 for an address that no memory can be at, such as one below 65,536, but any other bad address crashes.
 
             NATIVE-X! isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -912,7 +1069,7 @@ internal static partial class Words {
                 1.5e FIELD NATIVE-SF!
                 FIELD NATIVE-SF@ F.  \ 1.5
 
-            It throws exception -9 for an address below 65,536, but any other bad address crashes.
+            It throws exception -9 for an address that no memory can be at, such as one below 65,536, but any other bad address crashes.
 
             NATIVE-SF@ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -920,7 +1077,7 @@ internal static partial class Words {
             """
         ] =
             Take((state, address) => {
-                if ((ulong)address < Native.Lowest) {
+                if (Native.Outside(address)) {
                     return Errors.Address();
                 }
 
@@ -937,7 +1094,7 @@ internal static partial class Words {
                 0.1e FIELD NATIVE-DF!
                 FIELD NATIVE-DF@ F.  \ 0.1
 
-            It throws exception -9 for an address below 65,536, but any other bad address crashes.
+            It throws exception -9 for an address that no memory can be at, such as one below 65,536, but any other bad address crashes.
 
             NATIVE-DF@ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -945,7 +1102,7 @@ internal static partial class Words {
             """
         ] =
             Take((state, address) => {
-                if ((ulong)address < Native.Lowest) {
+                if (Native.Outside(address)) {
                     return Errors.Address();
                 }
 
@@ -962,7 +1119,7 @@ internal static partial class Words {
                 2.5e FIELD NATIVE-SF!
                 FIELD NATIVE-SF@ F.  \ 2.5
 
-            It throws exception -9 for an address below 65,536, but any other bad address crashes.
+            It throws exception -9 for an address that no memory can be at, such as one below 65,536, but any other bad address crashes.
 
             NATIVE-SF! isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -976,7 +1133,7 @@ internal static partial class Words {
 
                 var value = state.Floats.Pop();
 
-                if ((ulong)address < Native.Lowest) {
+                if (Native.Outside(address)) {
                     return Errors.Address();
                 }
 
@@ -993,7 +1150,7 @@ internal static partial class Words {
                 2.25e FIELD NATIVE-DF!
                 FIELD NATIVE-DF@ F.  \ 2.25
 
-            It throws exception -9 for an address below 65,536, but any other bad address crashes.
+            It throws exception -9 for an address that no memory can be at, such as one below 65,536, but any other bad address crashes.
 
             NATIVE-DF! isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -1007,7 +1164,7 @@ internal static partial class Words {
 
                 var value = state.Floats.Pop();
 
-                if ((ulong)address < Native.Lowest) {
+                if (Native.Outside(address)) {
                     return Errors.Address();
                 }
 
@@ -1025,7 +1182,7 @@ internal static partial class Words {
                 SCRATCH NATIVE>STRING TYPE  \ hi
 
             Use it for bytes, such as the ones BIN reads, and give text that isn't ASCII to a C function as an s argument, which converts it to UTF-8.
-            It throws exception -12 for a cell above 255, and exception -9 for an address below 65,536, but any other bad address crashes.
+            It throws exception -12 for a cell above 255, and exception -9 for an address that no memory can be at, such as one below 65,536, but any other bad address crashes.
 
             >NATIVE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -1045,7 +1202,7 @@ internal static partial class Words {
                     return Errors.Range();
                 }
 
-                if (count > 0 && (ulong)native < Native.Lowest) {
+                if (count > 0 && Native.Outside(native, count)) {
                     return Errors.Address();
                 }
 
@@ -1062,7 +1219,7 @@ internal static partial class Words {
                 SCRATCH PAD 1 NATIVE>
                 PAD @ .  \ 200
 
-            It throws exception -9 for an address below 65,536, but any other bad address crashes.
+            It throws exception -9 for an address that no memory can be at, such as one below 65,536, but any other bad address crashes.
 
             NATIVE> isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -1082,7 +1239,7 @@ internal static partial class Words {
                     return Errors.Range();
                 }
 
-                if (count > 0 && (ulong)native < Native.Lowest) {
+                if (count > 0 && Native.Outside(native, count)) {
                     return Errors.Address();
                 }
 
@@ -1100,16 +1257,18 @@ internal static partial class Words {
                 S" ok" SCRATCH SWAP >NATIVE
                 SCRATCH NATIVE>STRING TYPE  \ ok
 
-            It throws exception -9 for an address below 65,536, but any other bad address crashes.
+            It throws exception -9 for an address that no memory can be at: one below 65,536, or one past the highest address a program can have, where a number that was never an address usually is, as NATIVE@ says.
+            Any other bad address crashes, as it does in C.
+            A function declared to give back s does the same with the pointer it gives back.
 
             NATIVE>STRING isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: NATIVE>, >NATIVE
+            See also: NATIVE>, >NATIVE, NATIVE>TEXT
             """,
             Lifetime.ShortLived()
         ] =
             Take((state, address) =>
-                (ulong)address < Native.Lowest ? Errors.Address() : PushText(state, CType.Text((nint)address))),
+                Native.Outside(address) ? Errors.Address() : PushText(state, CType.Text((nint)address))),
 
         ["NATIVE>BYTES", """
             ( a u -- addr u )
@@ -1124,11 +1283,11 @@ internal static partial class Words {
 
             It does what NATIVE> does without a buffer of your own, and the copy suits the words that work on bytes, such as >HEX and SHA256.
             Text that C wrote with a length rather than a zero at its end comes back with UTF8> after it, or UTF16> for Windows' wide characters.
-            It throws exception -24 if u is negative, -59 if u is more than a string can hold, and -9 for an address below 65,536, but any other bad address crashes.
+            It throws exception -24 if u is negative, -59 if u is more than a string can hold, and -9 for an address that no memory can be at, such as one below 65,536, but any other bad address crashes.
 
             NATIVE>BYTES isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: NATIVE>, NATIVE>STRING, UTF8>, UTF16>
+            See also: NATIVE>, NATIVE>STRING, NATIVE>TEXT, UTF8>, UTF16>
             """,
             Lifetime.ShortLived("The copy")
         ] =
@@ -1148,7 +1307,7 @@ internal static partial class Words {
                     return Errors.TooLong();
                 }
 
-                if (count > 0 && (ulong)native < Native.Lowest) {
+                if (count > 0 && Native.Outside(native, count)) {
                     return Errors.Address();
                 }
 
@@ -1159,6 +1318,52 @@ internal static partial class Words {
                 }
 
                 return PushBytes(state, bytes);
+            }),
+
+        ["NATIVE>TEXT", """
+            ( a u -- addr u2 )
+
+            Leaves the text in the u bytes at the native address a, read as UTF-8, for text that C gives with a length rather than a zero at its end:
+
+                8 NATIVE-ALLOCATE THROW CONSTANT SCRATCH
+                S" café" >UTF8 SCRATCH SWAP >NATIVE
+                SCRATCH 5 NATIVE>TEXT TYPE  \ café
+                SCRATCH 5 NATIVE>TEXT NIP .  \ 4
+                SCRATCH NATIVE-FREE DROP
+
+            It reads UTF-8 as a file opened without BIN does, so a bad character becomes the replacement character, $FFFD, rather than throwing, since text from a library, such as a column of an SQLite database, isn't always valid.
+            A zero byte stays in the text as the character 0, rather than ending it.
+            NATIVE>STRING reads text that ends with a zero instead, and NATIVE>BYTES then UTF8> reads it strictly, throwing for bytes that aren't UTF-8.
+
+            It throws exception -24 if u is negative, -59 if u is more than a string can hold, and -9 for an address that no memory can be at, such as one below 65,536, but any other bad address crashes.
+
+            NATIVE>TEXT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: NATIVE>STRING, NATIVE>BYTES, UTF8>
+            """,
+            Lifetime.ShortLived()
+        ] =
+            new(state => {
+                if (state.Stack.Count < 2) {
+                    return Errors.Underflow(2);
+                }
+
+                var count = state.Stack.Pop();
+                var native = state.Stack.Pop();
+
+                if (count < 0) {
+                    return Errors.Argument($"Requires a count of at least 0, not {count}.");
+                }
+
+                if (count > Memory.Limit) {
+                    return Errors.TooLong();
+                }
+
+                if (count > 0 && Native.Outside(native, count)) {
+                    return Errors.Address();
+                }
+
+                return PushText(state, count == 0 ? "" : Marshal.PtrToStringUTF8((nint)native, (int)count));
             }),
 
         ["C>S", """
@@ -1206,6 +1411,18 @@ internal static partial class Words {
         ] =
             Take((state, value) => state.Stack.Push((int)value)),
     };
+
+    private static Error Missing(CLibrary library, string symbol) =>
+        new(Errors.MissingFunction, $"C function not found: {symbol} isn't in {library.Searched()}.");
+
+    private static Result Unmarked(CLibrary library, string word) {
+        if (!library.Optional) {
+            return Result.Ok;
+        }
+
+        library.Optional = false;
+        return Errors.Mismatch("OPTIONAL without C-FUNCTION, C-VALUE or C-VARIABLE after it.");
+    }
 
     private static Result ReadSignature(State state, out Signature signature, out string types) {
         var arguments = new List<CType>();
@@ -1305,7 +1522,7 @@ internal static partial class Words {
 
         var address = state.Stack.Pop();
 
-        if ((ulong)address < Native.Lowest) {
+        if (Native.Outside(address)) {
             return Errors.Address();
         }
 
@@ -1321,7 +1538,7 @@ internal static partial class Words {
         var address = state.Stack.Pop();
         var value = state.Stack.Pop();
 
-        if ((ulong)address < Native.Lowest) {
+        if (Native.Outside(address)) {
             return Errors.Address();
         }
 

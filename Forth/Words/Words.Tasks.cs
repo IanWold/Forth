@@ -304,7 +304,7 @@ internal static partial class Words {
             ( a-addr -- )
 
             Cancels a task, and waits for it to finish.
-            The task throws exception -299 at its next wait, such as PAUSE, MS or RECEIVE, so its CATCHes and its scope run:
+            The task throws exception -299 at its next wait, such as PAUSE, MS or RECEIVE, or at STOP-POINT, so its CATCHes and its scope run:
 
                 TASK TIDY  TIDY CONSTRUCT
                 : DROPPED ( x -- )  DROP ." tidied up" ;
@@ -316,7 +316,7 @@ internal static partial class Words {
             A task that catches -299 carries on, and KILL goes on waiting for it, so a CATCH that catches everything should throw -299 again.
 
             The exception lands once, at the first wait after KILL, or before the word starts if the task hasn't had a turn yet.
-            While a C function declared BLOCKING runs, it can't be stopped, so the exception lands when the function returns.
+            While a C function declared BLOCKING runs, it can't be stopped, so the exception lands when the function returns, or at a STOP-POINT in a callback that the function calls.
             KILL in the running task throws -299 straight away.
 
             It throws -24 if a-addr isn't a task made by CONSTRUCT, or if it's OPERATOR.
@@ -574,15 +574,40 @@ internal static partial class Words {
 
             Tasks only take turns when the running task lets them, so a task that runs for a long time should use PAUSE now and then.
             Every word that waits, such as MS, KEY, STOP, GET and RECEIVE, gives the other tasks a turn too, and its help says so.
+            PAUSE checks for Ctrl+C, TIMEOUT-EXECUTE and KILL even when there's no other task, and STOP-POINT checks for them without giving a turn.
 
             PAUSE isn't part of the Forth 2012 standard, so other Forths may not have it.
             It follows a proposal for the next version of the standard.
 
-            See also: TASK, START-TASK, STOP, MS
+            See also: TASK, START-TASK, STOP, MS, STOP-POINT
             """,
             Waiting.Always
         ] =
             new(state => state.Scheduler.Pause()),
+
+        ["STOP-POINT", """
+            ( -- )
+
+            Throws the exception that's waiting to stop the running task, and otherwise does nothing.
+            That's -28 after Ctrl+C, SIGTERM or SIGHUP, -292 once the time of a TIMEOUT-EXECUTE around it is up, and -299 after KILL:
+
+                : STEP ( -- )  STOP-POINT ." step " ;
+                STEP  \ step
+                : NO-TIME ( -- )  0 ['] STEP TIMEOUT-EXECUTE ;
+                ' NO-TIME CATCH .  \ -292
+
+            A loop checks for Ctrl+C and the time each time it goes round, and a word that waits checks for all three, but a callback that C calls over and over might do neither, and C only comes back to Forth when it's done.
+            STOP-POINT in the callback throws there, so the callback gives back the value that ON-THROW declared, which can tell the library to stop, and the exception goes on when the C function returns.
+
+            Unlike PAUSE, it doesn't give other tasks a turn, so it suits a callback of a C function that isn't BLOCKING, whose library might not allow a call from another task before the function returns.
+            In a task other than OPERATOR, Ctrl+C gives OPERATOR the turn instead, as it does in a loop, since that's the task it stops.
+
+            STOP-POINT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: PAUSE, TIMEOUT-EXECUTE, KILL, ON-THROW, C-CALLBACK
+            """
+        ] =
+            new(state => state.Scheduler.Stopped()),
 
         ["STOP", """
             ( -- )

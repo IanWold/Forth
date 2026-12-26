@@ -96,7 +96,16 @@ A billion seconds after 1970 was 01:46:40 on the 9th of September, 2001. `gmtime
 SECONDS NATIVE-FREE .  \ 0
 ```
 
-The native words throw exception -9 for an address below 65,536, so a NULL pointer, or a field of one, throws rather than crashing. Any other bad address still crashes, as it would in C.
+The native words throw exception -9 for an address that no memory can be at, so a NULL pointer, or a field of one, throws rather than crashing, and so does a number that was never an address, which is usually past the highest address a program can have. Any other bad address still crashes, as it would in C.
+
+A pointer is 8 bytes, or 4 on 32-bit Windows, while Forth's cells are 8 bytes everywhere, so `NATIVE-CELLS` and `NATIVE-CELL+` give a pointer's size as `CELLS` and `CELL+` give a cell's, for an array of pointers. Here one holds where the seconds and the minutes of `gmtime`'s struct are:
+
+```forth
+2 NATIVE-CELLS NATIVE-ALLOCATE THROW CONSTANT PLACES
+PARTS PLACES NATIVE!  PARTS 4 + PLACES NATIVE-CELL+ NATIVE!
+PLACES NATIVE-CELL+ NATIVE@ NATIVE-L@ L>S .  \ 46
+PLACES NATIVE-FREE .  \ 0
+```
 
 ## Callbacks
 
@@ -126,7 +135,23 @@ NUMBERS NATIVE-L@ .  NUMBERS 4 + NATIVE-L@ .  NUMBERS 8 + NATIVE-L@ .  \ 10 20 3
 
 The function pointers come from a pool that's compiled into Ian's Forth, so there are only so many. Making one for the same xt again gives the same pointer, so a word can make one each time it runs, and `MARKER` gives back the ones made since it. An interpreter gives back all of its own when its program ends, too, so one process can run program after program without running out: `ians-forth --test` runs each file in an interpreter of its own, and a [.NET program](Embedding.md) can make and dispose of as many interpreters as it likes.
 
-A `THROW` out of the xt can't pass through C, so the callback gives back 0, and the `THROW` happens when the C function returns to Forth, which is also how a callback whose word `MARKER` has forgotten throws -305. A library that kept a callback from a program that has ended gets the same -305 if it calls it while a later program is calling into C. A callback has to come from the thread that called into C, which is where Forth is waiting. Some libraries call their callbacks from threads of their own, and Forth can't run there, so that ends the program with a message. Those libraries usually have other ways in, as audio libraries have blocking reads and writes beside the callback they run on their audio thread.
+A `THROW` out of the xt can't pass through C, so the callback puts the stacks back as `CATCH` does and gives back 0, and the `THROW` happens when the C function returns to Forth, which is also how a callback whose word `MARKER` has forgotten throws -305. A library that kept a callback from a program that has ended gets the same -305 if it calls it while a later program is calling into C. A callback has to come from the thread that called into C, which is where Forth is waiting. Some libraries call their callbacks from threads of their own, and Forth can't run there, so that ends the program with a message. Those libraries usually have other ways in, as audio libraries have blocking reads and writes beside the callback they run on their audio thread.
+
+Many libraries take a value that a callback gives back as a request to stop, and it isn't always 0, so `ON-THROW` after `C-CALLBACK` sets the value that the callback gives back when its word throws. `ftw`, on Linux and macOS, walks a folder, calling a function for each file, and stops as soon as the function gives back anything but 0:
+
+```forth
+C-LIBRARY walking
+C-FUNCTION WALK ftw s func int -- int
+END-C-LIBRARY
+C-CALLBACK VISITOR s a int -- int
+-1 ON-THROW
+VARIABLE VISITS
+: VISIT ( addr u a n -- n )  2DROP 2DROP  1 VISITS +!  100 THROW ;
+: WALK-HERE ( -- n )  S" ." ['] VISIT VISITOR 4 WALK ;
+' WALK-HERE CATCH .  VISITS ?  \ 100 1
+```
+
+Without `ON-THROW`, `VISIT` would give back 0, which tells `ftw` to go on, so it would run for every file in the folder before the `THROW` happened. The value differs from library to library: libcurl's read callback gives back `CURL_READFUNC_ABORT`, which is `$10000000`, so that a failed read stops an upload rather than ending it as though the file were done. If C calls the callback again before it returns, the word runs again, and the first `THROW` is the one that happens.
 
 ## Handles
 
@@ -190,6 +215,12 @@ SCRATCH NATIVE>STRING TYPE  \ 3 items at 1.50
 SCRATCH 15 NATIVE>BYTES UTF8> TYPE  \ 3 items at 1.50
 ```
 
+`NATIVE>TEXT` does both at once, and reads the bytes as a file opened without `BIN` does, so a character that isn't UTF-8 becomes the replacement character rather than throwing, since text from a library isn't always valid:
+
+```forth
+SCRATCH 15 NATIVE>TEXT TYPE  \ 3 items at 1.50
+```
+
 A declaration gives one set of types, so a function called with different ones needs a declaration for each. On Windows, `snprintf` and the rest of the `printf` family are inline functions that the C library doesn't export, but the older `msvcrt` has `sprintf`.
 
 ## Functions that wait
@@ -221,7 +252,17 @@ Nothing can stop a C function partway, so Ctrl+C, a `TIMEOUT-EXECUTE` whose time
 
 A function that isn't `BLOCKING` keeps the turn until it returns, so the other tasks wait for it too, but Ctrl+C and the time limit still land as it returns.
 
-When Ctrl+C has come and its -28 hasn't been thrown yet, or the time is up, a `BLOCKING` function isn't called at all, and the exception is thrown instead, so a program that's stopping doesn't start a wait that might never end. A `CATCH` inside `TIMEOUT-EXECUTE` doesn't change that, since the time stays up until `TIMEOUT-EXECUTE` finishes. The releases of a scope are the exception: they run with the limit lifted, so a release that closes a port or frees memory through C, as `CLOSE-LATER` on a serial port does, still makes its C calls.
+A function that calls a callback over and over can stop sooner. `STOP-POINT` throws the -28, -292 or -299 that's waiting, and does nothing otherwise, so in a callback it makes the callback give back its `ON-THROW` value, which tells a library that stops at that value to return. SQLite calls a progress handler every few hundred steps of a query, and interrupts the query when the handler gives back anything but 0:
+
+```forth
+C-CALLBACK PROGRESS a -- int
+1 ON-THROW
+: CHECK-IN ( a -- n )  DROP STOP-POINT 0 ;
+```
+
+`STOP-POINT` doesn't give other tasks a turn, as `PAUSE` does, so it's safe in a callback of a function that isn't `BLOCKING`, whose library might not allow another task to call it before the function returns.
+
+When Ctrl+C has come and its -28 hasn't been thrown yet, or the time is up, a `BLOCKING` function isn't called at all, and the exception is thrown instead, so a program that's stopping doesn't start a wait that might never end. A `CATCH` inside `TIMEOUT-EXECUTE` doesn't change that, since the time stays up until `TIMEOUT-EXECUTE` finishes. The releases of a scope are the exception: they run with the limit lifted, so a release that closes a port or frees memory through C, as `CLOSE-LATER` on a serial port does, still makes its C calls. So a C call that has to happen after the time is up, such as one that frees what a library made, belongs in a release that `EXECUTE-LATER` registers, rather than after a `CATCH`, where it would throw -292 again.
 
 On Linux and macOS, a signal can make a function that waits return early instead. `usleep` returns -1 when Ctrl+C comes while it sleeps, with `ERRNO` at 4, which is `EINTR`, and so do `poll` and `select`. Ian's Forth throws -28 as such a function returns, `BLOCKING` or not, so a program doesn't carry on as though the function had finished, and the same goes for SIGTERM and SIGHUP. A program that takes its signals from `SIGNALS` gets the early return and the signal on its channel instead, and its own code decides what to do.
 
@@ -246,6 +287,17 @@ END-C-LIBRARY
 ```
 
 `C-FUNCTION` looks its function up at once, so a misspelled name stops the file from loading, with exception -295 naming the libraries it looked in. `0` passes NULL without taking anything from the stack, as `sqlite3_open_v2` takes for its last argument here. `LIB-ERROR` says why the last library that couldn't be found wasn't.
+
+A function that only newer versions of a library have, such as SQLite's `sqlite3_error_offset`, which came in version 3.38, would stop the file from loading with an older one. `OPTIONAL` before the declaration defines the word anyway, and the word throws -295 when it runs instead:
+
+```forth
+C-LIBRARY newer
+OPTIONAL C-FUNCTION NEWER-LENGTH no_such_strlen s -- u
+END-C-LIBRARY
+S" hello" ' NEWER-LENGTH CATCH . 2DROP  \ -295
+```
+
+A package can then load with either version, and only the words that need the newer function fail. `CATCH` tells a program whether the library has it, and so does `LIB-SYM` in the library that `OPEN-LIB` loads.
 
 A bare name is looked for in `lib/linux-x64/` beside the file that's loading, or the folder named for the platform you're on, then wherever the system looks for libraries, and on macOS in Homebrew's `/opt/homebrew/lib`, where the system doesn't look. Libraries stay loaded until the program ends, since C might still hold a callback into Forth. Loading a library again gives the one that's loaded, and loading one with the same file name from another folder throws exception -297, since two copies of the same code in one program can do harm. SQLite's own list of ways to corrupt a database includes two copies of SQLite in one program, for example.
 

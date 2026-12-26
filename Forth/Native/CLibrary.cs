@@ -4,6 +4,7 @@ internal class CLibrary(string name) {
     public string Name { get; } = name;
     public List<(string Name, nint Handle)> Libraries { get; } = [];
     public List<HandleType> HandleTypes { get; } = [];
+    public bool Optional { get; set; }
 
     public HandleType? FindType(ReadOnlySpan<char> name) {
         foreach (var type in HandleTypes) {

@@ -48,6 +48,7 @@ internal class Signature {
     public int Slots { get; private set; }
     public ReturnKind Returns { get; private set; }
     public bool Thunked { get; private set; }
+    public long Thrown { get; set; }
 
     public bool Stdcall {
         get => stdcall;

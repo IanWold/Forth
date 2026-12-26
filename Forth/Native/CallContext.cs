@@ -43,20 +43,6 @@ internal class CallContext(State state, bool blocking, CallContext? outer) {
         away = null;
     }
 
-    public static Result Stopped(State state) {
-        var scheduler = state.Scheduler;
-
-        if (scheduler.Landed() is Error cancelled) {
-            return cancelled;
-        }
-
-        if ((state.Interrupted || Scheduler.Expired(state.Job)) && scheduler.Check() is Error stopped) {
-            return stopped;
-        }
-
-        return scheduler.Landed();
-    }
-
     public Result Finish() =>
-        Error ?? (Blocking ? Stopped(State) : State.Interrupted ? State.Scheduler.Check() : Result.Ok);
+        Error ?? (Blocking ? State.Scheduler.Stopped() : State.Interrupted ? State.Scheduler.Check() : Result.Ok);
 }

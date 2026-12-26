@@ -274,6 +274,33 @@ public class SignalTests {
         Assert.Equal((130, "Released\n", ""), await Signalled(Start(workspace, Forth, "held.fth"), "INT"));
     }
 
+    [Theory(Timeout = 30_000)]
+    [InlineData("")]
+    [InlineData("BLOCKING")]
+    public async Task ASignalStopsACFunctionAtAStopPointInItsCallback(string blocking) {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
+
+        var library = Path.Combine(Suite.Root, "Forth.Tests/Programs/lib", Platform.Rid, Platform.LibraryFile("ctest"));
+        var workspace = await Workspace($"{nameof(ASignalStopsACFunctionAtAStopPointInItsCallback)}{blocking}", ("steps.fth", $"""
+            C-LIBRARY steps
+            S" ctest" ADD-LIB
+            C-FUNCTION RUN-STEPS run_steps int int func -- int
+            {blocking}
+            END-C-LIBRARY
+            C-CALLBACK PROGRESS -- int
+            1 ON-THROW
+            : CHECK-IN ( -- n )  STOP-POINT 0 ;
+            {Waiting}100000 1 ' CHECK-IN PROGRESS RUN-STEPS
+            .( Never) CR
+            """
+        ));
+
+        Directory.CreateDirectory(Path.Combine(workspace, "lib", Platform.Rid));
+        File.Copy(library, Path.Combine(workspace, "lib", Platform.Rid, Platform.LibraryFile("ctest")));
+
+        Assert.Equal((130, "Released\n", ""), await Signalled(Start(workspace, Forth, "steps.fth"), "INT"));
+    }
+
     [Fact(Timeout = 30_000)]
     public async Task ABlockingFunctionIsntCalledAfterASignalLands() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
