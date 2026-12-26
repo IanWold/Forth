@@ -25,7 +25,10 @@ internal static partial class ReferencePage {
             }
 
             if (set.Package is { } package) {
-                page.Append($"\nThese words are in the {package} package, which comes with Ian's Forth, so type `REQUIRE {package}` before using them.\n");
+                page.Append(set.WordList == package
+                    ? $"\nThese words are in the {package} package, which comes with Ian's Forth, so type `REQUIRE {package}` before using them.\n"
+                    : $"\nThese words are in the {package} package, which comes with Ian's Forth, and go in the {set.WordList} word list, so type `REQUIRE {package}` and `ALSO {set.WordList}` before using them.\n"
+                );
             }
         }
 

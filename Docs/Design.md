@@ -117,7 +117,7 @@ S" missing.txt" SLURP-FILE  \ SLURP-FILE: File not found: missing.txt
 An error carries its message, its number and where it happened, and a program adds to it rather than replacing it.
 THROW$ throws a message made as the program runs, and given the number of the error just caught, it puts what the program was doing in front and keeps the reason.
 ERROR$ and ERROR-LOCATION give a caught error's message and place, to log or show.
-An error a task passes on through JOIN keeps the task's trace, and an error in a package's words starts with the package's name.
+An error a task passes on through JOIN keeps the task's trace, and an error in a package's words starts with the package's name and leaves out its private words, so it reads like a built-in word's.
 
 ## How a program takes its settings
 
@@ -511,7 +511,7 @@ A task gives the programs that it starts a folder and environment variables of t
 
 A new feature's state goes on the task when two tasks could each be partway through using it, as two tasks can each be building a pictured number, adding log fields, or running a word under OUTFILE-EXECUTE.
 Otherwise it belongs to the interpreter, in its feature's subsystem if it has one.
-A package's state for each task is in user variables, and CATCH-RESTORES has CATCH put one back when a word fails partway, as CATCH drops the HTTP headers and log fields that a failed word added.
+A package's state for each task is in user variables, and CATCH-RESTORES has CATCH put one back when a word fails partway, as the net package has it drop the HTTP headers that a failed word added, and as CATCH drops log fields.
 In the code, a task's state is on its Job, in Forth/Tasks/Job.cs, and State.Job is the task that's running, so switching tasks changes that one reference rather than copying the state across.
 The stacks, loops and locals, which nearly every word uses, are the exception: they stay on State and are swapped when tasks switch.
 
@@ -646,9 +646,10 @@ The **core language** is the standard's word sets, with quotations, interfaces a
 The **standard library** is what most applications need beyond the language.
 Its sets are Directories and paths, File systems, Terminal, System, Options, Logging, Project files, Text, Regular expressions, Scanner, Collections, Statistics, Random numbers, Dates and times, JSON, XML, Data formats, Hashes and checksums, Compression and archives, Big integers, Pictures, Templates, Testing, C libraries and Networking.
 
-The **official packages** ship with Ian's Forth for work that fewer programs do, such as Turtle graphics, Serial ports and the stream test kit.
+The **official packages** ship with Ian's Forth for work that fewer programs do, such as Turtle graphics, HTTP requests, Serial ports and the stream test kit.
 Each is Forth source in Packages/, written as anyone's package is, which the binary carries and REQUIRE loads with no DEPENDS line, and only these need REQUIRE.
-A set that binds a device or a C library of the system's, as Serial ports does, is a package over the C interface, and an official one binds only what the system has, so it needs nothing installed.
+A set that binds a device or a C library of the system's, as Serial ports and HTTP requests do, is a package over the C interface, and an official one binds only what the system has, so it needs nothing installed.
+HTTP requests are the one exception, since libcurl isn't on Debian's and Ubuntu's container images, so there REQUIRE net says how to install it rather than the binary carrying its own.
 The common statistics words stay in the standard library, and anything more advanced would be a package.
 
 **Everyone else's packages** are for specialized domains, such as a binding for one web service's API or one instrument's protocol.
@@ -690,6 +691,8 @@ Nothing needs the rest to be C#, so they're candidates for Forth: Options, Loggi
 Turtle graphics is written that way, as a package over Pictures' BRAILLE-LINES and STROKE, which stay C# since they loop over every dot and every pixel.
 Serial ports moved from C# to a package over the C interface, with one binding of libc's termios and poll for Linux and macOS, whose constants ENVIRONMENT? PLATFORM chooses, and one of kernel32's comm functions for Windows.
 Over a pair of pseudo-terminals, a line there and back takes as long as it did in C#, and a stream of lines or bytes takes 1.4× to 2.5× as long, which still moves megabytes a second, far more than a serial line carries.
+HTTP moved from C# to a package too, over libcurl on Linux and macOS and WinHTTP on Windows, which took .NET's HTTP client and TLS out of the binary, about 3.2 MB of it, while the sockets and servers stayed built in.
+The HTTP words kept their names, stack effects and throw codes, and stay in the NET word list beside the sockets, so a program that used them adds only REQUIRE net.
 
 ## Code runs with your authority
 
@@ -822,8 +825,7 @@ FUZZ_SEED and FUZZ_ROUNDS change how it damages them, and an input that the run 
 ## Security code is checked as if someone else maintained it
 
 Code whose mistakes are security problems is either maintained elsewhere, by people who specialize in it, or verified as rigorously as if it were.
-Encryption and signatures come from libsodium, through the crypto package, and HTTPS uses the system's TLS through .NET, which on Linux is OpenSSL's libssl.
-On a Linux system without libssl, the HTTP words throw -304 for an https:// URL rather than ending the program.
+Encryption and signatures come from libsodium, through the crypto package, and HTTPS uses the system's TLS through the net package, over libcurl on Linux and macOS and WinHTTP with Schannel on Windows, which trust the certificates the system does.
 
 The hashes, HMAC and PBKDF2 are Ian's Forth's own code, and the tests check them on every platform that Ian's Forth ships for, against NIST's and Wycheproof's published vectors, the RFCs' examples, and .NET's results for random inputs.
 They stay Ian's Forth's own, as Go, Java and Zig keep theirs, for three reasons.

@@ -87,7 +87,7 @@ Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\ians-forth"
 
 ## What a release depends on
 
-A release is one binary for each platform, with the .NET runtime compiled into it, so .NET doesn't have to be installed. It uses no NuGet packages, only .NET's own libraries. On Linux, it needs glibc 2.34 or later, and OpenSSL's libssl for HTTPS, which most distributions have. The `serial` package, which comes with it, calls the C library on Linux and macOS, and kernel32 and advapi32 on Windows, which every system has, so there's nothing else to install.
+A release is one binary for each platform, with the .NET runtime compiled into it, so .NET doesn't have to be installed. It uses no NuGet packages, only .NET's own libraries. On Linux, it needs glibc 2.34 or later. The `serial` package, which comes with it, calls the C library on Linux and macOS, and kernel32 and advapi32 on Windows, which every system has. The `net` package, for HTTP, calls libcurl on Linux and macOS and WinHTTP on Windows. macOS and Windows have theirs, and so do Fedora, openSUSE and Arch, but Debian's and Ubuntu's container images need `apt-get install libcurl4`, as the [Networking guide](Networking.md#linux-without-libcurl) says.
 
 ## Build from source
 

@@ -9,6 +9,8 @@ internal class Seal(int at) {
 
     public int At { get; private set; } = at;
 
+    public IReadOnlyList<Word> Added => added;
+
     public void Remember(Word word) {
         added.Add(word);
         recent.Dictionary[word.Name] = word;

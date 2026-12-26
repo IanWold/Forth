@@ -18,8 +18,20 @@ internal static class FirstParty {
     public static IEnumerable<(Word Word, string Package)> Words =>
         words.Values;
 
-    public static IEnumerable<(string Heading, string Package, Word[] Words)> Sets() =>
-        FirstPartyPackages.Packages.Select(package => (package.Heading, package.Name, words.Values.Where(word => word.Package == package.Name).Select(word => word.Word).ToArray()));
+    public static IEnumerable<(string Heading, string Package, string? List, Word[] Words)> Sets() =>
+        FirstPartyPackages.Packages.Select(package => (package.Heading, package.Name, package.List, words.Values.Where(word => word.Package == package.Name).Select(word => word.Word).ToArray()));
+
+    public static string? List(string package) =>
+        FirstPartyPackages.Packages.FirstOrDefault(found => found.Name == package)?.List;
+
+    public static void Document(string package, WordList list) {
+        foreach (var word in FirstPartyPackages.Words) {
+            if (word.Package == package && list.TryGet(word.Name, out var defined) && defined.Description != word.Description) {
+                defined.Description = word.Description;
+                defined.Documented = true;
+            }
+        }
+    }
 
     public static bool IsPackage(string name) =>
         files.ContainsKey($"{name}/{name}.fth");
@@ -58,7 +70,9 @@ internal static class FirstParty {
     }
 
     public static string Needed(string name, string package) =>
-        $"{name} is in the {package} package, so REQUIRE {package} first.";
+        List(package) is { } list
+            ? $"{name} is in the {package} package, so REQUIRE {package} and ALSO {list} first."
+            : $"{name} is in the {package} package, so REQUIRE {package} first.";
 
     public static string Help(Word word, string package) {
         var help = word.Help;

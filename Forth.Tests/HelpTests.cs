@@ -200,14 +200,17 @@ public partial class HelpTests : IDisposable {
         Contract(description.Split('\n')[0]);
         Assert.IsType<Ok>(interpreter.Interpret($"HELP {name}").Value);
 
-        var needed = $"{name} is in the {package} package, so REQUIRE {package} first.";
+        var list = FirstParty.List(package);
+        var needed = list is null
+            ? $"{name} is in the {package} package, so REQUIRE {package} first."
+            : $"{name} is in the {package} package, so REQUIRE {package} and ALSO {list} first.";
 
         Assert.DoesNotContain(needed, word.Help);
         Assert.Equal(1, Regex.Count(printed.ToString(), Regex.Escape(needed)));
 
         interpreter.Track();
         printed.GetStringBuilder().Clear();
-        Assert.IsType<Ok>(interpreter.Interpret($"REQUIRE {package} HELP {name}").Value);
+        Assert.IsType<Ok>(interpreter.Interpret(list is null ? $"REQUIRE {package} HELP {name}" : $"REQUIRE {package} ALSO {list} HELP {name}").Value);
         Assert.StartsWith(word.Help.Split("\nSee also:")[0].TrimEnd(), printed.ToString().ReplaceLineEndings("\n").Trim());
 
         Run(interpreter, printed, description);
@@ -221,14 +224,16 @@ public partial class HelpTests : IDisposable {
 
     [Fact]
     public void PackagesExportWhatTheyDocument() {
-        foreach (var (_, package, words) in FirstParty.Sets()) {
+        foreach (var (_, package, list, words) in FirstParty.Sets()) {
             var printed = new StringWriter();
             var interpreter = new Interpreter(new Output(printed), new Input(TextReader.Null), errors: printed);
+            var listed = list is null ? "GET-ORDER DROP DROP" : $"ALSO {list} GET-ORDER DROP NIP";
+            var builtIn = Words.Lists.GetValueOrDefault(list ?? "", []);
 
-            Assert.IsType<Ok>(interpreter.Interpret($"REQUIRE {package}  : SHOWN ( nt -- flag )  NAME>STRING TYPE SPACE TRUE ;  ' SHOWN GET-ORDER DROP DROP TRAVERSE-WORDLIST").Value);
+            Assert.IsType<Ok>(interpreter.Interpret($"REQUIRE {package}  : SHOWN ( nt -- flag )  NAME>STRING TYPE SPACE TRUE ;  ' SHOWN {listed} TRAVERSE-WORDLIST").Value);
             Assert.Equal(
                 words.Select(word => word.Name).Order(),
-                printed.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(name => !name.EndsWith("-PARTS")).Order()
+                printed.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(name => !name.EndsWith("-PARTS") && !builtIn.ContainsKey(name)).Order()
             );
         }
     }

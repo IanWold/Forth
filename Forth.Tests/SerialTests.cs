@@ -32,8 +32,7 @@ public class SerialTests {
         var error = await Interrupted(interpreter, "FAR HEARD");
 
         Assert.Equal(Errors.UserInterrupt, error.Code);
-        Assert.StartsWith("HEARD: READ-LINE: READ-FILE: READ-PORT: ", error.Message);
-        Assert.EndsWith("User interrupt.", error.Message);
+        Assert.Equal("HEARD: READ-LINE: serial: User interrupt.", error.Message);
 
         Run(interpreter, "S\" Hello\" NEAR WRITE-LINE THROW  FAR HEARD S\" Hello\" COMPARE");
         Assert.Equal("ok <1> 0", interpreter.Status);
@@ -48,8 +47,7 @@ public class SerialTests {
         var error = await Interrupted(interpreter, "FAR HEARD");
 
         Assert.Equal(Errors.UserInterrupt, error.Code);
-        Assert.StartsWith("HEARD: READ-LINE: READ-FILE: READ-PORT: ", error.Message);
-        Assert.EndsWith("User interrupt.", error.Message);
+        Assert.Equal("HEARD: READ-LINE: serial: User interrupt.", error.Message);
     }
 
     [Fact]

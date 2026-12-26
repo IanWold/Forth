@@ -19,6 +19,9 @@ internal record Frame(string Name, Word? Word, Word[]? Code, int Index, Frame? I
         : Place is { } place ? $"at {(ReferenceEquals(owner.Body, body) ? owner.Label : $"[: in {owner.Label}")} ({place})"
         : $"at {(ReferenceEquals(owner.Body, body) ? owner.Label : $"[: in {owner.Label}")}";
 
+    public bool Private =>
+        Word is { Private: true } || Body is { Owner.Private: true };
+
     public bool FromFile =>
         Body is { Owner.File: not null };
 

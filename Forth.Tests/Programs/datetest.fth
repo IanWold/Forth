@@ -89,6 +89,7 @@ T{ S" Sun, 06 Nov 1994 08:49:37 GMT " S>TIME? -> 0 0 }T
 T{ S" Sun, 06 Nov 1994 08:49:37 EST" S>TIME? -> 0 0 }T
 T{ S" Sun, 06 Nov 1994 08:49:37 +01:00" S>TIME? -> 0 0 }T
 
+REQUIRE net
 ALSO NET
 T{ S" http://localhost:8765/hello" HTTP-GET NIP SWAP FREE -> 200 0 }T
 T{ S" Date" HTTP-HEADER@ S>TIME? SWAP NOW - ABS 5 < -> TRUE TRUE }T

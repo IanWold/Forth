@@ -136,6 +136,8 @@ jobs:
       run: output/ians-forth --test Forth.Tests/Programs/clibtest.fth
     - name: Test the serial package
       run: output/ians-forth --test Forth.Tests/Programs/serialtest.fth
+    - name: Test the net package against a local server
+      run: output/ians-forth --test Forth.Tests/Programs/httptest.fth
     - name: Leave the packages out of coverage
       run: |
         report=$(output/ians-forth --test --cover Forth.Tests/Programs/scripts/cover-packages.fth)

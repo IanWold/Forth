@@ -104,7 +104,7 @@ The program's project file is the one in the folder that holds its main file, or
 
 The first time `REQUIRE` loads a package, it checks the package's files against the hash in `project.lock`. It stops if they've changed, if the package isn't in `packages`, or if `project.lock` doesn't have the version that the project file asks for, and the message says what to do, which is usually to run `ians-forth --get`.
 
-A few packages come with Ian's Forth, such as `turtle` for turtle graphics, `serial` for serial ports and `iotest` for testing streams. They need no `DEPENDS` line, no `--get` and no entry in `project.lock`, since they're part of `ians-forth` and have its version, so `REQUIRE turtle` works in any program, script or prompt. A project whose project file names a package of the same name gets its own instead. HELP and `--help` know their words before they're loaded, and a program that uses one too early is told which package to `REQUIRE`.
+A few packages come with Ian's Forth, such as `turtle` for turtle graphics, `net` for HTTP, `serial` for serial ports and `iotest` for testing streams. They need no `DEPENDS` line, no `--get` and no entry in `project.lock`, since they're part of `ians-forth` and have its version, so `REQUIRE turtle` works in any program, script or prompt. A project whose project file names a package of the same name gets its own instead. HELP and `--help` know their words before they're loaded, and a program that uses one too early is told which package to `REQUIRE`. The `net` package puts its words in the `NET` word list, beside the built-in socket words, rather than in a word list of its own, so `ALSO NET` follows `REQUIRE net`, as the [Networking guide](Networking.md) shows.
 
 ## Packages for scripts
 
@@ -165,7 +165,7 @@ END-PACKAGE
 .SQUARE  \ A square has 4 sides
 ```
 
-New words go into a list of the package's own after `PACKAGE`, and `PUBLIC` sends the words after it to the list they went to before, which is the package's word list when `REQUIRE` loads it. `PRIVATE` switches back again, and `END-PACKAGE` takes the package's own list away, so only `.SQUARE` can use `SIDES`.
+New words go into a list of the package's own after `PACKAGE`, and `PUBLIC` sends the words after it to the list they went to before, which is the package's word list when `REQUIRE` loads it. `PRIVATE` switches back again, and `END-PACKAGE` takes the package's own list away, so only `.SQUARE` can use `SIDES`. Errors leave the private words out too: when one throws, the message and the trace go only as far as the public word that the program called, and the message says which package it came from. The package's own tests load its file by its path, not as a package, so they see every word.
 
 A package that keeps something for each task, such as a setting or what's queued for its next call, keeps it in a user variable from `+USER`, since each task has its own copy. A word that changes one and then fails would leave the change behind, so `CATCH-RESTORES` has `CATCH` put the variable back as it was when `CATCH` started, whenever the word it runs throws, as it puts back the stack. A weather station's package might queue readings for its next upload, as `HTTP-HEADER` queues headers for the next request, and a reading queued by a word that failed shouldn't go with the upload:
 

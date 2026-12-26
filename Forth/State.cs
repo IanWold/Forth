@@ -20,8 +20,7 @@ internal class State {
     public const int Seed = ArgumentCount + 1;
     public const int CsvSeparator = Seed + 1;
     public const int CsvQuote = CsvSeparator + 1;
-    public const int HttpTimeout = CsvQuote + 1;
-    public const int Warnings = HttpTimeout + 1;
+    public const int Warnings = CsvQuote + 1;
     public const int TestErrors = Warnings + 1;
     public const int AssertLevel = TestErrors + 1;
     public const int RelativeNear = AssertLevel + 1;
@@ -67,7 +66,6 @@ internal class State {
         Memory[Seed] = Random.Shared.NextInt64(long.MinValue, long.MaxValue);
         Memory[CsvSeparator] = ',';
         Memory[CsvQuote] = '"';
-        Memory[HttpTimeout] = 100_000;
         Memory[RegexTimeout] = 5_000;
         Memory[Warnings] = -1;
         Memory[AssertLevel] = 1;
@@ -153,6 +151,7 @@ internal class State {
     public Dictionary<string, Scope> PackageScopes { get; } = [];
     public Home? PackageHome { get; set; }
     public Dictionary<string, WordList> PackageLists { get; } = [];
+    public Dictionary<string, Word[]> PackageWords { get; } = [];
     public FirstPartySystem FirstParty => field ??= new(this);
     public Dictionary<string, Job> Loading { get; } = [];
     public int BuiltInLists { get; }
@@ -345,6 +344,8 @@ internal class State {
         word.Name = name;
 
         var list = Compiler.Implementing is { } implementing && implementing.Claim(word) ? implementing.List : Compiler.Current;
+
+        word.Private = Job.Scope is { } scope && (!PackageLists.TryGetValue(scope.Root, out var own) || !ReferenceEquals(list, own));
 
         if (!ReferenceEquals(word.Body?.Owner, word)) {
             Place(word);
@@ -1159,7 +1160,6 @@ internal class State {
         Loops.Count = 0;
         Depth = 0;
         LocalBase = LocalTop = 0;
-        Job.RequestHeaders = [];
         Job.LogFields = [];
         Compiler.Control.Clear();
         Compiler.Definition = null;

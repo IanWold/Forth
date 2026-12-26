@@ -7,7 +7,7 @@ internal static class Catalog {
 
     public static SetRecord[] BuiltIn => builtIn ??= [.. Words.BuiltInSets.Select(Describe)];
 
-    public static SetRecord[] Official => official ??= [.. FirstPartyPackages.Packages.Select(package => new SetRecord(package.Heading, Layers.Official, package.Name, package.Name, [.. FirstParty.Words.Where(word => word.Package == package.Name).Select(word => Packaged(word.Word, package.Heading, package.Name))]))];
+    public static SetRecord[] Official => official ??= [.. FirstPartyPackages.Packages.Select(package => new SetRecord(package.Heading, Layers.Official, package.List ?? package.Name, package.Name, [.. FirstParty.Words.Where(word => word.Package == package.Name).Select(word => Packaged(word.Word, package.Heading, package.Name))]))];
 
     public static WordRecord? Of(Word word) {
         if (Places.TryGetValue(word, out var set)) {
@@ -81,5 +81,5 @@ internal static class Catalog {
     }
 
     private static WordRecord Packaged(Word word, string heading, string package) =>
-        new(word, word.Name, package, heading, Layers.Official, "ians-forth", package, Highlighter.Effect(word), null, FirstParty.Help(word, package).ReplaceLineEndings("\n"), word.Help.ReplaceLineEndings("\n"), Words.Address(heading, word.Name), null, null);
+        new(word, word.Name, FirstParty.List(package) ?? package, heading, Layers.Official, "ians-forth", package, Highlighter.Effect(word), null, FirstParty.Help(word, package).ReplaceLineEndings("\n"), word.Help.ReplaceLineEndings("\n"), Words.Address(heading, word.Name), null, null);
 }

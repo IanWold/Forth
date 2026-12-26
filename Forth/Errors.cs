@@ -87,7 +87,6 @@ internal static class Errors {
     public const long Released = -300;
     public const long NotRegistered = -301;
     public const long NotRunning = -302;
-    public const long TlsUnavailable = -304;
     public const long Forgotten = -305;
     public const long UnreadableFolder = -306;
     public const long ReplaceFileFailed = -307;
@@ -231,7 +230,6 @@ internal static class Errors {
         new(code, code switch {
             < 0 and >= -79 => Standard[-code - 1],
             <= InvalidToken when InvalidToken - code < Extended.Length => Extended[InvalidToken - code],
-            TlsUnavailable => "TLS unavailable.",
             Forgotten => "Word forgotten.",
             UnreadableFolder => "Unable to read a folder.",
             ReplaceFileFailed => "REPLACE-FILE failed.",
