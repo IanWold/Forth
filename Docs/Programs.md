@@ -132,7 +132,7 @@ $ cd ..
 
 A program that looks after a device, such as a sensor on a serial port, talks to it through an interface, with an implementation for the real device and one that simulates it, so the program runs and is tested on a computer without the device. A task of its own reads the device on a `TICKER`, and sends each reading down a channel to the word that logs or stores it, inside a group, so a failure in the device comes out of the word that started the task, and stopping that word stops the task too. Options say which port to use and how often to read it.
 
-The [weather station](https://github.com/IanWold/Forth/tree/main/Examples/weather) in Examples is a service of this kind, from `station.fth`, which declares the interface and implements it for the board and for a simulation, through `sampler.fth`, which reads the station in its task, to `weather.fth`, which takes the options and runs it. Its tests plug in a stand-in for the board's serial port, a station that fails partway, and a fake clock.
+The [weather station](https://github.com/IanWold/Forth/tree/main/Examples/weather) in Examples is a service of this kind, from `station.fth`, which declares the interface and implements it for the board and for a simulation, through `sampler.fth`, which reads each station in a task of its own, and `recorder.fth`, which logs and keeps the readings, to `weather.fth`, which takes the options and runs it. Its tests plug in a stand-in for the board's serial port, a station that fails partway, and a fake clock.
 
 ## A network service
 

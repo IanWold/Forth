@@ -20,6 +20,18 @@ Builds a small web app that keeps count of the birds that visit a garden, with a
 
 Writes a small package, publishes it on GitHub, and uses it from another program, updating it to a new version along the way.
 
+### [Building a Weather Station](WeatherStation.md)
+
+Builds a program that reads the humidity from a few stations on a schedule, logs each reading, keeps them in gzipped files a day to a file, and stops in order when it's asked to, with tasks, a ticker and signals, and a simulated station so it runs without a board.
+
+### [Writing a Network Service](ReadingsService.md)
+
+Builds a service that answers questions about the weather station's readings over TCP, in text from templates or in JSON, with a task for each connection and limits on what a client can make it do.
+
+### [Analyzing Logs](LogReader.md)
+
+Builds a program that reads a web server's rotated and gzipped access logs as one stream, a line at a time, and reports on the requests in them, in text or in CSV.
+
 ## Topics
 
 ### [Scripting](Scripting.md)

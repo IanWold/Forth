@@ -8,6 +8,10 @@ public partial class DocsTests {
 
     private static readonly string Template = Path.Combine(Suite.Root, "Templates/package");
 
+    private static readonly string Readings = Path.Combine(Suite.Root, "Examples/readings");
+
+    private const string ReadingsUrl = "https://github.com/IanWold/forth-weather-readings";
+
     private static readonly string[] Unformatted = [
         ": .BOTH ( celsius -- ) DUP",
         ": .RECEIPT ( loaves rolls -- ) .\"",
@@ -42,9 +46,24 @@ public partial class DocsTests {
         try {
             var text = await File.ReadAllTextAsync(Path.Combine(Folder, page), cancellation);
             var repositories = Repository().Matches(text).Select(match => match.Groups["name"].Value).Distinct().ToList();
+            var readings = text.Contains(ReadingsUrl, StringComparison.Ordinal);
+            var remotes = new Uri(Path.Combine(workspace, ".remotes")).AbsoluteUri;
 
-            if (repositories.Count > 0) {
-                await File.WriteAllTextAsync(Path.Combine(workspace, ".gitconfig"), $"[init]\n\tdefaultBranch = main\n[url \"{new Uri(Path.Combine(workspace, ".remotes")).AbsoluteUri}/\"]\n\tinsteadOf = https://github.com/you/\n", cancellation);
+            if (repositories.Count > 0 || readings) {
+                await File.WriteAllTextAsync(Path.Combine(workspace, ".gitconfig"), $"[init]\n\tdefaultBranch = main\n[url \"{remotes}/\"]\n\tinsteadOf = https://github.com/you/\n[url \"{remotes}/forth-weather-readings\"]\n\tinsteadOf = {ReadingsUrl}\n", cancellation);
+            }
+
+            if (readings) {
+                Assert.Empty(await Run($"""
+                    git init -q .readings
+                    cp -R '{Readings}/.' .readings
+                    git -C .readings add -A
+                    git -C .readings commit -q -m 'Keep the readings'
+                    git -C .readings tag v0.1.0
+                    git clone -q --bare .readings .remotes/forth-weather-readings
+                    rm -rf .readings
+                    """
+                ));
             }
 
             foreach (var name in repositories) {

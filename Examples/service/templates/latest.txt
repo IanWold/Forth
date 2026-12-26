@@ -1,0 +1,5 @@
+Latest readings, on {{ DUP SUMMARY.DAY @ .DATE }}
+Station	Humidity	Time
+{{ SUMMARY.STATIONS @  DUP @ 0 ?DO  I OVER NTH @ }}
+{{ DUP STATION.NAME TYPE }}	{{ DUP STATION.HUMIDITY @ 0 .R }}%	{{ STATION.TIME @ .CLOCK }} UTC
+{{ LOOP  DROP }}

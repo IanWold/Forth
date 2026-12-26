@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="60">
+<title>Humidity</title>
+<style>
+body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 40rem; padding: 0 1rem; }
+svg { width: 100%; height: auto; border-bottom: 1px solid #888; }
+polyline { fill: none; stroke: #2a7ab0; stroke-width: 2; }
+</style>
+</head>
+<body>
+<h1>Humidity</h1>
+{{ DUP #SITES 0 ?DO  DUP I SITE# }}
+<section>
+<h2>{{ DUP SITE.NAME 2@ TYPE }}</h2>
+<p>{{ DUP .LATEST }}</p>
+<svg viewBox="0 0 {{ CHART-WIDTH 0 .R }} {{ CHART-HEIGHT 0 .R }}" role="img" aria-label="The humidity at {{ DUP SITE.NAME 2@ TYPE }} over its last readings"><polyline points="{{ DUP .POINTS }}"/></svg>
+</section>
+{{ DROP  LOOP  DROP }}
+</body>
+</html>
