@@ -272,12 +272,13 @@ A photo from a phone is several megabytes, and the server refuses a body longer 
 20 1024 * 1024 * TO REQUEST-LIMIT
 ```
 
-A browser would send the form from a page with `<form method="post" action="/photos" enctype="multipart/form-data">`. From the prompt, we can send what the browser would, with a few words standing in for the picture:
+A browser would send the form from a page with `<form method="post" action="/photos" enctype="multipart/form-data">`. From the prompt, `HTTP-FIELD` and `HTTP-FILE-FIELD` send what the browser would, with a file of a few words standing in for the picture:
 
 ```forth
-S" Content-Type: multipart/form-data; boundary=FEEDER" HTTP-HEADER
-S\" --FEEDER\mContent-Disposition: form-data; name=\"bird\"\m\mrobin\m--FEEDER\mContent-Disposition: form-data; name=\"photo\"; filename=\"IMG_0042.jpg\"\mContent-Type: image/jpeg\m\m(a picture of a robin)\m--FEEDER--\m"
-S" http://localhost:8852/photos" HTTP-POST .  DROP FREE THROW  \ 200
+S" (a picture of a robin)" S" IMG_0042.jpg" SPIT-FILE
+S" bird" S" robin" HTTP-FIELD
+S" photo" S" IMG_0042.jpg" HTTP-FILE-FIELD
+S" " S" http://localhost:8852/photos" HTTP-POST .  DROP FREE THROW  \ 200
 S" /photos/robin.jpg" VISIT  \ 200 (a picture of a robin)
 S" Content-Type" HTTP-HEADER@ TYPE  \ image/jpeg
 ```

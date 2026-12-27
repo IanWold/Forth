@@ -44,11 +44,12 @@ internal static partial class Words {
 
             The name can also be an address, such as 127.0.0.1 or ::1.
             What goes over the connection is bytes, one to a character, so a character from 128 to 255 goes as one byte, one above 255 throws exception -12, and UTF8 OPEN-TEXT puts a layer of UTF-8 text over the connection.
-            It throws exception -274 if it can't connect, as when nothing listens on the port, and -24 if n isn't from 1 to 65535.
+            SET-CONNECT-TIMEOUT limits how long it can take to connect, and without a limit it waits as long as the system does, which can be minutes for a computer that never answers.
+            It throws exception -274 if it can't connect, as when nothing listens on the port, -292 if it runs out of the time that SET-CONNECT-TIMEOUT gives it, and -24 if n isn't from 1 to 65535.
 
             OPEN-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CLOSE-SOCKET, CREATE-SERVER, ACCEPT-SOCKET, READ-SOCKET, WRITE-SOCKET, OPEN-TEXT, HTTP-GET
+            See also: CLOSE-SOCKET, CREATE-SERVER, ACCEPT-SOCKET, READ-SOCKET, WRITE-SOCKET, SET-CONNECT-TIMEOUT, OPEN-TEXT, HTTP-GET
             """,
             Lifetime.Caller("The connection", "CLOSE-SOCKET"),
             Waiting.Always
@@ -75,10 +76,18 @@ internal static partial class Words {
 
                 var host = ReadText(state, address, length).ToString();
                 var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
+                var limit = (ulong)state.Job.ConnectTimeout;
 
                 using var cancel = new CancellationTokenSource();
 
-                if (Await(state, socket.ConnectAsync(host, (int)port, cancel.Token).AsTask(), cancel, $"Unable to connect to {host} on port {port}") is Error error) {
+                if (limit is > 0 and < uint.MaxValue) {
+                    cancel.CancelAfter(TimeSpan.FromMilliseconds(limit));
+                }
+
+                var connecting = socket.ConnectAsync(host, (int)port, cancel.Token).AsTask();
+                var timedOut = $"Timed out after {limit} ms, which SET-CONNECT-TIMEOUT sets.";
+
+                if (Await(state, connecting, cancel, $"Unable to connect to {host} on port {port}", timedOut) is Error error) {
                     socket.Dispose();
                     return error;
                 }
@@ -312,7 +321,7 @@ internal static partial class Words {
             The connection comes first, as in Gforth.
             It waits until something arrives or the connection closes, unless SET-SOCKET-TIMEOUT has set a limit, and then it leaves an empty string if nothing arrives in time.
             Gforth's READ-SOCKET has a limit of 2 milliseconds at first, so a program from Gforth that relies on it sets one.
-            The connection can be any file id that reads, such as a string from S>FILE, a layer from OPEN-TEXT or a file id made in Forth, and then it reads what one READ-FILE of it leaves.
+            The connection can be any file id that reads, such as a string from S>FILE, a layer from OPEN-TEXT or a file id made in Forth, and then it reads what one READ-FILE of it leaves, or what one READ-WITHIN leaves when a limit is set and the file id implements TIMED-READER.
             It throws exception -37 if it can't read from the connection.
 
             READ-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -1259,14 +1268,15 @@ internal static partial class Words {
             0, the setting at first, waits for ever.
             On a connection from OPEN-SOCKET or ACCEPT-SOCKET, an empty string then means either that nothing arrived in time or that the other end closed the connection.
             The timeout covers READ-SOCKET and READ-SOCKET-FROM only, as in Gforth, so READ-LINE, READ-FILE and EACH-LINE still wait until something arrives, and TIMEOUT-EXECUTE limits them instead.
-            It covers them on a connection, a UDP socket or server, and a layer from OPEN-TEXT over one of them, while READ-SOCKET of any other file id waits as READ-FILE does.
+            It covers them on a connection, a UDP socket or server, a layer from OPEN-TEXT over one of them, and a file id made in Forth that implements TIMED-READER, such as a TLS socket or a WebSocket from the net package, while READ-SOCKET of any other file id waits as READ-FILE does.
+            It doesn't limit how long OPEN-SOCKET waits to connect, which SET-CONNECT-TIMEOUT does.
             Each task has its own timeout, which starts at 0, so a task that reads with a timeout sets it itself.
             It counts real time, as waits for the network do under FAKE-CLOCK-EXECUTE.
             Gforth counts microseconds, so a program from Gforth may need its number divided by 1000.
 
             SET-SOCKET-TIMEOUT is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: GET-SOCKET-TIMEOUT, READ-SOCKET, READ-SOCKET-FROM, TIMEOUT-EXECUTE
+            See also: GET-SOCKET-TIMEOUT, READ-SOCKET, READ-SOCKET-FROM, SET-CONNECT-TIMEOUT, TIMEOUT-EXECUTE
             """
         ] =
             Take((state, milliseconds) => state.Job.SocketTimeout = milliseconds),
@@ -1281,17 +1291,179 @@ internal static partial class Words {
                 0 SET-SOCKET-TIMEOUT
 
             Each task has its own timeout, which starts at 0.
+            READ-SOCKET of a file id made in Forth waits as READ-FILE does, unless the file id implements TIMED-READER, which gets the timeout as READ-WITHIN's limit.
             Gforth counts microseconds, so a program from Gforth may need its number divided by 1000.
 
             GET-SOCKET-TIMEOUT is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: SET-SOCKET-TIMEOUT
+            See also: SET-SOCKET-TIMEOUT, TIMED-READER
             """
         ] =
             new(state => {
                 state.Stack.Push(state.Job.SocketTimeout);
                 return Result.Ok;
             }),
+
+        ["SET-CONNECT-TIMEOUT", """
+            ( u -- )
+
+            Makes OPEN-SOCKET throw exception -292 when it can't connect within u milliseconds, rather than waiting as long as the system does, which can be minutes for a computer that never answers.
+
+                0 CREATE-SERVER VALUE SERVER
+                2000 SET-CONNECT-TIMEOUT
+                S" localhost" SERVER SERVER-PORT OPEN-SOCKET VALUE CALLER
+                0 SET-CONNECT-TIMEOUT
+                CALLER CLOSE-SOCKET  SERVER CLOSE-SERVER
+
+            0, the setting at first, sets no limit of its own.
+            The limit covers the whole of connecting, from looking up the name to trying each of its addresses, and the net package's OPEN-TLS-SOCKET keeps to it until the TLS handshake is done too.
+            Its message names the limit, as in "Unable to connect to localhost on port 80: Timed out after 2000 ms, which SET-CONNECT-TIMEOUT sets.", while a computer that refuses the connection, or a system that gives up first, makes it throw -274.
+            Each task has its own limit, which starts at 0, so a task that connects with a limit sets it itself.
+            It counts real time, as SET-SOCKET-TIMEOUT does, so it still limits a connect under FAKE-CLOCK-EXECUTE, where the fake clock stands still while the connection is made.
+            Other tasks take turns while OPEN-SOCKET waits, so Ctrl+C, TIMEOUT-EXECUTE and KILL can still stop it sooner.
+            The net package's HTTP words and OPEN-WEBSOCKET go by HTTP-TIMEOUT instead.
+
+            SET-CONNECT-TIMEOUT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: GET-CONNECT-TIMEOUT, OPEN-SOCKET, SET-SOCKET-TIMEOUT, TIMEOUT-EXECUTE, HTTP-TIMEOUT
+            """
+        ] =
+            Take((state, milliseconds) => state.Job.ConnectTimeout = milliseconds),
+
+        ["GET-CONNECT-TIMEOUT", """
+            ( -- u )
+
+            Leaves how many milliseconds OPEN-SOCKET can take to connect, which SET-CONNECT-TIMEOUT sets, or 0 if it has no limit of its own.
+
+                GET-CONNECT-TIMEOUT .  \ 0
+                2000 SET-CONNECT-TIMEOUT  GET-CONNECT-TIMEOUT .  \ 2000
+                0 SET-CONNECT-TIMEOUT
+
+            Each task has its own limit, which starts at 0.
+            A word that connects within a limit of its own can put the task's back afterwards, as the net package's OPEN-WEBSOCKET does with HTTP-TIMEOUT:
+
+                : CALL-QUICKLY ( addr u n -- fileid )  GET-CONNECT-TIMEOUT >R  500 SET-CONNECT-TIMEOUT  ['] OPEN-SOCKET CATCH  R> SET-CONNECT-TIMEOUT  THROW ;
+
+            GET-CONNECT-TIMEOUT isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SET-CONNECT-TIMEOUT, OPEN-SOCKET
+            """
+        ] =
+            new(state => {
+                state.Stack.Push(state.Job.ConnectTimeout);
+                return Result.Ok;
+            }),
+
+        ["READ-WITHIN", """
+            ( addr u1 n fileid -- u2 ior )
+
+            Reads up to u1 characters from the connection fileid into memory at addr, as READ-FILE does, but waits at most n milliseconds for something to arrive.
+            The number u2 is how many it read, and it's 0 with an ior of 0 when the other end has closed the connection.
+            The ior is -292 if nothing arrived in time, so THROW says "Time limit reached.", and otherwise what READ-FILE leaves:
+
+                0 CREATE-SERVER VALUE SERVER
+                S" localhost" SERVER SERVER-PORT OPEN-SOCKET VALUE CALLER
+                SERVER ACCEPT-SOCKET VALUE ANSWERER
+                PAD 80 100 ANSWERER READ-WITHIN . .  \ -292 0
+                S" Hi" CALLER WRITE-SOCKET
+                PAD 80 5000 ANSWERER READ-WITHIN THROW  PAD SWAP TYPE  \ Hi
+                CALLER CLOSE-SOCKET
+                PAD 80 5000 ANSWERER READ-WITHIN . .  \ 0 0
+                ANSWERER CLOSE-SOCKET  SERVER CLOSE-SERVER
+
+            An n of 0 waits for ever, as SET-SOCKET-TIMEOUT's 0 does.
+            It counts real time, as SET-SOCKET-TIMEOUT does, since waits for the network take their real time under FAKE-CLOCK-EXECUTE, and so do the net package's file ids.
+            Unlike READ-SOCKET, it tells a quiet connection from a closed one, and it takes its limit from n rather than from SET-SOCKET-TIMEOUT.
+            It reads a connection from OPEN-SOCKET or ACCEPT-SOCKET, a UDP socket or server, a layer from OPEN-TEXT over one of them, or a file id made in Forth that implements TIMED-READER, such as a TLS socket or a WebSocket from the net package.
+            It leaves ior -269 for any other file id, such as a file on disk, a string from S>FILE or a pipe, which have no limit to wait within.
+
+            READ-WITHIN isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: TIMED-READER, READ-SOCKET, SET-SOCKET-TIMEOUT, READ-FILE
+            """,
+            Waiting.Always
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+
+                if (stateStack.Count < 4) {
+                    return Errors.Underflow(4);
+                }
+
+                var id = stateStack.Pop();
+                var timeout = stateStack.Pop();
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                if (!state.TryGetFile(id, out var file) || !file.CanWait) {
+                    stateStack.Push(0, Errors.InvalidHandle);
+                    return Result.Ok;
+                }
+
+                try {
+                    Patient(file, timeout);
+                    stateStack.Push(Receive(state, file, address, length, exact: false), 0);
+                }
+                catch (SocketTimeout) {
+                    stateStack.Push(0, Errors.TimeLimit);
+                }
+                catch (Refusal refusal) {
+                    stateStack.Push(0, refusal.Error.Code);
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
+                catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) {
+                    stateStack.Push(0, -70);
+                }
+                finally {
+                    Patient(file, null);
+                }
+
+                return Result.Ok;
+            }),
+
+        ["TIMED-READER", """
+            ( -- interface )
+
+            An interface for reading within a time limit, with READ-WITHIN as its selector.
+            A connection from OPEN-SOCKET or ACCEPT-SOCKET, a UDP socket or server, and a layer from OPEN-TEXT over one of them are values of TIMED-READER, and so is a value of an implementation of it in Forth, which READ-SOCKET then reads within the limit that SET-SOCKET-TIMEOUT sets.
+
+            This one gives what a connection reads in capitals, and passes the limit on to the connection:
+
+                BEGIN-IMPLEMENTATION LOUD
+                    READER IMPLEMENTATION
+                    TIMED-READER IMPLEMENTATION
+                    CLOSER IMPLEMENTATION
+                    : READ-WITHIN ( addr u1 n fileid -- u2 ior )
+                        {: addr u1 n file :}  addr u1 n file READ-WITHIN  OVER addr SWAP UPPER  addr SWAP MOVE ;
+                    : READ-FILE ( addr u1 fileid -- u2 ior )  0 SWAP READ-WITHIN ;
+                    : CLOSE-FILE ( fileid -- ior )  CLOSE-FILE ;
+                END-IMPLEMENTATION
+                0 CREATE-SERVER VALUE SERVER
+                S" localhost" SERVER SERVER-PORT OPEN-SOCKET LOUD VALUE CALLER
+                SERVER ACCEPT-SOCKET VALUE ANSWERER
+                100 SET-SOCKET-TIMEOUT
+                CALLER PAD 80 READ-SOCKET NIP .  \ 0
+                0 SET-SOCKET-TIMEOUT
+                S" quiet, please" ANSWERER WRITE-SOCKET
+                CALLER PAD 80 READ-SOCKET TYPE  \ QUIET, PLEASE
+                CALLER CLOSE-SOCKET  ANSWERER CLOSE-SOCKET  SERVER CLOSE-SERVER
+
+            The method stores up to u1 characters at addr within n milliseconds, or waits for ever when n is 0, and leaves how many it stored, with 0 and an ior of 0 for the end.
+            When nothing arrives in time it leaves 0 and ior -292, and keeps anything it has read partway, such as half of a message's header, for the next call, so a read that runs out of time loses nothing.
+            A method that reads its connection more than once works out its deadline once, and passes each read the time that's left.
+            A file id usually implements READER too, with a READ-FILE that waits for ever, so READ-FILE, READ-LINE and the other words that read files read it as well.
+            READ-SOCKET reads with the method while SET-SOCKET-TIMEOUT has set a limit, and gives an empty string for its -292, and with READ-FILE while it hasn't.
+
+            TIMED-READER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: READ-WITHIN, READ-SOCKET, SET-SOCKET-TIMEOUT, READER, IMPLEMENTATION
+            """
+        ] =
+            Interface.TimedReader,
     };
 
     private const int UdpConnectionReset = unchecked((int)0x9800000C);
@@ -1572,7 +1744,7 @@ internal static partial class Words {
         try {
             var codes = new long[Math.Min(length, 1 << 16)];
 
-            Patient(file, timeout);
+            Patient(file, timeout == 0 ? null : timeout);
             count = file.Read(codes);
             codes.AsSpan(0, count).CopyTo(state.Memory.Span(address, count));
         }
@@ -1586,7 +1758,7 @@ internal static partial class Words {
             return new Error(Errors.FileError, $"Unable to read from the connection: {exception.Message}");
         }
         finally {
-            Patient(file, 0);
+            Patient(file, null);
         }
 
         stateStack.Push(address, count);
@@ -1594,13 +1766,16 @@ internal static partial class Words {
         return Result.Ok;
     });
 
-    private static void Patient(Fid file, long timeout) {
+    private static void Patient(Fid file, long? timeout) {
         switch (file.Beneath) {
             case DatagramFid datagrams:
-                datagrams.Datagrams.Timeout = timeout;
+                datagrams.Datagrams.Timeout = timeout ?? 0;
                 break;
             case StreamFid { Connection: { } connection }:
-                connection.Timeout = timeout;
+                connection.Timeout = timeout ?? 0;
+                break;
+            case ForthFid forth:
+                forth.Timeout = timeout;
                 break;
         }
     }
@@ -1657,7 +1832,7 @@ internal static partial class Words {
         return Result.Ok;
     }
 
-    private static Result Await(State state, Task task, CancellationTokenSource cancel, string failure) {
+    private static Result Await(State state, Task task, CancellationTokenSource cancel, string failure, string? timedOut = null) {
         if (state.Scheduler.Await(task, waits: "waits for the network") is Error error) {
             cancel.Cancel();
             return error;
@@ -1665,7 +1840,9 @@ internal static partial class Words {
 
         return task.IsCompletedSuccessfully
             ? Result.Ok
-            : new Error(Errors.NetworkFailure, $"{failure}: {task.Exception?.GetBaseException().Message ?? "Cancelled."}");
+            : timedOut is not null && cancel.IsCancellationRequested
+                ? new Error(Errors.TimeLimit, $"{failure}: {timedOut}")
+                : new Error(Errors.NetworkFailure, $"{failure}: {task.Exception?.GetBaseException().Message ?? "Cancelled."}");
     }
 
     private static Result Listen(State state, long port, out Socket server) {

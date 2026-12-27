@@ -141,6 +141,8 @@ jobs:
       run: output/ians-forth --test Forth.Tests/Programs/serialtest.fth
     - name: Test the net package against a local server
       run: output/ians-forth --test Forth.Tests/Programs/httptest.fth
+    - name: Test TLS sockets against github.com
+      run: output/ians-forth --test Forth.Tests/Programs/tlstest.fth
     - name: Test the sqlite package against the system's SQLite
       run: output/ians-forth --test Forth.Tests/Programs/sqlitetest.fth
     - name: Leave the packages out of coverage

@@ -49,6 +49,7 @@ internal class Job(long address, string name) {
     public int Held { get; set; }
     public long Deadline { get; set; } = long.MaxValue;
     public long SocketTimeout { get; set; }
+    public long ConnectTimeout { get; set; }
     public Clock? Clock { get; set; }
     public bool Outside { get; set; }
     public bool Hearing { get; set; }

@@ -27,6 +27,9 @@ internal class TextFid(Fid inner, bool strict, bool owns) : Fid {
     public override bool CanSeek =>
         inner.CanSeek;
 
+    public override bool CanWait =>
+        inner.CanWait;
+
     public override bool Fills =>
         inner.Fills;
 

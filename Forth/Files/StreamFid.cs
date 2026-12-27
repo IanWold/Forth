@@ -18,6 +18,8 @@ internal class StreamFid(Stream stream, string? path = null) : Fid {
 
     public SocketStream? Connection => stream as SocketStream;
 
+    public override bool CanWait => Connection is not null;
+
     public override long Position {
         get => stream.Position - (end - start);
         set {

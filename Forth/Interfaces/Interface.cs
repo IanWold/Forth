@@ -33,7 +33,8 @@ internal record Interface : Word {
         "COLUMN-NAME ( u stmt -- addr u2 )",
         "#COLUMNS ( stmt -- n )"
     );
-    public static readonly Interface[] BuiltIns = [Reader, Writer, Closer, Seeker, FileSystem, Database, Statement];
+    public static readonly Interface TimedReader = Declare(8, "TIMED-READER", "READ-WITHIN ( addr u1 n fileid -- u2 ior )");
+    public static readonly Interface[] BuiltIns = [Reader, Writer, Closer, Seeker, FileSystem, Database, Statement, TimedReader];
 
     public Interface() : base((Instruction)null!) {
         Action = state => {
