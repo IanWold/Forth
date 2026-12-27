@@ -147,9 +147,12 @@ jobs:
   marketplaces:
     needs: [version, release]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      HAS_VSCE_PAT: ${{ secrets.VSCE_PAT != '' }}
+      TRUSTED_PUBLISHING: ${{ vars.MARKETPLACE_TRUSTED_PUBLISHING == 'true' }}
       HAS_OVSX_PAT: ${{ secrets.OVSX_PAT != '' }}
     steps:
     - uses: actions/checkout@v7
@@ -163,15 +166,13 @@ jobs:
         name: vscode-extension
         path: Editors/vscode
     - name: Install
-      if: env.HAS_VSCE_PAT == 'true' && !contains(env.VERSION, '-')
+      if: env.TRUSTED_PUBLISHING == 'true' && !contains(env.VERSION, '-')
       working-directory: Editors/vscode
       run: npm ci
     - name: Publish to the Visual Studio Marketplace
-      if: env.HAS_VSCE_PAT == 'true' && !contains(env.VERSION, '-')
+      if: env.TRUSTED_PUBLISHING == 'true' && !contains(env.VERSION, '-')
       working-directory: Editors/vscode
-      env:
-        VSCE_PAT: ${{ secrets.VSCE_PAT }}
-      run: npx vsce publish --packagePath "ians-forth-$VERSION.vsix"
+      run: npx vsce publish --oidc --skip-duplicate --packagePath "ians-forth-$VERSION.vsix"
     - name: Publish to Open VSX
       if: env.HAS_OVSX_PAT == 'true' && !contains(env.VERSION, '-')
       env:
