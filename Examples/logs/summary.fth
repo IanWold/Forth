@@ -59,27 +59,10 @@ CREATE HOURS  24 CELLS ALLOT
 
 : TALLY ( request addr u -- request )  2 PICK -ROT PARSE-REQUEST IF  DUP COUNTED  ELSE  1 OTHERS +!  THEN ;
 
-: SKIP-REST ( addr u fileid -- )
-    {: buffer size fileid :}
-    BEGIN  buffer size fileid READ-LINE THROW  0=  SWAP size <  OR  UNTIL ;
-
-: READ-LINES ( request fileid buffer -- request )
-    {: fileid buffer :}
-    BEGIN  buffer LINE-LIMIT 1+ fileid READ-LINE THROW  WHILE
-        DUP LINE-LIMIT > IF
-            DROP  buffer LINE-LIMIT 1+ fileid SKIP-REST  1 OTHERS +!
-        ELSE
-            buffer SWAP TALLY
-        THEN
-    REPEAT  DROP ;
-
-: TALLY-LINES ( fileid -- )
-    REQUEST [: SWAP LINE-LIMIT 1+ ['] READ-LINES ALLOCATE-EXECUTE  DROP ;] ALLOCATE-EXECUTE ;
+: TALLY-LINE ( request addr u flag -- request )  IF  2DROP  1 OTHERS +!  ELSE  TALLY  THEN ;
 
 : TALLY-ALL ( fileid -- )
-    ['] TALLY-LINES CATCH ?DUP IF
-        NIP  REQUESTS @ OTHERS @ + 1+  S" Stopped reading at line %d." FORMAT THROW$
-    THEN ;
+    REQUEST [: SWAP LINE-LIMIT ['] TALLY-LINE EACH-LINE-UP-TO  DROP ;] ALLOCATE-EXECUTE ;
 
 : NTH-TIME ( u -- n )
     0  MAX-MS 1+ 0 DO
@@ -145,11 +128,11 @@ CREATE HOURS  24 CELLS ALLOT
         rows 1-
     ELSE  0  THEN ;
 
-: .CSV ( u1 u2 -- )
+: .CSV-REPORT ( u1 u2 -- )
     NIP  ." path,requests,server_errors,mean_ms,slowest_ms" CR
     SORT-PATHS  PATHS ['] .CSV-PATH EACH-KEY  DROP ;
 
-: WRITE-CSV ( u1 u2 fileid -- )  ['] .CSV SWAP OUTFILE-EXECUTE ;
+: WRITE-CSV ( u1 u2 fileid -- )  ['] .CSV-REPORT SWAP OUTFILE-EXECUTE ;
 
 : KEYED# ( n addr u $addr -- )  DUP >R JSON-KEY  R> JSON# ;
 

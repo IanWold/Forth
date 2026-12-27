@@ -155,6 +155,20 @@ SPLITS                              \ Error: SPLITS: REWORDS: Unable to share th
 QUOTED                              \ Error: QUOTED: EXECUTE: /: Division by zero.
 ENDLESS                             \ Error: ... ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: Return stack overflow.
 
+CREATE WORKER /TASK ALLOT  WORKER CONSTRUCT
+TASK SAMPLER  SAMPLER CONSTRUCT
+: SAMPLE 1 0 / ;
+: SAMPLES ['] SAMPLE CATCH ?DUP IF  S" Unable to read the porch station." THROW$  THEN ;
+: JOINED ['] SAMPLE WORKER START-TASK  WORKER JOIN ;
+: JOINED-NAMED ['] SAMPLE SAMPLER START-TASK  SAMPLER JOIN ;
+: GROUPED [: ['] SAMPLES WORKER START-TASK ;] TASK-GROUP-EXECUTE ;
+JOINED                              \ Error: JOINED: JOIN: SAMPLE: /: Division by zero.
+JOINED-NAMED                        \ Error: JOINED-NAMED: JOIN: SAMPLER: SAMPLE: /: Division by zero.
+GROUPED                             \ Error: GROUPED: TASK-GROUP-EXECUTE: SAMPLES: Unable to read the porch station: SAMPLE: /: Division by zero.
+' SAMPLE WORKER START-TASK PAUSE    \ Error: SAMPLE: /: Division by zero.
+' SAMPLE SAMPLER START-TASK PAUSE   \ Error: SAMPLER: SAMPLE: /: Division by zero.
+' SAMPLES WORKER START-TASK PAUSE   \ Error: SAMPLES: Unable to read the porch station: SAMPLE: /: Division by zero.
+
 ALSO JSON
 S\" [1,\n 2" S>JSON                 \ Error: S>JSON: Invalid JSON at line 2, column 3: expected , or ] after the item.
 S" a[0]" S\" {\"a\":[]}" S>JSON JSON@ \ Error: JSON@: Requires a[0] to exist, but a has 0 items.

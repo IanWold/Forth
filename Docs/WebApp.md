@@ -107,11 +107,11 @@ The camera's script won't always send what we expect. Here it sends a bird's nam
 
 ```forth
 S" robin" S" http://localhost:8852/api/sightings" HTTP-POST .  2DUP TYPE  DROP FREE THROW
-\ GARDEN: POST /api/sightings: GARDEN: ROUTE: SIGHTING: S>JSON-EXECUTE: Invalid JSON at line 1, column 1: expected a value.
+\ POST /api/sightings: GARDEN: ROUTE: SIGHTING: S>JSON-EXECUTE: Invalid JSON at line 1, column 1: expected a value.
 \ 500 Internal Server Error
 ```
 
-`S>JSON-EXECUTE` threw, and nothing caught it, so the server answered 500 Internal Server Error and wrote the error on standard error. It starts with the task, which is named after the word that `HTTP-SERVE` runs, and the request it was answering, and then the words it went through, from `GARDEN` to `S>JSON-EXECUTE`. Then the server went on serving, as a web server should. Run from a file, the error gives the file and line of each word instead, as an error in any task does.
+`S>JSON-EXECUTE` threw, and nothing caught it, so the server answered 500 Internal Server Error and wrote the error on standard error. It starts with the request it was answering, and then the words it went through, from `GARDEN`, the word that `HTTP-SERVE` runs, to `S>JSON-EXECUTE`. Then the server went on serving, as a web server should. Run from a file, the error gives the file and line of each word instead, as an error in any task does.
 
 A 500 says the server is at fault, though, and here it's the request. `CATCH` turns the error into 400 Bad Request, which tells the camera's script to fix what it sends. `ROUTE` calls the `SIGHTING` that was there when `ROUTE` was defined, so it's defined again too, and `IS` points `GARDEN` at the new one:
 

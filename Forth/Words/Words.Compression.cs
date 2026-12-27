@@ -134,8 +134,9 @@ internal static partial class Words {
             The file id fileid1 comes from OPEN-FILE, OPEN-PIPE, S>FILE or a socket, or is a file id made in Forth.
             It stays yours and stays open, as Go's gzip.NewReader leaves the file it reads, so close fileid2 first and then fileid1, and don't read fileid1 yourself in between.
             The ior is 0 if it worked, so you can use THROW after it.
-            It's -21 for STDIN, STDOUT or STDERR, so use STDIN >BYTES for what's piped in, -37 if fileid1 isn't open, and -269 if fileid1 doesn't read, as a file opened with W/O doesn't.
+            It's -37 if fileid1 isn't open, and -269 if fileid1 doesn't read, as a file opened with W/O doesn't, nor do STDOUT and STDERR.
             Then fileid2 is 0, and fileid1 stays open.
+            STDIN works too, so STDIN OPEN-GUNZIP reads what's piped in, as when you run ians-forth count.fth < notes.txt.gz.
             It reads the bytes beneath any text in fileid1, as >BYTES leaves them, and the new file gives bytes, so put OPEN-TEXT over it to read UTF-8 text with characters beyond ASCII.
             If the data ends partway through, reading the new file leaves the ior -39, from READ-FILE and READ-LINE alike, and words that throw, such as EACH-LINE and SLURP-FID, throw -39 with a message that says at which byte it ends.
             If the data isn't gzip or is damaged, reading the new file fails as reading a damaged file does: READ-FILE leaves the ior -70, READ-LINE leaves -71, and words that throw throw -37 with a message that says what's wrong.
@@ -151,11 +152,6 @@ internal static partial class Words {
             Take((state, id) => {
                 if (!state.TryGetFile(id, out var file)) {
                     state.Stack.Push(0, Errors.FileError);
-                    return Result.Ok;
-                }
-
-                if (id is >= State.StandardInput and <= State.StandardError) {
-                    state.Stack.Push(0, Errors.Unsupported);
                     return Result.Ok;
                 }
 

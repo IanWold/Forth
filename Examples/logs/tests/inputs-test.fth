@@ -20,7 +20,7 @@ ROTATION ' ROTATE FILE-SYSTEM-EXECUTE
 T{ S" access.log" ROTATION ' READ-LOG FILE-SYSTEM-EXECUTE S\" three\ntwo\none\nnow\n" COMPARE -> 0 }T
 T{ S" error.log" ROTATION ' READ-LOG FILE-SYSTEM-EXECUTE S\" elsewhere\n" COMPARE -> 0 }T
 T{ S" missing.log" ROTATION ' READ-LOG ' FILE-SYSTEM-EXECUTE CATCH NIP NIP NIP NIP -> -69 }T
-T{ -69 ERROR$ S" Unable to read missing.log." COMPARE -> 0 }T
+T{ -69 ERROR$ S" File not found: missing.log" COMPARE -> 0 }T
 
 MEMORY-SYSTEM VALUE GAPPED
 : LEAVE-A-GAP ( -- )
@@ -41,7 +41,7 @@ MEMORY-SYSTEM VALUE DAMAGED
 DAMAGED ' DAMAGE FILE-SYSTEM-EXECUTE
 : REPORT-DAMAGED ( -- )  [: S" access.log" OPEN-LOG 0 FALSE 5 STDOUT REPORT ;] SCOPE-EXECUTE ;
 T{ DAMAGED ' REPORT-DAMAGED ' FILE-SYSTEM-EXECUTE CATCH NIP NIP -> -39 }T
-T{ -39 ERROR$ S" Stopped reading at line 2: Unexpected end of file." COMPARE -> 0 }T
+T{ -39 ERROR$ S" Unable to read line 2: Unexpected end of file." COMPARE -> 0 }T
 
 TESTING the sample
 

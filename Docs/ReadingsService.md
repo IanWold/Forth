@@ -795,7 +795,7 @@ Ctrl+C in the first terminal stops the service, which logs `Stopped signal=2` as
 
 ## Testing it
 
-The tests check the answers, and then run the service in a task and talk to it over a port, as we did at the prompt: a conversation, a request that's too long, two connections at once, a stop with connections open, a service that's busy, and a connection that sits idle. The readings go in a folder from `TEMP-DIR`, which gives a new empty folder each time. The service's tasks read them there rather than in a memory file system, since `FILE-SYSTEM-EXECUTE` only changes where the task that runs it looks for files. Save this as `tests/service-test.fth`:
+The tests check the answers, and then run the service in a task and talk to it over a port, as we did at the prompt: a conversation, a request that's too long, two connections at once, a stop with connections open, a service that's busy, and a connection that sits idle. The readings go in a folder from `TEMP-DIR`, which gives a new empty folder each time, so the test calls `ANSWER` as it is. To keep them off the disk, the test could write them into a `MEMORY-SYSTEM` and run each word under `FILE-SYSTEM-EXECUTE`, and a task started under it, such as the service's, reads that file system too. Save this as `tests/service-test.fth`:
 
 ```forth tests/service-test.fth
 REQUIRE ../server.fth

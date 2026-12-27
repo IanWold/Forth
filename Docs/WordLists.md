@@ -83,6 +83,18 @@ Name the package's word list of helpers after the package, as `SHIPPING-HELPERS`
 
 `REQUIRE` warns when a package brings in a word that hides another of the same name, or is hidden by one, whether that's another package's word or one the program defined before the `REQUIRE`. A word that the program defines after the `REQUIRE`, though, hides the package's word without a warning, as any later definition does. So if your program `REQUIRE`s its packages at the top of a file, as [Laying Out Source](Layout.md#blank-lines-and-order) has it, check a name before you give it to a word of your own.
 
+The built-in word lists besides `FORTH`, such as `JSON` and `SQL`, warn in the same way once a program uses them. The first time one goes into the search order, it warns about each of the program's words that it hides, and from then on, a definition with the name of one of its words warns as it's made, since the built-in word would be found first wherever that word list is searched:
+
+```forth
+: STEP ( n -- n+1 )  1+ ;
+ALSO SQL PREVIOUS
+\ Warning: STEP in SQL hides STEP in FORTH.
+: CHANGES ( -- n )  0 ;
+\ Warning: CHANGES has the name of a word in the SQL word list, so ALSO SQL hides it.
+```
+
+So a program that never searches `SQL` can have a `STEP` of its own without a warning, and a program that does can rename its word, or keep `SQL` out of the search order while it uses its own.
+
 When two packages that a program needs both have a word with the same name, the one loaded last wins, and the warning says so. If the program needs both, it can give the first one's word a name of its own straight after loading it, before the second package comes in, as in `: HELLO-GREET ( -- )  GREET ;` between `REQUIRE hello` and `REQUIRE loud`, with the two packages from the [packages guide](Packages.md#using-packages) that both have a `GREET`. `HELLO-GREET` was compiled while `GREET` still meant `hello`'s, so it keeps meaning that after `loud` loads.
 
 ## A word list of the program's own

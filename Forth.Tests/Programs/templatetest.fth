@@ -34,6 +34,11 @@ T{ S\" a\n{{ 1\n 2 + N>S\n TYPE }}\nb" TEMPLATE S\" a\n3b" RENDERS -> TRUE }T
 T{ S\" {{ 0 DROP }}\r\nx\r\n" TEMPLATE S\" x\r\n" RENDERS -> TRUE }T
 T{ S\" x {{ 0 DROP }}\ny" TEMPLATE S\" x \ny" RENDERS -> TRUE }T
 T{ S\" {{ \\ a note }}x{{ ( one\n two ) 7 N>S TYPE }}" TEMPLATE S" x7" RENDERS -> TRUE }T
+T{ S\" {{ 3 1 DO }}\n{{ I N>S TYPE }}\t{{ I 10 * N>S TYPE }}\n{{ LOOP }}\n" TEMPLATE S\" 1\t10\n2\t20\n" RENDERS -> TRUE }T
+T{ S\" {{ 1 N>S TYPE }} {{ 2 N>S TYPE }}\r\nend" TEMPLATE S\" 1 2\r\nend" RENDERS -> TRUE }T
+T{ S\" \t{{ 1 N>S TYPE }}\t{{ 2 N>S TYPE }}\t\nend" TEMPLATE S\" \t1\t2\t\nend" RENDERS -> TRUE }T
+T{ S\" a\n  {{ 0 DROP }}{{ 0 DROP }}  \nb" TEMPLATE S\" a\nb" RENDERS -> TRUE }T
+T{ S\" a\n{{ 1 IF }} {{ THEN }}\nb" TEMPLATE S\" a\n \nb" RENDERS -> TRUE }T
 
 TESTING TEMPLATE errors
 

@@ -50,7 +50,28 @@ internal static partial class Words {
                     return error;
                 }
 
-                state.Job.LastMatch = match;
+                var job = state.Job;
+                var memory = state.Memory;
+                var copy = job.MatchCopy ?? 0;
+
+                if (match.Success) {
+                    if (copy == 0 || !memory.TryGetSize(copy, out var size) || size < textLength) {
+                        if (copy != 0) {
+                            memory.TryFree(copy);
+                        }
+
+                        if (!memory.TryAllocate(Math.Max(textLength, 1), out copy)) {
+                            job.MatchCopy = null;
+                            return Errors.Thrown(-59);
+                        }
+
+                        job.MatchCopy = copy;
+                    }
+
+                    memory.Span(text, textLength).CopyTo(memory.Span(copy, textLength));
+                }
+
+                job.LastMatch = new Matched(match, copy, input, textLength);
                 state.Stack.Push(Flag(match.Success));
 
                 return Result.Ok;
@@ -69,18 +90,31 @@ internal static partial class Words {
             It leaves an empty string if there's no capture n, if capture n took no part in the match, or if the last MATCH? didn't find one.
             In the word that EACH-MATCH runs, it gives the captures of the match that EACH-MATCH has reached.
 
-            The text is copied when MATCH? runs, so changing the string afterwards doesn't change what GROUP gives.
-            To keep it for longer, copy it with SAVE-MEM, or keep it in a variable with $!.
+            MATCH? keeps a copy of the string it searched, and the strings that GROUP leaves are part of that copy, so changing the string afterwards doesn't change them.
+            They last until this task's next MATCH?, SCAN? or EACH-MATCH, so the word can use more than one at a time:
+
+                S" 2026-12-25" S" (\d+)-(\d+)-(\d+)" MATCH? DROP
+                3 GROUP 1 GROUP TYPE SPACE TYPE  \ 2026 25
+
+            After SCAN?, they're part of the scanner's own copy of its text instead, so they also end when the scanner is given back.
+            To keep one for longer, copy it with SAVE-MEM, or keep it in a variable with $!.
 
             GROUP isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: MATCH?, EACH-MATCH
+            See also: MATCH?, EACH-MATCH, SCAN?
             """,
-            Lifetime.ShortLived()
+            Lifetime.Owner("The string", "part of the text that the last match searched", "this task's next MATCH?, SCAN? or EACH-MATCH")
         ] =
             Take((state, number) => {
-                var text = number is >= 0 and <= int.MaxValue && state.Job.LastMatch is { } match ? match.Groups[(int)number].Value : "";
-                if (state.Transient(text, out var address, out var length) is Error error) {
+                if (number is >= 0 and <= int.MaxValue && state.Job.LastMatch is { } last && last.Match.Groups[(int)number] is { Success: true } group) {
+                    var start = last.Cell(group.Index);
+
+                    state.Stack.Push(last.Address + start, last.Cell(group.Index + group.Length) - start);
+
+                    return Result.Ok;
+                }
+
+                if (state.Transient("", out var address, out var length) is Error error) {
                     return error;
                 }
 
@@ -136,11 +170,20 @@ internal static partial class Words {
                 }
 
                 var job = state.Job;
+                var memory = state.Memory;
                 var previous = job.LastMatch;
+                var outer = job.MatchCopy;
+
+                if (!memory.TryAllocate(Math.Max(textLength, 1), out var copy)) {
+                    return Errors.Thrown(-59);
+                }
+
+                memory.Span(text, textLength).CopyTo(memory.Span(copy, textLength));
+                job.MatchCopy = null;
 
                 try {
                     for (; match.Success; match = match.NextMatch()) {
-                        job.LastMatch = match;
+                        job.LastMatch = new Matched(match, copy, input, textLength);
 
                         if (visit.Call(state) is not Ok and var result) {
                             return result;
@@ -151,6 +194,12 @@ internal static partial class Words {
                     return TimedOut(state, exception);
                 }
                 finally {
+                    if (job.MatchCopy is { } inner) {
+                        memory.TryFree(inner);
+                    }
+
+                    memory.TryFree(copy);
+                    job.MatchCopy = outer;
                     job.LastMatch = previous;
                 }
 

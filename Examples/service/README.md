@@ -92,7 +92,7 @@ The service's project file names the readings package in a `DEPENDS` line, and `
 ians-forth --test tests/*.fth
 ```
 
-`tests/answers-test.fth` writes readings into a memory file system, with `MEMORY-SYSTEM`, and checks the whole text of each answer and each error, in text and in JSON. `tests/server-test.fth` runs the service in a task, on a port of its own on this computer, and talks to it as a client does, with `OPEN-SOCKET`: a conversation from the first request to `quit`, two connections at once, a request that's too long, a connection that goes quiet, a service that's busy, and a stop while a connection is open. It reads the readings from a folder that `TEMP-DIR` makes, since the tasks that answer the connections use the disk rather than the test's memory file system, and checks the log line by line.
+`tests/answers-test.fth` writes readings into a memory file system, with `MEMORY-SYSTEM`, and checks the whole text of each answer and each error, in text and in JSON. `tests/server-test.fth` runs the service in a task, on a port of its own on this computer, and talks to it as a client does, with `OPEN-SOCKET`: a conversation from the first request to `quit`, two connections at once, a request that's too long, a connection that goes quiet, a service that's busy, and a stop while a connection is open. It writes the readings into a memory file system too, and starts the service with `FILE-SYSTEM-EXECUTE`, so the service's task and the tasks that answer the connections read them there, and it checks the log line by line.
 
 ## Building it
 

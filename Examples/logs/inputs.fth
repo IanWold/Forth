@@ -5,9 +5,7 @@
 : ROTATED? ( addr u n -- flag )  >R  2DUP R@ ROTATED FILE-EXISTS?  -ROT R> GZIPPED FILE-EXISTS?  OR ;
 : OLDEST ( addr u -- n )  {: path len :}  0  BEGIN  path len 2 PICK 1+ ROTATED?  WHILE  1+  REPEAT ;
 
-: OPEN-PART ( addr u -- fileid )
-    2DUP R/O BIN OPEN-FILE  ?DUP IF  NIP -ROT S" Unable to read %s." FORMAT THROW$  THEN
-    NIP NIP  DUP CLOSE-LATER DROP ;
+: OPEN-PART ( addr u -- fileid )  R/O BIN OPEN-FILE THROW  DUP CLOSE-LATER DROP ;
 : OPEN-ROTATED ( addr u n -- fileid )
     >R  2DUP R@ GZIPPED FILE-EXISTS? IF  R> GZIPPED OPEN-PART  OPEN-GUNZIP OPENED  ELSE  R> ROTATED OPEN-PART  THEN ;
 

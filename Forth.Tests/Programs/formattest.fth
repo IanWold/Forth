@@ -75,6 +75,19 @@ T{ S\" say \"hi\", ok" .QUOTED-CSV S\" \"say \"\"hi\"\", ok\"" PRINTS -> TRUE }T
 T{ CHAR ' TO CSV-QUOTE S" it's" .QUOTED-CSV 34 TO CSV-QUOTE S" 'it''s'" PRINTS -> TRUE }T
 T{ S\" \"say \"\"hi\"\", ok\",\"\"\"\"\n" ROWS S\" say \"hi\", ok|\"|;" S= -> TRUE }T
 
+TESTING .CSV
+
+T{ S" plain" .CSV S" plain" PRINTS -> TRUE }T
+T{ S" " .CSV S" " PRINTS -> TRUE }T
+T{ S" roof, north" .CSV S\" \"roof, north\"" PRINTS -> TRUE }T
+T{ S\" say \"hi\"" .CSV S\" \"say \"\"hi\"\"\"" PRINTS -> TRUE }T
+T{ S\" two\nlines" .CSV S\" \"two\nlines\"" PRINTS -> TRUE }T
+T{ S\" cr\rhere" .CSV S\" \"cr\rhere\"" PRINTS -> TRUE }T
+T{ 9 TO CSV-SEPARATOR S" a,b" .CSV S" a,b" PRINTS S\" a\tb" .CSV S\" \"a\tb\"" PRINTS 44 TO CSV-SEPARATOR -> TRUE TRUE }T
+T{ CHAR ' TO CSV-QUOTE S" it's" .CSV S\" say \"hi\"" .CSV 34 TO CSV-QUOTE S\" 'it''s'say \"hi\"" PRINTS -> TRUE }T
+: .FIELDS ( -- )  S" ws-07" .CSV  CSV-SEPARATOR EMIT  215 0 .R  CSV-SEPARATOR EMIT  S\" roof, \"north\"" .CSV CR ;
+T{ ' .FIELDS >STRING-EXECUTE  2DUP ROWS S\" ws-07|215|roof, \"north\"|;" S= NIP SWAP FREE -> TRUE 0 }T
+
 TESTING WRITE-ROW
 
 REQUIRE iotest

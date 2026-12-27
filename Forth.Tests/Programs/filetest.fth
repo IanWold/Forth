@@ -240,6 +240,32 @@ VARIABLE LINE-TOTAL
 T{ 0 LINE-TOTAL ! S\" 1\n2\r\n3\n" SOURCE-FILE STRING-FILE ' ADD-LINE-NUMBER EACH-LINE STRING-FILE CLOSE-FILE LINE-TOTAL @ -> 0 6 }T
 T{ 0 LINE-TOTAL ! S\" a,b,c\n\"d,e\",f\n" SOURCE-FILE STRING-FILE ' ROW-FIELDS EACH-ROW STRING-FILE CLOSE-FILE LINE-TOTAL @ -> 0 5 }T
 T{ S" 1 2 +" SOURCE-FILE STRING-FILE ' INCLUDE-FILE CATCH NIP STRING-FILE CLOSE-FILE -> -37 0 }T
+
+TESTING EACH-LINE-UP-TO and the line's number when reading fails
+
+VARIABLE KEPT$
+: KEEP-LINE ( addr u flag -- )  IF S" [cut]" KEPT$ $+! THEN  KEPT$ $+!  S" |" KEPT$ $+! ;
+: KEPT-UP-TO ( addr u n -- addr2 u2 )  >R  S" " KEPT$ $!  SOURCE-FILE STRING-FILE R> ['] KEEP-LINE EACH-LINE-UP-TO  STRING-FILE CLOSE-FILE THROW  KEPT$ $@ ;
+T{ S\" short\nmuch too long\nok\n" 5 KEPT-UP-TO S" short|[cut]much |ok|" S= -> TRUE }T
+T{ S\" ab\r\nabc\rabcd\n\nlast" 3 KEPT-UP-TO S" ab|abc|[cut]abc||[cut]las|" S= -> TRUE }T
+T{ S\" ab\n\nc" 0 KEPT-UP-TO S" [cut]||[cut]|" S= -> TRUE }T
+T{ S\" one\ntwo" 1000000 KEPT-UP-TO S" one|two|" S= -> TRUE }T
+T{ S" " 5 KEPT-UP-TO NIP -> 0 }T
+: SECOND-LINE ( addr u flag -- )  2DROP DROP ;
+T{ S" x" SOURCE-FILE STRING-FILE -1 ' SECOND-LINE ' EACH-LINE-UP-TO CATCH NIP NIP NIP STRING-FILE CLOSE-FILE -> -24 0 }T
+: CUT-LINE ( addr u flag -- )  IF 2DROP 97 THROW THEN 2DROP ;
+T{ S\" ok\nmuch too long\n" SOURCE-FILE STRING-FILE 4 ' CUT-LINE ' EACH-LINE-UP-TO CATCH NIP NIP NIP STRING-FILE CLOSE-FILE -> 97 0 }T
+T{ 97 ERROR$ S" Unable to read line" SEARCH NIP NIP -> FALSE }T
+
+: GARBLED-LINES ( -- fileid )  S" 6f6b0a6f6b0a636166e90a" HEX> S>FILE UTF8 STRICT OPEN-TEXT THROW ;
+T{ GARBLED-LINES ' 2DROP ' EACH-LINE CATCH NIP NIP -> -273 }T
+T{ -273 ERROR$ S" Unable to read line 3: Requires UTF-8 under UTF8 STRICT, not a malformed character." S= -> TRUE }T
+T{ GARBLED-LINES 2 ' SECOND-LINE ' EACH-LINE-UP-TO CATCH NIP NIP NIP -> -273 }T
+T{ -273 ERROR$ S" Unable to read line 3: Requires UTF-8 under UTF8 STRICT, not a malformed character." S= -> TRUE }T
+T{ S" 6f6b0ac3" HEX> S>FILE UTF8 STRICT OPEN-TEXT THROW ' 2DROP ' EACH-LINE CATCH NIP NIP -> -39 }T
+T{ -39 ERROR$ S" Unable to read line 2: Requires UTF-8 under UTF8 STRICT, not a character that the end cuts off." S= -> TRUE }T
+T{ S" 612c620a632c64e90a" HEX> S>FILE UTF8 STRICT OPEN-TEXT THROW ' ROW-FIELDS ' EACH-ROW CATCH NIP NIP -> -273 }T
+T{ -273 ERROR$ S" Unable to read row 2: Requires UTF-8 under UTF8 STRICT, not a malformed character." S= -> TRUE }T
 T{ 0 -1 ' S>FILE CATCH NIP NIP -> -9 }T
 T{ 1 ' S>FILE CATCH NIP -> -4 }T
 

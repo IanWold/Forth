@@ -211,7 +211,7 @@ internal static partial class Words {
                     state.Stack.Push(state.CloseFile(id) ? 0 : -62);
                 }
                 catch (Refusal refusal) {
-                    state.Stack.Push(refusal.Error.Code);
+                    state.Stack.Push(state.Ior(refusal.Error));
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
@@ -236,7 +236,7 @@ internal static partial class Words {
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(Attempt(() => state.FileSystem.Delete(name), -64));
+                state.Stack.Push(Attempt(state, () => state.FileSystem.Delete(name), -64));
 
                 return Result.Ok;
             }),
@@ -262,7 +262,7 @@ internal static partial class Words {
                 var source = ReadText(state, from, fromLength).ToString();
                 var target = ReadText(state, to, toLength).ToString();
 
-                state.Stack.Push(Attempt(() => state.FileSystem.Rename(source, target), -72));
+                state.Stack.Push(Attempt(state, () => state.FileSystem.Rename(source, target), -72));
 
                 return Result.Ok;
             }),
@@ -295,7 +295,7 @@ internal static partial class Words {
                 var source = ReadText(state, from, fromLength).ToString();
                 var target = ReadText(state, to, toLength).ToString();
 
-                state.Stack.Push(Attempt(() => state.FileSystem.Replace(source, target), Errors.ReplaceFileFailed));
+                state.Stack.Push(Attempt(state, () => state.FileSystem.Replace(source, target), Errors.ReplaceFileFailed));
 
                 return Result.Ok;
             }),
@@ -357,13 +357,13 @@ internal static partial class Words {
                     state.Stack.Push(0, state.FileSystem.Status(name) == PathKind.None ? -67 : 0);
                 }
                 catch (Refusal refusal) {
-                    state.Stack.Push(0, refusal.Error.Code);
+                    state.Stack.Push(0, state.Ior(refusal.Error));
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
-                    state.Stack.Push(0, -67);
+                    state.Stack.Push(0, Failed(state, -67, exception));
                 }
 
                 return Result.Ok;
@@ -427,13 +427,13 @@ internal static partial class Words {
                     state.Stack.Push(0);
                 }
                 catch (Refusal refusal) {
-                    state.Stack.Push(refusal.Error.Code);
+                    state.Stack.Push(state.Ior(refusal.Error));
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
-                    state.Stack.Push(Errors.CopyFileFailed);
+                    state.Stack.Push(Failed(state, Errors.CopyFileFailed, exception));
                 }
 
                 return Result.Ok;
@@ -544,7 +544,7 @@ internal static partial class Words {
 
                 var name = ReadText(state, address, length).ToString();
 
-                stateStack.Push(Attempt(() => state.FileSystem.SetMode(name, mode), Errors.SetFileModeFailed));
+                stateStack.Push(Attempt(state, () => state.FileSystem.SetMode(name, mode), Errors.SetFileModeFailed));
 
                 return Result.Ok;
             }),
@@ -653,13 +653,13 @@ internal static partial class Words {
                     state.Stack.Push(0);
                 }
                 catch (Refusal refusal) {
-                    state.Stack.Push(refusal.Error.Code);
+                    state.Stack.Push(state.Ior(refusal.Error));
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException or UnauthorizedAccessException) {
-                    state.Stack.Push(-68);
+                    state.Stack.Push(Failed(state, -68, exception));
                 }
 
                 return Result.Ok;
@@ -785,7 +785,7 @@ internal static partial class Words {
                         return ((Interruption)exception).Error;
                     }
 
-                    stateStack.Push(0, exception is Refusal refusal ? refusal.Error.Code : -70);
+                    stateStack.Push(0, exception is Refusal refusal ? state.Ior(refusal.Error) : Failed(state, -70, exception));
                 }
                 finally {
                     file.Unmark();
@@ -1205,11 +1205,18 @@ internal static partial class Words {
 
             Copy it with SAVE-MEM if you need it for longer.
             It doesn't wait for a line feed after a carriage return, as READ-LINE doesn't.
-            It throws exception -37 if it can't read the file.
+            A line can be as long as a string can, so use EACH-LINE-UP-TO for a file that might have lines too long to keep.
+
+            If it can't read a line, it throws exception -37, or the exception that the file gave, such as -273 for text that isn't UTF-8 under UTF8 STRICT, with the line's number in front of the message:
+
+                S" 6f6b0a636166e90a" HEX> S>FILE UTF8 STRICT OPEN-TEXT THROW VALUE LATIN
+                LATIN ' 2DROP ' EACH-LINE CATCH ERROR$ TYPE 2DROP  \ Unable to read line 2: Requires UTF-8 under UTF8 STRICT, not a malformed character.
+
+            An exception that the word throws comes out as it is, without the line's number.
 
             EACH-LINE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: READ-LINE, SLURP-FID, STDIN, MOVE
+            See also: EACH-LINE-UP-TO, READ-LINE, SLURP-FID, STDIN, MOVE
             """,
             Lifetime.Owner("The string", "EACH-LINE's", "the word finishes, since EACH-LINE uses the same memory for the next line"),
             Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
@@ -1231,63 +1238,54 @@ internal static partial class Words {
                     return new Error(Errors.FileError, "Invalid file.");
                 }
 
-                var memory = state.Memory;
-                var capacity = 256L;
-                var bytes = Bytes(file);
+                return Lines(state, file, visit, long.MaxValue);
+            }),
 
-                var line = memory.Allocate(capacity);
+        ["EACH-LINE-UP-TO", """
+            ( fileid u xt -- )
 
-                try {
-                    var code = file.Read();
+            Reads the rest of an open file a line at a time, as EACH-LINE does, but keeps at most u characters of each line, and runs the word with the execution token xt on each one.
+            The word takes ( addr u flag -- ), where the flag is true if the line was longer than u, so the string is the start of it.
 
-                    while (code >= 0) {
-                        var length = 0L;
+                S\" short\nmuch too long\nok\n" S>FILE VALUE NOTES
+                : .LINE ( addr u flag -- )  IF  ." [cut] "  THEN  TYPE SPACE ;
+                NOTES 5 ' .LINE EACH-LINE-UP-TO  \ short [cut] much  ok
+                NOTES CLOSE-FILE THROW
 
-                        for (; code is >= 0 and not ('\n' or '\r'); code = bytes is not null && bytes.Ascii(out var ascii) ? ascii : file.Read()) {
-                            if (length == capacity && !memory.TryResize(line, capacity *= 2)) {
-                                return capacity > Memory.Limit ? Errors.TooLong() : Errors.Thrown(-59);
-                            }
+            It reads the rest of a long line and leaves it out, so the next line starts in the right place, and the memory it uses stays at u characters however long a line is.
+            That's what a program needs for a file it didn't write, such as a log or what a client sends, where one line could be bigger than the program should keep.
+            It throws as EACH-LINE does if it can't read a line, with the line's number in front of the message, and exception -24 if u is less than 0.
 
-                            memory[line + length++] = code;
+            EACH-LINE-UP-TO isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-                            if (bytes is null) {
-                                length += file.Line(memory.Span(line + length, (int)(capacity - length)));
-                            }
-                        }
-
-                        if (code == '\r') {
-                            AfterReturn(file);
-                        }
-
-                        stateStack.Push(line, length);
-
-                        if (visit.Call(state) is not Ok and var result) {
-                            return result;
-                        }
-
-                        if (state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
-                            return interrupted;
-                        }
-
-                        if (code >= 0) {
-                            code = file.Read();
-                        }
-                    }
-
-                    return Result.Ok;
+            See also: EACH-LINE, READ-LINE
+            """,
+            Lifetime.Owner("The string", "EACH-LINE-UP-TO's", "the word finishes, since EACH-LINE-UP-TO uses the same memory for the next line"),
+            Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
+        ] =
+            new(state => {
+                var stateStack = state.Stack;
+                if (stateStack.Count < 3) {
+                    return Errors.Underflow(3);
                 }
-                catch (Interruption interruption) {
-                    return interruption.Error;
+
+                var token = stateStack.Pop();
+                var limit = stateStack.Pop();
+                var id = stateStack.Pop();
+
+                if (!state.TryGetWord(token, out var visit)) {
+                    return Errors.Token();
                 }
-                catch (IOException exception) {
-                    return new Error(Errors.FileError, $"Unable to read the file: {exception.Message}");
+
+                if (limit < 0) {
+                    return Errors.Argument("Requires a length of 0 or more.");
                 }
-                catch (NotSupportedException) {
-                    return new Error(Errors.FileError, "Unable to read the file.");
+
+                if (!state.TryGetFile(id, out var file)) {
+                    return new Error(Errors.FileError, "Invalid file.");
                 }
-                finally {
-                    memory.TryFree(line);
-                }
+
+                return Lines(state, file, visit, limit);
             }),
 
         ["S>FILE", """
@@ -1479,13 +1477,13 @@ internal static partial class Words {
                     stateStack.Push(0);
                 }
                 catch (Refusal refusal) {
-                    stateStack.Push(refusal.Error.Code);
+                    stateStack.Push(state.Ior(refusal.Error));
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) {
-                    stateStack.Push(Errors.CopyFidFailed);
+                    stateStack.Push(Failed(state, Errors.CopyFidFailed, exception));
                 }
 
                 return Result.Ok;
@@ -1847,13 +1845,16 @@ internal static partial class Words {
             }
         }
         catch (Refusal refusal) {
-            stateStack.Push(0, refusal.Error.Code);
+            stateStack.Push(0, state.Ior(refusal.Error));
         }
         catch (Interruption interruption) {
             return interruption.Error;
         }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException && mode == FileMode.Open) {
+            stateStack.Push(0, state.Ior(new Error(failure, $"File not found: {name}")));
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
-            stateStack.Push(0, failure);
+            stateStack.Push(0, state.Ior(new Error(failure, $"Unable to {(mode == FileMode.Open ? "open" : "create")} {name}: {Sentence(exception.Message)}")));
         }
 
         return Result.Ok;
@@ -1874,12 +1875,13 @@ internal static partial class Words {
                 return Result.Ok;
             }
             catch (Refusal refusal) {
-                ior = refusal.Error.Code;
+                ior = state.Ior(refusal.Error);
             }
             catch (Interruption interruption) {
                 return interruption.Error;
             }
             catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException) {
+                ior = Failed(state, failure, exception);
             }
         }
 
@@ -1912,13 +1914,13 @@ internal static partial class Words {
             stateStack.Push(0);
         }
         catch (Refusal refusal) {
-            stateStack.Push(refusal.Error.Code);
+            stateStack.Push(state.Ior(refusal.Error));
         }
         catch (Interruption interruption) {
             return interruption.Error;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or ObjectDisposedException) {
-            stateStack.Push(failure);
+            stateStack.Push(Failed(state, failure, exception));
         }
 
         return Result.Ok;
@@ -1946,12 +1948,14 @@ internal static partial class Words {
                 return Result.Ok;
             }
             catch (Refusal refusal) {
-                ior = refusal.Error.Code;
+                ior = state.Ior(refusal.Error);
             }
             catch (Interruption interruption) {
                 return interruption.Error;
             }
-            catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) { }
+            catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) {
+                ior = Failed(state, failure, exception);
+            }
 
             while (stateStack.Count > depth) {
                 stateStack.Pop();
@@ -1966,15 +1970,21 @@ internal static partial class Words {
         return Result.Ok;
     });
 
-    private static long Attempt(Action action, long failure) {
+    private static long Attempt(State state, Action action, long failure) {
         try {
             action();
             return 0;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
-            return failure;
+            return Failed(state, failure, exception);
         }
     }
+
+    private static long Failed(State state, long code, Exception exception) =>
+        state.Ior(exception is Refusal refusal ? refusal.Error : new Error(code, $"{Errors.Thrown(code).Text.TrimEnd('.')}: {Sentence(exception.Message)}"));
+
+    private static string Sentence(string text) =>
+        text.EndsWith('.') ? text : $"{text}.";
 
     private static Result Reading(State state, string name, Func<Fid, Result> read) {
         try {
@@ -2070,6 +2080,86 @@ internal static partial class Words {
         }
         finally {
             ArrayPool<long>.Shared.Return(chunk);
+        }
+    }
+
+    private static Result Lines(State state, Fid file, Word visit, long limit) {
+        static Error Numbered(Error error, long number) =>
+            error with { Text = $"Unable to read line {number}: {error.Text}" };
+
+        var stack = state.Stack;
+        var memory = state.Memory;
+        var capacity = Math.Clamp(limit, 1, 256);
+        var bytes = Bytes(file);
+        var number = 1L;
+
+        var line = memory.Allocate(capacity);
+
+        try {
+            var code = file.Read();
+
+            while (code >= 0) {
+                var length = 0L;
+                var cut = false;
+
+                for (; code is >= 0 and not ('\n' or '\r'); code = bytes is not null && bytes.Ascii(out var ascii) ? ascii : file.Read()) {
+                    if (length == limit) {
+                        cut = true;
+                        continue;
+                    }
+
+                    if (length == capacity && !memory.TryResize(line, capacity = Math.Min(capacity * 2, limit))) {
+                        return Numbered(capacity > Memory.Limit ? Errors.TooLong() : Errors.Thrown(-59), number);
+                    }
+
+                    memory[line + length++] = code;
+
+                    if (bytes is null) {
+                        length += file.Line(memory.Span(line + length, (int)(capacity - length)));
+                    }
+                }
+
+                if (code == '\r') {
+                    AfterReturn(file);
+                }
+
+                stack.Push(line, length);
+
+                if (limit < long.MaxValue) {
+                    stack.Push(Flag(cut));
+                }
+
+                if (visit.Call(state) is not Ok and var result) {
+                    return result;
+                }
+
+                if (state.Interrupted && Interrupt(state) is not Ok and var interrupted) {
+                    return interrupted;
+                }
+
+                number++;
+
+                if (code >= 0) {
+                    code = file.Read();
+                }
+            }
+
+            return Result.Ok;
+        }
+        catch (Refusal refusal) {
+            return Numbered(refusal.Error, number);
+        }
+        catch (Interruption interruption) {
+            return interruption.Error;
+        }
+        catch (IOException exception) {
+            return Numbered(new Error(Errors.FileError, exception.Message), number);
+        }
+        catch (NotSupportedException) {
+            return Numbered(new Error(Errors.FileError, "Requires a file that can be read."), number);
+        }
+        finally {
+            memory.TryFree(line);
         }
     }
 

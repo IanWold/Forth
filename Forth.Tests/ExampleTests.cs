@@ -25,6 +25,41 @@ public class ExampleTests {
     public Task FormattedApplication(string name) =>
         Run(Formatted.Copy(Path.Combine(Folder, name)), TestContext.Current.CancellationToken);
 
+    [Theory(Timeout = 120_000)]
+    [MemberData(nameof(Applications))]
+    public async Task ChecksWithoutWarnings(string name) {
+        var cancellation = TestContext.Current.CancellationToken;
+        var folder = Path.Combine(Folder, name);
+        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth")) {
+            WorkingDirectory = folder,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+
+        start.ArgumentList.Add("--check");
+
+        foreach (var file in Directory.GetFiles(folder, "*.fth").Select(Path.GetFileName).Where(file => file != "project.fth").Order()) {
+            start.ArgumentList.Add(file!);
+        }
+
+        using var forth = Process.Start(start)!;
+
+        try {
+            forth.StandardInput.Close();
+
+            var output = forth.StandardOutput.ReadToEndAsync(cancellation);
+            var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+            await forth.WaitForExitAsync(cancellation);
+
+            Assert.Equal((0, "", ""), (forth.ExitCode, await output, await errors));
+        }
+        finally {
+            forth.Kill();
+        }
+    }
+
     private static async Task Run(string folder, CancellationToken cancellation) {
         var name = Path.GetFileName(folder);
         var tests = Directory.Exists(Path.Combine(folder, "tests"))

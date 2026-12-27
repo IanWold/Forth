@@ -238,7 +238,7 @@ SPEEDS ' FREE-GROUP EACH-KEY  SPEEDS FREE THROW
 
 ## Reading JSON
 
-The words for JSON are in a word list of their own, so put it in the search order first with `ALSO JSON`. Save this as `users.json`:
+The words for JSON are in a word list of their own, so put it in the search order first with `ALSO JSON`. Their names all have `JSON` in them, which keeps them apart from a program's own words, and a program that uses `ALSO JSON` gets a warning for a word of its own with one of their names, since `ALSO JSON` hides it. Save this as `users.json`:
 
 ```json users.json
 {
@@ -492,10 +492,10 @@ S" readings.csv" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ station,temp,note
 \ ws-07,21.5,"roof, north"
 ```
 
-`.QUOTED-CSV` prints a field in double quotes, with each double quote in it written twice, so a program can write CSV a field at a time:
+`.CSV` prints a field as `WRITE-ROW` writes one, in double quotes only if it needs them, so a program can write CSV a field at a time, and print each number as it comes rather than make it into a string first:
 
 ```forth
-: .PERSON ( addr u n -- )  >R .QUOTED-CSV  CSV-SEPARATOR EMIT  R> 0 .R CR ;
+: .PERSON ( addr u n -- )  >R .CSV  CSV-SEPARATOR EMIT  R> 0 .R CR ;
 S" Lovelace, Ada" 1815 .PERSON  \ "Lovelace, Ada",1815
 ```
 
@@ -508,8 +508,10 @@ S" born.csv" W/O CREATE-FILE THROW VALUE BORN
 BORN CLOSE-FILE THROW
 S" born.csv" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ name,born
 \ "Lovelace, Ada",1815
-\ "Grace Hopper",1906
+\ Grace Hopper,1906
 ```
+
+`.QUOTED-CSV` always puts the quotes in, for a program that reads the file back expecting them.
 
 Printing goes back to the screen afterwards, even if the word throws an exception. The file can be a pipe from `OPEN-PIPE` or a socket too, and `>STRING-EXECUTE` leaves what a word prints as a string instead. `$>FILE` makes a file that adds what's written to it to the string in a variable, so the same word can add CSV to a string that the program is building, such as the body of a request:
 
@@ -519,7 +521,7 @@ BODY $>FILE VALUE BODY-FILE
 ' .PEOPLE BODY-FILE OUTFILE-EXECUTE  BODY-FILE CLOSE-FILE THROW
 BODY $@ TYPE  \ name,born
 \ "Lovelace, Ada",1815
-\ "Grace Hopper",1906
+\ Grace Hopper,1906
 BODY $FREE
 ```
 
@@ -568,7 +570,7 @@ STOCK-REPORT EXECUTE
 \ That's all.
 ```
 
-The code in all the blocks goes into one definition, so the quotation that `EACH-KEY` runs starts in one block and ends in another, with a line of text in between. A line with nothing on it but blocks and spaces doesn't print its line break, so the lines that start and end the quotation don't leave blank lines. `EXECUTE` runs a template, `>STRING-EXECUTE` makes a string of what it prints, and `OUTFILE-EXECUTE` writes it to a file.
+The code in all the blocks goes into one definition, so the quotation that `EACH-KEY` runs starts in one block and ends in another, with a line of text in between. A line with nothing on it but blocks, and spaces before or after them, doesn't print its line break, so the lines that start and end the quotation don't leave blank lines, while a space or a tab between two blocks prints as it is, so a line can hold a row of a table. `EXECUTE` runs a template, `>STRING-EXECUTE` makes a string of what it prints, and `OUTFILE-EXECUTE` writes it to a file.
 
 In a web page, what the code prints has to be escaped, or a name such as `<script>` would become part of the page. Templates made while `HTML-ESCAPE` is `TRUE` escape what their code prints, while their own text prints as it is. As Go's html/template does, they follow the page as it's printed, and escape each value to suit where it lands. In text and attributes, that's what `>HTML` does. A link has to start with `http:`, `https:` or `mailto:`, or have no scheme, or it becomes `#ZgotmplZ`, Go's marker, so `javascript:` can't get in:
 
@@ -624,7 +626,15 @@ REGIONS ' > SORT-TABLE  REGIONS BAR-CHART  \ north █████████�
 \ east  █████████████████▍ 1
 ```
 
-`SORT-KEYS` puts the keys in alphabetical order instead. `SAVE-CHART` saves the chart as a PNG or SVG picture, which can go in a web page or a report, and [The Terminal](Terminal.md) has the other charts.
+`SORT-KEYS` puts the keys in alphabetical order instead. `SAVE-CHART` saves the chart as a PNG or SVG picture, which can go in a report, and `CHART>SVG` leaves the SVG picture as a string, which can go straight into a web page. Each task has a last chart of its own, so the tasks that answer a web server's requests can draw at the same time. A chart prints as it's drawn, so a word that draws one for a page runs inside `>STRING-EXECUTE`, which keeps the printing out of the way:
+
+```forth
+: DRAW-REGIONS ( -- )  REGIONS BAR-CHART ;
+' DRAW-REGIONS >STRING-EXECUTE DROP FREE THROW
+CHART>SVG 4 MIN TYPE  \ <svg
+```
+
+[The Terminal](Terminal.md) has the other charts.
 
 The statistics words take floating-point numbers in cells, the way `SORT` takes cells, so they work on a vector's items. `FMEAN` is the mean, `FMEDIAN` is the middle number, and `FSTDDEV` says how far the numbers usually are from their mean:
 

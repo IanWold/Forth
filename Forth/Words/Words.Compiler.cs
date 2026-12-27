@@ -190,7 +190,7 @@ internal static partial class Words {
             """
         ] =
             Defining((state, name) => {
-                state.Define(name, new Created(state.Memory.Here) { Source = $"VARIABLE {name}" });
+                state.Define(name, new Created(state.Memory.Here) { Source = $"VARIABLE {name}{StackComment(state)}" });
                 state.Memory.Add(0);
             }),
 
@@ -213,7 +213,7 @@ internal static partial class Words {
                 }
 
                 var value = state.Stack.Pop();
-                state.Define(name, Constant(value) with { Source = $"{value} CONSTANT {name}" });
+                state.Define(name, Constant(value) with { Source = $"{value} CONSTANT {name}{StackComment(state)}" });
                 return Result.Ok;
             }),
 
@@ -1826,6 +1826,13 @@ internal static partial class Words {
             That lasts until the definition finishes or starts another CATCH, or at the prompt and in a file, until the line ends.
             Anywhere else, THROW throws n with the message that goes with it, even after a word that the definition called caught an error with that number.
 
+            A word that leaves an ior, such as OPEN-FILE or READ-LINE, keeps what went wrong in the same way, so THROW with that ior throws an error that says why, such as which file wasn't there or what was wrong with the data:
+
+                : .NOTES ( -- )  S" no-such-notes.txt" R/O OPEN-FILE THROW  CLOSE-FILE THROW ;
+                ' .NOTES CATCH ERROR$ TYPE  \ File not found: no-such-notes.txt
+
+            It lasts as a caught error does, until the definition that used the word finishes or starts a CATCH, or until another word in it leaves the same ior.
+
             If there's no CATCH, it clears the stack, prints a message and goes back to the prompt, or stops the program if it was run from a file.
 
             See also: CATCH, THROW$, EXCEPTION, ABORT, ABORT"
@@ -1859,6 +1866,7 @@ internal static partial class Words {
             As with THROW, that lasts until the definition finishes or starts another CATCH.
             An error caught in a word that the definition called isn't thrown again, even when that word leaves its number as CATCH does, so THROW$ there throws a new error with the string as its message.
             A quotation is a definition of its own, so the same goes for a CATCH inside one, as in [: ['] LOAD-STATIONS CATCH ;] EXECUTE, though ERROR$ still finds the error it caught.
+            The ior of a word such as OPEN-FILE isn't an error that was caught, so THROW$ after OPEN-FILE throws a new error with the string as its message, where THROW would say which file wasn't found.
             When a package's word throws, the message starts with the package's name, such as tides: Requires a station, and it leaves out the words that the package keeps private.
 
             THROW$ isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -1879,7 +1887,7 @@ internal static partial class Words {
 
                 return state.Stack.Pop() switch {
                     0 => Result.Ok,
-                    var code when state.Rethrown(code) is { } caught => text.Length == 0 ? caught : caught.Reworded(text),
+                    var code when state.Rethrown(code, left: false) is { } caught => text.Length == 0 ? caught : caught.Reworded(text),
                     var code => text.Length == 0 ? Thrown(state, code) : new Error(code, text),
                 };
             }),

@@ -194,26 +194,43 @@ internal static partial class Words {
                 S" Hopper, Grace" .QUOTED-CSV  CSV-SEPARATOR EMIT  S\" She said \"debug\"" .QUOTED-CSV CR
                 \ "Hopper, Grace","She said ""debug"""
 
-            It always writes the quotes, even when the field doesn't need them.
+            It always writes the quotes, even when the field doesn't need them, and .CSV writes them only when it does.
             WRITE-ROW writes a whole row to a file, and puts quotes only around the fields that need them.
             It uses CSV-QUOTE in place of the double quote.
 
             .QUOTED-CSV isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: EACH-ROW, READ-CSV, WRITE-ROW, CSV-SEPARATOR, CSV-QUOTE
+            See also: .CSV, EACH-ROW, READ-CSV, WRITE-ROW, CSV-SEPARATOR, CSV-QUOTE
             """"
         ] =
-            Region((state, address, length) => {
-                var quote = state.Memory[State.CsvQuote];
-                var mark = (IsCharacter(quote) ? new Rune((int)quote) : Rune.ReplacementChar).ToString();
-                var builder = new StringBuilder(mark);
+            Region(PrintQuoted),
 
-                foreach (var rune in ReadText(state, address, length).EnumerateRunes()) {
-                    var text = rune.ToString();
-                    builder.Append(text == mark ? mark + mark : text);
+        [".CSV", """
+            ( addr u -- )
+
+            Prints the string as a field of CSV, in double quotes only if it needs them, as WRITE-ROW writes its fields.
+
+                S" ws-07" .CSV  CSV-SEPARATOR EMIT  215 0 .R  CSV-SEPARATOR EMIT  S" roof, north" .CSV CR
+                \ ws-07,215,"roof, north"
+
+            A field goes in quotes if it holds CSV-SEPARATOR, CSV-QUOTE, a carriage return or a line feed, with each quote in it written twice, so EACH-ROW and READ-CSV read it back as it was.
+            So a row can be printed a field at a time, with each number printed as it comes, such as with 0 .R, rather than made into a string first for WRITE-ROW.
+            Under OUTFILE-EXECUTE or >STRING-EXECUTE, the row goes to a file or a string instead.
+
+            .CSV isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: .QUOTED-CSV, WRITE-ROW, EACH-ROW, CSV-SEPARATOR, CSV-QUOTE, OUTFILE-EXECUTE
+            """
+        ] =
+            Region((state, address, length) => {
+                var memory = state.Memory;
+
+                if (memory.Span(address, length).IndexOfAny([memory[State.CsvSeparator], memory[State.CsvQuote], '\n', '\r']) >= 0) {
+                    PrintQuoted(state, address, length);
+                    return;
                 }
 
-                state.Output.Write(builder.Append(mark).ToString());
+                state.Output.Write(ReadText(state, address, length).ToString());
             }),
 
         ["WRITE-ROW", """
@@ -319,12 +336,14 @@ internal static partial class Words {
                     }
                 }
                 catch (Refusal refusal) {
-                    ior = refusal.Error.Code;
+                    ior = state.Ior(refusal.Error);
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
                 }
-                catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) { }
+                catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) {
+                    ior = Failed(state, -75, exception);
+                }
                 finally {
                     ArrayPool<long>.Shared.Return(row);
                 }
@@ -1657,12 +1676,30 @@ internal static partial class Words {
         return true;
     }
 
+    private static void PrintQuoted(State state, long address, int length) {
+        var quote = state.Memory[State.CsvQuote];
+        var mark = (IsCharacter(quote) ? new Rune((int)quote) : Rune.ReplacementChar).ToString();
+        var builder = new StringBuilder(mark);
+
+        foreach (var rune in ReadText(state, address, length).EnumerateRunes()) {
+            var text = rune.ToString();
+            builder.Append(text == mark ? mark + mark : text);
+        }
+
+        state.Output.Write(builder.Append(mark).ToString());
+    }
+
     private static Result EachRow(State state, Fid file, Func<long, List<long>, long, Result> visit) {
+        static Error Numbered(Error error, long row) =>
+            error with { Text = $"Unable to read row {row}: {error.Text}" };
+
         var memory = state.Memory;
         var separator = memory[State.CsvSeparator];
         var quote = memory[State.CsvQuote];
         var capacity = 256L;
         var ends = new List<long>();
+
+        var row = 1L;
 
         var buffer = memory.Allocate(capacity);
 
@@ -1673,7 +1710,7 @@ internal static partial class Words {
                 code = file.Read();
             }
 
-            for (var row = 1L; code >= 0; row++) {
+            while (code >= 0) {
                 var length = 0L;
                 ends.Clear();
 
@@ -1703,11 +1740,11 @@ internal static partial class Words {
 
                         if (length == capacity) {
                             if (capacity == Memory.Limit) {
-                                return Errors.TooLong();
+                                return Numbered(Errors.TooLong(), row);
                             }
 
                             if (!memory.TryResize(buffer, capacity = Math.Min(capacity * 2, Memory.Limit))) {
-                                return Errors.Thrown(-59);
+                                return Numbered(Errors.Thrown(-59), row);
                             }
                         }
 
@@ -1740,6 +1777,8 @@ internal static partial class Words {
                     return interrupted;
                 }
 
+                row++;
+
                 if (code >= 0) {
                     code = file.Read();
                 }
@@ -1747,14 +1786,17 @@ internal static partial class Words {
 
             return Result.Ok;
         }
+        catch (Refusal refusal) {
+            return Numbered(refusal.Error, row);
+        }
         catch (Interruption interruption) {
             return interruption.Error;
         }
         catch (IOException exception) {
-            return new Error(Errors.FileError, $"Unable to read the file: {exception.Message}");
+            return Numbered(new Error(Errors.FileError, exception.Message), row);
         }
         catch (NotSupportedException) {
-            return new Error(Errors.FileError, "Unable to read the file.");
+            return Numbered(new Error(Errors.FileError, "Requires a file that can be read."), row);
         }
         finally {
             memory.TryFree(buffer);

@@ -1,2 +1,2 @@
 \ ians-forth --get wrote this file. REQUIRE, --build and --get --check compare each package's files with it.
-readings https://github.com/IanWold/forth-weather-readings v0.1.0 b9924e992cd3d3127c132399a79ecd2299806fb6 0831e624f93f96b57bf6cad3119c74368d4d19b1b29ef97f62aa8d7ea0880fca
+readings https://github.com/IanWold/forth-weather-readings v0.1.0 e4e27e52717180a37a2621348ad29c12c531b4e4 25a782cc86831b25e0d9860373af921929b1eaefb72e41fc1e33797641b8e547

@@ -52,7 +52,7 @@ internal static partial class Words {
                 : DIGITS ( scanner -- u )  S" \d+" 2 PICK SCAN? DROP  SCAN-POS ;
                 S" 123abc" ' DIGITS SCANNER-EXECUTE .  \ 3
 
-            The strings that SCAN-REST and GROUP leave are part of the scanner, so they last only until xt ends.
+            The strings that SCAN-REST leaves are part of the scanner, so they last only until xt ends, and so do the ones that GROUP leaves after SCAN?, which also end at this task's next MATCH?, SCAN? or EACH-MATCH.
 
             SCANNER-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -89,7 +89,7 @@ internal static partial class Words {
             See also: SCANNER, GROUP, SCAN-REST, SCAN-SEEK, MATCH?
             """
         ] =
-            Scanning(3, (state, scanner, _) => {
+            Scanning(3, (state, scanner, handle) => {
                 if (!TryPopRegion(state, out var address, out var length)) {
                     return Errors.Range();
                 }
@@ -110,7 +110,7 @@ internal static partial class Words {
                     scanner.Advance(match.Length);
                 }
 
-                state.Job.LastMatch = match;
+                state.Job.LastMatch = new Matched(match, handle, scanner.Text, scanner.Length);
                 state.Stack.Push(Flag(match.Success));
 
                 return Result.Ok;

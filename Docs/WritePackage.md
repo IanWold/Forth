@@ -295,7 +295,7 @@ HELP SQUARE-ROOT
 [DEFINED] RAW-SQRT .  \ 0
 ```
 
-A word made with `DEFER` or `VALUE` can have `\G` help too, with its stack comment after its name on the same line, as in `DEFER ON-ROW ( addr u -- )`, so a package can export a hook that a program sets with `IS`.
+A word made with `DEFER`, `VALUE`, `CONSTANT` or `VARIABLE` can have `\G` help too, with its stack comment after its name on the same line, as in `DEFER ON-ROW ( addr u -- )`, so a package can export a hook that a program sets with `IS`, or the number of an exception it throws, as in `S" Requires a Roman numeral." EXCEPTION CONSTANT BAD-ROMAN ( -- n )`.
 
 The guide also covers what a package does when the library isn't on every platform: it carries a copy for the ones that lack it, in a folder named for each platform, and `--build` puts it in the programs that use the package.
 

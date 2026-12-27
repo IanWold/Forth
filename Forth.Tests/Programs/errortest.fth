@@ -386,6 +386,37 @@ T{ ' MEASURED CATCH -24 ERROR$ S" Requires a percentage from 0 to 100, not 100.5
 T{ ' NO-BIRD CATCH ' NO-NUMBER CATCH -24 ERROR$ S" Invalid numeric argument." S= -> -24 -24 TRUE }T
 T{ ' EXECUTES-THROW CATCH -24 ERROR$ S" Requires a bird's name." S= -> -24 TRUE }T
 
+TESTING THROW with the ior of a word that failed in the definition, and THROW$ without it
+
+: OPENS ( -- )  S" no-such-bird.txt" R/O OPEN-FILE THROW  DROP ;
+: OPENS-REWORDED ( -- )  S" no-such-bird.txt" R/O OPEN-FILE  S" Unable to open the list." THROW$  DROP ;
+: OPEN-MISSING ( -- fileid ior )  S" no-such-bird.txt" R/O OPEN-FILE ;
+: OPENS-ELSEWHERE ( -- )  OPEN-MISSING NIP THROW ;
+: OPENS-THEN-CATCHES ( -- )  S" no-such-bird.txt" R/O OPEN-FILE NIP  ['] TIDY CATCH DROP  THROW ;
+: OPENS-TWICE ( -- )  S" no-such-bird.txt" R/O OPEN-FILE 2DROP  S" no-such-nest.txt" R/O OPEN-FILE NIP THROW ;
+: CAUGHT-THEN-OPENS ( -- )  ['] NO-BIRD CATCH  S" no-such-bird.txt" R/O OPEN-FILE 2DROP  THROW ;
+: OPENS-THEN-CAUGHT ( -- )  S" no-such-bird.txt" R/O OPEN-FILE NIP  ['] NO-NUMBER CATCH  THROW  THROW ;
+: MISSES-THEN-REWORDS ( -- )  ['] OPENS CATCH  S" no-such-nest.txt" R/O OPEN-FILE 2DROP  S" Unable to find the birds." THROW$ ;
+: READS-BADLY ( -- )
+    S" 6f6b0a636166e90a" HEX> S>FILE UTF8 STRICT OPEN-TEXT THROW >R
+    PAD 80 R@ READ-LINE THROW 2DROP  PAD 80 R@ READ-LINE THROW 2DROP  R> DROP ;
+: READS-CLOSED ( -- )  S" x" S>FILE DUP CLOSE-FILE THROW  PAD 1 ROT READ-FILE THROW DROP ;
+MEMORY-SYSTEM VALUE BIRD-FILES
+: DELETES ( -- )  S" no-such-bird.txt" DELETE-FILE THROW ;
+
+T{ ' OPENS CATCH -69 ERROR$ S" File not found: no-such-bird.txt" S= -> -69 TRUE }T
+T{ ' OPENS-REWORDED CATCH -69 ERROR$ S" Unable to open the list." S= -> -69 TRUE }T
+T{ ' OPENS-ELSEWHERE CATCH -69 ERROR$ S" OPEN-FILE failed." S= -> -69 TRUE }T
+T{ ' OPENS-THEN-CATCHES CATCH -69 ERROR$ S" OPEN-FILE failed." S= -> -69 TRUE }T
+T{ ' OPENS-TWICE CATCH -69 ERROR$ S" File not found: no-such-nest.txt" S= -> -69 TRUE }T
+T{ ' CAUGHT-THEN-OPENS CATCH -24 ERROR$ S" Requires a bird's name." S= -> -24 TRUE }T
+T{ ' OPENS-THEN-CAUGHT CATCH -24 ERROR$ S" Invalid numeric argument." S= -> -24 TRUE }T
+T{ ' MISSES-THEN-REWORDS CATCH -69 ERROR$ S" Unable to find the birds: File not found: no-such-bird.txt" S= -> -69 TRUE }T
+T{ ' READS-BADLY CATCH -273 ERROR$ S" Requires UTF-8 under UTF8 STRICT, not a malformed character." S= -> -273 TRUE }T
+T{ ' READS-CLOSED CATCH -70 ERROR$ S" READ-FILE failed." S= -> -70 TRUE }T
+T{ BIRD-FILES ' DELETES ' FILE-SYSTEM-EXECUTE CATCH NIP NIP -64 ERROR$ S" DELETE-FILE failed: " STRING-PREFIX? -> -64 TRUE }T
+T{ BIRD-FILES FREE -> 0 }T
+
 TASK SPOTTER  SPOTTER CONSTRUCT
 TASK RINGER  RINGER CONSTRUCT
 : SPOT ( -- )  ['] NO-BIRD CATCH  PAUSE  THROW ;

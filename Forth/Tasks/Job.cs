@@ -27,10 +27,12 @@ internal class Job(long address, string name) {
     public int LocalBase { get; set; }
     public int LocalTop { get; set; }
     public int Depth { get; set; }
-    public List<(Error Error, int Depth)> Caught { get; } = [];
+    public List<(Error Error, int Depth, bool Left)> Caught { get; } = [];
     public List<(Error Error, string? Line)> Recent { get; } = [];
     public Trial? Trial { get; set; }
-    public Match? LastMatch { get; set; }
+    public Matched? LastMatch { get; set; }
+    public long? MatchCopy { get; set; }
+    public Picture? Chart { get; set; }
     public List<LogField> LogFields { get; set; } = [];
     public long? LogFid { get; set; }
     public Redirection? Redirect { get; set; }
@@ -83,6 +85,7 @@ internal class Job(long address, string name) {
         Recent.Clear();
         Trial = null;
         LastMatch = null;
+        Chart = null;
         LogFields.Clear();
         LogFid = null;
         Redirect = null;

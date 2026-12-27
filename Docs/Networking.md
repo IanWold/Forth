@@ -211,8 +211,8 @@ Ports have names such as `/dev/ttyACM0` on Linux, `/dev/cu.usbmodem101` on macOS
 Some boards send lines of their own, such as sensor readings. A task can print them as they arrive while you go on typing at the prompt, because other tasks get a turn while a word waits for the port:
 
 ```forth
-: LISTEN ( -- )  BEGIN PAD 80 BOARD READ-LINE THROW WHILE PAD SWAP TYPE CR REPEAT DROP ;
+: SHOW-BOARD ( -- )  BEGIN PAD 80 BOARD READ-LINE THROW WHILE PAD SWAP TYPE CR REPEAT DROP ;
 TASK LISTENER  LISTENER CONSTRUCT
 ```
 
-`' LISTEN LISTENER START-TASK` starts it. Ctrl+C stops a word that waits for the port, as it does for a socket.
+`' SHOW-BOARD LISTENER START-TASK` starts it. Ctrl+C stops a word that waits for the port, as it does for a socket.

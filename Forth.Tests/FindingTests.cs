@@ -251,7 +251,7 @@ public partial class FindingTests {
             Path.Combine(repository, "tides.fth"),
             """
             \ Tides: high and low water in a harbour.
-            \ Exports: LUNAR-DAY TIDAL-RANGE NEXT-HIGH
+            \ Exports: LUNAR-DAY TIDES-A-DAY HIGH-WATER TIDAL-RANGE NEXT-HIGH
 
             PACKAGE TIDES-HELPERS
 
@@ -260,6 +260,12 @@ public partial class FindingTests {
             PUBLIC
 
             VARIABLE LUNAR-DAY
+
+            2 CONSTANT TIDES-A-DAY ( -- n )
+            \G The number of high tides in a lunar day.
+
+            VARIABLE HIGH-WATER ( -- a-addr )
+            \G Holds the height of the last high water, in centimetres.
 
             : TIDAL-RANGE ( high low -- cm )  - ;
             \G Leaves the range of a tide in centimetres, the height of high water less the height of low water.
@@ -293,6 +299,14 @@ public partial class FindingTests {
 
             ## `LUNAR-DAY`
 
+            ## `TIDES-A-DAY ( -- n )`
+
+            The number of high tides in a lunar day.
+
+            ## `HIGH-WATER ( -- a-addr )`
+
+            Holds the height of the last high water, in centimetres.
+
             ## `TIDAL-RANGE ( high low -- cm )`
 
             Leaves the range of a tide in centimetres, the height of high water less the height of low water.
@@ -313,7 +327,7 @@ public partial class FindingTests {
             """;
 
         Assert.Equal((0, Page, ""), await Run(repository, "--words", "tides", "--markdown"));
-        Assert.Equal((0, "LUNAR-DAY\nTIDAL-RANGE ( high low -- cm )\nNEXT-HIGH ( minutes1 -- minutes2 )\n", ""), await Run(repository, "--words", "TIDES"));
+        Assert.Equal((0, "LUNAR-DAY\nTIDES-A-DAY ( -- n )\nHIGH-WATER ( -- a-addr )\nTIDAL-RANGE ( high low -- cm )\nNEXT-HIGH ( minutes1 -- minutes2 )\n", ""), await Run(repository, "--words", "TIDES"));
         Assert.DoesNotContain("tides", (await Run(repository, "--words")).Output, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(1, (await Run(repository, "--help", "TIDAL-RANGE")).Status);
 

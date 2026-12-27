@@ -261,6 +261,17 @@ T{ HELP GT-HOOK S\" GT-HOOK ( n -- m )\n\nRuns whatever the hook is set to." MEN
 T{ HELP GT-LIMIT S\" GT-LIMIT ( -- n )\n\nThe most there can be." MENTIONS -> TRUE }T
 T{ SEE GT-HOOK S" DEFER GT-HOOK ( n -- m )" MENTIONS -> TRUE }T
 
+12 CONSTANT GT-DOZEN ( -- n )
+\G How many are in a dozen.
+VARIABLE GT-TALLY ( -- a-addr )
+\G Holds a running count.
+7 CONSTANT GT-WEEK
+T{ HELP GT-DOZEN S\" GT-DOZEN ( -- n )\n\nHow many are in a dozen." MENTIONS -> TRUE }T
+T{ HELP GT-TALLY S\" GT-TALLY ( -- a-addr )\n\nHolds a running count." MENTIONS -> TRUE }T
+T{ SEE GT-DOZEN S" 12 CONSTANT GT-DOZEN ( -- n )" MENTIONS -> TRUE }T
+T{ HELP GT-WEEK S" 7 CONSTANT GT-WEEK" MENTIONS -> TRUE }T
+T{ GT-DOZEN -> 12 }T
+
 TESTING HELP with every stack group
 
 : SG-SCALE ( n1 -- n2 ) ( F: r1 -- r2 )  2* FDUP F+ ;

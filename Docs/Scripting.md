@@ -259,6 +259,18 @@ SHOPPING SHOUT  \ - milk!
 SHOPPING CLOSE-FILE THROW
 ```
 
+A line can be as long as a string can, which is too long to keep for a file that came from somewhere else, such as a log or an upload. `EACH-LINE-UP-TO` keeps at most so many characters of each line, and gives its word a flag that's true for a line that was longer, whose rest it reads and leaves out:
+
+```forth
+: SHORT-ITEM ( addr u flag -- )  >R  ." - " TYPE  R> IF ." ..." THEN CR ;
+S" shopping.txt" R/O OPEN-FILE THROW TO SHOPPING
+SHOPPING 3 ' SHORT-ITEM EACH-LINE-UP-TO  \ - mil...
+\ - egg...
+SHOPPING CLOSE-FILE THROW
+```
+
+If reading a line fails, as it can for a file that isn't UTF-8 under `UTF8 STRICT`, both words say which line it was.
+
 `OPEN-FILE-EXECUTE` opens a file, runs a word with the file id on top of the stack, and closes the file when the word ends, even if it throws an exception, so a word can't leave it open:
 
 ```forth
@@ -480,9 +492,9 @@ LIST-SHOPPING  \ - milk
 \ - eggs
 ```
 
-`SPIT-FILE`, `MAKE-DIR`, `DELETE-FILE` and the other words that change files change a memory file system's files as they would the disk's, so the test can look at what the word wrote too. `FILE-MODIFIED` and `FILE-MODE` work on them as well, with times from the clock of the task that wrote each file, so a test under `FAKE-CLOCK-EXECUTE` sees the fake time. Its files last until `FREE` gives it back.
+`SPIT-FILE`, `MAKE-DIR`, `DELETE-FILE` and the other words that change files change a memory file system's files as they would the disk's, so the test can look at what the word wrote too. `FILE-MODIFIED` and `FILE-MODE` work on them as well, with times from the clock of the task that wrote each file, so a test under `FAKE-CLOCK-EXECUTE` sees the fake time. Its files last until `FREE` gives it back, and after that the words that would read it throw -269 or give an ior, rather than read files that are gone.
 
-Afterwards, the words go back to the file system they used before, even if the word throws an exception. Only the task that runs `FILE-SYSTEM-EXECUTE` changes file systems, and `DISK` leaves the disk, so a word can still reach it with another `FILE-SYSTEM-EXECUTE`. `ZIP-SYSTEM` and `TAR-SYSTEM` read an open zip or tar file as a file system, and `CREATE-ZIP-SYSTEM` and `CREATE-TAR-SYSTEM` write one, as [Compressed files and archives](Data.md#compressed-files-and-archives) shows.
+Afterwards, the words go back to the file system they used before, even if the word throws an exception. A task that the word starts uses the same file system, as a task started under `FAKE-CLOCK-EXECUTE` uses the fake clock, so a test can run a server on a memory file system, while tasks that were already running keep theirs. `DISK` leaves the disk, so a word can still reach it with another `FILE-SYSTEM-EXECUTE`. `ZIP-SYSTEM` and `TAR-SYSTEM` read an open zip or tar file as a file system, and `CREATE-ZIP-SYSTEM` and `CREATE-TAR-SYSTEM` write one, as [Compressed files and archives](Data.md#compressed-files-and-archives) shows.
 
 A file system is a value of the [interface](Interfaces.md) `FILE-SYSTEM`, whose selectors are `FS-OPEN`, `FS-DIR` and `FS-STATUS`, so a program can make one of its own. This one shows only the `notes` folder, with paths inside it, by passing each path on to the disk with `notes/` in front of it:
 
@@ -658,7 +670,7 @@ $ printf 'hello' | ians-forth hash.fth
 
 The file id that `>BYTES` leaves belongs to the one it was given, so close only that one, when you've finished with both.
 
-`EACH-TAR-ENTRY` reads a tar file, compressed with gzip or not, from start to end in one pass, so it reads one that's piped in, where `TAR-SYSTEM` needs a file it can seek in. It runs a word on each file in the tar file, with the file's name and a file id that reads what's in it. Like `OPEN-GUNZIP`, it takes `STDIN >BYTES` rather than `STDIN`, so it reads the bytes that are piped in. Save this as `sizes.fth`:
+`EACH-TAR-ENTRY` reads a tar file, compressed with gzip or not, from start to end in one pass, so it reads one that's piped in, where `TAR-SYSTEM` needs a file it can seek in. It runs a word on each file in the tar file, with the file's name and a file id that reads what's in it. It takes `STDIN >BYTES` rather than `STDIN`, so it reads the bytes that are piped in, though `OPEN-GUNZIP` takes either. Save this as `sizes.fth`:
 
 ```forth sizes.fth
 : .SIZE ( addr u fileid -- )  SLURP-FID  DUP 6 .R SPACE  DROP FREE THROW  TYPE CR ;
