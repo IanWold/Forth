@@ -131,3 +131,9 @@ A word is done when its contract, its help, its examples and its tests agree.
 The docs are prose with small, tested examples, rather than lists of words, since the reference lists every word and a guide shows what you can do with them.
 
 The docs for a change go in the same pull request as the change: its help, and the guide that shows it.
+
+A guide gets one task done for someone who knows the basics. Start with the smallest example that does it, and show what goes wrong as well, with the message that Ian's Forth prints. A tutorial teaches a word or two at a time, with something to try after each, and [Implementing the Game Snake](Docs/Snake.md) is a good one to copy. A word's exact contract goes in its help, and its first sentence should make sense on its own, since `--search` shows only that sentence.
+
+A page's examples run as one session, from top to bottom, so a block can use the words and files from the blocks before it. Lay out `forth` blocks as `ians-forth --format` would, since the tests check that too. Examples that need the network or hardware run against a stand-in that the page starts itself, so that they run anywhere.
+
+Write Markdown a paragraph to a line, without wrapping it at a column, and link to other pages by file name, as in `[Tasks](Tasks.md)`.

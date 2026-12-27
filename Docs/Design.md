@@ -862,6 +862,7 @@ So far .NET has them only on Arm64, for SHA-1 and SHA-256, which use them whenev
 Every word has help, with examples that the tests run, and HELP, `ians-forth --help` and the [reference](https://ian.wold.guru/Forth/reference.html) show the same text.
 An error says what went wrong and what to do about it, and warnings catch likely mistakes.
 Every feature has a guide whose examples run too.
+How the guides, the tutorials and the help are written, so that they keep doing this, is in the Docs section of [CONTRIBUTING.md](https://github.com/IanWold/Forth/blob/main/CONTRIBUTING.md#docs).
 
 A word is done when its contract, its help, its examples and its tests agree.
 
