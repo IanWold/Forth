@@ -121,8 +121,14 @@ public static class SecureServer {
             return;
         }
 
-        var (status, body) = path == "/hello" ? ("200 OK", "Hello, world!") : ("404 Not Found", "Not found");
-        await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n{body}"));
+        var (status, location, body) = path switch {
+            "/hello" => ("200 OK", "", "Hello, world!"),
+            "/redirect/http" => ("302 Found", $"Location: http://localhost:{WebServer.Port}/hello\r\n", ""),
+            "/redirect/https" => ("302 Found", $"Location: https://localhost:{WebPort}/hello\r\n", ""),
+            _ => ("404 Not Found", "", "Not found"),
+        };
+
+        await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {status}\r\n{location}Content-Type: text/plain; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n{body}"));
         await stream.ShutdownAsync();
     }
 }

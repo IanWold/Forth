@@ -608,6 +608,8 @@ T{ S" ::1" 8766 ' OPEN-TLS-SOCKET CATCH NIP NIP NIP -> -274 }T
 T{ S" localhost" 8765 ' OPEN-TLS-SOCKET CATCH NIP NIP NIP -> -274 }T
 T{ S" https://localhost:8767/hello" HTTP-GET KEEP ANSWER S" Hello, world!" S= -> 200 TRUE }T
 T{ S" https://127.0.0.1:8767/hello" ' HTTP-GET CATCH NIP NIP -> -274 }T
+T{ S" https://localhost:8767/redirect/https" HTTP-GET KEEP ANSWER S" Hello, world!" S= -> 200 TRUE }T
+T{ S" https://localhost:8767/redirect/http" ' HTTP-GET CATCH NIP NIP  -274 ERROR$ S" which isn't HTTPS, from an HTTPS URL" SEARCH NIP NIP -> -274 TRUE }T
 
 TESTING OPEN-WEBSOCKET with the test server
 

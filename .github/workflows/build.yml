@@ -157,7 +157,36 @@ jobs:
         grep -q "The one definition ran." <<< "$report"
     - name: Test the hashes against published vectors
       run: output/ians-forth --test Forth.Tests/Programs/vectortest.fth
+    - name: Show WinHTTP's raw headers
+      if: runner.os == 'Windows'
+      timeout-minutes: 2
+      continue-on-error: true
+      run: |
+        sed 's/NATIVE>BYTES KEPT/NATIVE>BYTES KEPT  2DUP >HEX TYPE CR/' Packages/net/net.fth > net-showing.fth
+        cat > headers.fth <<'EOF'
+        ALSO NET
+        REQUIRE ./net-showing.fth
+        0 CREATE-SERVER VALUE DOOR
+        CREATE LINE 4096 CHARS ALLOT
+        VARIABLE REPLY
+        : ANSWER ( fileid -- )
+            BEGIN  DUP LINE 4096 ROT READ-LINE THROW  WHILE  2 <  UNTIL  ELSE  DROP  THEN
+            REPLY $@ ROT WRITE-FILE THROW ;
+        : SERVING ( -- )  DOOR ['] ANSWER SERVE-ON ;
+        TASK SERVER  SERVER CONSTRUCT  ' SERVING SERVER START-TASK
+        5000 TO HTTP-TIMEOUT
+        : SHOW ( addr u -- )
+            REPLY $!  DOOR SERVER-PORT S" http://localhost:%d/" FORMAT ['] HTTP-GET CATCH
+            ?DUP IF  >R 2DROP R>  DUP ERROR$ TYPE CR  ELSE  >R DROP FREE THROW R>  THEN  . CR ;
+        .( Folded: ) CR  S\" HTTP/1.1 200 OK\r\nX-Folded: one\r\n two\r\n\tthree\r\nContent-Length: 2\r\n\r\nok" SHOW
+        .( Cut after the status line: ) CR  S\" HTTP/1.1 200 OK\r\n" SHOW
+        .( No headers: ) CR  S\" HTTP/1.1 200 OK\r\n\r\nok" SHOW
+        .( Version 1.7: ) CR  S\" HTTP/1.7 200 OK\r\nContent-Length: 2\r\n\r\nok" SHOW
+        BYE
+        EOF
+        timeout 20 output/ians-forth headers.fth || echo "Exit code $?, and 124 means it hung."
     - name: Test the readers of untrusted input
+      timeout-minutes: 3
       run: output/ians-forth --test Forth.Tests/Programs/untrustedtest.fth
     - name: Compare the hashes with .NET's
       env:

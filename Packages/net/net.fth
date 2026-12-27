@@ -1,5 +1,5 @@
 \ HTTP requests: HTTP-GET and the other words that talk to web servers, with TLS sockets and WebSockets, over libcurl on Linux and macOS and WinHTTP and Schannel on Windows, which REQUIRE net adds to the NET word list.
-\ Exports: HTTP-TIMEOUT HTTP-COOKIES HTTP-GET HTTP-POST HTTP-PUT HTTP-PATCH HTTP-DELETE HTTP-REQUEST HTTP-SAVE HTTP-UPLOAD HTTP-OPEN HTTP-HEADER HTTP-HEADER@ HTTP-FIELD HTTP-FILE-FIELD CLEAR-COOKIES OPEN-TLS-SOCKET OPEN-WEBSOCKET MESSAGE-END? BINARY-MESSAGES
+\ Exports: HTTP-TIMEOUT HTTP-LIMIT HTTP-COOKIES HTTP-GET HTTP-POST HTTP-PUT HTTP-PATCH HTTP-DELETE HTTP-REQUEST HTTP-SAVE HTTP-UPLOAD HTTP-OPEN HTTP-HEADER HTTP-HEADER@ HTTP-FIELD HTTP-FILE-FIELD CLEAR-COOKIES OPEN-TLS-SOCKET OPEN-WEBSOCKET MESSAGE-END? BINARY-MESSAGES
 \ Word list: NET
 
 PACKAGE NET-PARTS
@@ -47,6 +47,7 @@ BEGIN-STRUCTURE TRANSFER
     FIELD: RELEASING
     FIELD: STREAMING
     FIELD: CONSUMED
+    FIELD: EXPECTED
     FIELD: PAUSED
     FIELD: HEADED
     FIELD: DONE
@@ -62,6 +63,18 @@ BEGIN-STRUCTURE TRANSFER
     FIELD: BOUNDARY
     FIELD: #BOUNDARY
     FIELD: SESSION-OF
+    FIELD: HOP-URL
+    FIELD: #HOP-URL
+    FIELD: HOPS
+    FIELD: STATUS
+    FIELD: HEAD-OPEN
+    FIELD: HEAD-BYTES
+    FIELD: HEAD-LINES
+    FIELD: REDIRECTING
+    FIELD: LIMIT
+    FIELD: SESSION-HANDLE
+    FIELD: SENT-BYTES
+    FIELD: FETCHING
 END-STRUCTURE
 
 1 CELLS +USER ADDED
@@ -97,6 +110,25 @@ PUBLIC
 \G HTTP-TIMEOUT isn't part of the Forth 2012 standard, so other Forths may not have it.
 \G
 \G See also: HTTP-GET, HTTP-SAVE, HTTP-OPEN, OPEN-WEBSOCKET, SET-CONNECT-TIMEOUT, CATCH
+
+16777216 VALUE HTTP-LIMIT ( -- n )
+\G Leaves the most bytes that the answer to an HTTP request can have, past which the request throws exception -59.
+\G It's 16777216 at first, which is 16 MiB, and it's a VALUE, so TO changes it.
+\G When it's 0, an answer can be as long as a string can hold.
+\G
+\G     5 TO HTTP-LIMIT
+\G     S" http://localhost:8765/hello" ' HTTP-GET CATCH .  2DROP  \ -59
+\G     16777216 TO HTTP-LIMIT
+\G
+\G The test server's /hello page is 13 bytes long.
+\G HTTP-GET, HTTP-POST, HTTP-PUT, HTTP-PATCH, HTTP-DELETE, HTTP-REQUEST and HTTP-UPLOAD go by it, since they keep the whole answer in memory, so a server can't fill the memory with one.
+\G It counts the answer after decompression, so a small compressed answer that would unpack to more stops at the limit too, and when the answer's Content-Length is longer, the request throws before reading any of it.
+\G HTTP-SAVE and HTTP-OPEN don't go by it, since they don't keep the answer, so HTTP-SAVE writes a file of any size, and HTTP-TIMEOUT limits how long that can take.
+\G The answer's headers have limits of their own, which no setting changes: 307200 bytes in all, 5000 lines, and less than 102400 bytes a line, as libcurl has, past which a request throws exception -274.
+\G
+\G HTTP-LIMIT isn't part of the Forth 2012 standard, so other Forths may not have it.
+\G
+\G See also: HTTP-GET, HTTP-TIMEOUT, HTTP-SAVE, HTTP-OPEN
 
 FALSE VALUE HTTP-COOKIES ( -- flag )
 \G Leaves TRUE while HTTP requests keep the cookies that servers set and send them back, as a browser does, or FALSE, which it is at first.
@@ -217,11 +249,88 @@ PRIVATE
 
 : ANSWERED? ( addr u -- flag )  FALSE -ROT  ANSWERED $@  10 ['] NAMED? SPLIT  2DROP ;
 
-: ANSWER-LINE ( addr u -- )
-    BEGIN  DUP  WHILE  2DUP 1- CHARS + C@ BL 1+ <  WHILE  1-  REPEAT  THEN
-    2DUP S" HTTP/" STRING-PREFIX? IF  2DROP ANSWERED $FREE EXIT  THEN
-    DUP 0= IF  2DROP EXIT  THEN
-    ANSWERED $+!  S\" \n" ANSWERED $+! ;
+: TRIMMED ( addr u1 -- addr u2 )
+    BEGIN  DUP  WHILE
+        2DUP 1- CHARS + C@  DUP [CHAR] . =  SWAP BL 1+ < OR
+    WHILE  1-  REPEAT  THEN ;
+
+: UNREACHED ( n1 addr u record -- )  DUP TARGET @ SWAP #TARGET @ 2SWAP TRIMMED S" Unable to reach %s: %s." FORMAT THROW$ ;
+
+: STATUS-OF ( addr u -- n )  BL SCAN DUP IF  1 /STRING  THEN  0. 2SWAP >NUMBER 2DROP D>S ;
+
+: UNENDED ( addr u -- addr u2 )
+    DUP IF  2DUP 1- CHARS + C@ 10 = IF  1-  THEN  THEN
+    DUP IF  2DUP 1- CHARS + C@ 13 = IF  1-  THEN  THEN ;
+
+: TRAILED ( addr u -- addr u2 )  BEGIN  DUP  WHILE  2DUP 1- CHARS + C@ BL 1+ <  WHILE  1-  REPEAT  THEN ;
+
+: LED ( addr u -- addr2 u2 )  BEGIN  DUP  WHILE  OVER C@ BL 1+ <  WHILE  1 /STRING  REPEAT  THEN ;
+
+: PLAIN? ( addr u -- flag )  TRUE -ROT  OVER + SWAP ?DO  I C@ 127 > IF  0= LEAVE  THEN  LOOP ;
+
+: WIDE? ( addr u -- flag )  FALSE -ROT  OVER + SWAP ?DO  I C@ 255 > IF  0= LEAVE  THEN  LOOP ;
+
+: LENIENT ( addr u -- addr2 u2 )
+    S>FILE {: file :}
+    file UTF8 OPEN-TEXT THROW {: layer :}
+    layer SLURP-FID  layer CLOSE-FILE DROP  file CLOSE-FILE DROP ;
+
+: ANSWER-TEXT ( addr u -- )
+    OVER C@ DUP BL = SWAP 9 = OR IF
+        ANSWERED $@ NIP 0= IF  2DROP EXIT  THEN
+        LED  S"  " ANSWERED $+!  ANSWERED $+!  EXIT
+    THEN
+    ANSWERED $@ NIP IF  S\" \n" ANSWERED $+!  THEN
+    ANSWERED $+! ;
+
+: DECODED-ANSWER ( addr u -- )
+    2DUP PLAIN?  2 PICK 2 PICK WIDE? OR IF  ANSWER-TEXT EXIT  THEN
+    2DUP ['] UTF8> CATCH 0= IF  2SWAP 2DROP ANSWER-TEXT EXIT  THEN
+    2DROP  LENIENT  OVER >R  ANSWER-TEXT  R> FREE THROW ;
+
+: HEAD-COUNTED ( u record -- )
+    {: wire record :}
+    wire record HEAD-BYTES +!
+    wire 102400 < 0= IF  -274 S" The answer has a header line of 102400 bytes or more" record UNREACHED  THEN
+    record HEAD-BYTES @ 307200 > IF  -274 S" The answer's headers are longer than 307200 bytes" record UNREACHED  THEN ;
+
+: ANSWER-LINE ( addr u n record -- )
+    {: line lines wire record :}
+    wire record HEAD-COUNTED
+    line lines UNENDED {: text texts :}
+    texts 0= IF  FALSE record HEAD-OPEN !  EXIT  THEN
+    record HEAD-OPEN @ 0=  text texts S" HTTP/" STRING-PREFIX? AND IF
+        ANSWERED $FREE  TRUE record HEAD-OPEN !  text texts STATUS-OF record STATUS !  EXIT
+    THEN
+    1 record HEAD-LINES +!
+    record HEAD-LINES @ 5000 > IF  -274 S" The answer has more than 5000 header lines" record UNREACHED  THEN
+    text texts TRAILED  DUP 0= IF  2DROP EXIT  THEN
+    DECODED-ANSWER ;
+
+: NEXT-LINE ( addr u -- addr2 u2 addr3 u3 )
+    2DUP 10 SCAN  2SWAP 2 PICK -  2SWAP DUP IF  1 /STRING  THEN  2SWAP ;
+
+: LOCATION ( -- addr u )
+    ANSWERED $@
+    BEGIN  DUP  WHILE
+        NEXT-LINE  2DUP NAME-OF S" Location" CAPSCOMPARE 0= IF  2SWAP 2DROP VALUE-OF EXIT  THEN
+        2DROP
+    REPEAT ;
+
+: FOLLOWS? ( record -- flag )
+    STATUS @  DUP 301 304 WITHIN  SWAP 307 309 WITHIN OR  S" Location" ANSWERED? AND ;
+
+: HEADLESS ( record -- )  >R  -274 S" The answer ends before its headers do" R> UNREACHED ;
+
+67108864 CONSTANT STRING-BYTES
+
+: BODY-MOST ( record -- n )  LIMIT @ ?DUP 0= IF  STRING-BYTES  THEN ;
+
+: OVER-LIMIT ( record -- )
+    LIMIT @ ?DUP IF  -59 SWAP S" The answer is longer than HTTP-LIMIT's %d bytes." FORMAT THROW$  THEN
+    -59 STRING-BYTES S" The answer is longer than %d bytes, more than a string can hold." FORMAT THROW$ ;
+
+: LIMITS? ( record -- flag )  LIMIT @ 0< 0= ;
 
 : ADD-ANSWER ( addr1 u1 addr2 u2 -- addr1 u1 )
     {: name names line lines :}
@@ -240,10 +349,16 @@ PRIVATE
     LOOP
     2DROP ;
 
-: URL? ( addr u -- )
+: WEB-URL? ( addr u -- flag )
     2DUP 7 MIN S" http://" CAPSCOMPARE 0= >R
-    2DUP 8 MIN S" https://" CAPSCOMPARE 0= R> OR IF  2DROP EXIT  THEN
-    -275 -ROT S" Requires a URL that starts with http:// or https://, not %s." FORMAT THROW$ ;
+    8 MIN S" https://" CAPSCOMPARE 0= R> OR ;
+
+: SPACED? ( addr u -- flag )  FALSE -ROT  OVER + SWAP ?DO  I C@ DUP BL 1+ <  SWAP 127 = OR OR  LOOP ;
+
+: URL? ( addr u -- )
+    2DUP WEB-URL? 0= IF  -275 -ROT S" Requires a URL that starts with http:// or https://, not %s." FORMAT THROW$  THEN
+    2DUP SPACED? IF  -275 -ROT S" Requires a URL without spaces or control characters, not %s." FORMAT THROW$  THEN
+    2DROP ;
 
 : HEADER? ( addr u -- )
     2DUP [CHAR] : SCAN NIP 0=  >R  2DUP NAME-OF NAME-BAD?  >R  2DUP BREAKS?  R> OR R> OR IF
@@ -277,11 +392,11 @@ PRIVATE
 
 : SAVE-CHUNK ( a u record -- )
     {: from count record :}
-    record OPENED-FILE {: file :}
-    from count NATIVE>BYTES file WRITE-FILE IF  record UNWRITTEN  THEN ;
+    from count NATIVE>BYTES record OPENED-FILE WRITE-FILE IF  record UNWRITTEN  THEN ;
 
 : KEEP-CHUNK ( a u record -- )
     {: from count record :}
+    record LIMITS? IF  record FILLED @ count + record BODY-MOST > IF  record OVER-LIMIT  THEN  THEN
     count record GROWN
     record RECEIVED @ record FILLED @ +  from count C-COPY DROP
     count record FILLED +! ;
@@ -296,11 +411,6 @@ PRIVATE
         record RECEIVED @  DUP record CONSUMED @ +  record PENDING  C-MOVE DROP
         record PENDING record FILLED !  0 record CONSUMED !
     THEN ;
-
-: SAVED-FILE ( record -- )
-    {: record :}
-    record OPENED-FILE CLOSE-FILE  0 record SAVING !
-    IF  record UNWRITTEN  THEN ;
 
 : TEXT-OF ( record -- addr u )
     DUP RECEIVED @ SWAP FILLED @ {: bytes many :}
@@ -325,16 +435,9 @@ PRIVATE
     2DUP 2>R ['] >UTF8 CATCH IF  2DROP 2R> CLEANED >UTF8 EXIT  THEN
     2R> 2DROP ;
 
-: TRIMMED ( addr u1 -- addr u2 )
-    BEGIN  DUP  WHILE
-        2DUP 1- CHARS + C@  DUP [CHAR] . =  SWAP BL 1+ < OR
-    WHILE  1-  REPEAT  THEN ;
-
 : TIMED-OUT ( record -- )
     -292 SWAP DUP TARGET @ SWAP #TARGET @ HTTP-TIMEOUT
     S" Unable to reach %s: Timed out after %d ms, which HTTP-TIMEOUT sets." FORMAT THROW$ ;
-
-: UNREACHED ( n1 addr u record -- )  DUP TARGET @ SWAP #TARGET @ 2SWAP TRIMMED S" Unable to reach %s: %s." FORMAT THROW$ ;
 
 : UNREAD ( record -- )  -37 SWAP DUP TARGET @ SWAP #TARGET @ S" Unable to read what goes to %s." FORMAT THROW$ ;
 
@@ -349,7 +452,7 @@ PRIVATE
     {: place length record :}
     place length
     2DUP [CHAR] @ SCAN DUP IF  2SWAP 2DROP 1 /STRING  ELSE  2DROP  THEN
-    OVER C@ [CHAR] [ = IF
+    2DUP S" [" STRING-PREFIX? IF
         2DUP [CHAR] ] SCAN DUP IF  1 /STRING  THEN
     ELSE
         2DUP [CHAR] : SCAN
@@ -363,7 +466,7 @@ PRIVATE
 
 : SPLIT-URL ( record -- addr u )
     {: record :}
-    record TARGET @ record #TARGET @
+    record HOP-URL @ record #HOP-URL @
     2DUP S" ://" SEARCH DROP {: whole wholes after afters :}
     whole wholes afters -  2DUP S" https" CAPSCOMPARE 0=  -ROT S" wss" CAPSCOMPARE 0=  OR  DUP record SECURE !
     IF  443  ELSE  80  THEN  record PORT !
@@ -375,6 +478,131 @@ PRIVATE
     rests 0= IF  S" /" EXIT  THEN
     rest C@ [CHAR] ? = IF  rest rests S" /%s" FORMAT EXIT  THEN
     rest rests ;
+
+: SCHEME-CHAR? ( char -- flag )
+    DUP $20 OR [CHAR] a [CHAR] z 1+ WITHIN  OVER [CHAR] 0 [CHAR] 9 1+ WITHIN OR
+    SWAP S" +-." ROT SCAN NIP 0<> OR ;
+
+: SCHEMED? ( addr u -- flag )
+    DUP 0= IF  2DROP FALSE EXIT  THEN
+    OVER C@ $20 OR [CHAR] a [CHAR] z 1+ WITHIN 0= IF  2DROP FALSE EXIT  THEN
+    BEGIN  DUP  WHILE
+        OVER C@ [CHAR] : = IF  2DROP TRUE EXIT  THEN
+        OVER C@ SCHEME-CHAR? 0= IF  2DROP FALSE EXIT  THEN
+        1 /STRING
+    REPEAT
+    2DROP FALSE ;
+
+: PART-END ( addr u -- u2 )
+    TUCK  BEGIN  DUP  WHILE  OVER C@ DUP [CHAR] / = OVER [CHAR] ? = OR SWAP [CHAR] # = OR 0=  WHILE  1 /STRING  REPEAT  THEN
+    NIP - ;
+
+: ORIGIN-END ( addr u -- u2 )
+    2DUP S" ://" SEARCH 0= IF  2DROP NIP EXIT  THEN
+    3 /STRING  2DUP PART-END /STRING  NIP - NIP ;
+
+: POPPED ( addr u -- addr u2 )
+    BEGIN  DUP  WHILE  1-  2DUP CHARS + C@ [CHAR] / =  UNTIL  THEN ;
+
+: DOT-PIECE ( addr1 u1 flag addr2 u2 -- addr1 u3 flag2 )
+    {: out made dotted piece pieces :}
+    piece pieces S" ." COMPARE 0= IF  out made TRUE EXIT  THEN
+    piece pieces S" .." COMPARE 0= IF  out made POPPED TRUE EXIT  THEN
+    [CHAR] / out made CHARS + C!
+    piece  out made 1+ CHARS +  pieces CHARS MOVE
+    out made 1+ pieces + FALSE ;
+
+: UNDOTTED ( addr u -- addr2 u2 )
+    DUP 0= IF  EXIT  THEN
+    OVER C@ [CHAR] / <> IF  EXIT  THEN
+    DUP 1+ CHARS ALLOCATE THROW  DUP FREE-LATER DROP  {: path paths out :}
+    out 0 FALSE  path paths 1 /STRING [CHAR] / ['] DOT-PIECE SPLIT
+    IF  [CHAR] / 2 PICK 2 PICK CHARS + C!  1+  THEN ;
+
+: DIRECTORY ( addr u -- addr u2 )
+    BEGIN  DUP  WHILE  2DUP 1- CHARS + C@ [CHAR] / <>  WHILE  1-  REPEAT  THEN ;
+
+: MERGED ( addr1 u1 addr2 u2 -- addr3 u3 )
+    {: base bases ref refs :}
+    base bases ORIGIN-END {: origin :}
+    base bases origin /STRING  2DUP [CHAR] ? SCAN NIP -  2DUP [CHAR] # SCAN NIP -  {: path paths :}
+    refs 0= IF  base bases 2DUP [CHAR] # SCAN NIP -  EXIT  THEN
+    ref C@ [CHAR] / = IF  base origin ref refs S" %s%s" FORMAT KEPT EXIT  THEN
+    ref C@ [CHAR] ? = IF  base origin path paths ref refs S" %s%s%s" FORMAT KEPT EXIT  THEN
+    paths 0= IF  base origin ref refs S" %s/%s" FORMAT KEPT EXIT  THEN
+    base origin  path paths DIRECTORY  ref refs S" %s%s%s" FORMAT KEPT ;
+
+: ABSOLUTE ( addr1 u1 addr2 u2 -- addr3 u3 )
+    {: base bases ref refs :}
+    ref refs SCHEMED? IF  ref refs EXIT  THEN
+    ref refs S" //" STRING-PREFIX? IF  base  base bases [CHAR] : SCAN NIP bases SWAP -  ref refs S" %s:%s" FORMAT KEPT EXIT  THEN
+    base bases ref refs MERGED ;
+
+: ESCAPED-PART ( addr u record -- addr2 u2 )
+    {: record :}
+    record GATHERED $FREE
+    ENCODED KEPT OVER + SWAP ?DO
+        I C@ 33 127 WITHIN IF  I 1 record GATHERED $+!  ELSE  S" %" record GATHERED $+!  I 1 >HEX record GATHERED $+!  THEN
+    LOOP
+    record GATHERED $@ KEPT  record GATHERED $FREE ;
+
+: RESOLVED ( addr1 u1 addr2 u2 record -- addr3 u3 )
+    {: record :}
+    2DUP [CHAR] # SCAN NIP -  LED TRAILED  ABSOLUTE  2DUP ORIGIN-END {: url urls origin :}
+    url origin  url urls origin /STRING  2DUP [CHAR] ? SCAN {: query queries :}  queries - UNDOTTED
+    query queries S" %s%s" FORMAT KEPT  record ESCAPED-PART
+    S" %s%s" FORMAT KEPT ;
+
+: CREDENTIAL? ( addr u -- flag )
+    NAME-OF  2DUP S" Authorization" CAPSCOMPARE 0= >R  2DUP S" Proxy-Authorization" CAPSCOMPARE 0= >R
+    2DUP S" Cookie" CAPSCOMPARE 0= >R  S" Host" CAPSCOMPARE 0=  R> OR R> OR R> OR ;
+
+: CREDENTIAL-FREE ( record addr u -- record )
+    DUP 0= IF  2DROP EXIT  THEN
+    2DUP CREDENTIAL? IF  2DROP EXIT  THEN
+    2 PICK GATHERED $+!  S\" \n" 2 PICK GATHERED $+! ;
+
+: UNCREDENTIALED ( record -- )
+    {: record :}
+    record GATHERED $FREE
+    record  record EXTRA @ record #EXTRA @  10 ['] CREDENTIAL-FREE SPLIT  DROP
+    record GATHERED $@ KEPT  record #EXTRA !  record EXTRA !
+    record GATHERED $FREE ;
+
+: UNBODIED ( record -- )
+    {: record :}
+    S" GET" record #VERB ! record VERB !
+    0 record #PAYLOAD !
+    record SOURCE @ ?DUP IF  CLOSE-FILE DROP  0 record SOURCE !  THEN ;
+
+: REDIRECT-METHOD ( record -- )
+    {: record :}
+    record STATUS @ {: code :}
+    code 303 =  S" GET" record VERB? 0= AND  S" HEAD" record VERB? 0= AND
+    code 303 <  S" POST" record VERB? AND  OR IF  record UNBODIED EXIT  THEN
+    record SOURCE @ IF  -274 code S" The server redirected with status %d, which would send the file again" FORMAT KEPT record UNREACHED  THEN ;
+
+: REDIRECTED ( addr1 u1 addr2 u2 record -- )
+    {: why whys next nexts record :}
+    -274 next nexts why whys S" The server redirected to %s, %s" FORMAT KEPT record UNREACHED ;
+
+: FOLLOWED ( record -- )
+    {: record :}
+    record HOPS @ 50 = IF  -274 S" The server redirected more than 50 times" record UNREACHED  THEN
+    1 record HOPS +!
+    record HOP-URL @ record #HOP-URL @  LOCATION  record RESOLVED  {: next nexts :}
+    next nexts WEB-URL? 0= IF  S" which doesn't start with http:// or https://" next nexts record REDIRECTED  THEN
+    record SECURE @  record HOST @ record #HOST @  record PORT @  {: was-secure was-host was-hosts was-port :}
+    next nexts record #HOP-URL ! record HOP-URL !
+    record ['] SPLIT-URL CATCH IF  DROP  S" which isn't a URL that net can reach" next nexts record REDIRECTED  THEN
+    2DROP
+    was-secure  record SECURE @ 0= AND IF  S" which isn't HTTPS, from an HTTPS URL" next nexts record REDIRECTED  THEN
+    record SECURE @ was-secure <>  record PORT @ was-port <> OR  record HOST @ record #HOST @ was-host was-hosts CAPSCOMPARE 0<> OR IF
+        record UNCREDENTIALED
+    THEN
+    record REDIRECT-METHOD
+    0 record STATUS !  FALSE record REDIRECTING !  FALSE record HEADED !  FALSE record DONE !  0 record RESULT !
+    FALSE record PAUSED !  0 record FILLED !  0 record CONSUMED ! ;
 
 : BRACKETLESS ( addr u -- addr2 u2 )
     DUP 2 < IF  EXIT  THEN
@@ -526,7 +754,12 @@ WINDOWS [IF]
     $20000000 CONSTANT QUERY-NUMBER
     $20000000 CONSTANT ADD-HEADER
     63 CONSTANT OPTION-DISABLE-FEATURE
-    89 CONSTANT OPTION-REDIRECTS
+    91 CONSTANT OPTION-HEADER-SIZE
+    2 CONSTANT DISABLE-REDIRECTS
+    8 CONSTANT DISABLE-KEEP-ALIVE
+    $01000000 CONSTANT QUERY-WIRE
+    5 CONSTANT QUERY-LENGTH
+    $08000000 CONSTANT QUERY-NUMBER64
     118 CONSTANT OPTION-DECOMPRESSION
     1 CONSTANT DISABLE-COOKIES
     122 CONSTANT INSUFFICIENT-BUFFER
@@ -546,7 +779,7 @@ WINDOWS [IF]
     : FAILED ( record -- )
         ERRNO {: record code :}
         code WINHTTP-TIMEOUT = IF  record TIMED-OUT  THEN
-        code WINHTTP-INVALID-URL =  code WINHTTP-UNRECOGNIZED-SCHEME = OR IF  -275  ELSE  -274  THEN
+        code WINHTTP-INVALID-URL =  code WINHTTP-UNRECOGNIZED-SCHEME = OR  record HOPS @ 0= AND IF  -275  ELSE  -274  THEN
         code REASON record UNREACHED ;
 
     : USERS+! ( n place -- )  NATIVE-CELL+ DUP NATIVE@ ROT + SWAP NATIVE! ;
@@ -590,22 +823,23 @@ WINDOWS [IF]
 
     : PREPARED ( addr u record -- )
         {: path paths record :}
-        HTTP-TIMEOUT IF  REAL-COUNTER HTTP-TIMEOUT + record DEADLINE !  THEN
-        16 NATIVE-ALLOCATE THROW record SCRATCH !
-        record SESSION record HOST @ record #HOST @ record PORT @ 0 WIN-CONNECT
+        record SCRATCH @ 0= IF  16 NATIVE-ALLOCATE THROW record SCRATCH !  THEN
+        record SESSION-HANDLE @ 0= IF  record SESSION record SESSION-HANDLE !  THEN
+        record SESSION-HANDLE @ record HOST @ record #HOST @ record PORT @ 0 WIN-CONNECT
         ?DUP 0= IF  record FAILED  THEN
         record CONNECTION !
         record CONNECTION @ record VERB @ record #VERB @ path paths record SECURE @ IF  FLAG-SECURE  ELSE  0  THEN WIN-REQUEST
         ?DUP 0= IF  record FAILED  THEN
         record HANDLE !
-        HTTP-COOKIES 0= IF  record HANDLE @ OPTION-DISABLE-FEATURE DISABLE-COOKIES record SET-NUMBER  THEN
-        record HANDLE @ OPTION-REDIRECTS 50 record SET-NUMBER
+        record HANDLE @ OPTION-DISABLE-FEATURE  DISABLE-REDIRECTS DISABLE-KEEP-ALIVE OR  HTTP-COOKIES 0= IF  DISABLE-COOKIES OR  THEN  record SET-NUMBER
+        record HANDLE @ OPTION-HEADER-SIZE 614400 record SET-NUMBER
         record RAW @ 0= IF  record HANDLE @ OPTION-DECOMPRESSION 3 record SET-NUMBER  THEN
+        record SPOKEN $FREE
         record  record EXTRA @ record #EXTRA @  10 ['] ADD-LINE SPLIT  DROP
         S" User-Agent" record ASKED-FOR? 0= IF  record S" User-Agent: ians-forth" ADD-LINE DROP  THEN
         record SOURCE @  record #SOURCE @ 0< AND IF  record S" Transfer-Encoding: chunked" ADD-LINE DROP  THEN
         record HANDLE @ record SPOKEN $@ -1 ADD-HEADER WIN-ADD-HEADERS 0= IF  record FAILED  THEN
-        record SOURCE @ IF  0 record #PAYLOAD !  EXIT  THEN
+        record SOURCE @ IF  0 record SENT-BYTES !  EXIT  THEN
         record SENDS? IF
             record PAYLOAD @ record #PAYLOAD @ ENCODED {: body bodies :}
             bodies IF
@@ -616,7 +850,7 @@ WINDOWS [IF]
         ELSE
             0
         THEN
-        record #PAYLOAD ! ;
+        record SENT-BYTES ! ;
 
     : WRITTEN ( addr u record -- )
         {: from count record :}
@@ -645,7 +879,7 @@ WINDOWS [IF]
             record HANDLE @ 0 0 0 record #SOURCE @ 0 MAX 0 WIN-SEND 0= IF  record FAILED  THEN
             record STREAMED
         ELSE
-            record HANDLE @ 0 record RECEIVED @ record #PAYLOAD @ DUP 0 WIN-SEND 0= IF  record FAILED  THEN
+            record HANDLE @ 0 record RECEIVED @ record SENT-BYTES @ DUP 0 WIN-SEND 0= IF  record FAILED  THEN
         THEN
         record LIMITED
         record HANDLE @ WIN-RECEIVE 0= IF  record FAILED  THEN
@@ -653,19 +887,66 @@ WINDOWS [IF]
 
     : NATIVE-FREED ( a -- )  NATIVE-FREE DROP ;
 
+    : HEADER-BLOCK ( n record -- a u true | false )
+        {: level record :}
+        0 record SCRATCH @ 8 + NATIVE-L!
+        record HANDLE @ level 0 record SCRATCH @ 8 + WIN-QUERY DROP
+        ERRNO INSUFFICIENT-BUFFER <> IF  FALSE EXIT  THEN
+        record SCRATCH @ 8 + NATIVE-L@ {: size :}
+        size 2 + NATIVE-ALLOCATE THROW {: block :}
+        block ['] NATIVE-FREED EXECUTE-LATER DROP
+        record HANDLE @ level block record SCRATCH @ 8 + WIN-QUERY 0= IF  FALSE EXIT  THEN
+        block record SCRATCH @ 8 + NATIVE-L@ TRUE ;
+
+    : RAW-LINE ( record addr u -- record )  DUP 1+ 3 PICK ANSWER-LINE ;
+
+    : KNOWN-VERSION? ( addr u -- flag )
+        2DUP S" HTTP/1.0" STRING-PREFIX? >R  2DUP S" HTTP/1.1" STRING-PREFIX? >R
+        2DUP S" HTTP/2" STRING-PREFIX? >R  S" HTTP/3" STRING-PREFIX?  R> OR R> OR R> OR ;
+
+    : WITHOUT-LAST-FEED ( addr u -- addr u2 )  DUP IF  2DUP 1- CHARS + C@ 10 = IF  1-  THEN  THEN ;
+
     : QUERIED ( record -- )
         {: record :}
         4 record SCRATCH @ 8 + NATIVE-L!
         record HANDLE @ QUERY-STATUS QUERY-NUMBER OR record SCRATCH @ DUP 8 + WIN-QUERY 0= IF  record FAILED  THEN
         record SCRATCH @ NATIVE-L@ record FILLED !
-        0 record SCRATCH @ 8 + NATIVE-L!
-        record HANDLE @ QUERY-RAW-HEADERS 0 record SCRATCH @ 8 + WIN-QUERY DROP
-        ERRNO INSUFFICIENT-BUFFER <> IF  record FAILED  THEN
-        record SCRATCH @ 8 + NATIVE-L@ {: size :}
-        size 2 + NATIVE-ALLOCATE THROW {: block :}
-        block ['] NATIVE-FREED EXECUTE-LATER DROP
-        record HANDLE @ QUERY-RAW-HEADERS block record SCRATCH @ 8 + WIN-QUERY 0= IF  record FAILED  THEN
-        block record SCRATCH @ 8 + NATIVE-L@ NATIVE>BYTES UTF16> 10 ['] ANSWER-LINE SPLIT ;
+        QUERY-RAW-HEADERS QUERY-WIRE OR record HEADER-BLOCK IF
+            NATIVE>BYTES KEPT
+        ELSE
+            QUERY-RAW-HEADERS record HEADER-BLOCK 0= IF  record FAILED  THEN
+            NATIVE>BYTES UTF16> KEPT
+        THEN
+        {: raw raws :}
+        raw raws KNOWN-VERSION? 0= IF  -274 S" The answer isn't in a version of HTTP that net reads" record UNREACHED  THEN
+        record FILLED @ 100 < IF  -274 record FILLED @ S" The answer has status %d, which is below 100" FORMAT KEPT record UNREACHED  THEN
+        record  raw raws WITHOUT-LAST-FEED  10 ['] RAW-LINE SPLIT DROP
+        record HEAD-OPEN @ IF  2 record HEAD-COUNTED  FALSE record HEAD-OPEN !  THEN
+        record FILLED @ record STATUS ! ;
+
+    : ANNOUNCED ( record -- n true | false )
+        {: record :}
+        S" HEAD" record VERB?  record STATUS @ 204 = OR  record STATUS @ 304 = OR IF  FALSE EXIT  THEN
+        0 record SCRATCH @ NATIVE-X!  8 record SCRATCH @ 8 + NATIVE-L!
+        record HANDLE @ QUERY-LENGTH QUERY-NUMBER64 OR record SCRATCH @ DUP 8 + WIN-QUERY 0= IF  FALSE EXIT  THEN
+        record SCRATCH @ NATIVE-X@ TRUE ;
+
+    : DECLARED ( record -- )
+        {: record :}
+        record LIMITS? 0= IF  EXIT  THEN
+        record ANNOUNCED IF  DUP 0<  SWAP record BODY-MOST > OR IF  record OVER-LIMIT  THEN  THEN ;
+
+    : EXPECTING ( record -- )
+        {: record :}
+        0 record CONSUMED !  -1 record EXPECTED !
+        S" Transfer-Encoding" ANSWERED?  S" Content-Encoding" ANSWERED? record RAW @ 0= AND  OR IF  EXIT  THEN
+        record ANNOUNCED IF  record EXPECTED !  THEN ;
+
+    : CUT-SHORT? ( record -- flag )  DUP CONSUMED @ SWAP EXPECTED @ < ;
+
+    : READ-ROOM ( record -- n )
+        DUP LIMITS? 0= IF  DROP ROOM EXIT  THEN
+        DUP BODY-MOST SWAP FILLED @ - 1+ ;
 
     : READ-ALL ( record -- )
         {: record :}
@@ -675,30 +956,50 @@ WINDOWS [IF]
                 record HANDLE @ record RECEIVED @ ROOM WIN-READ
             ELSE
                 ROOM record GROWN
-                record HANDLE @  record RECEIVED @ record FILLED @ +  record CAPACITY @ record FILLED @ - 1-  WIN-READ
+                record HANDLE @  record RECEIVED @ record FILLED @ +  record CAPACITY @ record FILLED @ - 1-  record READ-ROOM MIN  WIN-READ
             THEN
             0= IF  DROP record FAILED  THEN
             ?DUP
         WHILE
+            DUP record CONSUMED +!
             record DESTINATION @ IF  record RECEIVED @ SWAP record SAVE-CHUNK  ELSE  record FILLED +!  THEN
+            record DESTINATION @ 0=  record LIMITS? AND IF  record FILLED @ record BODY-MOST > IF  record OVER-LIMIT  THEN  THEN
+        REPEAT
+        record CUT-SHORT? IF  -274 S" The answer ends before its body does" record UNREACHED  THEN ;
+
+    : HOP-CLOSED ( record -- )
+        {: record :}
+        record HANDLE @ ?DUP IF  WIN-CLOSE DROP  0 record HANDLE !  THEN
+        record CONNECTION @ ?DUP IF  WIN-CLOSE DROP  0 record CONNECTION !  THEN ;
+
+    : ANSWERED-HOPS ( record -- )
+        {: record :}
+        HTTP-TIMEOUT DUE record DEADLINE !
+        BEGIN
+            record SPLIT-URL record PREPARED
+            record SENT-REQUEST
+            record QUERIED
+            record FOLLOWS?
+        WHILE
+            record HOP-CLOSED
+            record FOLLOWED
         REPEAT ;
 
     : PERFORMED ( record -- n )
         {: record :}
-        record SPLIT-URL record PREPARED
-        record SENT-REQUEST
-        record QUERIED
+        record ANSWERED-HOPS
         record FILLED @  0 record FILLED !  {: status :}
+        record DECLARED
+        record EXPECTING
         record DESTINATION @ IF  ROOM record GROWN  THEN
         record READ-ALL
         status ;
 
     : STREAM-STARTED ( record -- n )
         {: record :}
-        record SPLIT-URL record PREPARED
-        record SENT-REQUEST
-        record QUERIED
+        record ANSWERED-HOPS
         record FILLED @  0 record FILLED !  {: status :}
+        record EXPECTING
         0 record DEADLINE !
         record LIMITED
         ROOM record GROWN
@@ -708,11 +1009,12 @@ WINDOWS [IF]
         NIP {: addr length record :}
         length 0= IF  0 0 EXIT  THEN
         record HANDLE @ WIN-AVAILABLE  0= IF  DROP 0 -70 EXIT  THEN
-        ?DUP 0= IF  0 0 EXIT  THEN
+        ?DUP 0= IF  0  record CUT-SHORT? -70 AND  EXIT  THEN
         {: available :}
         record HANDLE @ record RECEIVED @ length available MIN ROOM MIN WIN-READ  0= IF  DROP 0 -70 EXIT  THEN
         {: count :}
         record RECEIVED @ addr count NATIVE>
+        count record CONSUMED +!
         count 0 ;
 
     : RELEASED ( record -- )
@@ -1060,6 +1362,9 @@ WINDOWS [IF]
     C-FUNCTION MULTI-CLEANUP curl_multi_cleanup a -- int
     C-FUNCTION SHARE-INIT curl_share_init -- a
     C-FUNCTION SHARE-SET curl_share_setopt a int va long -- int
+    C-FUNCTION URL-INIT curl_url -- a
+    C-FUNCTION URL-SET curl_url_set a int s uint -- int
+    C-FUNCTION URL-CLEANUP curl_url_cleanup a -- void
     END-C-LIBRARY
 
     C-LIBRARY net-poll
@@ -1090,22 +1395,20 @@ WINDOWS [IF]
     20079 CONSTANT OPT-HEADERFUNCTION
     30115 CONSTANT OPT-INFILESIZE
     30120 CONSTANT OPT-POSTFIELDSIZE
+    30117 CONSTANT OPT-MAXFILESIZE
     44 CONSTANT OPT-NOBODY
     46 CONSTANT OPT-UPLOAD
-    52 CONSTANT OPT-FOLLOWLOCATION
-    68 CONSTANT OPT-MAXREDIRS
+    80 CONSTANT OPT-HTTPGET
     99 CONSTANT OPT-NOSIGNAL
     141 CONSTANT OPT-CONNECT-ONLY
     155 CONSTANT OPT-TIMEOUT
     156 CONSTANT OPT-CONNECTTIMEOUT
     181 CONSTANT OPT-PROTOCOLS
-    182 CONSTANT OPT-REDIRECTS
     226 CONSTANT OPT-SSL-ENABLE-ALPN
     $200002 CONSTANT INFO-STATUS
     $500000 44 + CONSTANT INFO-ACTIVESOCKET
-    1 CONSTANT CURL-UNSUPPORTED
-    3 CONSTANT CURL-MALFORMED
     28 CONSTANT CURL-TIMED-OUT
+    63 CONSTANT CURL-TOO-LARGE
     81 CONSTANT CURL-AGAIN
     $10000001 CONSTANT WRITE-PAUSE
 
@@ -1149,10 +1452,11 @@ WINDOWS [IF]
 
     : HEAD-PART ( a u record -- u2 )
         {: from count record :}
-        from count NATIVE>BYTES ANSWER-LINE
-        record STREAMING @  count 3 < AND  from NATIVE-C@ BL < AND IF
-            record HANDLE @ INFO-STATUS GET-NUMBER DROP {: status :}
-            status 200 <  status 300 400 WITHIN S" Location" ANSWERED? AND  OR 0= IF  TRUE record HEADED !  THEN
+        count 1 =  from NATIVE-C@ 13 = AND IF  count EXIT  THEN
+        from count NATIVE>BYTES count record ANSWER-LINE
+        record HEAD-OPEN @ 0=  count 3 < AND  from NATIVE-C@ BL < AND  record STATUS @ 200 < 0= AND IF
+            record FOLLOWS? IF  TRUE record REDIRECTING !  0 EXIT  THEN
+            record STREAMING @ IF  TRUE record HEADED !  THEN
         THEN
         count ;
 
@@ -1206,24 +1510,25 @@ WINDOWS [IF]
             easy OPT-CUSTOMREQUEST record VERB @ record #VERB @ SET-TEXT DROP
         THEN ;
 
+    : READABLE-URL ( record -- )
+        {: record :}
+        URL-INIT DUP 0= IF  -59 THROW  THEN  {: parser :}
+        parser 0 record HOP-URL @ record #HOP-URL @ 0 URL-SET
+        parser URL-CLEANUP
+        IF  -275 record TARGET @ record #TARGET @ S" Requires a URL that libcurl can read, not %s." FORMAT THROW$  THEN ;
+
     : PREPARED ( record -- )
         {: record :}
+        HTTP-TIMEOUT DUE record DEADLINE !
+        record SPLIT-URL 2DROP
         STARTED-CURL
+        record READABLE-URL
         EASY-INIT DUP 0= IF  -59 THROW  THEN
         DUP record HANDLE !  {: easy :}
         256 NATIVE-ALLOCATE THROW  DUP record SCRATCH !  0 OVER NATIVE-C!
         easy OPT-ERRORBUFFER ROT SET-POINTER DROP
-        easy OPT-URL record TARGET @ record #TARGET @ SET-TEXT DROP
         easy OPT-NOSIGNAL 1 SET-NUMBER DROP
-        easy OPT-FOLLOWLOCATION 1 SET-NUMBER DROP
-        easy OPT-MAXREDIRS 50 SET-NUMBER DROP
         easy OPT-PROTOCOLS 3 SET-NUMBER DROP
-        easy OPT-REDIRECTS 3 SET-NUMBER DROP
-        record STREAMING @ IF
-            easy OPT-CONNECTTIMEOUT HTTP-TIMEOUT SET-NUMBER DROP
-        ELSE
-            easy OPT-TIMEOUT HTTP-TIMEOUT SET-NUMBER DROP
-        THEN
         easy OPT-USERAGENT S" ians-forth" SET-TEXT DROP
         easy TRUSTED
         record RAW @ 0= IF  easy OPT-ACCEPT-ENCODING S" " SET-TEXT DROP  THEN
@@ -1232,9 +1537,22 @@ WINDOWS [IF]
         easy OPT-WRITEFUNCTION receiver SET-POINTER DROP
         easy OPT-WRITEDATA record AS-BODY SET-POINTER DROP
         easy OPT-HEADERFUNCTION receiver SET-POINTER DROP
-        easy OPT-HEADERDATA record AS-HEAD SET-POINTER DROP
+        easy OPT-HEADERDATA record AS-HEAD SET-POINTER DROP ;
+
+    : AIMED ( record -- )
+        {: record :}
+        record HANDLE @ {: easy :}
+        record DEADLINE @ OVERDUE? IF  record TIMED-OUT  THEN
+        0 record SCRATCH @ NATIVE-C!
+        easy OPT-URL record HOP-URL @ record #HOP-URL @ SET-TEXT DROP
+        easy OPT-HTTPGET 1 SET-NUMBER DROP
+        easy OPT-CUSTOMREQUEST 0 SET-POINTER DROP
+        record DEADLINE @ IF
+            easy  record STREAMING @ IF  OPT-CONNECTTIMEOUT  ELSE  OPT-TIMEOUT  THEN  record DEADLINE @ REMAINING SET-NUMBER DROP
+        THEN
+        record LIMITS?  S" HEAD" record VERB? 0= AND IF  easy OPT-MAXFILESIZE record BODY-MOST SET-SIZE DROP  THEN
         record SOURCE @ IF
-            receiver record STREAMED-BODY
+            ['] RECEIVED-PART RECEIVER record STREAMED-BODY
         ELSE
             S" HEAD" record VERB? IF
                 easy OPT-NOBODY 1 SET-NUMBER DROP
@@ -1245,31 +1563,45 @@ WINDOWS [IF]
             THEN
             record SENDS? IF  record BODY  THEN
         THEN
+        record LISTED @ ?DUP IF  LIST-FREE  0 record LISTED !  THEN
         record HEADERS ;
+
+    : CONNECTED ( record -- multi )
+        DUP CONNECTION @ ?DUP IF  NIP EXIT  THEN
+        MULTI-INIT DUP 0= IF  -59 THROW  THEN
+        TUCK SWAP CONNECTION ! ;
 
     : TRANSFERRED ( record -- n )
         {: record :}
-        MULTI-INIT DUP 0= IF  -59 THROW  THEN
-        DUP record CONNECTION !  {: multi :}
+        record CONNECTED {: multi :}
         multi record HANDLE @ MULTI-ADD DROP
         BEGIN
             multi MULTI-PERFORM DROP
         WHILE
             multi 0 50 MULTI-POLL 2DROP
         REPEAT
-        multi MULTI-READ NIP  DUP IF  16 + NATIVE-L@  THEN ;
+        multi MULTI-READ NIP  DUP IF  16 + NATIVE-L@  THEN
+        multi record HANDLE @ MULTI-REMOVE DROP ;
 
     : FAILED ( n record -- )
         {: code record :}
         code CURL-TIMED-OUT = IF  record TIMED-OUT  THEN
-        code CURL-UNSUPPORTED =  code CURL-MALFORMED = OR IF  -275  ELSE  -274  THEN
-        record SCRATCH @ DUP NATIVE-C@ IF  NATIVE>STRING  ELSE  DROP code EASY-ERROR  THEN
+        code CURL-TOO-LARGE = IF  record OVER-LIMIT  THEN
+        -274  record SCRATCH @ DUP NATIVE-C@ IF  NATIVE>STRING  ELSE  DROP code EASY-ERROR  THEN
         record UNREACHED ;
 
     : PERFORMED ( record -- n )
         {: record :}
         record PREPARED
-        record TRANSFERRED ?DUP IF  record FAILED  THEN
+        BEGIN
+            record AIMED
+            record TRANSFERRED
+            record REDIRECTING @
+        WHILE
+            DROP record FOLLOWED
+        REPEAT
+        ?DUP IF  record FAILED  THEN
+        record HEAD-OPEN @ IF  record HEADLESS  THEN
         record HANDLE @ INFO-STATUS GET-NUMBER DROP ;
 
     : STEPPED ( n record -- )
@@ -1284,15 +1616,21 @@ WINDOWS [IF]
 
     : STREAM-STARTED ( record -- n )
         {: record :}
-        HTTP-TIMEOUT IF  REAL-COUNTER HTTP-TIMEOUT + record DEADLINE !  THEN
         record PREPARED
-        MULTI-INIT DUP 0= IF  -59 THROW  THEN  record CONNECTION !
-        record CONNECTION @ record HANDLE @ MULTI-ADD DROP
-        BEGIN  record HEADED @ 0=  WHILE
-            record DEADLINE @ IF  record DEADLINE @ REAL-COUNTER - 0> 0= IF  record TIMED-OUT  THEN  THEN
-            50 record STEPPED
+        BEGIN
+            record AIMED
+            record CONNECTED record HANDLE @ MULTI-ADD DROP
+            BEGIN  record HEADED @ 0=  WHILE
+                record DEADLINE @ OVERDUE? IF  record TIMED-OUT  THEN
+                50 record STEPPED
+            REPEAT
+            record REDIRECTING @
+        WHILE
+            record CONNECTION @ record HANDLE @ MULTI-REMOVE DROP
+            record FOLLOWED
         REPEAT
         record DONE @ IF  record RESULT @ ?DUP IF  record FAILED  THEN  THEN
+        record HEAD-OPEN @ IF  record HEADLESS  THEN
         record HANDLE @ INFO-STATUS GET-NUMBER DROP ;
 
     : STREAM-READ ( addr u n record -- u2 ior )
@@ -1469,6 +1807,8 @@ END-IMPLEMENTATION
     ANSWERED $FREE
     url urls URL?  method methods METHOD?
     url urls record #TARGET ! record TARGET !
+    url urls record #HOP-URL ! record HOP-URL !
+    HTTP-LIMIT 0 MAX record LIMIT !
     method methods UPPER KEPT record #VERB ! record VERB !
     body bodies record #PAYLOAD ! record PAYLOAD !
     many IF
@@ -1485,14 +1825,33 @@ END-IMPLEMENTATION
     record PERFORMED
     record TEXT-OF ROT ;
 
+: FETCHED ( record fileid -- n )
+    OVER SAVING !  1 OVER FETCHING !
+    DUP >R  ['] PERFORMED CATCH  0 R@ SAVING !
+    DUP 0= IF  2 R@ FETCHING !  THEN
+    R> DROP THROW ;
+
+: SAVED-FILE ( record -- )
+    {: record :}
+    record OPENED-FILE CLOSE-FILE  0 record SAVING !
+    IF  record UNWRITTEN  THEN ;
+
 : SAVED ( addr1 u1 addr2 u2 -- n )
     KEPT 2SWAP KEPT 2SWAP
     RECORD {: record :}
     TRUE record RAW !
     record #DESTINATION ! record DESTINATION !
     S" " 2SWAP S" GET" record ASKING
-    record PERFORMED
-    record SAVED-FILE ;
+    -1 record LIMIT !
+    record  record DESTINATION @ record #DESTINATION @  W/O BIN  ['] FETCHED  ['] REPLACE-FILE-EXECUTE CATCH
+    ?DUP IF
+        >R 2DROP 2DROP DROP
+        record FETCHING @ CASE
+            0 OF  R> DROP  record PERFORMED  record SAVED-FILE  ENDOF
+            1 OF  R> THROW  ENDOF
+            R> DROP record UNWRITTEN
+        ENDCASE
+    THEN ;
 
 : UPLOADED ( addr1 u1 addr2 u2 addr3 u3 -- addr4 u4 n )
     KEPT 2>R KEPT 2>R KEPT 2R> 2R>
@@ -1520,6 +1879,7 @@ END-IMPLEMENTATION
     RECORD {: record :}
     TRUE record STREAMING !
     record ASKING
+    -1 record LIMIT !
     record STREAM-STARTED {: status :}
     record RELEASING @ DISMISS
     record HTTP-STREAM status ;
@@ -1544,9 +1904,10 @@ PUBLIC
 \G
 \G     S" http://localhost:8765/missing" HTTP-GET .  DROP FREE THROW  \ 404
 \G
-\G It follows redirects, and HTTP-HEADER adds headers to the request.
+\G It follows up to 50 redirects, and HTTP-HEADER adds headers to the request.
+\G A redirect to another server, port or scheme leaves behind the Authorization, Proxy-Authorization, Cookie and Host headers that HTTP-HEADER added, and one from an https:// URL has to go to another https:// URL, so what went over TLS isn't sent without it.
 \G It asks for the page compressed, as a browser does, and leaves it decompressed.
-\G It throws exception -274 if it can't reach the server, -292 if the server doesn't answer within HTTP-TIMEOUT, and -275 if the URL isn't right.
+\G It throws exception -274 if it can't reach the server or the server's answer is wrong, -292 if the server doesn't answer within HTTP-TIMEOUT, -59 if the page is longer than HTTP-LIMIT, and -275 if the URL isn't right.
 \G It goes through libcurl on Linux and macOS and WinHTTP on Windows, so HTTPS uses the system's TLS and the certificates it trusts.
 \G
 \G HTTP-GET isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -1567,7 +1928,8 @@ PUBLIC
 \G     S\" {\"name\":\"Ada\"}" S" http://localhost:8765/echo" HTTP-POST .  2DUP TYPE  DROP FREE THROW  \ 200 POST {"name":"Ada"}
 \G
 \G The rest works as it does for HTTP-GET, and a status of 400 or above isn't an exception.
-\G It throws exception -274 if it can't reach the server, and -275 if the URL isn't right.
+\G A redirect with status 301, 302 or 303 asks for the new URL with GET, without the string, as a browser does, and one with 307 or 308 sends the string again.
+\G It throws exception -274 if it can't reach the server or the server's answer is wrong, -59 if the answer is longer than HTTP-LIMIT, and -275 if the URL isn't right.
 \G
 \G HTTP-POST isn't part of the Forth 2012 standard, so other Forths may not have it.
 \G
@@ -1581,7 +1943,8 @@ PUBLIC
 \G     S" Ada" S" http://localhost:8765/echo" HTTP-PUT .  2DUP TYPE  DROP FREE THROW  \ 200 PUT Ada
 \G
 \G It leaves the server's answer as a string, and the HTTP status.
-\G It throws exception -274 if it can't reach the server, and -275 if the URL isn't right.
+\G A redirect with status 303 asks for the new URL with GET, without the string, and the others send the string again.
+\G It throws exception -274 if it can't reach the server or the server's answer is wrong, -59 if the answer is longer than HTTP-LIMIT, and -275 if the URL isn't right.
 \G
 \G HTTP-PUT isn't part of the Forth 2012 standard, so other Forths may not have it.
 \G
@@ -1595,7 +1958,8 @@ PUBLIC
 \G     S" Ada" S" http://localhost:8765/echo" HTTP-PATCH .  2DUP TYPE  DROP FREE THROW  \ 200 PATCH Ada
 \G
 \G It leaves the server's answer as a string, and the HTTP status.
-\G It throws exception -274 if it can't reach the server, and -275 if the URL isn't right.
+\G A redirect with status 303 asks for the new URL with GET, without the string, and the others send the string again.
+\G It throws exception -274 if it can't reach the server or the server's answer is wrong, -59 if the answer is longer than HTTP-LIMIT, and -275 if the URL isn't right.
 \G
 \G HTTP-PATCH isn't part of the Forth 2012 standard, so other Forths may not have it.
 \G
@@ -1609,7 +1973,8 @@ PUBLIC
 \G     S" http://localhost:8765/echo" HTTP-DELETE .  2DUP TYPE  DROP FREE THROW  \ 200 DELETE
 \G
 \G It leaves the server's answer as a string, and the HTTP status.
-\G It throws exception -274 if it can't reach the server, and -275 if the URL isn't right.
+\G It follows redirects as HTTP-GET does, and a redirect with status 303 asks for the new URL with GET.
+\G It throws exception -274 if it can't reach the server or the server's answer is wrong, -59 if the answer is longer than HTTP-LIMIT, and -275 if the URL isn't right.
 \G
 \G HTTP-DELETE isn't part of the Forth 2012 standard, so other Forths may not have it.
 \G
@@ -1630,7 +1995,10 @@ PUBLIC
 \G     S" " S" http://localhost:8765/hello" S" HEAD" HTTP-REQUEST .  DROP FREE THROW  \ 200
 \G     S" Content-Length" HTTP-HEADER@ TYPE  \ 13
 \G
-\G It throws exception -274 if it can't reach the server, and -275 if the URL isn't right or the method has characters other than letters in it.
+\G It follows up to 50 redirects with status 301, 302, 303, 307 or 308, as HTTP-GET does.
+\G After 301 or 302, a POST asks for the new URL with GET and without the string, and after 303 so does every method but HEAD, as browsers do, while the others send the same method and string again.
+\G Any other status of 300 or above comes back as it is, with its answer.
+\G It throws exception -274 if it can't reach the server or the server's answer is wrong, -59 if the answer is longer than HTTP-LIMIT, and -275 if the URL isn't right or the method has characters other than letters in it.
 \G
 \G HTTP-REQUEST isn't part of the Forth 2012 standard, so other Forths may not have it.
 \G
@@ -1644,12 +2012,15 @@ PUBLIC
 \G     S" hello.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ Hello, world!
 \G
 \G Use it for pictures, archives and other files that aren't text, which HTTP-GET can't keep exactly, and for big files, since it writes them as they arrive.
-\G It replaces anything that was in the file, and writes what the server sent whatever the status, so check that it's 200 before you use the file.
+\G It writes them to a new file beside the one named, as REPLACE-FILE-EXECUTE does, and renames that over the file once the whole answer has arrived, so a download that fails leaves the file as it was.
+\G It writes what the server sent whatever the status, so check that it's 200 before you use the file.
 \G It doesn't ask for the file compressed, so a file such as an archive.gz is saved as the server keeps it.
-\G HTTP-TIMEOUT limits the whole download, so make it 0 for a file that takes longer than that.
-\G It throws exception -274 if it can't reach the server, -275 if the URL isn't right, and -37 if it can't write the file.
+\G HTTP-LIMIT doesn't limit it, since it doesn't keep the file in memory, and HTTP-TIMEOUT limits the whole download, so make it 0 for a file that takes longer than that.
+\G It follows redirects as HTTP-GET does.
+\G It throws exception -274 if it can't reach the server or the server's answer is wrong, -275 if the URL isn't right, and -37 if it can't write the file.
 \G
 \G Under FILE-SYSTEM-EXECUTE, it saves the file to that file system instead of the disk, as CREATE-FILE does.
+\G Where it can't make a new file beside the one named, as in an archive that CREATE-ZIP-SYSTEM or CREATE-TAR-SYSTEM is writing, it writes the answer straight into the file named instead, so a download that fails there leaves part of it.
 \G
 \G HTTP-SAVE isn't part of the Forth 2012 standard, so other Forths may not have it.
 \G
@@ -1675,6 +2046,7 @@ PUBLIC
 \G     S" http://localhost:8765/header/Authorization" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 Bearer secret
 \G
 \G Requests say they come from ians-forth in their User-Agent header, unless HTTP-HEADER gives another.
+\G A redirect to another server, port or scheme leaves behind the Authorization, Proxy-Authorization, Cookie and Host headers, so a token for one site isn't sent to another.
 \G It throws exception -275 if the string doesn't start with a name and a colon, or has a line break in it.
 \G
 \G HTTP-HEADER isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -1692,6 +2064,7 @@ PUBLIC
 \G
 \G Upper and lower case are the same in the name.
 \G When the answer has the header more than once, the values come together, with a comma and a space between them.
+\G It reads the value as UTF-8, with U+FFFD, the replacement character, in place of bytes that aren't, and a header that an old server folded onto more lines comes as one, with a space where each line break was.
 \G Each task reads the answer to its own last request, and OPEN-WEBSOCKET's answer counts as one.
 \G When the server compressed its answer, Content-Length is the compressed size, so take the size of the page from the string that HTTP-GET leaves.
 \G
@@ -1712,7 +2085,8 @@ PUBLIC
 \G The Content-Type is application/octet-stream unless HTTP-HEADER gives another, such as image/png.
 \G HTTP-TIMEOUT limits the whole upload, so make it 0 for a file that takes longer than that.
 \G HTTP-FILE-FIELD sends a file in a form instead, as a browser does.
-\G It throws exception -37 if it can't read the file, -274 if it can't reach the server, -275 if the URL isn't right, and -24 if HTTP-FIELD or HTTP-FILE-FIELD has added fields for the request.
+\G A redirect that asks for the new URL with GET, as 303 does, goes without the file, and since the file has been read once, one that would send it again throws exception -274.
+\G It throws exception -37 if it can't read the file, -274 if it can't reach the server or the server's answer is wrong, -59 if the answer is longer than HTTP-LIMIT, -275 if the URL isn't right, and -24 if HTTP-FIELD or HTTP-FILE-FIELD has added fields for the request.
 \G
 \G Under FILE-SYSTEM-EXECUTE, it reads the file from that file system instead of the disk, as OPEN-FILE does.
 \G
@@ -1738,7 +2112,8 @@ PUBLIC
 \G The file id is a value of TIMED-READER, so READ-SOCKET waits for the next part within the limit that SET-SOCKET-TIMEOUT sets, and READ-WITHIN within one of its own.
 \G The answer comes decompressed, as HTTP-GET's does, and a read leaves ior -70 if the connection breaks before the end.
 \G On Windows, a read waits until the next part arrives whatever the limit, and Ctrl+C, TIMEOUT-EXECUTE and KILL stop it once the next part arrives, since WinHTTP waits in calls that can't be stopped partway.
-\G It throws exception -274 if it can't reach the server, -292 if the headers don't arrive within HTTP-TIMEOUT, and -275 if the URL isn't right.
+\G It follows redirects as HTTP-REQUEST does, and HTTP-LIMIT doesn't limit it, since it doesn't keep the answer.
+\G It throws exception -274 if it can't reach the server or the server's answer is wrong, -292 if the headers don't arrive within HTTP-TIMEOUT, and -275 if the URL isn't right.
 \G
 \G HTTP-OPEN isn't part of the Forth 2012 standard, so other Forths may not have it.
 \G
@@ -2034,8 +2409,6 @@ END-IMPLEMENTATION
 : UNUPGRADED ( record -- )
     -274 SWAP DUP TARGET @ SWAP #TARGET @ S" Unable to open a WebSocket at %s: The server closed the connection." FORMAT THROW$ ;
 
-: STATUS-OF ( addr u -- n )  BL SCAN 1 /STRING  0. 2SWAP >NUMBER 2DROP D>S ;
-
 : LINE-WITHIN ( addr u fileid record -- u2 )
     {: line most socket record :}
     0 {: count :}
@@ -2053,13 +2426,11 @@ END-IMPLEMENTATION
 : UPGRADE-ANSWERED ( fileid record -- n )
     {: socket record :}
     8192 CHARS ALLOCATE THROW  DUP FREE-LATER DROP  {: line :}
-    0 {: status :}
     BEGIN
         line 8192 socket record LINE-WITHIN
         {: count :}
-        count 0= status 0<> AND IF  status EXIT  THEN
-        line count S" HTTP/" STRING-PREFIX? IF  line count STATUS-OF TO status  THEN
-        line count ANSWER-LINE
+        line count  count 2 +  record ANSWER-LINE
+        count 0=  record STATUS @ 0<> AND IF  record STATUS @ EXIT  THEN
     AGAIN ;
 
 : HANDSHAKEN ( record -- fileid )
@@ -2096,6 +2467,8 @@ END-IMPLEMENTATION
     ANSWERED $FREE
     url urls WS-URL?
     url urls record #TARGET ! record TARGET !
+    url urls record #HOP-URL ! record HOP-URL !
+    -1 record LIMIT !
     HTTP-TIMEOUT DUE record DEADLINE !
     HTTP-TIMEOUT IF
         REAL-COUNTER {: started :}

@@ -1,0 +1,4 @@
+HTTP/1.1 302 Found
+Location: /corpus/valid/content-length.http
+Content-Length: 0
+

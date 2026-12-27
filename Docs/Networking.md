@@ -28,6 +28,8 @@ The file id carries bytes, as a socket does, so `UTF8 OPEN-TEXT` reads text thro
 
 A request that takes longer than `HTTP-TIMEOUT`, which is 100 seconds at first, throws exception -292, the same exception `TIMEOUT-EXECUTE` throws, so a program can tell it from a server that can't be reached, which throws -274. Ctrl+C stops a request that's waiting. On Windows, WinHTTP waits in calls that can't be stopped partway, so Ctrl+C, `TIMEOUT-EXECUTE` and `KILL` stop a request once the call it's in returns, which is within `HTTP-TIMEOUT`.
 
+An answer longer than `HTTP-LIMIT`, which is 16 MiB at first, throws exception -59, so a server can't fill the memory with a page that never ends. `HTTP-SAVE` and `HTTP-OPEN` don't keep the answer in memory, so the limit leaves them alone, and `HTTP-SAVE` writes to a new file that replaces the old one only once the whole file has arrived. An answer that's wrong, such as one that ends partway or has more headers than libcurl takes, throws -274, as a server that can't be reached does, which leaves -275 for a URL that the program got wrong. The words follow up to 50 redirects, and one to another server leaves behind the `Authorization`, `Proxy-Authorization`, `Cookie` and `Host` headers that `HTTP-HEADER` added, so a token for one site isn't sent to another, and nothing that started on `https://` goes on without TLS.
+
 ## Web services
 
 Most web services answer with JSON, which `S>JSON` reads:

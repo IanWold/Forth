@@ -1,0 +1,7 @@
+HTTP/1.1 200 OK
+X-Folded: one
+ two
+	three
+Content-Length: 2
+
+ok
