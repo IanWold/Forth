@@ -97,7 +97,11 @@ internal record Error(long Code, string Text) {
                     parts.Add(labels[next--]);
                 }
 
-                var name = frames[i].Task ?? Named(frames[i]) ?? "";
+                var name = frames[i].Task is not { } task
+                    ? Named(frames[i]) ?? ""
+                    : Repeated(frames, i, task)
+                        ? ""
+                        : task;
 
                 for (var j = i == 0 ? 1 : 0; j < frames[i].Count && name.Length > 0; j++) {
                     if (named == ChainLimit) {
@@ -120,9 +124,18 @@ internal record Error(long Code, string Text) {
         }
     }
 
-    public string Message =>
-        Place is { } place ? $"{place}: error: {Headline} [{Code}]"
-        : $"{(Task is { } task ? $"{task}: " : "")}{(Located ? Headline : Chain)}";
+    public string Message {
+        get {
+            if (Place is { } place) {
+                return $"{place}: error: {Headline} [{Code}]";
+            }
+
+            var frames = Frames();
+            var task = Task is { } name && !Repeated(frames, frames.Count, name) ? $"{name}: " : "";
+
+            return $"{task}{(Located ? Headline : Chain)}";
+        }
+    }
 
     public string Where(string? line) {
         var frames = Frames();
@@ -229,6 +242,16 @@ internal record Error(long Code, string Text) {
 
             return shown ? $"{package}: " : "";
         }
+    }
+
+    private static bool Repeated(List<Frame> frames, int boundary, string task) {
+        for (var i = boundary - 1; i >= 0 && frames[i].Task is null; i--) {
+            if (Named(frames[i]) is { } name) {
+                return name.Equals(task, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        return false;
     }
 
     private static string Innermost(List<Frame> frames) =>

@@ -737,6 +737,18 @@ internal static partial class Words {
             Only a word in the word list that new definitions go into counts, so a word in a word list of your own can have the name of a built-in word without a warning.
             When REQUIRE adds a package's words to the search order, a word that hides another word of the same name, or is hidden by one, gives a hidden-word warning.
 
+            The other built-in word lists, such as JSON, XML, NET and SQL, give hidden-word warnings too, once the program uses them.
+            The first time one goes into the search order, as with ALSO JSON, it warns about each of the program's own words that it hides, and from then on, a definition with the name of a word in it warns as it's made, whichever word list it goes into:
+
+                : JSON-TEXT ( -- n )  9 ;
+                ALSO JSON PREVIOUS
+                \ Warning: JSON-TEXT in JSON hides JSON-TEXT in FORTH.
+                : JSON-NUMBER ( -- n )  5 ;
+                \ Warning: JSON-NUMBER has the name of a word in the JSON word list, so ALSO JSON hides it.
+
+            So a program that never searches SQL can have a STEP of its own without a warning.
+            The PROJECT word list doesn't count, since only project files use it, so a program can have a MAIN of its own too.
+
             Gforth's WARNINGS has levels too, where -2 adds warnings for beginners, -3 adds pedantic warnings, and -4 makes warnings into errors.
             Here, -2 and below add the redefined warning for your own words, and any other number but 0 gives the usual warnings.
             WARNINGS isn't part of the Forth 2012 standard, so other Forths may not have it.

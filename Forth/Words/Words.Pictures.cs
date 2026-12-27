@@ -301,7 +301,7 @@ internal static partial class Words {
         ["SAVE-CHART", """
             ( addr u -- )
 
-            Saves the last chart that PLOT, PLOT-DATA, HISTOGRAM or BAR-CHART drew in the file named by the string, as a PNG or an SVG picture, whichever the name ends in.
+            Saves the last chart that PLOT, PLOT-DATA, HISTOGRAM or BAR-CHART drew in this task in the file named by the string, as a PNG or an SVG picture, whichever the name ends in.
 
                 TABLE VALUE VOTES
                 7 S" yes" VOTES TABLE!  3 S" no" VOTES TABLE!
@@ -317,15 +317,15 @@ internal static partial class Words {
             The labels in a PNG use a font with the characters of Latin-1, and other characters show as ?.
             If there's no file with that name, it makes one, and otherwise it replaces what was in it.
 
-            It throws exception -24 if no chart has been drawn, if the name doesn't end in .png or .svg, or if a PNG would have more than 16777216 pixels, and exception -37 if it can't write the file.
+            It throws exception -24 if this task hasn't drawn a chart, if the name doesn't end in .png or .svg, or if a PNG would have more than 16777216 pixels, and exception -37 if it can't write the file.
 
             SAVE-CHART isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: PLOT, PLOT-DATA, HISTOGRAM, BAR-CHART, SAVE-PNG
+            See also: CHART>SVG, PLOT, PLOT-DATA, HISTOGRAM, BAR-CHART, SAVE-PNG
             """
         ] =
             Text((state, name) => {
-                if (state.Graphics.Chart is not { } chart) {
+                if (state.Job.Chart is not { } chart) {
                     return Errors.Argument("Requires a chart, so draw one first with PLOT, PLOT-DATA, HISTOGRAM or BAR-CHART.");
                 }
 
@@ -342,6 +342,49 @@ internal static partial class Words {
                 }
 
                 return SavePicture(state, name, chart.ToPng());
+            }),
+
+        ["CHART>SVG", """
+            ( -- addr u )
+
+            Leaves the last chart that PLOT, PLOT-DATA, HISTOGRAM or BAR-CHART drew in this task as the text of an SVG picture, the same picture that SAVE-CHART saves in a file ending in .svg.
+
+                TABLE VALUE VOTES
+                7 S" yes" VOTES TABLE!  3 S" no" VOTES TABLE!
+                VOTES BAR-CHART
+                \ yes ██████████████████████████████████████████████████████ 7
+                \ no  ███████████████████████▏ 3
+                CHART>SVG 4 MIN TYPE  \ <svg
+
+            The text can go straight into a web page, since a page can hold an SVG picture as it is, or into a file of its own.
+            The charts print as they draw, so to make one for a page without printing it, draw it inside >STRING-EXECUTE and give back the text that leaves:
+
+                : DRAW-VOTES ( -- )  VOTES BAR-CHART ;
+                ' DRAW-VOTES >STRING-EXECUTE DROP FREE THROW
+                CHART>SVG NIP 0> .  \ -1
+
+            The chart belongs to the task that drew it, so tasks that draw at the same time, such as the ones that HTTP-SERVE starts, each get their own.
+
+            It throws exception -24 if this task hasn't drawn a chart, and -59 if the text would be longer than a string can hold.
+
+            CHART>SVG isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: SAVE-CHART, BAR-CHART, PLOT, >STRING-EXECUTE
+            """,
+            Lifetime.ShortLived()
+        ] =
+            new(state => {
+                if (state.Job.Chart is not { } chart) {
+                    return Errors.Argument("Requires a chart, so draw one first with PLOT, PLOT-DATA, HISTOGRAM or BAR-CHART.");
+                }
+
+                if (state.Transient(chart.ToSvg(), out var address, out var length) is Error error) {
+                    return error;
+                }
+
+                state.Stack.Push(address, length);
+
+                return Result.Ok;
             }),
 
         ["SPARKLINE", """
@@ -670,7 +713,7 @@ internal static partial class Words {
             }
         }
 
-        state.Graphics.Chart = picture;
+        state.Job.Chart = picture;
 
         return Result.Ok;
 
@@ -717,7 +760,7 @@ internal static partial class Words {
             picture.Text(barLeft + length + 8, top + 21, numbers[i]);
         }
 
-        state.Graphics.Chart = picture;
+        state.Job.Chart = picture;
     }
 
     private static Result SavePicture(State state, string name, ReadOnlySpan<byte> bytes) {

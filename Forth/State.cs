@@ -49,6 +49,7 @@ internal class State {
     private readonly Dictionary<string, (long Address, long Length)> permanent = [];
     private char[] scratch = new char[256];
     private readonly List<string> warnings = [];
+    private readonly HashSet<WordList> searched = [];
     private readonly TextWriter errors;
     private long nextFile = StandardError + 1;
     private long opened;
@@ -142,7 +143,12 @@ internal class State {
     public List<string> Included { get; } = [];
     public HashSet<string> Loaded { get; } = [];
     public DiskSystem Disk { get; }
-    public FileSystem FileSystem => Job.Mount?.System ?? Disk;
+    public FileSystem FileSystem =>
+        Job.Mount is not { } mount
+            ? Disk
+            : TryGetSystem(mount.Address, out var system) && ReferenceEquals(system, mount.System)
+                ? system
+                : FreedSystem.Instance;
 
     public Bundle? Bundle {
         get => Disk.Bundle;
@@ -167,7 +173,6 @@ internal class State {
     public Dictionary<string, Effect>.AlternateLookup<ReadOnlySpan<char>> Declarations { get; } = new Dictionary<string, Effect>().GetAlternateLookup<ReadOnlySpan<char>>();
     public Testing Testing { get; } = new();
     public CInterface Native { get; } = new();
-    public Graphics Graphics { get; } = new();
     public int UserUsed { get; set; } = 1;
     public List<int> CatchRestores { get; } = [];
     public List<int> UserStrings { get; } = [];
@@ -294,7 +299,28 @@ internal class State {
         text.Order.Clear();
         text.Order.AddRange(lists);
         text.SimpleOrder = text.Compiler.Library is null && text.Order is [var only] && only == Forth;
+
+        if (!text.SimpleOrder && text.Compiler.Library is null) {
+            Searching(text.Order);
+        }
     }
+
+    private void Searching(List<WordList> order) {
+        for (var i = 0; i < order.Count; i++) {
+            if (!searched.Add(order[i]) || !Hides(order[i])) {
+                continue;
+            }
+
+            foreach (var word in order[i].BuiltIns) {
+                if (order.Skip(i + 1).FirstOrDefault(other => other.TryGet(word.Name, out var found) && !other.HasBuiltIn(found)) is { } below) {
+                    Warn($"{word.Name} in {order[i].Name} hides {word.Name} in {below.Name}.", "hidden-word");
+                }
+            }
+        }
+    }
+
+    private bool Hides(WordList list) =>
+        list.Name != "PROJECT" && WordLists.IndexOf(list) is var index && index > 0 && index < BuiltInLists;
 
     public Result Interpret(TextInterpreter other, Func<Result> run) {
         var previous = text;
@@ -356,8 +382,14 @@ internal class State {
             Place(word);
         }
 
-        if (list == Compiler.Current && Memory[Warnings] != 0 && list.TryGet(name, out var replaced)) {
-            Redefined(list, word, replaced, column);
+        if (list == Compiler.Current && Memory[Warnings] != 0) {
+            if (list.TryGet(name, out var replaced)) {
+                Redefined(list, word, replaced, column);
+            }
+
+            if (Compiler.Library is null) {
+                Hidden(list, word, column);
+            }
         }
 
         list.Add(word);
@@ -379,6 +411,14 @@ internal class State {
                 : $"{word.Name} replaces an earlier definition.";
 
         Warn(message, "redefined", line, column);
+    }
+
+    private void Hidden(WordList list, Word word, int column) {
+        for (var i = 1; i < BuiltInLists; i++) {
+            if (WordLists[i] is { Name: not "PROJECT" } other && other != list && searched.Contains(other) && other.TryGet(word.Name, out _)) {
+                Warn($"{word.Name} has the name of a word in the {other.Name} word list, so ALSO {other.Name} hides it.", "hidden-word", word.File is null ? 0 : word.Line, column);
+            }
+        }
     }
 
     public void Place(Word word) {
@@ -594,12 +634,37 @@ internal class State {
         Compiler.Definition?.Continue(Source);
     }
 
-    public Error? Rethrown(long code) =>
-        Job.Caught is [.., var (error, depth)] && depth == Depth && error.Code == code ? error : null;
+    public Error? Rethrown(long code, bool left = true) {
+        var caught = Job.Caught;
+
+        for (var i = caught.Count - 1; i >= 0 && caught[i].Depth == Depth; i--) {
+            if (caught[i].Error.Code == code && (left || !caught[i].Left)) {
+                return caught[i].Error;
+            }
+        }
+
+        return null;
+    }
+
+    public long Ior(Error error) {
+        var caught = Job.Caught;
+
+        for (var i = caught.Count - 1; i >= 0 && caught[i].Depth == Depth; i--) {
+            if (caught[i] is { Left: true } entry && entry.Error.Code == error.Code) {
+                caught.RemoveAt(i);
+                break;
+            }
+        }
+
+        caught.Add((error, Depth, true));
+        CaughtDepth = Depth;
+
+        return error.Code;
+    }
 
     public void Caught(Error error, int depth) {
         Forget(depth);
-        Job.Caught.Add((error, depth));
+        Job.Caught.Add((error, depth, false));
         CaughtDepth = depth;
     }
 
@@ -1093,7 +1158,7 @@ internal class State {
         LocalBase = job.LocalBase;
         LocalTop = job.LocalTop;
         Depth = job.Depth;
-        CaughtDepth = job.Caught is [.., var (_, depth)] ? depth : 0;
+        CaughtDepth = job.Caught is [.., var (_, depth, _)] ? depth : 0;
         Memory[Base] = Memory[job.Address];
         text = job.Text!;
         Memory[In] = text.In;

@@ -65,7 +65,7 @@ internal static partial class Words {
                     return Errors.Inspecting();
                 }
 
-                state.Stack.Push(Attempt(() => WorkingFolder.Set(name), Errors.SetDirFailed));
+                state.Stack.Push(Attempt(state, () => WorkingFolder.Set(name), Errors.SetDirFailed));
                 return Result.Ok;
             }),
 
@@ -220,7 +220,7 @@ internal static partial class Words {
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(Attempt(() => state.FileSystem.MakeFolder(name), Errors.MakeDirFailed));
+                state.Stack.Push(Attempt(state, () => state.FileSystem.MakeFolder(name), Errors.MakeDirFailed));
                 return Result.Ok;
             }),
 
@@ -245,7 +245,7 @@ internal static partial class Words {
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(Attempt(() => state.FileSystem.DeleteFolder(name, recursive: false), Errors.DeleteDirFailed));
+                state.Stack.Push(Attempt(state, () => state.FileSystem.DeleteFolder(name, recursive: false), Errors.DeleteDirFailed));
 
                 return Result.Ok;
             }),
@@ -274,7 +274,7 @@ internal static partial class Words {
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(Attempt(() => state.FileSystem.DeleteFolder(name, recursive: true), Errors.DeleteTreeFailed));
+                state.Stack.Push(Attempt(state, () => state.FileSystem.DeleteFolder(name, recursive: true), Errors.DeleteTreeFailed));
 
                 return Result.Ok;
             }),

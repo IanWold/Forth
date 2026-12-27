@@ -513,7 +513,7 @@ internal static partial class Packages {
                 var target = Path.Combine(temporary, $"{queue.Count}-{chosen.Count}-{name}@{dependency.Tag}");
 
                 if (Fetch(source.Git, dependency.Tag, target, out var commit) is string failed) {
-                    return $"Unable to get {name} {dependency.Tag} from {source.Url}: {failed}";
+                    return $"Unable to get {name} {dependency.Tag} from {source.Url}: {Inside(source.Local, folder, user) ?? failed}";
                 }
 
                 var hash = Hash(target);
@@ -692,7 +692,25 @@ internal static partial class Packages {
         reader.Join();
         git.WaitForExit();
 
-        return git.ExitCode == 0 ? null : errors.Trim().Split('\n')[^1].Trim() is { Length: > 0 } last ? last : $"git stopped with exit code {git.ExitCode}.";
+        var lines = errors.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        return git.ExitCode == 0
+            ? null
+            : lines.FirstOrDefault(line => line.StartsWith("fatal:", StringComparison.Ordinal)) ?? lines.LastOrDefault() ?? $"git stopped with exit code {git.ExitCode}.";
+    }
+
+    private static string? Inside(string? local, string folder, bool user) {
+        if (local is null || !Directory.Exists(local) || Git(local, ["rev-parse", "--show-prefix"], out var prefix) is not null || prefix.Length == 0) {
+            return null;
+        }
+
+        var outer = Path.TrimEndingDirectorySeparator(local);
+
+        foreach (var _ in prefix.Split('/', StringSplitOptions.RemoveEmptyEntries)) {
+            outer = Path.GetDirectoryName(outer)!;
+        }
+
+        return $"it's a folder inside the git repository at {Portable(outer, folder, user)}, and a package needs a repository of its own.";
     }
 
     private static string Hash(string folder) {

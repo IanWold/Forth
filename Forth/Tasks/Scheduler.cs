@@ -158,6 +158,7 @@ internal class Scheduler(State state) {
         job.Reported = job.Joined = job.Cancelled = false;
         job.Text = state.Inherit();
         job.Clock = state.Job.Clock;
+        job.Mount = state.Job.Mount;
         job.Word = word;
         job.Running = true;
         ring.AddLast(job.Link);
@@ -1026,13 +1027,17 @@ internal class Scheduler(State state) {
             state.Memory.TryFree(pictured);
         }
 
+        if (job.MatchCopy is { } copy) {
+            state.Memory.TryFree(copy);
+        }
+
         foreach (var slot in (job.Transient ?? []).Concat(job.Literals ?? []).Concat(job.Lent)) {
             if (slot != 0) {
                 state.Memory.TryFree(slot);
             }
         }
 
-        job.Pad = job.Pictured = null;
+        job.Pad = job.Pictured = job.MatchCopy = null;
         job.Transient = job.Literals = null;
         job.NextTransient = job.NextLiteral = 0;
         job.Lent.Clear();

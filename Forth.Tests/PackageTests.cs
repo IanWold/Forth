@@ -400,6 +400,12 @@ public class PackageTests {
 
         Assert.Equal((1, "", "--get needs git, which isn't installed or isn't on the PATH. Install it from https://git-scm.com and try again.\n"), await Run(workspace, "app", ["--get"], path: empty));
         Assert.Equal((1, "", "Unable to get greet v9.0.0 from ../repos/greet: fatal: Remote branch v9.0.0 not found in upstream origin\n"), await Run(workspace, "app", "--get", "greet", "../repos/greet", "v9.0.0"));
+        Assert.Equal((1, "", $"Unable to get greet v1.0.0 from ../repos/missing: fatal: '{Path.Combine(workspace, "repos/missing")}' does not appear to be a git repository\n"), await Run(workspace, "app", "--get", "greet", "../repos/missing", "v1.0.0"));
+
+        await Tag(workspace, "outer", "v1.0.0", [("pkg/hello/hello.fth", ": HELLO ( -- ) ;"), ("pkg/hello/project.fth", "")], cancellation);
+
+        Assert.Equal((1, "", "Unable to get hello v1.0.0 from ../outer/pkg/hello: it's a folder inside the git repository at ../outer, and a package needs a repository of its own.\n"), await Run(workspace, "app", "--get", "hello", "../outer/pkg/hello", "v1.0.0"));
+        Assert.Equal((1, "", "Unable to get hello v1.0.0 from ../outer/pkg/hello/: it's a folder inside the git repository at ../outer, and a package needs a repository of its own.\n"), await Run(workspace, "app", "--get", "hello", "../outer/pkg/hello/", "v1.0.0"));
         Assert.Equal("DEPENDS greet ../repos/greet v1.0.0\n", await File.ReadAllTextAsync(Path.Combine(workspace, "app/project.fth"), cancellation));
     }
 

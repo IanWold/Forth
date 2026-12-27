@@ -7,7 +7,7 @@ internal static partial class Highlighter {
     [GeneratedRegex("\"(?<item>[^\"]*)\"(?<more>\\s+\\.\\.\\.)?")]
     private static partial Regex Quoted();
 
-    [GeneratedRegex(@"^\S+\s+\S+\s+(?<effect>\([^)]*\))")]
+    [GeneratedRegex(@"^(?:\S+\s+(?=CONSTANT\s))?\S+\s+\S+\s+(?<effect>\([^)]*\))")]
     private static partial Regex Commented();
 
     [GeneratedRegex(@"(?:^|\s)(?:POSTPONE|\[COMPILE\])\s+;(?:\s|$)", RegexOptions.IgnoreCase)]

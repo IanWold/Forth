@@ -80,14 +80,14 @@ VARIABLE TAKEN
 
 : FINISH ( addr -- )  SAVE  @ STOPPED ;
 
-: PREPARE ( -- )
+: SET-UP ( -- )
     0 TAKEN !  0 BATCHED !  BATCH $FREE
     FOLDER MAKE-DIR ?DUP IF  FOLDER S" Unable to make the folder %s." FORMAT THROW$  THEN ;
 
 VARIABLE OUTCOME
 
 : WATCH ( sites stop -- )
-    PREPARE  -1 OUTCOME !
+    SET-UP  -1 OUTCOME !
     [: OUTCOME ['] FINISH EXECUTE-LATER DROP  SUPERVISE OUTCOME ! ;] SCOPE-EXECUTE ;
 
 : WATCHING ( stop sites -- )  SWAP WATCH ;

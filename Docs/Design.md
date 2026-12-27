@@ -506,8 +506,8 @@ A task gives the programs that it starts a folder and environment variables of t
 |---|---|
 | The process | The terminal, standard input, output and error, the signals, the working directory and the environment variables |
 | The interpreter | Memory and the dictionary, word lists, the scheduler, interfaces and implementations, packages and the project, the disk and blocks, exception messages and options |
-| The interpreter's subsystems | Testing's counts and coverage; the C interface's callbacks and the last library error; and graphics' last chart |
-| A task | Its stacks, loops and locals, BASE and its other user variables, PAD and pictured numeric output, its text interpreter, what it caught, the test it's partway through, the last regex match, HTTP headers, the HTTP request it's answering, log fields, the socket timeout, its file system and redirected output, its programs' folder and environment, the last command's status and errno |
+| The interpreter's subsystems | Testing's counts and coverage; and the C interface's callbacks and the last library error |
+| A task | Its stacks, loops and locals, BASE and its other user variables, PAD and pictured numeric output, its text interpreter, what it caught, the test it's partway through, the last regex match, the last chart it drew, HTTP headers, the HTTP request it's answering, log fields, the socket timeout, its file system and redirected output, its programs' folder and environment, the last command's status and errno |
 | A running word | Nothing of its own, since its place, its loops and its locals are on its task's stacks |
 
 A new feature's state goes on the task when two tasks could each be partway through using it, as two tasks can each be building a pictured number, adding log fields, or running a word under OUTFILE-EXECUTE.

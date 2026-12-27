@@ -357,6 +357,38 @@ public partial class ScriptTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task GunzipsWhatsPipedIn() {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Uses sh and gzip.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(GunzipsWhatsPipedIn));
+        var forth = Path.Combine(AppContext.BaseDirectory, "ians-forth");
+
+        await File.WriteAllTextAsync(
+            Path.Combine(workspace, "count.fth"),
+            """
+            STDIN OPEN-GUNZIP THROW VALUE PACKED
+            : .LINE ( addr u -- )  TYPE ." |" ;
+            PACKED ' .LINE EACH-LINE  PACKED CLOSE-FILE THROW
+            STDOUT OPEN-GUNZIP NIP .  STDERR OPEN-GUNZIP NIP .
+            """,
+            cancellation
+        );
+
+        using var process = Process.Start(new ProcessStartInfo("sh", ["-c", $"printf 'ws-07 19.5\\nws-08 -3.5\\n' | gzip | '{forth}' count.fth"]) {
+            WorkingDirectory = workspace,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        })!;
+        var printed = process.StandardOutput.ReadToEndAsync(cancellation);
+        var errors = process.StandardError.ReadToEndAsync(cancellation);
+
+        await process.WaitForExitAsync(cancellation);
+
+        Assert.Equal(("ws-07 19.5|ws-08 -3.5|-269 -269 ", "", 0), (await printed, await errors, process.ExitCode));
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task ProgramsLeftOpenKeepRunning() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Uses sh and sleep.");
 

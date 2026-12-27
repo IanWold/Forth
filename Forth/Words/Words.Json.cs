@@ -1080,12 +1080,14 @@ internal static partial class Words {
                         ior = 0;
                     }
                     catch (Refusal refusal) {
-                        ior = refusal.Error.Code;
+                        ior = state.Ior(refusal.Error);
                     }
                     catch (Interruption interruption) {
                         return interruption.Error;
                     }
-                    catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) { }
+                    catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) {
+                        ior = Failed(state, -75, exception);
+                    }
                     finally {
                         if (cells is not null) {
                             ArrayPool<long>.Shared.Return(cells);

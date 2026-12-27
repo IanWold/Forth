@@ -27,6 +27,15 @@ S" Requires a price for every item." EXCEPTION CONSTANT UNPRICED
 
 A word leaves the same number of items whether it succeeds or not, as `PRICE?` leaves a price of 0 and a false flag, so a caller's stack is the same shape either way. And a word that leaves an ior, as `READ-LINE` does, usually has callers in the middle of the program that throw it straight away with `THROW`, and only the word that can do something about it catches it.
 
+Throwing the ior straight away keeps what went wrong, too. The word that left it remembers why it failed, and `THROW` in the same definition throws that, so the message says which file wasn't there, or what was wrong with what it read, rather than only that `OPEN-FILE` failed:
+
+```forth
+: .FIRST-RECIPE ( -- )  S" no-such-recipes.txt" R/O OPEN-FILE THROW  >R  PAD 80 R@ READ-LINE THROW DROP  PAD SWAP TYPE  R> CLOSE-FILE THROW ;
+' .FIRST-RECIPE CATCH ERROR$ TYPE  \ File not found: no-such-recipes.txt
+```
+
+That lasts as a caught error does, until the definition ends or starts a `CATCH`, so a word that passes the ior to another word to throw gets only the message that goes with the number.
+
 ## Errors of your own
 
 An error the program can make gets a number of its own from `EXCEPTION`, with a message, in a constant named for what went wrong, as `UNPRICED` is. Then the message is what's printed when nothing catches it, and a `CATCH` can tell it apart from every other error.
@@ -50,6 +59,8 @@ S" Unable to load the recipes." EXCEPTION CONSTANT NO-RECIPES
 : SETUP ( -- )  ['] LOAD-RECIPES CATCH ?DUP IF  S" Unable to load the recipes." THROW$  THEN ;
 ' SETUP CATCH ERROR$ TYPE  \ Unable to load the recipes: File not found: recipes.txt
 ```
+
+An ior isn't an error that was caught, so `THROW$` straight after `OPEN-FILE` throws a new error with only its own message, where `THROW` would say which file wasn't there.
 
 A `CATCH` that catches every error should throw -299 again, which is how a task is cancelled, so that cancelling still works, as [Concurrent Programs](Concurrency.md#cancelling-and-deadlines) shows.
 

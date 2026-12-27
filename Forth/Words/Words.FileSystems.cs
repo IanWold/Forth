@@ -40,7 +40,8 @@ internal static partial class Words {
             Packages still come from the disk, and SET-DIR, PROGRAM-PATH, FULL-PATH, REAL-PATH, TEMP-FILE and the words that run commands still work on the disk.
 
             Afterwards, the words use the file system they used before, even if the word throws an exception.
-            Only the task that runs it changes file systems, so other tasks keep theirs.
+            A task that xt starts, with START-TASK, EXECUTE-TASK or HTTP-SERVE, starts with fs as well, as a task starts with the clock of FAKE-CLOCK-EXECUTE, and tasks that were already running keep theirs.
+            Once FREE gives fs back, such as when MEMORY-SYSTEM-EXECUTE ends, the words that would use it throw exception -269 or give an ior, so a task that's still running can't read a file system that's gone.
             While a method of a file system made in Forth runs, the words use the file system from before FILE-SYSTEM-EXECUTE, so a method can read the disk with OPEN-FILE.
             It throws exception -269 if fs isn't a value of FILE-SYSTEM.
 
@@ -59,14 +60,16 @@ internal static partial class Words {
                     return Errors.Token();
                 }
 
-                if (!state.TryGetSystem(stateStack.Pop(), out var system) || system is ForthSystem { Implemented: false }) {
+                var address = stateStack.Pop();
+
+                if (!state.TryGetSystem(address, out var system) || system is ForthSystem { Implemented: false }) {
                     return new Error(Errors.InvalidHandle, "Requires a value of FILE-SYSTEM.");
                 }
 
                 var job = state.Job;
                 var mount = job.Mount;
 
-                job.Mount = new Mount(system, mount);
+                job.Mount = new Mount(system, address, mount);
 
                 try {
                     return word.Call(state);
@@ -365,13 +368,13 @@ internal static partial class Words {
                     stateStack.Push(system.Open(name, (method & Binary) != 0), 0);
                 }
                 catch (Refusal refusal) {
-                    stateStack.Push(0, refusal.Error.Code);
+                    stateStack.Push(0, state.Ior(refusal.Error));
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InsufficientMemoryException) {
-                    stateStack.Push(0, -69);
+                    stateStack.Push(0, Failed(state, -69, exception));
                 }
 
                 return Result.Ok;
@@ -517,13 +520,13 @@ internal static partial class Words {
                     stateStack.Push(Flag(kind == PathKind.Folder), kind == PathKind.None ? -67 : 0);
                 }
                 catch (Refusal refusal) {
-                    stateStack.Push(0, refusal.Error.Code);
+                    stateStack.Push(0, state.Ior(refusal.Error));
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
-                    stateStack.Push(0, -67);
+                    stateStack.Push(0, Failed(state, -67, exception));
                 }
 
                 return Result.Ok;

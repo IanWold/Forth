@@ -21,8 +21,15 @@ internal static partial class Words {
                 S" {{ TYPE }} is {{ . }}years old." TEMPLATE CONSTANT AGE
                 42 S" Ada" AGE EXECUTE  \ Ada is 42 years old.
 
-            The text outside the blocks prints as it is, except that a line with nothing on it but blocks and white space doesn't print its spaces or its line break.
+            The text outside the blocks prints as it is, except that a line with nothing on it but blocks, and white space before or after them, doesn't print that white space or its line break.
             That way a block that only starts or ends a loop can have a line of its own without leaving a blank line, as TEMPLATE-FILE shows.
+            White space between two blocks is part of the text, so a line with a space or a tab between two of its blocks prints as it is, as a row of a table should:
+
+                S\" {{ 4 1 DO }}\n{{ I N>S TYPE }} {{ I DUP * N>S TYPE }}\n{{ LOOP }}" TEMPLATE  EXECUTE
+                \ 1 1
+                \ 2 4
+                \ 3 9
+
             A block ends at the first }} after its {{, so its code can't hold }}, and there's no way to escape {{ in the text, so print it from a block with S" {{" TYPE.
 
             EXECUTE runs the template, OUTFILE-EXECUTE writes what it prints to a file, and >STRING-EXECUTE makes a string of it.
@@ -259,15 +266,15 @@ internal static partial class Words {
 
         for (var start = 0; start < text.Length;) {
             var end = text.IndexOf('\n', start) is >= 0 and var newline ? newline + 1 : text.Length;
-            var code = false;
-            var blank = true;
+            var first = Array.IndexOf(printed, false, start, end - start);
+            var last = Array.LastIndexOf(printed, false, end - 1, end - start);
+            var blank = first >= 0 && Array.IndexOf(printed, true, first, last - first) < 0;
 
-            for (var i = start; i < end; i++) {
-                code |= !printed[i];
-                blank &= !printed[i] || char.IsWhiteSpace(text[i]);
+            for (var i = start; blank && i < end; i++) {
+                blank = !printed[i] || char.IsWhiteSpace(text[i]);
             }
 
-            if (code && blank) {
+            if (blank) {
                 Array.Fill(printed, false, start, end - start);
             }
 

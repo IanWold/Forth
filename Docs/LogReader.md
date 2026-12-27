@@ -181,36 +181,19 @@ S" 2026-12-13T12:30:00Z 192.0.2.9 GET /alerts 503 0 952ms" TALLY  DROP
 
 ## A line at a time
 
-`READ-LINE` reads a line into a buffer, and a line can be longer than any buffer. `READ-LINES` reads each line into a buffer one character longer than the longest line it keeps, 4096 characters, so it can tell a line that's too long, and `SKIP-REST` reads the rest of that one, in the same buffer, until the line ends. It counts as another line, since no request is that long:
+A log is a file that the program didn't write, so one of its lines could be longer than the program should keep. `EACH-LINE-UP-TO` reads a file a line at a time, keeps at most `LINE-LIMIT` characters of each line, 4096, and tells its word whether the line was longer than that. It reads the rest of a long line and leaves it out, so the next line starts in the right place. A line that long counts as another line, since no request is that long:
 
 ```forth
 4096 CONSTANT LINE-LIMIT
 
-: SKIP-REST ( addr u fileid -- )
-    {: buffer size fileid :}
-    BEGIN  buffer size fileid READ-LINE THROW  0=  SWAP size <  OR  UNTIL ;
-
-: READ-LINES ( request fileid buffer -- request )
-    {: fileid buffer :}
-    BEGIN  buffer LINE-LIMIT 1+ fileid READ-LINE THROW  WHILE
-        DUP LINE-LIMIT > IF
-            DROP  buffer LINE-LIMIT 1+ fileid SKIP-REST  1 OTHERS +!
-        ELSE
-            buffer SWAP TALLY
-        THEN
-    REPEAT  DROP ;
+: TALLY-LINE ( request addr u flag -- request )  IF  2DROP  1 OTHERS +!  ELSE  TALLY  THEN ;
 ```
 
-`TALLY-LINES` reads a file's lines with a request and a buffer from `ALLOCATE-EXECUTE`, which gives them back when it's done. `TALLY-ALL` says which line it was reading when reading failed, since the error alone, such as `Unexpected end of file.` for a gzipped log cut short, doesn't say where in a year of logs to look:
+`TALLY-ALL` reads a file's lines with a request from `ALLOCATE-EXECUTE`, which gives it back when it's done. If reading fails, the error says which line it was reading, so it's clear where in a year of logs to look:
 
 ```forth
-: TALLY-LINES ( fileid -- )
-    REQUEST [: SWAP LINE-LIMIT 1+ ['] READ-LINES ALLOCATE-EXECUTE  DROP ;] ALLOCATE-EXECUTE ;
-
 : TALLY-ALL ( fileid -- )
-    ['] TALLY-LINES CATCH ?DUP IF
-        NIP  REQUESTS @ OTHERS @ + 1+  S" Stopped reading at line %d." FORMAT THROW$
-    THEN ;
+    REQUEST [: SWAP LINE-LIMIT ['] TALLY-LINE EACH-LINE-UP-TO  DROP ;] ALLOCATE-EXECUTE ;
 ```
 
 Try it out on today's log:
@@ -233,14 +216,12 @@ The program is given `access.log`, and finds the older logs beside it. `ROTATED`
 S" access.log" OLDEST .  \ 2
 ```
 
-`OPEN-PART` opens one of the files, and says which one it couldn't open, and `OPEN-ROTATED` opens an older one, through `OPEN-GUNZIP` if it's gzipped, which unpacks it as it's read. Each file id goes to `CLOSE-LATER`, which closes it when the scope around it ends, and `OPENED` does the same for a word that leaves an ior:
+`OPEN-PART` opens one of the files, and if it can't, `THROW` throws what `OPEN-FILE` found wrong, such as which file isn't there. `OPEN-ROTATED` opens an older one, through `OPEN-GUNZIP` if it's gzipped, which unpacks it as it's read. Each file id goes to `CLOSE-LATER`, which closes it when the scope around it ends, and `OPENED` does the same for a word that leaves an ior:
 
 ```forth
 : OPENED ( fileid ior -- fileid )  THROW  DUP CLOSE-LATER DROP ;
 
-: OPEN-PART ( addr u -- fileid )
-    2DUP R/O BIN OPEN-FILE  ?DUP IF  NIP -ROT S" Unable to read %s." FORMAT THROW$  THEN
-    NIP NIP  DUP CLOSE-LATER DROP ;
+: OPEN-PART ( addr u -- fileid )  R/O BIN OPEN-FILE THROW  DUP CLOSE-LATER DROP ;
 
 : OPEN-ROTATED ( addr u n -- fileid )
     >R  2DUP R@ GZIPPED FILE-EXISTS? IF  R> GZIPPED OPEN-PART  OPEN-GUNZIP OPENED  ELSE  R> ROTATED OPEN-PART  THEN ;
@@ -273,7 +254,7 @@ S" access.log" SHOW-LOG
 \ 2026-12-14T09:32:00Z 192.0.2.40 - - 400 0 0ms
 \ 2026-12-14T09:35:30Z 192.0.2.21 GET /readings 200 5307 9ms
 S" error.log" SHOW-LOG
-\ SHOW-LOG: SCOPE-EXECUTE: OPEN-LOG: OPEN-PART: Unable to read error.log.
+\ SHOW-LOG: SCOPE-EXECUTE: OPEN-LOG: OPEN-PART: File not found: error.log
 ```
 
 ## The report
@@ -354,8 +335,8 @@ A spreadsheet wants CSV, a row for each path. `.QUOTED-CSV` writes the path in d
         rows 1-
     ELSE  0  THEN ;
 
-: .CSV ( u -- )  ." path,requests,mean_ms" CR  SORT-PATHS  PATHS ['] .CSV-PATH EACH-KEY  DROP ;
-' .CSV TO PRINTER
+: .CSV-REPORT ( u -- )  ." path,requests,mean_ms" CR  SORT-PATHS  PATHS ['] .CSV-PATH EACH-KEY  DROP ;
+' .CSV-REPORT TO PRINTER
 S" access.log" 3 STDOUT REPORT
 \ path,requests,mean_ms
 \ "/readings",4,14
@@ -421,9 +402,7 @@ Save this as `inputs.fth`:
 : ROTATED? ( addr u n -- flag )  >R  2DUP R@ ROTATED FILE-EXISTS?  -ROT R> GZIPPED FILE-EXISTS?  OR ;
 : OLDEST ( addr u -- n )  {: path len :}  0  BEGIN  path len 2 PICK 1+ ROTATED?  WHILE  1+  REPEAT ;
 
-: OPEN-PART ( addr u -- fileid )
-    2DUP R/O BIN OPEN-FILE  ?DUP IF  NIP -ROT S" Unable to read %s." FORMAT THROW$  THEN
-    NIP NIP  DUP CLOSE-LATER DROP ;
+: OPEN-PART ( addr u -- fileid )  R/O BIN OPEN-FILE THROW  DUP CLOSE-LATER DROP ;
 
 : OPEN-ROTATED ( addr u n -- fileid )
     >R  2DUP R@ GZIPPED FILE-EXISTS? IF  R> GZIPPED OPEN-PART  OPEN-GUNZIP OPENED  ELSE  R> ROTATED OPEN-PART  THEN ;
@@ -485,27 +464,10 @@ VARIABLE SLOWEST
 
 : TALLY ( request addr u -- request )  2 PICK -ROT PARSE-REQUEST IF  DUP COUNTED  DUP TIMED  ELSE  1 OTHERS +!  THEN ;
 
-: SKIP-REST ( addr u fileid -- )
-    {: buffer size fileid :}
-    BEGIN  buffer size fileid READ-LINE THROW  0=  SWAP size <  OR  UNTIL ;
-
-: READ-LINES ( request fileid buffer -- request )
-    {: fileid buffer :}
-    BEGIN  buffer LINE-LIMIT 1+ fileid READ-LINE THROW  WHILE
-        DUP LINE-LIMIT > IF
-            DROP  buffer LINE-LIMIT 1+ fileid SKIP-REST  1 OTHERS +!
-        ELSE
-            buffer SWAP TALLY
-        THEN
-    REPEAT  DROP ;
-
-: TALLY-LINES ( fileid -- )
-    REQUEST [: SWAP LINE-LIMIT 1+ ['] READ-LINES ALLOCATE-EXECUTE  DROP ;] ALLOCATE-EXECUTE ;
+: TALLY-LINE ( request addr u flag -- request )  IF  2DROP  1 OTHERS +!  ELSE  TALLY  THEN ;
 
 : TALLY-ALL ( fileid -- )
-    ['] TALLY-LINES CATCH ?DUP IF
-        NIP  REQUESTS @ OTHERS @ + 1+  S" Stopped reading at line %d." FORMAT THROW$
-    THEN ;
+    REQUEST [: SWAP LINE-LIMIT ['] TALLY-LINE EACH-LINE-UP-TO  DROP ;] ALLOCATE-EXECUTE ;
 
 : MEAN ( n1 n2 -- n3 )  >R 2* R@ + R> 2* / ;
 
@@ -543,7 +505,7 @@ VARIABLE SLOWEST
         rows 1-
     ELSE  0  THEN ;
 
-: .CSV ( u -- )  ." path,requests,mean_ms" CR  SORT-PATHS  PATHS ['] .CSV-PATH EACH-KEY  DROP ;
+: .CSV-REPORT ( u -- )  ." path,requests,mean_ms" CR  SORT-PATHS  PATHS ['] .CSV-PATH EACH-KEY  DROP ;
 
 ' .TEXT VALUE PRINTER
 
@@ -572,7 +534,7 @@ TOP 1 < [IF]  TOP S" --top needs a number above 0, not %d." FORMAT USAGE-ERROR  
 
 : PRINTER-FOR ( addr u -- xt )
     2DUP S" text" COMPARE 0= IF  2DROP ['] .TEXT EXIT  THEN
-    2DUP S" csv" COMPARE 0= IF  2DROP ['] .CSV EXIT  THEN
+    2DUP S" csv" COMPARE 0= IF  2DROP ['] .CSV-REPORT EXIT  THEN
     S" --format needs text or csv, not %s." FORMAT USAGE-ERROR ;
 
 REPORT-FORMAT PRINTER-FOR TO PRINTER
@@ -627,7 +589,7 @@ ROTATION ' ROTATE FILE-SYSTEM-EXECUTE
 T{ S" access.log" ROTATION ' READ-LOG FILE-SYSTEM-EXECUTE S\" two\none\nnow\n" COMPARE -> 0 }T
 T{ S" error.log" ROTATION ' READ-LOG FILE-SYSTEM-EXECUTE S\" elsewhere\n" COMPARE -> 0 }T
 T{ S" missing.log" ROTATION ' READ-LOG ' FILE-SYSTEM-EXECUTE CATCH NIP NIP NIP NIP -> -69 }T
-T{ -69 ERROR$ S" Unable to read missing.log." COMPARE -> 0 }T
+T{ -69 ERROR$ S" File not found: missing.log" COMPARE -> 0 }T
 
 TESTING REPORT
 
@@ -639,7 +601,7 @@ FEW ' WRITE-FEW FILE-SYSTEM-EXECUTE
 
 T{ 5 FEW-REPORT S\" Requests: 4, from 2 clients\nStatuses: 2xx 2, 3xx 1, 5xx 1\nTimes: median 16ms, 95th percentile 812ms, slowest 952ms\nBusiest paths:\nPath       Requests  Mean ms\n/readings         2       16\n/                 1        3\n/alerts           1      952\nOther lines: 1\n" COMPARE -> 0 }T
 T{ 1 FEW-REPORT S\" Busiest paths:\nPath       Requests  Mean ms\n/readings         2       16\nOther lines: 1\n" STRING-SUFFIX? -> TRUE }T
-T{ ' .CSV TO PRINTER  2 FEW-REPORT  ' .TEXT TO PRINTER  S\" path,requests,mean_ms\n\"/readings\",2,16\n\"/\",1,3\n" COMPARE -> 0 }T
+T{ ' .CSV-REPORT TO PRINTER  2 FEW-REPORT  ' .TEXT TO PRINTER  S\" path,requests,mean_ms\n\"/readings\",2,16\n\"/\",1,3\n" COMPARE -> 0 }T
 
 MEMORY-SYSTEM VALUE NOTHING
 : WRITE-NOTHING ( -- )  S\" not a request\n\n" S" access.log" SPIT-FILE ;
@@ -667,7 +629,7 @@ MEMORY-SYSTEM VALUE DAMAGED
     S\" 2026-12-14T00:01:00Z 192.0.2.4 GET / 200 1187 2ms\n" S" access.log" SPIT-FILE ;
 DAMAGED ' DAMAGE FILE-SYSTEM-EXECUTE
 T{ S" access.log" 5 DAMAGED ' REPORTED ' FILE-SYSTEM-EXECUTE CATCH NIP NIP NIP NIP NIP -> -39 }T
-T{ -39 ERROR$ S" Stopped reading at line 1: Unexpected end of file." COMPARE -> 0 }T
+T{ -39 ERROR$ S" Unable to read line 1: Unexpected end of file." COMPARE -> 0 }T
 
 ROTATION FREE THROW  FEW FREE THROW  NOTHING FREE THROW  LONG FREE THROW  DAMAGED FREE THROW
 PRINTED $FREE

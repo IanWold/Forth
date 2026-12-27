@@ -35,6 +35,12 @@ T{ S" ab" S" (?<late>a)(b)" MATCH? 1 GROUP S" b" S= 2 GROUP S" a" S= -> TRUE TRU
 T{ S" abc" MATCHED SWAP CMOVE MATCHED 3 S" b" MATCH? 'x' MATCHED CHAR+ C! 0 GROUP S" b" S= -> TRUE TRUE }T
 T{ S" xyz" S" (y)" MATCH? DROP S" x" S" (" ' MATCH? CATCH NIP NIP NIP NIP 1 GROUP S" y" S= -> -268 TRUE }T
 T{ ' GROUP CATCH -> -4 }T
+: BOTH-GROUPS ( -- flag1 flag2 )  S" width = 80" S" (\w+)\s*=\s*(\d+)" MATCH? DROP  1 GROUP 2 GROUP  S" 80" S= >R  S" width" S= R> ;
+T{ BOTH-GROUPS -> TRUE TRUE }T
+T{ S" 2026-12-25" S" (\d+)-(\d+)-(\d+)" MATCH? DROP  3 GROUP 1 GROUP 2 GROUP  S" 12" S= >R S" 2026" S= >R S" 25" S= R> R> -> TRUE TRUE TRUE }T
+T{ S" key: value" S" (\w+): (\w+)" MATCH? DROP  2 GROUP S" (a)(l)" MATCH? 1 GROUP S" a" S= 0 GROUP S" al" S= -> TRUE TRUE TRUE }T
+T{ S" a😀b-c" S" (.😀)(b)" MATCH? DROP  2 GROUP 1 GROUP S" a😀" S= >R S" b" S= R> -> TRUE TRUE }T
+T{ S" key=val" SCANNER  S" (\w+)=" 2 PICK SCAN? DROP  1 GROUP  S" (\w+)" 4 PICK SCAN? DROP  1 GROUP S" val" S= >R S" key" S= R>  ROT FREE -> TRUE TRUE 0 }T
 
 TESTING EACH-MATCH
 
@@ -209,7 +215,7 @@ T{ S" \s*" TOKEN? S" x" TOKEN? SC SCAN-LINE -> TRUE FALSE 1 1 }T
 T{ SC FREE THROW -> }T
 
 T{ -1 MATCHED ! 'z' MATCHED CHAR+ ! MATCHED 2 SCANNER TO SC -> }T
-T{ S" ." TOKEN? TOKEN DROP @ SC SCAN-REST DROP @ -> TRUE $FFFD 'z' }T
+T{ S" ." TOKEN? TOKEN DROP @ SC SCAN-REST DROP @ -> TRUE -1 'z' }T
 T{ SC FREE THROW -> }T
 
 T{ 0 ' SCAN-REST CATCH NIP -> -269 }T
