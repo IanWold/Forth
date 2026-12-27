@@ -179,8 +179,9 @@ internal static partial class Words {
             PBKDF2-SHA256 is for compatibility with the formats and systems that already keep keys made with PBKDF2, and the key is the same as the one Python's hashlib.pbkdf2_hmac makes with SHA-256.
             For new passwords, use PASSWORD-HASH from the crypto package, which uses Argon2id, as OWASP recommends first.
             The rounds make it slow on purpose, so that someone who gets the keys can't try many passwords to find one that makes them.
-            OWASP recommends 600000 rounds, which take about a quarter of a second on a recent laptop.
-            That's about four times as long as OpenSSL's PBKDF2 takes, since Ian's Forth doesn't use the processor's SHA instructions, so in the same time a program affords a quarter of the rounds, which makes guessing four times cheaper.
+            OWASP recommends 600000 rounds, which take about a quarter of a second on a recent x64 laptop.
+            That's about four times as long as OpenSSL's PBKDF2 takes there, since .NET doesn't give Ian's Forth the processor's SHA instructions on x64, so in the same time a program affords a quarter of the rounds, which makes guessing four times cheaper.
+            On an Arm64 processor with SHA-256 instructions, as every Apple silicon Mac has, it uses them, so it's faster there.
             Store the key rather than the password, and check a password by making its key again and comparing them with DIGEST?.
             Each password needs a salt of its own, such as 16 bytes from RANDOM-BYTES, kept with the key, so that two people with the same password don't get the same key.
             It works on copies of the password and the salt outside Forth's memory, and doesn't clear the copies afterwards, so the password can stay in the process's memory until that memory is reused.

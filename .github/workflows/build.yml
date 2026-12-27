@@ -89,6 +89,7 @@ jobs:
           os: ubuntu-24.04-arm
           compile: cc -shared -fPIC -O1 -pthread
           library: lib{0}.so
+          without-sha: armv8-a%2C-sha1%2C-sha2
         - platform: win-x64
           os: windows-latest
           compile: clang --target=x86_64-pc-windows-msvc -shared -O1 -D_CRT_SECURE_NO_WARNINGS
@@ -101,6 +102,7 @@ jobs:
           os: windows-11-arm
           compile: clang --target=aarch64-pc-windows-msvc -shared -O1 -D_CRT_SECURE_NO_WARNINGS
           library: '{0}.dll'
+          without-sha: armv8-a%2C-sha1%2C-sha2
         - platform: osx-x64
           os: macos-15-intel
           compile: cc -shared -O1
@@ -109,6 +111,7 @@ jobs:
           os: macos-latest
           compile: cc -shared -O1
           library: lib{0}.dylib
+          without-sha: apple-m1%2C-sha1%2C-sha2
     defaults:
       run:
         shell: bash
@@ -152,6 +155,17 @@ jobs:
     - name: Compare the hashes with .NET's
       env:
         IANS_FORTH: ${{ github.workspace }}/output/ians-forth
+      run: dotnet test --project Forth.Tests --filter-class Forth.Tests.HashComparisonTests
+    - name: Publish without the SHA instructions
+      if: matrix.without-sha
+      run: dotnet publish Forth/Forth.csproj -c Release -r ${{ matrix.platform }} -p:IlcInstructionSet=${{ matrix.without-sha }} -o output-without-sha
+    - name: Test the hashes against published vectors on the binary without the SHA instructions
+      if: matrix.without-sha
+      run: output-without-sha/ians-forth --test Forth.Tests/Programs/vectortest.fth
+    - name: Compare the hashes with .NET's on the binary without the SHA instructions
+      if: matrix.without-sha
+      env:
+        IANS_FORTH: ${{ github.workspace }}/output-without-sha/ians-forth
       run: dotnet test --project Forth.Tests --filter-class Forth.Tests.HashComparisonTests
     - name: Test the reference applications
       run: for app in Examples/*/project.fth; do (cd "$(dirname "$app")" && ../../output/ians-forth --test tests/*.fth) || exit 1; done

@@ -845,9 +845,10 @@ They're fixed algorithms with no parsing in them, so a system library's stream o
 .NET's would add about a millisecond to every run that hashes, which includes every project with packages, since REQUIRE checks the lock file's hashes.
 And on Linux, .NET's would make libssl something a built-in word needs from the system, and without it the process ends before any CATCH sees why.
 
-The cost is speed on large inputs, where OpenSSL uses the processor's SHA instructions and runs up to seven times faster, though below a few hundred kilobytes in a run, Ian's Forth's code finishes before OpenSSL would have loaded.
+The cost is speed on large inputs on x64, where OpenSSL uses the processor's SHA instructions and runs up to seven times faster, though below a few hundred kilobytes in a run, Ian's Forth's code finishes before OpenSSL would have loaded.
 PBKDF2 is where speed is part of security, since slower code affords fewer rounds in the same time, so PBKDF2-SHA256 is for the formats that already use it, and new passwords go to the crypto package's Argon2id.
 As .NET exposes the processor's SHA instructions, Ian's Forth's own code uses them, with the plain code kept and tested beside each one.
+So far .NET has them only on Arm64, for SHA-1 and SHA-256, which use them whenever the processor has them, as every Apple silicon Mac does, and HMAC and PBKDF2 use them through those two.
 
 ## Everything explains itself
 

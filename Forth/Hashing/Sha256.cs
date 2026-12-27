@@ -1,5 +1,8 @@
 using System.Buffers.Binary;
 using System.Numerics;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.Arm;
+using ArmSha256 = System.Runtime.Intrinsics.Arm.Sha256;
 
 namespace Forth;
 
@@ -19,6 +22,12 @@ internal class Sha256() : Digest(64, 32) {
     private readonly uint[] schedule = new uint[64];
 
     protected override void Compress(ReadOnlySpan<byte> data) {
+        if (ArmSha256.IsSupported) {
+            CompressWithArm(data);
+
+            return;
+        }
+
         var w = schedule;
 
         for (var i = 0; i < 16; i++) {
@@ -49,6 +58,27 @@ internal class Sha256() : Digest(64, 32) {
         hash[5] += f;
         hash[6] += g;
         hash[7] += h;
+    }
+
+    private void CompressWithArm(ReadOnlySpan<byte> data) {
+        var abcd = Vector128.Create(hash);
+        var efgh = Vector128.Create(hash, 4);
+        var w0 = AdvSimd.ReverseElement8(Vector128.Create(data).AsUInt32());
+        var w1 = AdvSimd.ReverseElement8(Vector128.Create(data[16..]).AsUInt32());
+        var w2 = AdvSimd.ReverseElement8(Vector128.Create(data[32..]).AsUInt32());
+        var w3 = AdvSimd.ReverseElement8(Vector128.Create(data[48..]).AsUInt32());
+
+        for (var i = 0; i < 64; i += 4) {
+            var wk = w0 + Vector128.Create(Rounds, i);
+            var before = abcd;
+
+            abcd = ArmSha256.HashUpdate1(abcd, efgh, wk);
+            efgh = ArmSha256.HashUpdate2(efgh, before, wk);
+            (w0, w1, w2, w3) = (w1, w2, w3, ArmSha256.ScheduleUpdate1(ArmSha256.ScheduleUpdate0(w0, w1), w2, w3));
+        }
+
+        (abcd + Vector128.Create(hash)).CopyTo(hash);
+        (efgh + Vector128.Create(hash, 4)).CopyTo(hash, 4);
     }
 
     protected override void Write(Span<byte> digest) {

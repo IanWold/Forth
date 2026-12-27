@@ -1022,7 +1022,7 @@ S" correct horse" PASSWORD? .  \ -1
 S" Correct horse" PASSWORD? .  \ 0
 ```
 
-The 600,000 rounds take about a quarter of a second, which nobody signing in will notice, but which makes guessing slow. OpenSSL's PBKDF2 does them about four times faster, since it uses the processor's SHA instructions and Ian's Forth's own doesn't, so in the same quarter of a second a program using OpenSSL affords four times the rounds, which is one more reason to use Argon2id for new passwords.
+The 600,000 rounds take about a quarter of a second on a recent x64 laptop, which nobody signing in will notice, but which makes guessing slow. On x64, OpenSSL's PBKDF2 does them about four times faster, since it uses the processor's SHA instructions and .NET doesn't give them to Ian's Forth's own code there, so in the same quarter of a second a program using OpenSSL affords four times the rounds, which is one more reason to use Argon2id for new passwords.
 
 The six-digit codes that authenticator apps show for two-factor sign-in come from `HMAC-SHA1` of the time, counted in steps of 30 seconds, with a secret key that the app got in base32. This works one out:
 
