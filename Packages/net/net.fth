@@ -549,19 +549,20 @@ WINDOWS [IF]
         code WINHTTP-INVALID-URL =  code WINHTTP-UNRECOGNIZED-SCHEME = OR IF  -275  ELSE  -274  THEN
         code REASON record UNREACHED ;
 
+    : USERS+! ( n place -- )  NATIVE-CELL+ DUP NATIVE@ ROT + SWAP NATIVE! ;
+
     : SESSION ( record -- n )
         {: record :}
         OPENED-SESSION @ 0= IF
-            2 CELLS ALLOCATE THROW {: place :}
-            0 place CELL+ !
+            2 NATIVE-CELLS NATIVE-ALLOCATE THROW {: place :}
             AUTOMATIC-PROXY 0 WIN-OPEN  ?DUP 0= IF  0 0 WIN-OPEN  THEN
-            ?DUP 0= IF  place FREE DROP  record FAILED  THEN
-            place !  place OPENED-SESSION !
+            ?DUP 0= IF  place NATIVE-FREE DROP  record FAILED  THEN
+            place NATIVE!  place OPENED-SESSION !
         THEN
-        OPENED-SESSION @  DUP record SESSION-OF !  1 OVER CELL+ +!  @ ;
+        OPENED-SESSION @  DUP record SESSION-OF !  1 OVER USERS+!  NATIVE@ ;
 
     : RETIRED ( place -- )
-        DUP CELL+ @ 0=  OVER OPENED-SESSION @ <> AND IF  DUP @ WIN-CLOSE DROP  FREE DROP EXIT  THEN
+        DUP NATIVE-CELL+ NATIVE@ 0=  OVER OPENED-SESSION @ <> AND IF  DUP NATIVE@ WIN-CLOSE DROP  NATIVE-FREE DROP EXIT  THEN
         DROP ;
 
     : COOKIES-CLEARED ( -- )
@@ -718,7 +719,7 @@ WINDOWS [IF]
         {: record :}
         record HANDLE @ ?DUP IF  WIN-CLOSE DROP  THEN
         record CONNECTION @ ?DUP IF  WIN-CLOSE DROP  THEN
-        record SESSION-OF @ ?DUP IF  -1 OVER CELL+ +!  RETIRED  THEN
+        record SESSION-OF @ ?DUP IF  -1 OVER USERS+!  RETIRED  THEN
         record SCRATCH @ ?DUP IF  NATIVE-FREE DROP  THEN
         record SPOKEN $FREE ;
 
@@ -941,7 +942,7 @@ WINDOWS [IF]
 
     : TAKEN-PLAIN ( secure -- )
         {: secure :}
-        4 0 DO  I AT-INPUTS secure AT SLOT secure PLAIN-FROM  LOOP
+        4 1 DO  I AT-INPUTS secure AT SLOT secure PLAIN-FROM  LOOP
         secure EXTRA-SLOT secure MOVED-EXTRA ;
 
     : DECRYPTED ( secure -- u )

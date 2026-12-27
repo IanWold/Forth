@@ -77,6 +77,7 @@ jobs:
   c-libraries:
     name: c-libraries (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -140,9 +141,13 @@ jobs:
     - name: Test the serial package
       run: output/ians-forth --test Forth.Tests/Programs/serialtest.fth
     - name: Test the net package against a local server
-      run: output/ians-forth --test Forth.Tests/Programs/httptest.fth
+      run: |
+        output/ians-forth --test Forth.Tests/Programs/httptest.fth | tee "$RUNNER_TEMP/httptest.txt"
+        if grep -qE ' left [0-9]+ (blocks? of memory allocated|files? open)' "$RUNNER_TEMP/httptest.txt"; then exit 1; fi
     - name: Test TLS sockets against github.com
-      run: output/ians-forth --test Forth.Tests/Programs/tlstest.fth
+      run: |
+        output/ians-forth --test Forth.Tests/Programs/tlstest.fth | tee "$RUNNER_TEMP/tlstest.txt"
+        if grep -qE ' left [0-9]+ (blocks? of memory allocated|files? open)' "$RUNNER_TEMP/tlstest.txt"; then exit 1; fi
     - name: Test the sqlite package against the system's SQLite
       run: output/ians-forth --test Forth.Tests/Programs/sqlitetest.fth
     - name: Leave the packages out of coverage
