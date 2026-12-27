@@ -15,6 +15,15 @@ internal record WordRecord(Word Word, string Name, string WordList, string Set, 
 
     public string Line1 => Effect is null ? Name : $"{Name} {Effect}";
 
+    public string From =>
+        Origin == "standard" && Standard.Set(Name) is { } set
+            ? $"From the {set} word set of the Forth 2012 standard."
+            : Package is not { } package
+                ? "From Ian's Forth."
+                : FirstParty.List(package) is { } list
+                    ? $"From the {package} package, so `REQUIRE {package}` and `ALSO {list}` first."
+                    : $"From the {package} package, so `REQUIRE {package}` first.";
+
     public IEnumerable<string> Blocks() =>
         (Written.Split('\n', 2) is [_, var body] ? body : "").Trim('\n').Split("\n\n").Where(block => block.Length > 0);
 

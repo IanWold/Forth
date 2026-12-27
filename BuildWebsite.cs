@@ -5,6 +5,7 @@
 
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Forth;
 using Metalsharp;
@@ -29,6 +30,29 @@ var address = new Regex(@"\b(?:href|src)=""(?<target>[^""]*)""");
 var identifier = new Regex(@"\bid=""(?<id>[^""]*)""");
 var external = new Regex(@"^(?:[a-z][a-z0-9+.-]*:|//)", RegexOptions.IgnoreCase);
 var version = new Regex(@"(?<=^\$ ians-forth --version\n)Ian's Forth .*$", RegexOptions.Multiline);
+var inline = new Regex(@"<pre\b[\s\S]*?</pre>|<a\b[\s\S]*?</a>|<code>(?<name>[^<]*)</code>");
+var titled = new Regex(@"^#+ \[(?<title>[^\]]+)\]\((?<page>\w+)\.md\)", RegexOptions.Multiline);
+var section = new Regex(@"<h(?<level>[1-6]) id=""(?<id>[^""]*)"">(?<text>.*?)</h\k<level>>");
+var only = new Regex(@"^<a href=""(?<target>[^""]*)"">[^<]*</a>$");
+var quoted = new Regex(@"`([^`]*)`");
+
+SetPage[] sets = [
+    .. Catalog.BuiltIn.Concat(Catalog.Official)
+        .Select(set => new SetPage(
+            set.Name,
+            set.Label,
+            Words.Page(set.Name),
+            set.Layer,
+            set.Package is null && set.WordList != "FORTH" || set.Package is { } named && set.WordList != named ? set.WordList : null,
+            set.Package,
+            [.. set.Words.Select(record => new Entry(record.Name, record.Written, $"{Words.Page(set.Name)}.html#{Uri.EscapeDataString(record.Name)}", record.From, record.Effect ?? "", record.About))],
+            set
+        )),
+];
+
+var links = sets
+    .SelectMany(set => set.Entries)
+    .ToDictionary(entry => entry.Name, entry => entry.Link);
 
 new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutput")
     .AddInput("Docs", "./")
@@ -51,24 +75,6 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
         }
     })
     .Use(project => {
-        SetPage[] sets = [
-            .. Catalog.BuiltIn.Concat(Catalog.Official)
-                .Select(set => new SetPage(
-                    set.Name,
-                    set.Label,
-                    Words.Page(set.Name),
-                    set.Layer,
-                    set.Package is null && set.WordList != "FORTH" || set.Package is { } named && set.WordList != named ? set.WordList : null,
-                    set.Package,
-                    [.. set.Words.Select(record => new Entry(record.Name, record.Written, record.Reference![Words.Site.Length..]))],
-                    set
-                )),
-        ];
-
-        var links = sets
-            .SelectMany(set => set.Entries)
-            .ToDictionary(entry => entry.Name, entry => entry.Link);
-
         var places = sets
             .SelectMany(set => set.Entries.Select(entry => (entry.Name, set.Page)))
             .ToDictionary(entry => entry.Name, entry => entry.Page);
@@ -98,7 +104,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     }
 
                     if (block.StartsWith("See also")) {
-                        return $"<p>See also: {string.Join(", ", block[10..].Split(", ").Select(name => $"<a href=\"{links[name]}\"><code>{WebUtility.HtmlEncode(name)}</code></a>"))}</p>";
+                        return $"<p>See also: {string.Join(", ", block[10..].Split(", ").Select(name => $"<a href=\"{Address(name)}\"><code>{WebUtility.HtmlEncode(name)}</code></a>"))}</p>";
                     }
 
                     return $"<p>{WebUtility.HtmlEncode(block)}</p>";
@@ -108,7 +114,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     <hr>
                     <article id="{name}">
                     <h3><code>{name}</code></h3>
-                    <p><samp>{WebUtility.HtmlEncode(blocks[0])}</samp></p>
+                    <p><samp>{WebUtility.HtmlEncode(blocks[0])}</samp><br>{quoted.Replace(WebUtility.HtmlEncode(entry.From), "<code>$1</code>")}</p>
                     {string.Join('\n', blockHtmls)}
                     </article>
                     """;
@@ -157,6 +163,11 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 return $"<h{level} id=\"{(count == 0 ? anchor : $"{anchor}-{count}")}\">{text}</h{level}>";
             });
 
+            html = inline.Replace(html, match => match.Groups["name"].Success && WebUtility.HtmlDecode(match.Groups["name"].Value) is var name && links.ContainsKey(name)
+                ? $"<a href=\"{Address(name)}\">{match.Value}</a>"
+                : match.Value
+            );
+
             file.Contents = Encoding.UTF8.GetBytes(html);
         }
     })
@@ -195,8 +206,21 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             var html = new StringBuilder();
             var at = 0;
 
-            foreach (var mark in Highlighter.Scan(state, line, reading).Where(mark => mark.Role is not (Role.Plain or Role.Unknown))) {
-                html.Append(WebUtility.HtmlEncode(line[at..mark.Start])).Append(Span(line[mark.Start..mark.End], mark.Role));
+            foreach (var mark in Highlighter.Scan(state, line, reading)) {
+                var text = line[mark.Start..mark.End];
+                var name = mark.Role == Role.Unknown && FirstParty.TryGetWord(text, out var packaged, out _)
+                    ? packaged.Name
+                    : mark.Word?.Name;
+                var painted = mark.Role is Role.Plain or Role.Unknown ? WebUtility.HtmlEncode(text) : Span(text, mark.Role);
+
+                if (name is not null && links.ContainsKey(name)) {
+                    painted = $"<a href=\"{Address(name)}\">{painted}</a>";
+                }
+                else if (mark.Role is Role.Plain or Role.Unknown) {
+                    continue;
+                }
+
+                html.Append(WebUtility.HtmlEncode(line[at..mark.Start])).Append(painted);
                 at = mark.End;
             }
 
@@ -205,6 +229,107 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
 
         static string Span(string text, Role role) =>
             $"<span class=\"{role.ToString().ToLowerInvariant()}\">{WebUtility.HtmlEncode(text)}</span>";
+    })
+    .Use(project => {
+        var titles = titled.Matches(File.ReadAllText("Docs/Guides.md"))
+            .ToDictionary(match => match.Groups["page"].Value.ToLowerInvariant(), match => match.Groups["title"].Value);
+
+        var written = project.InputFiles.Where(file => file.Extension == ".md").Select(file => file.Name).ToHashSet();
+
+        var words = sets.SelectMany(set => set.Entries.Select(entry => (string[])[entry.Name, entry.Effect, set.Label, entry.About, entry.Link]));
+
+        var pages = project.OutputFiles
+            .Where(file => file.Extension == ".html" && written.Contains(file.Name))
+            .SelectMany(file => section.Matches(file.Text).Select(match => (string[])[
+                Plain(match.Groups["text"].Value),
+                file.Name == "index"
+                    ? "Ian's Forth"
+                    : titles.GetValueOrDefault(file.Name) ?? (string)file.Metadata["title"],
+                only.Match(match.Groups["text"].Value) is { Success: true } page
+                    ? page.Groups["target"].Value
+                    : $"{file.Name}.html#{match.Groups["id"].Value}",
+            ]))
+            .Concat(sets.Select(set => (string[])[set.Heading, "Reference", $"{set.Page}.html"]));
+
+        project.AddOutput(new MetalsharpFile(
+            $$"""
+            const index = {{JsonSerializer.Serialize(new { words, pages })}};
+            const box = document.querySelector(".search");
+            const input = box.querySelector("input");
+            const list = box.querySelector("ol");
+            const small = new Set(["a", "an", "the", "of", "to", "in", "on", "is", "it", "its", "and", "or", "for", "from", "with", "by", "at", "as", "be", "that", "this", "how", "do", "does", "what"]);
+            const tokens = text => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+            const same = (token, term) => token.startsWith(term) && token.length - term.length <= 3;
+            const escape = text => text.replace(/[&<>"]/g, character => `&#${character.charCodeAt(0)};`);
+
+            const entries = [
+                ...index.words.map(([name, effect, where, about, href]) => ({ name, effect, where, about, href, word: 1 })),
+                ...index.pages.map(([name, where, href]) => ({ name, effect: "", where, about: "", href, word: 0 })),
+            ].map(entry => ({ ...entry, key: entry.name.toLowerCase(), names: tokens(entry.name), text: tokens(`${entry.effect} ${entry.where} ${entry.about}`) }));
+
+            function find(query) {
+                const terms = tokens(query).filter(term => term.length > 1);
+                const asked = terms.some(term => !small.has(term)) ? terms.filter(term => !small.has(term)) : terms;
+                const found = [];
+
+                for (const entry of entries) {
+                    const tier = entry.key === query ? 0 : entry.key.startsWith(query) ? 1 : 2;
+                    const places = tier < 2 ? [] : asked.map(term => entry.names.some(token => same(token, term)) ? 3 : entry.text.some(token => same(token, term)) ? 1 : 0);
+                    const matched = places.filter(place => place > 0).length;
+
+                    if (tier < 2 || matched > 0) {
+                        found.push({ entry, tier, matched, score: places.reduce((sum, place) => sum + place, 0) });
+                    }
+                }
+
+                return found
+                    .sort((a, b) => a.tier - b.tier || b.matched - a.matched || b.score - a.score || b.entry.word - a.entry.word || a.entry.name.length - b.entry.name.length)
+                    .slice(0, 10)
+                    .map(match => match.entry);
+            }
+
+            function show() {
+                const query = input.value.trim().toLowerCase();
+                const found = query ? find(query) : [];
+
+                list.innerHTML = found
+                    .map(entry => `<li><a href="${escape(entry.href)}">${entry.word ? `<code>${escape(entry.name)}</code> <samp>${escape(entry.effect)}</samp>` : `<strong>${escape(entry.name)}</strong>`} <small>${escape(entry.where)}</small><span>${escape(entry.about)}</span></a></li>`)
+                    .join("") || "<li>Nothing matches.</li>";
+
+                list.hidden = !query;
+            }
+
+            input.addEventListener("input", show);
+            input.addEventListener("focus", show);
+
+            box.addEventListener("keydown", event => {
+                const stops = [input, ...list.querySelectorAll("a")];
+                const at = stops.indexOf(document.activeElement);
+
+                if (event.key === "Enter" && at === 0 && stops.length > 1) {
+                    stops[1].click();
+                }
+                else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                    event.preventDefault();
+                    stops[(at + (event.key === "ArrowDown" ? 1 : stops.length - 1)) % stops.length].focus();
+                }
+                else if (event.key === "Escape") {
+                    input.focus();
+                    list.hidden = true;
+                }
+            });
+
+            document.addEventListener("click", event => {
+                if (!box.contains(event.target)) {
+                    list.hidden = true;
+                }
+            });
+
+            show();
+            """
+            ,
+            "./search.js"
+        ));
     })
     .Use(project => {
         var guides = link.Matches(File.ReadAllText("Docs/Guides.md"))
@@ -255,6 +380,8 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                         .text { color: #e6db74; }
                         .comment, .faint { color: #AAA; }
                         .item { padding: 0 1ch; background: #666; color: white; }
+                        a, a:hover { color: inherit; }
+                        a:hover { text-decoration: underline; }
                     }
                     pre { position: relative; }
                     pre .copy { position: absolute; top: 0.5rem; right: 0.5rem; height: auto; margin: 0; padding: 0 1rem; border: none; border-radius: 0.3rem; background: #4a4a4a; color: #ddd; font-size: 1.2rem; font-weight: normal; line-height: 2.4rem; letter-spacing: normal; text-transform: none; user-select: none; opacity: 0; }
@@ -269,6 +396,18 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                         ul { display: flex; flex-wrap: wrap; column-gap: 3rem; list-style: none; }
                         a { display: block; color: #606c76; line-height: 6rem; white-space: nowrap; }
                         a:hover, a[aria-current] { color: #88bc20; }
+                    }
+                    header .search { position: relative; flex: 1 1 16rem; max-width: 32rem; align-self: center;
+                        @media (max-width: 40rem) { flex-basis: 100%; max-width: none; }
+                        input { margin: 0; }
+                        input:focus { border-color: #88bc20; }
+                        ol { position: absolute; z-index: 2; top: 100%; left: 0; width: min(48rem, calc(100vw - 4rem)); max-height: 70vh; overflow-y: auto; margin: 0.4rem 0 0; list-style: none; background: white; border: 0.1rem solid #d1d1d1; border-radius: 0.4rem; }
+                        li { margin: 0; padding: 0.8rem 1.2rem; }
+                        li:has(a) { padding: 0; }
+                        a { display: block; padding: 0.8rem 1.2rem; color: #606c76; line-height: 1.5; white-space: normal; }
+                        a:hover, a:focus { background: #f4f5f6; color: #606c76; }
+                        samp, small { color: #9b9b9b; }
+                        span { display: block; }
                     }
                     @media (max-width: 40rem) {
                         header { position: static; }
@@ -286,6 +425,10 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             <header>
                 <nav class="container">
                     <a href="index.html"><img src="./logo.svg" height="18" style="margin-bottom: -3px">&nbsp;&nbsp;Ian's Forth</a>
+                    <div class="search">
+                        <input type="search" aria-label="Search the words and pages" placeholder="Search" autocomplete="off" autocapitalize="none" spellcheck="false">
+                        <ol hidden></ol>
+                    </div>
                     <ul>
                         <li><a {% if page == "getstarted" %}aria-current="page" {% elsif page == "install" %}aria-current="true" {% endif %}href="getstarted.html">Get Started</a></li>
                         <li><a {% if page == "guides" %}aria-current="page" {% elsif guide %}aria-current="true" {% endif %}href="guides.html">Guides</a></li>
@@ -318,6 +461,8 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     });
                     pre.append(button);
                 }
+
+                document.querySelector(".search input").addEventListener("focus", () => document.body.append(Object.assign(document.createElement("script"), { src: "search.js" })), { once: true });
             </script>
             </body>
             </html>
@@ -326,9 +471,6 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
     .AddInput(new MetalsharpFile(
         filePath: "templates/reference.liquid",
         text: """
-            <input type="search" aria-label="Filter words" placeholder="Filter words, like DUP or &gt;R" autocomplete="off" autocapitalize="none" spellcheck="false">
-            <p class="empty" role="status" hidden>No words match.</p>
-
             {% for layer in layers %}
             <section class="layer">
                 <h2 id="{{ layer.Id }}">{{ layer.Heading }}</h2>
@@ -337,7 +479,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     <h3><a href="{{ set.Page }}.html">{{ set.Label }}</a></h3>
                     <p>
                     {% for entry in set.Entries %}
-                        <a href="{{ entry.Link | escape }}"><code>{{ entry.Name | escape }}</code></a>
+                        <a id="{{ entry.Name | escape }}" href="{{ entry.Link | escape }}"><code>{{ entry.Name | escape }}</code></a>
                     {% endfor %}
                     </p>
                 </section>
@@ -346,31 +488,17 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             {% endfor %}
 
             <script>
-                const filter = document.querySelector("input");
-                const empty = document.querySelector(".empty");
-                const layers = [...document.querySelectorAll(".layer")];
+                function forward() {
+                    const name = decodeURIComponent(location.hash.slice(1));
+                    const word = document.getElementById(name) ?? document.getElementById(name.toUpperCase());
 
-                filter.addEventListener("input", () => {
-                    const query = filter.value.trim().toUpperCase();
-
-                    for (const layer of layers) {
-                        const sets = [...layer.querySelectorAll(".set")];
-
-                        for (const set of sets) {
-                            const words = [...set.querySelectorAll("p a")];
-
-                            for (const word of words) {
-                                word.hidden = !word.textContent.includes(query);
-                            }
-
-                            set.hidden = words.every(word => word.hidden);
-                        }
-
-                        layer.hidden = sets.every(set => set.hidden);
+                    if (word?.matches(".set a")) {
+                        location.replace(word.href);
                     }
+                }
 
-                    empty.hidden = layers.some(layer => !layer.hidden);
-                });
+                window.addEventListener("hashchange", forward);
+                forward();
             </script>
             """
     ))
@@ -418,10 +546,16 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
     .Build();
 
 static string Anchor(string html) =>
-    Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]+>", "")).Trim().ToLowerInvariant(), @"[^\w\- ]", "").Replace(' ', '-');
+    Regex.Replace(Plain(html).ToLowerInvariant(), @"[^\w\- ]", "").Replace(' ', '-');
+
+static string Plain(string html) =>
+    WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]+>", "")).Trim();
+
+static string Address(string name) =>
+    $"reference.html#{Uri.EscapeDataString(name)}";
 
 record SetPage(string Heading, string Label, string Page, string Layer, string? List, string? Package, Entry[] Entries, SetRecord Set);
 
-record Entry(string Name, string Help, string Link);
+record Entry(string Name, string Help, string Link, string From, string Effect, string About);
 
 record Layer(string Heading, string Id, SetPage[] Sets);

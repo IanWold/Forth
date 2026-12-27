@@ -337,11 +337,11 @@ internal static partial class Words {
             Then come the lines of the file that hold the definition, as they are now, which is where EDIT would take you.
             A word from a package was loaded from the package's file, under packages.
 
-            A built-in word doesn't have a file to show, so LOCATE names its word set and its page in the reference instead:
+            A built-in word doesn't have a file to show, so LOCATE names its word set and its address in the reference instead:
 
                 LOCATE DUP
                 \ DUP is built in, in the Stack word set.
-                \ https://ian.wold.guru/Forth/reference-stack.html#DUP
+                \ https://ian.wold.guru/Forth/reference.html#DUP
 
             LOCATE isn't part of the Forth 2012 standard, so other Forths may not have it.
 

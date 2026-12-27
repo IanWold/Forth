@@ -58,6 +58,17 @@ public partial class PortabilityTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task DefinesTheWordsOnItsListOfTheStandardsWords() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(DefinesTheWordsOnItsListOfTheStandardsWords));
+        var names = Standard.Sets.SelectMany(set => set.Words).Distinct();
+
+        await File.WriteAllLinesAsync(Path.Combine(workspace, "standard.fth"), names.Select(name => $"[UNDEFINED] {name} [IF] .( {name}) CR [THEN]"), cancellation);
+
+        Assert.Equal(";CODE\nASSEMBLER\nCODE\nEDITOR\nFORGET\n", await Run(workspace, cancellation, "standard.fth"));
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task PrintsOneDocumentWithTheWordsOfEveryPlatformsBranch() {
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(nameof(PrintsOneDocumentWithTheWordsOfEveryPlatformsBranch));

@@ -34,6 +34,8 @@ Anything after `--` goes to `ians-forth` itself, so `dotnet run --project Forth 
 
 `dotnet run BuildWebsite.cs` writes the site to WebsiteOutput, from the pages in Docs and the help of every word. It also writes each reference page as Markdown, from the same help, for coding agents to read, and fails if a link names a page or a heading that the site doesn't have. Without a release it builds main's site, which says at the top that it's ahead of the latest release; `dotnet run BuildWebsite.cs 0.12.0` builds the site for 0.12.0.
 
+The search box on every page runs in the browser, from the search.js that the build writes, so the tests don't try it. When you change it, try these in a browser and check what comes first: `>`, `S"`, `."`, `?`, `:`, `>R` and `dup` find that word, `json` finds JSON, "read a file" finds READ-FILE, "read a file a line at a time" finds EACH-LINE, "random number" finds the Random numbers page, and "stack underflow" finds the Stack page.
+
 A release of Ian's Forth is one binary, built with Native AOT for each platform. Building one needs the [Native AOT prerequisites](https://learn.microsoft.com/dotnet/core/deploying/native-aot/#prerequisites) for your system, and takes longer than an ordinary build:
 
 ```sh

@@ -66,7 +66,7 @@ internal static class FindCommand {
                     ? shelf.Project.Where(set => set.Package == record.Package).SelectMany(set => set.Words)
                     : [];
 
-                output.Write(ReferencePage.Entry(record, record.Help, Link(shelf, own)));
+                output.Write(ReferencePage.Entry(record, record.Written, Link(shelf, own)));
             }
             else if (report is null) {
                 output.WriteWrapped(record.Help);

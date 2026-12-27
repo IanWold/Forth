@@ -79,9 +79,9 @@ internal static class Catalog {
 
         var standard = list == "FORTH" ? Standard.Contains(word.Name) : !help.Contains(WordRecord.NotStandard, StringComparison.Ordinal);
 
-        return new(word, word.Name, list, set.Heading, Layers.Of(set), standard ? "standard" : "ians-forth", null, Highlighter.Effect(word), "contract", help, help, Words.Address(set.Heading, word.Name), null, null);
+        return new(word, word.Name, list, set.Heading, Layers.Of(set), standard ? "standard" : "ians-forth", null, Highlighter.Effect(word), "contract", help, help, Words.Address(word.Name), null, null);
     }
 
     private static WordRecord Packaged(Word word, string heading, string package) =>
-        new(word, word.Name, FirstParty.List(package) ?? package, heading, Layers.Official, "ians-forth", package, Highlighter.Effect(word), null, FirstParty.Help(word, package).ReplaceLineEndings("\n"), word.Help.ReplaceLineEndings("\n"), Words.Address(heading, word.Name), null, null);
+        new(word, word.Name, FirstParty.List(package) ?? package, heading, Layers.Official, "ians-forth", package, Highlighter.Effect(word), null, FirstParty.Help(word, package).ReplaceLineEndings("\n"), word.Help.ReplaceLineEndings("\n"), Words.Address(word.Name), null, null);
 }

@@ -120,6 +120,8 @@ A program whose project.fth depends on the package types `REQUIRE roman` before 
 
 ## `.ROMAN ( n -- )`
 
+From the roman package, so `REQUIRE roman` first.
+
 Prints n in Roman numerals, with no space after it.
 It prints nothing for zero or a negative number.
 ```

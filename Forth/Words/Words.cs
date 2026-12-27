@@ -110,7 +110,7 @@ internal static partial class Words {
         foreach (var set in BuiltInSets) {
             foreach (var word in set.Words) {
                 if (word.Name.Equals(original, StringComparison.OrdinalIgnoreCase) && (set.List is { } named && !named.Equals(word.Name, StringComparison.OrdinalIgnoreCase) ? named : "FORTH").Equals(list, StringComparison.OrdinalIgnoreCase)) {
-                    return (set.Heading, Address(set.Heading, name));
+                    return (set.Heading, Address(name));
                 }
             }
         }
@@ -121,8 +121,8 @@ internal static partial class Words {
     public static string Page(string heading) =>
         $"reference-{heading.ToLowerInvariant().Replace(' ', '-')}";
 
-    public static string Address(string heading, string name) =>
-        $"{Site}{Page(heading)}.html#{Uri.EscapeDataString(name)}";
+    public static string Address(string name) =>
+        $"{Site}reference.html#{Uri.EscapeDataString(name)}";
 
     private static Dictionary<string, Dictionary<string, Word>> Combine(WordSet[] sets) {
         var forth = new Dictionary<string, Word>(512, StringComparer.OrdinalIgnoreCase);
