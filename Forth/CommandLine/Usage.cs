@@ -25,6 +25,7 @@ internal static class Usage {
         ("ians-forth --format", "Lay out every Forth file in the folder that project.fth is in"),
         ("ians-forth --format --check", "With either of those, report what would change, without changing anything"),
         ("ians-forth --lsp", "Run a language server for editors, over standard input and output"),
+        ("ians-forth --mcp", "Run an MCP server for coding agents, over standard input and output"),
         ("ians-forth --help WORD", "Explain a word"),
         ("ians-forth --search TEXT", "Find the words whose names or help match TEXT"),
         ("ians-forth --words", "List the word sets"),

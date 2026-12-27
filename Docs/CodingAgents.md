@@ -77,6 +77,36 @@ An agent that would rather read JSON can add `--json` to `--version`, `--help`, 
 
 A program's project file names the packages it uses. Each `DEPENDS` line in `project.fth` names a package and the version to use, an `IANS-FORTH` line names the oldest Ian's Forth the program works with, and `project.lock` records exactly what was fetched. Use the packages and the versions that the project names, rather than adding a package or changing a version, unless that's what you were asked to do. `ians-forth --get --check` checks the `packages` folder against the lock without git or the network, and the [Packages guide](Packages.md) covers the rest.
 
+## The commands as MCP tools
+
+An agent whose client speaks the Model Context Protocol, as Claude Code and VS Code do, can ask Ian's Forth through tools of its own rather than a shell. `ians-forth --mcp` is an MCP server that talks over standard input and output, and the client starts it, so in Claude Code, this adds it to a project, in a `.mcp.json` file that the project can keep with its code:
+
+```sh
+claude mcp add --scope project ians-forth -- ians-forth --mcp
+```
+
+In VS Code, the same goes in the project's `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "ians-forth": {
+      "type": "stdio",
+      "command": "ians-forth",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+The server needs Ian's Forth 0.12.0 or later. It speaks the 2026-07-28 version of the protocol, and the 2025-11-25 and 2025-06-18 versions before it, so a client that has yet to move to the newest one can use it too.
+
+Each of its six tools is a command from this guide. `search_words` is `--search`, `describe_word` is `--help` with a word's name, `list_words` is `--words`, `check_files` is `--check`, `run_tests` is `--test`, and `run_code` runs code as `-e` does, or a file with its arguments. A call's result is the JSON document that its command prints with `--json`, both as the structured result and as text, so what [Output for other programs](Scripting.md#output-for-other-programs) says about the documents holds for the tools too. A call is an error only where the command line would be one, which is when its arguments are wrong, or when its program ended without a document, as when something killed it. So a test that fails, a name that isn't a word, or a program that throws is a result like any other, with what went wrong in its `diagnostics`.
+
+The first four read without running anything, as their commands do, and mark themselves read-only, so a client can treat them as safe to run without asking you. `run_tests` and `run_code` run code, each call in a fresh `ians-forth`, so nothing that one call defines is there for the next, and the program's standard input is empty. What a program writes to standard error goes to the server's, which clients keep in a log, and paths are relative to the folder that the client started the server in, which is usually the project's.
+
+The server answers one call at a time, in the order they come, and sets no time limit on any of them, since only you or the agent know how long a program ought to take. A program that never ends runs until the agent cancels its call, which stops it. When the client stops the server, the server stops the program that's running first, except on Windows, where a client stops a server without warning, so the program carries on until it ends.
+
 ## Standard words and extensions
 
 Ian's Forth has nearly every word of the Forth 2012 standard, and a great many of its own. The help of a word that isn't in the standard says so near its end, the help of one that comes from another Forth says which, and some say what other Forths call a word like it:
@@ -181,9 +211,9 @@ An agent reads a great deal that someone else wrote: pages like this one, a pack
 
 ## Where to run what an agent writes
 
-A program runs with your authority, and so does every package it loads, so it can read and write your files, run other programs and use the network, as [Design Principles](Design.md#code-runs-with-your-authority) says. Code that an agent wrote is no different, and nothing in Ian's Forth limits what a program can do, since there's no sandbox or restricted mode. So run an agent, and the code it writes, where a mistake can't reach what matters, such as in a container or a virtual machine that has only the project's folder, or as a user of its own with no access to your files, keys and passwords.
+A program runs with your authority, and so does every package it loads, so it can read and write your files, run other programs and use the network, as [Design Principles](Design.md#code-runs-with-your-authority) says. Code that an agent wrote is no different, nor is code that it runs with the MCP server's `run_tests` and `run_code`, and nothing in Ian's Forth limits what a program can do, since there's no sandbox or restricted mode. So run an agent, and the code it writes, where a mistake can't reach what matters, such as in a container or a virtual machine that has only the project's folder, or as a user of its own with no access to your files, keys and passwords.
 
-Reading code needs none of that, since Ian's Forth's tools read a program without running it: `--help`, `--search`, `--words`, `--check`, the [language server](Editing.md), and `--get`, which reads project files with only the project words and fetches packages without loading them. Loading a file runs it, though, so to find out what a program does, read its files and `--check` them, rather than running it or loading it with `INCLUDE` or `REQUIRE`. Don't fetch a package or another program just to read it, either, unless that's what you were asked to do.
+Reading code needs none of that, since Ian's Forth's tools read a program without running it: `--help`, `--search`, `--words`, `--check`, the [language server](Editing.md), the four MCP tools that read, and `--get`, which reads project files with only the project words and fetches packages without loading them. Loading a file runs it, though, so to find out what a program does, read its files and `--check` them, rather than running it or loading it with `INCLUDE` or `REQUIRE`. Don't fetch a package or another program just to read it, either, unless that's what you were asked to do.
 
 ## Tracking down a failing word
 

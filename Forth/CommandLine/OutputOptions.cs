@@ -18,7 +18,7 @@ internal static class OutputOptions {
             ? "Use --json or --markdown, not both."
             : markdown && !Marked(arguments)
                 ? "--markdown works with --help WORD and --words SET."
-                : json && arguments is [] or ["--build" or "--get" or "--lsp" or "--format" or "--debug" or "--profile" or "--watch", ..]
+                : json && arguments is [] or ["--build" or "--get" or "--lsp" or "--mcp" or "--format" or "--debug" or "--profile" or "--watch", ..]
                     ? "--json works with --version, --help, --search, --words, --portability, --test, --check, and running files and code."
                     : null;
 

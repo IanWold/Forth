@@ -712,7 +712,7 @@ What isn't trusted is data from outside, such as files, sockets, web pages and a
 The words that read it limit how much a document can make them do, and they're tested with random and damaged input.
 
 Inspecting a program isn't running it, and an incomplete answer is better than one that runs your code.
-Tools read a program without running any of it: the editor's language server, `ians-forth --check`, the formatter, the site's highlighter and `ians-forth --get`.
+Tools read a program without running any of it: the editor's language server, `ians-forth --check`, the formatter, the site's highlighter, `ians-forth --get`, and the MCP server's tools other than `run_tests` and `run_code`.
 To learn what a program declares, the language server and `--check` run some of Ian's Forth's own words: the declaring words, such as CONSTANT, VARIABLE, CREATE, BEGIN-STRUCTURE, VOCABULARY and C-FUNCTION, and the stack, arithmetic, comparison and string words that work out the numbers they're given.
 They decide by which word it is, never by its name or its source, so a word of your own named CONSTANT, or a synonym for one, gains nothing.
 Your definitions, your immediate words, DOES> actions, deferred words, callbacks and C functions never run, and C-FUNCTION records a function's name and types without looking for it.
@@ -726,7 +726,7 @@ Inside these tools, the words that write files, run programs, use the network, l
 `--get` reads project files with only the project words, so a project file can't run code, and it fetches packages without loading them.
 Running code is always something you ask for.
 
-Code that a coding agent wrote is code you run with your authority, like any other.
+Code that a coding agent wrote is code you run with your authority, like any other, and so is code that it runs with the MCP server's `run_tests` and `run_code`, which tell its client that they can change anything.
 Nothing in Ian's Forth limits what a program can do, so run code you haven't read where a mistake can't reach what matters, such as in a container or as another user.
 
 There's no sandbox, no restricted mode for running a program, and no set of words that's safe to hand to code you don't trust.
@@ -821,7 +821,7 @@ A zip file lists up to 1,000,000 files in up to 64 MiB, a tar file read as a fil
 A gzip header's name or comment and a tar file's long name or extended header are up to 1 MiB each.
 B**MOD takes numbers of up to 65,536 bits, PARSE-SETTINGS reads a settings file of up to 1 MiB, and SLURP-FILE refuses a file of more than 64 MiB before reading any of it, since it could never fit in a string.
 PBKDF2-SHA256 takes from 1 to 10,000,000 rounds, which is about four seconds at most.
-The language server reads a message of up to 64 MiB, and skips a bigger one without keeping it.
+The language server and the MCP server read a message of up to 64 MiB, and skip a bigger one without keeping it.
 HTTP-SERVE reads a request's line and headers of up to 1 MB together, answering 431 past that, and closes a connection that waits 5 seconds for its next request.
 It answers 408 to a request whose line and headers haven't all arrived 10 seconds after their first byte, or whose body goes 5 seconds without a byte, so a client can't hold a connection, and the task that answers it, by sending slowly.
 A request whose path has . or .. segments or repeated slashes once it's decoded gets 301 to the cleaned path, and one with a NUL or a backslash gets 400, so REQUEST-PATH never has them, and a \ can't act as a folder's separator on Windows.
