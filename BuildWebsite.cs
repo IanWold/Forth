@@ -250,7 +250,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     }
                     header { position: sticky; top: 0; z-index: 1; margin-bottom: 3rem; border-bottom: 0.1rem solid whitesmoke; background: white; }
                     a { color: #88bc20; code { color: dimgray; } }
-                    a:hover>code { color: #88bc20; 
+                    a:hover>code { color: #88bc20; }
                     header nav { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 3rem;
                         ul, li { margin: 0; }
                         ul { display: flex; flex-wrap: wrap; column-gap: 3rem; list-style: none; }
