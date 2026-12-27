@@ -18,6 +18,8 @@ internal class Job(long address, string name) {
     public Func<bool>? Ready { get; set; }
     public bool Awakened { get; set; }
     public SemaphoreSlim Turn { get; } = new(0);
+    public long Took { get; set; } = -1;
+    public long Began { get; set; }
     public Stack<long> Stack { get; set; } = new();
     public Stack<long> ReturnStack { get; set; } = new();
     public Stack<double> Floats { get; set; } = new();

@@ -45,6 +45,8 @@ internal class ProgramOutput : Stream {
         Read(buffer.AsSpan(offset, count));
 
     public override int Read(Span<byte> destination) {
+        program.Share();
+
         while (true) {
             Task waiting;
 

@@ -68,6 +68,8 @@ internal class ProgramStream : Stream {
             throw new NotSupportedException();
         }
 
+        Interrupt(state.Scheduler.Stops());
+
         if (shares) {
             state.Output.Flush();
         }
@@ -176,6 +178,16 @@ internal class ProgramStream : Stream {
         Errors?.Dispose();
 
         return Status;
+    }
+
+    public void Share() =>
+        Interrupt(state.Scheduler.Share());
+
+    private void Interrupt(Result result) {
+        if (result is Error error) {
+            Stop();
+            throw new Interruption(error);
+        }
     }
 
     public void Await(Task task, CancellationTokenSource? cancel = null) {

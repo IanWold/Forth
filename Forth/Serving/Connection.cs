@@ -127,6 +127,11 @@ internal class Connection(Socket socket) {
 
     public Result Send(State state, ReadOnlyMemory<byte> bytes) {
         while (!bytes.IsEmpty && !Broken) {
+            if (state.Scheduler.Stops() is Error halted) {
+                Broken = true;
+                return halted;
+            }
+
             using var cancel = new CancellationTokenSource();
             var send = socket.SendAsync(bytes, SocketFlags.None, cancel.Token).AsTask();
 
@@ -188,6 +193,10 @@ internal class Connection(Socket socket) {
 
             if (!receive.IsCompletedSuccessfully || receive.Result == 0) {
                 break;
+            }
+
+            if (state.Scheduler.Share() is Error shared) {
+                return shared;
             }
         }
 
@@ -415,6 +424,11 @@ internal class Connection(Socket socket) {
 
         if (end == buffer.Length) {
             Array.Resize(ref buffer, buffer.Length * 2);
+        }
+
+        if (state.Scheduler.Share() is Error shared) {
+            Broken = true;
+            return shared;
         }
 
         using var cancel = new CancellationTokenSource();
