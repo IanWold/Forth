@@ -47,6 +47,7 @@ BEGIN-STRUCTURE TRANSFER
     FIELD: RELEASING
     FIELD: STREAMING
     FIELD: CONSUMED
+    FIELD: EXPECTED
     FIELD: PAUSED
     FIELD: HEADED
     FIELD: DONE
@@ -912,12 +913,25 @@ WINDOWS [IF]
         record -ROT 10 ['] RAW-LINE SPLIT DROP
         record FILLED @ record STATUS ! ;
 
+    : ANNOUNCED ( record -- n true | false )
+        {: record :}
+        S" HEAD" record VERB?  record STATUS @ 204 = OR  record STATUS @ 304 = OR IF  FALSE EXIT  THEN
+        0 record SCRATCH @ NATIVE-X!  8 record SCRATCH @ 8 + NATIVE-L!
+        record HANDLE @ QUERY-LENGTH QUERY-NUMBER64 OR record SCRATCH @ DUP 8 + WIN-QUERY 0= IF  FALSE EXIT  THEN
+        record SCRATCH @ NATIVE-X@ TRUE ;
+
     : DECLARED ( record -- )
         {: record :}
-        record LIMITS? 0=  S" HEAD" record VERB? OR  record STATUS @ 204 = OR  record STATUS @ 304 = OR IF  EXIT  THEN
-        0 record SCRATCH @ NATIVE-X!  8 record SCRATCH @ 8 + NATIVE-L!
-        record HANDLE @ QUERY-LENGTH QUERY-NUMBER64 OR record SCRATCH @ DUP 8 + WIN-QUERY 0= IF  EXIT  THEN
-        record SCRATCH @ NATIVE-X@  DUP 0<  SWAP record BODY-MOST > OR IF  record OVER-LIMIT  THEN ;
+        record LIMITS? 0= IF  EXIT  THEN
+        record ANNOUNCED IF  DUP 0<  SWAP record BODY-MOST > OR IF  record OVER-LIMIT  THEN  THEN ;
+
+    : EXPECTING ( record -- )
+        {: record :}
+        0 record CONSUMED !  -1 record EXPECTED !
+        S" Transfer-Encoding" ANSWERED?  S" Content-Encoding" ANSWERED? record RAW @ 0= AND  OR IF  EXIT  THEN
+        record ANNOUNCED IF  record EXPECTED !  THEN ;
+
+    : CUT-SHORT? ( record -- flag )  DUP CONSUMED @ SWAP EXPECTED @ < ;
 
     : READ-ROOM ( record -- n )
         DUP LIMITS? 0= IF  DROP ROOM EXIT  THEN
@@ -936,9 +950,11 @@ WINDOWS [IF]
             0= IF  DROP record FAILED  THEN
             ?DUP
         WHILE
+            DUP record CONSUMED +!
             record DESTINATION @ IF  record RECEIVED @ SWAP record SAVE-CHUNK  ELSE  record FILLED +!  THEN
             record DESTINATION @ 0=  record LIMITS? AND IF  record FILLED @ record BODY-MOST > IF  record OVER-LIMIT  THEN  THEN
-        REPEAT ;
+        REPEAT
+        record CUT-SHORT? IF  -274 S" The answer ends before its body does" record UNREACHED  THEN ;
 
     : HOP-CLOSED ( record -- )
         {: record :}
@@ -963,6 +979,7 @@ WINDOWS [IF]
         record ANSWERED-HOPS
         record FILLED @  0 record FILLED !  {: status :}
         record DECLARED
+        record EXPECTING
         record DESTINATION @ IF  ROOM record GROWN  THEN
         record READ-ALL
         status ;
@@ -971,6 +988,7 @@ WINDOWS [IF]
         {: record :}
         record ANSWERED-HOPS
         record FILLED @  0 record FILLED !  {: status :}
+        record EXPECTING
         0 record DEADLINE !
         record LIMITED
         ROOM record GROWN
@@ -980,11 +998,12 @@ WINDOWS [IF]
         NIP {: addr length record :}
         length 0= IF  0 0 EXIT  THEN
         record HANDLE @ WIN-AVAILABLE  0= IF  DROP 0 -70 EXIT  THEN
-        ?DUP 0= IF  0 0 EXIT  THEN
+        ?DUP 0= IF  0  record CUT-SHORT? -70 AND  EXIT  THEN
         {: available :}
         record HANDLE @ record RECEIVED @ length available MIN ROOM MIN WIN-READ  0= IF  DROP 0 -70 EXIT  THEN
         {: count :}
         record RECEIVED @ addr count NATIVE>
+        count record CONSUMED +!
         count 0 ;
 
     : RELEASED ( record -- )
@@ -1422,6 +1441,7 @@ WINDOWS [IF]
 
     : HEAD-PART ( a u record -- u2 )
         {: from count record :}
+        count 1 =  from NATIVE-C@ 13 = AND IF  count EXIT  THEN
         from count NATIVE>BYTES count record ANSWER-LINE
         record HEAD-OPEN @ 0=  count 3 < AND  from NATIVE-C@ BL < AND  record STATUS @ 200 < 0= AND IF
             record FOLLOWS? IF  TRUE record REDIRECTING !  0 EXIT  THEN

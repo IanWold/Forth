@@ -157,7 +157,43 @@ jobs:
         grep -q "The one definition ran." <<< "$report"
     - name: Test the hashes against published vectors
       run: output/ians-forth --test Forth.Tests/Programs/vectortest.fth
+    - name: Trace the cut 204 answers that hang WinHTTP
+      if: runner.os == 'Windows'
+      timeout-minutes: 2
+      continue-on-error: true
+      run: |
+        cat > cut204.fth <<'EOF'
+        REQUIRE net
+        ALSO NET
+        0 CREATE-SERVER VALUE DOOR
+        VARIABLE CALLS
+        CREATE LINE 4096 CHARS ALLOT
+        : CUT ( -- n )  0. S" CUT" GETENV >NUMBER 2DROP D>S ;
+        : LOGGED? ( -- flag )  CALLS @ 21 <  CALLS @ 1000 MOD 0= OR ;
+        : NOTE ( addr u -- )  LOGGED? IF  COUNTER . ." ms, connection " CALLS @ . TYPE CR  ELSE  2DROP  THEN ;
+        : HEARD ( fileid -- )
+            BEGIN  DUP LINE 4096 ROT READ-LINE THROW  WHILE  1 > WHILE  REPEAT  S" asked" NOTE DROP EXIT  THEN
+            S" closed without asking" NOTE 2DROP ;
+        : ANSWER ( fileid -- )
+            1 CALLS +!  S" opened" NOTE  DUP HEARD
+            S\" HTTP/1.1 204 No Content\r\n\r\n" DROP CUT ROT WRITE-FILE THROW  S" answered" NOTE ;
+        : GUARDED ( fileid -- )  ['] ANSWER CATCH ?DUP IF  ." The server threw " . CR DROP  THEN ;
+        : SERVING ( -- )  DOOR ['] GUARDED SERVE-ON ;
+        TASK SERVER  SERVER CONSTRUCT  ' SERVING SERVER START-TASK
+        5000 TO HTTP-TIMEOUT
+        : ASK ( -- )
+            COUNTER . ." ms, asking for the answer cut to " CUT . CR
+            DOOR SERVER-PORT S" http://localhost:%d/" FORMAT ['] HTTP-GET CATCH
+            ?DUP IF  >R 2DROP R>  DUP ERROR$ TYPE CR  ELSE  >R DROP FREE THROW R>  THEN
+            COUNTER . ." ms, gave " . ." after " CALLS @ . ." connections" CR ;
+        ASK
+        BYE
+        EOF
+        for cut in 25 26 27; do
+          CUT=$cut timeout 25 output/ians-forth cut204.fth || echo "Cut to $cut: exit code $?, and 124 means it hung."
+        done
     - name: Test the readers of untrusted input
+      timeout-minutes: 3
       run: output/ians-forth --test Forth.Tests/Programs/untrustedtest.fth
     - name: Compare the hashes with .NET's
       env:
