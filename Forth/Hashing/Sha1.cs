@@ -1,5 +1,8 @@
 using System.Buffers.Binary;
 using System.Numerics;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.Arm;
+using ArmSha1 = System.Runtime.Intrinsics.Arm.Sha1;
 
 namespace Forth;
 
@@ -8,6 +11,12 @@ internal class Sha1() : Digest(64, 20) {
     private readonly uint[] schedule = new uint[80];
 
     protected override void Compress(ReadOnlySpan<byte> data) {
+        if (ArmSha1.IsSupported) {
+            CompressWithArm(data);
+
+            return;
+        }
+
         var w = schedule;
 
         for (var i = 0; i < 16; i++) {
@@ -51,6 +60,32 @@ internal class Sha1() : Digest(64, 20) {
         hash[2] += c;
         hash[3] += d;
         hash[4] += e;
+    }
+
+    private void CompressWithArm(ReadOnlySpan<byte> data) {
+        var abcd = Vector128.Create(hash);
+        var e = Vector64.CreateScalar(hash[4]);
+        var w0 = AdvSimd.ReverseElement8(Vector128.Create(data).AsUInt32());
+        var w1 = AdvSimd.ReverseElement8(Vector128.Create(data[16..]).AsUInt32());
+        var w2 = AdvSimd.ReverseElement8(Vector128.Create(data[32..]).AsUInt32());
+        var w3 = AdvSimd.ReverseElement8(Vector128.Create(data[48..]).AsUInt32());
+
+        for (var i = 0; i < 20; i++) {
+            var next = ArmSha1.FixedRotate(abcd.GetLower());
+
+            abcd = (i / 5) switch {
+                0 => ArmSha1.HashUpdateChoose(abcd, e, w0 + Vector128.Create(0x5a827999u)),
+                1 => ArmSha1.HashUpdateParity(abcd, e, w0 + Vector128.Create(0x6ed9eba1u)),
+                2 => ArmSha1.HashUpdateMajority(abcd, e, w0 + Vector128.Create(0x8f1bbcdcu)),
+                _ => ArmSha1.HashUpdateParity(abcd, e, w0 + Vector128.Create(0xca62c1d6u)),
+            };
+
+            e = next;
+            (w0, w1, w2, w3) = (w1, w2, w3, ArmSha1.ScheduleUpdate1(ArmSha1.ScheduleUpdate0(w0, w1, w2), w3));
+        }
+
+        (abcd + Vector128.Create(hash)).CopyTo(hash);
+        hash[4] += e.ToScalar();
     }
 
     protected override void Write(Span<byte> digest) {
