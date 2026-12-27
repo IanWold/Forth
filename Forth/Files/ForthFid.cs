@@ -21,6 +21,10 @@ internal class ForthFid(State state, Instance instance) : Fid {
 
     public override bool CanClose => instance.Methods(Interface.Closer) is not null;
 
+    public override bool CanWait => instance.Methods(Interface.TimedReader) is not null;
+
+    public long? Timeout { get; set; }
+
     public override bool Ready => start < end && !(returned && end - start == 1 && buffer[start] == '\n');
 
     public override bool Returned {
@@ -169,6 +173,30 @@ internal class ForthFid(State state, Instance instance) : Fid {
         }
     }
 
+    public override void WriteBytes(ReadOnlySpan<byte> bytes) {
+        if (bytes.IsEmpty) {
+            return;
+        }
+
+        Settle();
+
+        var memory = state.Memory;
+        var address = memory.Allocate(bytes.Length);
+
+        try {
+            var codes = memory.Span(address, bytes.Length);
+
+            for (var i = 0; i < bytes.Length; i++) {
+                codes[i] = bytes[i];
+            }
+
+            Call(Interface.Writer, 0, 0, address, bytes.Length);
+        }
+        finally {
+            memory.TryFree(address);
+        }
+    }
+
     public override void Resize(long length) {
         Settle();
         Call(Interface.Seeker, 3, 0, length, 0);
@@ -217,16 +245,23 @@ internal class ForthFid(State state, Instance instance) : Fid {
             Array.Resize(ref bytes, buffer.Length);
         }
 
+        var limit = CanWait ? Timeout : null;
+        var name = limit is null ? "READ-FILE" : "READ-WITHIN";
         var memory = state.Memory;
         var address = memory.Allocate(want);
 
         try {
-            Call(Interface.Reader, 0, 1, address, want);
+            if (limit is { } within) {
+                Call(Interface.TimedReader, 0, 1, address, want, within);
+            }
+            else {
+                Call(Interface.Reader, 0, 1, address, want);
+            }
 
             var count = state.Stack.Pop();
 
             if (count < 0 || count > want) {
-                throw new Interruption(Errors.Argument($"READ-FILE in {instance.Implementation.Name} left {count}, which isn't from 0 to {want}."));
+                throw new Interruption(Errors.Argument($"{name} in {instance.Implementation.Name} left {count}, which isn't from 0 to {want}."));
             }
 
             if (!memory.Contains(address, count)) {
@@ -238,12 +273,15 @@ internal class ForthFid(State state, Instance instance) : Fid {
             memory.Span(address, (int)count).CopyTo(filled);
 
             if (filled.IndexOfAnyInRange(long.MinValue, -1) is >= 0 and var index) {
-                throw new Interruption(new Error(Errors.TypeMismatch, $"READ-FILE in {instance.Implementation.Name} left {filled[index]} at index {index}, which isn't a character, since a read can't leave a negative cell."));
+                throw new Interruption(new Error(Errors.TypeMismatch, $"{name} in {instance.Implementation.Name} left {filled[index]} at index {index}, which isn't a character, since a read can't leave a negative cell."));
             }
 
             end += (int)count;
 
             return count > 0;
+        }
+        catch (Refusal refusal) when (limit is not null && refusal.Error.Code == Errors.TimeLimit) {
+            throw new SocketTimeout();
         }
         finally {
             memory.TryFree(address);

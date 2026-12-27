@@ -669,14 +669,39 @@ internal static partial class Words {
                 : BENCHMARK ( -- )  COUNTER  1000000 0 DO LOOP  TIMER ." ms" ;
 
             The count never goes backwards, even if the computer's clock is changed, so it's better than UTIME for timing.
+            Under FAKE-CLOCK-EXECUTE it counts the fake clock's time, and REAL-COUNTER counts the real time.
 
             COUNTER isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: TIMER, UTIME, MS
+            See also: TIMER, UTIME, MS, REAL-COUNTER
             """
         ] =
             new(state => {
                 state.Stack.Push(Clock.Now(state.Job.Clock) / Clock.PerMillisecond);
+                return Result.Ok;
+            }),
+
+        ["REAL-COUNTER", """
+            ( -- n )
+
+            Leaves the number of milliseconds since some time in the past, as COUNTER does, but by the real clock even under FAKE-CLOCK-EXECUTE, where COUNTER follows the fake one.
+            There are 1000 milliseconds in a second.
+
+                : STEEP ( -- n1 n2 )  COUNTER REAL-COUNTER  4 60 * 1000 * MS  REAL-COUNTER SWAP -  COUNTER ROT - ;
+                S" 2026-12-14T09:30:00Z" S>TIME? DROP  ' STEEP FAKE-CLOCK-EXECUTE  . 1000 < .  \ 240000 -1
+
+            The fake four minutes take no real time, so REAL-COUNTER moves by much less than COUNTER does.
+            On the real clock it leaves the same number as COUNTER, and it never goes backwards either, even if the computer's clock is changed.
+            It suits limits on waits on the outside world, such as sockets and programs, which take their real time while a fake clock stands still, so a deadline that it counts still runs out under FAKE-CLOCK-EXECUTE, as the limits of SET-SOCKET-TIMEOUT and READ-WITHIN do.
+            Reading it isn't a wait, so it doesn't move the fake clock.
+
+            REAL-COUNTER isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: COUNTER, FAKE-CLOCK-EXECUTE, READ-WITHIN, TIMER
+            """
+        ] =
+            new(state => {
+                state.Stack.Push(Clock.Now(null) / Clock.PerMillisecond);
                 return Result.Ok;
             }),
 
@@ -820,6 +845,7 @@ internal static partial class Words {
             It never jumps while one of them waits on the outside world, such as a socket, an HTTP request, a program, a serial port, a key, a C function declared BLOCKING, or a TICKER or ALARM made before FAKE-CLOCK-EXECUTE, which keeps the real clock.
             Those take their real time while the fake clock stands still, so a TIMEOUT-EXECUTE on the fake clock can't stop them.
             A server waiting for its next connection is such a wait, so while one runs under FAKE-CLOCK-EXECUTE the clock never moves: serve outside it, or test serving on the real clock.
+            REAL-COUNTER counts the real time that such waits take, and so do the limits of SET-SOCKET-TIMEOUT, SET-CONNECT-TIMEOUT and READ-WITHIN, so those limits still run out.
             A loop that only PAUSEs never sees the time move, and a TIMEOUT-EXECUTE around a loop that never waits never runs out, so wait with MS instead.
 
             As TASK-GROUP-EXECUTE does, it waits for the tasks that xt starts, and if one of them throws an exception that it doesn't catch, it cancels the rest and throws that exception.
@@ -830,7 +856,7 @@ internal static partial class Words {
             FAKE-CLOCK-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
             Go's testing/synctest works the same way.
 
-            See also: TIMEOUT-EXECUTE, MS, NOW, TICKER, ALARM, TASK-GROUP-EXECUTE
+            See also: TIMEOUT-EXECUTE, MS, NOW, TICKER, ALARM, TASK-GROUP-EXECUTE, REAL-COUNTER
             """,
             Waiting.When("It waits once xt has finished, until the tasks that it started have.")
         ] =

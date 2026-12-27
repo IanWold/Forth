@@ -355,6 +355,8 @@ A read or write that waits lets other tasks run, and is where Ctrl+C, TIMEOUT-EX
 A READ-LINE or READ-EXACTLY stopped halfway leaves what it had read in the stream for the next read, except on a program's pipe, since stopping a wait for a program kills the program, as [Stopping a wait stops its program](#stopping-a-wait-stops-its-program) says.
 A failure keeps the ior of the stream it came from, through every layer above it.
 READER, WRITER and CLOSER are what streams share, so a word that moves about in one checks for SEEKER with IMPLEMENTS? first.
+READ-WITHIN is READ-FILE with a time limit for the streams that wait on a network, the values of TIMED-READER, and it leaves -292 having used nothing, so a read that runs out of time loses nothing and the next read goes on where it would have.
+A file id made in Forth joins them by implementing TIMED-READER, and then READ-SOCKET reads it within SET-SOCKET-TIMEOUT's limit, which is how the net package's TLS sockets and WebSockets get the timeout that sockets have.
 One task reads a stream and one writes it at a time, which can be two tasks, as with a socket that one task listens to while another sends.
 
 A layer doesn't take over what it wraps, so closing OPEN-TEXT's or OPEN-GUNZIP's file id closes only the layer, and the stream beneath stays its owner's to close afterwards.
@@ -506,8 +508,8 @@ A task gives the programs that it starts a folder and environment variables of t
 |---|---|
 | The process | The terminal, standard input, output and error, the signals, the working directory and the environment variables |
 | The interpreter | Memory and the dictionary, word lists, the scheduler, interfaces and implementations, packages and the project, the disk and blocks, exception messages and options |
-| The interpreter's subsystems | Testing's counts and coverage; and the C interface's callbacks and the last library error |
-| A task | Its stacks, loops and locals, BASE and its other user variables, PAD and pictured numeric output, its text interpreter, what it caught, the test it's partway through, the last regex match, the last chart it drew, HTTP headers, the HTTP request it's answering, log fields, the socket timeout, its file system and redirected output, its programs' folder and environment, the last command's status and errno |
+| The interpreter's subsystems | Testing's counts and coverage; the C interface's callbacks and the last library error; and the net package's cookies |
+| A task | Its stacks, loops and locals, BASE and its other user variables, PAD and pictured numeric output, its text interpreter, what it caught, the test it's partway through, the last regex match, the last chart it drew, HTTP headers and form fields, the HTTP request it's answering, log fields, the socket and connect timeouts, its file system and redirected output, its programs' folder and environment, the last command's status and errno |
 | A running word | Nothing of its own, since its place, its loops and its locals are on its task's stacks |
 
 A new feature's state goes on the task when two tasks could each be partway through using it, as two tasks can each be building a pictured number, adding log fields, or running a word under OUTFILE-EXECUTE.
@@ -620,6 +622,7 @@ Tickers and alarms are channels whose due ticks are worked out whenever a task l
 FAKE-CLOCK-EXECUTE gives a word, and every task under it, a clock of their own, which all of those readings go through, so a test controls time without the code it tests taking a clock as an argument.
 The fake clock stands still while they compute, and jumps to the next time one of them waits for once they all wait, none of them on the outside world, and every other task has had a turn, as Go's testing/synctest does.
 Waits on the outside world, such as sockets, programs, serial ports, keys and BLOCKING C functions, take their real time, since a fake clock can't make the world answer sooner, and so do file times, BENCH, PROFILE and the timings of --test.
+REAL-COUNTER reads the real clock under it, and the limits on network waits count real time, from SET-SOCKET-TIMEOUT, SET-CONNECT-TIMEOUT and READ-WITHIN to the net package's HTTP-TIMEOUT, so they still run out while the fake clock stands still.
 A TIMEOUT-EXECUTE around FAKE-CLOCK-EXECUTE keeps to the real clock, so it still stops a test that never ends.
 
 A deadline belongs to the task, so a TIMEOUT-EXECUTE inside another ends at the earlier of the two.
@@ -684,6 +687,7 @@ Each set that stays C# has a reason.
 The core language is what the rest is written in.
 Directories and paths, File systems, Terminal, System, Dates and times, C libraries and Networking reach the system.
 Databases declares DATABASE and STATEMENT, which are built-in interfaces so that the language server and `--check` know their selectors, and a library written in Forth can't declare those.
+TIMED-READER is built in for the same reason, and because the built-in sockets are values of it.
 Regular expressions and Scanner use .NET's regex engine, Big integers uses .NET's BigInteger, and Text uses Unicode's tables for case, normalization and widths.
 JSON, XML, Data formats, Hashes and checksums, and Compression and archives loop over every byte or character, as FSUM, FSTDDEV and FSORT loop over every number and most of Collections over every item.
 Project files and Testing serve parts of `ians-forth` that are C#, since REQUIRE and `--get` read project files and `--test` counts the tests.
@@ -698,7 +702,9 @@ Serial ports moved from C# to a package over the C interface, with one binding o
 Over a pair of pseudo-terminals, a line there and back takes as long as it did in C#, and a stream of lines or bytes takes 1.4× to 2.5× as long, which still moves megabytes a second, far more than a serial line carries.
 HTTP moved from C# to a package too, over libcurl on Linux and macOS and WinHTTP on Windows, which took .NET's HTTP client and TLS out of the binary, about 3.2 MB of it, while the sockets and servers stayed built in.
 The HTTP words kept their names, stack effects and throw codes, and stay in the NET word list beside the sockets, so a program that used them adds only REQUIRE net.
-HTTP-SERVE, the HTTP server, is built in over the sockets, since it needs nothing from the system, so it speaks plain HTTP until the sockets have TLS.
+HTTP-SERVE, the HTTP server, is built in over the sockets, since it needs nothing from the system, so it speaks plain HTTP, and a site that needs HTTPS runs behind a server such as Caddy, which gets and renews its certificate.
+TLS for the connections a program makes is in the net package with HTTP, since it needs the same system libraries: OPEN-TLS-SOCKET goes through libcurl on Linux and macOS and Schannel on Windows, and servers have none.
+WebSockets are the package's own framing in Forth, over OPEN-SOCKET and OPEN-TLS-SOCKET, so they work the same on every platform and with whichever libcurl the system has.
 
 ## Code runs with your authority
 
@@ -837,7 +843,8 @@ FUZZ_SEED and FUZZ_ROUNDS change how it damages them, and an input that the run 
 ## Security code is checked as if someone else maintained it
 
 Code whose mistakes are security problems is either maintained elsewhere, by people who specialize in it, or verified as rigorously as if it were.
-Encryption and signatures come from libsodium, through the crypto package, and HTTPS uses the system's TLS through the net package, over libcurl on Linux and macOS and WinHTTP with Schannel on Windows, which trust the certificates the system does.
+Encryption and signatures come from libsodium, through the crypto package, and HTTPS and OPEN-TLS-SOCKET use the system's TLS through the net package, over libcurl on Linux and macOS and WinHTTP and Schannel on Windows, which trust the certificates the system does.
+The WebSocket framing above them is the package's own, and its tests send it frames that break the protocol, which it refuses.
 
 The hashes, HMAC and PBKDF2 are Ian's Forth's own code, and the tests check them on every platform that Ian's Forth ships for, against NIST's and Wycheproof's published vectors, the RFCs' examples, and .NET's results for random inputs.
 They stay Ian's Forth's own, as Go, Java and Zig keep theirs, for three reasons.

@@ -1,6 +1,6 @@
-Ian's Forth can fetch web pages, talk to web services, serve pages and APIs of its own, make TCP connections and servers, and send and receive UDP datagrams. It can also talk to a board such as an Arduino over a serial port. The words for the network are in the `NET` word list, so put it in the search order first with `ALSO NET`. The ones that talk to web servers, such as `HTTP-GET`, come from the `net` package, which comes with Ian's Forth, so `REQUIRE net` loads them without fetching anything. This guide assumes you've read the [tutorial](Tutorial.md), and it reads JSON the way that [Text and Data](Data.md) shows.
+Ian's Forth can fetch web pages, talk to web services, serve pages and APIs of its own, make TCP connections and servers, encrypt the connections it makes with TLS, open WebSockets, and send and receive UDP datagrams. It can also talk to a board such as an Arduino over a serial port. The words for the network are in the `NET` word list, so put it in the search order first with `ALSO NET`. The ones that talk to web servers, such as `HTTP-GET`, and the ones that use TLS come from the `net` package, which comes with Ian's Forth, so `REQUIRE net` loads them without fetching anything. This guide assumes you've read the [tutorial](Tutorial.md), and it reads JSON the way that [Text and Data](Data.md) shows.
 
-The examples ask a test server on port 8765, which Ian's Forth's tests start. To try them, put the address of a real server in place of `http://localhost:8765`.
+The examples ask a test server on port 8765, and TLS ones on ports 8766 and 8767, which Ian's Forth's tests start. To try them, put the address of a real server in place of `http://localhost:8765`.
 
 ## Web pages
 
@@ -13,7 +13,18 @@ S" http://localhost:8765/hello" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 He
 S" http://localhost:8765/missing" HTTP-GET .  DROP FREE THROW  \ 404
 ```
 
-`HTTP-GET` reads the page as text, which won't do for a picture, so `HTTP-SAVE` downloads a file byte for byte, straight to the disk. HTTPS works too, with the certificates that the computer trusts, since the package goes through the system's HTTP library: libcurl on Linux and macOS, and WinHTTP on Windows.
+`HTTP-GET` reads the page as text, which won't do for a picture, so `HTTP-SAVE` downloads a file byte for byte, straight to the disk. HTTPS works too, with the certificates that the computer trusts, since the package goes through the system's HTTP library: libcurl on Linux and macOS, and WinHTTP on Windows. On Linux and macOS, the `SSL_CERT_FILE` environment variable can name a file of certificates to trust instead, such as one with a test server's own. Requests ask for the page compressed, which saves time on a slow connection, and unpack it as it arrives, except for `HTTP-SAVE`, which saves the file just as the server has it.
+
+`HTTP-OPEN` leaves a file id that reads the answer as it arrives, for one too big to keep in memory, or one that never ends, such as a stream of server-sent events. The test server's /events page sends a line every tenth of a second:
+
+```forth
+S" " S" http://localhost:8765/events" S" GET" HTTP-OPEN .  VALUE EVENTS  \ 200
+PAD 80 EVENTS READ-LINE THROW DROP  PAD SWAP TYPE  \ event 1
+PAD 80 EVENTS READ-LINE THROW DROP  PAD SWAP TYPE  \ event 2
+EVENTS CLOSE-FILE THROW
+```
+
+The file id carries bytes, as a socket does, so `UTF8 OPEN-TEXT` reads text through it, and closing it ends the answer, even one that would go on for ever. `HTTP-TIMEOUT` limits how long the headers take, and after them `READ-FILE` and `READ-LINE` wait for as long as the server takes, so `TIMEOUT-EXECUTE` limits them instead, or `READ-WITHIN` reads with a limit, as [Datagrams](#datagrams) shows.
 
 A request that takes longer than `HTTP-TIMEOUT`, which is 100 seconds at first, throws exception -292, the same exception `TIMEOUT-EXECUTE` throws, so a program can tell it from a server that can't be reached, which throws -274. Ctrl+C stops a request that's waiting. On Windows, WinHTTP waits in calls that can't be stopped partway, so Ctrl+C, `TIMEOUT-EXECUTE` and `KILL` stop a request once the call it's in returns, which is within `HTTP-TIMEOUT`.
 
@@ -43,6 +54,36 @@ S" Content-Type" HTTP-HEADER@ TYPE  \ text/plain; charset=utf-8
 ```forth
 S" café & co" >URL S" http://localhost:8765/search?q=%s" FORMAT HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 café & co
 ```
+
+A service that logs in with a cookie wants it back with each request after. `HTTP-COOKIES` is `FALSE` at first, and while it's `TRUE`, requests keep the cookies that servers set and send them back, as a browser does, until `CLEAR-COOKIES` forgets them. The test server's /cookies/set page sets one, and its /cookies page answers with the ones it was sent:
+
+```forth
+TRUE TO HTTP-COOKIES
+S" http://localhost:8765/cookies/set?station=7" HTTP-GET .  DROP FREE THROW  \ 200
+S" http://localhost:8765/cookies" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 station=7
+CLEAR-COOKIES  FALSE TO HTTP-COOKIES
+```
+
+The cookies are kept in memory and never saved, so a script that logs in does it each time it runs.
+
+## Uploads and forms
+
+`HTTP-UPLOAD` sends a file, byte for byte, which suits pictures and archives. It reads the file as it sends it, so a big one doesn't have to fit in memory. The test server's /upload page answers with what it got:
+
+```forth
+S" 12.5,13.1,12.8" S" readings.csv" SPIT-FILE
+S" readings.csv" S" http://localhost:8765/upload" S" PUT" HTTP-UPLOAD .  2DUP TYPE  DROP FREE THROW  \ 200 PUT 14 bytes of application/octet-stream
+```
+
+A form on a web page that uploads a file sends it a different way, as `multipart/form-data`, with the form's other fields beside it. `HTTP-FIELD` and `HTTP-FILE-FIELD` add fields to such a form, and the next request sends it in place of its string, which has to be empty:
+
+```forth
+S" station" S" 7" HTTP-FIELD
+S" readings" S" readings.csv" HTTP-FILE-FIELD
+S" " S" http://localhost:8765/form" HTTP-POST .  2DUP TYPE  DROP FREE THROW  \ 200 station=7, readings=readings.csv (14 bytes)
+```
+
+The request forgets the fields once it has sent them, and each task has its own, as it has its own headers.
 
 ## Linux without libcurl
 
@@ -97,7 +138,17 @@ BIRD-SITE CLOSE-SERVER  BIRD-SERVER JOIN
 
 The server is listening before the task starts, so there's no `PAUSE` this time: a request that arrives first waits for the task to take it.
 
-`RESPOND-FILE` answers with a file, with a Content-Type from its extension, such as `text/css` for a style sheet, and `SAVE-UPLOAD` saves a file that a form uploaded. A body can be up to `REQUEST-LIMIT` bytes, which is 1 MiB at first, and a longer one gets 413 without the word running, so a form that uploads photos needs a bigger limit. A request that stalls partway gets 408 Request Timeout, if its headers take more than 10 seconds or its body goes quiet for 5, so a client can't hold a connection open by sending slowly. And a request for a path with `.` or `..` in it, such as `/notes/../secret.txt`, is sent on to its cleaned path, `/secret.txt`, before the word sees it, so `REQUEST-PATH` never has a `..` in it, and one with a `\` in it gets 400, since Windows reads a `\` as a `/`. `HTTP-SERVE` doesn't serve HTTPS, so a server that needs it can run behind one that does, such as Caddy or nginx. [Building a Web App](WebApp.md) puts these together into a small site with a page, a form and a JSON API.
+`RESPOND-FILE` answers with a file, with a Content-Type from its extension, such as `text/css` for a style sheet, and `SAVE-UPLOAD` saves a file that a form uploaded. A body can be up to `REQUEST-LIMIT` bytes, which is 1 MiB at first, and a longer one gets 413 without the word running, so a form that uploads photos needs a bigger limit. A request that stalls partway gets 408 Request Timeout, if its headers take more than 10 seconds or its body goes quiet for 5, so a client can't hold a connection open by sending slowly. And a request for a path with `.` or `..` in it, such as `/notes/../secret.txt`, is sent on to its cleaned path, `/secret.txt`, before the word sees it, so `REQUEST-PATH` never has a `..` in it, and one with a `\` in it gets 400, since Windows reads a `\` as a `/`. [Building a Web App](WebApp.md) puts these together into a small site with a page, a form and a JSON API.
+
+`HTTP-SERVE` doesn't serve HTTPS, so a site that needs it runs behind a server that does, such as Caddy or nginx, which takes the HTTPS connections and passes each request on to the Forth server as plain HTTP on the same computer. Caddy gets the site's certificate by itself, and renews it, so a Caddyfile of three lines is all it takes for a server on port 8080:
+
+```text
+birds.example.com {
+    reverse_proxy localhost:8080
+}
+```
+
+The requests then all come from Caddy, which puts the browser's address in an `X-Forwarded-For` header that `REQUEST-HEADER@` reads.
 
 ## Sockets
 
@@ -122,6 +173,74 @@ REPLY CLOSE-FILE THROW  WEB CLOSE-SOCKET
 ```
 
 Without the layer, the body would be the five bytes of café. Closing the layer leaves the socket open, so close the socket afterwards.
+
+`OPEN-SOCKET` waits to connect for as long as the system does, which can be minutes for a computer that never answers. `SET-CONNECT-TIMEOUT` sets a limit in milliseconds, after which it throws -292, while a computer that refuses the connection still makes it throw -274 at once:
+
+```forth
+5000 SET-CONNECT-TIMEOUT
+S" localhost" 8765 OPEN-SOCKET TO WEB
+0 SET-CONNECT-TIMEOUT
+WEB CLOSE-SOCKET
+```
+
+The limit covers looking up the name and trying each of its addresses, and `OPEN-TLS-SOCKET` keeps to it until its TLS handshake is done, while the HTTP words and `OPEN-WEBSOCKET` go by `HTTP-TIMEOUT` instead. Each task has its own, which starts at 0, for no limit, and it counts real time, so it still limits a connect under `FAKE-CLOCK-EXECUTE`, where the fake clock stands still while the connection is made.
+
+## TLS
+
+`OPEN-TLS-SOCKET` connects as `OPEN-SOCKET` does, and encrypts the connection with TLS, as HTTPS does. It checks the server's certificate against the ones the computer trusts, and the name on it against the name it was given, so nobody else can pose as the server. The test server on port 8766 sends back each line it's sent:
+
+```forth
+S" localhost" 8766 OPEN-TLS-SOCKET VALUE SAFE
+S" Hello" SAFE WRITE-LINE THROW
+PAD 80 SAFE READ-LINE THROW DROP  PAD SWAP TYPE  \ Hello
+SAFE CLOSE-FILE THROW
+```
+
+It suits protocols that start TLS as soon as they connect, such as mail sent on port 465. This script sends a weather station's frost warning through a mail server, with the password in an environment variable. Each line the server answers with starts with a code, and an answer of several lines has a `-` after the code on all but its last:
+
+```forth mail.fth
+REQUIRE net
+ALSO NET
+0 VALUE MAIL
+: ANSWER ( -- )  BEGIN  PAD 200 MAIL READ-LINE THROW DROP  PAD SWAP 2DUP TYPE CR  DROP 3 CHARS + C@ [CHAR] - <>  UNTIL ;
+: SAY ( addr u -- )  MAIL WRITE-FILE THROW  S\" \r\n" MAIL WRITE-FILE THROW  ANSWER ;
+S" smtp.example.com" 465 OPEN-TLS-SOCKET TO MAIL  ANSWER
+S" EHLO garden.example.com" SAY
+S" station@example.com" S" MAIL_PASSWORD" GETENV S\" \z%s\z%s" FORMAT >BASE64 S" AUTH PLAIN %s" FORMAT SAY
+S" MAIL FROM:<station@example.com>" SAY
+S" RCPT TO:<gardener@example.com>" SAY
+S" DATA" SAY
+S\" Subject: Frost tonight\r\n\r\nThe garden is at 1 degree and falling.\r\n." SAY
+S" QUIT" SAY
+MAIL CLOSE-FILE THROW
+```
+
+Mail sent on port 587 starts in plain text and switches to TLS partway, with STARTTLS, which Ian's Forth can't do yet, so use port 465 with a server that offers it. There's no TLS for servers either, so `CREATE-SERVER` and `SERVE` speak plain TCP.
+
+## WebSockets
+
+A WebSocket is a connection that starts as an HTTP request and then stays open both ways, so a server can send whenever it has something to say, as chat services and live dashboards do. `OPEN-WEBSOCKET` opens one at a `ws://` URL, or a `wss://` one for TLS. Each `WRITE-FILE` sends one message, and `READ-FILE` reads one, or as much of it as fits. The test server's /socket page sends back each message it's sent:
+
+```forth
+S" ws://localhost:8765/socket" OPEN-WEBSOCKET VALUE CHAT
+S" Frost at 6am" CHAT WRITE-FILE THROW
+PAD 80 CHAT READ-FILE THROW  PAD SWAP TYPE  \ Frost at 6am
+```
+
+A read never goes past the end of a message, so a message longer than the space it's read into takes several reads, and `MESSAGE-END?` says whether the last one reached the end. This reads whole messages of any length:
+
+```forth
+VARIABLE MESSAGE
+: WHOLE-MESSAGE ( -- addr u )
+    S" " MESSAGE $!
+    BEGIN  PAD 80 CHAT READ-FILE THROW  PAD SWAP MESSAGE $+!  CHAT MESSAGE-END?  UNTIL
+    MESSAGE $@ ;
+S" Frost at 6am, and 4 degrees by noon" CHAT WRITE-FILE THROW
+WHOLE-MESSAGE TYPE  \ Frost at 6am, and 4 degrees by noon
+CHAT CLOSE-FILE THROW
+```
+
+Ian's Forth answers the server's pings itself, so the connection stays open while the program has nothing to send. Once the server closes the WebSocket, a read leaves 0, as at the end of a file. A message goes as text unless `BINARY-MESSAGES` switches the file id to binary ones, for bytes that aren't UTF-8, and text that isn't ASCII goes through `UTF8 OPEN-TEXT`, as on a socket.
 
 ## Servers
 
@@ -160,6 +279,22 @@ SENSOR CLOSE-SOCKET  STATION CLOSE-SERVER
 ```
 
 The timeout works on a connection from `OPEN-SOCKET` too, where an empty string can also mean that the other end closed it. It covers those two words only, as in Gforth, so `READ-LINE` and `EACH-LINE` still wait until something arrives, and `TIMEOUT-EXECUTE` limits them instead. Each task has its own timeout, so a task that asks a sensor for a reading can give up quickly while another serves connections that wait as long as they need to.
+
+`READ-WITHIN` is `READ-FILE` with a limit of its own, in milliseconds, and it tells a quiet connection from a closed one: it leaves ior -292 when nothing arrives in time, and a count of 0 with an ior of 0 once the other end has closed the connection:
+
+```forth
+0 CREATE-SERVER VALUE DESK
+S" localhost" DESK SERVER-PORT OPEN-SOCKET VALUE GAUGE
+DESK ACCEPT-SOCKET VALUE LOGGER
+PAD 80 100 LOGGER READ-WITHIN . .  \ -292 0
+S" 3.5" GAUGE WRITE-SOCKET
+PAD 80 5000 LOGGER READ-WITHIN THROW  PAD SWAP TYPE  \ 3.5
+GAUGE CLOSE-SOCKET
+PAD 80 5000 LOGGER READ-WITHIN . .  \ 0 0
+LOGGER CLOSE-SOCKET  DESK CLOSE-SERVER
+```
+
+A limit of 0 waits for ever, and `-292 THROW` says "Time limit reached." It reads connections, UDP sockets and servers, and layers from `OPEN-TEXT` over them, which are values of the interface `TIMED-READER`. So are the net package's TLS sockets, WebSockets and `HTTP-OPEN` file ids, so `SET-SOCKET-TIMEOUT` and `READ-WITHIN` limit them too, and a read that runs out of time keeps whatever part of a message had arrived for the next one. Other file ids, such as files and pipes, leave ior -269. A file id made in Forth can be one too, as [File ids are values too](Interfaces.md#file-ids-are-values-too) says.
 
 A station that tells its sensors where to send doesn't need a port of its own choosing, so `0 CREATE-UDP-SERVER` lets the system choose one that's free, and `SERVER-PORT` says which:
 

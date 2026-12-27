@@ -19,6 +19,8 @@ internal abstract class Fid {
 
     public virtual bool CanClose => true;
 
+    public virtual bool CanWait => false;
+
     public virtual bool Fills => false;
 
     public virtual bool Ready => false;
@@ -102,7 +104,9 @@ internal abstract class Fid {
             ? CanWrite
             : ReferenceEquals(owner, Interface.Closer)
                 ? CanClose
-                : ReferenceEquals(owner, Interface.Seeker) && CanSeek;
+                : ReferenceEquals(owner, Interface.Seeker)
+                    ? CanSeek
+                    : ReferenceEquals(owner, Interface.TimedReader) && CanWait;
 
     public static Fid Of(Stream stream, bool binary, string? path = null) =>
         binary ? new StreamFid(stream, path) : new TextFid(new StreamFid(stream, path), strict: false, owns: true);

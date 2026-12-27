@@ -1,5 +1,5 @@
-\ HTTP requests: HTTP-GET and the other words that talk to web servers, over libcurl on Linux and macOS and WinHTTP on Windows, which REQUIRE net adds to the NET word list.
-\ Exports: HTTP-TIMEOUT HTTP-GET HTTP-POST HTTP-PUT HTTP-PATCH HTTP-DELETE HTTP-REQUEST HTTP-SAVE HTTP-HEADER HTTP-HEADER@
+\ HTTP requests: HTTP-GET and the other words that talk to web servers, with TLS sockets and WebSockets, over libcurl on Linux and macOS and WinHTTP and Schannel on Windows, which REQUIRE net adds to the NET word list.
+\ Exports: HTTP-TIMEOUT HTTP-COOKIES HTTP-GET HTTP-POST HTTP-PUT HTTP-PATCH HTTP-DELETE HTTP-REQUEST HTTP-SAVE HTTP-UPLOAD HTTP-OPEN HTTP-HEADER HTTP-HEADER@ HTTP-FIELD HTTP-FILE-FIELD CLEAR-COOKIES OPEN-TLS-SOCKET OPEN-WEBSOCKET MESSAGE-END? BINARY-MESSAGES
 \ Word list: NET
 
 PACKAGE NET-PARTS
@@ -12,6 +12,7 @@ C-LIBRARY net-memory
 C-FUNCTION C-REALLOC realloc a u -- a
 C-FUNCTION C-FREE free a -- void
 C-FUNCTION C-COPY memcpy a a u -- a
+C-FUNCTION C-MOVE memmove a a u -- a
 C-FUNCTION C-FIND memchr a int u -- a
 END-C-LIBRARY
 
@@ -40,6 +41,27 @@ BEGIN-STRUCTURE TRANSFER
     FIELD: PORT
     FIELD: SECURE
     FIELD: SPOKEN
+    FIELD: AS-BODY
+    FIELD: AS-HEAD
+    FIELD: AS-READ
+    FIELD: RELEASING
+    FIELD: STREAMING
+    FIELD: CONSUMED
+    FIELD: PAUSED
+    FIELD: HEADED
+    FIELD: DONE
+    FIELD: RESULT
+    FIELD: RAW
+    FIELD: UPLOADING
+    FIELD: SOURCE
+    FIELD: #SOURCE
+    FIELD: PIECES
+    FIELD: #PIECES
+    FIELD: STAGED
+    FIELD: GATHERED
+    FIELD: BOUNDARY
+    FIELD: #BOUNDARY
+    FIELD: SESSION-OF
 END-STRUCTURE
 
 1 CELLS +USER ADDED
@@ -47,7 +69,11 @@ END-STRUCTURE
 $USER ASKED
 $USER ANSWERED
 $USER LOOKED
+1 CELLS +USER FIELDED
+1 CELLS +USER POSTED
+$USER FIELDS
 ADDED CATCH-RESTORES
+FIELDED CATCH-RESTORES
 
 PUBLIC
 
@@ -61,17 +87,52 @@ PUBLIC
 \G     100000 TO HTTP-TIMEOUT
 \G
 \G The test server's /slow page waits two seconds before it answers.
-\G The time counts from the start of the request to the end of what the server sends, so it includes downloading a file with HTTP-SAVE.
+\G The time counts from the start of the request to the end of what the server sends, so it includes downloading a file with HTTP-SAVE and sending one with HTTP-UPLOAD.
+\G For HTTP-OPEN it counts until the answer's headers arrive, and for OPEN-WEBSOCKET until the server has agreed, so a stream can go on for as long as it lasts.
+\G Connecting is part of it, so the HTTP words and OPEN-WEBSOCKET go by HTTP-TIMEOUT rather than SET-CONNECT-TIMEOUT.
+\G It counts real time, as SET-SOCKET-TIMEOUT does, since waits for the network take their real time under FAKE-CLOCK-EXECUTE, so a request still times out on a fake clock.
 \G Ctrl+C stops a request whatever HTTP-TIMEOUT is.
 \G On Windows, where WinHTTP waits in calls that can't be stopped partway, Ctrl+C, TIMEOUT-EXECUTE and KILL stop a request once the call it's in returns, and HTTP-TIMEOUT limits how long that can be.
 \G
 \G HTTP-TIMEOUT isn't part of the Forth 2012 standard, so other Forths may not have it.
 \G
-\G See also: HTTP-GET, HTTP-SAVE, CATCH
+\G See also: HTTP-GET, HTTP-SAVE, HTTP-OPEN, OPEN-WEBSOCKET, SET-CONNECT-TIMEOUT, CATCH
+
+FALSE VALUE HTTP-COOKIES ( -- flag )
+\G Leaves TRUE while HTTP requests keep the cookies that servers set and send them back, as a browser does, or FALSE, which it is at first.
+\G It's a VALUE, so TO changes it:
+\G
+\G     TRUE TO HTTP-COOKIES
+\G     S" http://localhost:8765/cookies/set?station=7" HTTP-GET .  DROP FREE THROW  \ 200
+\G     S" http://localhost:8765/cookies" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 station=7
+\G     CLEAR-COOKIES  FALSE TO HTTP-COOKIES
+\G
+\G The test server's /cookies/set page sets a cookie for each name in its query, and its /cookies page answers with the cookies it was sent.
+\G A kept cookie goes back only to the site and the paths it was set for, only over HTTPS if it was set as Secure, and only until it expires, as in a browser.
+\G They're kept in memory until the program ends or CLEAR-COOKIES forgets them, so a script that logs in does it each time it runs.
+\G Every task shares them, as the tabs of a browser do.
+\G While it's FALSE, requests neither send the kept cookies nor keep new ones, and HTTP-HEADER can still send a Cookie header of its own.
+\G OPEN-WEBSOCKET doesn't send them.
+\G
+\G HTTP-COOKIES isn't part of the Forth 2012 standard, so other Forths may not have it.
+\G
+\G See also: CLEAR-COOKIES, HTTP-GET, HTTP-HEADER
 
 PRIVATE
 
 : KEPT ( addr u -- addr2 u2 )  SAVE-MEM OVER FREE-LATER DROP ;
+
+: DUE ( n -- deadline )  DUP 0> IF  REAL-COUNTER +  ELSE  DROP 0  THEN ;
+
+: REMAINING ( deadline -- n )  DUP IF  REAL-COUNTER - 1 MAX  THEN ;
+
+: OVERDUE? ( deadline -- flag )  DUP IF  REAL-COUNTER - 0> 0=  THEN ;
+
+: CONNECT-LIMIT ( -- n )  GET-CONNECT-TIMEOUT  DUP 1 $FFFFFFFF WITHIN AND ;
+
+: CONNECT-TIMED-OUT ( addr u n -- )
+    {: host hosts port :}
+    -292 host hosts port CONNECT-LIMIT S" Unable to connect to %s on port %d: Timed out after %d ms, which SET-CONNECT-TIMEOUT sets." FORMAT THROW$ ;
 
 : FIRST-LINES ( addr u n -- addr u2 )
     >R OVER SWAP R>
@@ -92,6 +153,45 @@ PRIVATE
     ASKED $@ WAITING FIRST-LINES KEPT
     ADDED @ SENT @ MAX DUP ADDED ! SENT !
     ASKED $FREE ;
+
+: PIECE ( addr1 u1 -- addr2 u2 addr3 u3 )
+    0. 2SWAP >NUMBER  1 /STRING  2SWAP D>S {: rest rests count :}
+    rest count CHARS +  rests count -  rest count ;
+
+: ENTRY ( addr1 u1 -- addr2 u2 char addr3 u3 addr4 u4 )
+    OVER C@ {: kind :}
+    1 /STRING PIECE {: name names :}
+    PIECE {: value values :}
+    kind name names value values ;
+
+: ENTRY-COUNT ( addr u -- n )
+    0 -ROT  BEGIN  DUP 0>  WHILE  ENTRY 2DROP 2DROP DROP  ROT 1+ -ROT  REPEAT  2DROP ;
+
+: FIRST-ENTRIES ( addr u n -- addr u2 )
+    >R OVER SWAP R>
+    0 ?DO  DUP 0> 0= IF  LEAVE  THEN  ENTRY 2DROP 2DROP DROP  LOOP
+    DROP OVER - ;
+
+: FIELDS-WAITING ( -- n )  FIELDED @ POSTED @ - 0 MAX ;
+
+: FIELDS-CAUGHT-UP ( -- )
+    POSTED @ FIELDED @ MAX FIELDED !
+    FIELDS $@ ENTRY-COUNT FIELDS-WAITING > IF
+        FIELDS $@ FIELDS-WAITING FIRST-ENTRIES SAVE-MEM  2DUP FIELDS $!  DROP FREE THROW
+    THEN ;
+
+: FIELDS-TAKEN ( -- addr u )
+    FIELDS $@ FIELDS-WAITING FIRST-ENTRIES KEPT
+    FIELDED @ POSTED @ MAX DUP FIELDED ! POSTED !
+    FIELDS $FREE ;
+
+: ENTERED ( addr1 u1 addr2 u2 addr3 u3 -- )
+    {: name names value values kind kinds :}
+    FIELDS-CAUGHT-UP
+    kind kinds FIELDS $+!
+    names S" %d:" FORMAT FIELDS $+!  name names FIELDS $+!
+    values S" %d:" FORMAT FIELDS $+!  value values FIELDS $+!
+    1 FIELDED +! ;
 
 : NAME-OF ( addr u -- addr2 u2 )  2DUP [CHAR] : SCAN NIP - TRIM ;
 
@@ -114,6 +214,8 @@ PRIVATE
 
 : ASKED-FOR? ( addr u record -- flag )
     >R FALSE -ROT  R> DUP EXTRA @ SWAP #EXTRA @  10 ['] NAMED? SPLIT  2DROP ;
+
+: ANSWERED? ( addr u -- flag )  FALSE -ROT  ANSWERED $@  10 ['] NAMED? SPLIT  2DROP ;
 
 : ANSWER-LINE ( addr u -- )
     BEGIN  DUP  WHILE  2DUP 1- CHARS + C@ BL 1+ <  WHILE  1-  REPEAT  THEN
@@ -186,6 +288,15 @@ PRIVATE
 
 : CHUNK ( a u record -- )  DUP DESTINATION @ IF  SAVE-CHUNK  ELSE  KEEP-CHUNK  THEN ;
 
+: PENDING ( record -- n )  DUP FILLED @ SWAP CONSUMED @ - ;
+
+: COMPACTED ( record -- )
+    {: record :}
+    record CONSUMED @ IF
+        record RECEIVED @  DUP record CONSUMED @ +  record PENDING  C-MOVE DROP
+        record PENDING record FILLED !  0 record CONSUMED !
+    THEN ;
+
 : SAVED-FILE ( record -- )
     {: record :}
     record OPENED-FILE CLOSE-FILE  0 record SAVING !
@@ -225,6 +336,125 @@ PRIVATE
 
 : UNREACHED ( n1 addr u record -- )  DUP TARGET @ SWAP #TARGET @ 2SWAP TRIMMED S" Unable to reach %s: %s." FORMAT THROW$ ;
 
+: UNREAD ( record -- )  -37 SWAP DUP TARGET @ SWAP #TARGET @ S" Unable to read what goes to %s." FORMAT THROW$ ;
+
+: PORT-OF ( addr u record -- )
+    {: digits many record :}
+    0. digits many >NUMBER NIP NIP  many 0= OR  OVER 1 65536 WITHIN 0= OR IF
+        DROP  -275 record TARGET @ record #TARGET @ S" Requires a URL with a port from 1 to 65535, not %s." FORMAT THROW$
+    THEN
+    record PORT ! ;
+
+: AUTHORITY ( addr u record -- )
+    {: place length record :}
+    place length
+    2DUP [CHAR] @ SCAN DUP IF  2SWAP 2DROP 1 /STRING  ELSE  2DROP  THEN
+    OVER C@ [CHAR] [ = IF
+        2DUP [CHAR] ] SCAN DUP IF  1 /STRING  THEN
+    ELSE
+        2DUP [CHAR] : SCAN
+    THEN
+    {: server servers rest rests :}
+    servers rests - record #HOST !  server record HOST !
+    rests IF  rest rests 1 /STRING record PORT-OF  THEN
+    record #HOST @ 0= IF
+        -275 record TARGET @ record #TARGET @ S" Requires a URL with the name of a server, not %s." FORMAT THROW$
+    THEN ;
+
+: SPLIT-URL ( record -- addr u )
+    {: record :}
+    record TARGET @ record #TARGET @
+    2DUP S" ://" SEARCH DROP {: whole wholes after afters :}
+    whole wholes afters -  2DUP S" https" CAPSCOMPARE 0=  -ROT S" wss" CAPSCOMPARE 0=  OR  DUP record SECURE !
+    IF  443  ELSE  80  THEN  record PORT !
+    after afters 3 /STRING
+    2DUP [CHAR] # SCAN NIP -
+    2DUP  BEGIN  DUP  WHILE  OVER C@ DUP [CHAR] / = SWAP [CHAR] ? = OR 0=  WHILE  1 /STRING  REPEAT  THEN
+    {: start total rest rests :}
+    start total rests - record AUTHORITY
+    rests 0= IF  S" /" EXIT  THEN
+    rest C@ [CHAR] ? = IF  rest rests S" /%s" FORMAT EXIT  THEN
+    rest rests ;
+
+: BRACKETLESS ( addr u -- addr2 u2 )
+    DUP 2 < IF  EXIT  THEN
+    OVER C@ [CHAR] [ = IF  2DUP 1- CHARS + C@ [CHAR] ] = IF  1 /STRING 1-  THEN  THEN ;
+
+: ADD-PIECE ( fileid record -- )
+    {: file record :}
+    file  record PIECES @ record #PIECES @ CELLS +  !
+    1 record #PIECES +! ;
+
+: ADD-SIZE ( n record -- )
+    DUP #SOURCE @ 0< IF  2DROP EXIT  THEN
+    #SOURCE +! ;
+
+: READABLE ( addr u record -- )
+    {: path paths record :}
+    path paths R/O BIN OPEN-FILE IF  DROP -37 path paths S" Unable to read %s." FORMAT THROW$  THEN
+    DUP record ADD-PIECE
+    FILE-SIZE IF  2DROP -1 record #SOURCE !  ELSE  D>S record ADD-SIZE  THEN ;
+
+: FLUSHED ( record -- )
+    {: record :}
+    record GATHERED $@ NIP IF
+        record GATHERED $@ ENCODED  DUP record ADD-SIZE  S>FILE record ADD-PIECE
+        record GATHERED $FREE
+    THEN ;
+
+: CONCATENATED ( record -- )
+    {: record :}
+    record #PIECES @ 0 ?DO  record PIECES @ I CELLS + @  LOOP
+    record #PIECES @ OPEN-CONCAT THROW  record SOURCE ! ;
+
+: UNTYPED-LINE ( record addr u -- record )
+    DUP 0= IF  2DROP EXIT  THEN
+    2DUP NAME-OF S" Content-Type" CAPSCOMPARE 0= IF  2DROP EXIT  THEN
+    2 PICK GATHERED $+!  S\" \n" 2 PICK GATHERED $+! ;
+
+: TYPED ( addr u record -- )
+    {: kind kinds record :}
+    record GATHERED $FREE
+    record  record EXTRA @ record #EXTRA @  10 ['] UNTYPED-LINE SPLIT  DROP
+    S" Content-Type: " record GATHERED $+!  kind kinds record GATHERED $+!  S\" \n" record GATHERED $+!
+    record GATHERED $@ KEPT  record #EXTRA !  record EXTRA !
+    record GATHERED $FREE ;
+
+: ESCAPED ( addr u -- addr2 u2 )
+    S\" \"" S" %22" REPLACE-ALL KEPT  S" \r" S" %0D" REPLACE-ALL KEPT  S" \n" S" %0A" REPLACE-ALL KEPT ;
+
+: LAST-PART ( addr u char -- addr2 u2 )
+    {: mark :}
+    BEGIN  2DUP mark SCAN DUP  WHILE  1 /STRING 2SWAP 2DROP  REPEAT
+    2DROP ;
+
+: FILE-NAME ( addr u -- addr2 u2 )  [CHAR] / LAST-PART  WINDOWS IF  [CHAR] \ LAST-PART  THEN ;
+
+: FORM-ENTRY ( char addr1 u1 addr2 u2 record -- )
+    {: kind name names value values record :}
+    record BOUNDARY @ record #BOUNDARY @  name names ESCAPED
+    S\" --%s\r\nContent-Disposition: form-data; name=\"%s\"" FORMAT record GATHERED $+!
+    kind [CHAR] F = IF
+        value values FILE-NAME ESCAPED S\" ; filename=\"%s\"\r\nContent-Type: application/octet-stream\r\n\r\n" FORMAT record GATHERED $+!
+        record FLUSHED
+        value values record READABLE
+    ELSE
+        S\" \r\n\r\n" record GATHERED $+!  value values record GATHERED $+!
+    THEN
+    S\" \r\n" record GATHERED $+! ;
+
+: FORMED ( addr u record -- )
+    {: entries many record :}
+    12 RANDOM-BYTES >HEX S" ians-forth-%s" FORMAT KEPT  record #BOUNDARY !  record BOUNDARY !
+    record BOUNDARY @ record #BOUNDARY @ S" multipart/form-data; boundary=%s" FORMAT KEPT record TYPED
+    entries many ENTRY-COUNT 2* 1+ CELLS ALLOCATE THROW  record PIECES !
+    entries many  BEGIN  DUP 0>  WHILE  ENTRY record FORM-ENTRY  REPEAT  2DROP
+    record BOUNDARY @ record #BOUNDARY @ S\" --%s--\r\n" FORMAT record GATHERED $+!
+    record FLUSHED
+    record CONCATENATED ;
+
+: CERTIFIED ( -- addr u )  S" SSL_CERT_FILE" GETENV ;
+
 WINDOWS [IF]
 
     C-LIBRARY net-winhttp
@@ -245,6 +475,9 @@ WINDOWS [IF]
     C-FUNCTION WIN-SEND WinHttpSendRequest n 0 uint a uint uint n -- int
     STDCALL
     BLOCKING
+    C-FUNCTION WIN-WRITE WinHttpWriteData n b uint *uint -- int
+    STDCALL
+    BLOCKING
     C-FUNCTION WIN-RECEIVE WinHttpReceiveResponse n 0 -- int
     STDCALL
     BLOCKING
@@ -253,11 +486,36 @@ WINDOWS [IF]
     C-FUNCTION WIN-READ WinHttpReadData n a uint *uint -- int
     STDCALL
     BLOCKING
+    C-FUNCTION WIN-AVAILABLE WinHttpQueryDataAvailable n *uint -- int
+    STDCALL
+    BLOCKING
     C-FUNCTION WIN-CLOSE WinHttpCloseHandle n -- int
     STDCALL
     C-FUNCTION MODULE GetModuleHandleW ws -- n
     STDCALL
     C-FUNCTION FORMATMESSAGE FormatMessageW uint n uint uint a uint 0 -- uint
+    STDCALL
+    END-C-LIBRARY
+
+    C-LIBRARY net-schannel
+    S" secur32.dll" ADD-LIB
+    C-FUNCTION ACQUIRE AcquireCredentialsHandleW 0 ws uint 0 a 0 0 a 0 -- uint
+    STDCALL
+    C-FUNCTION INITIALIZE InitializeSecurityContextW a a ws uint uint uint a uint a a a 0 -- uint
+    STDCALL
+    C-FUNCTION ATTRIBUTES QueryContextAttributesW a uint a -- uint
+    STDCALL
+    C-FUNCTION ENCRYPT EncryptMessage a uint a uint -- uint
+    STDCALL
+    C-FUNCTION DECRYPT DecryptMessage a a uint 0 -- uint
+    STDCALL
+    C-FUNCTION CONTROL-TOKEN ApplyControlToken a a -- uint
+    STDCALL
+    C-FUNCTION FREE-TOKEN FreeContextBuffer a -- uint
+    STDCALL
+    C-FUNCTION DELETE-CONTEXT DeleteSecurityContext a -- uint
+    STDCALL
+    C-FUNCTION FREE-CREDENTIALS FreeCredentialsHandle a -- uint
     STDCALL
     END-C-LIBRARY
 
@@ -269,6 +527,7 @@ WINDOWS [IF]
     $20000000 CONSTANT ADD-HEADER
     63 CONSTANT OPTION-DISABLE-FEATURE
     89 CONSTANT OPTION-REDIRECTS
+    118 CONSTANT OPTION-DECOMPRESSION
     1 CONSTANT DISABLE-COOKIES
     122 CONSTANT INSUFFICIENT-BUFFER
     12002 CONSTANT WINHTTP-TIMEOUT
@@ -291,46 +550,22 @@ WINDOWS [IF]
         code REASON record UNREACHED ;
 
     : SESSION ( record -- n )
-        OPENED-SESSION @ ?DUP IF  NIP EXIT  THEN
-        AUTOMATIC-PROXY 0 WIN-OPEN  ?DUP 0= IF  0 0 WIN-OPEN  THEN
-        ?DUP 0= IF  FAILED  THEN
-        NIP DUP OPENED-SESSION ! ;
-
-    : PORT-OF ( addr u record -- )
-        {: digits many record :}
-        0. digits many >NUMBER NIP NIP  many 0= OR  OVER 1 65536 WITHIN 0= OR IF
-            DROP  -275 record TARGET @ record #TARGET @ S" Requires a URL with a port from 1 to 65535, not %s." FORMAT THROW$
-        THEN
-        record PORT ! ;
-
-    : AUTHORITY ( addr u record -- )
-        {: place length record :}
-        place length
-        2DUP [CHAR] @ SCAN DUP IF  2SWAP 2DROP 1 /STRING  ELSE  2DROP  THEN
-        OVER C@ [CHAR] [ = IF
-            2DUP [CHAR] ] SCAN DUP IF  1 /STRING  THEN
-        ELSE
-            2DUP [CHAR] : SCAN
-        THEN
-        {: server servers rest rests :}
-        servers rests - record #HOST !  server record HOST !
-        rests IF  rest rests 1 /STRING record PORT-OF  THEN
-        record #HOST @ 0= IF
-            -275 record TARGET @ record #TARGET @ S" Requires a URL with the name of a server, not %s." FORMAT THROW$
-        THEN ;
-
-    : SPLIT-URL ( record -- addr u )
         {: record :}
-        record TARGET @ record #TARGET @
-        2DUP 5 MIN S" https" CAPSCOMPARE 0= DUP record SECURE !
-        IF  443 8  ELSE  80 7  THEN  >R record PORT !  R> /STRING
-        2DUP [CHAR] # SCAN NIP -
-        2DUP  BEGIN  DUP  WHILE  OVER C@ DUP [CHAR] / = SWAP [CHAR] ? = OR 0=  WHILE  1 /STRING  REPEAT  THEN
-        {: start total rest rests :}
-        start total rests - record AUTHORITY
-        rests 0= IF  S" /" EXIT  THEN
-        rest C@ [CHAR] ? = IF  rest rests S" /%s" FORMAT EXIT  THEN
-        rest rests ;
+        OPENED-SESSION @ 0= IF
+            2 CELLS ALLOCATE THROW {: place :}
+            0 place CELL+ !
+            AUTOMATIC-PROXY 0 WIN-OPEN  ?DUP 0= IF  0 0 WIN-OPEN  THEN
+            ?DUP 0= IF  place FREE DROP  record FAILED  THEN
+            place !  place OPENED-SESSION !
+        THEN
+        OPENED-SESSION @  DUP record SESSION-OF !  1 OVER CELL+ +!  @ ;
+
+    : RETIRED ( place -- )
+        DUP CELL+ @ 0=  OVER OPENED-SESSION @ <> AND IF  DUP @ WIN-CLOSE DROP  FREE DROP EXIT  THEN
+        DROP ;
+
+    : COOKIES-CLEARED ( -- )
+        OPENED-SESSION @ ?DUP IF  0 OPENED-SESSION !  RETIRED  THEN ;
 
     : SET-NUMBER ( handle n1 n2 record -- )
         {: handle option value record :}
@@ -340,7 +575,7 @@ WINDOWS [IF]
     : LIMITED ( record -- )
         {: record :}
         record DEADLINE @ IF
-            record DEADLINE @ COUNTER -  DUP 0> 0= IF  DROP record TIMED-OUT  THEN
+            record DEADLINE @ REAL-COUNTER -  DUP 0> 0= IF  DROP record TIMED-OUT  THEN
             $7FFFFFFF MIN
         ELSE
             -1
@@ -354,7 +589,7 @@ WINDOWS [IF]
 
     : PREPARED ( addr u record -- )
         {: path paths record :}
-        HTTP-TIMEOUT IF  COUNTER HTTP-TIMEOUT + record DEADLINE !  THEN
+        HTTP-TIMEOUT IF  REAL-COUNTER HTTP-TIMEOUT + record DEADLINE !  THEN
         16 NATIVE-ALLOCATE THROW record SCRATCH !
         record SESSION record HOST @ record #HOST @ record PORT @ 0 WIN-CONNECT
         ?DUP 0= IF  record FAILED  THEN
@@ -362,11 +597,14 @@ WINDOWS [IF]
         record CONNECTION @ record VERB @ record #VERB @ path paths record SECURE @ IF  FLAG-SECURE  ELSE  0  THEN WIN-REQUEST
         ?DUP 0= IF  record FAILED  THEN
         record HANDLE !
-        record HANDLE @ OPTION-DISABLE-FEATURE DISABLE-COOKIES record SET-NUMBER
+        HTTP-COOKIES 0= IF  record HANDLE @ OPTION-DISABLE-FEATURE DISABLE-COOKIES record SET-NUMBER  THEN
         record HANDLE @ OPTION-REDIRECTS 50 record SET-NUMBER
+        record RAW @ 0= IF  record HANDLE @ OPTION-DECOMPRESSION 3 record SET-NUMBER  THEN
         record  record EXTRA @ record #EXTRA @  10 ['] ADD-LINE SPLIT  DROP
         S" User-Agent" record ASKED-FOR? 0= IF  record S" User-Agent: ians-forth" ADD-LINE DROP  THEN
+        record SOURCE @  record #SOURCE @ 0< AND IF  record S" Transfer-Encoding: chunked" ADD-LINE DROP  THEN
         record HANDLE @ record SPOKEN $@ -1 ADD-HEADER WIN-ADD-HEADERS 0= IF  record FAILED  THEN
+        record SOURCE @ IF  0 record #PAYLOAD !  EXIT  THEN
         record SENDS? IF
             record PAYLOAD @ record #PAYLOAD @ ENCODED {: body bodies :}
             bodies IF
@@ -379,10 +617,35 @@ WINDOWS [IF]
         THEN
         record #PAYLOAD ! ;
 
+    : WRITTEN ( addr u record -- )
+        {: from count record :}
+        record LIMITED
+        record HANDLE @ from count count WIN-WRITE NIP 0= IF  record FAILED  THEN ;
+
+    : STREAMED ( record -- )
+        {: record :}
+        record #SOURCE @ 0< {: chunked :}
+        record STAGED @ 0= IF  ROOM CHARS ALLOCATE THROW record STAGED !  THEN
+        BEGIN
+            record STAGED @ ROOM record SOURCE @ READ-FILE IF  record UNREAD  THEN
+            ?DUP
+        WHILE
+            {: count :}
+            chunked IF  count S\" %x\r\n" FORMAT record WRITTEN  THEN
+            record STAGED @ count record WRITTEN
+            chunked IF  S\" \r\n" record WRITTEN  THEN
+        REPEAT
+        chunked IF  S\" 0\r\n\r\n" record WRITTEN  THEN ;
+
     : SENT-REQUEST ( record -- )
         {: record :}
         record LIMITED
-        record HANDLE @ 0 record RECEIVED @ record #PAYLOAD @ DUP 0 WIN-SEND 0= IF  record FAILED  THEN
+        record SOURCE @ IF
+            record HANDLE @ 0 0 0 record #SOURCE @ 0 MAX 0 WIN-SEND 0= IF  record FAILED  THEN
+            record STREAMED
+        ELSE
+            record HANDLE @ 0 record RECEIVED @ record #PAYLOAD @ DUP 0 WIN-SEND 0= IF  record FAILED  THEN
+        THEN
         record LIMITED
         record HANDLE @ WIN-RECEIVE 0= IF  record FAILED  THEN
         record RECEIVED @ C-FREE  0 record RECEIVED ! ;
@@ -429,12 +692,326 @@ WINDOWS [IF]
         record READ-ALL
         status ;
 
+    : STREAM-STARTED ( record -- n )
+        {: record :}
+        record SPLIT-URL record PREPARED
+        record SENT-REQUEST
+        record QUERIED
+        record FILLED @  0 record FILLED !  {: status :}
+        0 record DEADLINE !
+        record LIMITED
+        ROOM record GROWN
+        status ;
+
+    : STREAM-READ ( addr u n record -- u2 ior )
+        NIP {: addr length record :}
+        length 0= IF  0 0 EXIT  THEN
+        record HANDLE @ WIN-AVAILABLE  0= IF  DROP 0 -70 EXIT  THEN
+        ?DUP 0= IF  0 0 EXIT  THEN
+        {: available :}
+        record HANDLE @ record RECEIVED @ length available MIN ROOM MIN WIN-READ  0= IF  DROP 0 -70 EXIT  THEN
+        {: count :}
+        record RECEIVED @ addr count NATIVE>
+        count 0 ;
+
     : RELEASED ( record -- )
         {: record :}
         record HANDLE @ ?DUP IF  WIN-CLOSE DROP  THEN
         record CONNECTION @ ?DUP IF  WIN-CLOSE DROP  THEN
+        record SESSION-OF @ ?DUP IF  -1 OVER CELL+ +!  RETIRED  THEN
         record SCRATCH @ ?DUP IF  NATIVE-FREE DROP  THEN
         record SPOKEN $FREE ;
+
+    1 NATIVE-CELLS CONSTANT POINTER
+    8 POINTER + CONSTANT SEC-BUFFER
+    $811C CONSTANT CONTEXT-FLAGS
+    $00090312 CONSTANT CONTINUE-NEEDED
+    $80090318 CONSTANT INCOMPLETE-MESSAGE
+    $00090320 CONSTANT INCOMPLETE-CREDENTIALS
+    $00090317 CONSTANT CONTEXT-EXPIRED
+    $00090321 CONSTANT RENEGOTIATE
+    0 CONSTANT KIND-EMPTY
+    1 CONSTANT KIND-DATA
+    2 CONSTANT KIND-TOKEN
+    5 CONSTANT KIND-EXTRA
+    6 CONSTANT KIND-TRAILER
+    7 CONSTANT KIND-HEADER
+    16384 CONSTANT STAGE
+
+    0 CONSTANT AT-CREDENTIALS
+    16 CONSTANT AT-CONTEXT
+    32 CONSTANT AT-SIZES
+    56 CONSTANT AT-ATTRIBUTES
+    64 CONSTANT AT-INPUT
+    80 CONSTANT AT-OUTPUT
+    96 CONSTANT AT-INPUTS
+    160 CONSTANT AT-OUTPUTS
+    192 CONSTANT AT-SCHANNEL
+    264 CONSTANT AT-SHUTDOWN
+    288 CONSTANT BLOCK-SIZE
+
+    BEGIN-STRUCTURE SECURE-SOCKET
+        FIELD: CARRIER
+        FIELD: BLOCK
+        FIELD: INCOMING
+        FIELD: #INCOMING
+        FIELD: INCOMING-ROOM
+        FIELD: OUTGOING
+        FIELD: PLAIN
+        FIELD: PLAIN-START
+        FIELD: PLAIN-END
+        FIELD: STAGING
+        FIELD: CONTEXTED
+        FIELD: CREDENTIALED
+        FIELD: ENDED
+        FIELD: PEER
+        FIELD: #PEER
+        FIELD: PEER-PORT
+        FIELD: WANTED
+        FIELD: HANDSHAKE-DUE
+    END-STRUCTURE
+
+    : NATIVE-ZERO ( a u -- )  0 ?DO  0 OVER I + NATIVE-C!  LOOP  DROP ;
+
+    : SLOT ( n a -- a2 )  SWAP SEC-BUFFER * + ;
+
+    : SLOT! ( u1 u2 a1 a2 -- )
+        {: size kind where slot :}
+        size slot NATIVE-L!  kind slot 4 + NATIVE-L!  where slot 8 + NATIVE! ;
+
+    : LISTED-SLOTS ( a1 u a2 -- )
+        {: slots many descriptor :}
+        0 descriptor NATIVE-L!  many descriptor 4 + NATIVE-L!  slots descriptor 8 + NATIVE! ;
+
+    : AT ( u secure -- a )  BLOCK @ + ;
+
+    : REFUSED ( u secure -- )
+        {: code secure :}
+        -274 secure PEER @ secure #PEER @ secure PEER-PORT @ code REASON TRIMMED
+        S" Unable to connect to %s on port %d: %s." FORMAT THROW$ ;
+
+    : CREDENTIALS-ACQUIRED ( secure -- )
+        {: secure :}
+        AT-SCHANNEL secure AT {: schannel :}
+        5 schannel NATIVE-L!
+        $00400030 schannel  POINTER 8 = IF  52  ELSE  32  THEN  +  NATIVE-L!
+        S" Microsoft Unified Security Protocol Provider" 2 schannel AT-CREDENTIALS secure AT ACQUIRE
+        ?DUP IF  secure REFUSED  THEN
+        TRUE secure CREDENTIALED ! ;
+
+    : TOKEN-SENT ( secure -- )
+        {: secure :}
+        AT-OUTPUTS secure AT {: slot :}
+        slot 8 + NATIVE@ {: where :}
+        where IF
+            slot NATIVE-L@ {: size :}
+            0 slot 8 + NATIVE!
+            size IF  where size NATIVE>BYTES secure CARRIER @ WRITE-FILE  ELSE  0  THEN
+            where FREE-TOKEN DROP
+            THROW
+        THEN ;
+
+    : GROWN-IN ( secure -- )
+        {: secure :}
+        secure INCOMING @  secure INCOMING-ROOM @ 2*  C-REALLOC  DUP 0= IF  -59 THROW  THEN
+        secure INCOMING !  secure INCOMING-ROOM @ 2* secure INCOMING-ROOM ! ;
+
+    : GATHERED-IN ( n secure -- u ior )
+        {: wait secure :}
+        secure #INCOMING @ secure INCOMING-ROOM @ = IF  secure GROWN-IN  THEN
+        secure STAGING @  secure INCOMING-ROOM @ secure #INCOMING @ -  STAGE MIN  wait secure CARRIER @ READ-WITHIN
+        {: count ior :}
+        secure STAGING @  secure INCOMING @ secure #INCOMING @ +  count >NATIVE
+        count secure #INCOMING +!
+        count ior ;
+
+    : MOVED-EXTRA ( a secure -- )
+        {: slot secure :}
+        slot IF  slot 4 + NATIVE-L@ KIND-EXTRA =  ELSE  FALSE  THEN  IF
+            slot NATIVE-L@ {: extra :}
+            secure INCOMING @  DUP secure #INCOMING @ + extra -  extra  C-MOVE DROP
+            extra secure #INCOMING !  EXIT
+        THEN
+        0 secure #INCOMING ! ;
+
+    : ASKED-CONTEXT ( a1 a2 a3 secure -- u )
+        {: context input new secure :}
+        AT-CREDENTIALS secure AT  context  secure PEER @ secure #PEER @  secure WANTED @ 0 0  input  0  new
+        AT-OUTPUT secure AT  AT-ATTRIBUTES secure AT  INITIALIZE ;
+
+    : CONTEXT-ASKED ( secure -- u )
+        {: secure :}
+        secure #INCOMING @ KIND-TOKEN secure INCOMING @  0 AT-INPUTS secure AT SLOT  SLOT!
+        0 KIND-EMPTY 0  1 AT-INPUTS secure AT SLOT  SLOT!
+        AT-INPUTS secure AT 2 AT-INPUT secure AT LISTED-SLOTS
+        0 KIND-TOKEN 0  AT-OUTPUTS secure AT  SLOT!
+        AT-OUTPUTS secure AT 1 AT-OUTPUT secure AT LISTED-SLOTS
+        secure CONTEXTED @ IF
+            AT-CONTEXT secure AT  AT-INPUT secure AT  AT-CONTEXT secure AT
+        ELSE
+            0 0 AT-CONTEXT secure AT
+        THEN
+        secure ASKED-CONTEXT ;
+
+    : NEGOTIATED ( flag secure -- )
+        {: reading secure :}
+        secure CONTEXTED @ 0= IF
+            0 KIND-TOKEN 0  AT-OUTPUTS secure AT  SLOT!
+            AT-OUTPUTS secure AT 1 AT-OUTPUT secure AT LISTED-SLOTS
+            0 0 AT-CONTEXT secure AT secure ASKED-CONTEXT {: first :}
+            first $80000000 AND IF  first secure REFUSED  THEN
+            TRUE secure CONTEXTED !
+            secure TOKEN-SENT
+            first CONTINUE-NEEDED <> IF  EXIT  THEN
+        THEN
+        BEGIN
+            reading IF
+                secure HANDSHAKE-DUE @ REMAINING secure GATHERED-IN
+                DUP -292 = IF  secure PEER @ secure #PEER @ secure PEER-PORT @ CONNECT-TIMED-OUT  THEN
+                SWAP 0= OR IF
+                    -274 secure PEER @ secure #PEER @ secure PEER-PORT @ S" Unable to connect to %s on port %d: The server closed the connection." FORMAT THROW$
+                THEN
+            THEN
+            TRUE TO reading
+            secure CONTEXT-ASKED {: status :}
+            status INCOMPLETE-MESSAGE <> IF  secure TOKEN-SENT  THEN
+            status INCOMPLETE-CREDENTIALS = IF
+                secure WANTED @ $80 AND IF  status secure REFUSED  THEN
+                $80 secure WANTED @ OR secure WANTED !
+                FALSE TO reading
+            ELSE
+                status INCOMPLETE-MESSAGE <> IF
+                    status $80000000 AND IF  status secure REFUSED  THEN
+                    1 AT-INPUTS secure AT SLOT secure MOVED-EXTRA
+                    secure #INCOMING @ IF  FALSE TO reading  THEN
+                THEN
+            THEN
+            status 0=
+        UNTIL ;
+
+    : SIZED ( secure -- )
+        {: secure :}
+        AT-CONTEXT secure AT 4 AT-SIZES secure AT ATTRIBUTES ?DUP IF  secure REFUSED  THEN
+        AT-SIZES secure AT NATIVE-L@  AT-SIZES secure AT 4 + NATIVE-L@ +  AT-SIZES secure AT 8 + NATIVE-L@ +
+        NATIVE-ALLOCATE THROW secure OUTGOING !
+        AT-SIZES secure AT 8 + NATIVE-L@ CHARS ALLOCATE THROW secure PLAIN ! ;
+
+    : SECURE-RELEASED ( secure -- )
+        {: secure :}
+        secure CONTEXTED @ IF  AT-CONTEXT secure AT DELETE-CONTEXT DROP  THEN
+        secure CREDENTIALED @ IF  AT-CREDENTIALS secure AT FREE-CREDENTIALS DROP  THEN
+        secure CARRIER @ ?DUP IF  CLOSE-FILE DROP  THEN
+        secure BLOCK @ ?DUP IF  NATIVE-FREE DROP  THEN
+        secure INCOMING @ C-FREE
+        secure OUTGOING @ ?DUP IF  NATIVE-FREE DROP  THEN
+        secure PLAIN @ ?DUP IF  FREE DROP  THEN
+        secure STAGING @ ?DUP IF  FREE DROP  THEN
+        secure PEER @ ?DUP IF  FREE DROP  THEN
+        secure FREE DROP ;
+
+    : SECURED ( addr u n -- secure )
+        >R KEPT R> {: host hosts port :}
+        SECURE-SOCKET ALLOCATE THROW  DUP SECURE-SOCKET ERASE  {: secure :}
+        secure ['] SECURE-RELEASED EXECUTE-LATER {: release :}
+        host hosts SAVE-MEM  secure #PEER !  secure PEER !
+        port secure PEER-PORT !
+        CONNECT-LIMIT DUE secure HANDSHAKE-DUE !
+        host hosts port OPEN-SOCKET secure CARRIER !
+        BLOCK-SIZE NATIVE-ALLOCATE THROW  DUP secure BLOCK !  BLOCK-SIZE NATIVE-ZERO
+        0 ROOM C-REALLOC  DUP 0= IF  -59 THROW  THEN  secure INCOMING !  ROOM secure INCOMING-ROOM !
+        STAGE CHARS ALLOCATE THROW secure STAGING !
+        CONTEXT-FLAGS secure WANTED !
+        secure CREDENTIALS-ACQUIRED
+        TRUE secure NEGOTIATED
+        0 secure HANDSHAKE-DUE !
+        secure SIZED
+        release DISMISS
+        secure ;
+
+    : PLAIN-FROM ( a secure -- )
+        {: slot secure :}
+        slot 4 + NATIVE-L@ KIND-DATA = IF
+            slot 8 + NATIVE@  secure PLAIN @  slot NATIVE-L@  NATIVE>
+            0 secure PLAIN-START !  slot NATIVE-L@ secure PLAIN-END !
+        THEN ;
+
+    : EXTRA-SLOT ( secure -- a )
+        {: secure :}
+        0  4 0 DO  I AT-INPUTS secure AT SLOT  DUP 4 + NATIVE-L@ KIND-EXTRA = IF  NIP LEAVE  THEN  DROP  LOOP ;
+
+    : TAKEN-PLAIN ( secure -- )
+        {: secure :}
+        4 0 DO  I AT-INPUTS secure AT SLOT secure PLAIN-FROM  LOOP
+        secure EXTRA-SLOT secure MOVED-EXTRA ;
+
+    : DECRYPTED ( secure -- u )
+        {: secure :}
+        secure #INCOMING @ KIND-DATA secure INCOMING @  0 AT-INPUTS secure AT SLOT  SLOT!
+        4 1 DO  0 KIND-EMPTY 0  I AT-INPUTS secure AT SLOT  SLOT!  LOOP
+        AT-INPUTS secure AT 4 AT-INPUT secure AT LISTED-SLOTS
+        AT-CONTEXT secure AT  AT-INPUT secure AT  0 DECRYPT ;
+
+    : SECURE-READ ( addr u n secure -- u2 ior )
+        {: addr length wait secure :}
+        length 0= IF  0 0 EXIT  THEN
+        wait DUE {: due :}
+        BEGIN  secure PLAIN-START @ secure PLAIN-END @ =  WHILE
+            secure ENDED @ IF  0 0 EXIT  THEN
+            secure #INCOMING @ IF  secure DECRYPTED  ELSE  INCOMPLETE-MESSAGE  THEN {: status :}
+            status INCOMPLETE-MESSAGE = IF
+                due REMAINING secure GATHERED-IN  ?DUP IF  NIP 0 SWAP EXIT  THEN
+                0= IF  0 -70 EXIT  THEN
+            ELSE
+                status 0<>  status CONTEXT-EXPIRED <> AND  status RENEGOTIATE <> AND IF  0 -70 EXIT  THEN
+                secure TAKEN-PLAIN
+                status CONTEXT-EXPIRED = IF  TRUE secure ENDED !  THEN
+                status RENEGOTIATE = IF  FALSE secure NEGOTIATED  THEN
+            THEN
+        REPEAT
+        secure PLAIN-END @ secure PLAIN-START @ -  length MIN {: count :}
+        secure PLAIN @ secure PLAIN-START @ CHARS +  addr  count MOVE
+        count secure PLAIN-START +!
+        count 0 ;
+
+    : SEALED ( addr u secure -- ior )
+        {: from count secure :}
+        secure OUTGOING @ {: out :}
+        AT-SIZES secure AT NATIVE-L@ {: header :}
+        AT-SIZES secure AT 4 + NATIVE-L@ {: trailer :}
+        from out header + count >NATIVE
+        header KIND-HEADER out  0 AT-INPUTS secure AT SLOT  SLOT!
+        count KIND-DATA out header +  1 AT-INPUTS secure AT SLOT  SLOT!
+        trailer KIND-TRAILER out header + count +  2 AT-INPUTS secure AT SLOT  SLOT!
+        0 KIND-EMPTY 0  3 AT-INPUTS secure AT SLOT  SLOT!
+        AT-INPUTS secure AT 4 AT-INPUT secure AT LISTED-SLOTS
+        AT-CONTEXT secure AT 0 AT-INPUT secure AT 0 ENCRYPT IF  -75 EXIT  THEN
+        out
+        0 AT-INPUTS secure AT SLOT NATIVE-L@  1 AT-INPUTS secure AT SLOT NATIVE-L@ +  2 AT-INPUTS secure AT SLOT NATIVE-L@ +
+        NATIVE>BYTES secure CARRIER @ WRITE-FILE ;
+
+    : SECURE-WRITE ( addr u secure -- ior )
+        {: secure :}
+        BEGIN  DUP  WHILE
+            2DUP  AT-SIZES secure AT 8 + NATIVE-L@ MIN {: piece :}
+            OVER piece secure SEALED  ?DUP IF  NIP NIP EXIT  THEN
+            piece /STRING
+        REPEAT
+        2DROP 0 ;
+
+    : SHUT-DOWN ( secure -- )
+        {: secure :}
+        1 AT-SHUTDOWN secure AT NATIVE-L!
+        4 KIND-TOKEN AT-SHUTDOWN secure AT  AT-OUTPUTS secure AT  SLOT!
+        AT-OUTPUTS secure AT 1 AT-OUTPUT secure AT LISTED-SLOTS
+        AT-CONTEXT secure AT  AT-OUTPUT secure AT  CONTROL-TOKEN IF  EXIT  THEN
+        0 KIND-TOKEN 0  AT-OUTPUTS secure AT  SLOT!
+        AT-OUTPUTS secure AT 1 AT-OUTPUT secure AT LISTED-SLOTS
+        AT-CONTEXT secure AT 0 AT-CONTEXT secure AT secure ASKED-CONTEXT DROP
+        secure TOKEN-SENT ;
+
+    : SECURE-CLOSED ( secure -- ior )
+        DUP CONTEXTED @ IF  DUP ['] SHUT-DOWN CATCH IF  DROP  THEN  THEN
+        SECURE-RELEASED 0 ;
 
 [ELSE]
 
@@ -465,7 +1042,11 @@ WINDOWS [IF]
     C-FUNCTION SET-POINTER curl_easy_setopt a int va a -- int
     C-FUNCTION SET-SIZE curl_easy_setopt a int va int64 -- int
     C-FUNCTION GET-NUMBER curl_easy_getinfo a int va *long -- int
+    C-FUNCTION GET-SOCKET curl_easy_getinfo a int va *int -- int
     C-FUNCTION EASY-ERROR curl_easy_strerror int -- s
+    C-FUNCTION EASY-SEND curl_easy_send a b u *u -- int
+    C-FUNCTION EASY-RECV curl_easy_recv a a u *u -- int
+    C-FUNCTION EASY-PAUSE curl_easy_pause a int -- int
     C-FUNCTION LIST-ADD curl_slist_append a s -- a
     C-FUNCTION LIST-FREE curl_slist_free_all a -- void
     C-FUNCTION MULTI-INIT curl_multi_init -- a
@@ -476,37 +1057,119 @@ WINDOWS [IF]
     BLOCKING
     C-FUNCTION MULTI-READ curl_multi_info_read a *int -- a
     C-FUNCTION MULTI-CLEANUP curl_multi_cleanup a -- int
+    C-FUNCTION SHARE-INIT curl_share_init -- a
+    C-FUNCTION SHARE-SET curl_share_setopt a int va long -- int
+    END-C-LIBRARY
+
+    C-LIBRARY net-poll
+    C-FUNCTION POLL-FD poll a u int -- int
+    BLOCKING
     END-C-LIBRARY
 
     C-CALLBACK RECEIVER a u u a -- u
+    $10000000 ON-THROW
 
     10001 CONSTANT OPT-WRITEDATA
     10002 CONSTANT OPT-URL
+    10004 CONSTANT OPT-PROXY
+    10009 CONSTANT OPT-READDATA
     10010 CONSTANT OPT-ERRORBUFFER
     10018 CONSTANT OPT-USERAGENT
     10023 CONSTANT OPT-HTTPHEADER
     10029 CONSTANT OPT-HEADERDATA
+    10031 CONSTANT OPT-COOKIEFILE
     10036 CONSTANT OPT-CUSTOMREQUEST
+    10065 CONSTANT OPT-CAINFO
+    10100 CONSTANT OPT-SHARE
+    10102 CONSTANT OPT-ACCEPT-ENCODING
+    10135 CONSTANT OPT-COOKIELIST
     10165 CONSTANT OPT-COPYPOSTFIELDS
     20011 CONSTANT OPT-WRITEFUNCTION
+    20012 CONSTANT OPT-READFUNCTION
     20079 CONSTANT OPT-HEADERFUNCTION
+    30115 CONSTANT OPT-INFILESIZE
     30120 CONSTANT OPT-POSTFIELDSIZE
     44 CONSTANT OPT-NOBODY
+    46 CONSTANT OPT-UPLOAD
     52 CONSTANT OPT-FOLLOWLOCATION
     68 CONSTANT OPT-MAXREDIRS
     99 CONSTANT OPT-NOSIGNAL
+    141 CONSTANT OPT-CONNECT-ONLY
     155 CONSTANT OPT-TIMEOUT
+    156 CONSTANT OPT-CONNECTTIMEOUT
     181 CONSTANT OPT-PROTOCOLS
     182 CONSTANT OPT-REDIRECTS
+    226 CONSTANT OPT-SSL-ENABLE-ALPN
     $200002 CONSTANT INFO-STATUS
+    $500000 44 + CONSTANT INFO-ACTIVESOCKET
     1 CONSTANT CURL-UNSUPPORTED
     3 CONSTANT CURL-MALFORMED
     28 CONSTANT CURL-TIMED-OUT
+    81 CONSTANT CURL-AGAIN
+    $10000001 CONSTANT WRITE-PAUSE
 
     VARIABLE STARTED
+    VARIABLE SHARING
 
-    : RECEIVED-PART ( a u1 u2 record -- u3 )
-        >R * TUCK R> ?DUP IF  CHUNK  ELSE  NATIVE>BYTES ANSWER-LINE  THEN ;
+    : STARTED-CURL ( -- )  STARTED @ 0= IF  3 CURL-INIT DROP  TRUE STARTED !  THEN ;
+
+    : TRUSTED ( a -- )
+        CERTIFIED DUP IF  >R >R OPT-CAINFO R> R> SET-TEXT DROP EXIT  THEN
+        2DROP DROP ;
+
+    : SHARED ( -- a )
+        SHARING @ ?DUP IF  EXIT  THEN
+        SHARE-INIT DUP 0= IF  -59 THROW  THEN
+        DUP 1 2 SHARE-SET DROP
+        DUP SHARING ! ;
+
+    : COOKIED ( a -- )
+        DUP OPT-SHARE SHARED SET-POINTER DROP
+        OPT-COOKIEFILE S" " SET-TEXT DROP ;
+
+    : COOKIES-CLEARED ( -- )
+        SHARING @ 0= IF  EXIT  THEN
+        STARTED-CURL
+        EASY-INIT ?DUP IF
+            DUP COOKIED
+            DUP OPT-COOKIELIST S" ALL" SET-TEXT DROP
+            EASY-CLEANUP
+        THEN ;
+
+    : BODY-PART ( a u record -- u2 )
+        {: from count record :}
+        record STREAMING @ IF
+            record PENDING ROOM > IF  TRUE record PAUSED !  WRITE-PAUSE EXIT  THEN
+            record COMPACTED
+            TRUE record HEADED !
+        THEN
+        from count record CHUNK
+        count ;
+
+    : HEAD-PART ( a u record -- u2 )
+        {: from count record :}
+        from count NATIVE>BYTES ANSWER-LINE
+        record STREAMING @  count 3 < AND  from NATIVE-C@ BL < AND IF
+            record HANDLE @ INFO-STATUS GET-NUMBER DROP {: status :}
+            status 200 <  status 300 400 WITHIN S" Location" ANSWERED? AND  OR 0= IF  TRUE record HEADED !  THEN
+        THEN
+        count ;
+
+    : READ-PART ( a u record -- u2 )
+        {: into most record :}
+        record STAGED @ 0= IF  ROOM CHARS ALLOCATE THROW record STAGED !  THEN
+        record STAGED @  most ROOM MIN  record SOURCE @ READ-FILE IF  record UNREAD  THEN
+        {: count :}
+        record STAGED @ into count >NATIVE
+        count ;
+
+    : RECEIVED-PART ( a u1 u2 a2 -- u3 )
+        DUP @ {: from size count place role :}
+        place role CELLS - [ 0 AS-BODY ] LITERAL - {: record :}
+        from size count * record
+        role 0= IF  BODY-PART EXIT  THEN
+        role 1 = IF  HEAD-PART EXIT  THEN
+        READ-PART ;
 
     : LISTED-LINE ( record addr u -- record )
         DUP 0= IF  2DROP EXIT  THEN
@@ -531,9 +1194,20 @@ WINDOWS [IF]
             record HANDLE @ OPT-COPYPOSTFIELDS S" " SET-TEXT DROP
         THEN ;
 
+    : STREAMED-BODY ( a record -- )
+        {: receiver record :}
+        record HANDLE @ {: easy :}
+        easy OPT-UPLOAD 1 SET-NUMBER DROP
+        easy OPT-INFILESIZE record #SOURCE @ SET-SIZE DROP
+        easy OPT-READFUNCTION receiver SET-POINTER DROP
+        easy OPT-READDATA record AS-READ SET-POINTER DROP
+        S" PUT" record VERB? 0= IF
+            easy OPT-CUSTOMREQUEST record VERB @ record #VERB @ SET-TEXT DROP
+        THEN ;
+
     : PREPARED ( record -- )
         {: record :}
-        STARTED @ 0= IF  3 CURL-INIT DROP  TRUE STARTED !  THEN
+        STARTED-CURL
         EASY-INIT DUP 0= IF  -59 THROW  THEN
         DUP record HANDLE !  {: easy :}
         256 NATIVE-ALLOCATE THROW  DUP record SCRATCH !  0 OVER NATIVE-C!
@@ -544,21 +1218,32 @@ WINDOWS [IF]
         easy OPT-MAXREDIRS 50 SET-NUMBER DROP
         easy OPT-PROTOCOLS 3 SET-NUMBER DROP
         easy OPT-REDIRECTS 3 SET-NUMBER DROP
-        easy OPT-TIMEOUT HTTP-TIMEOUT SET-NUMBER DROP
+        record STREAMING @ IF
+            easy OPT-CONNECTTIMEOUT HTTP-TIMEOUT SET-NUMBER DROP
+        ELSE
+            easy OPT-TIMEOUT HTTP-TIMEOUT SET-NUMBER DROP
+        THEN
         easy OPT-USERAGENT S" ians-forth" SET-TEXT DROP
+        easy TRUSTED
+        record RAW @ 0= IF  easy OPT-ACCEPT-ENCODING S" " SET-TEXT DROP  THEN
+        HTTP-COOKIES IF  easy COOKIED  THEN
         ['] RECEIVED-PART RECEIVER {: receiver :}
         easy OPT-WRITEFUNCTION receiver SET-POINTER DROP
-        easy OPT-WRITEDATA record SET-POINTER DROP
+        easy OPT-WRITEDATA record AS-BODY SET-POINTER DROP
         easy OPT-HEADERFUNCTION receiver SET-POINTER DROP
-        easy OPT-HEADERDATA 0 SET-POINTER DROP
-        S" HEAD" record VERB? IF
-            easy OPT-NOBODY 1 SET-NUMBER DROP
+        easy OPT-HEADERDATA record AS-HEAD SET-POINTER DROP
+        record SOURCE @ IF
+            receiver record STREAMED-BODY
         ELSE
-            S" GET" record VERB? record #PAYLOAD @ 0= AND  S" POST" record VERB? OR 0= IF
-                easy OPT-CUSTOMREQUEST record VERB @ record #VERB @ SET-TEXT DROP
+            S" HEAD" record VERB? IF
+                easy OPT-NOBODY 1 SET-NUMBER DROP
+            ELSE
+                S" GET" record VERB? record #PAYLOAD @ 0= AND  S" POST" record VERB? OR 0= IF
+                    easy OPT-CUSTOMREQUEST record VERB @ record #VERB @ SET-TEXT DROP
+                THEN
             THEN
+            record SENDS? IF  record BODY  THEN
         THEN
-        record SENDS? IF  record BODY  THEN
         record HEADERS ;
 
     : TRANSFERRED ( record -- n )
@@ -586,6 +1271,44 @@ WINDOWS [IF]
         record TRANSFERRED ?DUP IF  record FAILED  THEN
         record HANDLE @ INFO-STATUS GET-NUMBER DROP ;
 
+    : STEPPED ( n record -- )
+        {: wait record :}
+        record CONNECTION @ MULTI-PERFORM 2DROP
+        record CONNECTION @ MULTI-READ NIP ?DUP IF
+            16 + NATIVE-L@ record RESULT !  TRUE record DONE !  TRUE record HEADED !  EXIT
+        THEN
+        record HEADED @ 0=  record PENDING 0= OR IF  record CONNECTION @ 0 wait MULTI-POLL 2DROP  THEN ;
+
+    : SLICE ( deadline -- n )  REMAINING ?DUP IF  50 MIN  ELSE  50  THEN ;
+
+    : STREAM-STARTED ( record -- n )
+        {: record :}
+        HTTP-TIMEOUT IF  REAL-COUNTER HTTP-TIMEOUT + record DEADLINE !  THEN
+        record PREPARED
+        MULTI-INIT DUP 0= IF  -59 THROW  THEN  record CONNECTION !
+        record CONNECTION @ record HANDLE @ MULTI-ADD DROP
+        BEGIN  record HEADED @ 0=  WHILE
+            record DEADLINE @ IF  record DEADLINE @ REAL-COUNTER - 0> 0= IF  record TIMED-OUT  THEN  THEN
+            50 record STEPPED
+        REPEAT
+        record DONE @ IF  record RESULT @ ?DUP IF  record FAILED  THEN  THEN
+        record HANDLE @ INFO-STATUS GET-NUMBER DROP ;
+
+    : STREAM-READ ( addr u n record -- u2 ior )
+        {: addr length wait record :}
+        length 0= IF  0 0 EXIT  THEN
+        wait DUE {: due :}
+        record PENDING 0=  record PAUSED @ AND IF  FALSE record PAUSED !  record HANDLE @ 0 EASY-PAUSE DROP  THEN
+        BEGIN  record PENDING 0=  record DONE @ 0= AND  WHILE
+            due OVERDUE? IF  0 -292 EXIT  THEN
+            due SLICE record STEPPED
+        REPEAT
+        record PENDING 0= IF  0  record RESULT @ IF  -70  ELSE  0  THEN  EXIT  THEN
+        record PENDING length MIN {: count :}
+        record RECEIVED @ record CONSUMED @ +  addr  count NATIVE>
+        count record CONSUMED +!
+        count 0 ;
+
     : RELEASED ( record -- )
         {: record :}
         record CONNECTION @ ?DUP IF  DUP record HANDLE @ MULTI-REMOVE DROP  MULTI-CLEANUP DROP  THEN
@@ -593,26 +1316,166 @@ WINDOWS [IF]
         record LISTED @ ?DUP IF  LIST-FREE  THEN
         record SCRATCH @ ?DUP IF  NATIVE-FREE DROP  THEN ;
 
+    BEGIN-STRUCTURE SECURE-SOCKET
+        FIELD: CURL-OF
+        FIELD: MULTI-OF
+        FIELD: FD-OF
+        FIELD: BUFFER-OF
+        FIELD: POLLING
+        FIELD: ERRORS-OF
+    END-STRUCTURE
+
+    : HOST-CHAR? ( char -- flag )
+        DUP 33 127 WITHIN  OVER 127 > OR  SWAP S" /?#@[]\" ROT SCAN NIP 0= AND ;
+
+    : HOST? ( addr u -- flag )
+        DUP 0= IF  2DROP FALSE EXIT  THEN
+        TRUE -ROT  OVER + SWAP ?DO  I C@ HOST-CHAR? AND  LOOP ;
+
+    : SECURE-URL ( addr u n -- addr2 u2 )
+        {: host hosts port :}
+        host hosts [CHAR] : SCAN NIP IF
+            host hosts S" %" S" %25" REPLACE-ALL port S" https://[%s]:%d/" FORMAT EXIT
+        THEN
+        host hosts port S" https://%s:%d/" FORMAT ;
+
+    : WAITED ( n1 n2 secure -- )
+        {: events wait secure :}
+        secure FD-OF @ secure POLLING @ NATIVE-L!
+        events secure POLLING @ 4 + NATIVE-W!
+        0 secure POLLING @ 6 + NATIVE-W!
+        secure POLLING @ 1 wait POLL-FD DROP ;
+
+    : SECURE-READ ( addr u n secure -- u2 ior )
+        {: addr length wait secure :}
+        length 0= IF  0 0 EXIT  THEN
+        wait DUE {: due :}
+        BEGIN
+            secure CURL-OF @ secure BUFFER-OF @ length ROOM MIN EASY-RECV
+            DUP CURL-AGAIN =
+        WHILE
+            2DROP
+            due OVERDUE? IF  0 -292 EXIT  THEN
+            1 due SLICE secure WAITED
+        REPEAT
+        IF  DROP 0 -70 EXIT  THEN
+        {: count :}
+        secure BUFFER-OF @ addr count NATIVE>
+        count 0 ;
+
+    : SECURE-WRITE ( addr u secure -- ior )
+        {: secure :}
+        BEGIN  DUP  WHILE
+            secure CURL-OF @  2 PICK 2 PICK  DUP EASY-SEND
+            DUP CURL-AGAIN = IF
+                2DROP 4 50 secure WAITED
+            ELSE
+                IF  DROP 2DROP -75 EXIT  THEN
+                /STRING
+            THEN
+        REPEAT
+        2DROP 0 ;
+
+    : SECURE-RELEASED ( secure -- )
+        {: secure :}
+        secure CURL-OF @ IF
+            secure MULTI-OF @ IF  secure MULTI-OF @ secure CURL-OF @ MULTI-REMOVE DROP  THEN
+            secure CURL-OF @ EASY-CLEANUP
+        THEN
+        secure MULTI-OF @ ?DUP IF  MULTI-CLEANUP DROP  THEN
+        secure BUFFER-OF @ ?DUP IF  NATIVE-FREE DROP  THEN
+        secure POLLING @ ?DUP IF  NATIVE-FREE DROP  THEN
+        secure ERRORS-OF @ ?DUP IF  NATIVE-FREE DROP  THEN
+        secure FREE DROP ;
+
+    : SECURE-CLOSED ( secure -- ior )  SECURE-RELEASED 0 ;
+
+    : SECURE-FAILED ( addr u n1 n2 secure -- )
+        {: host hosts port code secure :}
+        code CURL-TIMED-OUT =  CONNECT-LIMIT AND IF  host hosts port CONNECT-TIMED-OUT  THEN
+        -274 host hosts port
+        secure ERRORS-OF @ DUP NATIVE-C@ IF  NATIVE>STRING  ELSE  DROP code EASY-ERROR  THEN  TRIMMED
+        S" Unable to connect to %s on port %d: %s." FORMAT THROW$ ;
+
+    : SECURED ( addr u n -- secure )
+        >R KEPT R> {: host hosts port :}
+        port 1 65536 WITHIN 0= IF  -24 port S" Requires a port from 1 to 65535, not %d." FORMAT THROW$  THEN
+        host hosts HOST? 0= IF  -274 host hosts port S" Unable to connect to %s on port %d: It isn't the name of a computer." FORMAT THROW$  THEN
+        STARTED-CURL
+        SECURE-SOCKET ALLOCATE THROW  DUP SECURE-SOCKET ERASE  {: secure :}
+        secure ['] SECURE-RELEASED EXECUTE-LATER {: release :}
+        256 NATIVE-ALLOCATE THROW  DUP secure ERRORS-OF !  0 SWAP NATIVE-C!
+        ROOM NATIVE-ALLOCATE THROW secure BUFFER-OF !
+        8 NATIVE-ALLOCATE THROW secure POLLING !
+        EASY-INIT DUP 0= IF  -59 THROW  THEN  DUP secure CURL-OF !  {: easy :}
+        easy OPT-ERRORBUFFER secure ERRORS-OF @ SET-POINTER DROP
+        easy OPT-URL host hosts port SECURE-URL SET-TEXT DROP
+        easy OPT-NOSIGNAL 1 SET-NUMBER DROP
+        easy OPT-CONNECT-ONLY 1 SET-NUMBER DROP
+        easy OPT-CONNECTTIMEOUT CONNECT-LIMIT SET-NUMBER DROP
+        easy OPT-SSL-ENABLE-ALPN 0 SET-NUMBER DROP
+        easy OPT-PROXY S" " SET-TEXT DROP
+        easy TRUSTED
+        MULTI-INIT DUP 0= IF  -59 THROW  THEN  DUP secure MULTI-OF !  {: multi :}
+        multi easy MULTI-ADD DROP
+        BEGIN
+            multi MULTI-PERFORM DROP
+        WHILE
+            multi 0 50 MULTI-POLL 2DROP
+        REPEAT
+        multi MULTI-READ NIP  DUP IF  16 + NATIVE-L@  THEN
+        ?DUP IF  >R host hosts port R> secure SECURE-FAILED  THEN
+        easy INFO-ACTIVESOCKET GET-SOCKET DROP secure FD-OF !
+        release DISMISS
+        secure ;
+
 [THEN]
+
+BEGIN-IMPLEMENTATION SECURE-FID
+    READER IMPLEMENTATION
+    TIMED-READER IMPLEMENTATION
+    WRITER IMPLEMENTATION
+    CLOSER IMPLEMENTATION
+    : READ-FILE ( addr u secure -- u2 ior )  0 SWAP SECURE-READ ;
+    : READ-WITHIN ( addr u n secure -- u2 ior )  SECURE-READ ;
+    : WRITE-FILE ( addr u secure -- ior )  SECURE-WRITE ;
+    : FLUSH-FILE ( secure -- ior )  DROP 0 ;
+    : CLOSE-FILE ( secure -- ior )  SECURE-CLOSED ;
+END-IMPLEMENTATION
 
 : RELEASE ( record -- )
     DUP RELEASED
     DUP RECEIVED @ C-FREE
     DUP SAVING @ ?DUP IF  CLOSE-FILE DROP  THEN
+    DUP SOURCE @ ?DUP IF  CLOSE-FILE DROP  THEN
+    DUP PIECES @ IF
+        DUP #PIECES @ 0 ?DO  DUP PIECES @ I CELLS + @ CLOSE-FILE DROP  LOOP
+        DUP PIECES @ FREE DROP
+    THEN
+    DUP STAGED @ ?DUP IF  FREE DROP  THEN
+    DUP GATHERED $FREE
     FREE DROP ;
 
 : RECORD ( -- record )
     TRANSFER ALLOCATE THROW  DUP TRANSFER ERASE
-    DUP ['] RELEASE EXECUTE-LATER DROP ;
+    1 OVER AS-HEAD !  2 OVER AS-READ !
+    DUP ['] RELEASE EXECUTE-LATER OVER RELEASING ! ;
 
 : ASKING ( addr1 u1 addr2 u2 addr3 u3 record -- )
     {: body bodies url urls method methods record :}
     TAKEN record #EXTRA ! record EXTRA !
+    FIELDS-TAKEN {: entries many :}
     ANSWERED $FREE
     url urls URL?  method methods METHOD?
     url urls record #TARGET ! record TARGET !
     method methods UPPER KEPT record #VERB ! record VERB !
-    body bodies record #PAYLOAD ! record PAYLOAD ! ;
+    body bodies record #PAYLOAD ! record PAYLOAD !
+    many IF
+        bodies record UPLOADING @ OR IF
+            -24 S" Requires an empty string to send, without HTTP-UPLOAD, after HTTP-FIELD or HTTP-FILE-FIELD." THROW$
+        THEN
+        entries many record FORMED
+    THEN ;
 
 : REQUESTED ( addr1 u1 addr2 u2 addr3 u3 -- addr4 u4 n )
     KEPT 2>R KEPT 2>R KEPT 2R> 2R>
@@ -624,10 +1487,41 @@ WINDOWS [IF]
 : SAVED ( addr1 u1 addr2 u2 -- n )
     KEPT 2SWAP KEPT 2SWAP
     RECORD {: record :}
+    TRUE record RAW !
     record #DESTINATION ! record DESTINATION !
     S" " 2SWAP S" GET" record ASKING
     record PERFORMED
     record SAVED-FILE ;
+
+: UPLOADED ( addr1 u1 addr2 u2 addr3 u3 -- addr4 u4 n )
+    KEPT 2>R KEPT 2>R KEPT 2R> 2R>
+    RECORD {: path paths url urls method methods record :}
+    TRUE record UPLOADING !
+    S" " url urls method methods record ASKING
+    1 CELLS ALLOCATE THROW record PIECES !
+    path paths record READABLE
+    record CONCATENATED
+    S" Content-Type" record ASKED-FOR? 0= IF  S" application/octet-stream" record TYPED  THEN
+    record PERFORMED
+    record TEXT-OF ROT ;
+
+BEGIN-IMPLEMENTATION HTTP-STREAM
+    READER IMPLEMENTATION
+    TIMED-READER IMPLEMENTATION
+    CLOSER IMPLEMENTATION
+    : READ-FILE ( addr u record -- u2 ior )  0 SWAP STREAM-READ ;
+    : READ-WITHIN ( addr u n record -- u2 ior )  STREAM-READ ;
+    : CLOSE-FILE ( record -- ior )  RELEASE 0 ;
+END-IMPLEMENTATION
+
+: OPENED ( addr1 u1 addr2 u2 addr3 u3 -- fileid n )
+    KEPT 2>R KEPT 2>R KEPT 2R> 2R>
+    RECORD {: record :}
+    TRUE record STREAMING !
+    record ASKING
+    record STREAM-STARTED {: status :}
+    record RELEASING @ DISMISS
+    record HTTP-STREAM status ;
 
 : REQUEST ( addr1 u1 addr2 u2 addr3 u3 -- addr4 u4 n )  ['] REQUESTED SCOPE-EXECUTE ;
 : SAVE ( addr1 u1 addr2 u2 -- n )  ['] SAVED SCOPE-EXECUTE ;
@@ -650,6 +1544,7 @@ PUBLIC
 \G     S" http://localhost:8765/missing" HTTP-GET .  DROP FREE THROW  \ 404
 \G
 \G It follows redirects, and HTTP-HEADER adds headers to the request.
+\G It asks for the page compressed, as a browser does, and leaves it decompressed.
 \G It throws exception -274 if it can't reach the server, -292 if the server doesn't answer within HTTP-TIMEOUT, and -275 if the URL isn't right.
 \G It goes through libcurl on Linux and macOS and WinHTTP on Windows, so HTTPS uses the system's TLS and the certificates it trusts.
 \G
@@ -749,6 +1644,7 @@ PUBLIC
 \G
 \G Use it for pictures, archives and other files that aren't text, which HTTP-GET can't keep exactly, and for big files, since it writes them as they arrive.
 \G It replaces anything that was in the file, and writes what the server sent whatever the status, so check that it's 200 before you use the file.
+\G It doesn't ask for the file compressed, so a file such as an archive.gz is saved as the server keeps it.
 \G HTTP-TIMEOUT limits the whole download, so make it 0 for a file that takes longer than that.
 \G It throws exception -274 if it can't reach the server, -275 if the URL isn't right, and -37 if it can't write the file.
 \G
@@ -795,10 +1691,485 @@ PUBLIC
 \G
 \G Upper and lower case are the same in the name.
 \G When the answer has the header more than once, the values come together, with a comma and a space between them.
-\G Each task reads the answer to its own last request.
+\G Each task reads the answer to its own last request, and OPEN-WEBSOCKET's answer counts as one.
+\G When the server compressed its answer, Content-Length is the compressed size, so take the size of the page from the string that HTTP-GET leaves.
 \G
 \G HTTP-HEADER@ isn't part of the Forth 2012 standard, so other Forths may not have it.
 \G
 \G See also: HTTP-HEADER, HTTP-GET, HTTP-REQUEST
+
+: HTTP-UPLOAD ( addr1 u1 addr2 u2 addr3 u3 -- addr4 u4 n )  ['] UPLOADED SCOPE-EXECUTE ;
+\G Sends the file named by the first string to the URL in the second, with the HTTP method named in the third, byte for byte, and leaves the server's answer as a string and the HTTP status.
+\G The string is yours, and lasts until you give it back with FREE.
+\G Other tasks take turns while it waits, which is where Ctrl+C, TIMEOUT-EXECUTE and KILL can stop it.
+\G
+\G     S" Hello, world!" S" hello.txt" SPIT-FILE
+\G     S" hello.txt" S" http://localhost:8765/upload" S" PUT" HTTP-UPLOAD .  2DUP TYPE  DROP FREE THROW  \ 200 PUT 13 bytes of application/octet-stream
+\G
+\G The test server's /upload page answers with the method, how many bytes it was sent, and their Content-Type.
+\G It reads the file as it sends it, so a big file doesn't have to fit in memory, and sends its bytes as they are, so it suits pictures, archives and anything else that isn't text.
+\G The Content-Type is application/octet-stream unless HTTP-HEADER gives another, such as image/png.
+\G HTTP-TIMEOUT limits the whole upload, so make it 0 for a file that takes longer than that.
+\G HTTP-FILE-FIELD sends a file in a form instead, as a browser does.
+\G It throws exception -37 if it can't read the file, -274 if it can't reach the server, -275 if the URL isn't right, and -24 if HTTP-FIELD or HTTP-FILE-FIELD has added fields for the request.
+\G
+\G Under FILE-SYSTEM-EXECUTE, it reads the file from that file system instead of the disk, as OPEN-FILE does.
+\G
+\G HTTP-UPLOAD isn't part of the Forth 2012 standard, so other Forths may not have it.
+\G
+\G See also: HTTP-FILE-FIELD, HTTP-PUT, HTTP-SAVE, HTTP-HEADER
+
+: HTTP-OPEN ( addr1 u1 addr2 u2 addr3 u3 -- fileid n )  ['] OPENED SCOPE-EXECUTE ;
+\G Sends the first string to the URL in the second with the HTTP method named in the third, as HTTP-REQUEST does, and leaves a file id, fileid, that reads the server's answer as it arrives, and the HTTP status.
+\G The file id is yours, and stays open until you close it with CLOSE-FILE.
+\G Other tasks take turns while it waits, which is where Ctrl+C, TIMEOUT-EXECUTE and KILL can stop it.
+\G
+\G     S" " S" http://localhost:8765/events" S" GET" HTTP-OPEN .  VALUE EVENTS  \ 200
+\G     PAD 80 EVENTS READ-LINE THROW DROP  PAD SWAP TYPE  \ event 1
+\G     PAD 80 EVENTS READ-LINE THROW DROP  PAD SWAP TYPE  \ event 2
+\G     EVENTS CLOSE-FILE THROW
+\G
+\G The test server's /events page sends a line every tenth of a second, for as long as it's read.
+\G It leaves as soon as the answer's headers have arrived, which HTTP-HEADER@ reads, so it suits answers that go on for a long time, such as a stream of server-sent events, and big ones that don't have to fit in memory.
+\G The file id carries bytes, one to a character, as a socket does, so UTF8 OPEN-TEXT puts a layer of text over it, and READ-FILE waits for the next part of the answer and leaves 0 at its end.
+\G Closing it before the end stops the answer, even one that would go on for ever.
+\G HTTP-TIMEOUT limits how long the headers can take, and after them READ-FILE and READ-LINE wait for as long as the server takes, so TIMEOUT-EXECUTE limits them instead.
+\G The file id is a value of TIMED-READER, so READ-SOCKET waits for the next part within the limit that SET-SOCKET-TIMEOUT sets, and READ-WITHIN within one of its own.
+\G The answer comes decompressed, as HTTP-GET's does, and a read leaves ior -70 if the connection breaks before the end.
+\G On Windows, a read waits until the next part arrives whatever the limit, and Ctrl+C, TIMEOUT-EXECUTE and KILL stop it once the next part arrives, since WinHTTP waits in calls that can't be stopped partway.
+\G It throws exception -274 if it can't reach the server, -292 if the headers don't arrive within HTTP-TIMEOUT, and -275 if the URL isn't right.
+\G
+\G HTTP-OPEN isn't part of the Forth 2012 standard, so other Forths may not have it.
+\G
+\G See also: HTTP-REQUEST, HTTP-GET, HTTP-SAVE, READ-LINE, READ-WITHIN, OPEN-TEXT
+
+: HTTP-FIELD ( addr1 u1 addr2 u2 -- )  S" T" ENTERED ;
+\G Adds a field named by the first string, with the second string as its value, to a form that the next HTTP request sends, as a browser sends a form that uploads a file.
+\G
+\G     S" station" S" 7" HTTP-FIELD
+\G     S" note" S" Windy" HTTP-FIELD
+\G     S" " S" http://localhost:8765/form" HTTP-POST .  2DUP TYPE  DROP FREE THROW  \ 200 station=7, note=Windy
+\G
+\G The test server's /form page answers with the fields it was sent.
+\G The request sends the fields as multipart/form-data, in the order they were added, and forgets them, so the one after it has none of them.
+\G Its string has to be empty, since the fields are what it sends, and the form's Content-Type takes the place of one that HTTP-HEADER gives.
+\G HTTP-FILE-FIELD adds a file to the form, and REQUEST-FORM reads the fields on a server that HTTP-SERVE runs.
+\G The values go as UTF-8.
+\G Each task has its own fields, and CATCH drops the ones that a word added before it threw, as it does for HTTP-HEADER.
+\G The request throws exception -24 if its string isn't empty, and so do HTTP-UPLOAD and OPEN-WEBSOCKET, which can't send a form.
+\G
+\G HTTP-FIELD isn't part of the Forth 2012 standard, so other Forths may not have it.
+\G
+\G See also: HTTP-FILE-FIELD, HTTP-POST, HTTP-HEADER, REQUEST-FORM
+
+: HTTP-FILE-FIELD ( addr1 u1 addr2 u2 -- )  S" F" ENTERED ;
+\G Adds the file named by the second string to a form that the next HTTP request sends, as a field named by the first string, the way a browser sends a file that a form uploads.
+\G
+\G     S" 12.5,13.1,12.8" S" readings.csv" SPIT-FILE
+\G     S" station" S" 7" HTTP-FIELD
+\G     S" readings" S" readings.csv" HTTP-FILE-FIELD
+\G     S" " S" http://localhost:8765/form" HTTP-POST .  2DUP TYPE  DROP FREE THROW  \ 200 station=7, readings=readings.csv (14 bytes)
+\G
+\G The request reads the file as it sends it, byte for byte, with the last part of its name as the file's name and application/octet-stream as its Content-Type, and SAVE-UPLOAD saves it on a server that HTTP-SERVE runs.
+\G It opens the file when the request goes, and throws exception -37 then if it can't read it.
+\G The rest works as it does for HTTP-FIELD.
+\G
+\G Under FILE-SYSTEM-EXECUTE, the request reads the file from that file system instead of the disk, as OPEN-FILE does.
+\G
+\G HTTP-FILE-FIELD isn't part of the Forth 2012 standard, so other Forths may not have it.
+\G
+\G See also: HTTP-FIELD, HTTP-UPLOAD, SAVE-UPLOAD
+
+: CLEAR-COOKIES ( -- )  COOKIES-CLEARED ;
+\G Forgets the cookies that requests have kept while HTTP-COOKIES was TRUE, as logging out of every site at once would.
+\G
+\G     TRUE TO HTTP-COOKIES
+\G     S" http://localhost:8765/cookies/set?station=7" HTTP-GET .  DROP FREE THROW  \ 200
+\G     CLEAR-COOKIES
+\G     S" http://localhost:8765/cookies" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200
+\G     FALSE TO HTTP-COOKIES
+\G
+\G The test server's /cookies page answers with the cookies it was sent, and here there are none.
+\G It forgets them for every task, since every task shares them.
+\G
+\G CLEAR-COOKIES isn't part of the Forth 2012 standard, so other Forths may not have it.
+\G
+\G See also: HTTP-COOKIES
+
+: OPEN-TLS-SOCKET ( addr u n -- fileid )  ['] SECURED SCOPE-EXECUTE SECURE-FID ;
+\G Connects over TCP to port n of the computer named in the string, as OPEN-SOCKET does, and leaves a file id, fileid, for a connection that TLS encrypts, as HTTPS does.
+\G The file id is yours, and stays open until you close it with CLOSE-FILE.
+\G Other tasks take turns while it waits, which is where Ctrl+C, TIMEOUT-EXECUTE and KILL can stop it.
+\G
+\G     S" localhost" 8766 OPEN-TLS-SOCKET VALUE SAFE
+\G     S" Hello" SAFE WRITE-LINE THROW
+\G     PAD 80 SAFE READ-LINE THROW DROP  PAD SWAP TYPE  \ Hello
+\G     SAFE CLOSE-FILE THROW
+\G
+\G The test server on port 8766 sends back each line it's sent.
+\G It checks the server's certificate against the ones the computer trusts, and the name on it against the one in the string, as a browser does, so nobody else can pose as the server.
+\G What goes over the connection is bytes, one to a character, as with OPEN-SOCKET, so UTF8 OPEN-TEXT puts a layer of UTF-8 text over it.
+\G READ-FILE leaves what has arrived, 0 once the server has closed the connection, and ior -70 if the connection breaks or the server closes it without saying so in TLS.
+\G The file id is a value of TIMED-READER, so READ-SOCKET waits within the limit that SET-SOCKET-TIMEOUT sets, and READ-WITHIN within one of its own, as they do on a socket from OPEN-SOCKET.
+\G It suits protocols that use TLS from the start of the connection, such as mail sent on port 465 and IMAP on port 993, and OPEN-WEBSOCKET uses it for a wss:// URL.
+\G It goes through libcurl on Linux and macOS, which trusts the certificates in the file that the SSL_CERT_FILE environment variable names, when there is one, and Schannel on Windows 10 from version 1809 on.
+\G SET-CONNECT-TIMEOUT limits how long it can take, from looking up the name until the TLS handshake is done, and it counts real time, so it limits a connect under FAKE-CLOCK-EXECUTE too.
+\G It throws exception -274 if it can't connect or the certificate isn't right, -292 if it runs out of the time that SET-CONNECT-TIMEOUT gives it, and -24 if n isn't from 1 to 65535.
+\G
+\G OPEN-TLS-SOCKET isn't part of the Forth 2012 standard, so other Forths may not have it.
+\G
+\G See also: OPEN-SOCKET, OPEN-WEBSOCKET, OPEN-TEXT, READ-WITHIN, SET-CONNECT-TIMEOUT, HTTP-GET
+
+PRIVATE
+
+: GUID ( -- addr u )  S" 258EAFA5-E914-47DA-95CA-C5AB0DC85B11" ;
+16384 CONSTANT FRAME-PIECE
+
+BEGIN-STRUCTURE WEBSOCKET
+    FIELD: CARRIED
+    FIELD: PHASE
+    FIELD: #HELD
+    14 CELLS +FIELD HELD
+    FIELD: LEFT
+    FIELD: FINAL
+    FIELD: OPENED-MESSAGE
+    FIELD: CONTROL-OP
+    FIELD: #CONTROL
+    126 CELLS +FIELD CONTROL
+    FIELD: BINARY
+    FIELD: SENDING
+    FIELD: CLOSING
+    FIELD: CLOSE-SENT
+    14 CELLS +FIELD FRAME-HEAD
+    2 CELLS +FIELD FAREWELL
+    FIELD: FRAMING
+END-STRUCTURE
+
+INTERFACE
+    SELECTOR WS-ENDED? ( ws -- flag )
+    SELECTOR WS-BINARY! ( flag ws -- )
+END-INTERFACE MESSAGES
+
+: FRAME-LENGTH ( u ws -- n )
+    {: count ws :}
+    count 126 < IF  count $80 OR ws FRAME-HEAD 1 CHARS + C!  2 EXIT  THEN
+    count 65536 < IF  254 ws FRAME-HEAD 1 CHARS + C!  count ws FRAME-HEAD 2 CHARS + 2 BE!  4 EXIT  THEN
+    255 ws FRAME-HEAD 1 CHARS + C!  count ws FRAME-HEAD 2 CHARS + 8 BE!  10 ;
+
+: FRAMED ( addr u n ws -- ior )
+    {: from count opcode ws :}
+    $80 opcode OR ws FRAME-HEAD C!
+    count ws FRAME-LENGTH {: used :}
+    ws FRAME-HEAD used CHARS + {: mask :}
+    4 RANDOM-BYTES DROP mask 4 MOVE
+    ws FRAME-HEAD used 4 + ws CARRIED @ WRITE-FILE ?DUP IF  EXIT  THEN
+    ws FRAMING @ 0= IF  FRAME-PIECE CHARS ALLOCATE THROW ws FRAMING !  THEN
+    0  BEGIN  DUP count <  WHILE
+        count OVER - FRAME-PIECE MIN {: done piece :}
+        piece 0 ?DO  from done I + CHARS + C@  mask I 3 AND CHARS + C@ XOR  ws FRAMING @ I CHARS + C!  LOOP
+        ws FRAMING @ piece ws CARRIED @ WRITE-FILE ?DUP IF  EXIT  THEN
+        done piece +
+    REPEAT
+    DROP
+    ws CARRIED @ FLUSH-FILE ;
+
+: FRAME-SENT ( addr u n ws -- ior )
+    BEGIN  DUP SENDING @  WHILE  PAUSE  REPEAT
+    TRUE OVER SENDING !
+    DUP >R  ['] FRAMED CATCH  FALSE R> SENDING !
+    ?DUP IF  >R 2DROP 2DROP R> THROW  THEN ;
+
+: CONTROLLED ( ws -- ior )
+    {: ws :}
+    0 ws PHASE !
+    ws CONTROL-OP @ 9 = IF  ws CONTROL ws #CONTROL @ 10 ws FRAME-SENT EXIT  THEN
+    ws CONTROL-OP @ 8 = IF
+        TRUE ws CLOSING !
+        ws #CONTROL @ 1 = IF  -70 EXIT  THEN
+        ws CLOSE-SENT @ IF  0 EXIT  THEN
+        TRUE ws CLOSE-SENT !
+        ws CONTROL ws #CONTROL @ 2 MIN 8 ws FRAME-SENT DROP
+    THEN
+    0 ;
+
+: HEAD-NEEDED ( ws -- n )
+    {: ws :}
+    ws #HELD @ 2 < IF  2 EXIT  THEN
+    ws HELD 1 CHARS + C@ {: second :}
+    2  second $7F AND  DUP 126 = IF  DROP 2 +  ELSE  127 = IF  8 +  THEN  THEN
+    second $80 AND IF  4 +  THEN ;
+
+: PARSED ( ws -- ior )
+    {: ws :}
+    ws HELD C@ {: first :}
+    ws HELD 1 CHARS + C@ {: second :}
+    second $7F AND {: short :}
+    short
+    short 126 = IF  DROP ws HELD 2 CHARS + 2 BE@  THEN
+    short 127 = IF  DROP ws HELD 2 CHARS + 8 BE@  THEN
+    {: length :}
+    first $0F AND {: opcode :}
+    first $80 AND 0<> {: fin :}
+    0 ws #HELD !
+    first $70 AND  second $80 AND OR  length 0< OR IF  -70 EXIT  THEN
+    opcode 8 AND IF
+        fin 0=  length 125 > OR  opcode 10 > OR IF  -70 EXIT  THEN
+        opcode ws CONTROL-OP !  length ws LEFT !  0 ws #CONTROL !  2 ws PHASE !
+        0 EXIT
+    THEN
+    opcode 2 > IF  -70 EXIT  THEN
+    opcode 0= ws OPENED-MESSAGE @ <> IF  -70 EXIT  THEN
+    fin 0= ws OPENED-MESSAGE !
+    fin ws FINAL !
+    length ws LEFT !
+    1 ws PHASE !
+    0 ;
+
+: HEAD-READ ( deadline ws -- ior )
+    {: due ws :}
+    ws HELD ws #HELD @ CHARS +  ws HEAD-NEEDED ws #HELD @ -  due REMAINING ws CARRIED @ READ-WITHIN
+    OVER ws #HELD +!
+    ?DUP IF  NIP EXIT  THEN
+    0= IF
+        ws #HELD @ 0=  ws OPENED-MESSAGE @ 0= AND IF  TRUE ws CLOSING !  0 EXIT  THEN
+        -70 EXIT
+    THEN
+    ws #HELD @ ws HEAD-NEEDED = IF  ws PARSED EXIT  THEN
+    0 ;
+
+: CONTROL-READ ( deadline ws -- ior )
+    {: due ws :}
+    ws LEFT @ 0= IF  ws CONTROLLED EXIT  THEN
+    ws CONTROL ws #CONTROL @ CHARS +  ws LEFT @  due REMAINING ws CARRIED @ READ-WITHIN
+    OVER ws #CONTROL +!  OVER NEGATE ws LEFT +!
+    ?DUP IF  NIP EXIT  THEN
+    0= IF  -70 EXIT  THEN
+    0 ;
+
+: STEPPED-FRAME ( deadline ws -- ior )
+    {: due ws :}
+    ws PHASE @ 1 = IF  0 ws PHASE !  0 EXIT  THEN
+    ws PHASE @ 2 = IF  due ws CONTROL-READ EXIT  THEN
+    due ws HEAD-READ ;
+
+: WS-READ ( addr u n ws -- u2 ior )
+    {: addr length wait ws :}
+    length 0= IF  0 0 EXIT  THEN
+    wait DUE {: due :}
+    BEGIN
+        ws CLOSING @ IF  0 0 EXIT  THEN
+        ws PHASE @ 1 =  ws LEFT @ 0> AND IF
+            addr  length ws LEFT @ MIN  due REMAINING ws CARRIED @ READ-WITHIN
+            OVER NEGATE ws LEFT +!
+            ?DUP IF  NIP 0 SWAP EXIT  THEN
+            DUP 0= IF  DROP 0 -70 EXIT  THEN
+            0 EXIT
+        THEN
+        due ws STEPPED-FRAME ?DUP IF  0 SWAP EXIT  THEN
+    AGAIN ;
+
+: WS-END? ( ws -- flag )
+    {: ws :}
+    BEGIN
+        ws CLOSING @ IF  TRUE EXIT  THEN
+        ws PHASE @ 1 =  ws LEFT @ 0> AND IF  FALSE EXIT  THEN
+        ws PHASE @ 0=  ws #HELD @ 0= AND  ws OPENED-MESSAGE @ 0= AND IF  TRUE EXIT  THEN
+        0 ws STEPPED-FRAME ?DUP IF  THROW  THEN
+    AGAIN ;
+
+: WS-WRITE ( addr u ws -- ior )
+    {: from count ws :}
+    count 0= IF  0 EXIT  THEN
+    ws CLOSE-SENT @ IF  -75 EXIT  THEN
+    from count  ws BINARY @ IF  2  ELSE  1  THEN  ws FRAME-SENT ;
+
+: WS-CLOSED ( ws -- ior )
+    {: ws :}
+    ws CLOSE-SENT @ 0= IF
+        TRUE ws CLOSE-SENT !
+        1000 ws FAREWELL 2 BE!
+        ws FAREWELL 2 8 ws ['] FRAME-SENT CATCH IF  2DROP 2DROP  ELSE  DROP  THEN
+    THEN
+    ws CARRIED @ CLOSE-FILE DROP
+    ws FRAMING @ ?DUP IF  FREE DROP  THEN
+    ws FREE ;
+
+BEGIN-IMPLEMENTATION WEBSOCKET-FID
+    READER IMPLEMENTATION
+    TIMED-READER IMPLEMENTATION
+    WRITER IMPLEMENTATION
+    CLOSER IMPLEMENTATION
+    MESSAGES IMPLEMENTATION
+    : READ-FILE ( addr u ws -- u2 ior )  0 SWAP WS-READ ;
+    : READ-WITHIN ( addr u n ws -- u2 ior )  WS-READ ;
+    : WRITE-FILE ( addr u ws -- ior )  WS-WRITE ;
+    : FLUSH-FILE ( ws -- ior )  CARRIED @ FLUSH-FILE ;
+    : CLOSE-FILE ( ws -- ior )  WS-CLOSED ;
+    : WS-ENDED? ( ws -- flag )  WS-END? ;
+    : WS-BINARY! ( flag ws -- )  BINARY ! ;
+END-IMPLEMENTATION
+
+: WS-URL? ( addr u -- )
+    2DUP 5 MIN S" ws://" CAPSCOMPARE 0= >R
+    2DUP 6 MIN S" wss://" CAPSCOMPARE 0= R> OR IF  2DROP EXIT  THEN
+    -275 -ROT S" Requires a URL that starts with ws:// or wss://, not %s." FORMAT THROW$ ;
+
+: ASKED-LINE ( record addr u -- record )
+    DUP 0= IF  2DROP EXIT  THEN
+    2 PICK GATHERED $+!  S\" \r\n" 2 PICK GATHERED $+! ;
+
+: UPGRADE-ASKED ( addr1 u1 addr2 u2 record -- )
+    {: path paths key keys record :}
+    record GATHERED $FREE
+    path paths S\" GET %s HTTP/1.1\r\n" FORMAT record GATHERED $+!
+    record HOST @ record #HOST @ S" Host: %s" FORMAT record GATHERED $+!
+    record PORT @  record SECURE @ IF  443  ELSE  80  THEN  <> IF  record PORT @ S" :%d" FORMAT record GATHERED $+!  THEN
+    S\" \r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" record GATHERED $+!
+    key keys S\" Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n" FORMAT record GATHERED $+!
+    S" User-Agent" record ASKED-FOR? 0= IF  S\" User-Agent: ians-forth\r\n" record GATHERED $+!  THEN
+    record  record EXTRA @ record #EXTRA @  10 ['] ASKED-LINE SPLIT  DROP
+    S\" \r\n" record GATHERED $+! ;
+
+: UNUPGRADED ( record -- )
+    -274 SWAP DUP TARGET @ SWAP #TARGET @ S" Unable to open a WebSocket at %s: The server closed the connection." FORMAT THROW$ ;
+
+: STATUS-OF ( addr u -- n )  BL SCAN 1 /STRING  0. 2SWAP >NUMBER 2DROP D>S ;
+
+: LINE-WITHIN ( addr u fileid record -- u2 )
+    {: line most socket record :}
+    0 {: count :}
+    BEGIN  count most <  WHILE
+        line count CHARS + 1 record DEADLINE @ REMAINING socket READ-WITHIN
+        DUP -292 = IF  record TIMED-OUT  THEN  THROW
+        0= IF  record UNUPGRADED  THEN
+        line count CHARS + C@ 10 = IF
+            count  DUP IF  line OVER 1- CHARS + C@ 13 = IF  1-  THEN  THEN  EXIT
+        THEN
+        count 1+ TO count
+    REPEAT
+    count ;
+
+: UPGRADE-ANSWERED ( fileid record -- n )
+    {: socket record :}
+    8192 CHARS ALLOCATE THROW  DUP FREE-LATER DROP  {: line :}
+    0 {: status :}
+    BEGIN
+        line 8192 socket record LINE-WITHIN
+        {: count :}
+        count 0= status 0<> AND IF  status EXIT  THEN
+        line count S" HTTP/" STRING-PREFIX? IF  line count STATUS-OF TO status  THEN
+        line count ANSWER-LINE
+    AGAIN ;
+
+: HANDSHAKEN ( record -- fileid )
+    {: record :}
+    record SPLIT-URL KEPT {: path paths :}
+    record HOST @ record #HOST @ BRACKETLESS  record PORT @
+    GET-CONNECT-TIMEOUT ['] SET-CONNECT-TIMEOUT EXECUTE-LATER DROP
+    record DEADLINE @ REMAINING SET-CONNECT-TIMEOUT
+    record SECURE @ IF  ['] OPEN-TLS-SOCKET  ELSE  ['] OPEN-SOCKET  THEN  CATCH
+    DUP -292 = IF  -292 ERROR$ S" SET-CONNECT-TIMEOUT" SEARCH NIP NIP IF  record TIMED-OUT  THEN  THEN
+    THROW {: socket :}
+    socket CLOSE-LATER {: closing :}
+    16 RANDOM-BYTES >BASE64 KEPT {: key keys :}
+    path paths key keys record UPGRADE-ASKED
+    record GATHERED $@ ENCODED socket WRITE-FILE THROW
+    socket FLUSH-FILE THROW
+    record GATHERED $FREE
+    socket record UPGRADE-ANSWERED {: status :}
+    status 101 <> IF
+        -274 record TARGET @ record #TARGET @ status S" Unable to open a WebSocket at %s: The server answered with status %d." FORMAT THROW$
+    THEN
+    S" Sec-WebSocket-Accept" HTTP-HEADER@ KEPT  key keys GUID S" %s%s" FORMAT SHA1 >BASE64 COMPARE
+    S" Upgrade" HTTP-HEADER@ S" websocket" CAPSCOMPARE  OR IF
+        -274 record TARGET @ record #TARGET @ S" Unable to open a WebSocket at %s: The server's answer isn't a WebSocket's." FORMAT THROW$
+    THEN
+    closing DISMISS
+    socket ;
+
+: WS-OPENED ( addr u -- ws )
+    KEPT {: url urls :}
+    RECORD {: record :}
+    TAKEN record #EXTRA ! record EXTRA !
+    FIELDS-TAKEN NIP IF  -24 S" Requires no fields from HTTP-FIELD or HTTP-FILE-FIELD, which OPEN-WEBSOCKET can't send." THROW$  THEN
+    ANSWERED $FREE
+    url urls WS-URL?
+    url urls record #TARGET ! record TARGET !
+    HTTP-TIMEOUT DUE record DEADLINE !
+    HTTP-TIMEOUT IF
+        REAL-COUNTER {: started :}
+        record HTTP-TIMEOUT ['] HANDSHAKEN ['] TIMEOUT-EXECUTE CATCH
+        ?DUP IF
+            >R 2DROP DROP
+            R@ -292 =  REAL-COUNTER started - HTTP-TIMEOUT < 0= AND IF  R> DROP record TIMED-OUT  THEN
+            R> THROW
+        THEN
+    ELSE
+        record HANDSHAKEN
+    THEN
+    {: socket :}
+    WEBSOCKET ALLOCATE THROW  DUP WEBSOCKET ERASE
+    socket OVER CARRIED ! ;
+
+PUBLIC
+
+: OPEN-WEBSOCKET ( addr u -- fileid )  ['] WS-OPENED SCOPE-EXECUTE WEBSOCKET-FID ;
+\G Opens a WebSocket at the URL in the string, which starts with ws:// or wss://, and leaves a file id, fileid, that sends and receives its messages.
+\G The file id is yours, and stays open until you close it with CLOSE-FILE.
+\G Other tasks take turns while it waits, which is where Ctrl+C, TIMEOUT-EXECUTE and KILL can stop it.
+\G
+\G     S" ws://localhost:8765/socket" OPEN-WEBSOCKET VALUE CHAT
+\G     S" Hello" CHAT WRITE-FILE THROW
+\G     PAD 80 CHAT READ-FILE THROW  PAD SWAP TYPE  \ Hello
+\G     CHAT CLOSE-FILE THROW
+\G
+\G The test server's /socket page sends back each message it's sent.
+\G Each WRITE-FILE sends one message, as text unless BINARY-MESSAGES has made it binary, and READ-FILE leaves as much of a message as fits, never the end of one with the start of the next, so MESSAGE-END? tells when a message is whole.
+\G What goes over it is bytes, one to a character, so put UTF8 OPEN-TEXT over it to write and read text that isn't ASCII, and then each WRITE-LINE sends one message, with a line feed at its end.
+\G It answers the server's pings itself, skips empty messages, and leaves 0, the end of the file, once the server has closed the WebSocket.
+\G CLOSE-FILE tells the server that it's closing, and closes the connection.
+\G HTTP-HEADER adds headers to the request that opens it, such as an Origin or a token, and HTTP-HEADER@ reads the server's answer to it.
+\G HTTP-TIMEOUT limits how long it can take to connect and for the server to agree, rather than SET-CONNECT-TIMEOUT, and after that READ-FILE waits for as long as the next message takes.
+\G The file id is a value of TIMED-READER, so READ-SOCKET waits within the limit that SET-SOCKET-TIMEOUT sets, and READ-WITHIN within one of its own, and a read that runs out of time keeps any part of a frame that had arrived for the next read.
+\G It throws exception -274 if it can't connect or the server doesn't agree to a WebSocket, -275 if the URL isn't right, and -292 if it can't connect and have the server agree within HTTP-TIMEOUT, while a read leaves ior -70 if the server breaks the rules of WebSockets.
+\G
+\G OPEN-WEBSOCKET isn't part of the Forth 2012 standard, so other Forths may not have it.
+\G
+\G See also: MESSAGE-END?, BINARY-MESSAGES, OPEN-TLS-SOCKET, READ-WITHIN, HTTP-HEADER
+
+: MESSAGE-END? ( fileid -- flag )  WS-ENDED? ;
+\G Leaves TRUE if the last read from the WebSocket fileid, from OPEN-WEBSOCKET, reached the end of a message, or FALSE if there's more of the message to read.
+\G
+\G     S" ws://localhost:8765/socket" OPEN-WEBSOCKET VALUE CHAT
+\G     S" Hello, world" CHAT WRITE-FILE THROW
+\G     PAD 5 CHAT READ-FILE THROW  PAD SWAP TYPE SPACE  CHAT MESSAGE-END? .  \ Hello 0
+\G     PAD 80 CHAT READ-FILE THROW  PAD SWAP TYPE SPACE  CHAT MESSAGE-END? .  \ , world -1
+\G     CHAT CLOSE-FILE THROW
+\G
+\G A READ-FILE leaves at most the rest of one message, so reading until MESSAGE-END? is TRUE reads one whole message, however long it is.
+\G It's TRUE before the first read, too, and once the server has closed the WebSocket.
+\G When a message comes in parts and a read has reached the end of one, it waits for the next part, since only that says whether the message goes on.
+\G It throws exception -269 if fileid isn't from OPEN-WEBSOCKET.
+\G
+\G MESSAGE-END? isn't part of the Forth 2012 standard, so other Forths may not have it.
+\G
+\G See also: OPEN-WEBSOCKET, READ-FILE, BINARY-MESSAGES
+
+: BINARY-MESSAGES ( flag fileid -- )  WS-BINARY! ;
+\G Makes each WRITE-FILE to the WebSocket fileid, from OPEN-WEBSOCKET, send a binary message when flag is TRUE, or a text message, as at first, when it's FALSE.
+\G
+\G     S" ws://localhost:8765/socket" OPEN-WEBSOCKET VALUE CHAT
+\G     TRUE CHAT BINARY-MESSAGES
+\G     3 1 4 S" %c%c%c" FORMAT CHAT WRITE-FILE THROW
+\G     PAD 80 CHAT READ-FILE THROW .  PAD C@ .  \ 3 3
+\G     CHAT CLOSE-FILE THROW
+\G
+\G A text message has to be UTF-8, which UTF8 OPEN-TEXT over the file id writes, while a binary one can hold any bytes, such as a picture or a format of a program's own.
+\G Reads leave both kinds of message the same way.
+\G It throws exception -269 if fileid isn't from OPEN-WEBSOCKET.
+\G
+\G BINARY-MESSAGES isn't part of the Forth 2012 standard, so other Forths may not have it.
+\G
+\G See also: OPEN-WEBSOCKET, MESSAGE-END?, WRITE-FILE
 
 END-PACKAGE
