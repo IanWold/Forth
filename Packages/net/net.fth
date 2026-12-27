@@ -832,7 +832,7 @@ WINDOWS [IF]
         ?DUP 0= IF  record FAILED  THEN
         record HANDLE !
         record HANDLE @ OPTION-DISABLE-FEATURE  DISABLE-REDIRECTS DISABLE-KEEP-ALIVE OR  HTTP-COOKIES 0= IF  DISABLE-COOKIES OR  THEN  record SET-NUMBER
-        record HANDLE @ OPTION-HEADER-SIZE 307200 record SET-NUMBER
+        record HANDLE @ OPTION-HEADER-SIZE 614400 record SET-NUMBER
         record RAW @ 0= IF  record HANDLE @ OPTION-DECOMPRESSION 3 record SET-NUMBER  THEN
         record SPOKEN $FREE
         record  record EXTRA @ record #EXTRA @  10 ['] ADD-LINE SPLIT  DROP
@@ -900,6 +900,12 @@ WINDOWS [IF]
 
     : RAW-LINE ( record addr u -- record )  DUP 1+ 3 PICK ANSWER-LINE ;
 
+    : KNOWN-VERSION? ( addr u -- flag )
+        2DUP S" HTTP/1.0" STRING-PREFIX? >R  2DUP S" HTTP/1.1" STRING-PREFIX? >R
+        2DUP S" HTTP/2" STRING-PREFIX? >R  S" HTTP/3" STRING-PREFIX?  R> OR R> OR R> OR ;
+
+    : WITHOUT-LAST-FEED ( addr u -- addr u2 )  DUP IF  2DUP 1- CHARS + C@ 10 = IF  1-  THEN  THEN ;
+
     : QUERIED ( record -- )
         {: record :}
         4 record SCRATCH @ 8 + NATIVE-L!
@@ -911,7 +917,11 @@ WINDOWS [IF]
             QUERY-RAW-HEADERS record HEADER-BLOCK 0= IF  record FAILED  THEN
             NATIVE>BYTES UTF16> KEPT
         THEN
-        record -ROT 10 ['] RAW-LINE SPLIT DROP
+        {: raw raws :}
+        raw raws KNOWN-VERSION? 0= IF  -274 S" The answer isn't in a version of HTTP that net reads" record UNREACHED  THEN
+        record FILLED @ 100 < IF  -274 record FILLED @ S" The answer has status %d, which is below 100" FORMAT KEPT record UNREACHED  THEN
+        record  raw raws WITHOUT-LAST-FEED  10 ['] RAW-LINE SPLIT DROP
+        record HEAD-OPEN @ IF  2 record HEAD-COUNTED  FALSE record HEAD-OPEN !  THEN
         record FILLED @ record STATUS ! ;
 
     : ANNOUNCED ( record -- n true | false )
