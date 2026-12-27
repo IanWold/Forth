@@ -1,6 +1,7 @@
 TESTING untrusted input: the readers and the corpus in untrusted/
 
 REQUIRE iotest
+REQUIRE net
 
 MARKER UNTRUSTED-FORGET
 ALSO JSON ALSO XML
@@ -730,14 +731,34 @@ VARIABLE #LOADED
     count FITS? 0= IF  EXIT  THEN
     SPOT {: at :}  at count GAP
     from at < IF  from  ELSE  from count +  THEN  AT-CASE  at AT-CASE  count CHARS MOVE ;
+VARIABLE MUTATIONS  6 MUTATIONS !
+: BREAK-BYTE ( -- )  1 FITS? IF  SPOT  DUP 1 GAP  S\" \r\n\z " DROP 4 CHOOSE CHARS + C@  SWAP AT-CASE C!  THEN ;
+: LINE-START ( n -- n2 )  BEGIN  DUP  WHILE  DUP 1- AT-CASE C@ 10 <>  WHILE  1-  REPEAT  THEN ;
+: LINE-END ( n -- n2 )  BEGIN  DUP CASE-LENGTH @ <  WHILE  DUP AT-CASE C@ 10 <>  WHILE  1+  REPEAT  1+  THEN ;
+: DOUBLE-LINE ( -- )
+    CASE-LENGTH @ 0= IF  EXIT  THEN
+    SOME  DUP LINE-START  SWAP LINE-END  {: from to :}
+    to from - {: count :}
+    count FITS? 0= IF  EXIT  THEN
+    to count GAP  from AT-CASE  to AT-CASE  count CHARS MOVE ;
+: CASE-DIGIT? ( n -- flag )  AT-CASE C@ [CHAR] 0 [CHAR] 9 1+ WITHIN ;
+: NEW-DIGIT ( -- )
+    CASE-LENGTH @ 0= IF  EXIT  THEN
+    SOME  CASE-LENGTH @ 0 DO  DUP CASE-DIGIT? IF  LEAVE  THEN  1+ CASE-LENGTH @ MOD  LOOP
+    DUP CASE-DIGIT? IF  10 CHOOSE [CHAR] 0 +  SWAP AT-CASE C!  ELSE  DROP  THEN ;
+: UNCHUNK ( -- )  CASE-BYTES CASE-LENGTH @ S" chunked" SEARCH IF  DROP  7 CHOOSE CHARS +  DUP C@ 1 XOR SWAP C!  ELSE  2DROP  THEN ;
 : MUTATE ( -- )
-    6 CHOOSE CASE
+    MUTATIONS @ CHOOSE CASE
         0 OF  FLIP  ENDOF
         1 OF  ADD-BYTE  ENDOF
         2 OF  CUT-BYTE  ENDOF
         3 OF  SPLICE  ENDOF
         4 OF  ENLARGE  ENDOF
-        REPEAT-PART
+        5 OF  REPEAT-PART  ENDOF
+        6 OF  BREAK-BYTE  ENDOF
+        7 OF  DOUBLE-LINE  ENDOF
+        8 OF  NEW-DIGIT  ENDOF
+        UNCHUNK
     ENDCASE ;
 : MAKE-CASE ( -- )
     #LOADED @ CHOOSE DUP CASE-SEED !  SEED-BYTES  DUP CASE-LENGTH !  CASE-BYTES SWAP CHARS MOVE
@@ -865,6 +886,281 @@ T{ S" gzip/valid/poem.gz" ' SLURP-QUIETLY ' SCOPE-EXECUTE TIMED-OUT SETTLED? -> 
 T{ S" tar/valid/garden.tar.gz" ' TAR-QUIETLY ' SCOPE-EXECUTE TIMED-OUT SETTLED? -> TRUE }T
 T{ S" tar/valid/garden.tar.gz" ' STREAM-QUIETLY ' SCOPE-EXECUTE TIMED-OUT SETTLED? -> TRUE }T
 T{ S" xml/valid/catalog.xml" ' XML-EVENTS-IN ' SCOPE-EXECUTE TIMED-OUT SETTLED? -> TRUE }T
+
+TESTING HTTP answers from a server in a task: the corpus in untrusted/http/, the limits, redirects, every prefix and fuzzing
+
+ALSO NET
+
+S" PLATFORM" ENVIRONMENT? DROP S" win-" STRING-PREFIX? CONSTANT WINDOWS?
+0 CREATE-SERVER VALUE ANSWERER
+ANSWERER SERVER-PORT CONSTANT ANSWERER-PORT
+CREATE HEARD-LINE 4096 CHARS ALLOT
+VARIABLE HEARD-METHOD
+VARIABLE HEARD-PATH
+VARIABLE HEARD-HEADERS
+VARIABLE HEARD-BODY
+VARIABLE HEARD-LENGTH
+VARIABLE REPLY
+VARIABLE REPLY-NAME
+
+: HEARD ( fileid -- addr u )
+    HEARD-LINE 4096 ROT READ-LINE THROW DROP  HEARD-LINE SWAP
+    DUP IF  2DUP 1- CHARS + C@ 13 = IF  1-  THEN  THEN ;
+: HEARD-HEADER ( addr u -- )
+    2DUP HEARD-HEADERS $+!  S\" \n" HEARD-HEADERS $+!
+    2DUP 15 MIN S" Content-Length:" CAPSCOMPARE IF  2DROP EXIT  THEN
+    15 /STRING TRIM  0. 2SWAP >NUMBER 2DROP DROP  HEARD-LENGTH ! ;
+: HEARD-ASK ( fileid -- )
+    {: fid :}
+    HEARD-HEADERS $FREE  HEARD-BODY $FREE  0 HEARD-LENGTH !
+    fid HEARD  2DUP BL SCAN  {: line lines rest rests :}
+    line lines rests - HEARD-METHOD $!
+    rest rests DUP IF  1 /STRING  THEN  2DUP BL SCAN NIP -  HEARD-PATH $!
+    BEGIN  fid HEARD DUP  WHILE  HEARD-HEADER  REPEAT  2DROP
+    BEGIN  HEARD-BODY $@ NIP HEARD-LENGTH @ <  WHILE
+        HEARD-LINE  HEARD-LENGTH @ HEARD-BODY $@ NIP - 4096 MIN  fid READ-FILE THROW
+        DUP 0= IF  DROP EXIT  THEN
+        HEARD-LINE SWAP HEARD-BODY $+!
+    REPEAT ;
+
+: SAY ( addr u fileid -- )  WRITE-FILE THROW ;
+: PLAIN-ANSWER ( addr u n fileid -- )
+    {: body bodies status fid :}
+    status bodies S\" HTTP/1.1 %d Answered\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" FORMAT fid SAY
+    HEARD-METHOD $@ S" HEAD" COMPARE IF  body bodies fid SAY  THEN ;
+: SERVED? ( addr u -- addr2 u2 flag )
+    {: prefix prefixes :}
+    HEARD-PATH $@  2DUP prefix prefixes STRING-PREFIX? IF  prefixes /STRING TRUE EXIT  THEN  FALSE ;
+: NUMBER-OF ( addr u -- n )  0. 2SWAP >NUMBER 2DROP D>S ;
+: FILLER ( n -- addr u )  DUP CHARS ALLOCATE THROW  SWAP  2DUP [CHAR] a FILL ;
+: SAY-FILLER ( n fileid -- )  >R  FILLER OVER SWAP R> SAY  FREE THROW ;
+: CORPUS-BYTES ( addr u -- addr2 u2 )
+    S" http/" REPLY-NAME $!  REPLY-NAME $+!  REPLY-NAME $@ UNTRUSTED R/O BIN OPEN-FILE THROW  DUP SLURP-FID  ROT CLOSE-FILE THROW ;
+: CORPUS-ANSWER ( addr u fileid -- )  >R  2DUP [CHAR] ? SCAN NIP -  CORPUS-BYTES  OVER SWAP R> SAY  FREE THROW ;
+: CUT-ANSWER ( addr u fileid -- )
+    {: rest rests fid :}
+    rest rests [CHAR] / SCAN {: name names :}
+    rest rests names - NUMBER-OF {: cut :}
+    name names DUP IF  1 /STRING  THEN  CORPUS-BYTES  OVER SWAP cut MIN fid SAY  FREE THROW ;
+: HOPS-ANSWER ( n fileid -- )
+    {: hops fid :}
+    hops 0= IF  S" Arrived" 200 fid PLAIN-ANSWER EXIT  THEN
+    hops 1- S\" HTTP/1.1 302 Found\r\nLocation: /hops/%d\r\nContent-Length: 0\r\n\r\n" FORMAT fid SAY ;
+: MOVED-ANSWER ( n fileid -- )  >R  S\" HTTP/1.1 %d Moved\r\nLocation: /method\r\nContent-Length: 0\r\n\r\n" FORMAT R> SAY ;
+: METHOD-ANSWER ( fileid -- )  >R  HEARD-METHOD $@ HEARD-BODY $@ S" %s %s" FORMAT REPLY $!  REPLY $@ 200 R> PLAIN-ANSWER ;
+: FILL-LINE ( n fileid -- )  {: wire fid :}  S" X-Fill: " fid SAY  wire 10 - fid SAY-FILLER  S\" \r\n" fid SAY ;
+: LINE-ANSWER ( n fileid -- )
+    {: wire fid :}
+    S\" HTTP/1.1 200 OK\r\nContent-Length: 2\r\n" fid SAY  wire fid FILL-LINE  S\" \r\nok" fid SAY ;
+: LINES-ANSWER ( n fileid -- )
+    {: lines fid :}
+    S\" HTTP/1.1 200 OK\r\nContent-Length: 2\r\n" fid SAY
+    lines 1- 0 ?DO  S\" X-N: 1\r\n" fid SAY  LOOP
+    S\" \r\nok" fid SAY ;
+: TOTAL-ANSWER ( n fileid -- )
+    {: total fid :}
+    S\" HTTP/1.1 200 OK\r\nContent-Length: 2\r\n" fid SAY
+    total 38 -  BEGIN  DUP 10000 >  WHILE  10000 fid FILL-LINE  10000 -  REPEAT  fid FILL-LINE
+    S\" \r\nok" fid SAY ;
+: BODY-ANSWER ( n fileid -- )  >R  FILLER  OVER SWAP 200 R> PLAIN-ANSWER  FREE THROW ;
+: STREAM-ANSWER ( n fileid -- )  {: count fid :}  S\" HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" fid SAY  count fid SAY-FILLER ;
+: DECLARED-ANSWER ( n fileid -- )
+    {: count fid :}
+    count S\" HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" FORMAT fid SAY  fid FLUSH-FILE THROW
+    BEGIN  HEARD-LINE 4096 fid READ-FILE THROW  0=  UNTIL ;
+: PACKED-ANSWER ( n fileid -- )
+    {: count fid :}
+    count FILLER  OVER >R  GZIP SAVE-MEM  R> FREE THROW  {: packed packs :}
+    packs S\" HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: %d\r\n\r\n" FORMAT fid SAY
+    packed packs fid SAY  packed FREE THROW ;
+: AWAY-ANSWER ( fileid -- )  >R  ANSWERER-PORT S\" HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:%d/asked\r\nContent-Length: 0\r\n\r\n" FORMAT R> SAY ;
+: NEAR-ANSWER ( fileid -- )  S\" HTTP/1.1 302 Found\r\nLocation: /asked\r\nContent-Length: 0\r\n\r\n" ROT SAY ;
+: ANSWER ( fileid -- )
+    {: fid :}
+    S" /corpus/" SERVED? IF  fid CORPUS-ANSWER EXIT  THEN  2DROP
+    S" /cut/" SERVED? IF  fid CUT-ANSWER EXIT  THEN  2DROP
+    S" /fuzz" SERVED? IF  2DROP  CASE-BYTES CASE-LENGTH @ fid SAY EXIT  THEN  2DROP
+    S" /hops/" SERVED? IF  NUMBER-OF fid HOPS-ANSWER EXIT  THEN  2DROP
+    S" /moved/" SERVED? IF  NUMBER-OF fid MOVED-ANSWER EXIT  THEN  2DROP
+    S" /method" SERVED? IF  2DROP fid METHOD-ANSWER EXIT  THEN  2DROP
+    S" /line/" SERVED? IF  NUMBER-OF fid LINE-ANSWER EXIT  THEN  2DROP
+    S" /lines/" SERVED? IF  NUMBER-OF fid LINES-ANSWER EXIT  THEN  2DROP
+    S" /total/" SERVED? IF  NUMBER-OF fid TOTAL-ANSWER EXIT  THEN  2DROP
+    S" /body/" SERVED? IF  NUMBER-OF fid BODY-ANSWER EXIT  THEN  2DROP
+    S" /stream/" SERVED? IF  NUMBER-OF fid STREAM-ANSWER EXIT  THEN  2DROP
+    S" /declared/" SERVED? IF  NUMBER-OF fid DECLARED-ANSWER EXIT  THEN  2DROP
+    S" /packed/" SERVED? IF  NUMBER-OF fid PACKED-ANSWER EXIT  THEN  2DROP
+    S" /asked" SERVED? IF  2DROP  HEARD-HEADERS $@ 200 fid PLAIN-ANSWER EXIT  THEN  2DROP
+    S" /away" SERVED? IF  2DROP fid AWAY-ANSWER EXIT  THEN  2DROP
+    S" /near" SERVED? IF  2DROP fid NEAR-ANSWER EXIT  THEN  2DROP
+    S" Not found" 404 fid PLAIN-ANSWER ;
+: ANSWER-ONE ( fileid -- )  DUP HEARD-ASK ANSWER ;
+: ANSWER-GUARDED ( fileid -- )  ['] ANSWER-ONE CATCH IF  DROP  THEN ;
+: ANSWERING ( -- )  ANSWERER ['] ANSWER-GUARDED SERVE-ON ;
+TASK HTTP-ANSWERER  HTTP-ANSWERER CONSTRUCT
+' ANSWERING HTTP-ANSWERER START-TASK
+
+VARIABLE ASK-PATH
+VARIABLE GOT-BODY
+VARIABLE LOAD-NAME
+: SERVED-URL ( addr u -- addr2 u2 )  ANSWERER-PORT -ROT S" http://localhost:%d%s" FORMAT ;
+: KEEP-GOT ( addr u n -- n )  >R  2DUP GOT-BODY $!  DROP FREE THROW  R> ;
+: ASKED-WITH ( addr1 u1 addr2 u2 addr3 u3 -- n )
+    2>R SERVED-URL 2R>  ['] HTTP-REQUEST CATCH
+    ?DUP IF  >R 2DROP 2DROP 2DROP R>  DUP ERROR$ WHY $!  S" " GOT-BODY $!  EXIT  THEN
+    KEEP-GOT ;
+: GOT ( addr u -- n )  S" " 2SWAP S" GET" ASKED-WITH ;
+: GOT$ ( -- addr u )  GOT-BODY $@ ;
+: CORPUS-GOT ( addr u -- n )  S" /corpus/" ASK-PATH $!  ASK-PATH $+!  ASK-PATH $@ GOT ;
+: NUMBERED ( n addr u -- n2 )  FORMAT ASK-PATH $!  ASK-PATH $@ GOT ;
+: EITHER? ( n1 n2 n3 -- flag )  >R OVER = SWAP R> = OR ;
+: HEARD? ( addr u -- flag )  GOT$ 2SWAP SEARCH NIP NIP ;
+
+T{ HTTP-LIMIT HTTP-TIMEOUT -> 16777216 100000 }T
+T{ S" valid/content-length.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE -> 200 0 }T
+T{ S" valid/chunked.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE -> 200 0 }T
+T{ S" valid/trailers.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE  S" X-Checked" HTTP-HEADER@ S" yes" COMPARE 0= WINDOWS? OR -> 200 0 TRUE }T
+T{ S" valid/close-delimited.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE -> 200 0 }T
+T{ S" valid/redirect.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE -> 200 0 }T
+T{ S" valid/redirect-relative.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE -> 200 0 }T
+T{ S" valid/no-content.http" CORPUS-GOT  GOT$ NIP -> 204 0 }T
+T{ S" valid/not-modified.http" CORPUS-GOT  GOT$ NIP  S" ETag" HTTP-HEADER@ S\" \"ws-07\"" COMPARE -> 304 0 0 }T
+T{ S" " S" /corpus/valid/head.http" S" HEAD" ASKED-WITH  GOT$ NIP  S" Content-Length" HTTP-HEADER@ S" 13" COMPARE -> 200 0 0 }T
+T{ S" valid/continue.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE -> 200 0 }T
+T{ S" valid/early-hints.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE  S" Link" HTTP-HEADER@ NIP -> 200 0 0 }T
+T{ S" valid/utf8-headers.http" CORPUS-GOT  S" X-Station" HTTP-HEADER@ S" Café Nord" COMPARE -> 200 0 }T
+T{ S" valid/repeated.http" CORPUS-GOT  S" X-Reading" HTTP-HEADER@ S" 21.5, 22.0" COMPARE -> 200 0 }T
+T{ S" valid/gzip.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE -> 200 0 }T
+
+T{ S" malformed/http09.http" CORPUS-GOT -> -274 }T
+T{ S" malformed/bad-status.http" CORPUS-GOT -> -274 }T
+T{ S" malformed/bad-version.http" CORPUS-GOT -> -274 }T
+T{ S" malformed/status-099.http" CORPUS-GOT -> -274 }T
+T{ S" malformed/status-999.http" CORPUS-GOT -> 999 }T
+T{ S" malformed/bad-chunk-size.http" CORPUS-GOT -> -274 }T
+T{ S" malformed/overflowing-chunk.http" CORPUS-GOT -> -274 }T
+T{ S" malformed/cut-headers.http" CORPUS-GOT  S" The answer ends before its headers do." SAID? WINDOWS? OR -> -274 TRUE }T
+T{ S" malformed/cut-body.http" CORPUS-GOT -> -274 }T
+T{ S" malformed/cut-chunk.http" CORPUS-GOT -> -274 }T
+T{ S" malformed/two-lengths.http" CORPUS-GOT 200 -274 EITHER? -> TRUE }T
+T{ S" malformed/negative-length.http" CORPUS-GOT -> -274 }T
+T{ S" malformed/length-and-chunked.http" CORPUS-GOT 200 -274 EITHER? -> TRUE }T
+T{ S" malformed/huge-length.http" CORPUS-GOT  S" The answer is longer than HTTP-LIMIT's 16777216 bytes." SAID? -> -59 TRUE }T
+T{ S" malformed/folded.http" CORPUS-GOT  S" X-Folded" HTTP-HEADER@ S" one two three" COMPARE -> 200 0 }T
+T{ S" malformed/bare-lf.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE -> 200 0 }T
+T{ S" malformed/nul-header.http" CORPUS-GOT 200 -274 EITHER? -> TRUE }T
+T{ S" malformed/no-colon.http" CORPUS-GOT 200 -274 EITHER? -> TRUE }T
+T{ S" malformed/bad-utf8-header.http" CORPUS-GOT  S" X-Bad" HTTP-HEADER@ S" a�b" COMPARE -> 200 0 }T
+T{ S" malformed/only-continue.http" CORPUS-GOT -> -274 }T
+T{ S" malformed/redirect-file.http" CORPUS-GOT  S" which doesn't start with http:// or https://" SAID? -> -274 TRUE }T
+T{ S" malformed/redirect-ftp.http" CORPUS-GOT -> -274 }T
+T{ S" malformed/redirect-bad-url.http" CORPUS-GOT -> -274 }T
+T{ S" malformed/redirect-no-location.http" CORPUS-GOT  GOT$ S" ok" COMPARE -> 302 0 }T
+T{ S" malformed/redirect-300.http" CORPUS-GOT  GOT$ S" ok" COMPARE -> 300 0 }T
+T{ S" malformed/redirect-loop.http" CORPUS-GOT  S" The server redirected more than 50 times." SAID? -> -274 TRUE }T
+T{ S" malformed/redirect-spaces.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE -> 200 0 }T
+
+T{ S" http://" ' HTTP-GET CATCH NIP NIP -> -275 }T
+T{ S" http:///hello" ' HTTP-GET CATCH NIP NIP -> -275 }T
+T{ S" http://localhost:0/" ' HTTP-GET CATCH NIP NIP -> -275 }T
+T{ S" http://a b/" ' HTTP-GET CATCH NIP NIP -> -275 }T
+
+T{ 102399 S" /line/%d" NUMBERED -> 200 }T
+T{ 102400 S" /line/%d" NUMBERED -> -274 }T
+T{ 5000 S" /lines/%d" NUMBERED -> 200 }T
+T{ 5001 S" /lines/%d" NUMBERED -> -274 }T
+T{ 307200 S" /total/%d" NUMBERED -> 200 }T
+T{ 307201 S" /total/%d" NUMBERED -> -274 }T
+T{ 50 S" /hops/%d" NUMBERED  GOT$ S" Arrived" COMPARE -> 200 0 }T
+T{ 51 S" /hops/%d" NUMBERED  S" The server redirected more than 50 times." SAID? -> -274 TRUE }T
+
+: CREDENTIALED ( addr u -- n )
+    S" Authorization: Bearer ws-07" HTTP-HEADER  S" Cookie: station=7" HTTP-HEADER  S" Proxy-Authorization: Basic d3M=" HTTP-HEADER  S" X-Station: ws-07" HTTP-HEADER
+    GOT ;
+T{ S" /near" CREDENTIALED  S" Authorization: Bearer ws-07" HEARD?  S" Cookie: station=7" HEARD?  S" Proxy-Authorization: Basic" HEARD?  S" X-Station: ws-07" HEARD? -> 200 TRUE TRUE TRUE TRUE }T
+T{ S" /away" CREDENTIALED  S" Authorization: Bearer" HEARD?  S" Cookie:" HEARD?  S" Proxy-Authorization:" HEARD?  S" X-Station: ws-07" HEARD? -> 200 FALSE FALSE FALSE TRUE }T
+T{ S" ws-07" S" /moved/301" S" POST" ASKED-WITH  GOT$ S" GET " COMPARE -> 200 0 }T
+T{ S" ws-07" S" /moved/302" S" POST" ASKED-WITH  GOT$ S" GET " COMPARE -> 200 0 }T
+T{ S" ws-07" S" /moved/303" S" PUT" ASKED-WITH  GOT$ S" GET " COMPARE -> 200 0 }T
+T{ S" ws-07" S" /moved/307" S" POST" ASKED-WITH  GOT$ S" POST ws-07" COMPARE -> 200 0 }T
+T{ S" ws-07" S" /moved/308" S" PUT" ASKED-WITH  GOT$ S" PUT ws-07" COMPARE -> 200 0 }T
+T{ S" ws-07" S" /moved/301" S" PATCH" ASKED-WITH  GOT$ S" PATCH ws-07" COMPARE -> 200 0 }T
+T{ S" " S" /moved/303" S" HEAD" ASKED-WITH -> 200 }T
+: UPLOAD-ONE ( addr u -- n )
+    2>R  S" ws-07" S" upload.txt" SPIT-FILE  S" upload.txt" ASK-PATH $@ SERVED-URL 2R>  ['] HTTP-UPLOAD CATCH
+    ?DUP IF  >R 2DROP 2DROP 2DROP R>  DUP ERROR$ WHY $!  EXIT  THEN
+    KEEP-GOT ;
+: UPLOADED ( addr u addr2 u2 -- n )  2SWAP ASK-PATH $!  SCRATCH ['] UPLOAD-ONE FILE-SYSTEM-EXECUTE ;
+T{ S" /moved/307" S" PUT" UPLOADED  S" The server redirected with status 307, which would send the file again." SAID? -> -274 TRUE }T
+T{ S" /moved/302" S" POST" UPLOADED  GOT$ S" GET " COMPARE -> 200 0 }T
+
+T{ 65536 TO HTTP-LIMIT  65536 S" /body/%d" NUMBERED  GOT$ NIP -> 200 65536 }T
+T{ 65537 S" /body/%d" NUMBERED  S" The answer is longer than HTTP-LIMIT's 65536 bytes." SAID? -> -59 TRUE }T
+T{ 65536 S" /stream/%d" NUMBERED  GOT$ NIP -> 200 65536 }T
+T{ 65537 S" /stream/%d" NUMBERED -> -59 }T
+T{ 99999999999 S" /declared/%d" NUMBERED -> -59 }T
+T{ 1000000 S" /packed/%d" NUMBERED -> -59 }T
+T{ 0 TO HTTP-LIMIT  100000 S" /stream/%d" NUMBERED  GOT$ NIP -> 200 100000 }T
+: SAVE-STREAM ( -- n u )  ASK-PATH $@ SERVED-URL S" streamed.txt" HTTP-SAVE  S" streamed.txt" SLURP-FILE  SWAP FREE THROW ;
+: OPEN-STREAM ( -- n u )  S" " ASK-PATH $@ SERVED-URL S" GET" HTTP-OPEN  SWAP DUP SLURP-FID  ROT CLOSE-FILE THROW  SWAP FREE THROW ;
+T{ 100 TO HTTP-LIMIT  100000 S" /stream/%d" FORMAT ASK-PATH $!  SCRATCH ' SAVE-STREAM FILE-SYSTEM-EXECUTE  OPEN-STREAM -> 200 100000 200 100000 }T
+T{ 16777216 TO HTTP-LIMIT -> }T
+: SAVE-OVER ( addr u -- n addr2 u2 )
+    S" ws-07,21.5" S" kept.csv" SPIT-FILE
+    SERVED-URL S" kept.csv" ['] HTTP-SAVE CATCH  ?DUP IF  >R 2DROP 2DROP R>  THEN
+    S" kept.csv" SLURP-FILE ;
+: HIDDEN ( -- n )  0 COUNTED !  S" .*" ['] NAME-LENGTH GLOB  COUNTED @ ;
+T{ S" /corpus/malformed/cut-body.http" SCRATCH ' SAVE-OVER FILE-SYSTEM-EXECUTE  2DUP S" ws-07,21.5" COMPARE >R DROP FREE THROW R>  SCRATCH ' HIDDEN FILE-SYSTEM-EXECUTE -> -274 0 0 }T
+T{ S" /corpus/valid/content-length.http" SCRATCH ' SAVE-OVER FILE-SYSTEM-EXECUTE  2DUP S" Hello, world!" COMPARE >R DROP FREE THROW R>  SCRATCH ' HIDDEN FILE-SYSTEM-EXECUTE -> 200 0 0 }T
+
+VARIABLE CUT-NAME
+VARIABLE CUT-METHOD
+VARIABLE CUT-ENDED
+VARIABLE CUT-CLOSING
+: HTTP-BYTES ( addr u -- addr2 u2 )  S" http/" LOAD-NAME $!  LOAD-NAME $+!  LOAD-NAME $@ UNTRUSTED R/O BIN OPEN-FILE THROW  DUP SLURP-FID  ROT CLOSE-FILE THROW ;
+: HEAD-END ( addr u -- n )  2DUP S\" \r\n\r\n" SEARCH IF  NIP - 3 + NIP  ELSE  2DROP NIP  THEN ;
+: CUT-AT ( n -- n2 )  CUT-NAME $@ S" /cut/%d/%s" FORMAT ASK-PATH $!  S" " ASK-PATH $@ CUT-METHOD $@ ASKED-WITH ;
+: PREFIX-ONE ( n -- )
+    DUP CUT-AT  {: at got :}
+    got -274 = IF  EXIT  THEN
+    got 100 1000 WITHIN  CUT-CLOSING @ AND  at CUT-ENDED @ < 0= AND IF  EXIT  THEN
+    PROBLEM  ." cut to " at .  ." bytes, " CUT-NAME $@ TYPE  ."  gave " got . WHY $@ TYPE CR ;
+: HTTP-PREFIXES ( addr u addr2 u2 flag -- n )
+    CUT-CLOSING !  CUT-METHOD $!  2DUP CUT-NAME $!  0 PROBLEMS !
+    HTTP-BYTES  2DUP HEAD-END CUT-ENDED !  SWAP FREE THROW
+    0 ?DO  I PREFIX-ONE  LOOP
+    PROBLEMS @ ;
+
+T{ S" valid/content-length.http" S" GET" FALSE HTTP-PREFIXES -> 0 }T
+T{ S" valid/chunked.http" S" GET" FALSE HTTP-PREFIXES -> 0 }T
+T{ S" valid/trailers.http" S" GET" FALSE HTTP-PREFIXES -> 0 }T
+T{ S" valid/close-delimited.http" S" GET" TRUE HTTP-PREFIXES -> 0 }T
+T{ S" valid/redirect.http" S" GET" FALSE HTTP-PREFIXES -> 0 }T
+T{ S" valid/redirect-relative.http" S" GET" FALSE HTTP-PREFIXES -> 0 }T
+T{ S" valid/no-content.http" S" GET" FALSE HTTP-PREFIXES -> 0 }T
+T{ S" valid/not-modified.http" S" GET" FALSE HTTP-PREFIXES -> 0 }T
+T{ S" valid/head.http" S" HEAD" FALSE HTTP-PREFIXES -> 0 }T
+T{ S" valid/continue.http" S" GET" FALSE HTTP-PREFIXES -> 0 }T
+T{ S" valid/early-hints.http" S" GET" FALSE HTTP-PREFIXES -> 0 }T
+T{ S" valid/utf8-headers.http" S" GET" FALSE HTTP-PREFIXES -> 0 }T
+T{ S" valid/repeated.http" S" GET" FALSE HTTP-PREFIXES -> 0 }T
+T{ S" valid/gzip.http" S" GET" FALSE HTTP-PREFIXES -> 0 }T
+
+: FETCH-CASE ( addr u -- )
+    2DROP  S" " S" /fuzz" SERVED-URL S" GET" HTTP-REQUEST  >R DROP FREE THROW  R> 100 1000 WITHIN 0= IF  -4271 THROW  THEN ;
+CREATE HTTP-INPUT  ' FETCH-CASE , FALSE , 0 , -274 , -59 , 0 ,
+: HTTP-ROUNDS-RUN ( -- )  FUZZ-SEED TO SEED  FUZZ-ROUNDS 3 * 20 / 0 ?DO  I ROUNDS-RUN !  FUZZ-ROUND  LOOP ;
+: HTTP-FUZZ ( -- n )
+    10 MUTATIONS !  65536 TO HTTP-LIMIT  2000 TO HTTP-TIMEOUT
+    S" http/valid/content-length.http http/valid/chunked.http http/valid/trailers.http http/valid/close-delimited.http http/valid/redirect.http http/valid/no-content.http http/valid/continue.http http/valid/utf8-headers.http http/valid/repeated.http http/valid/gzip.http" HTTP-INPUT >SEEDS $!
+    HTTP-INPUT ['] HTTP-ROUNDS-RUN FUZZ-WITH
+    6 MUTATIONS !  16777216 TO HTTP-LIMIT  100000 TO HTTP-TIMEOUT ;
+T{ HTTP-FUZZ -> 0 }T
+
+ANSWERER CLOSE-SERVER  HTTP-ANSWERER JOIN
+HEARD-METHOD $FREE  HEARD-PATH $FREE  HEARD-HEADERS $FREE  HEARD-BODY $FREE  REPLY $FREE  REPLY-NAME $FREE
+ASK-PATH $FREE  GOT-BODY $FREE  LOAD-NAME $FREE  CUT-NAME $FREE  CUT-METHOD $FREE  HTTP-INPUT >SEEDS $FREE
+PREVIOUS
 
 EMPTY-MEMBER DROP FREE THROW  GZIP-HEADER DROP FREE THROW  EMPTY-BLOCK DROP FREE THROW  ZEROS DROP FREE THROW  TAR-ENTRY DROP FREE THROW
 SCRATCH FREE THROW

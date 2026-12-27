@@ -1,0 +1,6 @@
+HTTP/1.1 200 OK
+X-Reading: 21.5
+X-Reading: 22.0
+Content-Length: 2
+
+ok
