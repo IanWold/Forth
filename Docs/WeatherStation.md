@@ -1,4 +1,4 @@
-This tutorial builds a weather station: a program that reads the humidity from a few stations every so often, logs each reading, keeps the readings in files, a day to a file, and stops in order when it's asked to. A station is a board with a humidity sensor on a serial port, or a simulated one, so the program runs on any computer, and every step here runs without a board. It's the kind of program that runs for months under a service manager, so much of what we'll build is about what happens when something goes wrong: a station that's slow to answer, one that answers with nonsense, one that stops answering, and a signal to stop.
+This tutorial builds a weather station: a program that reads the humidity from a few stations every so often, logs each reading, keeps the readings in files, a day to a file, serves the latest ones as JSON over HTTP, and stops in order when it's asked to. A station is a board with a humidity sensor on a serial port, or a simulated one, so the program runs on any computer, and every step here runs without a board. It's the kind of program that runs for months under a service manager, so much of what we'll build is about what happens when something goes wrong: a station that's slow to answer, one that answers with nonsense, one that stops answering, and a signal to stop.
 
 The program we'll end up with is a smaller version of the [weather station](https://github.com/IanWold/Forth/tree/main/Examples/weather) in Examples, and the end of this tutorial says what that one does besides. It assumes you've read the [tutorial](Tutorial.md), and it uses interfaces and tasks, which the [Interfaces](Interfaces.md) and [Tasks](Tasks.md) guides explain in more depth than we will here.
 
@@ -151,7 +151,7 @@ Both of those came back at once, since the fake clock didn't wait.
 
 ## Sites
 
-The program reads several stations, and each of them needs a name for its readings, a channel to send them down, and a task to read it in. A *site* keeps all of that together in one structure, with a flag for when its readings have finished. `SITES` has room for eight of them, and `#SITES` says how many there are:
+The program reads several stations, and each of them needs a name for its readings, a channel to send them down, and a task to read it in. A *site* keeps all of that together in one structure, with a flag for when its readings have finished, and its latest reading, with the time it came, for the program to serve. `SITES` has room for eight of them, and `#SITES` says how many there are:
 
 ```forth
 BEGIN-STRUCTURE SITE
@@ -159,6 +159,7 @@ BEGIN-STRUCTURE SITE
     FIELD: SITE.STATION
     FIELD: SITE.READINGS
     FIELD: SITE.DONE
+    2 CELLS +FIELD SITE.LATEST
     /TASK +FIELD SITE.TASK
 END-STRUCTURE
 
@@ -177,13 +178,13 @@ VARIABLE #SITES
 CONSTRUCT-SITES
 ```
 
-`ADD-SITE` adds a station with its name, keeping a copy of the name with `SAVE-MEM`, since the string it's given may not last. `CLOSE-SITES` closes every site from the nth on, so that only the first n are left, and `0 CLOSE-SITES` closes them all:
+`ADD-SITE` adds a station with its name, keeping a copy of the name with `SAVE-MEM`, since the string it's given may not last, and with no reading yet. `CLOSE-SITES` closes every site from the nth on, so that only the first n are left, and `0 CLOSE-SITES` closes them all:
 
 ```forth
 : ADD-SITE ( station addr u -- )
     #SITES @ MOST-SITES = IF  -24 S" Requires at most 8 stations." THROW$  THEN
     #SITES @ SITE# {: station name len site :}
-    station site SITE.STATION !  name len SAVE-MEM site SITE.NAME 2!
+    station site SITE.STATION !  name len SAVE-MEM site SITE.NAME 2!  0 0 site SITE.LATEST 2!
     1 #SITES +! ;
 
 : CLOSE-SITE ( site -- )  DUP SITE.STATION @ DISCONNECT  SITE.NAME 2@ DROP FREE THROW ;
@@ -302,7 +303,7 @@ MORNING FOLDER READINGS-PATH ' .READING EACH-READING
 
 ## Logging each reading
 
-`NOTED` keeps a reading that came from a site, and logs it, with the station's name and the humidity as fields of the log line. When a reading comes from a different day from the batch, it saves the batch first, so each batch goes in its own day's file. `MISSED` logs a warning for a reading the station missed, and why:
+`NOTED` keeps a reading that came from a site, as the site's latest reading too, and logs it, with the station's name and the humidity as fields of the log line. When a reading comes from a different day from the batch, it saves the batch first, so each batch goes in its own day's file. `MISSED` logs a warning for a reading the station missed, and why:
 
 ```forth
 VARIABLE TAKEN
@@ -314,7 +315,7 @@ VARIABLE TAKEN
     NOW TO when
     BATCHED @ IF  BATCH-DAY @ DAY  when DAY <> IF  SAVE  THEN  THEN
     BATCHED @ 0= IF  when BATCH-DAY !  THEN
-    when humidity site SITE.NAME 2@ KEEP  1 TAKEN +!
+    when humidity site SITE.NAME 2@ KEEP  when humidity site SITE.LATEST 2!  1 TAKEN +!
     site SITE.NAME 2@ S" station" LOG-FIELD  humidity S" humidity" LOG-FIELD#  S" Reading" LOG-INFO ;
 
 : MISSED ( n site -- )
@@ -492,11 +493,104 @@ S" Garden" 9600 STOPS WATCH-STATIONS
 \ WATCH-STATIONS: SCOPE-EXECUTE: WATCHING: OPEN-STATIONS: SPLIT: ADD-STATION: Requires stations named with lowercase letters, digits and hyphens, not Garden.
 ```
 
+## Serving the readings
+
+The files are for later, but someone checking on the garden wants its latest reading now, from a browser or from a program of their own, so the station serves each site's latest reading as JSON over HTTP. `JSON-SITE` writes a site into `OUT` as a JSON object, with its name and its latest reading, or `null` until it has one, and `LATEST-JSON` writes every site into a list. The words that write JSON are in the `JSON` word list, as [Text and Data](Data.md) explains:
+
+```forth
+ALSO JSON
+VARIABLE OUT
+
+: JSON-SITE ( site -- )
+    OUT JSON{  S" name" OUT JSON-KEY  DUP SITE.NAME 2@ OUT JSON$
+    S" latest" OUT JSON-KEY  SITE.LATEST 2@ OVER IF
+        OUT JSON{  S" time" OUT JSON-KEY  SWAP S" " TIME>S OUT JSON$  S" humidity" OUT JSON-KEY  OUT JSON#  OUT }JSON
+    ELSE  2DROP S" null" OUT JSON-TEXT  THEN
+    OUT }JSON ;
+
+: LATEST-JSON ( -- addr u )
+    OUT $FREE  OUT JSON{  S" stations" OUT JSON-KEY  OUT JSON[  ['] JSON-SITE EACH-SITE  OUT ]JSON  OUT }JSON  OUT $@ ;
+PREVIOUS
+```
+
+Try it out with the garden, before its first reading and after it:
+
+```forth
+12 SIMULATE S" garden" ADD-SITE
+LATEST-JSON TYPE  \ {"stations":[{"name":"garden","latest":null}]}
+1 TO QUOTA
+STOPS ' WATCH IN-THE-MORNING
+\ 2026-12-14T09:30:00Z INFO Reading station=garden humidity=52
+\ 2026-12-14T09:30:00Z INFO Saved readings=1
+\ 2026-12-14T09:30:00Z INFO Stopped readings=1 reason=done
+LATEST-JSON TYPE  \ {"stations":[{"name":"garden","latest":{"time":"2026-12-14T09:30:00Z","humidity":52}}]}
+```
+
+The words for serving are in the `NET` word list, which `ALSO NET` puts in the search order, as the [Networking guide](Networking.md#serving-http) explains. `ANSWER` answers a request for `/readings.json` with the JSON, and any other path gets 404. `HTTP-SERVE-ON` runs `ANSWER` for each request that comes to a server from `CREATE-SERVER`, and doesn't return while it serves, so it runs in a task of its own, `WEB`:
+
+```forth
+ALSO NET
+
+: ANSWER ( -- )
+    REQUEST-PATH S" /readings.json" COMPARE 0= IF
+        S" Content-Type: application/json" RESPONSE-HEADER  LATEST-JSON 200 RESPOND
+    THEN ;
+
+TASK WEB  WEB CONSTRUCT
+: SERVE-READINGS ( server -- )  ['] ANSWER HTTP-SERVE-ON ;
+```
+
+Each request gets a task of its own too, so two can be answered at once. They can still share `OUT`, since tasks take turns only where a word waits, and nothing waits between `LATEST-JSON` and `RESPOND`, which takes its own copy of the JSON.
+
+Try it out on a port that's free, from `0 CREATE-SERVER`, so that it can't clash with anything else on the computer, and ask `SERVER-PORT` which port it got. `HTTP-GET` asks for the JSON, as a browser would, and it's in the `net` package, which `REQUIRE net` loads. `CLOSE-SERVER` makes `HTTP-SERVE-ON` return, so the task ends:
+
+```forth
+REQUIRE net
+0 CREATE-SERVER VALUE READINGS-SERVER
+: READINGS-URL ( -- addr u )  READINGS-SERVER SERVER-PORT S" http://localhost:%d/readings.json" FORMAT ;
+READINGS-SERVER 1 ' SERVE-READINGS WEB START-TASK-WITH
+READINGS-URL HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 {"stations":[{"name":"garden","latest":{"time":"2026-12-14T09:30:00Z","humidity":52}}]}
+READINGS-SERVER CLOSE-SERVER  WEB JOIN
+0 CLOSE-SITES
+```
+
+`SERVE-STATIONS` serves the readings for as long as it watches the stations. `SERVING` starts `WEB` on the server it's given, and closes the server when the scope ends, whether the watch stopped or failed, so `WEB` ends too. `TASK-GROUP-EXECUTE` waits for `WEB` to end before `SERVE-STATIONS` returns, and if `WEB` fails, it stops the watch, which saves what it has on the way out. The scope is inside the group, so the server is closed before the group waits for `WEB`, which wouldn't end otherwise:
+
+```forth
+: SERVING ( addr u baud server stop -- )
+    {: server stop :}
+    server ['] CLOSE-SERVER EXECUTE-LATER DROP
+    server 1 ['] SERVE-READINGS WEB START-TASK-WITH
+    stop WATCH-STATIONS ;
+
+: SERVE-STATIONS ( addr u baud server stop -- )  [: ['] SERVING SCOPE-EXECUTE ;] TASK-GROUP-EXECUTE ;
+```
+
+Trying this one takes the real clock. The fake clock doesn't move while a task waits on the outside world, since it can't tell when the answer will come, and a server is always waiting for its next request, so on the fake clock a word that waits for a time would wait for ever. `VISIT` waits for the first reading, asks for the JSON, and then stops the stations by sending 15 down `STOPS`, as a SIGTERM would. The readings are a minute apart, and `QUOTA` is 0, so only `VISIT` stops them:
+
+```forth
+TASK VISITOR  VISITOR CONSTRUCT
+: VISIT ( -- )
+    BEGIN  TAKEN @ 0=  WHILE  10 MS  REPEAT
+    READINGS-URL HTTP-GET .  2DUP TYPE CR  DROP FREE THROW
+    15 STOPS SEND ;
+60000 TO INTERVAL  0 TO QUOTA  0 TAKEN !
+0 CREATE-SERVER TO READINGS-SERVER
+' VISIT VISITOR START-TASK
+S" garden" 9600 READINGS-SERVER STOPS SERVE-STATIONS
+\ 2026-12-14T09:30:00Z INFO Reading station=garden humidity=52
+\ 200 {"stations":[{"name":"garden","latest":{"time":"2026-12-14T09:30:00Z","humidity":52}}]}
+\ 2026-12-14T09:30:00Z INFO Saved readings=1
+\ 2026-12-14T09:30:00Z INFO Stopped readings=1 reason=signal signal=15
+```
+
+This time the log and the JSON have the real time, so yours say when you tried it.
+
 That's every word the program needs. What's left is a file that reads the options and starts it, which comes next, along with the files that the words we've typed go into.
 
 ## The whole program
 
-The program is three files and a test. `watch.fth` has the words, except for the stand-ins and the words for trying things out, which belong to the tests. `weather.fth` is the program itself, which reads the options, checks them, and runs `WATCH-STATIONS` inside `SIGNALS-EXECUTE`. Save this as `watch.fth`:
+The program is three files and a test. `watch.fth` has the words, except for the stand-ins and the words for trying things out, which belong to the tests. `weather.fth` is the program itself, which reads the options, checks them, makes the server, and runs `SERVE-STATIONS` inside `SIGNALS-EXECUTE`. Save this as `watch.fth`:
 
 ```forth watch.fth
 REQUIRE serial
@@ -558,6 +652,7 @@ BEGIN-STRUCTURE SITE
     FIELD: SITE.STATION
     FIELD: SITE.READINGS
     FIELD: SITE.DONE
+    2 CELLS +FIELD SITE.LATEST
     /TASK +FIELD SITE.TASK
 END-STRUCTURE
 
@@ -573,7 +668,7 @@ CONSTRUCT-SITES
 : ADD-SITE ( station addr u -- )
     #SITES @ MOST-SITES = IF  -24 S" Requires at most 8 stations." THROW$  THEN
     #SITES @ SITE# {: station name len site :}
-    station site SITE.STATION !  name len SAVE-MEM site SITE.NAME 2!
+    station site SITE.STATION !  name len SAVE-MEM site SITE.NAME 2!  0 0 site SITE.LATEST 2!
     1 #SITES +! ;
 
 : CLOSE-SITE ( site -- )  DUP SITE.STATION @ DISCONNECT  SITE.NAME 2@ DROP FREE THROW ;
@@ -628,7 +723,7 @@ VARIABLE TAKEN
     NOW TO when
     BATCHED @ IF  BATCH-DAY @ DAY  when DAY <> IF  SAVE  THEN  THEN
     BATCHED @ 0= IF  when BATCH-DAY !  THEN
-    when humidity site SITE.NAME 2@ KEEP  1 TAKEN +!
+    when humidity site SITE.NAME 2@ KEEP  when humidity site SITE.LATEST 2!  1 TAKEN +!
     site SITE.NAME 2@ S" station" LOG-FIELD  humidity S" humidity" LOG-FIELD#  S" Reading" LOG-INFO ;
 
 : MISSED ( n site -- )
@@ -693,25 +788,61 @@ VARIABLE OUTCOME
 
 : WATCHING ( addr u baud stop -- )  >R  #SITES @ ['] CLOSE-SITES EXECUTE-LATER DROP  OPEN-STATIONS  R> WATCH ;
 : WATCH-STATIONS ( addr u baud stop -- )  ['] WATCHING SCOPE-EXECUTE ;
+
+ALSO JSON
+VARIABLE OUT
+
+: JSON-SITE ( site -- )
+    OUT JSON{  S" name" OUT JSON-KEY  DUP SITE.NAME 2@ OUT JSON$
+    S" latest" OUT JSON-KEY  SITE.LATEST 2@ OVER IF
+        OUT JSON{  S" time" OUT JSON-KEY  SWAP S" " TIME>S OUT JSON$  S" humidity" OUT JSON-KEY  OUT JSON#  OUT }JSON
+    ELSE  2DROP S" null" OUT JSON-TEXT  THEN
+    OUT }JSON ;
+
+: LATEST-JSON ( -- addr u )
+    OUT $FREE  OUT JSON{  S" stations" OUT JSON-KEY  OUT JSON[  ['] JSON-SITE EACH-SITE  OUT ]JSON  OUT }JSON  OUT $@ ;
+PREVIOUS
+
+ALSO NET
+
+: ANSWER ( -- )
+    REQUEST-PATH S" /readings.json" COMPARE 0= IF
+        S" Content-Type: application/json" RESPONSE-HEADER  LATEST-JSON 200 RESPOND
+    THEN ;
+
+TASK WEB  WEB CONSTRUCT
+: SERVE-READINGS ( server -- )  ['] ANSWER HTTP-SERVE-ON ;
+
+: SERVING ( addr u baud server stop -- )
+    {: server stop :}
+    server ['] CLOSE-SERVER EXECUTE-LATER DROP
+    server 1 ['] SERVE-READINGS WEB START-TASK-WITH
+    stop WATCH-STATIONS ;
+
+: SERVE-STATIONS ( addr u baud server stop -- )  [: ['] SERVING SCOPE-EXECUTE ;] TASK-GROUP-EXECUTE ;
+PREVIOUS
 ```
 
-The options are declared with `TEXT-OPTION`, `NUMBER-OPTION` and `DURATION-OPTION`, which take a time such as `5m`, and read with `PARSE-OPTIONS`, as the [scripting guide](Scripting.md) explains. Save this as `weather.fth`:
+The options are declared with `TEXT-OPTION`, `NUMBER-OPTION` and `DURATION-OPTION`, which take a time such as `5m`, and read with `PARSE-OPTIONS`, as the [scripting guide](Scripting.md) explains. The server is made before any station is opened, so a port that something else is using stops the program before it reads anything. Save this as `weather.fth`:
 
 ```forth weather.fth
 REQUIRE watch.fth
+ALSO NET
 
 S" The stations to read, separated by commas: a name for a simulated station, or name=port for a board" S" garden" S" -s --stations" TEXT-OPTION STATIONS
 S" The serial ports' speed in baud" 9600 S" -b --baud" NUMBER-OPTION BAUD
 S" How long to wait between readings" 60000 S" --every" DURATION-OPTION EVERY
 S" How many readings to take from each station, or 0 to keep going" 0 S" -n --count" NUMBER-OPTION WANTED
 S" The folder to keep the readings in" S" readings" S" -d --data" TEXT-OPTION DATA
+S" The port to serve the readings on" 8080 S" -p --port" NUMBER-OPTION PORT
 PARSE-OPTIONS
 
 EVERY 1 < [IF] S" --every needs a time above 0s." USAGE-ERROR [THEN]
 WANTED 0< [IF] S" --count needs a number of 0 or more." USAGE-ERROR [THEN]
+PORT 0 65536 WITHIN 0= [IF] S" --port needs a number from 0 to 65535." USAGE-ERROR [THEN]
 
 EVERY TO INTERVAL  WANTED TO QUOTA  DATA TO FOLDER
-STATIONS BAUD ' WATCH-STATIONS SIGNALS-EXECUTE
+STATIONS BAUD PORT CREATE-SERVER ' SERVE-STATIONS SIGNALS-EXECUTE
 ```
 
 `MAIN` in the project file names the program's file, so that `--build` knows what to build. Save this as `project.fth`, in place of the one from before:
@@ -721,20 +852,20 @@ DEPENDS readings https://github.com/IanWold/forth-weather-readings v0.1.0
 MAIN weather.fth
 ```
 
-Run it for one reading from the garden:
+Run it for one reading from the garden, serving on any port that's free, with `--port 0`, in case something else is using 8080:
 
 ```console
-$ ians-forth weather.fth --count 1
+$ ians-forth weather.fth --count 1 --port 0
 2026-12-14T09:30:00Z INFO Reading station=garden humidity=52
 2026-12-14T09:30:00Z INFO Saved readings=1
 2026-12-14T09:30:00Z INFO Stopped readings=1 reason=done
 ```
 
-Without `--count`, it reads the garden once a minute until you press Ctrl+C, and then saves and logs `Stopped readings=… reason=signal signal=2`.
+Without `--count`, it reads the garden once a minute until you press Ctrl+C, and then saves and logs `Stopped readings=… reason=signal signal=2`. While it runs, a browser at http://localhost:8080/readings.json shows the garden's latest reading, from this computer or any other that can reach it, since `CREATE-SERVER` listens on every network the computer is on.
 
 ## Testing it
 
-The tests are what we tried at the prompt, written down so they can run after every change. They run `WATCH` on the fake clock, with a memory file system from `MEMORY-SYSTEM` in place of the disk, through `FILE-SYSTEM-EXECUTE`, so that the readings they save never touch a real folder. They write the log into a string, by pointing `LOG-FID` at a file id that writes into one, so they can check it line by line, times and all. The stand-ins go here, since only the tests use them. Save this as `tests/watch-test.fth`:
+The tests are what we tried at the prompt, written down so they can run after every change. They run `WATCH` with a memory file system from `MEMORY-SYSTEM` in place of the disk, through `FILE-SYSTEM-EXECUTE`, so that the readings they save never touch a real folder, and all but the last run it on the fake clock. They write the log into a string, by pointing `LOG-FID` at a file id that writes into one, so they can check it line by line, times and all. The stand-ins go here, since only the tests use them. Save this as `tests/watch-test.fth`:
 
 ```forth tests/watch-test.fth
 REQUIRE ../watch.fth
@@ -812,7 +943,29 @@ T{ LOGGED $@ S\" 2026-12-14T09:30:02Z INFO Saved readings=2\n2026-12-14T09:30:02
 T{ SAVED S" 09:30:00 porch 81|09:30:01 porch 86|" COMPARE -> 0 }T
 0 CLOSE-SITES
 
-LOGGED $FREE  SEEN $FREE
+TESTING serving the readings
+
+REQUIRE net
+ALSO NET
+TASK VISITOR  VISITOR CONSTRUCT
+0 VALUE READINGS-SERVER
+VARIABLE VISITED
+: VISIT ( -- )
+    BEGIN  TAKEN @ 0=  WHILE  10 MS  REPEAT
+    READINGS-SERVER SERVER-PORT S" http://localhost:%d/readings.json" FORMAT HTTP-GET DROP
+    2DUP VISITED $!  DROP FREE THROW
+    15 STOPS SEND ;
+: SERVE-GARDEN ( -- )
+    0 CREATE-SERVER TO READINGS-SERVER  0 TAKEN !  ['] VISIT VISITOR START-TASK
+    S" garden" 9600 READINGS-SERVER STOPS SERVE-STATIONS ;
+60000 TO INTERVAL  0 TO QUOTA
+T{ ' SERVE-GARDEN ' ON-SCRATCH QUIETLY -> }T
+T{ VISITED $@ S\" {\"stations\":[{\"name\":\"garden\",\"latest\":{\"time\":\"" STRING-PREFIX? -> TRUE }T
+T{ VISITED $@ S\" \",\"humidity\":52}}]}" STRING-SUFFIX? -> TRUE }T
+T{ LOGGED $@ S\" INFO Stopped readings=1 reason=signal signal=15\n" STRING-SUFFIX? -> TRUE }T
+T{ WEB TASK-STATE -> TASK-ENDED }T
+
+LOGGED $FREE  SEEN $FREE  VISITED $FREE  OUT $FREE
 SCRATCH FREE THROW  STOPS FREE THROW
 ```
 
@@ -820,10 +973,10 @@ SCRATCH FREE THROW  STOPS FREE THROW
 
 ```console
 $ ians-forth --test tests/watch-test.fth
-11 tests passed.
+16 tests passed.
 ```
 
-The test of a station that's too slow waits nine seconds on the fake clock, and the test of the signal waits two and a half, but the tests take no time at all.
+The test of a station that's too slow waits nine seconds on the fake clock, and the test of the signal waits two and a half, but the tests take no time at all. The test of serving runs on the real clock, since a server keeps the fake one still, and it serves on a port that's free, so it can run while the program does. It waits for a reading rather than for a time, so it takes no longer than the first reading and one request do.
 
 ## Building it
 
@@ -838,17 +991,19 @@ Options:
   --every=DURATION     How long to wait between readings (default 1m)
   -n, --count=N        How many readings to take from each station, or 0 to keep going
   -d, --data=TEXT      The folder to keep the readings in (default readings)
+  -p, --port=N         The port to serve the readings on (default 8080)
   -h, --help           Print this help
 ```
 
-That's a weather station that reads its stations on time, gives up on the slow ones, saves what it has whatever happens, and stops when it's told to. Under systemd, a unit with `ExecStart=/usr/local/bin/weather --stations garden=/dev/ttyACM0 --data /var/lib/weather` and `Restart=on-failure` runs it for as long as the computer is on, and restarts it when a station fails.
+That's a weather station that reads its stations on time, gives up on the slow ones, saves what it has whatever happens, serves its latest readings, and stops when it's told to. Under systemd, a unit with `ExecStart=/usr/local/bin/weather --stations garden=/dev/ttyACM0 --data /var/lib/weather` and `Restart=on-failure` runs it for as long as the computer is on, and restarts it when a station fails.
 
 ## Going further
 
-The [weather station](https://github.com/IanWold/Forth/tree/main/Examples/weather) in Examples is this program grown a little further. It reads its settings from a file and environment variables too, with `PARSE-SETTINGS`, checks every option before it opens anything, keeps each station's last day of readings for a dashboard that it writes as JSON and as a web page from a template, and reads and drops an answer that a board sent too late, so it isn't taken for the answer to the next question. Its tests cover each of those, and a day of readings across midnight.
+The [weather station](https://github.com/IanWold/Forth/tree/main/Examples/weather) in Examples is this program grown a little further. It reads its settings from a file and environment variables too, with `PARSE-SETTINGS`, checks every option before it opens anything, keeps each station's last day of readings and serves them as JSON and as a web page from a template, logging each request, and reads and drops an answer that a board sent too late, so it isn't taken for the answer to the next question. Its tests cover each of those, and a day of readings across midnight.
 
 Here are a few ways to take this one further yourself:
 
 - Log a warning when a station has missed several readings in a row, by counting them in its site.
-- Keep a station's last reading in its site, and log them all together every hour, with another ticker for `WAIT-FOR` to wait on.
+- Log every station's latest reading together every hour, with another ticker for `WAIT-FOR` to wait on.
+- Serve a page for people at `/` as well as the JSON, as [Building a Web App](WebApp.md) does.
 - Answer questions about the readings over TCP, as the [readings service tutorial](ReadingsService.md) does.
