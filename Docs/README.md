@@ -3,7 +3,7 @@
     <p>
         A modern, general-purpose Forth for everyday programming
         <br/>
-        <small>v0.11.0</small>
+        <small><!-- version --></small>
     </p>
 </section>
 
