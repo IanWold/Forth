@@ -28,6 +28,7 @@ var capital = new Regex(@"\B[A-Z]");
 var address = new Regex(@"\b(?:href|src)=""(?<target>[^""]*)""");
 var identifier = new Regex(@"\bid=""(?<id>[^""]*)""");
 var external = new Regex(@"^(?:[a-z][a-z0-9+.-]*:|//)", RegexOptions.IgnoreCase);
+var version = new Regex(@"(?<=^\$ ians-forth --version\n)Ian's Forth .*$", RegexOptions.Multiline);
 
 new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutput")
     .AddInput("Docs", "./")
@@ -44,7 +45,9 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 "README" => "index",
                 var name => name.ToLowerInvariant()
             };
-            file.Contents = Encoding.UTF8.GetBytes(link.Replace(file.Text, match => $"]({match.Groups[1].Value.ToLowerInvariant()}.html{match.Groups[2].Value})"));
+            var text = release is null ? file.Text : version.Replace(file.Text, $"Ian's Forth {release}");
+
+            file.Contents = Encoding.UTF8.GetBytes(link.Replace(text, match => $"]({match.Groups[1].Value.ToLowerInvariant()}.html{match.Groups[2].Value})"));
         }
     })
     .Use(project => {
@@ -170,11 +173,16 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 var reading = new Reading(names) { Lines = match.Groups["language"].Value == "forth" };
                 var html = match.Groups["language"].Value switch {
                     "forth" => lines.Select(line => Painted(line, reading)),
-                    "" when lines[0].StartsWith("||>") => lines.Select(line => line switch {
+                    "prompt" or "" when lines[0].StartsWith("||>") => lines.Select(line => line switch {
                         ['|', '|', '>', .. var code] => Span("||>", Role.Prompt) + Painted(code, reading),
                         ['.', '.', '.', .. var code] => Span("...", Role.Faint) + Painted(code, reading),
                         ['<', ..] => stack.Replace(line, item => Span(item.Value, item.Value is ['<', ..] or [_, ':'] or "..." or "hex" or "base" ? Role.Faint : Role.Item)),
                         _ => WebUtility.HtmlEncode(line),
+                    }),
+                    "console" or "" when lines[0].StartsWith("$ ") => lines.Select(line => line switch {
+                        ['$', ' ', .. var command] => $"{Span("$", Role.Prompt)} {WebUtility.HtmlEncode(command)}",
+                        "" => "",
+                        _ => Span(line, Role.Faint),
                     }),
                     _ => null,
                 };
@@ -248,6 +256,11 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                         .comment, .faint { color: #AAA; }
                         .item { padding: 0 1ch; background: #666; color: white; }
                     }
+                    pre { position: relative; }
+                    pre .copy { position: absolute; top: 0.5rem; right: 0.5rem; height: auto; margin: 0; padding: 0 1rem; border: none; border-radius: 0.3rem; background: #4a4a4a; color: #ddd; font-size: 1.2rem; font-weight: normal; line-height: 2.4rem; letter-spacing: normal; text-transform: none; user-select: none; opacity: 0; }
+                    pre:hover .copy, pre .copy:focus-visible { opacity: 1; }
+                    pre .copy:hover { background: #5a5a5a; color: white; }
+                    @media (hover: none) { pre .copy { opacity: 1; } }
                     header { position: sticky; top: 0; z-index: 1; margin-bottom: 3rem; border-bottom: 0.1rem solid whitesmoke; background: white; }
                     a { color: #88bc20; }
                     header nav { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 3rem;
@@ -273,7 +286,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 <nav class="container">
                     <a href="index.html"><img src="./logo.svg" height="18" style="margin-bottom: -3px">&nbsp;&nbsp;Ian's Forth</a>
                     <ul>
-                        <li><a {% if page == "install" %}aria-current="page" {% endif %}href="install.html">Get Started</a></li>
+                        <li><a {% if page == "getstarted" %}aria-current="page" {% elsif page == "install" %}aria-current="true" {% endif %}href="getstarted.html">Get Started</a></li>
                         <li><a {% if page == "guides" %}aria-current="page" {% elsif guide %}aria-current="true" {% endif %}href="guides.html">Guides</a></li>
                         <li><a {% if page == "reference" %}aria-current="page" {% elsif page contains "reference" %}aria-current="true" {% endif %}href="reference.html">Reference</a></li>
                         <li><a href="https://github.com/IanWold/Forth">GitHub</a></li>
@@ -286,6 +299,25 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     <p>Ian's Forth is released under the <a href="https://github.com/IanWold/Forth/blob/main/LICENSE">MIT License</a>.</p>
                 </div>
             </footer>
+            <script>
+                for (const pre of document.querySelectorAll("pre")) {
+                    const button = document.createElement("button");
+
+                    button.type = "button";
+                    button.className = "copy";
+                    button.textContent = "Copy";
+                    button.addEventListener("click", async () => {
+                        const lines = pre.querySelector("code").textContent.split("\n");
+                        const prompt = lines[0].startsWith("||>") ? /^(?:\|\|>|\.\.\.) ?/ : lines[0].startsWith("$ ") ? /^\$ / : null;
+                        const typed = prompt ? lines.filter(line => prompt.test(line)).map(line => line.replace(prompt, "")).filter(line => line.trim()) : lines;
+
+                        await navigator.clipboard.writeText(typed.join("\n").trimEnd());
+                        button.textContent = "Copied";
+                        setTimeout(() => button.textContent = "Copy", 1500);
+                    });
+                    pre.append(button);
+                }
+            </script>
             </body>
             </html>
             """

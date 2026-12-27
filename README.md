@@ -26,7 +26,7 @@ Ian's Forth combines standard Forth with practical facilities for concurrency, m
 
 ## Getting Started
 
-You can download and install the binaries manually [from the releases page], but I also have install scripts for Linux, Windows, and macOS to simplify things:
+You can download and install the binaries manually [from the releases page](https://github.com/IanWold/Forth/releases), but I also have install scripts for Linux, Windows, and macOS to simplify things:
 
 **On Linux or macOS:**
 
@@ -40,7 +40,7 @@ curl -fsSL https://github.com/IanWold/Forth/releases/latest/download/install.sh 
 irm https://github.com/IanWold/Forth/releases/latest/download/install.ps1 | iex
 ```
 
-The [full installation documentation](Docs/Install.md) covers specific versions, other folders, and uninstalling.
+[Get Started](Docs/GetStarted.md) goes on from there: checking that it installed, a first session at the prompt, a first program, and where to go next. The [full installation documentation](Docs/Install.md) covers specific versions, other folders, and uninstalling.
 
 ### Running Forth
 

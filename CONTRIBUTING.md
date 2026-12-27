@@ -114,7 +114,7 @@ A package that calls C, as [serial.fth](Packages/serial/serial.fth) does, choose
 
 An example line is code, two spaces, a backslash, and what the code prints, as in `7 SQUARE .  \ 49`. The tests run every example in every word's help and on every page in Docs, and compare what it prints, so an example that's wrong fails the tests.
 
-On a page in Docs, a `forth` block runs this way, and a `console` block runs each `$` command in a shell and compares what it prints. A block with a file name after its language, as in `forth calc.fth`, saves the file for the blocks after it to use. Any other block isn't run.
+On a page in Docs, a `forth` block runs this way, a `console` block runs each `$` command in a shell and compares what it prints, and a `prompt` block types each `||>` line at the prompt, with the stacks empty to start, and compares the screen with the block. A block with a file name after its language, as in `forth calc.fth`, saves the file for the blocks after it to use. Any other block isn't run.
 
 ### Tests
 

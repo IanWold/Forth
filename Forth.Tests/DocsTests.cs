@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Forth.Tests;
@@ -33,7 +34,11 @@ public partial class DocsTests {
         var previous = Environment.CurrentDirectory;
         var folder = workspace;
         var printed = new StringWriter();
-        var interpreter = new Interpreter(new Output(printed), new Input(TextReader.Null), errors: printed);
+        var relay = new Relay(printed);
+        var output = new Output(relay);
+        var text = await File.ReadAllTextAsync(Path.Combine(Folder, page), cancellation);
+        var screen = text.Contains("```prompt\n", StringComparison.Ordinal) ? new Screen(200) { Colors = false } : null;
+        var interpreter = new Interpreter(output, new Input(TextReader.Null), terminal: screen, errors: relay);
 
         interpreter.CheckLifetimes();
 
@@ -44,7 +49,6 @@ public partial class DocsTests {
         Environment.CurrentDirectory = workspace;
 
         try {
-            var text = await File.ReadAllTextAsync(Path.Combine(Folder, page), cancellation);
             var repositories = Repository().Matches(text).Select(match => match.Groups["name"].Value).Distinct().ToList();
             var readings = text.Contains(ReadingsUrl, StringComparison.Ordinal);
             var remotes = new Uri(Path.Combine(workspace, ".remotes")).AbsoluteUri;
@@ -105,6 +109,35 @@ public partial class DocsTests {
                             );
                         }
 
+                        break;
+
+                    case ["prompt"]:
+                        var transcript = Transcript(body.Split('\n'));
+                        var errors = Console.Error;
+
+                        output.EndLine();
+                        interpreter.State.Stack.Clear();
+                        interpreter.State.Floats.Clear();
+                        interpreter.State.Bigs.Clear();
+                        screen!.Write("\e[H\e[J");
+                        relay.Use(screen.Writer, terminal: true);
+                        Console.SetError(relay);
+
+                        try {
+                            foreach (var line in transcript.Where(line => line.StartsWith("||>", StringComparison.Ordinal) || line.StartsWith("...", StringComparison.Ordinal))) {
+                                screen.Type($"{(line[3..] is [' ', .. var typed] ? typed : line[3..])}\r");
+                            }
+
+                            screen.Type("\x04");
+                            interpreter.RunPrompt();
+                        }
+                        finally {
+                            Console.SetError(errors);
+                            output.Indent("");
+                            relay.Use(printed, terminal: false);
+                        }
+
+                        Assert.Equal(transcript, Transcript(screen.Lines.SkipWhile(line => !line.StartsWith("||>", StringComparison.Ordinal))));
                         break;
 
                     case ["console"]:
@@ -187,6 +220,40 @@ public partial class DocsTests {
             Assert.DoesNotContain(": warning: ", errors, StringComparison.Ordinal);
             Assert.Equal((0, ""), (status, output));
         }
+    }
+
+    private static string[] Transcript(IEnumerable<string> lines) {
+        List<string> kept = [.. lines.Select(line => line.TrimEnd())];
+
+        while (kept is [.., "" or "||>"]) {
+            kept.RemoveAt(kept.Count - 1);
+        }
+
+        return [.. kept];
+    }
+
+    private class Relay(TextWriter to) : TextWriter {
+        private TextWriter to = to;
+        private bool terminal;
+
+        public override Encoding Encoding => to.Encoding;
+
+        public void Use(TextWriter writer, bool terminal) {
+            to = writer;
+            this.terminal = terminal;
+            NewLine = writer.NewLine;
+        }
+
+        public override void Write(char value) {
+            if (terminal && value == '\n') {
+                to.Write('\r');
+            }
+
+            to.Write(value);
+        }
+
+        public override void Flush() =>
+            to.Flush();
     }
 
     [GeneratedRegex(@"^```(?<info>.*)\n(?<body>(?:(?!```).*\n)*)```$", RegexOptions.Multiline)]

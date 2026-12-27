@@ -1,4 +1,4 @@
-This tutorial starts at the prompt and ends with a program in a file, introducing Forth along the way. It assumes you've [installed Ian's Forth](Install.md), but not that you've used Forth before.
+This tutorial starts at the prompt and ends with a program in a file, introducing Forth along the way. It assumes you've [installed Ian's Forth](GetStarted.md), but not that you've used Forth before.
 
 ## The prompt
 
@@ -10,7 +10,7 @@ $ ians-forth
 
 Type a line of Forth after the `||>` and press Enter. Ian's Forth runs the line and prints whatever it was asked to print underneath, lined up with what you typed, and then waits for the next line:
 
-```
+```prompt
 ||> 2 3 + .
     5
 <0>
@@ -53,7 +53,7 @@ Forth splits a line only at spaces, so every number and word needs a space aroun
 
 The stack stays as you left it from one line to the next. After every line, Ian's Forth shows what's on it the same way `.S` does, even when it's empty, so you can always see where you are:
 
-```
+```prompt
 ||> 1 2 3
 <3> 1 2 3
 ||> . . .
@@ -106,7 +106,7 @@ When something goes wrong, Ian's Forth prints what happened in red and empties t
 
 Every word built into Ian's Forth comes with its own explanation, so you never have to leave the prompt to look one up. Type `HELP` and then the word:
 
-```
+```prompt
 ||> HELP SWAP
     SWAP ( x1 x2 -- x2 x1 )
 
@@ -334,7 +334,7 @@ When there's an error, Ian's Forth says which file, line and column it was on, a
 
 ```
 $ ians-forth table.fth
-table.fth:4:11: error: DPU: Unable to recognize word. [-13]
+table.fth:4:13: error: DPU: Unable to recognize word. [-13]
 ```
 
 The number in brackets is the error's code, and [Finding mistakes](#finding-mistakes) has more on reading errors.
@@ -380,7 +380,7 @@ Hello, Ada!
 
 `INCLUDE` works at the prompt too, and that's the best way to work on a program. It runs the file and leaves all of the file's words defined, so you can try them out:
 
-```
+```prompt
 ||> INCLUDE table.fth
        1   2   3   4   5
        2   4   6   8  10
@@ -399,7 +399,7 @@ Keep the file open in your editor, and `INCLUDE` it again whenever you change it
 
 When a line you've typed at the prompt fails, Ian's Forth marks the word that failed:
 
-```
+```prompt
 ||> 1 2 + + .
           ^
     +: Requires 2 values on the stack.
@@ -408,7 +408,7 @@ When a line you've typed at the prompt fails, Ian's Forth marks the word that fa
 
 When it's a word that Ian's Forth doesn't know, it also suggests words with a similar name:
 
-```
+```prompt
 ||> 5 SQAURE .
       ^^^^^^
     SQAURE: Unable to recognize word.
@@ -456,7 +456,7 @@ At the prompt, it counts the lines that you've typed since Ian's Forth started. 
 
 `DBG` runs a word one step at a time. Before each step, it shows what's on the stack and the rest of the line that's about to run, and then waits for you to type a line. An empty line runs the next step, and `i` goes into the next word if it's one that you defined, so you can step through that too:
 
-```
+```prompt
 ||> 3 DBG CUBE
     Enter: next, I: into, O: out, C: continue, Q: quit, or type words to run them
     : CUBE
@@ -480,7 +480,7 @@ At the prompt, it counts the lines that you've typed since Ian's Forth started. 
 
 To stop partway through a program, rather than at the start of a word, put `BREAK:` in a definition where you want it to stop. When the program gets there, it says where it stopped, and steps through the rest of the definition as `DBG` does:
 
-```
+```prompt
 ||> : CUBE ( n -- n*n*n )  DUP BREAK: SQUARE * ;
 <0>
 ||> 3 CUBE .
