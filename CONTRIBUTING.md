@@ -32,7 +32,7 @@ dotnet run BuildWebsite.cs
 
 Anything after `--` goes to `ians-forth` itself, so `dotnet run --project Forth -- --help dup` shows DUP's help, and `dotnet run --project Forth -- program.fth` runs a program.
 
-`dotnet run BuildWebsite.cs` writes the site to WebsiteOutput, from the pages in Docs and the help of every word. It also writes each reference page as Markdown, from the same help, for coding agents to read, and fails if a link in one of those pages names a page that the site doesn't have.
+`dotnet run BuildWebsite.cs` writes the site to WebsiteOutput, from the pages in Docs and the help of every word. It also writes each reference page as Markdown, from the same help, for coding agents to read, and fails if a link names a page or a heading that the site doesn't have. Without a release it builds main's site, which says at the top that it's ahead of the latest release; `dotnet run BuildWebsite.cs 0.12.0` builds the site for 0.12.0.
 
 A release of Ian's Forth is one binary, built with Native AOT for each platform. Building one needs the [Native AOT prerequisites](https://learn.microsoft.com/dotnet/core/deploying/native-aot/#prerequisites) for your system, and takes longer than an ordinary build:
 
@@ -137,3 +137,5 @@ A guide gets one task done for someone who knows the basics. Start with the smal
 A page's examples run as one session, from top to bottom, so a block can use the words and files from the blocks before it. Lay out `forth` blocks as `ians-forth --format` would, since the tests check that too. Examples that need the network or hardware run against a stand-in that the page starts itself, so that they run anywhere.
 
 Write Markdown a paragraph to a line, without wrapping it at a column, and link to other pages by file name, as in `[Tasks](Tasks.md)`.
+
+A page's title in the browser comes from its file name, so WeatherStation.md is "Weather Station". Give a new page a line in Docs/Guides.md, so that readers can find it.

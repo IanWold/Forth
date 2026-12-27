@@ -1,8 +1,14 @@
 ## Tutorials
 
+Each tutorial builds something a step at a time. The first two are ways in, for someone new to Forth and for someone who already knows it, and the rest each build a whole program.
+
 ### [The Basics](Tutorial.md)
 
 Starts at the prompt and ends with a program in a file, introducing Forth along the way. Start here if you haven't used Forth before.
+
+### [Beyond the Standard](Extensions.md)
+
+A tour of the words that Ian's Forth adds to the standard's, and where to read more about them.
 
 ### [Implementing the Game Snake](Snake.md)
 
@@ -96,6 +102,8 @@ Running Ian's Forth inside a program written in C#: making an interpreter, runni
 
 ## Idiomatic Ian's Forth
 
+How to write a program that reads like other Ian's Forth programs, in nine pages that are best read in order.
+
 ### [Laying Out Source](Layout.md)
 
 Where to break a definition into lines, indenting control structures, stack comments, comments that say why, the order of definitions, names, the files of a project, and having `--format` lay out a file for you.
@@ -132,7 +140,7 @@ Telling the standard words from Ian's Forth's own, keeping the portable part of 
 
 A checklist for reviewing a program or a package, with a link to the guide that says why for each item.
 
-## The Standard
+## About Ian's Forth
 
 ### [Design Principles](Design.md)
 
@@ -141,7 +149,3 @@ What Ian's Forth is for and what it isn't, how its words are shaped, named and f
 ### [Standard Conformance](Conformance.md)
 
 What Ian's Forth has from the standard, how that's tested, and the choices the standard leaves to each system.
-
-### [Beyond the Standard](Extensions.md)
-
-A tour of the words that Ian's Forth adds to the standard's, and where to read more about them.

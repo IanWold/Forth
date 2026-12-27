@@ -8,6 +8,8 @@ on:
     - "Docs/**"
     - "Forth/**"
     - ".github/workflows/docs.yml"
+  release:
+    types: [ published ]
   workflow_dispatch:
 
 permissions:
@@ -21,17 +23,37 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+    - name: Find the latest release
+      id: latest
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: echo "tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" >> "$GITHUB_OUTPUT"
     - uses: actions/checkout@v7
+      with:
+        ref: ${{ steps.latest.outputs.tag }}
+        path: release
+    - uses: actions/checkout@v7
+      with:
+        ref: main
+        path: main
     - name: Setup .NET
       uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 11.0.x
-    - name: Build
+    - name: Build the latest release's site
+      working-directory: release
+      env:
+        TAG: ${{ steps.latest.outputs.tag }}
+      run: dotnet run BuildWebsite.cs "${TAG#v}"
+    - name: Build main's site
+      working-directory: main
       run: dotnet run BuildWebsite.cs
+    - name: Put main's site under next
+      run: mv main/WebsiteOutput release/WebsiteOutput/next
     - name: Upload site
       uses: actions/upload-pages-artifact@v5
       with:
-        path: WebsiteOutput
+        path: release/WebsiteOutput
 
   deploy:
     needs: build

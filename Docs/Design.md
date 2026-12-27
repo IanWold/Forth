@@ -504,13 +504,15 @@ State that two tasks could need different values of at the same time belongs to 
 Only what the system keeps per process belongs to the process: the terminal, the standard streams, the signals, the working directory and the environment variables, which all tasks share.
 A task gives the programs that it starts a folder and environment variables of their own with PROGRAM-DIR-EXECUTE and PROGRAM-ENV-EXECUTE, which are set on each program as it starts rather than on the process, so neither Ian's Forth nor another task sees them.
 
-| Layer | What it holds |
-|---|---|
-| The process | The terminal, standard input, output and error, the signals, the working directory and the environment variables |
-| The interpreter | Memory and the dictionary, word lists, the scheduler, interfaces and implementations, packages and the project, the disk and blocks, exception messages and options |
-| The interpreter's subsystems | Testing's counts and coverage; the C interface's callbacks and the last library error; and the net package's cookies |
-| A task | Its stacks, loops and locals, BASE and its other user variables, PAD and pictured numeric output, its text interpreter, what it caught, the test it's partway through, the last regex match, the last chart it drew, HTTP headers and form fields, the HTTP request it's answering, log fields, the socket and connect timeouts, its file system and redirected output, its programs' folder and environment, the last command's status and errno |
-| A running word | Nothing of its own, since its place, its loops and its locals are on its task's stacks |
+The interpreter holds memory and the dictionary, word lists, the scheduler, interfaces and implementations, packages and the project, the disk and blocks, exception messages and options.
+Its subsystems hold the rest of what its tasks share: Testing's counts and coverage, the C interface's callbacks and the last library error, and the net package's cookies.
+
+A task holds what running code needs for itself: its stacks, loops and locals, BASE and its other user variables, PAD and pictured numeric output, and its text interpreter.
+It has its own surroundings too, which are its file system and redirected output, its programs' folder and environment, and the socket and connect timeouts.
+What a feature is partway through is also the task's: the test it's running, the HTTP headers and form fields it's adding, the HTTP request it's answering, and its log fields.
+So is what it last did: what it caught, the last regex match, the last chart it drew, and the last command's status and errno.
+
+A running word holds nothing of its own, since its place, its loops and its locals are on its task's stacks.
 
 A new feature's state goes on the task when two tasks could each be partway through using it, as two tasks can each be building a pictured number, adding log fields, or running a word under OUTFILE-EXECUTE.
 Otherwise it belongs to the interpreter, in its feature's subsystem if it has one.

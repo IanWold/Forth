@@ -635,16 +635,10 @@ For work that runs at the same time, make more than one interpreter. Interpreter
 
 That's the host we set out to build: its rules can change without building it again, and it carries on when a rule fails, never finishes, or waits on a slow service. The [weather alerts](https://github.com/IanWold/Forth/tree/main/Examples/alerts) in Examples are this host grown into a program, with two stations, rules that take the station they check, an interface that the C# words implement with a little Forth, so that a station written in Forth meets the same rules as one written in C#, and tests of what this guide shows, through the same API. Its README says how to run it with rules of your own, and the [Interfaces](Interfaces.md) guide explains interfaces.
 
-The API is seven types, and their XML doc comments, which your editor shows, say exactly what each member does:
+The API is seven types, and their XML doc comments, which your editor shows, say exactly what each member does. `Interpreter` is the one to start from: it makes an interpreter, runs Forth in it, adds words written in C#, and handles cancelling and disposing. `InterpreterOptions` says where the output, the warnings and the input go, what happens when a task fails, and how long `Dispose` waits.
 
-| Type | What it's for |
-|---|---|
-| `Interpreter` | Making an interpreter, running Forth in it, adding words written in C#, cancelling and disposing |
-| `InterpreterOptions` | Where the output, the warnings and the input go, what happens when a task fails, and how long `Dispose` waits |
-| `Stacks` | Pushing and popping numbers, flags, floats, strings and xts, and running a word or waiting inside a C# word |
-| `Xt` | A word that the host can run or push |
-| `ForthError` | What a call returns when its Forth fails |
-| `ForthException` | What a C# word throws to fail as `THROW` does |
-| `ErrorCodes` | The error codes that a host meets most often |
+A C# word works through `Stacks`, which pushes and pops numbers, flags, floats, strings and xts, and runs a word or waits inside the C# word. An `Xt` is a word that the host can run or push.
+
+The other three are for failures. `ForthError` is what a call returns when its Forth fails, `ForthException` is what a C# word throws to fail as `THROW` does, and `ErrorCodes` has the error codes that a host meets most often.
 
 Ian's Forth isn't the right choice for scripts you don't trust, since it has no sandbox, and its tasks take turns on one core, so work that needs several cores at once needs several interpreters. For now, only .NET programs can embed it.
