@@ -162,13 +162,14 @@ jobs:
       timeout-minutes: 2
       continue-on-error: true
       run: |
+        sed 's/DISABLE-REDIRECTS DISABLE-KEEP-ALIVE OR/DISABLE-REDIRECTS/' Packages/net/net.fth > net-reusing.fth
         cat > cut204.fth <<'EOF'
-        REQUIRE net
         ALSO NET
+        S" REUSING" GETENV NIP [IF]  REQUIRE ./net-reusing.fth  [ELSE]  REQUIRE net  [THEN]
         0 CREATE-SERVER VALUE DOOR
         VARIABLE CALLS
         CREATE LINE 4096 CHARS ALLOT
-        : CUT ( -- n )  0. S" CUT" GETENV >NUMBER 2DROP D>S ;
+        VARIABLE CUT
         : LOGGED? ( -- flag )  CALLS @ 21 <  CALLS @ 1000 MOD 0= OR ;
         : NOTE ( addr u -- )  LOGGED? IF  COUNTER . ." ms, connection " CALLS @ . TYPE CR  ELSE  2DROP  THEN ;
         : HEARD ( fileid -- )
@@ -176,22 +177,24 @@ jobs:
             S" closed without asking" NOTE 2DROP ;
         : ANSWER ( fileid -- )
             1 CALLS +!  S" opened" NOTE  DUP HEARD
-            S\" HTTP/1.1 204 No Content\r\n\r\n" DROP CUT ROT WRITE-FILE THROW  S" answered" NOTE ;
+            S\" HTTP/1.1 204 No Content\r\n\r\n" DROP CUT @ ROT WRITE-FILE THROW  S" answered" NOTE ;
         : GUARDED ( fileid -- )  ['] ANSWER CATCH ?DUP IF  ." The server threw " . CR DROP  THEN ;
         : SERVING ( -- )  DOOR ['] GUARDED SERVE-ON ;
         TASK SERVER  SERVER CONSTRUCT  ' SERVING SERVER START-TASK
         5000 TO HTTP-TIMEOUT
-        : ASK ( -- )
-            COUNTER . ." ms, asking for the answer cut to " CUT . CR
+        : ASK ( n -- )
+            CUT !  0 CALLS !
+            COUNTER . ." ms, asking for the answer cut to " CUT @ . CR
             DOOR SERVER-PORT S" http://localhost:%d/" FORMAT ['] HTTP-GET CATCH
             ?DUP IF  >R 2DROP R>  DUP ERROR$ TYPE CR  ELSE  >R DROP FREE THROW R>  THEN
             COUNTER . ." ms, gave " . ." after " CALLS @ . ." connections" CR ;
-        ASK
+        25 ASK  26 ASK  27 ASK  25 ASK  25 ASK
         BYE
         EOF
-        for cut in 25 26 27; do
-          CUT=$cut timeout 25 output/ians-forth cut204.fth || echo "Cut to $cut: exit code $?, and 124 means it hung."
-        done
+        echo "Reusing connections:"
+        REUSING=1 timeout 40 output/ians-forth cut204.fth || echo "Exit code $?, and 124 means it hung."
+        echo "Not reusing connections:"
+        timeout 40 output/ians-forth cut204.fth || echo "Exit code $?, and 124 means it hung."
     - name: Test the readers of untrusted input
       timeout-minutes: 3
       run: output/ians-forth --test Forth.Tests/Programs/untrustedtest.fth
