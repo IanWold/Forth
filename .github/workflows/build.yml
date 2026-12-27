@@ -136,6 +136,12 @@ jobs:
       run: output/ians-forth --test Forth.Tests/Programs/clibtest.fth
     - name: Test the serial package
       run: output/ians-forth --test Forth.Tests/Programs/serialtest.fth
+    - name: Trace the net package's tests
+      if: runner.os == 'Windows'
+      timeout-minutes: 2
+      run: |
+        awk '/^ *T\{/{print ".( line " NR ") CR"}1' Forth.Tests/Programs/httptest.fth > httptrace.fth
+        output/ians-forth --test httptrace.fth
     - name: Test the net package against a local server
       run: output/ians-forth --test Forth.Tests/Programs/httptest.fth
     - name: Test TLS sockets against github.com
