@@ -1,0 +1,6 @@
+GET /caf%C3%A9/au%20lait HTTP/1.1
+Host: garden.example.com
+X-Bird: café	nord
+X-Length: 0
+Connection: close
+

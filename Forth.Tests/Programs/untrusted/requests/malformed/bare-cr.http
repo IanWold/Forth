@@ -1,0 +1,4 @@
+GET /garden HTTP/1.1
+Host: garden.example.com
+X-Bird: robinwren
+

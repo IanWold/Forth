@@ -1,0 +1,3 @@
+GET /old?bird=jay HTTP/1.0
+X-Length: 0
+

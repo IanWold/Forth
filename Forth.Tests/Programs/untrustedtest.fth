@@ -1172,6 +1172,368 @@ T{ HTTP-FUZZ -> 0 }T
 ANSWERER CLOSE-SERVER  HTTP-ANSWERER JOIN
 HEARD-METHOD $FREE  HEARD-PATH $FREE  HEARD-HEADERS $FREE  HEARD-BODY $FREE  REPLY $FREE  REPLY-NAME $FREE
 ASK-PATH $FREE  GOT-BODY $FREE  LOAD-NAME $FREE  CUT-NAME $FREE  CUT-METHOD $FREE  HTTP-INPUT >SEEDS $FREE
+
+TESTING HTTP-SERVE against untrusted requests: the corpus in untrusted/requests/, the limits, every prefix, fuzzing, a crowd, cancelling and leaks
+
+: PLATFORM$ ( -- addr u )  S" PLATFORM" ENVIRONMENT? DROP ;
+PLATFORM$ S" win-x86" COMPARE 0= CONSTANT WIN-X86?
+PLATFORM$ S" linux-" STRING-PREFIX? CONSTANT LINUX?
+: FD-SEEN ( addr u -- )  2DROP 1 COUNTED +! ;
+: FDS ( -- n )  0 COUNTED !  LINUX? IF  S" /proc/self/fd/*" ['] FD-SEEN GLOB  THEN  COUNTED @ ;
+
+0 CREATE-SERVER VALUE GATEWAY
+GATEWAY SERVER-PORT CONSTANT GATEWAY-PORT
+VARIABLE CHECKING  TRUE CHECKING !
+VARIABLE SHORTED
+VARIABLE DIGESTED
+VARIABLE HOLD-ENDED
+0 VALUE ARRIVALS
+0 VALUE GATE
+CREATE LARGE-PIECE 65536 CHARS ALLOT
+: LARGE-FILE ( -- )  S" large.bin" W/O BIN CREATE-FILE THROW  512 0 DO  LARGE-PIECE 65536 2 PICK WRITE-FILE THROW  LOOP  CLOSE-FILE THROW ;
+SCRATCH ' LARGE-FILE FILE-SYSTEM-EXECUTE
+
+: HOLD-OVER ( x -- )  HOLD-ENDED ! ;
+: HOLD-REQUEST ( -- )  TRUE ['] HOLD-OVER EXECUTE-LATER DROP  TRUE ARRIVALS SEND  GATE RECEIVE 2DROP  S" Held" 200 RESPOND ;
+: SEND-LARGE ( -- )  S" large.bin" RESPOND-FILE ;
+: HEADER-CAUGHT ( addr u -- n )  ['] RESPONSE-HEADER CATCH  DUP IF  NIP NIP  THEN ;
+: BROKEN-HEADERS ( -- )
+    S\" X-Bird: robin\rwren" HEADER-CAUGHT  S\" X-Bird: robin\nwren" HEADER-CAUGHT  S\" X-Bird: robin\r\nX-Other: wren" HEADER-CAUGHT
+    S\" X-Bird: rob\zin" HEADER-CAUGHT  S\" X-Bird: robin\r\n" HEADER-CAUGHT
+    S" %d %d %d %d %d" FORMAT 200 RESPOND ;
+: LENGTH-RIGHT? ( -- flag )  S" X-Length" REQUEST-HEADER@ S>N? IF  REQUEST-BODY NIP =  ELSE  DROP FALSE  THEN ;
+: TEXT-CRC ( addr u -- x )  >UTF8 CRC32 ;
+: DIGEST-ASKED ( -- )
+    1 DIGESTED +!
+    CHECKING @ IF  LENGTH-RIGHT? 0= IF  1 SHORTED +!  THEN  THEN
+    REQUEST-METHOD  REQUEST-PATH TEXT-CRC  S" bird" REQUEST-QUERY TEXT-CRC  S" bird" REQUEST-FORM TEXT-CRC  S" X-Bird" REQUEST-HEADER@ TEXT-CRC  REQUEST-BODY NIP  REQUEST-BODY TEXT-CRC
+    S" %s %d %d %d %d %d %d" FORMAT 200 RESPOND ;
+: DIGEST-REQUEST ( -- )
+    REQUEST-PATH S" /hold" COMPARE 0= IF  HOLD-REQUEST EXIT  THEN
+    REQUEST-PATH S" /large" COMPARE 0= IF  SCRATCH ['] SEND-LARGE FILE-SYSTEM-EXECUTE EXIT  THEN
+    REQUEST-PATH S" /broken-headers" COMPARE 0= IF  BROKEN-HEADERS EXIT  THEN
+    DIGEST-ASKED ;
+: GATEWAY-RUN ( -- )  GATEWAY ['] DIGEST-REQUEST HTTP-SERVE-ON ;
+TASK GATEWAY-TASK  GATEWAY-TASK CONSTRUCT
+' GATEWAY-RUN GATEWAY-TASK START-TASK
+
+VARIABLE TASK-NAME  S" DIGEST-REQUEST " TASK-NAME $!
+VARIABLE WAITS-TEXT
+VARIABLE RUNNING
+VARIABLE WAITING
+VARIABLE LISTED
+VARIABLE WAITS-SEEN
+: TASK-LINE ( addr u -- )
+    2DUP TASK-NAME $@ STRING-PREFIX? 0= IF  2DROP EXIT  THEN
+    1 LISTED +!
+    2DUP S"  running" SEARCH NIP NIP IF  1 RUNNING +!  THEN
+    2DUP S"  waiting" SEARCH NIP NIP IF  1 WAITING +!  THEN
+    WAITS-TEXT $@ SEARCH NIP NIP IF  1 WAITS-SEEN +!  THEN ;
+: TASKS-NOW ( addr u -- )
+    WAITS-TEXT $!  0 RUNNING !  0 WAITING !  0 LISTED !  0 WAITS-SEEN !
+    ['] .TASKS >STRING-EXECUTE  2DUP 10 ['] TASK-LINE SPLIT  DROP FREE THROW ;
+: SETTLED? ( -- flag )  5000 0 DO  S" " TASKS-NOW  RUNNING @ WAITING @ OR 0= IF  UNLOOP TRUE EXIT  THEN  1 MS  LOOP  FALSE ;
+: READ-IN? ( n -- flag )  5000 0 DO  S" " TASKS-NOW  RUNNING @ 0=  WAITING @ 2 PICK = AND IF  DROP UNLOOP TRUE EXIT  THEN  1 MS  LOOP  DROP FALSE ;
+
+VARIABLE REQUEST-NAME
+VARIABLE ASKED
+VARIABLE WHOLE-ANSWER
+VARIABLE STRIPPED
+VARIABLE STRIPPED-AGAIN
+VARIABLE BUILT
+VARIABLE BUILT-REQUEST
+VARIABLE BOUNDARY
+VARIABLE FOUND
+: REQUEST-BYTES ( addr u -- addr2 u2 )
+    S" requests/" REQUEST-NAME $!  REQUEST-NAME $+!  REQUEST-NAME $@ UNTRUSTED R/O BIN OPEN-FILE THROW  DUP SLURP-FID  ROT CLOSE-FILE THROW ;
+: GATEWAY-OPEN ( -- fileid )  S" localhost" GATEWAY-PORT OPEN-SOCKET ;
+: HEARD-ALL ( fileid -- addr u )  DUP SLURP-FID  ROT CLOSE-SOCKET ;
+: ASK-ALL ( addr u -- addr2 u2 )  GATEWAY-OPEN  DUP >R WRITE-SOCKET  R> HEARD-ALL ;
+: STATUS-OF ( addr u -- n )  DUP 12 < IF  2DROP 0 EXIT  THEN  DROP 9 CHARS + 3 S>N? 0= IF  DROP 0  THEN ;
+: ASKED-STATUS ( addr u -- n )  ASK-ALL  OVER >R  STATUS-OF  R> FREE THROW ;
+: PAST ( addr u addr2 u2 -- addr3 u3 )  DUP >R SEARCH IF  R> /STRING  ELSE  R> DROP CHARS + 0  THEN ;
+: CUT-OUT ( addr u addr2 u2 addr3 u3 a-addr -- addr4 u4 )
+    {: marker markers ending endings into :}
+    S" " into $!
+    BEGIN  2DUP marker markers SEARCH  WHILE
+        2SWAP 2 PICK - into $+!
+        ending endings PAST
+    REPEAT
+    2DROP into $+!  into $@ ;
+: STRIP ( addr u -- addr2 u2 )
+    S" HTTP/1.1 100 Continue" S\" \r\n\r\n" STRIPPED CUT-OUT
+    S" Date: " S\" \n" STRIPPED-AGAIN CUT-OUT ;
+: OCCURRENCES ( addr u addr2 u2 -- n )
+    {: what whats :}
+    0 FOUND !
+    BEGIN  what whats SEARCH  WHILE  1 FOUND +!  whats /STRING  REPEAT
+    2DROP FOUND @ ;
+: WHOLE ( addr u -- n )
+    REQUEST-BYTES  OVER >R  ASK-ALL  R> FREE THROW
+    OVER >R  STRIP WHOLE-ANSWER $!  R> FREE THROW
+    WHOLE-ANSWER $@ S" HTTP/1.1 200 OK" OCCURRENCES ;
+: WHOLE-HAS? ( addr u -- flag )  WHOLE-ANSWER $@ 2SWAP SEARCH NIP NIP ;
+: REFUSAL ( addr u -- n )  REQUEST-BYTES  OVER >R  ASKED-STATUS  R> FREE THROW ;
+
+T{ 0 SHORTED !  0 DIGESTED !  S" valid/get.http" WHOLE  S" GET " WHOLE-HAS? -> 1 TRUE }T
+T{ S" valid/post-length.http" WHOLE  S" POST " WHOLE-HAS? -> 1 TRUE }T
+T{ S" valid/post-chunked.http" WHOLE -> 1 }T
+T{ S" valid/form.http" WHOLE -> 1 }T
+T{ S" valid/multipart.http" WHOLE -> 1 }T
+T{ S" valid/pipelined.http" WHOLE -> 3 }T
+T{ S" valid/http10.http" WHOLE -> 1 }T
+T{ S" valid/head.http" WHOLE  S" HEAD " WHOLE-HAS? -> 1 FALSE }T
+T{ S" valid/continue.http" WHOLE  S" PUT " WHOLE-HAS? -> 1 TRUE }T
+T{ S" valid/absolute.http" WHOLE -> 1 }T
+T{ S" valid/options-star.http" WHOLE -> 2 }T
+T{ S" valid/utf8-path.http" WHOLE -> 1 }T
+T{ S" valid/cleaned.http" WHOLE  S\" Location: /garden/wren?bird=wren\r\n" WHOLE-HAS? -> 0 TRUE }T
+T{ S" valid/empty-lines.http" WHOLE -> 1 }T
+T{ S" valid/keep-alive-10.http" WHOLE -> 2 }T
+T{ SHORTED @ DIGESTED @ -> 0 17 }T
+
+T{ 0 DIGESTED !  S" malformed/length-and-chunked.http" REFUSAL -> 400 }T
+T{ S" malformed/two-lengths.http" REFUSAL -> 400 }T
+T{ S" malformed/length-list.http" REFUSAL -> 400 }T
+T{ S" malformed/differing-lengths.http" REFUSAL -> 400 }T
+T{ S" malformed/negative-length.http" REFUSAL -> 400 }T
+T{ S" malformed/plus-length.http" REFUSAL -> 400 }T
+T{ S" malformed/long-length.http" REFUSAL -> 400 }T
+T{ S" malformed/huge-length.http" REFUSAL -> 413 }T
+T{ S" malformed/folded.http" REFUSAL -> 400 }T
+T{ S" malformed/folded-tab.http" REFUSAL -> 400 }T
+T{ S" malformed/bare-lf.http" REFUSAL -> 400 }T
+T{ S" malformed/bare-lf-header.http" REFUSAL -> 400 }T
+T{ S" malformed/bare-lf-end.http" REFUSAL -> 400 }T
+T{ S" malformed/bare-cr.http" REFUSAL -> 400 }T
+T{ S" malformed/nul-header.http" REFUSAL -> 400 }T
+T{ S" malformed/nul-target.http" REFUSAL -> 400 }T
+T{ S" malformed/escape-target.http" REFUSAL -> 400 }T
+T{ S" malformed/space-before-colon.http" REFUSAL -> 400 }T
+T{ S" malformed/space-before-colon-length.http" REFUSAL -> 400 }T
+T{ S" malformed/space-before-header.http" REFUSAL -> 400 }T
+T{ S" malformed/empty-name.http" REFUSAL -> 400 }T
+T{ S" malformed/no-colon.http" REFUSAL -> 400 }T
+T{ S" malformed/http09.http" REFUSAL -> 400 }T
+T{ S" malformed/http09-blank.http" REFUSAL -> 400 }T
+T{ S" malformed/h2-preface.http" REFUSAL -> 400 }T
+T{ S" malformed/http2.http" REFUSAL -> 400 }T
+T{ S" malformed/http12.http" REFUSAL -> 400 }T
+T{ S" malformed/lowercase-version.http" REFUSAL -> 400 }T
+T{ S" malformed/two-spaces.http" REFUSAL -> 400 }T
+T{ S" malformed/trailing-space.http" REFUSAL -> 400 }T
+T{ S" malformed/no-host.http" REFUSAL -> 400 }T
+T{ S" malformed/percent-00.http" REFUSAL -> 400 }T
+T{ S" malformed/overlong-slash.http" REFUSAL -> 400 }T
+T{ S" malformed/overlong-dots.http" REFUSAL -> 400 }T
+T{ S" malformed/escape-dots.http" REFUSAL -> 400 }T
+T{ S" malformed/escape-deeper.http" REFUSAL -> 400 }T
+T{ S" malformed/escape-encoded.http" REFUSAL -> 400 }T
+T{ S" malformed/escape-encoded-dots.http" REFUSAL -> 400 }T
+T{ S" malformed/backslash.http" REFUSAL -> 400 }T
+T{ S" malformed/bad-percent.http" REFUSAL -> 400 }T
+T{ S" malformed/cut-percent.http" REFUSAL -> 400 }T
+T{ S" malformed/bad-utf8.http" REFUSAL -> 400 }T
+T{ S" malformed/bad-query.http" REFUSAL -> 400 }T
+T{ S" malformed/asterisk-get.http" REFUSAL -> 400 }T
+T{ S" malformed/asterisk-query.http" REFUSAL -> 400 }T
+T{ S" malformed/authority-form.http" REFUSAL -> 400 }T
+T{ S" malformed/relative-target.http" REFUSAL -> 400 }T
+T{ S" malformed/chunk-size-letters.http" REFUSAL -> 400 }T
+T{ S" malformed/chunk-overflow.http" REFUSAL -> 400 }T
+T{ S" malformed/chunk-negative.http" REFUSAL -> 400 }T
+T{ S" malformed/chunk-hex-prefix.http" REFUSAL -> 400 }T
+T{ S" malformed/chunk-plus.http" REFUSAL -> 400 }T
+T{ S" malformed/chunk-empty-size.http" REFUSAL -> 400 }T
+T{ S" malformed/chunk-bare-lf.http" REFUSAL -> 400 }T
+T{ S" malformed/chunk-bare-lf-ending.http" REFUSAL -> 400 }T
+T{ S" malformed/chunk-long-data.http" REFUSAL -> 400 }T
+T{ S" malformed/chunk-nul-extension.http" REFUSAL -> 400 }T
+T{ S" malformed/chunk-bare-cr.http" REFUSAL -> 400 }T
+T{ S" malformed/trailer-no-colon.http" REFUSAL -> 400 }T
+T{ S" malformed/trailer-folded.http" REFUSAL -> 400 }T
+T{ S" malformed/trailer-bare-lf.http" REFUSAL -> 400 }T
+T{ S" malformed/huge-chunk.http" REFUSAL -> 413 }T
+T{ S" malformed/unknown-coding.http" REFUSAL -> 501 }T
+T{ S" malformed/chunked-twice.http" REFUSAL -> 501 }T
+T{ S" malformed/coding-space-colon.http" REFUSAL -> 400 }T
+T{ S" malformed/form-bad-percent.http" REFUSAL -> 400 }T
+T{ S" malformed/multipart-no-boundary.http" REFUSAL -> 400 }T
+T{ S" malformed/multipart-long-boundary.http" REFUSAL -> 400 }T
+T{ S" malformed/multipart-no-final.http" REFUSAL -> 400 }T
+T{ S" malformed/multipart-no-name.http" REFUSAL -> 400 }T
+T{ S" malformed/multipart-no-start.http" REFUSAL -> 400 }T
+T{ DIGESTED @ -> 0 }T
+
+: MORE-FILL ( n -- )  FILLER OVER >R BUILT $+! R> FREE THROW ;
+: BUILT-STATUS ( -- n )  BUILT $@ ASKED-STATUS ;
+: BIG-HEAD ( n -- n2 )
+    S\" GET /garden HTTP/1.1\r\nHost: x\r\nX-Length: 0\r\nConnection: close\r\nX-Fill: " BUILT $!
+    BUILT $@ NIP 4 + - MORE-FILL  S\" \r\n\r\n" BUILT $+!  BUILT-STATUS ;
+: CHUNKED-AT ( n -- n2 )
+    DUP S\" POST /readings HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nX-Length: %d\r\nConnection: close\r\n\r\n" FORMAT BUILT $!
+    DUP 1024 / 0 ?DO  S\" 400\r\n" BUILT $+!  1024 MORE-FILL  S\" \r\n" BUILT $+!  LOOP
+    1024 MOD 0 ?DO  S\" 1\r\na\r\n" BUILT $+!  LOOP
+    S\" 0\r\n\r\n" BUILT $+!  BUILT-STATUS ;
+: CHUNK-LINE ( n -- n2 )
+    S\" POST /readings HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nX-Length: 4\r\nConnection: close\r\n\r\n4;e=" BUILT $!
+    4 - MORE-FILL  S\" \r\nwren\r\n0\r\n\r\n" BUILT $+!  BUILT-STATUS ;
+: DELIMITER ( -- )  S" --" BUILT $+!  BOUNDARY $@ BUILT $+! ;
+: PART-MORE ( -- )  DELIMITER  S\" \r\nContent-Disposition: form-data; name=\"bird\"\r\n\r\nwren\r\n" BUILT $+! ;
+: PARTS-END ( -- )  DELIMITER  S\" --\r\n" BUILT $+! ;
+: MULTIPART-STATUS ( -- n )
+    BOUNDARY $@  BUILT $@ NIP DUP
+    S\" POST /photos HTTP/1.1\r\nHost: x\r\nContent-Type: multipart/form-data; boundary=%s\r\nContent-Length: %d\r\nX-Length: %d\r\nConnection: close\r\n\r\n" FORMAT BUILT-REQUEST $!
+    BUILT $@ BUILT-REQUEST $+!  BUILT-REQUEST $@ ASKED-STATUS ;
+: PARTS ( n -- n2 )  S" feeder" BOUNDARY $!  S" " BUILT $!  0 ?DO  PART-MORE  LOOP  PARTS-END  MULTIPART-STATUS ;
+: BOUNDED ( n -- n2 )  FILLER OVER >R BOUNDARY $! R> FREE THROW  S" " BUILT $!  PART-MORE PARTS-END  MULTIPART-STATUS ;
+: PART-HEAD ( n -- n2 )
+    S" feeder" BOUNDARY $!
+    S\" --feeder\r\nContent-Disposition: form-data; name=\"bird\"\r\nX-Fill: " BUILT $!
+    BUILT $@ NIP 10 - - MORE-FILL
+    S\" \r\n\r\nwren\r\n--feeder--\r\n" BUILT $+!  MULTIPART-STATUS ;
+
+T{ 1048576 BIG-HEAD  1048577 BIG-HEAD -> 200 431 }T
+T{ 4096 TO REQUEST-LIMIT  4096 CHUNKED-AT  4097 CHUNKED-AT  1048576 TO REQUEST-LIMIT -> 200 413 }T
+T{ 4096 CHUNK-LINE  4097 CHUNK-LINE -> 200 400 }T
+T{ 1000 PARTS  1001 PARTS -> 200 413 }T
+T{ 16384 PART-HEAD  16385 PART-HEAD -> 200 413 }T
+T{ 70 BOUNDED  71 BOUNDED -> 200 400 }T
+T{ S\" GET /broken-headers HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n" ASK-ALL  2DUP S" -275 -275 -275 -275 -275" STRING-SUFFIX? >R DROP FREE THROW R> -> TRUE }T
+T{ SHORTED @ -> 0 }T
+
+32 CONSTANT BATCH
+CREATE BATCH-FIDS BATCH CELLS ALLOT
+: FID# ( n -- a-addr )  CELLS BATCH-FIDS + ;
+: PREFIX-SENT ( n -- fileid )  >R  GATEWAY-OPEN  ASKED $@ DROP R>  2 PICK WRITE-SOCKET ;
+: REST-SENT ( fileid n -- )  ASKED $@ ROT /STRING  ROT WRITE-SOCKET ;
+: ANSWER-SAME ( fileid n -- )
+    >R  HEARD-ALL  OVER >R  STRIP WHOLE-ANSWER $@ COMPARE  R> FREE THROW  R> SWAP
+    IF  PROBLEM ." split after " . ." bytes, " REQUEST-NAME $@ TYPE ."  answered " STRIPPED-AGAIN $@ TYPE CR  ELSE  DROP  THEN ;
+: SPLIT-BATCH ( from to -- )
+    {: from to :}
+    to from DO  I PREFIX-SENT  I from - FID# !  LOOP
+    to from - READ-IN? 0= IF  PROBLEM ." the server didn't read the prefixes from " from . ." bytes of " REQUEST-NAME $@ TYPE CR  THEN
+    to from DO  I from - FID# @  I REST-SENT  LOOP
+    to from DO  I from - FID# @  I ANSWER-SAME  LOOP
+    SETTLED? 0= IF  PROBLEM ." connections stayed open after " REQUEST-NAME $@ TYPE CR  THEN ;
+: SENTINEL ( -- )  S\" GET /sentinel HTTP/1.1\r\nHost: x\r\nX-Length: 0\r\nConnection: close\r\n\r\n" ASK-ALL DROP FREE THROW ;
+: CUT-BATCH ( from to -- )
+    {: from to :}
+    to from DO  I PREFIX-SENT CLOSE-SOCKET  LOOP
+    SENTINEL
+    SETTLED? 0= IF  PROBLEM ." connections cut short stayed open, from " from . ." bytes of " REQUEST-NAME $@ TYPE CR  THEN ;
+: BATCHES ( xt -- )
+    {: xt :}
+    ASKED $@ NIP 1  BEGIN  2DUP >  WHILE  DUP BATCH + 2 PICK MIN  TUCK xt EXECUTE  REPEAT  2DROP ;
+: PREFIXES ( addr u -- n )
+    0 PROBLEMS !  2DUP WHOLE DROP
+    REQUEST-BYTES  2DUP ASKED $!  DROP FREE THROW
+    ['] SPLIT-BATCH BATCHES  ['] CUT-BATCH BATCHES
+    PROBLEMS @ ;
+
+T{ 0 SHORTED !  S" valid/get.http" PREFIXES -> 0 }T
+T{ S" valid/post-length.http" PREFIXES -> 0 }T
+T{ S" valid/post-chunked.http" PREFIXES -> 0 }T
+T{ S" valid/form.http" PREFIXES -> 0 }T
+T{ S" valid/multipart.http" PREFIXES -> 0 }T
+T{ S" valid/pipelined.http" PREFIXES -> 0 }T
+T{ S" valid/http10.http" PREFIXES -> 0 }T
+T{ S" valid/head.http" PREFIXES -> 0 }T
+T{ S" valid/continue.http" PREFIXES -> 0 }T
+T{ S" valid/absolute.http" PREFIXES -> 0 }T
+T{ S" valid/options-star.http" PREFIXES -> 0 }T
+T{ S" valid/utf8-path.http" PREFIXES -> 0 }T
+T{ S" valid/cleaned.http" PREFIXES -> 0 }T
+T{ S" valid/empty-lines.http" PREFIXES -> 0 }T
+T{ S" valid/keep-alive-10.http" PREFIXES -> 0 }T
+T{ SHORTED @ -> 0 }T
+FDS CONSTANT FDS-WARM
+
+CREATE TAIL 4206 CHARS ALLOT
+:NONAME ( -- )  TAIL 4206 [CHAR] x FILL  S\" \r\n\r\n" TAIL SWAP CHARS MOVE  S\" \r\n" TAIL 4204 CHARS + SWAP CHARS MOVE ; EXECUTE
+VARIABLE FINAL
+: STATUS-AT ( addr u -- n )  9 /STRING  DUP 3 < IF  2DROP -4275 EXIT  THEN  DROP 3 S>N? 0= IF  DROP -4275  THEN ;
+: ALLOWED-STATUS? ( n -- flag )  DUP 100 = OVER 200 = OR OVER 301 = OR OVER 400 = OR OVER 413 = OR OVER 431 = OR OVER 501 = OR SWAP 505 = OR ;
+: JUDGED ( addr u -- n )
+    0 FINAL !
+    BEGIN  S" HTTP/1.1 " SEARCH  WHILE
+        2DUP STATUS-AT  DUP ALLOWED-STATUS? 0= IF  NIP NIP EXIT  THEN
+        100 <> IF  1 FINAL +!  THEN
+        1 /STRING
+    REPEAT
+    2DROP  FINAL @ IF  0  ELSE  -4274  THEN ;
+: FUZZ-EXCHANGE ( addr u fileid -- addr2 u2 )  >R  R@ WRITE-SOCKET  TAIL 4206 R@ WRITE-SOCKET  R> SLURP-FID ;
+: ASK-FUZZ ( addr u -- )
+    GATEWAY-OPEN {: fid :}
+    fid ['] FUZZ-EXCHANGE CATCH  fid CLOSE-SOCKET  THROW
+    OVER >R  JUDGED  R> FREE THROW  ?DUP IF  THROW  THEN ;
+CREATE SERVE-INPUT  ' ASK-FUZZ , FALSE , 0 , 0 ,
+: SERVE-ROUNDS-RUN ( -- )  FUZZ-SEED TO SEED  FUZZ-ROUNDS 3 * 20 / 0 ?DO  I ROUNDS-RUN !  FUZZ-ROUND  LOOP ;
+: SERVE-FUZZ ( -- n )
+    10 MUTATIONS !  4096 TO REQUEST-LIMIT  FALSE CHECKING !
+    S" requests/valid/get.http requests/valid/post-length.http requests/valid/post-chunked.http requests/valid/form.http requests/valid/multipart.http requests/valid/pipelined.http requests/valid/http10.http requests/valid/head.http requests/valid/continue.http requests/valid/absolute.http requests/valid/options-star.http requests/valid/utf8-path.http requests/valid/cleaned.http requests/valid/empty-lines.http requests/valid/keep-alive-10.http" SERVE-INPUT >SEEDS $!
+    SERVE-INPUT ['] SERVE-ROUNDS-RUN FUZZ-WITH
+    6 MUTATIONS !  1048576 TO REQUEST-LIMIT  TRUE CHECKING ! ;
+T{ SERVE-FUZZ SETTLED? -> 0 TRUE }T
+
+256 CONSTANT CROWDED
+CREATE CROWD CROWDED CELLS ALLOT
+: HOLD-ASK ( -- fileid )  GATEWAY-OPEN  S\" GET /hold HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n" 2 PICK WRITE-SOCKET ;
+: GATHER ( -- )  CROWDED 0 DO  HOLD-ASK CROWD I CELLS + !  LOOP  CROWDED 0 DO  ARRIVALS RECEIVE 2DROP  LOOP ;
+: TURNED-AWAY ( -- n )  HOLD-ASK HEARD-ALL  OVER >R STATUS-OF R> FREE THROW ;
+: HELD ( -- n )
+    0 FOUND !
+    CROWDED 0 DO  CROWD I CELLS + @ HEARD-ALL  OVER >R  STATUS-OF 200 = IF  1 FOUND +!  THEN  R> FREE THROW  LOOP
+    FOUND @ ;
+: SERVED-AFTER ( -- n )  S\" GET /garden HTTP/1.1\r\nHost: x\r\nX-Length: 0\r\nConnection: close\r\n\r\n" ASKED-STATUS ;
+WIN-X86? 0= [IF]
+    T{ 512 CHANNEL TO ARRIVALS  0 CHANNEL TO GATE  SETTLED? -> TRUE }T
+    T{ 10000 ' GATHER TIMEOUT-EXECUTE  TURNED-AWAY -> 503 }T
+    T{ GATE CLOSE-CHANNEL  HELD SERVED-AFTER -> 256 200 }T
+    T{ GATE FREE  ARRIVALS FREE  SETTLED? -> 0 0 TRUE }T
+[THEN]
+
+0 CREATE-SERVER VALUE STUCK
+STUCK SERVER-PORT CONSTANT STUCK-PORT
+CREATE STUCK-FIDS 6 CELLS ALLOT
+: STUCK-REQUEST ( -- )  DIGEST-REQUEST ;
+: STUCK-RUN ( -- )  STUCK ['] STUCK-REQUEST HTTP-SERVE-ON ;
+TASK STUCK-TASK  STUCK-TASK CONSTRUCT
+: STUCK-ASK ( addr u n -- )  >R  S" localhost" STUCK-PORT OPEN-SOCKET  DUP R> CELLS STUCK-FIDS + !  OVER IF  WRITE-SOCKET  ELSE  DROP 2DROP  THEN ;
+: STUCK-ASKED ( -- )
+    S" " 0 STUCK-ASK
+    S\" GET /garden HTTP/1.1\r\nHost: x\r\n" 1 STUCK-ASK
+    S\" POST /readings HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\nwren" 2 STUCK-ASK
+    S\" POST /readings HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n100\r\nwren" 3 STUCK-ASK
+    S\" GET /hold HTTP/1.1\r\nHost: x\r\n\r\n" 4 STUCK-ASK
+    S\" GET /large HTTP/1.1\r\nHost: x\r\n\r\n" 5 STUCK-ASK ;
+: STUCK? ( -- flag )
+    S" waits for a request" TASKS-NOW  WAITS-SEEN @ 1 =  RUNNING @ 0= AND  LISTED @ 6 = AND
+    S" waits for the rest of a request" TASKS-NOW  WAITS-SEEN @ 3 = AND
+    S" waits to receive" TASKS-NOW  WAITS-SEEN @ 1 = AND
+    S" waits to send an answer" TASKS-NOW  WAITS-SEEN @ 1 = AND ;
+: ALL-STUCK? ( -- flag )  5000 0 DO  STUCK? IF  UNLOOP TRUE EXIT  THEN  1 MS  LOOP  FALSE ;
+: DRAINED ( fileid -- )  BEGIN  DUP SPARE 4096 READ-SOCKET NIP 0=  UNTIL  DROP ;
+: ENDED? ( n -- flag )
+    CELLS STUCK-FIDS + @ {: fid :}
+    fid 5000 ['] DRAINED ['] TIMEOUT-EXECUTE CATCH  DUP IF  NIP NIP NIP  THEN
+    fid CLOSE-SOCKET  -292 <> ;
+: LARGE-GONE ( -- ior )  S" large.bin" DELETE-FILE ;
+: FDS-BACK? ( -- flag )  LINUX? 0= IF  TRUE EXIT  THEN  2000 0 DO  FDS FDS-WARM 1- = IF  UNLOOP TRUE EXIT  THEN  1 MS  LOOP  FALSE ;
+
+T{ S" STUCK-REQUEST " TASK-NAME $!  0 HOLD-ENDED !  16 CHANNEL TO ARRIVALS  0 CHANNEL TO GATE -> }T
+T{ ' STUCK-RUN STUCK-TASK START-TASK  STUCK-ASKED  ALL-STUCK? -> TRUE }T
+T{ STUCK-TASK KILL  STUCK-TASK TASK-STATE TASK-CANCELLED =  HOLD-ENDED @ -> TRUE TRUE }T
+T{ 0 ENDED? 1 ENDED? 2 ENDED? 3 ENDED? 4 ENDED? 5 ENDED? -> TRUE TRUE TRUE TRUE TRUE TRUE }T
+T{ S" " TASKS-NOW  LISTED @  STUCK SERVER-PORT STUCK-PORT = -> 0 TRUE }T
+T{ STUCK CLOSE-SERVER  GATE FREE  ARRIVALS FREE  S" DIGEST-REQUEST " TASK-NAME $!  SERVED-AFTER -> 0 0 200 }T
+
+T{ GATEWAY CLOSE-SERVER  GATEWAY-TASK JOIN  GATEWAY-TASK TASK-STATE TASK-ENDED =  S" " TASKS-NOW LISTED @ -> TRUE 0 }T
+T{ FDS-BACK? -> TRUE }T
+T{ SCRATCH ' LARGE-GONE FILE-SYSTEM-EXECUTE -> 0 }T
+TASK-NAME $FREE  WAITS-TEXT $FREE  REQUEST-NAME $FREE  ASKED $FREE  WHOLE-ANSWER $FREE  STRIPPED $FREE  STRIPPED-AGAIN $FREE
+BUILT $FREE  BUILT-REQUEST $FREE  BOUNDARY $FREE  SERVE-INPUT >SEEDS $FREE
 PREVIOUS
 
 EMPTY-MEMBER DROP FREE THROW  GZIP-HEADER DROP FREE THROW  EMPTY-BLOCK DROP FREE THROW  ZEROS DROP FREE THROW  TAR-ENTRY DROP FREE THROW

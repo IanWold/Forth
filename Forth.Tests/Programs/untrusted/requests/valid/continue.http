@@ -1,0 +1,8 @@
+PUT /readings/7 HTTP/1.1
+Host: garden.example.com
+Content-Length: 4
+Expect: 100-continue
+X-Length: 4
+Connection: close
+
+21.5

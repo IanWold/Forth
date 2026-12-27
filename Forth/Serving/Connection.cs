@@ -7,10 +7,13 @@ namespace Forth;
 internal class Connection(Socket socket) {
     public const int HeadLimit = 1 << 20;
     public const int IdleSeconds = 5;
+    public const int Most = 256;
 
     private const int HeadSeconds = 10;
     private const int StallSeconds = 5;
+    private const int SendSeconds = 10;
     private const int LineLimit = 4096;
+    private const int Piece = 16 * 1024;
 
     private static readonly TimeSpan Lingering = TimeSpan.FromSeconds(1);
 
@@ -30,12 +33,26 @@ internal class Connection(Socket socket) {
         refusal = 0;
 
         var scanned = 0;
+        var lined = 0;
+        var opened = false;
         DateTime? until = start < end ? DateTime.UtcNow.AddSeconds(HeadSeconds) : null;
         int head;
 
         while (true) {
             while (scanned == 0 && start < end && buffer[start] is (byte)'\r' or (byte)'\n') {
                 start++;
+            }
+
+            if (!opened) {
+                var first = buffer.AsSpan(start + lined, end - start - lined).IndexOf((byte)'\n');
+
+                if (first >= 0 && Opening(Encoding.Latin1.GetString(buffer, start, lined + first)) is null) {
+                    refusal = 400;
+                    return Result.Ok;
+                }
+
+                opened = first >= 0;
+                lined = end - start;
             }
 
             head = EndOfHead(ref scanned);
@@ -77,25 +94,23 @@ internal class Connection(Socket socket) {
             return Result.Ok;
         }
 
-        var lines = Encoding.Latin1.GetString(buffer, start, head - start).Split('\n').Select(line => line.TrimEnd('\r')).ToList();
+        var lines = Encoding.Latin1.GetString(buffer, start, head - start).Split('\n');
         start = head;
 
-        if (lines[0].Split(' ') is not [var method, var target, var version] || !Token(method) || target.Length == 0 || target.Any(code => code is < ' ' or '\x7F') || version is not ("HTTP/1.1" or "HTTP/1.0")) {
+        if (lines[..^1].Any(line => !line.EndsWith('\r')) || Opening(lines[0]) is not var (method, target, version)) {
             refusal = 400;
             return Result.Ok;
         }
 
         var asked = new Request(this, method, target, version);
 
-        foreach (var line in lines.Skip(1).TakeWhile(line => line.Length > 0)) {
-            var colon = line.IndexOf(':');
-
-            if (colon <= 0 || !Token(line[..colon]) || line.Any(code => code is < ' ' and not '\t' or '\x7F')) {
+        foreach (var line in lines[1..^1].Select(line => line[..^1]).TakeWhile(line => line.Length > 0)) {
+            if (Field(line) is not { } field) {
                 refusal = 400;
                 return Result.Ok;
             }
 
-            asked.Headers.Add((line[..colon], line[(colon + 1)..].Trim(' ', '\t')));
+            asked.Headers.Add(field);
         }
 
         asked.KeepAlive = version == "HTTP/1.1" ? !asked.Lists("Connection", "close") : asked.Lists("Connection", "keep-alive");
@@ -114,8 +129,8 @@ internal class Connection(Socket socket) {
             return Result.Ok;
         }
 
-        if (refusal == 0 && !Broken && !asked.Understood()) {
-            refusal = 400;
+        if (refusal == 0 && !Broken) {
+            refusal = asked.Understood();
         }
 
         if (refusal == 0 && !Broken) {
@@ -133,12 +148,17 @@ internal class Connection(Socket socket) {
             }
 
             using var cancel = new CancellationTokenSource();
-            var send = socket.SendAsync(bytes, SocketFlags.None, cancel.Token).AsTask();
+            var send = socket.SendAsync(bytes[..Math.Min(bytes.Length, Piece)], SocketFlags.None, cancel.Token).AsTask();
+            Task waited = send.IsCompleted
+                ? send
+                : Task.WhenAny(send, Task.Delay(TimeSpan.FromSeconds(SendSeconds), cancel.Token));
 
-            if (state.Scheduler.Await(send, waits: "waits to send an answer") is Error stopped) {
-                cancel.Cancel();
+            var stopped = state.Scheduler.Await(waited, waits: "waits to send an answer");
+
+            cancel.Cancel();
+
+            if (stopped is Error) {
                 Broken = true;
-
                 return stopped;
             }
 
@@ -153,15 +173,31 @@ internal class Connection(Socket socket) {
         return Result.Ok;
     }
 
-    public Result Refuse(State state, int status) {
-        var reason = Statuses.Reason(status);
-        var answer = $"HTTP/1.1 {status} {reason}\r\nDate: {DateTime.UtcNow.ToString("R", CultureInfo.InvariantCulture)}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {reason.Length}\r\nConnection: close\r\n\r\n{reason}";
+    public Result Refuse(State state, int status) =>
+        Send(state, Refusal(status)) is Error stopped ? stopped : Linger(state);
 
-        if (Send(state, Encoding.ASCII.GetBytes(answer)) is Error stopped) {
-            return stopped;
+    public static async Task TurnAway(Socket socket, bool lingering) {
+        using (socket) {
+            try {
+                socket.Blocking = false;
+                socket.Send(Refusal(503));
+                socket.Shutdown(SocketShutdown.Send);
+
+                if (!lingering) {
+                    return;
+                }
+
+                await Task.Yield();
+
+                using var waiting = new CancellationTokenSource(Lingering);
+                var drained = new byte[4096];
+
+                while (await socket.ReceiveAsync(drained, SocketFlags.None, waiting.Token) > 0) {
+                }
+            }
+            catch (Exception exception) when (exception is SocketException or ObjectDisposedException or OperationCanceledException or IOException) {
+            }
         }
-
-        return Linger(state);
     }
 
     public Result Linger(State state) {
@@ -227,9 +263,9 @@ internal class Connection(Socket socket) {
             return Result.Ok;
         }
 
-        var lengths = request.Header("Content-Length").Split(',').Select(part => part.Trim()).Distinct().ToList();
+        var lengths = request.Headers.Where(header => header.Name.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)).ToList();
 
-        if (lengths is not [var text] || text.Length is 0 or > 18 || !text.All(char.IsAsciiDigit)) {
+        if (lengths is not [(_, var text)] || text.Length is 0 or > 18 || !text.All(char.IsAsciiDigit)) {
             refusal = 400;
             return Result.Ok;
         }
@@ -299,6 +335,11 @@ internal class Connection(Socket socket) {
                         request.Body = body.ToArray();
                         return Result.Ok;
                     }
+
+                    if (Field(trailer) is null) {
+                        refusal = 400;
+                        return Result.Ok;
+                    }
                 }
             }
 
@@ -334,14 +375,16 @@ internal class Connection(Socket socket) {
         while (true) {
             var found = buffer.AsSpan(start, end - start).IndexOf((byte)'\n');
 
-            if (found >= 0) {
-                line = Encoding.Latin1.GetString(buffer, start, found).TrimEnd('\r');
-                start += found + 1;
-
+            if (found > LineLimit + 1 || found < 0 && end - start > LineLimit + 1) {
                 return Result.Ok;
             }
 
-            if (end - start > LineLimit) {
+            if (found >= 0) {
+                var text = Encoding.Latin1.GetString(buffer, start, found);
+                start += found + 1;
+
+                line = text.EndsWith('\r') && !Controlled(text[..^1]) ? text[..^1] : null;
+
                 return Result.Ok;
             }
 
@@ -465,4 +508,26 @@ internal class Connection(Socket socket) {
 
     public static bool Token(string text) =>
         text.Length > 0 && text.All(code => char.IsAsciiLetterOrDigit(code) || "!#$%&'*+-.^_`|~".Contains(code));
+
+    private static (string Method, string Target, string Version)? Opening(string line) =>
+        line.EndsWith('\r') && line[..^1].Split(' ') is [var method, var target, var version] && Token(method) && target.Length > 0 && !target.Any(code => code is < ' ' or '\x7F') && version is "HTTP/1.1" or "HTTP/1.0"
+            ? (method, target, version)
+            : null;
+
+    private static (string Name, string Value)? Field(string line) {
+        var colon = line.IndexOf(':');
+
+        return colon > 0 && Token(line[..colon]) && !Controlled(line)
+            ? (line[..colon], line[(colon + 1)..].Trim(' ', '\t'))
+            : null;
+    }
+
+    private static bool Controlled(string text) =>
+        text.Any(code => code is < ' ' and not '\t' or '\x7F');
+
+    private static byte[] Refusal(int status) {
+        var reason = Statuses.Reason(status);
+
+        return Encoding.ASCII.GetBytes($"HTTP/1.1 {status} {reason}\r\nDate: {DateTime.UtcNow.ToString("R", CultureInfo.InvariantCulture)}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {reason.Length}\r\nConnection: close\r\n\r\n{reason}");
+    }
 }

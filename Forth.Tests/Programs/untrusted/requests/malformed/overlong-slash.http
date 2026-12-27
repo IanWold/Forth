@@ -1,0 +1,3 @@
+GET /garden%C0%AFsecret HTTP/1.1
+Host: garden.example.com
+

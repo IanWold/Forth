@@ -1,0 +1,6 @@
+POST /photos HTTP/1.1
+Host: garden.example.com
+Content-Type: multipart/form-data; boundary=feeder
+Content-Length: 7
+
+robin

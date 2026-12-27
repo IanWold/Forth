@@ -1,0 +1,13 @@
+POST /readings HTTP/1.1
+Host: garden.example.com
+Transfer-Encoding: chunked
+X-Length: 11
+Connection: close
+
+5;station=ws-07
+hello
+6
+ world
+0
+X-Checked: yes
+

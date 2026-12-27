@@ -1,0 +1,3 @@
+GET /garden/[31m HTTP/1.1
+Host: garden.example.com
+
