@@ -80,6 +80,8 @@ internal class DatagramStream(Socket socket, Scheduler scheduler, bool server) :
 
         var bytes = new ReadOnlyMemory<byte>(buffer, offset, count);
 
+        Patience.Heed(scheduler);
+
         using var cancel = new CancellationTokenSource();
         var send = server
             ? socket.SendToAsync(bytes, SocketFlags.None, Sender!, cancel.Token).AsTask()
@@ -115,6 +117,8 @@ internal class DatagramStream(Socket socket, Scheduler scheduler, bool server) :
         var until = Patience.Until(Timeout);
 
         while (true) {
+            Patience.Share(scheduler);
+
             using var cancel = new CancellationTokenSource();
             int received;
 

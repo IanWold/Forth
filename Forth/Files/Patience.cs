@@ -8,6 +8,18 @@ internal static class Patience {
         ? Stopwatch.GetTimestamp() + milliseconds * Stopwatch.Frequency / 1000
         : long.MaxValue;
 
+    public static void Share(Scheduler scheduler) =>
+        Interrupt(scheduler.Share());
+
+    public static void Heed(Scheduler scheduler) =>
+        Interrupt(scheduler.Stops());
+
+    private static void Interrupt(Result result) {
+        if (result is Error error) {
+            throw new Interruption(error);
+        }
+    }
+
     public static void Await(Scheduler scheduler, Task task, CancellationTokenSource cancel, long until = long.MaxValue) {
         if (until != long.MaxValue && !task.IsCompleted) {
             var left = Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), until);

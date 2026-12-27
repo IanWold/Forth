@@ -67,7 +67,7 @@ For a buffer of another size, `ALLOCATE-EXECUTE` gives the word memory of its ow
 
 ## Long computations
 
-A task that computes for a long time without waiting holds up every other task, and it can't be cancelled until it waits. A long loop gives the others a turn with `PAUSE` now and then:
+A task that computes for a long time without waiting holds up every other task, and it can't be cancelled until it waits. A loop that reads a socket or a pipe is the exception, since reading one gives the others a turn once the task has run for 10 milliseconds, even when what it reads is already there, though reading a file on disk never does, and neither does writing while there's room. A long loop gives the others a turn with `PAUSE` now and then:
 
 ```forth
 : SUM-TO ( n -- sum )  0 SWAP 0 ?DO  I +  I 1000 MOD 0= IF  PAUSE  THEN  LOOP ;

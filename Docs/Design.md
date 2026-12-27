@@ -538,6 +538,9 @@ A task that REQUIREs or INCLUDEs one that another task is still loading waits, a
 
 Tasks are cooperative, so nothing else runs between two PAUSEs, and memory they share needs no locks there.
 A word that can wait says so in its help, and that's where other tasks run, and where cancelling a task takes effect.
+A word that reads a socket or a pipe gives the others a turn even when what it reads has already arrived, once its task has had the turn for 10 milliseconds, so a program that writes without stopping, or a client that sends request after request, can't hold up the rest or keep Ctrl+C, TIMEOUT-EXECUTE and KILL from landing.
+It counts time rather than reads or bytes, since a read can be one byte or 64 KB, and 10 milliseconds, the interval at which Go's scheduler takes the turn from a goroutine, is too short for a person to notice and long enough that the switches cost nothing measurable, even for a server answering requests as fast as one connection sends them.
+A write that has room lets Ctrl+C, TIMEOUT-EXECUTE and KILL land but keeps the turn, since a task that gave the turn away as it wrote to a socket made the task reading the other end, in the same program, stall for 200 milliseconds or more at a time on Linux.
 A task that computes for a long time PAUSEs in its loop, since Ian's Forth never switches tasks partway through a word: switching each time a loop goes round would be cheap, as TIMEOUT-EXECUTE already checks there, but it would end the guarantee that shared memory relies on.
 
 A task started inside TASK-GROUP-EXECUTE belongs to the group, and so do the tasks it starts in turn, and the group doesn't return until they've all ended, as in Go's errgroup and structured concurrency.

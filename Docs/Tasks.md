@@ -4,7 +4,7 @@ Tasks let a program do several things at once: wait for two servers at the same 
 
 A task runs a word while the rest of the program carries on. Tasks take turns rather than running at the same moment: each one runs until it waits, as `MS` and `RECEIVE` do, or gives the others a turn with `PAUSE`. So nothing else runs between two waits, and tasks can share variables without locks.
 
-The other side of that is that a task that computes for a long time without waiting holds up the rest, so put a `PAUSE` in its loop. Every word that can wait says so in its help, which is where other tasks get their turns.
+The other side of that is that a task that computes for a long time without waiting holds up the rest, so put a `PAUSE` in its loop. Every word that can wait says so in its help, which is where other tasks get their turns. A word that reads a socket or a pipe gives them a turn even when what it reads is already there, once its task has run for 10 milliseconds, so a loop that reads a fast program or a busy connection needs no `PAUSE` of its own.
 
 ## Starting a task
 

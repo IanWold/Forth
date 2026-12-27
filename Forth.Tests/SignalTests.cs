@@ -450,6 +450,26 @@ public class SignalTests {
     }
 
     [Theory(Timeout = 30_000)]
+    [InlineData("INT", 130)]
+    [InlineData("TERM", 143)]
+    public async Task ASignalStopsATaskReadingInputThatIsAlwaysReady(string signal, int code) {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
+
+        var workspace = await Workspace($"{nameof(ASignalStopsATaskReadingInputThatIsAlwaysReady)}-{signal}", ("ready.fth", $"""
+            : DRAIN ( fileid -- )  BEGIN  PAD 1 2 PICK READ-FILE THROW  0=  UNTIL  DROP ;
+            S" yes" R/O BIN OPEN-PIPE THROW VALUE READY
+            PAD 2 READY READ-EXACTLY THROW DROP
+            TASK DRAINER  DRAINER CONSTRUCT
+            :NONAME ( -- )  READY DRAIN ; DRAINER START-TASK
+            {Waiting}DRAINER JOIN
+            .( Never) CR
+            """
+        ));
+
+        Assert.Equal((code, "Released\n", ""), await Signalled(Start(workspace, Forth, "ready.fth"), TimeSpan.FromMilliseconds(100), signal));
+    }
+
+    [Theory(Timeout = 30_000)]
     [InlineData(""": Y ( -- )  BEGIN ." y" CR AGAIN ;  Y""")]
     [InlineData(""": Y ( -- )  BEGIN S" y" STDOUT WRITE-LINE THROW AGAIN ;  Y""")]
     [InlineData(""": Y ( -- )  BEGIN ." y" CR  10 MS AGAIN ;  Y""")]

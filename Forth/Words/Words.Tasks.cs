@@ -576,6 +576,7 @@ internal static partial class Words {
 
             Tasks only take turns when the running task lets them, so a task that runs for a long time should use PAUSE now and then.
             Every word that waits, such as MS, KEY, STOP, GET and RECEIVE, gives the other tasks a turn too, and its help says so.
+            A word that reads a socket or a pipe also gives them a turn once its task has had the turn for 10 milliseconds, even when what it reads is already there.
             PAUSE checks for Ctrl+C, TIMEOUT-EXECUTE and KILL even when there's no other task, and STOP-POINT checks for them without giving a turn.
 
             PAUSE isn't part of the Forth 2012 standard, so other Forths may not have it.

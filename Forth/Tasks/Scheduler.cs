@@ -9,6 +9,7 @@ internal class Scheduler(State state) {
     private static readonly TimeSpan Nap = TimeSpan.FromMilliseconds(10);
     private static readonly TimeSpan Moment = TimeSpan.FromMilliseconds(1);
     private static readonly TimeSpan Longest = TimeSpan.FromMilliseconds(int.MaxValue - 1);
+    private static readonly TimeSpan Slice = TimeSpan.FromMilliseconds(10);
 
     private readonly Dictionary<long, Job> jobs = [];
     private readonly Dictionary<long, string> names = [];
@@ -310,6 +311,29 @@ internal class Scheduler(State state) {
         state.Job.Wait = Wait.None;
         return Yield();
     }
+
+    public Result Share() {
+        var me = state.Job;
+        var now = Stopwatch.GetTimestamp();
+
+        if (me.Took != switches) {
+            me.Took = switches;
+            me.Began = now;
+        }
+        else if (Stopwatch.GetElapsedTime(me.Began, now) >= Slice) {
+            var result = Pause();
+
+            me.Took = switches;
+            me.Began = Stopwatch.GetTimestamp();
+
+            return result;
+        }
+
+        return Stops();
+    }
+
+    public Result Stops() =>
+        state.Interrupted || state.Job.Cancelled ? Stopped() : Result.Ok;
 
     public Result Sleep(long milliseconds) {
         Waited();
