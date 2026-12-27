@@ -992,7 +992,7 @@ WINDOWS [IF]
     : SECURE-WRITE ( addr u secure -- ior )
         {: secure :}
         BEGIN  DUP  WHILE
-            2DUP  AT-SIZES secure AT 8 + NATIVE-L@ MIN {: piece :}
+            DUP  AT-SIZES secure AT 8 + NATIVE-L@ MIN {: piece :}
             OVER piece secure SEALED  ?DUP IF  NIP NIP EXIT  THEN
             piece /STRING
         REPEAT
