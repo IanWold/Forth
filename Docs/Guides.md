@@ -80,7 +80,7 @@ Setting up VS Code, Neovim and Helix with Ian's Forth's language server, for col
 
 ### [Programming with Coding Agents](CodingAgents.md)
 
-Writing Ian's Forth with a coding agent: finding out what's installed, looking words up rather than guessing, a loop of small definitions, the checker and tests, the mistakes agents make, and where to run the code they write.
+Writing Ian's Forth with a coding agent: finding out what's installed, the MCP server, looking words up rather than guessing, a loop of small definitions, the checker and tests, the mistakes agents make, and where to run the code they write.
 
 ### [Interfaces](Interfaces.md)
 

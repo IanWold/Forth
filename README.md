@@ -97,7 +97,7 @@ This squares a number by multiplying it by a copy of itself:
 See also: ?DUP, OVER, 2DUP
 ```
 
-When you don't know a word's name, `ians-forth --search 'square root'` finds words by what they do, `--words` lists the word sets, and a name that's misspelled gets the names spelled most like it. Add `--json` to any of these, to `--version`, `--check` or `--test`, or to a program you run, to get JSON that a script or a coding agent can read, as the [scripting guide](Docs/Scripting.md#output-for-other-programs) describes.
+When you don't know a word's name, `ians-forth --search 'square root'` finds words by what they do, `--words` lists the word sets, and a name that's misspelled gets the names spelled most like it. Add `--json` to any of these, to `--version`, `--check` or `--test`, or to a program you run, to get JSON that a script or a coding agent can read, as the [scripting guide](Docs/Scripting.md#output-for-other-programs) describes. An agent whose client speaks MCP can have the same as tools from `ians-forth --mcp`, which [Programming with Coding Agents](Docs/CodingAgents.md#the-commands-as-mcp-tools) sets up.
 
 The same descriptions are used to generate the [website's reference](https://ian.wold.guru/Forth/reference.html), and an automated test ensures all the sample code in the descriptions actually execute. Nifty!
 
