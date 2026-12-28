@@ -7,16 +7,15 @@
     </p>
 </section>
 
-Ian's Forth combines standard Forth with practical facilities for concurrency, modularity, scripting, and application development. Underneath, it's compliant with the [2012 Forth Standard](https://forth-standard.org/standard/index) and verified directly against the [standard's test suite](https://github.com/Forth-Standard/forth-standard-test-suite), and every word explains itself, with help whose examples are tested. [Design Principles](Design.md) says what it's for and how its words are designed.
+Ian's Forth combines standard Forth with practical facilities for concurrency, modularity, scripting, and application development. Underneath, it's compliant with the [2012 Forth Standard](https://forth-standard.org/standard/index) and verified directly against the [standard's test suite](https://github.com/Forth-Standard/forth-standard-test-suite), and every word explains itself, with help whose examples are tested.
 
-```forth
-: SQUARE ( n -- n*n )  DUP * ;
-7 SQUARE .  \ 49
+This is a whole web server, which greets whoever's name is in the path:
 
-: COUNTDOWN ( n -- )
-    BEGIN DUP . 1- DUP 0= UNTIL
-    DROP ." Liftoff!" ;
-5 COUNTDOWN  \ 5 4 3 2 1 Liftoff!
+```forth hello.fth
+ALSO NET
+: GREET ( addr u -- )  S" Hello, %s!" FORMAT 200 RESPOND ;
+: HELLO ( -- )  REQUEST-PATH S" ^/(\w+)$" MATCH? IF  1 GROUP GREET  THEN ;
+8080 ' HELLO HTTP-SERVE
 ```
 
 ## Install
@@ -33,5 +32,4 @@ On Windows, in PowerShell:
 irm https://github.com/IanWold/Forth/releases/latest/download/install.ps1 | iex
 ```
 
-[Get Started](GetStarted.md) goes on from there: checking that it installed, a first session at the prompt, a first program, and where to go next.
-
+[Get Started](GetStarted.md) goes on from there, with a first session at the prompt and a first program.
