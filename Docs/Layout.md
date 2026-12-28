@@ -237,7 +237,7 @@ END-STRUCTURE
 
 An exception is named for what went wrong, as `SILENT` and `GARBLED` are for a station that stops answering or answers with nonsense. A variable or a value is named for what it holds. A word is named for what it does for whoever calls it, rather than for how it does it, so a word that finds a customer is `FIND-CUSTOMER` whether it reads a file or asks a database.
 
-A name that a built-in word already has gets a warning, as the [tutorial](Tutorial.md#defining-words) shows, since the words defined before yours, and every package, keep using the built-in one. Pick another name.
+A name that a built-in word already has gets a warning, as the [tutorial](Tutorial.md#the-dictionary) shows, since the words defined before yours, and every package, keep using the built-in one. Pick another name.
 
 ## A project's files
 
