@@ -96,7 +96,11 @@ A billion seconds after 1970 was 01:46:40 on the 9th of September, 2001. `gmtime
 SECONDS NATIVE-FREE .  \ 0
 ```
 
-The native words throw exception -9 for an address that no memory can be at, so a NULL pointer, or a field of one, throws rather than crashing, and so does a number that was never an address, which is usually past the highest address a program can have. Any other bad address still crashes, as it would in C.
+The native words throw exception -9 for an address that no memory can be at, so a NULL pointer, or a field of one, throws rather than crashing, and so does a number that was never an address, which is usually past the highest address a program can have. Any other bad address still crashes, as it would in C:
+
+```forth
+0 NATIVE-L@  \ NATIVE-L@: Invalid address.
+```
 
 A pointer is 8 bytes, or 4 on 32-bit Windows, while Forth's cells are 8 bytes everywhere, so `NATIVE-CELLS` and `NATIVE-CELL+` give a pointer's size as `CELLS` and `CELL+` give a cell's, for an array of pointers. Here one holds where the seconds and the minutes of `gmtime`'s struct are:
 
@@ -105,6 +109,52 @@ A pointer is 8 bytes, or 4 on 32-bit Windows, while Forth's cells are 8 bytes ev
 PARTS PLACES NATIVE!  PARTS 4 + PLACES NATIVE-CELL+ NATIVE!
 PLACES NATIVE-CELL+ NATIVE@ NATIVE-L@ L>S .  \ 46
 PLACES NATIVE-FREE .  \ 0
+```
+
+The other sizes work the same way. `NATIVE-C@`, `NATIVE-W@` and `NATIVE-X@` read 8, 16 and 64 bits, as `NATIVE-L@` reads 32, and `NATIVE-C!` and `NATIVE-W!` store the low 8 or 16 bits of a number. What they read is unsigned, so `C>S` and `W>S` make a signed char or short negative, as `L>S` does for an int. `NATIVE-SF@` and `NATIVE-DF@` read C's `float` and `double` onto the floating-point stack, and `NATIVE-SF!` and `NATIVE-DF!` store them, a `float` keeping only about 7 digits. `>NATIVE` and `NATIVE>` copy between Forth's memory and native memory, a byte for each cell, as `MOVE` copies, for a buffer of bytes that C fills or reads:
+
+```forth
+8 NATIVE-ALLOCATE THROW CONSTANT SAMPLE
+-2 SAMPLE NATIVE-W!  SAMPLE NATIVE-W@ .  SAMPLE NATIVE-W@ W>S .  \ 65534 -2
+0.1E SAMPLE NATIVE-SF!  SAMPLE NATIVE-SF@ F.  \ 0.100000001490116
+S" hi" SAMPLE SWAP >NATIVE  SAMPLE PAD 2 NATIVE>  PAD 2 TYPE  \ hi
+SAMPLE NATIVE-FREE .  \ 0
+```
+
+## Native memory for a word
+
+Memory from `NATIVE-ALLOCATE` stays until `NATIVE-FREE` gives it back, so a word that allocates some for one call, and then throws before it frees it, leaves it allocated. `NATIVE-ALLOCATE-EXECUTE` allocates the memory for a word, runs the word with its address on the stack, and frees it when the word ends, whether it returns or throws. `YEAR-OF` asks `gmtime` for the year of a time, with the seconds in 8 bytes that only last as long as the call:
+
+```forth
+: SECONDS-YEAR ( n a -- year )  TUCK NATIVE-X!  UTC 20 + NATIVE-L@ L>S 1900 + ;
+: YEAR-OF ( n -- year )  8 ['] SECONDS-YEAR NATIVE-ALLOCATE-EXECUTE ;
+1000000000 YEAR-OF .  \ 2001
+```
+
+The memory is gone once the word ends, so neither the word nor C may keep its address, and a function that does, such as one that registers a buffer to write into later, needs memory from `NATIVE-ALLOCATE` that the program frees when the library is done with it.
+
+## C's global variables
+
+Some libraries keep a setting or a result in a global variable rather than handing it over through a function. `C-VALUE` declares a word that leaves the variable's value, with a type as `C-FUNCTION` takes, and reads it each time, so it sees what C has changed since. `C-VARIABLE` leaves the variable's native address instead, for the native words to read and write. On Linux and macOS, C's `environ` points to the program's environment variables, an array of strings that ends with NULL, and `opterr` stops `getopt` printing its own messages when it's 0:
+
+```forth
+C-LIBRARY globals
+C-VALUE ENVIRONMENT environ -- a
+C-VARIABLE GETOPT-ERRORS opterr
+END-C-LIBRARY
+: ENTRY ( n -- a )  NATIVE-CELLS ENVIRONMENT + NATIVE@ ;
+: COUNT-ENTRIES ( -- n )  0 BEGIN  DUP ENTRY WHILE  1+  REPEAT ;
+COUNT-ENTRIES 0> .  0 ENTRY NATIVE>STRING S" =" SEARCH NIP NIP .  \ -1 -1
+GETOPT-ERRORS NATIVE-L@ .  0 GETOPT-ERRORS NATIVE-L!  GETOPT-ERRORS NATIVE-L@ .  \ 1 0
+```
+
+`opterr` is an int, so `NATIVE-L@` and `NATIVE-L!` read and write it. Both words look the variable up as they're declared, so a name that none of the libraries has throws -295 straight away, rather than when the word runs. `OPTIONAL` before the declaration puts that off until the word is used, for a variable that only some versions of a library have:
+
+```forth
+C-LIBRARY newer
+OPTIONAL C-VALUE NEWER-SETTING no_such_setting -- int
+END-C-LIBRARY
+NEWER-SETTING  \ NEWER-SETTING: C function not found: no_such_setting isn't in C's standard library.
 ```
 
 ## Callbacks
@@ -319,7 +369,7 @@ REQUIRE process.fth
 PROCESS-ID 0> .  \ -1
 ```
 
-The `serial` package that comes with Ian's Forth works this way, with one binding of the C library's terminal functions for Linux and macOS, whose constants differ between the two, and one of kernel32's for Windows. `ians-forth --check` and the editor check every platform's branch wherever they run, so a definition in the Windows branch whose stack comment disagrees with its code is reported on Linux too.
+The `serial` package that comes with Ian's Forth works this way, with one binding of the C library's terminal functions for Linux and macOS, whose constants differ between the two, and one of kernel32's for Windows. `ians-forth --check` and the editor check every platform's branch wherever they run, so a definition in the Windows branch whose stack comment disagrees with its code is reported on Linux too. On 32-bit Windows, Windows' own functions use the stdcall convention rather than C's, so `STDCALL` after a declaration marks one, and it changes nothing on the other platforms, so the declaration needs no branch of its own.
 
 `OPEN-LIB` and `LIB-SYM` load a library and look up a function in it without declaring anything, and `C-FUNPTR` declares a word that calls the function at an address on the stack, such as one `LIB-SYM` gave or one in a struct.
 

@@ -261,6 +261,27 @@ END-IMPLEMENTATION
 
 The word that `CHECK-READER` takes makes a new file id each time, since a stream can only be read once. `CHECK-WRITER` does the same for a writer, and `CHECK-FILE-SYSTEM` walks a file system and checks each folder and file in it, as Go's testing/iotest and testing/fstest packages do. Each throws -279 with what's wrong, so they work inside `T{` and `}T` or on their own, and the tests of the [access logs example](https://github.com/IanWold/Forth/tree/main/Examples/logs) read its logs through the kit's file ids.
 
+## Testing with files
+
+A word that reads and writes files needs files to test it on, and its tests leave files behind, which the next run of the tests finds. `MEMORY-SYSTEM-EXECUTE` makes a new, empty file system in memory for a word, and gives it back when the word ends. `FILE-SYSTEM-EXECUTE` runs a word on it, so `SPIT-FILE`, `OPEN-FILE` and the other words that take a file's name use it in place of the disk, and the word under test needs no change:
+
+```forth
+: SAVE-SCORE ( n -- )  N>S S" score.txt" SPIT-FILE ;
+: LOAD-SCORE ( -- n )  S" score.txt" SLURP-FILE  2DUP S>N? DROP  -ROT DROP FREE THROW ;
+: SCORE-ROUND-TRIP ( fs -- n )  [: 120 SAVE-SCORE  LOAD-SCORE ;] FILE-SYSTEM-EXECUTE ;
+T{ ' SCORE-ROUND-TRIP MEMORY-SYSTEM-EXECUTE -> 120 }T
+S" score.txt" FILE-EXISTS? .  \ 0
+```
+
+Nothing reached the disk, and each test starts from an empty file system, so a test can't pass only because an earlier one left a file behind. One that reads a file that it never made finds it missing:
+
+```forth
+: FRESH-SCORE ( fs -- n )  ['] LOAD-SCORE FILE-SYSTEM-EXECUTE ;
+' FRESH-SCORE MEMORY-SYSTEM-EXECUTE  \ MEMORY-SYSTEM-EXECUTE: FRESH-SCORE: FILE-SYSTEM-EXECUTE: LOAD-SCORE: SLURP-FILE: File not found: score.txt
+```
+
+Packages still come from the disk, and so do the files that a command run with `RUN` or `SYSTEM` reads, since it's another program. A test that needs a folder of files to read can keep them in a zip file instead, and read it with `ZIP-SYSTEM-EXECUTE`, as [File Systems](FileSystems.md) shows.
+
 ## Assertions
 
 An assertion, from Gforth, checks something that should always be true when a definition runs. The code between `ASSERT(` and `)` should leave a flag, and when the flag is false, the assertion throws an exception that says where it is. Save this as `stock.fth`:
@@ -287,6 +308,6 @@ $ ians-forth -e "0 ASSERT-LEVEL !" stock.fth -e "STOCK ?"
 -13
 ```
 
-`ASSERT0(` is compiled even then, for checks that matter too much to leave out. `ASSERT2(` and `ASSERT3(` are only compiled when `ASSERT-LEVEL` is 2 or 3, for checks too slow to make all the time.
+`ASSERT0(` is compiled even then, for checks that matter too much to leave out. `ASSERT1(` is another name for `ASSERT(`, and `ASSERT2(` and `ASSERT3(` are only compiled when `ASSERT-LEVEL` is 2 or 3, for checks too slow to make all the time.
 
 `HELP` explains each of these words, with more examples.

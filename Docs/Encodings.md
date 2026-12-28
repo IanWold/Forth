@@ -46,7 +46,7 @@ S" dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11" SHA1 >BASE64 TY
 
 `>BASE32` and `BASE32>` work like the base64 words, with only capital letters and the digits 2 to 7, so that people can read the text out and type it in.
 
-The words so far take a whole string at once. For a file that's too big to hold in one string, or bytes that arrive a piece at a time, `OPEN-BASE64` and `OPEN-HEX` leave a file id that writes what's written to it as base64 or hexadecimal to the file under it, as it goes. That file stays open, and yours, so close it after the new one, or let `OPEN-BASE64-EXECUTE` close the new one when a word ends and `CREATE-FILE-EXECUTE` close the file under it. `COPY-FID` copies a whole file through, a block at a time:
+The words so far take a whole string at once. For a file that's too big to hold in one string, or bytes that arrive a piece at a time, `OPEN-BASE64` and `OPEN-HEX` leave a file id that writes what's written to it as base64 or hexadecimal to the file under it, as it goes. That file stays open, and yours, so close it after the new one, or let `OPEN-BASE64-EXECUTE` or `OPEN-HEX-EXECUTE` close the new one when a word ends and `CREATE-FILE-EXECUTE` close the file under it. `COPY-FID` copies a whole file through, a block at a time:
 
 ```forth
 S\" station,celsius\nws-07,21.5\n" S" readings.csv" SPIT-FILE
@@ -65,7 +65,7 @@ SIGNER DIGEST >HEX TYPE  \ 6437ed8bb9899709b3d01886ef60e4f7acbf8a8bf5817b12a3b1d
 SIGNER CLOSE-FILE THROW
 ```
 
-`OPEN-HASH` does the same for `SHA256` and the other hashes, without a key, as [Streams](Streams.md#layers) shows.
+`OPEN-HASH` does the same for `SHA256` and the other hashes, without a key, as [Streams](Streams.md#layers) shows. `OPEN-HMAC-EXECUTE` and `OPEN-HASH-EXECUTE` make one for a word and close it when the word ends, so the word takes the `DIGEST` before it returns.
 
 ## Numbers in bytes
 

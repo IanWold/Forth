@@ -50,7 +50,7 @@ S" notes" ' .PATH EACH-PATH THROW  \ notes/2026 notes/2026/first.txt notes/2026/
 
 Where `GLOB` treats a folder it can't read as empty and says nothing, `EACH-PATH` gives the word that folder with ior -306, and the word decides whether to carry on. It leaves `SKIP-DIR` to skip what's in a folder, such as a `.git` folder, `SKIP-ALL` to stop early, and any other number to stop with that number as `EACH-PATH`'s ior, so the `THROW` above reports the word's own failure as well as one reading `notes` itself.
 
-`EACH-PATH` doesn't follow links, so a link comes to the word as `PATH-LINK`, whether it leads to a file, a folder or nowhere. Links are also where the file words and other programs can disagree about a path. The file words read a path as `PATH-CLEAN` leaves it, from the text alone, while a program that `RUN` starts gets the path as it is, and the system follows a link before the `..` after it. `REAL-PATH` asks the system, so a path that goes both to the file words and to a program names the same place for both once it has been through `REAL-PATH`:
+The kind is `PATH-FILE`, `PATH-DIR` or `PATH-LINK`, so a word that wants only files compares it with `PATH-FILE`. `EACH-PATH` doesn't follow links, so a link comes to the word as `PATH-LINK`, whether it leads to a file, a folder or nowhere. Links are also where the file words and other programs can disagree about a path. The file words read a path as `PATH-CLEAN` leaves it, from the text alone, while a program that `RUN` starts gets the path as it is, and the system follows a link before the `..` after it. `REAL-PATH` asks the system, so a path that goes both to the file words and to a program names the same place for both once it has been through `REAL-PATH`:
 
 ```forth
 S" ln" S" -s" S" notes/2026" S" this-year" 4 RUN DROP FREE THROW
@@ -68,4 +68,4 @@ S" .." SET-DIR THROW
 
 If the current folder is deleted, by the program or by anything else, names that don't start from the root lead nowhere until `SET-DIR` is given a full path, so the file words give them the ior they give a missing file. Everything else carries on as before, and an error still shows where it happened.
 
-`OPEN-DIR`, `READ-DIR`, and `CLOSE-DIR` list a folder one name at a time, `DELETE-DIR` deletes an empty folder, and `FILENAME-MATCH?` checks a name against a pattern.
+`OPEN-DIR`, `READ-DIR`, and `CLOSE-DIR` list a folder one name at a time, and `OPEN-DIR-EXECUTE` closes the folder when its word ends. `DELETE-DIR` deletes an empty folder, and `FILENAME-MATCH?` checks a name against a pattern.

@@ -10,7 +10,7 @@ ALSO SQL
 S" sqlite" S" weather.db" OPEN-DB VALUE WEATHER
 ```
 
-SQLite makes weather.db if it isn't there. The name `:memory:` opens a database in memory instead, which goes when it's closed, and suits a scratch table or a test. A name that starts with `file:` is a URI, so `file:weather.db?mode=ro` opens the file for reading only.
+SQLite makes weather.db if it isn't there. The name `:memory:` opens a database in memory instead, which goes when it's closed, and suits a scratch table or a test. A name that starts with `file:` is a URI, so `file:weather.db?mode=ro` opens the file for reading only. `OPEN-SQLITE` takes only the database's name, for a program that will only ever use SQLite, though with `OPEN-DB` a move to another database is a change of the driver's name.
 
 The connection stays open until `CLOSE-DB` closes it. `OPEN-DB-EXECUTE` opens one for a word and closes it when the word ends, even when it throws.
 

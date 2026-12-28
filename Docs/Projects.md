@@ -15,7 +15,7 @@ DEPENDS markdown https://github.com/someone/markdown-forth v1.2.0
 
 `DEPENDS` names a package that the program uses, the git repository it comes from, and the tag of the version to use, and a project file has one for each package. `MAIN` names the file that starts the program, relative to the project file, and `OUTPUT` names the command that `--build` makes from it, which is otherwise named after `MAIN`'s file without `.fth`. `EMBED` names data files for `--build` to put inside the command, with a pattern like `GLOB`'s, relative to `MAIN`'s folder, and a project file can have as many as it needs. `IANS-FORTH` names the oldest version of Ian's Forth that the program works with, and `--get` stops on an older one.
 
-Each word's help has the details, and `ians-forth --words 'project files'` lists them. The project's folder is the one that holds `project.fth`, and its `packages` folder and `project.lock` go beside it.
+Each word's help has the details, and `ians-forth --words 'project files'` lists them. They're in the `PROJECT` word list, which with the comment words is all that the search order has while the file is read, and `ALSO PROJECT` adds it to the search order at the prompt. The project's folder is the one that holds `project.fth`, and its `packages` folder and `project.lock` go beside it.
 
 ## project.lock
 

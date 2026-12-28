@@ -50,7 +50,7 @@ trip.fth:6:1: error: /: Division by zero. [-10]
   at FASTEST (trip.fth:5:44)
 ```
 
-Each line is one time around the loop, with the fastest speed so far, then the leg's distance and its hours. The third leg took 0 hours, so the mistake is in the data rather than in the words. `~~` never stops a program, so it's safe anywhere, but take it out once you've found what you were looking for.
+Each line is one time around the loop, with the fastest speed so far, then the leg's distance and its hours. The third leg took 0 hours, so the mistake is in the data rather than in the words. `~~` never stops a program, so it's safe anywhere, but take it out once you've found what you were looking for. To look at memory rather than the stack, such as a buffer that a word filled, `DUMP` prints the cells from an address, four to a line.
 
 ## Stopping where it failed
 

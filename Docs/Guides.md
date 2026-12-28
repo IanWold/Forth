@@ -108,7 +108,7 @@ Strings and Unicode, numbers as text and back, keeping a string, regular express
 
 ### [Data Formats](Data.md)
 
-Reading and writing JSON and CSV, reading XML, whole or a value at a time, filling in templates for pages and reports, and data from outside that's damaged or made to cause trouble.
+Reading and writing JSON and CSV, reading XML, whole or a value at a time, summing a column of a CSV file, filling in templates for pages and reports, and data from outside that's damaged or made to cause trouble.
 
 ### [Collections](Collections.md)
 
@@ -116,7 +116,7 @@ Tables that keep a value under a string, vectors that grow, sorting and searchin
 
 ### [Numbers](Numbers.md)
 
-Whole numbers, floating-point numbers and big integers, each on a stack of its own, and the arithmetic that cryptography does with big integers, shown by encrypting a message with RSA.
+Whole numbers, floating-point numbers and big integers, each on a stack of its own, how floating-point numbers print and compare, bits, random numbers that repeat for a test, and the arithmetic that cryptography does with big integers, shown by encrypting a message with RSA.
 
 ### [Bytes](Bytes.md)
 
@@ -128,7 +128,7 @@ UTF-8, UTF-16, hexadecimal and base64, SHA-256 and HMAC, the numbers in a file f
 
 #### [Compressed Files and Archives](Archives.md)
 
-Gzip and deflate, reading and writing tar and zip files, and archives that someone else made.
+Gzip and deflate, reading a gzipped log a line at a time, reading and writing tar and zip files, and archives that someone else made.
 
 #### [Secrets](Secrets.md)
 
@@ -136,7 +136,7 @@ Secure random bytes, UUIDs, keys made from passwords, two-factor codes, and encr
 
 ### [Dates and Times](Time.md)
 
-Reading and writing dates, time zones and summer time, adding a month on the calendar, and durations.
+Reading and writing dates, time zones and summer time, adding a month on the calendar, durations, and measuring how long something takes.
 
 ### [Memory and Resources](Memory.md)
 
@@ -152,11 +152,11 @@ Declaring words that different kinds of value each do in their own way, implemen
 
 ### [Tasks and Channels](Tasks.md)
 
-Running words side by side in tasks, passing work between them through channels, groups that wait for the tasks they start, what happens when a task fails or is cancelled, tickers and alarms, stopping cleanly on Ctrl+C or a signal, and a pool of workers.
+Running words side by side in tasks, passing work between them through channels, sharing state across a wait, groups that wait for the tasks they start, what happens when a task fails or is cancelled, tickers and alarms, stopping cleanly on Ctrl+C or a signal, and a pool of workers.
 
 ### [Networking](Networking.md)
 
-Fetching web pages, talking to web services, serving HTTP, making connections and servers of your own, TLS, WebSockets, datagrams and addresses.
+Fetching web pages, talking to web services, serving HTTP, making connections and servers of your own, TLS, WebSockets, the limits a server needs, datagrams and addresses, and retrying a request until a deadline.
 
 ### [Serial Ports and Devices](SerialPorts.md)
 
@@ -176,7 +176,7 @@ Using packages that other people wrote, getting them with `--get`, choosing thei
 
 ### [The Terminal](Terminal.md)
 
-Printing in color, drawing on the screen, graphs and charts that can be saved as pictures, and turtle graphics.
+Printing in color, drawing on the screen, reading keys as they're pressed, graphs and charts that can be saved as pictures, and turtle graphics.
 
 ### [Testing and Finding Bugs](TestingAndFindingBugs.md)
 

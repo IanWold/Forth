@@ -16,6 +16,50 @@ Open the port with `S" /dev/ttyACM0" 115200 OPEN-SERIAL TO BOARD`, and give the 
 
 Ports have names such as `/dev/ttyACM0` on Linux, `/dev/cu.usbmodem101` on macOS and `COM3` on Windows. `:NONAME TYPE CR ; EACH-SERIAL-PORT` prints the names of the ports the computer has, and the board's is the one that appears when you plug it in. On Linux, you usually need to be in the `dialout` group to use them.
 
+## When the port isn't there
+
+`OPEN-SERIAL` throws -276 when it can't open the port, with a message that says why. Most often the board isn't plugged in, or has a different name from the last time, and on Linux a port you aren't allowed to use says `Permission denied` until you're in the `dialout` group:
+
+```forth
+: OPEN-BOARD ( addr u -- fileid )  115200 OPEN-SERIAL ;
+S" /dev/ttyACM9" ' OPEN-BOARD CATCH ERROR$ TYPE  2DROP  \ serial: Unable to open /dev/ttyACM9: No such file or directory.
+```
+
+The message names the port it tried, and a program that lists the ports there are with it, as `.PORTS` does, tells whoever runs it what to try instead:
+
+```forth
+: .PORTS ( -- )  ." Ports: "  [: TYPE SPACE ;] EACH-SERIAL-PORT  CR ;
+```
+
+With no board at all, a stand-in that answers as the board would lets you try the program, and lets its tests run on any computer. A serial port is a file id, as a socket is, so a task that serves on a socket can play the board, and `CONNECT` opens the port that the environment variable `BOARD_PORT` names, or a connection to the stand-in when it names none. [A station on a serial port](Interfaces.md#a-station-on-a-serial-port) chooses between a board and a simulation in the same way, for a program with more than one kind of station. This stand-in knows two commands:
+
+```forth
+ALSO NET
+: BOARD-REPLY ( addr u -- addr2 u2 )
+    2DUP S" led on" COMPARE 0= IF  2DROP S" ok"  EXIT  THEN
+    2DUP S" led off" COMPARE 0= IF  2DROP S" ok"  EXIT  THEN
+    S" unknown command: %s" FORMAT ;
+: PLAY-BOARD ( fileid -- )
+    BEGIN  PAD 80 2 PICK READ-LINE THROW  WHILE  PAD SWAP BOARD-REPLY  2 PICK WRITE-LINE THROW  REPEAT  2DROP ;
+0 CREATE-SERVER VALUE PRETEND-PORT
+TASK PRETEND-BOARD  PRETEND-BOARD CONSTRUCT
+:NONAME ( -- )  PRETEND-PORT ['] PLAY-BOARD SERVE-ON ; PRETEND-BOARD START-TASK
+: CONNECT ( -- fileid )
+    S" BOARD_PORT" GETENV DUP IF  115200 OPEN-SERIAL  EXIT  THEN
+    2DROP  S" localhost" PRETEND-PORT SERVER-PORT OPEN-SOCKET ;
+```
+
+`ASK` doesn't change at all, and neither does anything else that talks to `BOARD`:
+
+```forth
+CONNECT TO BOARD
+S" led on" ASK  \ ok
+S" fly" ASK  \ unknown command: fly
+BOARD CLOSE-FILE THROW  PRETEND-PORT CLOSE-SERVER  PRETEND-BOARD JOIN
+```
+
+A stand-in answers at once and never restarts, so it won't find the mistakes that only a real board shows, such as a speed that doesn't match the board's, which garbles what comes back, or a board that's still starting up when the first command arrives.
+
 ## Reading what a board sends
 
 Some boards send lines of their own, such as sensor readings. A task can print them as they arrive while you go on typing at the prompt, because other tasks get a turn while a word waits for the port:

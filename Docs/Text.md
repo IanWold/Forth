@@ -126,4 +126,4 @@ When the widths aren't known ahead of time, print a tab between the cells and le
 \ Watermelons      3
 ```
 
-Both count columns on the screen, so a Chinese character, which takes two, still lines up. The string that `>STRING-EXECUTE` leaves is in memory reserved by `ALLOCATE`, so `FREE` gives it back, but `TABULATE` works out a short-lived string from the one it's given, as `FORMAT` does.
+Both count columns on the screen, so a Chinese character, which takes two, still lines up, and `X-WIDTH` and `XC-WIDTH` count them in the same way, for a string or one character, for a program that lines things up by itself. The string that `>STRING-EXECUTE` leaves is in memory reserved by `ALLOCATE`, so `FREE` gives it back, but `TABULATE` works out a short-lived string from the one it's given, as `FORMAT` does.

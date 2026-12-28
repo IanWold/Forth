@@ -16,18 +16,7 @@ PACKED CLOSE-FILE THROW
 S" gzip -dc access.log.gz | tail -n 1" SYSTEM  \ GET /page/999 500
 ```
 
-`OPEN-GUNZIP` unpacks a file as it's read, so `EACH-LINE` goes through a compressed log without unpacking all of it into memory first. It leaves an ior, as `OPEN-FILE` does. The file that it reads from stays open, as it does for Go's `gzip.NewReader`, so close it after the file that `OPEN-GUNZIP` leaves, or let `OPEN-GUNZIP-EXECUTE` and `OPEN-FILE-EXECUTE` close both:
-
-```forth
-VARIABLE FAILURES
-: FAILED ( addr u -- )  S"  500" STRING-SUFFIX? IF 1 FAILURES +! THEN ;
-: COUNT-FAILURES ( fileid -- )  ['] FAILED EACH-LINE ;
-: UNPACKED ( fileid -- )  ['] COUNT-FAILURES OPEN-GUNZIP-EXECUTE ;
-S" access.log.gz" R/O ' UNPACKED OPEN-FILE-EXECUTE
-FAILURES @ .  \ 28
-```
-
-`OPEN-GZIP` compresses as it writes, so a program writes a big log or report compressed without holding all of it in memory, and the bytes come out the same as the ones `GZIP` leaves for all of it. It leaves an ior and leaves the file under it open, as `OPEN-GUNZIP` does, and `OPEN-GZIP-EXECUTE` closes the new file id when a word ends, which finishes the gzip data:
+`OPEN-GZIP` compresses as it writes, so a program writes a big log or report compressed without holding all of it in memory, and the bytes come out the same as the ones `GZIP` leaves for all of it. It leaves an ior, as `OPEN-FILE` does, and the file that it writes to stays open, so close that after the new file id, or let `OPEN-GZIP-EXECUTE` close the new file id when a word ends, which finishes the gzip data:
 
 ```forth
 : WRITE-LOG ( fileid -- )  1000 0 DO  I DUP STATUS S" GET /page/%d %d" FORMAT  2 PICK WRITE-LINE THROW  LOOP  DROP ;
@@ -39,6 +28,50 @@ S" cmp -s access.log.gz streamed.log.gz && echo same" SYSTEM  \ same
 Until it's closed, the gzip data is cut off. One that's still open when the program ends, at `BYE` or the end of its file, is closed then, before the file under it, since Ian's Forth closes the files a program left open newest first, so `CLOSE-FILE` is for finishing it sooner. `FLUSH-FILE` writes out what it has so far, so that `zcat`, or `OPEN-GUNZIP` in another program, can read every line written up to then, as `tail -f` would. Each flush costs a few bytes and some of the compression, so flush when a reader needs the lines, rather than after each one.
 
 `DEFLATE` and `INFLATE` do the same for deflate data without gzip's header, which is how zip files and PNG pictures keep it. `INFLATE` also reads the zlib format, which Python's `zlib.compress` writes.
+
+## Reading a gzipped log a line at a time
+
+A log that's been rotated is often gzipped, and `OPEN-GUNZIP` unpacks it as it's read, so `EACH-LINE` goes through it a line at a time without unpacking all of it into memory first. `OPEN-GUNZIP` leaves an ior, as `OPEN-FILE` does. The file that it reads from stays open, as it does for Go's `gzip.NewReader`, so close it after the file that `OPEN-GUNZIP` leaves, or let `OPEN-GUNZIP-EXECUTE` and `OPEN-FILE-EXECUTE` close both. This counts the failed requests in the log that [Gzip and deflate](#gzip-and-deflate) made:
+
+```forth
+VARIABLE FAILURES
+: FAILED ( addr u -- )  S"  500" STRING-SUFFIX? IF 1 FAILURES +! THEN ;
+: COUNT-FAILURES ( fileid -- )  ['] FAILED EACH-LINE ;
+: UNPACKED ( fileid -- )  ['] COUNT-FAILURES OPEN-GUNZIP-EXECUTE ;
+S" access.log.gz" R/O ' UNPACKED OPEN-FILE-EXECUTE
+FAILURES @ .  \ 28
+```
+
+`OPEN-GUNZIP` gives the bytes it unpacks, each one a character from 0 to 255, which is all that a log of ASCII needs. A log with names in it is usually UTF-8, though, where é is two bytes, and each of them comes out as a character of its own:
+
+```forth
+S\" Zoë signed in\nJosé signed out\n" S" visits.log" SPIT-FILE
+S" gzip -f visits.log" SYSTEM
+: .LINE ( addr u -- )  TYPE CR ;
+: .LINES ( fileid -- )  ['] .LINE EACH-LINE ;
+: .BYTES ( fileid -- )  ['] .LINES OPEN-GUNZIP-EXECUTE ;
+S" visits.log.gz" R/O ' .BYTES OPEN-FILE-EXECUTE  \ ZoÃ« signed in
+\ JosÃ© signed out
+```
+
+`OPEN-TEXT` puts a layer over the unpacked bytes that reads them as UTF-8 text, as [Text and bytes](Streams.md#text-and-bytes) explains, so it goes between `OPEN-GUNZIP` and `EACH-LINE`, and `OPEN-TEXT-EXECUTE` closes it when its word ends:
+
+```forth
+: AS-TEXT ( fileid -- )  UTF8 ['] .LINES OPEN-TEXT-EXECUTE ;
+: .VISITS ( fileid -- )  ['] AS-TEXT OPEN-GUNZIP-EXECUTE ;
+S" visits.log.gz" R/O ' .VISITS OPEN-FILE-EXECUTE  \ Zoë signed in
+\ José signed out
+```
+
+A gzipped log that was cut short, such as one copied while it was still being written, throws once the reading reaches the cut, and says where the data ends, rather than quietly ending early. The words it went through are in the message, from the outside in:
+
+```forth
+S" head -c 30 visits.log.gz > cut.log.gz" SYSTEM
+S" cut.log.gz" R/O ' .VISITS OPEN-FILE-EXECUTE
+\ OPEN-FILE-EXECUTE: .VISITS: OPEN-GUNZIP-EXECUTE: AS-TEXT: OPEN-TEXT-EXECUTE: .LINES: EACH-LINE: Unable to read line 1: Requires the rest of the compressed data, but it ends at byte 30.
+```
+
+A file that isn't gzip data at all throws as soon as it's read, with a message that says so. [Analyzing Logs](LogReader.md) builds a whole program on these words, which reads today's log and the rotated ones beside it, some gzipped and some not, as one stream, and counts the lines it can't make sense of rather than stopping at them.
 
 ## Tar and zip files
 
@@ -67,7 +100,7 @@ SITE ' .PAGE FILE-SYSTEM-EXECUTE  \ <h1>Hello</h1>
 SITE FREE THROW  SITE-TAR CLOSE-FILE THROW
 ```
 
-`ZIP-SYSTEM` does the same for a zip file. A file opened in either is read from the archive as the program reads it, so it can be bigger than memory, and two can be open at once. Reaching a file in a `.tar.gz` means unpacking the tar file from its start, though, so for every file in turn, `EACH-TAR-ENTRY` is quicker. It reads the tar file once, from start to end, and runs a word on each file with its name and a file id that reads what's in it:
+`ZIP-SYSTEM` does the same for a zip file, and `TAR-SYSTEM-EXECUTE` and `ZIP-SYSTEM-EXECUTE` run a word with the file system on top of the stack and give it back when the word ends, even if it throws, so there's no `FREE` to forget. A file opened in either is read from the archive as the program reads it, so it can be bigger than memory, and two can be open at once. Reaching a file in a `.tar.gz` means unpacking the tar file from its start, though, so for every file in turn, `EACH-TAR-ENTRY` is quicker. It reads the tar file once, from start to end, and runs a word on each file with its name and a file id that reads what's in it:
 
 ```forth
 : .SIZE ( addr u fileid -- )  SLURP-FID  DUP .  DROP FREE THROW  TYPE CR ;
