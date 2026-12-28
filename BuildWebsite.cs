@@ -397,7 +397,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                         a { display: block; color: #606c76; line-height: 6rem; white-space: nowrap; }
                         a:hover, a[aria-current] { color: #88bc20; }
                     }
-                    header .search { position: relative; flex: 1 1 16rem; max-width: 32rem; align-self: center;
+                    header .search { flex-grow: 1; align-self: center;
                         @media (max-width: 40rem) { flex-basis: 100%; max-width: none; }
                         input { margin: 0; }
                         input:focus { border-color: #88bc20; }
