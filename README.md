@@ -107,7 +107,7 @@ Ian's Forth implements every word set in the 2012 standard, and `dotnet test` ru
 
 ### Beyond the Standard
 
-Ian's Forth also has words for everyday programming that the standard leaves out, such as for scripts, packages, JSON, the web, serial ports, and colors in the terminal. [Beyond the Standard](Docs/Extensions.md) gives a tour of them, and the [guides](Docs/Guides.md) show them at work.
+Ian's Forth also has words for everyday programming that the standard leaves out, such as for scripts, packages, JSON, the web, serial ports, and colors in the terminal. The [guides](Docs/Guides.md) show them at work, and [Ian's Forth for Forth Programmers](Docs/Extensions.md) introduces them to someone who knows Forth already.
 
 ## Building from Source
 

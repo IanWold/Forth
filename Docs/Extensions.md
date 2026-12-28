@@ -1,71 +1,80 @@
-Ian's Forth combines standard Forth with practical facilities for concurrency, modularity, scripting and application development, and this page is a tour of the words it adds to the [Forth 2012 standard](Conformance.md). Where another Forth, such as Gforth, already had a word for something, Ian's Forth uses its name, and a few of the words come from the next version of the standard. [Design Principles](Design.md) explains how they're chosen and shaped. `HELP` explains any of them at the prompt, and the [reference](https://ian.wold.guru/Forth/reference.html) has them all.
+This page is for you if you already know Forth. It skips the stack and goes straight to what's different here: the choices Ian's Forth makes where the standard leaves one open, the tools it comes with, where its extra words come from and which of them are worth learning first, how to bring a program over from Gforth, and what Ian's Forth isn't. Each part links to the guide that goes further, and `HELP` explains any word at the prompt.
 
-## From the next standard
+Underneath, Ian's Forth is a Forth 2012 system, with the Core word set and all twelve of the optional ones, and the standard's own test suite runs against it on every commit. An extension never changes what a standard word does, so a standard program runs unchanged. What Ian's Forth adds is for everyday programs: files and folders, other programs, data formats, the network, a database, tasks, and a C interface.
 
-The next version of the standard has already accepted a few words, and Ian's Forth has them now. Quotations are the biggest: a definition without a name, written between `[:` and `;]` inside another definition, which leaves its execution token for later:
+## The system's choices
 
-```forth
-: TWICE ( xt -- )  DUP EXECUTE EXECUTE ;
-: GREET ( -- )  [: ." Hello " ;] TWICE ;
-GREET  \ Hello Hello
-```
-
-The others are `FIND-NAME` and `FIND-NAME-IN`, which look up words, `VOCABULARY`, which makes a word list with a name, and `CS-DROP`, which helps in defining new control structures.
-
-Ian's Forth's own words that run a word take its execution token last, as `EACH-LINE`, `SORT` and `GLOB` do, so a quotation can follow the data it works on.
-
-## Tasks
-
-Tasks run words side by side, following the multitasking proposal for the next standard. They take turns: each runs until it waits, as `MS` does, or gives the others a turn with `PAUSE`. At the prompt, tasks take their turns while Ian's Forth waits for you to type.
-
-The [tutorial](Tutorial.md) shows how to start a task, and the [tasks guide](Tasks.md) goes further. `GET` and `RELEASE` keep tasks from getting in each other's way, and `+USER` gives each task its own copy of a variable, which `CATCH-RESTORES` has `CATCH` put back when a word fails. Each task also has its own stacks, `BASE`, `PAD` and pictured numeric output, and its own redirected output, file system, HTTP headers and log fields. Each has its own text interpreter too, with its own `STATE`, input source and search order, so a task can `EVALUATE` text or define words while another task, or you at the prompt, is partway through a definition. The dictionary is shared, so a word one task defines is there for all of them as soon as its `;` runs. A task that `REQUIRE`s a package another task is still loading waits for it, so the package loads once.
-
-`JOIN` waits for a task's word to finish, and throws the exception that stopped it, if one did. `KILL` cancels a task by throwing -299 at its next wait, so its `CATCH`es and cleanup run, and `TASK-STATE` says whether a task is running, waiting, or has ended, failed or been cancelled. When a program's file ends, Ian's Forth waits for its tasks to finish before it leaves.
-
-`START-TASK-WITH` starts a task with values on its stack, and `EXECUTE-TASK`, from Gforth, makes a task in memory of its own and starts it, for a program that decides as it runs how many tasks it needs. `TASK-GROUP-EXECUTE` runs a word and waits for every task that it starts, as Go's errgroup does: when one of them fails, it cancels the rest and throws the first exception.
-
-Channels pass numbers and strings from one task to another, as Go's do. `CHANNEL` makes one, `SEND` and `RECEIVE` pass numbers through it, and `SEND$` and `RECEIVE$` pass copies of strings, each waiting while the channel is full or empty. `CLOSE-CHANNEL` tells the tasks that receive that nothing more is coming, and `WAIT-CHANNELS` waits, with a time limit, for whichever of several channels has something first.
-
-## Memory and resources
-
-`SCOPE-EXECUTE` runs a word, and when the word ends, whether it returns or throws, gives back what `FREE-LATER`, `CLOSE-LATER` and `EXECUTE-LATER` registered inside it, as Go's `defer` does. `OPEN-FILE-EXECUTE`, `ALLOCATE-EXECUTE`, `TABLE-EXECUTE` and the other words like them open something for a word and give it back when the word ends. Each of those three leaves a registration, which `HAND-OVER` moves to the scope around this one, `GIVE` moves to another task, and `DISMISS` cancels. Every word that leaves something says in its help how long it lasts: until you give it back, as long as what it came from, or, for a short-lived string, until its task runs another word that might make one, or ends. [Memory and Resources](Memory.md) goes through them.
-
-## Scripting
-
-A program can be a command like any other. `NEXT-ARG` reads the arguments that come after it, `GETENV` reads environment variables, and the file words read and write standard input, output and error. `SYSTEM` runs another command, and `SH-GET` leaves what it printed. `RUN`, `RUN-WITH` and `RUN-ERRORS` run a program without a shell, so its arguments need no quoting, and `OPEN-PROGRAM` writes to a program and reads what it prints at the same time. `PIPE-ERRORS` and `PROGRAM-ERRORS` read what it prints to standard error as a file of its own, `STOP-PROGRAM` asks it to stop, and `PROGRAM-DIR-EXECUTE` and `PROGRAM-ENV-EXECUTE` give the programs that one word runs a folder and environment variables of their own. Other tasks take their turns while a command runs, and `TIMEOUT-EXECUTE` stops a word, and the command it waits for, when its time is up. `OUTFILE-EXECUTE`, from Gforth, runs a word with everything that it prints going to a file, a pipe or a socket, and `>STRING-EXECUTE` leaves what it printed as a string.
-
-`SLURP-FILE` and `SPIT-FILE` read and write a whole file in one go, `EACH-LINE` works through a file a line at a time, `GLOB` finds files with a pattern such as `src/**/*.fth`, and `EACH-PATH` walks a folder and everything in it. `COPY-FILE`, `DELETE-TREE`, `FILE-MODIFIED` and `SET-FILE-MODE` do what `cp`, `rm -r`, `stat` and `chmod` do, and `TEMP-FILE` and `TEMP-DIR` make files that only you can read. `BASENAME`, `DIRNAME`, `EXTENSION` and `PATH-JOIN` take paths apart and put them together, `PATH-CLEAN`, `FULL-PATH`, `RELATIVE-PATH` and `REAL-PATH` tidy and resolve them, and `HOME-DIR`, `CONFIG-DIR` and `CACHE-DIR` leave the folders where a program keeps its files on each operating system. `FILE-SYSTEM-EXECUTE` runs a word with another file system in place of the disk, as Go's io/fs does, such as one in memory from `MEMORY-SYSTEM` for a test, or a zip or tar file from `ZIP-SYSTEM` or `TAR-SYSTEM`.
-
-`S>FILE` turns a string into a file, so the words that read files read text in memory too, and `$>FILE` adds what's written to it to a string. `COPY-FID` copies the rest of one file into another, such as a download into a file, and `COPY-EXACTLY` copies so many characters of it. `OPEN-CONCAT`, `OPEN-LIMIT`, `OPEN-SLICE`, `OPEN-COUNTING`, `OPEN-TEE` and `OPEN-FANOUT` put a stream through others on its way, as Go's io package does, `OPEN-HASH` hashes what's written to it, `OPEN-BUFFERED` gathers short writes to a socket or a program, and `MEMORY-PIPE` joins two tasks as a pipe joins two programs, as [Streams](Scripting.md#streams) shows. `SETENV` sets an environment variable for the commands a program runs, and `SH-QUOTE` quotes text for the shell, so a name with spaces or quotes in it can go in a command safely. Gforth's `EXCEPTION` gives a message of a program's own a number for `THROW`, and the message is what's printed when nothing catches it. `THROW$` throws a number with a message made as the program runs, or puts what the program was doing in front of an error it just caught, and Gforth's `ERROR$` and the new `ERROR-LOCATION` give a caught error's message and place, to log them.
-
-A program that runs for a while can keep a log, as Go's log/slog does. `LOG-INFO`, `LOG-DEBUG`, `LOG-WARN` and `LOG-ERROR` write a line on standard error with the time, the level and a message, and `LOG-FIELD` and `LOG-FIELD#` add values with keys to the next one. `LOG-LEVEL` leaves out the lines below a level, `LOG-JSON` writes them as JSON, and `LOG-FID` sends them to a file instead, or `LOGFILE-EXECUTE` sends one task's lines there while a word runs. A line from any task but the main one has the task's name in a `task` field.
-
-The command line has more to offer too. `-e` runs code without a file, `-n` runs it on every line of standard input, `--watch` runs a program again each time you save it, `--check` reports what's wrong with a program without running it, `--lsp` gives the same to an editor, `--mcp` gives a coding agent the help, the checker and the tests as tools, `--portability` lists the words a program uses from outside the standard, and `--build` makes a program into a command of its own. `SWITCH`, `NUMBER-OPTION`, `DURATION-OPTION` and `TEXT-OPTION` declare a program's own options, and `PARSE-OPTIONS` reads them in the style of GNU's tools and answers `--help`, so a program built that way takes options as other commands do. `PARSE-SETTINGS` reads the same settings from a JSON file and environment variables too, `MANDATORY` marks one that has to be given, and `USAGE-ERROR` reports what the program checks itself. The [scripting guide](Scripting.md) shows all of these at work.
-
-## Packages
-
-`REQUIRE markdown` loads a package, which is a folder of Forth that someone else wrote, by its name. It finds the package through the `DEPENDS` line with that name in the program's project file, or in your own packages folder outside a project, checks its files against `project.lock`, and loads it against the built-in words, so nothing the program has defined can change what the package's code means. The package's words go in a word list named for it, which `REQUIRE` adds to the search order, and `PACKAGE-PATH` finds the package's own files.
-
-A program's project file, `project.fth`, names the packages it uses with `DEPENDS`, and `ians-forth --get` fetches them from their git repositories, picks one version of each, and records what it got in `project.lock`. `MAIN` and `OUTPUT` tell `--build` which program to make, `EMBED` names data files to put inside it, and `IANS-FORTH` names the oldest Ian's Forth that a program or package works with. A program finds its data files with `PROGRAM-PATH`, which leads to the ones beside its main file before it's built and to the ones inside it afterwards, so it runs the same either way.
-
-SwiftForth's `PACKAGE`, `PRIVATE`, `PUBLIC` and `END-PACKAGE` keep the words that only help a package's other words out of sight. The [packages guide](Packages.md) covers using and writing packages, and the [package tutorial](WritePackage.md) writes one from start to finish.
-
-## Calling C
-
-Gforth's `C-LIBRARY`, `ADD-LIB` and `C-FUNCTION` declare the functions of a C library, and the words they define call them with the stacks' values, converted by the types in the declaration:
+Where the standard leaves a choice to each system, a few of Ian's Forth's answers stand out. A cell is 64 bits, and it's also the address unit: each address holds a whole cell, so `1 CELLS` and `1 CHARS` are both 1. An address is the number of a cell in Ian's Forth's own memory, so one outside it, or one that `FREE` has given back, throws -9 rather than reading something else. A character is a whole Unicode code point, so `C@` leaves a whole character and a string's length counts characters, while files are UTF-8 text unless `BIN` opens them as bytes. Floating-point numbers are IEEE 754 doubles on a stack of their own, and need an exponent, so `1.5E` is a float and `1.5` is the double-cell integer 15. Names ignore case, by Unicode's case folding, though `COMPARE` and the other string words don't. And `INCLUDE` and `REQUIRE` look for a file beside the one that's loading it before they look in the current folder, while `REQUIRE` with a name of small letters, digits and hyphens loads a package rather than a file. [Standard Conformance](Conformance.md) has every choice, starting with the [differences that catch code out](Conformance.md#differences-that-catch-code-out), which include the familiar names that mean something different here:
 
 ```forth
-C-LIBRARY math
-C-FUNCTION HYPOTENUSE hypot r r -- r
-END-C-LIBRARY
-3e 4e HYPOTENUSE F.  \ 5.
+1 CELLS .  1 CHARS .  S" naïve" NIP .  \ 1 1 5
+1.5E F.  1.5 D.  2 dup * .  \ 1.5 15 4
 ```
 
-Nothing is compiled, so a package can bind a library in Forth, as the sqlite package that comes with Ian's Forth binds SQLite, and carry a copy of the library for the platforms that lack one. `C-CALLBACK` makes a function pointer that runs a Forth word, `C-HANDLE` makes a type for the pointers that C gives back, which become handles that check their type, and `BLOCKING` lets other tasks run while a function waits. `NATIVE-ALLOCATE` and the words like `NATIVE-L@` work with memory that C can use, since Forth's memory is cells. The [Calling C guide](CallingC.md) shows each of them, and `\G` documents a binding's words so that `HELP` explains them as it does the built-in ones.
+## The tools
 
-## Interfaces
+Ian's Forth comes with the tools you'd expect of a modern language, all in the one binary, and the prompt is where most of them meet. It colors what you type, with a word it doesn't know in white on red before you press Enter, and under the line it shows the stack effect and first sentence of the word that the cursor is on. Tab completes a name, Up brings back a line you typed earlier, and Ctrl+C stops a line that's running. After each line, the prompt shows what's on the stack, as `.S` would, and when a line fails, it marks the word that failed and suggests the names spelled most like it:
 
-An interface is a set of words that different kinds of value each do in their own way. They're for what Go's interfaces are for, but an implementation names the interfaces it implements rather than matching them by shape, and Ian's Forth checks them as a program loads and runs rather than when it compiles. Gforth's `INTERFACE`, `SELECTOR` and `END-INTERFACE` declare one, and `BEGIN-IMPLEMENTATION`, `IMPLEMENTATION` and `END-IMPLEMENTATION` say what its words do for one kind of value:
+```prompt
+||> : CUBE ( n -- n*n*n )  DUP DUP * * ;
+<0>
+||> 3 CUBE
+<1> 27
+||> 2 CUEB
+      ^^^^
+    CUEB: Unable to recognize word.
+    Did you mean CUBE?
+<0>
+```
+
+`HELP` explains any word. For a built-in word, that's its stack effect, what it does, examples that the tests run, and related words, and for one of yours, it's the source and whether the stack comment agrees with the code. `ians-forth --help` prints the same help, and the [reference](https://ian.wold.guru/Forth/reference.html) is made from it.
+
+That check of a stack comment happens all the time. As a definition compiles, Ian's Forth works out what it leaves, and warns when that disagrees with its comment, which usually means something is missing:
+
+```forth
+: DOUBLE ( n -- n*2 )  DUP 2 ;
+\ Warning: DOUBLE says ( n -- n*2 ) but leaves 3 items.
+```
+
+From the command line, `ians-forth --check` gives the same warnings, and every error, for a whole program without running any of it, and `--lsp` gives them to your editor as you type, as [Editing Ian's Forth](Editing.md) sets up. `--test` runs files of tests written with `T{` and `}T`, which are built in rather than loaded from `ttester.fs`, and `--cover` lists the definitions that the tests never ran, as [Testing](Testing.md) shows. `--watch` runs a program again each time you save it, `--format` lays out a file, and `--build` makes a program into a command that runs without Ian's Forth installed. [Porting a program](#porting-a-program), below, puts several of them to work, and [The Command Line](CommandLine.md) has every option.
+
+When something goes wrong, `~~` prints where it is and what's on the stack each time the program gets there. `DBG` steps through a word, and Gforth's `BREAK:` stops the program wherever you put it and steps on from there. `--debug` stops at a prompt where a program failed, with its stacks as they were, and `.TASKS` says what each task is waiting for. `PROFILE` and `--profile` show where the time goes. [Finding Bugs](Debugging.md) puts each of them to work.
+
+## Where the extensions come from
+
+A word that Ian's Forth adds takes its name from somewhere else whenever it can, so you'll recognize many of them. The order is the one that [Design Principles](Design.md#standard-forth-underneath) sets out: the next version of the standard first, then Gforth's name, then SwiftForth's, and only then a name of Ian's Forth's own.
+
+Quotations, `FIND-NAME`, `VOCABULARY` and `CS-DROP` are already in the next standard, and the task words follow its proposal for multitasking, so they keep that proposal's names even where Gforth's differ. Gforth gave most of the rest, from `SLURP-FILE` and `NEXT-ARG` to the C interface, and SwiftForth gave `PACKAGE`, `PRIVATE` and `PUBLIC`, which keep a package's helper words out of sight. A borrowed name can gain a `?` to fit Ian's Forth's rules for names, as long as someone who knows the original would still recognize it, and the help says what the original is called. The help of a borrowed word often says where it's from, too:
+
+```console
+$ ians-forth --help start-task | grep -A2 "isn't part"
+START-TASK isn't part of the Forth 2012 standard, so other Forths may not have it.
+It follows a proposal for the next version of the standard.
+Gforth and VFX call it INITIATE, and SwiftForth's ACTIVATE starts a task running the rest of the definition it's in, rather than a word's xt.
+```
+
+A borrowed word keeps the stack effect it had where it came from, even where that breaks Ian's Forth's own rules, so code that uses it keeps working. That's why `START-TASK` takes its xt below the task, and `OUTFILE-EXECUTE` takes its xt below the file id. Ian's Forth's own words take an xt last, after the data it works on, so a quotation comes at the end of the line and reads like a block. `ians-forth --portability` lists every word that a program uses from outside the standard, grouped by where it comes from, as [Standard Forth and Ian's Forth](Portability.md) shows.
+
+## What's worth using
+
+Most of what Ian's Forth adds is for everyday programs, and the guides take it a task at a time. The rest of the standard library covers much of what Go's does: [Scripting](Scripting.md) has arguments, files, folders, other programs and streams, [Text and Data](Data.md) has everything from regular expressions and JSON to compression, hashes and big integers, and [Networking](Networking.md), [Databases](Databases.md) and [The Terminal](Terminal.md) have the rest.
+
+A few of the additions change how you'd write Forth, though, and they're below, each with a short example and its guide. They're in the order of the [layers](Design.md#layers) that they belong to. Quotations, interfaces, scopes and tasks are part of the core language, file systems and the C interface are in the standard library, and packages, last, are how everything else arrives.
+
+### Quotations
+
+A quotation is a definition without a name inside another one, between `[:` and `;]`, which leaves its xt when the outer definition runs. The next standard has them, as Gforth does. Ian's Forth's own words that run a word take its xt last, so a quotation follows the data that it works on:
+
+```forth
+: SHOUT-ALL ( addr u -- )  ',' [: TYPE ." ! " ;] SPLIT ;
+S" red,green,blue" SHOUT-ALL  \ red! green! blue!
+```
+
+A quotation can't see the locals of the definition around it, so it takes what it needs from the stack, as each piece that `SPLIT` gives it is. [Choosing an Abstraction](Abstraction.md) says when a quotation is the right tool, and [The Language](Language.md#quotations) has the rules.
+
+### Interfaces
+
+An interface is a set of selectors that each kind of value does in its own way, which is what Ian's Forth has instead of classes. Gforth's `INTERFACE`, `SELECTOR` and `END-INTERFACE` declare one, and an implementation names the interfaces that it implements, which Ian's Forth checks as the program runs:
 
 ```forth
 INTERFACE
@@ -78,131 +87,298 @@ END-IMPLEMENTATION
 3 SQUARE AREA .  \ 9
 ```
 
-A word that uses `AREA` works on any shape, so a program can choose an implementation while it runs, and its tests can give it a stand-in. `IMPLEMENTS?` checks whether a value has an interface, so a word can do more for the values that can. The [interfaces guide](Interfaces.md) builds a program for a weather station that reads a board over a serial port, a simulation, or recorded readings.
-
-File ids are values of Ian's Forth's own interfaces, `READER`, `WRITER`, `CLOSER` and `SEEKER`, whose selectors are the standard file words, so a program can [make a file id](Scripting.md#making-a-file-id-in-forth) that `READ-LINE`, `EACH-LINE`, `OUTFILE-EXECUTE` and every other word that takes one works on. File systems are values of `FILE-SYSTEM`, so a program can make [one of its own](Scripting.md#file-systems) too.
-
-## Text and data
-
-`FORMAT` fills in the placeholders in a string, with widths that line values up, as C's `printf` does. `TABULATE` lines up text whose cells are split by tabs, `SPLIT` breaks a string into pieces, and `$!` and `$+!` keep a string of any length in a variable:
+File ids are values of four of Ian's Forth's own interfaces, `READER`, `WRITER`, `CLOSER` and `SEEKER`, whose selectors are the standard's file words. So a string, a pipe, a socket and a serial port are all file ids, a program can make one of its own, and every word that takes a file id works with any of them:
 
 ```forth
-3 10 S" %d of %d done" FORMAT TYPE  \ 3 of 10 done
-S" Ada" 1815 S" [%-8s|%6d]" FORMAT TYPE  \ [Ada     |  1815]
+: .LINE ( addr u -- )  ." [" TYPE ." ] " ;
+S\" first\nsecond" S>FILE  DUP ' .LINE EACH-LINE  CLOSE-FILE THROW  \ [first] [second]
 ```
 
-`TEMPLATE` turns text with Forth code between `{{` and `}}` into a word that prints the text, with what the code prints in its place, and `TEMPLATE-FILE` reads the text from a file. The code all goes into one definition, so a loop can start in one block and end in another:
+[Interfaces](Interfaces.md) builds a program for a weather station with them, and [Making a file id in Forth](Scripting.md#making-a-file-id-in-forth) makes a file id.
+
+### Scopes
+
+`SCOPE-EXECUTE` runs a word, and when the word ends, whether it returns or throws, it gives back what was registered inside it, as Go's `defer` does. `FREE-LATER` and `CLOSE-LATER` register memory and files, and `EXECUTE-LATER` registers any word, with a value to give it:
 
 ```forth
-S" {{ 4 1 DO }}<li>{{ I N>S TYPE }}</li>{{ LOOP }}" TEMPLATE EXECUTE  \ <li>1</li><li>2</li><li>3</li>
+: TIDY ( x -- )  DROP ." tidied " ;
+: RISKY ( -- )  0 ['] TIDY EXECUTE-LATER DROP  ." working "  1 THROW ;
+' RISKY ' SCOPE-EXECUTE CATCH NIP .  \ working tidied 1
 ```
 
-With `HTML-ESCAPE` set, templates escape what their code prints to suit where it lands in a web page, as Go's html/template does, and `RAW-TYPE` prints HTML that the program trusts.
+Words such as `OPEN-FILE-EXECUTE` and `ALLOCATE-EXECUTE` open something for a word and give it back afterwards in the same way. Every word that leaves memory or a handle says in its help how long it lasts and who gives it back, and [Memory and Resources](Memory.md) goes through them.
 
-Regular expressions, written the way .NET writes them, find text with `MATCH?` and change it with `REPLACE-ALL`:
+### Tasks
+
+Tasks run words side by side, following the proposal for multitasking in the next standard, and channels pass numbers and strings from one task to another, as Go's do. Tasks take turns: each runs until it waits, as `SEND` does when its channel is full, or gives the others a turn with `PAUSE`, so tasks can share variables without locks. Here a task sends the squares of 1 to 5 down a channel that holds four, while the main task adds them up, until `CLOSE-CHANNEL` ends its loop:
 
 ```forth
-S" 2026-12-25" S" (\d+)-(\d+)-(\d+)" S" $3/$2/$1" REPLACE-ALL TYPE  \ 25/12/2026
+4 CHANNEL VALUE SQUARES
+: SEND-SQUARES ( -- )  6 1 DO  I I * SQUARES SEND  LOOP  SQUARES CLOSE-CHANNEL ;
+: TOTAL ( -- n )  0  BEGIN  SQUARES RECEIVE  WHILE  +  REPEAT  DROP ;
+' SEND-SQUARES EXECUTE-TASK  TOTAL .  \ 55
+DUP JOIN  FREE THROW  SQUARES FREE THROW
 ```
 
-`SCANNER` and `SCAN?` read text a token at a time with regular expressions, in time that grows with the text's length, which is what a parser needs, and the [parser tutorial](Parser.md) writes one. Gforth's `SCAN` and `SKIP` find characters in a string, `LETTER?`, `SPACE?`, `UPPER?`, `LOWER?` and `DIGIT?` check what kind of character something is, and `XC-CATEGORY` leaves Unicode's category for it.
+`JOIN` waits for a task to finish, and throws whatever stopped it. `KILL` cancels a task by throwing -299 at its next wait, so its cleanup runs, and `TASK-GROUP-EXECUTE` waits for every task that a word starts, and cancels the rest when one of them fails. [Tasks](Tasks.md) shows each of them, and [Concurrent Programs](Concurrency.md) how to put them together.
 
-`NOW` leaves the time as Unix time, in seconds. `S>TIME?` reads dates as ISO 8601 and HTTP headers write them, and `TIME>S` writes them with the placeholders that the `date` command uses. `UTC-OFFSET` and `ZONE-OFFSET` turn UTC into local time, `TIME>ZONE-DATE` and `ZONE-DATE>TIME` add days and months in a time zone, and `S>DURATION?` reads durations such as `1h30m`:
+### File systems
+
+The words that read files by name, from `OPEN-FILE` to `SLURP-FILE`, `GLOB` and `INCLUDED`, read them from a file system, which is the disk unless `FILE-SYSTEM-EXECUTE` gives a word another one, as Go's io/fs does. `MEMORY-SYSTEM` keeps its files in memory, which suits a test:
 
 ```forth
-S" 2026-12-14T09:30:00Z" S>TIME? DROP S" %A %-d %B" TIME>S TYPE  \ Monday 14 December
+: GREETING ( -- )  S" greeting.txt" SLURP-FILE  OVER SWAP TYPE  FREE THROW ;
+MEMORY-SYSTEM VALUE FAKE-DISK
+: SETUP ( -- )  S" Hello from memory" S" greeting.txt" SPIT-FILE ;
+FAKE-DISK ' SETUP FILE-SYSTEM-EXECUTE
+FAKE-DISK ' GREETING FILE-SYSTEM-EXECUTE  \ Hello from memory
+FAKE-DISK FREE THROW
 ```
 
-`CAPSCOMPARE`, from Gforth, compares strings without minding capitals, by Unicode's case folding, which `CASEFOLD` leaves, and `>NFC` and `>NFD` write text that looks the same in the same way. `EDIT-DISTANCE` counts how many letters it takes to turn one string into another, which is how Ian's Forth suggests a word when you mistype one.
+`ZIP-SYSTEM` and `TAR-SYSTEM` read an archive in the same way. A file system is a value of the `FILE-SYSTEM` interface, so a program can make one of its own, as [File systems](Scripting.md#file-systems) shows.
 
-A vector is a list that grows as you add to it, and a table keeps a value under each string, in the order they were stored until `SORT-TABLE` or `SORT-KEYS` sorts them. `INSERT-NTH` and `REMOVE-NTH` change a vector anywhere in it, `BINARY-SEARCH` finds an item in sorted cells and `REVERSE` turns them around, and `HEAP-PUSH` and `HEAP-POP` keep a vector as a priority queue, as Go's container/heap does. There are words to read and write JSON and CSV, to read XML, to make text safe to put in a web page with `>HTML`, and to work with bytes: UTF-8 and UTF-16, base64 and base32, slices that can't run past the end, integers and floats in a file format's byte order, checksums such as `CRC32`, hashes such as `SHA256`, keys made from passwords, and secure random bytes. [Text and Data](Data.md) goes through each of them.
+### Calling C
 
-`GZIP` and `GUNZIP` compress and unpack data with a deflate of Ian's Forth's own, and `OPEN-GUNZIP` unpacks a file as it's read, so `EACH-LINE` goes through a `.gz` log a line at a time. `UNZIP-FILE` and `UNTAR-FILE` read a file out of a zip or tar archive, and since a `.xlsx` spreadsheet is a zip file of XML, the XML words can read what's in it.
-
-## Networking
-
-`HTTP-GET` fetches a web page, over HTTP or HTTPS, and the words for the other methods, such as `HTTP-POST`, talk to web services. They're in the `net` package, which comes with Ian's Forth, after `REQUIRE net`, and go through libcurl on Linux and macOS and WinHTTP on Windows.
-
-Sockets make TCP connections that the file words read and write as bytes, `OPEN-TEXT` puts a layer of UTF-8 text over one, and `SERVE` runs a word on every connection to a port, so a server only takes a few lines. `HTTP-SERVE` runs a word on every HTTP request instead, which reads the request with words such as `REQUEST-PATH` and `REQUEST-FORM` and answers it with `RESPOND`, so a program can serve its own pages and APIs. UDP sockets send and receive datagrams, `SET-SOCKET-TIMEOUT` keeps a read from waiting for ever, and `LOOKUP-HOST` finds the addresses that a name stands for. These words are in the `NET` word list, and [Networking](Networking.md) shows them at work, with `IP?` and `IP-IN?`, which check addresses and ranges without the network, while [Building a Web App](WebApp.md) builds a small site with them.
-
-`OPEN-SERIAL` opens a serial port, which is how a computer talks to a microcontroller board such as an Arduino, and the file words read and write its bytes like a socket's. `EACH-SERIAL-PORT` finds the ports a computer has. They're in the `serial` package, which comes with Ian's Forth, after `REQUIRE serial`, and [Networking](Networking.md) has an example of each.
-
-## Databases
-
-`OPEN-DB` opens a database with a driver that it names, and `EXEC-SQL` runs SQL on it, as Go's database/sql does, so the words that use a database work the same whatever the driver. `PREPARE` makes a statement whose parameters `BIND` and the other binding words fill in, `STEP` runs it a row at a time, and `COLUMN@` and the other column words read each row, while `EACH-RESULT` runs a word on every row. `DATABASE` and `STATEMENT` are the interfaces that a driver implements, and `SQL-DRIVER` registers it. These words are in the `SQL` word list, and the `sqlite` package, which comes with Ian's Forth, adds the driver for SQLite after `REQUIRE sqlite`, over the SQLite that the system has. [Databases](Databases.md) shows them at work, writes a driver, and talks to Redis over a socket.
-
-## The terminal
-
-`FG` and `BG` color what's printed, and `BOLD`, `UNDERLINE` and the other styles change how it looks:
+Gforth's `C-LIBRARY` and `C-FUNCTION` declare the functions of a C library, with the types of their arguments and results, and the words that they define call the functions with values from the stacks. Nothing is compiled, so a binding is Forth source that loads like any other:
 
 ```forth
-: PASSED ( -- )  GREEN FG ." passed" DEFAULT-COLOR ;
-PASSED  \ passed
+C-LIBRARY math
+C-FUNCTION HYPOTENUSE hypot r r -- r
+END-C-LIBRARY
+3E 4E HYPOTENUSE F.  \ 5.
 ```
 
-Colors only reach a terminal, so output that goes to a file stays plain. Other words move the cursor around the screen and hide it, `ALTERNATE-SCREEN` draws on the terminal's second screen, as editors do, and [Implementing the Game Snake](Snake.md) puts them to work.
+`C-CALLBACK` makes a function pointer that runs a Forth word, `C-HANDLE` makes a type for the pointers that C hands back, and `BLOCKING` lets other tasks run while a function waits. Forth's memory is cells, so C's memory is reached through words such as `NATIVE-ALLOCATE` and `NATIVE-L@`. [Calling C](CallingC.md) shows each of them.
 
-`SPARKLINE` draws numbers as a row of bars, and `PLOT` draws a graph of a word with braille characters:
+### Packages
+
+A package is a folder of Forth from a git repository. A program's project file, `project.fth`, names each package that it uses with `DEPENDS`, `ians-forth --get` fetches them and records a hash of each one's files in `project.lock`, and `REQUIRE` with a package's name loads it, after checking its files against the lock. `ians-forth --get --check` checks the whole `packages` folder against the lock without git or the network, so a CI job can tell that what's committed is what was fetched.
+
+A package compiles against the built-in words alone, so nothing that a program defined first can change what its code means, and its words go in a word list of their own, just after `FORTH` in the search order. A few packages come with Ian's Forth and need no `DEPENDS` line, such as `turtle`, for turtle graphics:
 
 ```forth
-CREATE TEMPS  12 , 15 , 19 , 23 , 21 , 16 ,
-TEMPS 6 SPARKLINE  \ ▁▃▅█▇▄
+REQUIRE turtle
+ORDER
+\ Search order: FORTH turtle
+\ Compilation: FORTH
 ```
 
-`PLOT-DATA`, `HISTOGRAM` and `BAR-CHART` draw charts of the numbers that a program has, and `SAVE-CHART` saves the last chart as a PNG or SVG picture. The `turtle` package, which comes with Ian's Forth, has turtle graphics, as in Logo, which draw in the terminal and save pictures as SVG or PNG, after `REQUIRE turtle`. [The Terminal](Terminal.md) has more about all of these.
+`serial` for serial ports and `sqlite` for SQLite come the same way, and so does `net` for HTTP, though `net` puts its words in the `NET` word list beside the built-in sockets, so `ALSO NET` follows `REQUIRE net`. [Packages](Packages.md) covers using and writing them, and [Making it a package](#making-it-a-package), below, turns a library into one.
 
-## Numbers
+## Porting a program
 
-Big integers can have millions of digits. They live on a stack of their own, like floating-point numbers, and their words start with `B`:
+Most standard code runs here unchanged, and so does much of what's written for Gforth, so porting is mostly a matter of finding the few words that aren't here, and the few places where a program counts on something that the standard leaves to each system. We'll bring over a small program written for Gforth: a library that checks the check digit of an ISBN-13, the number on the back of a book, and a command that checks the numbers it's given. Then we'll use the library from a program of our own, test it, and make it a package.
+
+### Running it
+
+The library goes through the digits of a string, counting every second one three times over, and the number is right when the sum is a multiple of ten. It uses two of Gforth's words: `BOUNDS`, which turns a string into the limits of a `?DO` loop over it, and `UNDER+`, which adds to the item under the top of the stack. Save it as `isbn.fth`, in a folder called `isbn`:
+
+```forth isbn/isbn.fth
+\ ISBN-13 check digits.
+
+: ISBN-DIGITS ( addr u -- sum count )
+    0 0 2SWAP BOUNDS ?DO
+        I C@ [CHAR] 0 -  DUP 10 U< IF
+            OVER 1 AND IF  3 *  THEN
+            UNDER+ 1+
+        ELSE
+            DROP
+        THEN
+    LOOP ;
+
+: ISBN? ( addr u -- flag )
+    ISBN-DIGITS 13 =  SWAP 10 MOD 0=  AND ;
+\G Leaves true if the string is an ISBN-13 whose check digit is right.
+\G Anything in it that isn't a digit, such as a hyphen, is skipped.
+```
+
+The `\G` lines are how Gforth gives a word its help, and Ian's Forth reads them the same way. The command loads the library, and checks each argument that `NEXT-ARG`, which Gforth has too, gives it. Save it beside the library as `check.fth`:
+
+```forth isbn/check.fth
+\ Checks the ISBNs on the command line.
+REQUIRE isbn.fth
+
+: CHECK ( addr u -- )
+    2DUP TYPE  ISBN? IF  ."  is valid"  ELSE  ."  isn't valid"  THEN  CR ;
+
+: CHECK-ALL ( -- )
+    BEGIN  NEXT-ARG  DUP WHILE  CHECK  REPEAT  2DROP ;
+
+CHECK-ALL
+```
+
+Before we run a program written for another Forth, we'll `--check` it. That reads the program and every file that it loads, without running any of them, and reports each word that it doesn't know, where running the program would stop at the first:
+
+```console
+$ cd isbn
+$ ians-forth --check check.fth
+isbn.fth:4:15: error: BOUNDS: Unable to recognize word. [-13]
+isbn.fth:7:13: error: UNDER+: Unable to recognize word. [-13]
+```
+
+Ian's Forth has neither word, so the library has to define them where they're missing, with `[UNDEFINED]` and `[IF]`. Gforth skips the definitions and goes on using its own words, so the file still works there:
+
+```forth isbn/isbn.fth
+\ ISBN-13 check digits.
+
+[UNDEFINED] BOUNDS [IF]
+    : BOUNDS ( addr u -- addr+u addr )  OVER + SWAP ;
+[THEN]
+[UNDEFINED] UNDER+ [IF]
+    : UNDER+ ( n1 n2 n3 -- n1+n3 n2 )  ROT + SWAP ;
+[THEN]
+
+: ISBN-DIGITS ( addr u -- sum count )
+    0 0 2SWAP BOUNDS ?DO
+        I C@ [CHAR] 0 -  DUP 10 U< IF
+            OVER 1 AND IF  3 *  THEN
+            UNDER+ 1+
+        ELSE
+            DROP
+        THEN
+    LOOP ;
+
+: ISBN? ( addr u -- flag )
+    ISBN-DIGITS 13 =  SWAP 10 MOD 0=  AND ;
+\G Leaves true if the string is an ISBN-13 whose check digit is right.
+\G Anything in it that isn't a digit, such as a hyphen, is skipped.
+```
+
+Now the command runs:
+
+```console
+$ ians-forth check.fth 978-0-9958473-0-9 978-0-9958473-0-6
+978-0-9958473-0-9 is valid
+978-0-9958473-0-6 isn't valid
+```
+
+A missing word sometimes has another name here, and `ians-forth --search` with the other Forth's name often finds it, since the help of many words says what other Forths call them, as `ians-forth --search STR=` finds `COMPARE`.
+
+Missing words are the easy part, since `--check` finds every one. What no tool can find is code that counts on something the standard leaves to each system, since the words it uses are all standard. The ones that catch Gforth code out most often here are addresses that count bytes, as in `8 +` to step over a cell, where `CELL+` works everywhere, strings whose lengths are taken as their sizes in bytes, and code that changes where a word returns to, as `R> DROP` does in some Forths, since the return stack holds only what a program puts there. [Differences that catch code out](Conformance.md#differences-that-catch-code-out) has all of them, along with the familiar names that mean something different here.
+
+Some words are here mainly for code that comes from elsewhere. All of the 2012 standard is, including words that many programs never use, such as `N>R` and `NR>`, which move a counted group of items to the return stack and back, and `SUBSTITUTE`, `REPLACES` and `UNESCAPE`, which fill in named placeholders in text. `ATOMIC@`, `ATOMIC!`, `ATOMIC-XCHG` and `ATOMIC-CAS` follow a proposal for the next standard, for Forths whose tasks run at the same time, and they work here too, though with tasks that take turns, `@` and `!` can't be interrupted anyway. `<=` compares as its name says, where `> 0=` is the portable way to write it, and `FRESH-LINE` starts a new line only when the output isn't at the start of one already. The floating-point functions also have names without the F, as synonyms of the standard's, so a formula from another language reads as it did there, and `SIGNUM` leaves the sign of a float:
 
 ```forth
-BIG 2 100 B** B.  \ 1267650600228229401496703205376
+PI 2E F/ SIN F.  1E EXP LN F.  2E 10E POW F.  -2.5E TRUNC F.  -2.5E SIGNUM F.  \ 1. 1. 1024. -2. -1.
+0.5E ASIN SIN F.  0.5E ACOS COS F.  2E ATAN TAN F.  1E 1E ATAN2 4E F* F.  \ 0.5 0.5 2. 3.14159265358979
+1E SINH 1E COSH F/ F.  1E TANH F.  \ 0.761594155955765 0.761594155955765
 ```
 
-`B**MOD`, `BMODINV` and `BPRIME?` do the arithmetic that cryptography needs, and `B>BYTES` and `BYTES>B` turn big integers into bytes and back, so they meet the hashes. [Text and Data](Data.md) encrypts a message with RSA.
+### Using it as a library
 
-`HEX.`, `DEC.` and `BIN.` print a number in another base without changing `BASE`, and words such as `POPCOUNT` and `ROL` count and rotate bits:
+A program of our own can use the library's words as they are. `INCLUDE` loads a file each time it's used, and `REQUIRE` only the first time, and a path that isn't full is looked for beside the file that's loading it, and then in the current folder, so a program can load its own files from wherever it's run. Here `ISBN?` picks out the wrong numbers in a list that `SPLIT` breaks up, with a word of our own for each piece:
 
 ```forth
-255 HEX.  \ $FF
-255 POPCOUNT .  \ 8
+INCLUDE isbn/isbn.fth
+: .WRONG ( addr u -- )  2DUP ISBN? IF  2DROP  ELSE  TYPE SPACE  THEN ;
+S" 978-0-9958473-0-9,979-8-88841-206-1,979-8-88841-206-0" ',' ' .WRONG SPLIT  \ 979-8-88841-206-1
 ```
 
-The statistics words, `FSUM`, `FMEAN`, `FMEDIAN`, `FSTDDEV` and `FPERCENTILE`, sum up floating-point numbers in cells, such as the ones that `FPUSH` adds to a vector. `FSUM` adds them without the rounding errors that adding them one at a time builds up, as Python's `math.fsum` does:
+Loaded with `INCLUDE`, the library's words go in with ours, in `FORTH`. A library that defines a word with the name of a built-in word, as one written for another Forth easily might, warns that it replaces the built-in word, and from then on the name means the library's word, while the built-in words go on using their own.
 
-```forth
-VECTOR VALUE READINGS
-1E16 READINGS FPUSH  1E READINGS FPUSH  -1E16 READINGS FPUSH
-READINGS CELL+ READINGS @ FSUM F.  \ 1.
-1E16 1E F+ -1E16 F+ F.  \ 0.
+### Testing it
+
+The library's tests are written with `T{` and `}T`, as the standard's own tests are. Other Forths load those words from `ttester.fs`, and Ian's Forth has them built in, so the test file loads `ttester.fs` only where `T{` isn't defined already. Save it in the `isbn` folder as `isbn-test.fth`:
+
+```forth isbn/isbn-test.fth
+[UNDEFINED] T{ [IF]
+    REQUIRE ttester.fs
+[THEN]
+REQUIRE isbn.fth
+
+TESTING ISBN?
+T{ S" 978-0-9958473-0-9" ISBN? -> TRUE }T
+T{ S" 978-0-9958473-0-6" ISBN? -> FALSE }T
+T{ S" 978-0-9958473" ISBN? -> FALSE }T
 ```
 
-`CHOOSE` picks a random number, `FRANDOM` and `FNORMAL` pick random floating-point numbers, and `SHUFFLE` puts cells in a random order. Setting `SEED` makes them the same each time, which helps when testing. `COUNTER` and `TIMER` measure how long something takes.
+`--test` runs it, and `--cover` lists the definitions that the tests never ran, of which there are none here:
 
-## Testing
-
-The standard's own tests are written with `T{`, `->` and `}T`, which other Forths get by loading a file, and Ian's Forth has them built in. A test that passes prints nothing, and one that fails says what the code left:
-
-```forth
-T{ 1 2 SWAP -> 2 1 }T
-T{ 1 2 + -> 4 }T
-\ INCORRECT RESULT: T{ 1 2 + -> 4 }T
-\ Actual: 3
+```console
+$ ians-forth --test --cover isbn-test.fth
+3 tests passed.
+All 4 definitions ran.
 ```
 
-`ians-forth --test` runs files of tests and counts how many passed, and `--cover`, or `COVERAGE` at the prompt, lists the definitions that they never ran. `PRINTS?` tests a word that prints, `FOR-ALL` tests a property with random inputs, and Gforth's `ASSERT(` checks something that should always be true inside a definition. [Testing](Testing.md) shows each of them at work.
+A test that fails prints the test, with its file, line and column, and what the code left instead, and `--test` then leaves with exit status 1, so a CI job stops there. [Testing](Testing.md) has the rest, such as testing what a word prints, and testing a property with random inputs.
 
-## Developer tools
+### Making it a package
 
-`~~` prints where it is and what's on the stack whenever a program gets to it, and `DBG` steps through a word one word at a time, running any line that you type between the steps. Gforth's `BREAK:` stops a program where it's put and steps on from there, and `--debug` stops a program at a prompt where it failed, with its stacks as they were, rather than ending it. `.TASKS` lists the tasks and what each one is waiting for. `LOCATE` shows where a word was defined, `WHERE` lists the lines that use it, and `EDIT` opens your text editor there. [Finding Bugs](Debugging.md) shows them at work.
+Loaded with `INCLUDE`, the library works, but its words land among the program's, the program has to know where the file is, and nothing notices when the file changes. A package fixes all three. Its words go in a word list of their own, a program names it and the version it wants in its project file, and `project.lock` notices any change. A package is a git repository with its main file, named after the package, at the top, so `isbn` is nearly one already. It needs a project file of its own, to say which version of Ian's Forth it needs, and a version, which is a git tag:
 
-`BENCH` times a word over many runs, and `PROFILE` shows which of your words ran while a word ran, how many times, how long each spent working, and how long it spent waiting, in `MS`, for a channel or for the network. `ians-forth --profile` does the same for a whole program, and prints the table when it ends.
-
-Ian's Forth also warns you when a definition's stack comment doesn't match its code, which usually means something is missing:
-
-```forth
-: DOUBLE ( n -- n*2 )  DUP 2 ;
-\ Warning: DOUBLE says ( n -- n*2 ) but leaves 3 items.
+```forth isbn/project.fth
+\ isbn checks the check digits of ISBN-13 numbers
+IANS-FORTH 0.12.0
 ```
 
-The [tutorial](Tutorial.md) shows these tools at work, in its section on finding mistakes.
+```console
+$ git init -q
+$ git add .
+$ git commit -q -m "Check ISBN-13 numbers"
+$ git tag v1.0.0
+```
+
+A program that uses the package lives in a folder with a project file of its own. Its `DEPENDS` line gives the name that the program calls the package, where its repository is, which can be a folder on your computer, and the version to use. Make a folder called `shelf` beside `isbn`, and save this in it as `project.fth`:
+
+```forth shelf/project.fth
+\ Checks the books on a shelf
+DEPENDS isbn ../isbn v1.0.0
+```
+
+Then save the program beside it as `shelf.fth`. It checks each line of its standard input:
+
+```forth shelf/shelf.fth
+REQUIRE isbn
+
+: .BOOK ( addr u -- )
+    2DUP ISBN? IF  ." ok     "  ELSE  ." wrong  "  THEN  TYPE CR ;
+
+STDIN ' .BOOK EACH-LINE
+```
+
+And save a list of books for it to check as `books.txt`:
+
+```text shelf/books.txt
+978-0-9958473-0-9
+979-8-88841-206-1
+```
+
+`ians-forth --get` fetches the package into a `packages` folder beside the project file, and records what it got in `project.lock`. `REQUIRE isbn` then checks the package's files against the lock, and loads them:
+
+```console
+$ cd ../shelf
+$ ians-forth --get
+Got isbn v1.0.0
+$ ians-forth shelf.fth < books.txt
+ok     978-0-9958473-0-9
+wrong  979-8-88841-206-1
+```
+
+The `\G` lines are the package's help now, which `--help` shows in the project, along with which package to `REQUIRE`:
+
+```console
+$ ians-forth --help 'isbn?'
+ISBN? ( addr u -- flag )
+
+Leaves true if the string is an ISBN-13 whose check digit is right.
+Anything in it that isn't a digit, such as a hyphen, is skipped.
+
+ISBN? is in the isbn package, so REQUIRE isbn first.
+```
+
+Commit the `packages` folder and `project.lock` along with the program, so that it still runs if the package's repository changes or goes away. `--get --check` then checks the `packages` folder against `project.lock`, without git or the network:
+
+```console
+$ ians-forth --get --check
+Checked isbn v1.0.0 from ../isbn
+```
+
+With a `MAIN` line in its project file, `ians-forth --build` in the `shelf` folder makes the program into a command that carries the package with it. [Writing a Package](WritePackage.md) goes on from here: starting a package from the template, keeping its helper words out of sight with `PACKAGE` and `PUBLIC`, giving it a page of reference, testing it on Linux, macOS and Windows, and publishing it on GitHub for other people to use.
+
+## What it isn't
+
+Ian's Forth's tasks take turns rather than running at once. Each one is a thread of the operating system, but only one of them runs at a time, and it keeps the turn until it waits or uses `PAUSE`, so a long computation needs a `PAUSE` in its loop. Tasks are for waiting on several things at once, then, rather than for using more cores, and a program can count on thousands of them at once, but not tens of thousands, as [Tasks take turns](Design.md#tasks-take-turns) explains.
+
+A package isn't a sandbox. Loading one runs its code with your authority, as loading a library does in any language, so it can read and write your files, run other programs and use the network. `--get` fetches a package without running any of it, so you can read it first, and `project.lock` makes sure that it hasn't changed since, but nothing limits what it does once it loads. [Code runs with your authority](Design.md#code-runs-with-your-authority) says where the fences are.
+
+And some things aren't there at all. There's no assembler, so no `CODE` or `;CODE`, since Ian's Forth compiles definitions into code of its own rather than into machine code, and there's no `EDITOR`, or `FORGET`, whose job `MARKER` does. Ian's Forth isn't statically typed, and has no classes, since interfaces do their job. There's no central registry of packages, since a package is a git repository, and GUI toolkits, scientific computing and specialized protocols are left to other people's packages. [What it isn't](Design.md#what-it-isnt) says why.

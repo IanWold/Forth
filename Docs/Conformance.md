@@ -322,6 +322,6 @@ The ambiguous conditions:
 
 ## More than the standard
 
-A few words that the standard doesn't have come with Ian's Forth anyway, such as `CLEAR`, which empties the stack. Many more are for everyday programming, such as scripting, JSON and networking, and [Beyond the Standard](Extensions.md) describes them.
+A few words that the standard doesn't have come with Ian's Forth anyway, such as `CLEAR`, which empties the stack. Many more are for everyday programming, such as scripting, JSON and networking, and [Ian's Forth for Forth Programmers](Extensions.md#whats-worth-using) introduces them.
 
 To find which of them a program uses, `ians-forth --portability` reads it and lists each word that isn't in the 2012 standard, with where it's used, as [Standard Forth and Ian's Forth](Portability.md) shows.
