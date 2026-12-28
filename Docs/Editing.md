@@ -147,7 +147,7 @@ station.fth:2:1: warning: AVERAGE says ( t1 t2 -- t ) but leaves 2 items. [stack
 Exit status 0
 ```
 
-The [scripting guide](Scripting.md) has an example with an error. `ians-forth --format --check` does the same for layout: it says which lines `ians-forth --format` would change, and exits with status 1 if there are any. Given a folder, it checks the Forth files in it, and given nothing, the project that the current folder is in. Here `AVERAGE`'s body is indented two spaces rather than four:
+[Checking a program without running it](Tools.md#checking-a-program-without-running-it) has an example with an error. `ians-forth --format --check` does the same for layout: it says which lines `ians-forth --format` would change, and exits with status 1 if there are any. Given a folder, it checks the Forth files in it, and given nothing, the project that the current folder is in. Here `AVERAGE`'s body is indented two spaces rather than four:
 
 ```forth average.fth
 : AVERAGE ( t1 t2 -- t )

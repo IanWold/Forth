@@ -78,7 +78,7 @@ Floating-point numbers are IEEE 754's 64-bit ones, with 15 or 16 significant dig
 1E 0E F/ F.  -1E FSQRT F.  \ Inf NaN
 ```
 
-`F>S` and `F>D` drop the fraction, and throw -11 for a number too big for a cell or a double cell. `S>F` and `D>F` round to the nearest. Big integers, of up to 16,777,215 bits, are on a stack of their own too, as [Big integers](Data.md#big-integers) shows.
+`F>S` and `F>D` drop the fraction, and throw -11 for a number too big for a cell or a double cell. `S>F` and `D>F` round to the nearest. Big integers, of up to 16,777,215 bits, are on a stack of their own too, as [Big integers](Numbers.md#big-integers) shows.
 
 ## Characters and strings
 

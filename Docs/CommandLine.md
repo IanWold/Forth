@@ -100,7 +100,7 @@ On Windows, give OUT a name that ends in `.exe`. On macOS, `--build` signs the c
 
 ### `--check`
 
-`--check FILE...` reads programs and reports what's wrong with them without running any of them: every unknown word, every control structure or comment that isn't closed, and the warnings that running would give, such as a stack comment that doesn't match its code. It follows `INCLUDE`, `REQUIRE` and the project's packages. It leaves with exit status 1 if it found an error, or couldn't read a file, so it can stop a CI job. [Checking a program without running it](Scripting.md#checking-a-program-without-running-it) shows its output.
+`--check FILE...` reads programs and reports what's wrong with them without running any of them: every unknown word, every control structure or comment that isn't closed, and the warnings that running would give, such as a stack comment that doesn't match its code. It follows `INCLUDE`, `REQUIRE` and the project's packages. It leaves with exit status 1 if it found an error, or couldn't read a file, so it can stop a CI job. [Checking a program without running it](Tools.md#checking-a-program-without-running-it) shows its output.
 
 With `--get`, it checks the packages instead, as `--get` says, and with `--format`, it reports what the formatter would change, as `--format` says.
 
@@ -142,7 +142,7 @@ With `--get`, it checks the packages instead, as `--get` says, and with `--forma
 
 ### `--markdown`
 
-`--markdown`, with `--help WORD` or `--words SET`, prints Markdown in place of the text, laid out as the reference's pages are, which is how a package makes a reference of its own. With any other command, or with `--json`, it says what it works with and leaves with exit status 2. [Output for other programs](Scripting.md#output-for-other-programs) shows it.
+`--markdown`, with `--help WORD` or `--words SET`, prints Markdown in place of the text, laid out as the reference's pages are, which is how a package makes a reference of its own. With any other command, or with `--json`, it says what it works with and leaves with exit status 2. [Output for other programs](Tools.md#output-for-other-programs) shows it.
 
 ## Exit statuses
 

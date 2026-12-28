@@ -205,10 +205,10 @@ A selector whose stack comment ends in an ior is different: it leaves zeros and 
 
 ## File ids are values too
 
-Ian's Forth's own file ids are values of four interfaces, `READER`, `WRITER`, `CLOSER` and `SEEKER`, whose selectors are the standard file words, such as `READ-FILE` and `WRITE-FILE`. A program can make a file id of its own by implementing them, and every word that takes a file id works on it, as [Making a file id in Forth](Scripting.md#making-a-file-id-in-forth) shows.
+Ian's Forth's own file ids are values of four interfaces, `READER`, `WRITER`, `CLOSER` and `SEEKER`, whose selectors are the standard file words, such as `READ-FILE` and `WRITE-FILE`. A program can make a file id of its own by implementing them, and every word that takes a file id works on it, as [Making a file id in Forth](Streams.md#making-a-file-id-in-forth) shows.
 
 Connections are values of one more, `TIMED-READER`, in the `NET` word list, whose selector `READ-WITHIN` reads with a time limit. A file id made in Forth that implements it, as the net package's TLS sockets and WebSockets do, is read within the limit that `SET-SOCKET-TIMEOUT` sets whenever `READ-SOCKET` reads it, and `HELP TIMED-READER` shows one that passes the limit on to a socket beneath it. Its method leaves -292 when the time runs out, and keeps anything it had read partway for the next call, so the reader loses nothing.
 
-File systems are values of another, `FILE-SYSTEM`, whose selectors `FS-OPEN`, `FS-DIR` and `FS-STATUS` open, list and look up files. `FILE-SYSTEM-EXECUTE` runs a word with one in place of the disk, so a file system made in Forth is where `OPEN-FILE`, `SLURP-FILE`, `GLOB` and the other words that read files by name look, as [File systems](Scripting.md#file-systems) shows.
+File systems are values of another, `FILE-SYSTEM`, whose selectors `FS-OPEN`, `FS-DIR` and `FS-STATUS` open, list and look up files. `FILE-SYSTEM-EXECUTE` runs a word with one in place of the disk, so a file system made in Forth is where `OPEN-FILE`, `SLURP-FILE`, `GLOB` and the other words that read files by name look, as [File Systems](FileSystems.md) shows.
 
 Databases are values of two more. A connection that `OPEN-DB` opens is a value of `DATABASE`, and a statement that `PREPARE` makes is a value of `STATEMENT`, so a driver for another database implements the two, as [Writing a driver](Databases.md#writing-a-driver) shows.

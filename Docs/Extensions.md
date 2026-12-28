@@ -57,7 +57,7 @@ A borrowed word keeps the stack effect it had where it came from, even where tha
 
 ## What's worth using
 
-Most of what Ian's Forth adds is for everyday programs, and the guides take it a task at a time. The rest of the standard library covers much of what Go's does: [Scripting](Scripting.md) has arguments, files, folders, other programs and streams, [Text and Data](Data.md) has everything from regular expressions and JSON to compression, hashes and big integers, and [Networking](Networking.md), [Databases](Databases.md) and [The Terminal](Terminal.md) have the rest.
+Most of what Ian's Forth adds is for everyday programs, and the guides take it a task at a time. The rest of the standard library covers much of what Go's does: [Command-Line Programs](Scripting.md), [Files and Streams](FilesAndStreams.md) and [Running Other Programs](RunningPrograms.md) have arguments, files, folders, other programs and streams, [Text](Text.md), [Data Formats](Data.md), [Bytes](Bytes.md) and [Numbers](Numbers.md) have everything from regular expressions and JSON to compression, hashes and big integers, and [Networking](Networking.md), [Databases](Databases.md) and [The Terminal](Terminal.md) have the rest.
 
 A few of the additions change how you'd write Forth, though, and they're below, each with a short example and its guide. They're in the order of the [layers](Design.md#layers) that they belong to. Quotations, interfaces, scopes and tasks are part of the core language, file systems and the C interface are in the standard library, and packages, last, are how everything else arrives.
 
@@ -94,7 +94,7 @@ File ids are values of four of Ian's Forth's own interfaces, `READER`, `WRITER`,
 S\" first\nsecond" S>FILE  DUP ' .LINE EACH-LINE  CLOSE-FILE THROW  \ [first] [second]
 ```
 
-[Interfaces](Interfaces.md) builds a program for a weather station with them, and [Making a file id in Forth](Scripting.md#making-a-file-id-in-forth) makes a file id.
+[Interfaces](Interfaces.md) builds a program for a weather station with them, and [Making a file id in Forth](Streams.md#making-a-file-id-in-forth) makes a file id.
 
 ### Scopes
 
@@ -135,7 +135,7 @@ FAKE-DISK ' GREETING FILE-SYSTEM-EXECUTE  \ Hello from memory
 FAKE-DISK FREE THROW
 ```
 
-`ZIP-SYSTEM` and `TAR-SYSTEM` read an archive in the same way. A file system is a value of the `FILE-SYSTEM` interface, so a program can make one of its own, as [File systems](Scripting.md#file-systems) shows.
+`ZIP-SYSTEM` and `TAR-SYSTEM` read an archive in the same way. A file system is a value of the `FILE-SYSTEM` interface, so a program can make one of its own, as [File systems](FileSystems.md) shows.
 
 ### Calling C
 

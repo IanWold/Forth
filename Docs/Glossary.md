@@ -14,7 +14,7 @@ A Unicode character, by its number, which takes a whole cell in memory, so `1 CH
 
 ## The checker
 
-What warns when a definition disagrees with its stack comment, and what `ians-forth --check` runs without running the program, rather than a linter. [Checking a program without running it](Scripting.md#checking-a-program-without-running-it) shows it.
+What warns when a definition disagrees with its stack comment, and what `ians-forth --check` runs without running the program, rather than a linter. [Checking a program without running it](Tools.md#checking-a-program-without-running-it) shows it.
 
 ## Definition
 
@@ -30,7 +30,7 @@ The number that a program leaves with, rather than its exit code or return code.
 
 ## File id
 
-What `OPEN-FILE` leaves, and anything else that the file words read and write: a pipe, a socket, a serial port, or a layer such as `OPEN-GUNZIP`'s. It's never a file handle or a file descriptor. One that's read or written in order is also called a stream, as [Streams](Scripting.md#streams) shows.
+What `OPEN-FILE` leaves, and anything else that the file words read and write: a pipe, a socket, a serial port, or a layer such as `OPEN-GUNZIP`'s. It's never a file handle or a file descriptor. One that's read or written in order is also called a stream, as [Streams](Streams.md) shows.
 
 ## Flag
 
@@ -38,7 +38,7 @@ True, which is -1, or false, which is 0, rather than a boolean. A word that take
 
 ## Folder
 
-As in "the current folder", rather than a directory, though the words' names say DIR, as other systems' do. [Folders](Scripting.md#folders) shows the words for them.
+As in "the current folder", rather than a directory, though the words' names say DIR, as other systems' do. [Folders](Folders.md#folders) shows the words for them.
 
 ## Give back and close
 

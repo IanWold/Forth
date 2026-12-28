@@ -81,7 +81,7 @@ TIMES CELL+ TIMES @ 4 HISTOGRAM
 \ 26 – 31 ████████▍ 1
 ```
 
-The bars grow in eighths of a character, so small differences show. `BAR-CHART` draws the same kind of bars for the numbers in a table, with each key on the left, and [Text and Data](Data.md) charts a CSV file with it.
+The bars grow in eighths of a character, so small differences show. `BAR-CHART` draws the same kind of bars for the numbers in a table, with each key on the left, and [Collections](Collections.md#summing-up) charts a CSV file with it.
 
 `SAVE-CHART` saves the last chart drawn as a picture, drawn with lines and filled bars instead of characters, so it's sharper and can go in a web page or a report. It saves a PNG or an SVG, whichever the file's name ends in:
 

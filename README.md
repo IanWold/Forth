@@ -70,7 +70,7 @@ Code can also go straight on the command line, with `-e` to run it once, or `-n`
 ians-forth -e "2 3 + ."
 ```
 
-`--watch` runs a program again whenever you save it, and `--build` turns it into a command of its own that runs without Ian's Forth installed. The [scripting guide](Docs/Scripting.md) covers these, along with files, folders, and running other commands.
+`--watch` runs a program again whenever you save it, and `--build` turns it into a command of its own that runs without Ian's Forth installed. The [guides](Docs/Guides.md) cover these, along with files, folders, and running other commands.
 
 For VS Code, the [Ian's Forth extension](https://marketplace.visualstudio.com/items?itemName=IanWold.ians-forth) colors your files, marks mistakes as you type, explains the word under the cursor, lays a file out when you save it, and runs programs and tests. [Editing Ian's Forth](Docs/Editing.md) sets it up, along with Neovim and Helix, and checks programs in CI with `ians-forth --check`, and their layout with `ians-forth --format --check`.
 
