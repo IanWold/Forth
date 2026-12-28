@@ -245,7 +245,7 @@ ARRIVING CLOSE-FILE THROW  SENT CLOSE-FILE THROW
 
 With `READ-EXACTLY` in place of `READ-FILE`, the word waits for all four, and the test passes. `OPEN-SLOW` waits on the fake clock under `FAKE-CLOCK-EXECUTE`, as [Testing with time](#testing-with-time) explains, so a test of a timeout over a slow stream takes no time at all.
 
-`CHECK-READER` tests a file id itself, such as one made in Forth or a package's own. It reads one 1, 2, 3, 7, 64 and 4,096 characters at a time, checks that each read keeps the contracts that [Streams](Scripting.md#streams) describes, and checks that each time it reads the string you give it. This reader passes its file's text on with `READ-EXACTLY`, which leaves -39 when fewer characters are left than it's asked for, where a reader should leave what's left and 0 at the end:
+`CHECK-READER` tests a file id itself, such as one made in Forth or a package's own. It reads one 1, 2, 3, 7, 64 and 4,096 characters at a time, checks that each read keeps the contracts that [Streams](Streams.md#reads-that-arrive-in-pieces) describes, and checks that each time it reads the string you give it. This reader passes its file's text on with `READ-EXACTLY`, which leaves -39 when fewer characters are left than it's asked for, where a reader should leave what's left and 0 at the end:
 
 ```forth
 BEGIN-IMPLEMENTATION RECORDS

@@ -40,7 +40,7 @@ That lasts as a caught error does, until the definition ends or starts a `CATCH`
 
 An error the program can make gets a number of its own from `EXCEPTION`, with a message, in a constant named for what went wrong, as `UNPRICED` is. Then the message is what's printed when nothing catches it, and a `CATCH` can tell it apart from every other error.
 
-When the message should say which value was wrong, `THROW$` throws a number with a message made as the program runs. [The scripting guide](Scripting.md#errors) shows both.
+When the message should say which value was wrong, `THROW$` throws a number with a message made as the program runs. [Reporting Errors](ReportingErrors.md) shows both.
 
 ## Catching an error
 

@@ -91,7 +91,7 @@ The web server, sockets and datagrams are built in, and work the same on every s
 
 ## Serial ports
 
-The `serial` package names ports as the system does: `/dev/ttyUSB0` or `/dev/ttyACM0` on Linux, `/dev/cu.usbmodem101` on macOS, and `COM3` on Windows, and `EACH-SERIAL-PORT` lists the ones that the computer has. On Linux, you usually need to be in the `dialout` group to open them. [Serial ports](Networking.md#serial-ports) shows them at work.
+The `serial` package names ports as the system does: `/dev/ttyUSB0` or `/dev/ttyACM0` on Linux, `/dev/cu.usbmodem101` on macOS, and `COM3` on Windows, and `EACH-SERIAL-PORT` lists the ones that the computer has. On Linux, you usually need to be in the `dialout` group to open them. [Serial Ports and Devices](SerialPorts.md) shows them at work.
 
 ## C libraries
 

@@ -129,7 +129,7 @@ On Linux, the `sqlite` package needs libsqlite3, which Debian's and Ubuntu's con
 
 ## Writing a driver
 
-A driver is a word that opens a connection, registered under a name with `SQL-DRIVER`, and the connection and its statements are values of two [interfaces](Interfaces.md), `DATABASE` and `STATEMENT`, whose selectors are the words above. So the rest of a program works the same with any driver, and a driver of a program's own can stand in for a real database. This one runs nothing, and shows what a program would have run, which is handy for checking what a change to a program's SQL does before it touches real data. A statement's item is the address of a variable that keeps its SQL, as [`$!`](Data.md#strings) keeps a string:
+A driver is a word that opens a connection, registered under a name with `SQL-DRIVER`, and the connection and its statements are values of two [interfaces](Interfaces.md), `DATABASE` and `STATEMENT`, whose selectors are the words above. So the rest of a program works the same with any driver, and a driver of a program's own can stand in for a real database. This one runs nothing, and shows what a program would have run, which is handy for checking what a change to a program's SQL does before it touches real data. A statement's item is the address of a variable that keeps its SQL, as [`$!`](Text.md#strings) keeps a string:
 
 ```forth
 BEGIN-IMPLEMENTATION SHOWN-STATEMENT

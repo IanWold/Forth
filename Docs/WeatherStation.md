@@ -495,7 +495,7 @@ S" Garden" 9600 STOPS WATCH-STATIONS
 
 ## Serving the readings
 
-The files are for later, but someone checking on the garden wants its latest reading now, from a browser or from a program of their own, so the station serves each site's latest reading as JSON over HTTP. `JSON-SITE` writes a site into `OUT` as a JSON object, with its name and its latest reading, or `null` until it has one, and `LATEST-JSON` writes every site into a list. The words that write JSON are in the `JSON` word list, as [Text and Data](Data.md) explains:
+The files are for later, but someone checking on the garden wants its latest reading now, from a browser or from a program of their own, so the station serves each site's latest reading as JSON over HTTP. `JSON-SITE` writes a site into `OUT` as a JSON object, with its name and its latest reading, or `null` until it has one, and `LATEST-JSON` writes every site into a list. The words that write JSON are in the `JSON` word list, as [Data Formats](Data.md) explains:
 
 ```forth
 ALSO JSON

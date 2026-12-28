@@ -338,5 +338,5 @@ Here are a few ways to take the game further:
 
 - Make the snake speed up as it grows, by waiting less in `PLAY` as the score goes up. `MAX` keeps the wait from getting too short.
 - Let the snake go through a wall and come out on the other side, by changing `NEXT-HEAD` and `CRASH?`.
-- Keep the best score in a file between games, with `SLURP-FILE` and `SPIT-FILE` from the [scripting guide](Scripting.md).
+- Keep the best score in a file between games, with `SLURP-FILE` and `SPIT-FILE` from [Files](Files.md).
 - Fit the board to the terminal, with the number of rows and columns that `FORM` leaves.

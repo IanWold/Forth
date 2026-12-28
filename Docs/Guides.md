@@ -40,63 +40,137 @@ Builds a program that reads a web server's rotated and gzipped access logs as on
 
 ## Topics
 
-### [Scripting](Scripting.md)
+Each area starts with how that part of Ian's Forth works, and then has a guide for each task.
 
-Programs that run as commands: arguments, standard input, files, paths and folders, running other commands, and building a program into a command of its own that takes options as other commands do.
+### [Command-Line Programs](Scripting.md)
 
-### [Text and Data](Data.md)
+Running a program as a command and what its exit status says, code on the command line with `-e` and `-n`, arguments and the environment, standard input and output in a pipeline, building a program into a command of its own, options and settings from a file or the environment, and logging.
 
-Strings, regular expressions, lists and tables, reading and writing JSON and CSV, reading XML, statistics and charts of data, dates and times, bytes, hashes, checksums and secrets, compressed files and archives, and big integers.
+### [Files and Streams](FilesAndStreams.md)
+
+How one file id stands for a file, a pipe, a socket or a string, so the same words read and write all of them, and who closes it.
+
+#### [Files](Files.md)
+
+Writing a file and reading it back, whole or a line at a time, copying files, replacing a file so that whatever reads it finds it whole, and temporary files and folders that delete themselves.
+
+#### [Paths and Folders](Folders.md)
+
+Taking paths apart and putting them together, making and walking folders, finding the files that match a pattern, and the current folder.
+
+#### [File Systems](FileSystems.md)
+
+Running a word on files in memory, in an archive, or in a file system of your own in place of the disk, such as for a test.
+
+#### [Streams](Streams.md)
+
+Text and bytes over sockets, pipes and serial ports, layers that join, limit, count and hash a stream as it's read, writing to several places at once, pipes between tasks, and file ids made in Forth.
+
+### [Running Other Programs](RunningPrograms.md)
+
+Running a command and keeping what it prints, quoting what goes into it, passing it input, reading and writing a program as it runs, giving it a folder and variables of its own, and stopping one that takes too long.
+
+### [Text](Text.md)
+
+Strings and Unicode, numbers as text and back, keeping a string, regular expressions, reading text a piece at a time with a scanner, and lining text up in columns.
+
+### [Data Formats](Data.md)
+
+Reading and writing JSON and CSV, reading XML, whole or a value at a time, filling in templates for pages and reports, and data from outside that's damaged or made to cause trouble.
+
+### [Collections](Collections.md)
+
+Tables that keep a value under a string, vectors that grow, sorting and searching, priority queues, grouping, and summing data up with statistics and a bar chart.
+
+### [Numbers](Numbers.md)
+
+Whole numbers, floating-point numbers and big integers, each on a stack of its own, and the arithmetic that cryptography does with big integers, shown by encrypting a message with RSA.
+
+### [Bytes](Bytes.md)
+
+How text becomes bytes and back, and why a character above 255 isn't a byte.
+
+#### [Encodings and Hashes](Encodings.md)
+
+UTF-8, UTF-16, hexadecimal and base64, SHA-256 and HMAC, the numbers in a file format's bytes, and checksums such as CRC32.
+
+#### [Compressed Files and Archives](Archives.md)
+
+Gzip and deflate, reading and writing tar and zip files, and archives that someone else made.
+
+#### [Secrets](Secrets.md)
+
+Secure random bytes, UUIDs, keys made from passwords, two-factor codes, and encryption and signatures.
+
+### [Dates and Times](Time.md)
+
+Reading and writing dates, time zones and summer time, adding a month on the calendar, and durations.
 
 ### [Memory and Resources](Memory.md)
 
 How long the strings, memory, files and handles that words leave last, which ones you give back, and scopes, which give them back for you when a word ends, even when it throws.
 
-### [Tasks](Tasks.md)
+### [Reporting Errors](ReportingErrors.md)
 
-Running words side by side in tasks, passing work between them through channels, groups that wait for the tasks they start, what happens when a task fails or is cancelled, and a pool of workers.
-
-### [Networking](Networking.md)
-
-Fetching web pages, talking to web services, serving HTTP, making connections and servers of your own, and talking to boards over serial ports.
-
-### [Databases](Databases.md)
-
-Keeping data in SQLite, in a file or in memory: running SQL, reading rows, binding parameters, transactions, tasks that share a database, and writing a driver of your own, and then talking to Redis over a socket.
-
-### [The Terminal](Terminal.md)
-
-Printing in color, drawing on the screen, graphs and charts that can be saved as pictures, and turtle graphics.
-
-### [Packages](Packages.md)
-
-Using packages that other people wrote, getting them with `--get`, choosing their versions, and writing packages of your own.
-
-### [Testing](Testing.md)
-
-Writing tests, running files of them with `--test`, finding the definitions that they miss, testing with random inputs, and assertions.
-
-### [Finding Bugs](Debugging.md)
-
-Reading an error, watching the stack with `~~`, stopping where a program failed with `--debug`, stepping through words with `DBG` and `BREAK:`, seeing what tasks are doing with `.TASKS`, and finding what's slow with `--profile`.
-
-### [Editing Ian's Forth](Editing.md)
-
-Setting up VS Code, Neovim and Helix with Ian's Forth's language server, for colors, help on hover, completion, warnings as you type and formatting, and checking programs and their layout in CI with `--check` and `--format --check`.
-
-### [Programming with Coding Agents](CodingAgents.md)
-
-Writing Ian's Forth with a coding agent: finding out what's installed, the MCP server, looking words up rather than guessing, a loop of small definitions, the checker and tests, the mistakes agents make, and where to run the code they write.
+Making an error of your own with a message that says what was wrong, rewording an error you caught without losing its reason, logging an error and carrying on, and what errors from tasks and packages say.
 
 ### [Interfaces](Interfaces.md)
 
 Declaring words that different kinds of value each do in their own way, implementing them more than once, choosing an implementation while a program runs, and standing in for one in tests.
 
+### [Tasks and Channels](Tasks.md)
+
+Running words side by side in tasks, passing work between them through channels, groups that wait for the tasks they start, what happens when a task fails or is cancelled, tickers and alarms, stopping cleanly on Ctrl+C or a signal, and a pool of workers.
+
+### [Networking](Networking.md)
+
+Fetching web pages, talking to web services, serving HTTP, making connections and servers of your own, TLS, WebSockets, datagrams and addresses.
+
+### [Serial Ports and Devices](SerialPorts.md)
+
+Talking to a board such as an Arduino over a serial port, finding which port it's on, and reading what it sends in a task while you go on typing.
+
+### [Databases](Databases.md)
+
+Keeping data in SQLite, in a file or in memory: running SQL, reading rows, binding parameters, transactions, tasks that share a database, and writing a driver of your own, and then talking to Redis over a socket.
+
 ### [Calling C](CallingC.md)
 
 Declaring the functions of a C library and calling them, strings, structs and other memory that C uses, callbacks, handles, functions that wait, and packages that bind a library.
 
-### [Embedding in .NET](Embedding.md)
+### [Packages](Packages.md)
+
+Using packages that other people wrote, getting them with `--get`, choosing their versions, and writing packages of your own.
+
+### [The Terminal](Terminal.md)
+
+Printing in color, drawing on the screen, graphs and charts that can be saved as pictures, and turtle graphics.
+
+### [Testing and Finding Bugs](TestingAndFindingBugs.md)
+
+How tests and the tools for finding bugs fit together, from a test that fails to the word that made it fail.
+
+#### [Testing](Testing.md)
+
+Writing tests, running files of them with `--test`, finding the definitions that they miss, testing with random inputs, and assertions.
+
+#### [Finding Bugs](Debugging.md)
+
+Reading an error, watching the stack with `~~`, stopping where a program failed with `--debug`, stepping through words with `DBG` and `BREAK:`, seeing what tasks are doing with `.TASKS`, and finding what's slow with `--profile`.
+
+### [Tools](Tools.md)
+
+Finding a word by its name or by what it does, checking a program without running it, running it again each time you save it, and output for scripts and coding agents to read.
+
+#### [Editing Ian's Forth](Editing.md)
+
+Setting up VS Code, Neovim and Helix with Ian's Forth's language server, for colors, help on hover, completion, warnings as you type and formatting, and checking programs and their layout in CI with `--check` and `--format --check`.
+
+#### [Programming with Coding Agents](CodingAgents.md)
+
+Writing Ian's Forth with a coding agent: finding out what's installed, the MCP server, looking words up rather than guessing, a loop of small definitions, the checker and tests, the mistakes agents make, and where to run the code they write.
+
+#### [Embedding in .NET](Embedding.md)
 
 Running Ian's Forth inside a program written in C#: making an interpreter, running Forth from a string or a file and reading its errors, words written in C#, handing Forth's words to C#, cancelling and waiting, tasks and threads, and disposing of an interpreter.
 

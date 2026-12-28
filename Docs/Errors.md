@@ -45,7 +45,7 @@ OUT-OF-PAPER .  \ -2048
 OUT-OF-PAPER THROW  \ Out of paper
 ```
 
-A code that has no message, such as a positive one, prints as `Uncaught exception 42.` [How words fail](Design.md#how-words-fail) says when a word throws and when it leaves an ior instead, and [Errors](Scripting.md#errors) in the scripting guide catches them in a program.
+A code that has no message, such as a positive one, prints as `Uncaught exception 42.` [How words fail](Design.md#how-words-fail) says when a word throws and when it leaves an ior instead, and [Reporting Errors](ReportingErrors.md) catches them in a program.
 
 ## The standard's codes
 
@@ -606,7 +606,7 @@ Every task is waiting for another, so none can go on, and the message says what 
 
 ### -268 Invalid pattern
 
-A regular expression can't be read, and the message says what's wrong with it. `MATCH?`, `EACH-MATCH`, `REPLACE-ALL`, `SPLIT-MATCHES` and `SCAN?` throw it. [Matching text](Data.md#matching-text) shows the patterns they take.
+A regular expression can't be read, and the message says what's wrong with it. `MATCH?`, `EACH-MATCH`, `REPLACE-ALL`, `SPLIT-MATCHES` and `SCAN?` throw it. [Matching text](Text.md#matching-text) shows the patterns they take.
 
 ### -269 Invalid handle
 
