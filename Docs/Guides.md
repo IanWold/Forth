@@ -6,9 +6,9 @@ Each tutorial builds something a step at a time. The first two are ways in, for 
 
 Starts at the prompt and ends with a program in a file, introducing Forth along the way. Start here if you haven't used Forth before.
 
-### [Beyond the Standard](Extensions.md)
+### [Ian's Forth for Forth Programmers](Extensions.md)
 
-A tour of the words that Ian's Forth adds to the standard's, and where to read more about them.
+For someone who knows Forth already: the choices Ian's Forth makes where the standard leaves one open, its tools, the extensions worth learning first, and a program brought over from Gforth.
 
 ### [Implementing the Game Snake](Snake.md)
 

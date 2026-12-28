@@ -119,7 +119,7 @@ If you haven't programmed before, [The Basics](Tutorial.md) is the next step. It
 
 If you program in another language but haven't used Forth, the stack and stack effects, decisions and loops, variables, numbers with fractions, and programs that take arguments are next, in [The Basics](Tutorial.md).
 
-If you know Forth already, Ian's Forth implements all of the Forth 2012 standard, with 64-bit cells and case-insensitive names, and adds words of its own for scripts, data, the network and tasks. [Standard Conformance](Conformance.md) has the choices the standard leaves to each system, and [Beyond the Standard](Extensions.md) is a tour of what it adds.
+If you know Forth already, Ian's Forth implements all of the Forth 2012 standard, with 64-bit cells and case-insensitive names, and adds words of its own for scripts, data, the network and tasks. [Standard Conformance](Conformance.md) has the choices the standard leaves to each system, and [Ian's Forth for Forth Programmers](Extensions.md) goes through what's different, what's worth using, and bringing a program over from another Forth.
 
 If you have something in mind to build, there's a guide for each kind of task, such as a script, reading data or talking to the network, and tutorials that build whole programs, from a game of Snake to a web app, all on the [Guides](Guides.md) page.
 

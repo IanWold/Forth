@@ -11,7 +11,7 @@ $ ians-forth --help dup | grep -c standard
 0
 ```
 
-Some of the words Ian's Forth adds come from Gforth or from the next standard, and keep their names, so another Forth may have them too, as [Beyond the Standard](Extensions.md) describes. Code that has to run on any standard Forth can't count on them, though.
+Some of the words Ian's Forth adds come from Gforth or from the next standard, and keep their names, so another Forth may have them too, as [Where the extensions come from](Extensions.md#where-the-extensions-come-from) describes. Code that has to run on any standard Forth can't count on them, though.
 
 For a whole program, `ians-forth --portability` asks about every word at once. It reads the program's files without running them, as `--check` does, including the branches of `[IF]` for every platform, and lists each word they use that isn't in the 2012 standard, with every place it's used. This program charts the day's rain with the `turtle` package. Save it as `rain.fth`:
 
