@@ -158,7 +158,7 @@ When a program gets to its end, Ian's Forth leaves with exit status 0. To choose
 - 137: SIGKILL stopped it, as the system does when it runs out of memory, with no chance to run anything first.
 - n: `(BYE)` left with n.
 
-130, 143, 129 and 141 are 128 plus the number of SIGINT, SIGTERM, SIGHUP or SIGPIPE, which is the status a shell gives a program that the signal ended, and the one `$?` leaves for a program that `RUN` or `SYSTEM` ran. A signal stops a program in order, so its scopes and its tasks' cleanup run first, and nothing is printed, since being asked to stop isn't an error. Then Ian's Forth ends as killed by the signal, as other commands do, so a shell loop that runs it stops at Ctrl+C. Windows has no signals to end with, so there it leaves with 130, 143 or 141 instead, as [Platforms](Platforms.md#signals) says. [Stopping when asked](Tasks.md#stopping-when-asked) shows how a program can take the signals itself.
+130, 143, 129 and 141 are 128 plus the number of SIGINT, SIGTERM, SIGHUP or SIGPIPE, which is the status a shell gives a program that the signal ended, and the one `$?` leaves for a program that `RUN` or `SYSTEM` ran. A signal stops a program in order, so its scopes and its tasks' cleanup run first, and nothing is printed, since being asked to stop isn't an error. Then Ian's Forth ends as killed by the signal, as other commands do, so a shell loop that runs it stops at Ctrl+C. Windows has no signals to end with, so there it leaves with 130, 143 or 141 instead, as [Platforms](Platforms.md#signals) says. [Tasks and Channels](Tasks.md#ctrlc-and-other-signals-stop-a-program-cleanly) shows how a program can take the signals itself.
 
 ## Environment variables
 

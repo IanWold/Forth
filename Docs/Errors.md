@@ -245,7 +245,7 @@ Ian's Forth never throws -27. `RECURSE` works anywhere inside a definition, and 
 
 Ctrl+C, SIGTERM or SIGHUP asked the program to stop, and -28 is thrown in the main task at its next loop or wait. When nothing catches it, the program cleans up and stops without printing anything, and leaves as killed by the signal, so the shell shows exit status 130, 143 or 129. At the prompt, Ctrl+C stops what's running and the prompt carries on. A .NET program that runs Ian's Forth gets -28 for a call it cancelled, and `The interpreter was disposed.` for one made after `Dispose`.
 
-Clean up in a scope, which runs either way, or take the signals on a channel from `SIGNALS` to stop in a way of the program's own, as [Stopping when asked](Tasks.md#stopping-when-asked) shows.
+Clean up in a scope, which runs either way, or take the signals on a channel from `SIGNALS` to stop in a way of the program's own, as [Tasks and Channels](Tasks.md#ctrlc-and-other-signals-stop-a-program-cleanly) shows.
 
 ### -29 Compiler nesting
 

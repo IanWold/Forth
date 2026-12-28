@@ -120,7 +120,7 @@ Gforth's Cilk library also has SPAWN, which runs a word in a worker task.
 See also: START-TASK, TASK-GROUP-EXECUTE, JOIN, FREE, START-TASK-WITH
 ```
 
-A standard word's help, such as `2DROP`'s above, says nothing of the kind. So a program that's meant to run on other Forths as well keeps to the words whose help doesn't say it, and an extension's help often shows how to do the same with standard words, as `CLAMP`'s does. `ians-forth --portability` asks about a whole program at once, and lists each word it uses that's outside the standard, with where it's used. [Standard Conformance](Conformance.md) says which few standard words Ian's Forth leaves out and what the standard leaves to each system, and [Beyond the Standard](Extensions.md) is a tour of what Ian's Forth adds.
+A standard word's help, such as `2DROP`'s above, says nothing of the kind. So a program that's meant to run on other Forths as well keeps to the words whose help doesn't say it, and an extension's help often shows how to do the same with standard words, as `CLAMP`'s does. `ians-forth --portability` asks about a whole program at once, and lists each word it uses that's outside the standard, with where it's used. [Standard Conformance](Conformance.md) says which few standard words Ian's Forth leaves out and what the standard leaves to each system, and [Ian's Forth for Forth Programmers](Extensions.md) shows what Ian's Forth adds.
 
 ## A loop that works
 

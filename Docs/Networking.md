@@ -1,4 +1,4 @@
-Ian's Forth can fetch web pages, talk to web services, serve pages and APIs of its own, make TCP connections and servers, encrypt the connections it makes with TLS, open WebSockets, and send and receive UDP datagrams. Talking to a board such as an Arduino over a serial port has a guide of its own, [Serial Ports and Devices](SerialPorts.md). The words for the network are in the `NET` word list, so put it in the search order first with `ALSO NET`. The ones that talk to web servers, such as `HTTP-GET`, and the ones that use TLS come from the `net` package, which comes with Ian's Forth, so `REQUIRE net` loads them without fetching anything. This guide assumes you've read the [tutorial](Tutorial.md), and it reads JSON the way that [Data Formats](Data.md) shows.
+Ian's Forth can fetch web pages, talk to web services, serve pages and APIs of its own, make TCP connections and servers, encrypt the connections it makes with TLS, open WebSockets, and send and receive UDP datagrams. Talking to a board such as an Arduino over a serial port has a guide of its own, [Serial Ports and Devices](SerialPorts.md). The words for the network are in the `NET` word list, so put it in the search order first with `ALSO NET`. The ones that talk to web servers, such as `HTTP-GET`, and the ones that use TLS come from the `net` package, which comes with Ian's Forth, so `REQUIRE net` loads them without fetching anything. This guide assumes you've read [Learning Forth](Tutorial.md), and it reads JSON the way that [Data Formats](Data.md) shows.
 
 The examples ask a test server on port 8765, and TLS ones on ports 8766 and 8767, which Ian's Forth's tests start. To try them, put the address of a real server in place of `http://localhost:8765`.
 
@@ -26,7 +26,7 @@ EVENTS CLOSE-FILE THROW
 
 The file id carries bytes, as a socket does, so `UTF8 OPEN-TEXT` reads text through it, and closing it ends the answer, even one that would go on for ever. `HTTP-TIMEOUT` limits how long the headers take, and after them `READ-FILE` and `READ-LINE` wait for as long as the server takes, so `TIMEOUT-EXECUTE` limits them instead, or `READ-WITHIN` reads with a limit, as [Datagrams](#datagrams) shows.
 
-A request that takes longer than `HTTP-TIMEOUT`, which is 100 seconds at first, throws exception -292, the same exception `TIMEOUT-EXECUTE` throws, so a program can tell it from a server that can't be reached, which throws -274. Ctrl+C stops a request that's waiting. On Windows, WinHTTP waits in calls that can't be stopped partway, so Ctrl+C, `TIMEOUT-EXECUTE` and `KILL` stop a request once the call it's in returns, which is within `HTTP-TIMEOUT`.
+A request that takes longer than `HTTP-TIMEOUT`, which is 100 seconds at first, throws exception -292, the same exception `TIMEOUT-EXECUTE` throws, so a program can tell it from a server that can't be reached, which throws -274. Each message names the URL, and then says why: "Timed out after 100000 ms, which HTTP-TIMEOUT sets." for -292, and for -274 the reason that libcurl or WinHTTP gave, such as libcurl's "Could not connect to server." when nothing listens on the port. Ctrl+C stops a request that's waiting. On Windows, WinHTTP waits in calls that can't be stopped partway, so Ctrl+C, `TIMEOUT-EXECUTE` and `KILL` stop a request once the call it's in returns, which is within `HTTP-TIMEOUT`.
 
 An answer longer than `HTTP-LIMIT`, which is 16 MiB at first, throws exception -59, so a server can't fill the memory with a page that never ends. `HTTP-SAVE` and `HTTP-OPEN` don't keep the answer in memory, so the limit leaves them alone, and `HTTP-SAVE` writes to a new file that replaces the old one only once the whole file has arrived. An answer that's wrong, such as one that ends partway or has more headers than libcurl takes, throws -274, as a server that can't be reached does, which leaves -275 for a URL that the program got wrong. The words follow up to 50 redirects, and one to another server leaves behind the `Authorization`, `Proxy-Authorization`, `Cookie` and `Host` headers that `HTTP-HEADER` added, so a token for one site isn't sent to another, and nothing that started on `https://` goes on without TLS.
 
@@ -100,15 +100,21 @@ On Linux, the `net` package needs libcurl, which Debian's and Ubuntu's container
     REQUEST-PATH S" /birds" COMPARE 0= IF  S" robin, wren, blue tit" 200 RESPOND  THEN ;
 ```
 
-`8080 ' BIRDS HTTP-SERVE` serves it until Ctrl+C stops the program, and a browser at http://localhost:8080/birds shows the list. A request that the word doesn't answer gets 404, so the word only has to deal with the paths it knows. `HTTP-SERVE` doesn't return while it serves, so to try a server from the prompt or from the program itself, run it in a task. The rest of the program goes on, here asking the server for pages with `HTTP-GET`, and `KILL` stops it:
+`8080 ' BIRDS HTTP-SERVE` serves it until Ctrl+C stops the program, and a browser at http://localhost:8080/birds shows the list. A request that the word doesn't answer gets 404, so the word only has to deal with the paths it knows. `HTTP-SERVE` doesn't return while it serves, so to try a server from the prompt or from the program itself, run it in a task.
+
+A test, or a program that runs beside others, can't count on a port such as 8080 being free, though. Port 0 asks the system for one that is, so make the server with `0 CREATE-SERVER`, ask `SERVER-PORT` which port it got, and serve on it with `HTTP-SERVE-ON`, which takes the server in place of a port. Two servers made on port 0 never get the same one, so tests that run at the same time don't trip over each other. The rest of the program goes on, here asking the server for pages with `HTTP-GET`, and `KILL` stops it:
 
 ```forth
-: OPEN-BIRDS ( -- )  8851 ['] BIRDS HTTP-SERVE ;
-TASK BIRD-SERVER  BIRD-SERVER CONSTRUCT  ' OPEN-BIRDS BIRD-SERVER START-TASK  PAUSE
-S" http://localhost:8851/birds" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 robin, wren, blue tit
-S" http://localhost:8851/cats" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 404 Not Found
+0 CREATE-SERVER VALUE BIRD-SITE
+: BIRD-URL ( addr u -- addr2 u2 )  BIRD-SITE SERVER-PORT -ROT S" http://localhost:%d%s" FORMAT ;
+: OPEN-BIRDS ( -- )  BIRD-SITE ['] BIRDS HTTP-SERVE-ON ;
+TASK BIRD-SERVER  BIRD-SERVER CONSTRUCT  ' OPEN-BIRDS BIRD-SERVER START-TASK
+S" /birds" BIRD-URL HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 robin, wren, blue tit
+S" /cats" BIRD-URL HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 404 Not Found
 BIRD-SERVER KILL
 ```
+
+The server is listening before the task starts, so a request that arrives first waits for the task to take it.
 
 Each connection gets a task of its own, named after the word, which answers that connection's requests in turn, so a slow request holds up only its own connection. Cancelling `HTTP-SERVE`, as `KILL` does here, cancels the requests it's answering too, and their scopes run, so what they opened gets closed. When the word throws, the request gets 500 Internal Server Error, the error goes to standard error with the lines that say where it happened, as an error in a task does, and the server goes on to the next request. It answers up to 256 connections at once and turns one more away with 503 Service Unavailable, and it closes a connection whose client takes nothing of an answer for 10 seconds, so a crowd or a client that stops reading can't stop it serving the rest. `HTTP-SERVE`'s help lists its other limits, and the requests it refuses with 400 before the word runs.
 
@@ -118,25 +124,17 @@ Each connection gets a task of its own, named after the word, which answers that
 : SEEN ( -- )
     S" Content-Type: text/html; charset=utf-8" RESPONSE-HEADER
     S" bird" REQUEST-QUERY >HTML S" <p>You saw a %s.</p>" FORMAT 200 RESPOND ;
-: OPEN-SEEN ( -- )  8851 ['] SEEN HTTP-SERVE ;
-' OPEN-SEEN BIRD-SERVER START-TASK  PAUSE
-S" http://localhost:8851/?bird=blue+tit" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 <p>You saw a blue tit.</p>
-S" http://localhost:8851/?bird=<b>owl</b>" HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 <p>You saw a &lt;b&gt;owl&lt;/b&gt;.</p>
-BIRD-SERVER KILL
 ```
 
-A test, or a program that runs beside others, can't count on a port such as 8851 being free. Port 0 asks the system for one that is, so make the server with `0 CREATE-SERVER`, ask `SERVER-PORT` which port it got, and serve on it with `HTTP-SERVE-ON`, which takes the server in place of a port. Two servers made on port 0 never get the same one, so tests that run at the same time don't trip over each other. The server stays the program's, and `CLOSE-SERVER` makes `HTTP-SERVE-ON` cancel the requests it's answering and return, so the task ends without a `KILL`:
+The server stays the program's after `KILL`, so the same one can serve another word. `CLOSE-SERVER` makes `HTTP-SERVE-ON` cancel the requests it's answering and return, so the task ends without a `KILL`:
 
 ```forth
-0 CREATE-SERVER VALUE BIRD-SITE
-: BIRD-URL ( addr u -- addr2 u2 )  BIRD-SITE SERVER-PORT -ROT S" http://localhost:%d%s" FORMAT ;
-: OPEN-BIRD-SITE ( -- )  BIRD-SITE ['] BIRDS HTTP-SERVE-ON ;
-' OPEN-BIRD-SITE BIRD-SERVER START-TASK
-S" /birds" BIRD-URL HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 robin, wren, blue tit
+: OPEN-SEEN ( -- )  BIRD-SITE ['] SEEN HTTP-SERVE-ON ;
+' OPEN-SEEN BIRD-SERVER START-TASK
+S" /?bird=blue+tit" BIRD-URL HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 <p>You saw a blue tit.</p>
+S" /?bird=<b>owl</b>" BIRD-URL HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 200 <p>You saw a &lt;b&gt;owl&lt;/b&gt;.</p>
 BIRD-SITE CLOSE-SERVER  BIRD-SERVER JOIN
 ```
-
-The server is listening before the task starts, so there's no `PAUSE` this time: a request that arrives first waits for the task to take it.
 
 `RESPOND-FILE` answers with a file, with a Content-Type from its extension, such as `text/css` for a style sheet, and `SAVE-UPLOAD` saves a file that a form uploaded. A body can be up to `REQUEST-LIMIT` bytes, which is 1 MiB at first, and a longer one gets 413 without the word running, so a form that uploads photos needs a bigger limit. A request that stalls partway gets 408 Request Timeout, if its headers take more than 10 seconds or its body goes quiet for 5, so a client can't hold a connection open by sending slowly. And a request for a path with `.` or `..` in it, such as `/notes/../secret.txt`, is sent on to its cleaned path, `/secret.txt`, before the word sees it, so `REQUEST-PATH` never has a `..` in it. One with a `\` in it gets 400, since Windows reads a `\` as a `/`, and so does one whose `..` would climb above the top, such as `/../secret.txt`. [Building a Web App](WebApp.md) puts these together into a small site with a page, a form and a JSON API.
 
@@ -181,7 +179,10 @@ Without the layer, the body would be the five bytes of café. Closing the layer 
 S" localhost" 8765 OPEN-SOCKET TO WEB
 0 SET-CONNECT-TIMEOUT
 WEB CLOSE-SOCKET
+S" localhost" 1 OPEN-SOCKET  \ OPEN-SOCKET: Unable to connect to localhost on port 1: Connection refused
 ```
+
+The message gives the system's reason after the name and the port, here that nothing listens on port 1, and for a limit that runs out it says "Timed out after 5000 ms, which SET-CONNECT-TIMEOUT sets."
 
 The limit covers looking up the name and trying each of its addresses, and `OPEN-TLS-SOCKET` keeps to it until its TLS handshake is done, while the HTTP words and `OPEN-WEBSOCKET` go by `HTTP-TIMEOUT` instead. Each task has its own, which starts at 0, for no limit, and it counts real time, so it still limits a connect under `FAKE-CLOCK-EXECUTE`, where the fake clock stands still while the connection is made.
 
@@ -195,6 +196,14 @@ S" Hello" SAFE WRITE-LINE THROW
 PAD 80 SAFE READ-LINE THROW DROP  PAD SWAP TYPE  \ Hello
 SAFE CLOSE-FILE THROW
 ```
+
+A certificate that the computer doesn't trust, or one for another name, makes it throw -274, as a server that can't be reached does. The test server's certificate is for localhost, so asking for 127.0.0.1, the same computer by its address, fails:
+
+```forth
+S" 127.0.0.1" 8766 ' OPEN-TLS-SOCKET CATCH .  2DROP DROP  \ -274
+```
+
+The message names the server, "Unable to connect to 127.0.0.1 on port 8766:", and then gives the reason in libcurl's or Schannel's words, which with libcurl is "SSL: no alternative certificate subject name matches target ipv4 address '127.0.0.1'." here, and "SSL certificate problem: self-signed certificate." for a certificate that nothing the computer trusts has signed, such as one that a test server made for itself.
 
 It suits protocols that start TLS as soon as they connect, such as mail sent on port 465. This script sends a weather station's frost warning through a mail server, with the password in an environment variable. Each line the server answers with starts with a code, and an answer of several lines has a `-` after the code on all but its last:
 
@@ -303,11 +312,11 @@ A server that gives each connection a task of its own, so that a slow client hol
 
 ## Datagrams
 
-UDP sends separate messages, called datagrams, rather than a stream, and nothing connects first, so it suits small messages such as a sensor's readings, where a lost one matters less than a slow one. `CREATE-UDP-SERVER` receives the datagrams sent to a port, and `OPEN-UDP-SOCKET` makes a socket that sends them to one. Each `WRITE-SOCKET` sends one datagram, and `READ-SOCKET-FROM` reads one and remembers who sent it, so a `WRITE-SOCKET` on the server answers them:
+UDP sends separate messages, called datagrams, rather than a stream, and nothing connects first, so it suits small messages such as a sensor's readings, where a lost one matters less than a slow one. `CREATE-UDP-SERVER` receives the datagrams sent to a port, and `OPEN-UDP-SOCKET` makes a socket that sends them to one. Each `WRITE-SOCKET` sends one datagram, and `READ-SOCKET-FROM` reads one and remembers who sent it, so a `WRITE-SOCKET` on the server answers them. A station that tells its sensors where to send doesn't need a port of its own choosing, so `0 CREATE-UDP-SERVER` lets the system choose one that's free, and `SERVER-PORT` says which:
 
 ```forth
-8715 CREATE-UDP-SERVER VALUE STATION
-S" localhost" 8715 OPEN-UDP-SOCKET VALUE SENSOR
+0 CREATE-UDP-SERVER VALUE STATION
+S" localhost" STATION SERVER-PORT OPEN-UDP-SOCKET VALUE SENSOR
 S" 21.5" SENSOR WRITE-SOCKET
 STATION PAD 80 READ-SOCKET-FROM TYPE  \ 21.5
 S" ok" STATION WRITE-SOCKET
@@ -339,25 +348,15 @@ PAD 80 5000 LOGGER READ-WITHIN . .  \ 0 0
 LOGGER CLOSE-SOCKET  DESK CLOSE-SERVER
 ```
 
-A limit of 0 waits for ever, and `-292 THROW` says "Time limit reached." It reads connections, UDP sockets and servers, and layers from `OPEN-TEXT` over them, which are values of the interface `TIMED-READER`. So are the net package's TLS sockets, WebSockets and `HTTP-OPEN` file ids, so `SET-SOCKET-TIMEOUT` and `READ-WITHIN` limit them too, and a read that runs out of time keeps whatever part of a message had arrived for the next one. Other file ids, such as files and pipes, leave ior -269. A file id made in Forth can be one too, as [File ids are values too](Interfaces.md#file-ids-are-values-too) says.
-
-A station that tells its sensors where to send doesn't need a port of its own choosing, so `0 CREATE-UDP-SERVER` lets the system choose one that's free, and `SERVER-PORT` says which:
-
-```forth
-0 CREATE-UDP-SERVER TO STATION
-S" localhost" STATION SERVER-PORT OPEN-UDP-SOCKET TO SENSOR
-S" 19.0" SENSOR WRITE-SOCKET
-STATION PAD 80 READ-SOCKET-FROM TYPE  \ 19.0
-SENSOR CLOSE-SOCKET  STATION CLOSE-SERVER
-```
+A limit of 0 waits for ever, and `-292 THROW` says "Time limit reached." It reads connections, UDP sockets and servers, and layers from `OPEN-TEXT` over them, which are values of the interface `TIMED-READER`. So are the net package's TLS sockets, WebSockets and `HTTP-OPEN` file ids, so `SET-SOCKET-TIMEOUT` and `READ-WITHIN` limit them too, and a read that runs out of time keeps whatever part of a message had arrived for the next one. Other file ids, such as files and pipes, leave ior -269. A file id made in Forth, as [File ids are values too](Interfaces.md#file-ids-are-values-too) makes one, can be one too. It's then read within the limit that `SET-SOCKET-TIMEOUT` sets whenever `READ-SOCKET` reads it, as the net package's TLS sockets and WebSockets are, and `HELP TIMED-READER` shows one that passes the limit on to a socket beneath it. Its `READ-WITHIN` leaves -292 when the time runs out, and keeps anything it had read partway for the next call, so the reader loses nothing.
 
 ## Addresses
 
 `SOCKET-PEER` gives the address and port at the other end of a connection, or of the last datagram's sender, and `IP-IN?` checks an address against a range of them written in CIDR form, such as `10.0.0.0/8`, so a server can tell a computer on its own network from one outside it:
 
 ```forth
-8716 CREATE-UDP-SERVER TO STATION
-S" 127.0.0.1" 8716 OPEN-UDP-SOCKET TO SENSOR
+0 CREATE-UDP-SERVER TO STATION
+S" 127.0.0.1" STATION SERVER-PORT OPEN-UDP-SOCKET TO SENSOR
 S" 21.5" SENSOR WRITE-SOCKET
 STATION PAD 80 READ-SOCKET-FROM 2DROP
 STATION SOCKET-PEER DROP  S" 127.0.0.0/8" IP-IN? .  \ -1

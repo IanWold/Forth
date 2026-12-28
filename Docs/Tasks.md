@@ -1,4 +1,4 @@
-Tasks let a program do several things at once: wait for two servers at the same time, read a sensor while it writes a log, or share jobs out among workers. This guide starts tasks and passes work between them, then shows groups, which keep track of the tasks that a word starts, how a task's exceptions reach the rest of the program, how to cancel a task, and how to keep time. It ends with a pool of workers built from these words. It assumes you've read the [tutorial](Tutorial.md).
+Tasks let a program do several things at once: wait for two servers at the same time, read a sensor while it writes a log, or share jobs out among workers. This guide starts tasks and passes work between them, then shows groups, which keep track of the tasks that a word starts, how a task's exceptions reach the rest of the program, how to cancel a task, and how to keep time. It ends with a pool of workers built from these words. It assumes you've read [Learning Forth](Tutorial.md).
 
 ## Taking turns
 
@@ -114,7 +114,7 @@ ALL-GREETINGS  \ Hello Hello Hello
 
 `FREE-LATER` gives each task's memory back when the scope around it ends, which is after the group has waited for the tasks, so the memory is free by then. Tasks that other tasks start while the group runs don't belong to it.
 
-If one of the group's tasks throws an exception that it doesn't catch, the group cancels the others, and the word too if it's still running, waits for them all to finish, and throws that exception. So the first thing that went wrong is what comes out:
+If one of the group's tasks throws an exception that it doesn't catch, the group cancels the others, and the word too if it's still running, waits for them all to finish, and throws that exception. So the first thing that went wrong is what comes out, here the -10 of `DECODE`'s division by zero:
 
 ```forth
 TASK DOWNLOADER  DOWNLOADER CONSTRUCT
@@ -151,14 +151,15 @@ TASK WATCHER  WATCHER CONSTRUCT
 PAUSE  WATCHER KILL  \ Stopped watching
 ```
 
-The exception lands once, so a task that catches -299 and carries on keeps running. A `CATCH` that catches everything should throw -299 again, as this one does, so that the task stops when it's cancelled:
+The exception lands once, so a task that catches -299 and carries on keeps running. `TIMEOUT-EXECUTE` stops a word with -292 when its time is up, and Ctrl+C throws -28, as the other signals that ask a program to stop do, so a program can tell a cancel, a time limit and an interruption apart. A `CATCH` that catches everything should throw all three again, as this one does, so that the task stops when something outside it wants it to, as [Cancelling and deadlines](Concurrency.md#cancelling-and-deadlines) explains:
 
 ```forth
-: TRY ( xt -- )  CATCH  DUP -299 = IF THROW THEN  ?DUP IF ." Failed with " . THEN ;
+: STOPPING? ( n -- flag )  DUP -299 =  OVER -292 = OR  SWAP -28 = OR ;
+: TRY ( xt -- )  CATCH  DUP STOPPING? IF  THROW  THEN  ?DUP IF  ." Failed with " .  THEN ;
 ' DECODE TRY  \ Failed with -10
 ```
 
-`TIMEOUT-EXECUTE` stops a word with -292 when its time is up, and Ctrl+C throws -28, as the other signals that ask a program to stop do, so a program can tell a cancel, a time limit and an interruption apart. Inside a group, each of them cancels the group's tasks, which the group waits for before it throws.
+Inside a group, each of the three cancels the group's tasks, which the group waits for before it throws.
 
 ## Keeping time
 
@@ -197,15 +198,28 @@ A word that waits for an hour takes an hour to test, and one that prints the tim
 
 ## When the program ends
 
-When a program's file ends, Ian's Forth waits for its tasks to finish before it leaves, so a task that never finishes, such as a server, keeps the program running. If every task left is stuck for good, such as workers waiting on a channel that nothing will close, Ian's Forth says what each one is waiting for and leaves with exit status 1:
+When a program's file ends, Ian's Forth waits for its tasks to finish before it leaves, so a task that never finishes, such as a server, keeps the program running. If every task left is stuck for good, such as a worker waiting on a channel that nothing will close, Ian's Forth says what each one is waiting for and leaves with exit status 1. Save this as `stuck.fth`:
 
+```forth stuck.fth
+1 CHANNEL VALUE JOBS
+TASK WORKER  WORKER CONSTRUCT
+TASK WATCHER  WATCHER CONSTRUCT
+: WORK ( -- )  BEGIN  JOBS RECEIVE  WHILE  .  REPEAT  DROP ;
+' WORK WORKER START-TASK
+' STOP WATCHER START-TASK
 ```
+
+Nothing sends to `JOBS` or closes it, and nothing wakes `WATCHER` with `AWAKEN`:
+
+```console
+$ ians-forth stuck.fth; echo $?
 No task can run: WORKER waits to receive, WATCHER waits for AWAKEN.
+1
 ```
 
 If the file stops with an exception instead, the tasks are cancelled, and Ian's Forth waits for their `CATCH`es and scopes before it leaves. `BYE` leaves straight away, from any task: the main task's scopes run and open files are saved, but the other tasks stop where they are, without their `CATCH`es or scopes.
 
-## Stopping when asked
+## Ctrl+C and other signals stop a program cleanly
 
 Ctrl+C asks a program to stop, and so does SIGTERM, which `kill`, docker and systemd send, and SIGHUP, which a terminal sends when it closes. Each of them throws exception -28 in the main task, at its next loop or wait, so the program stops as it does for any exception that nothing catches: its tasks are cancelled, their `CATCH`es and scopes run, and then the main task's scopes run. Being asked to stop isn't an error, so nothing is printed. Once the cleanup is done, the program ends as killed by the signal, as other programs do, so the shell shows exit status 130, 143 or 129, which is 128 plus the signal's number, and a shell loop that runs it stops at Ctrl+C.
 

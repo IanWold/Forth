@@ -1,4 +1,4 @@
-Ian's Forth runs inside a .NET program as well as on its own, so a program written in C# can let whoever runs it change part of what it does in Forth, without building it again. In this guide, we'll build a small program of that kind, one step at a time: a host that reads a weather station and raises alerts, such as frost or a gale, from rules written in Forth. It's for C# developers, and it explains the Forth as it goes, though the [tutorial](Tutorial.md) is the place to learn the language itself.
+Ian's Forth runs inside a .NET program as well as on its own, so a program written in C# can let whoever runs it change part of what it does in Forth, without building it again. In this guide, we'll build a small program of that kind, one step at a time: a host that reads a weather station and raises alerts, such as frost or a gale, from rules written in Forth. It's for C# developers, and it explains the Forth as it goes, though [Learning Forth](Tutorial.md) is the place to learn the language itself.
 
 Why Forth? Forth is a very distinct language, with strong capabilities in areas that other languages don't have, and I believe any program whose embedded scripting could make use of them should use Ian's Forth. In particular, Forth is very strong at DSL-style programming, where a program builds a little language for its problem out of words, and I expect a lot of embedded scripting will find that attractive. The alert rules here are a small example: the host gives Forth a few words for its readings, and each rule is a short definition made of them.
 
@@ -480,7 +480,7 @@ $ dotnet run
 
 When the token is cancelled, the call fails with -28, as Ctrl+C does for `ians-forth`, the next time the Forth goes round a loop or waits. It lands once, so a `CATCH` in the rule can catch it and tidy up, and the next call starts afresh. A word written in C# can't be stopped partway, though, so if it takes a long time, the cancellation lands when it returns. A host that stops its rules some other way, such as with a button, calls `forth.Cancel()` from any thread, which does the same to the call that's running, and nothing at all when no call is.
 
-### Waiting for slow work
+## Waiting for slow work
 
 A word that asks a service for something, such as a forecast, has to wait for the answer. A C# word that blocks on a `Task` holds up the whole interpreter while it does, out of reach of cancelling. `Stacks.Wait` waits properly: the interpreter's other tasks take their turns, and cancelling the call ends the wait and cancels the token that the work was given. Let's add a `FORECAST` word to `Station.cs`, which waits for a made-up forecast service:
 

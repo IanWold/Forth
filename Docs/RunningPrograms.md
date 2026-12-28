@@ -2,7 +2,7 @@ A script often gets its work done by running other programs, such as `git`, `tar
 
 What a program prints comes back as a string, or through a pipe that your program reads as it goes, and a pipe carries bytes, since only you know whether the program writes text. Your other tasks take turns while a program runs, so several programs can run at once, and you can give each one a folder and variables of its own.
 
-## Running a command and keeping what it prints
+## Run a command and capture its output
 
 `SYSTEM` runs a command as if it was typed into the shell, which is `sh` on Linux and macOS and `cmd` on Windows. What the command prints goes to standard output, and afterwards `$?` leaves its exit status:
 

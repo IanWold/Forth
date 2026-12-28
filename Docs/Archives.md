@@ -112,7 +112,7 @@ SITE-ENTRIES CLOSE-FILE THROW
 
 `EACH-TAR-ENTRY` closes the file id when the word returns, and skips whatever the word didn't read. It never goes back, so the tar file can come from a pipe, a socket or `STDIN >BYTES`, as [Streams](Streams.md#text-and-bytes) shows.
 
-`EACH-TAR-ENTRY` reads a tar file, compressed with gzip or not, from start to end in one pass, so it reads one that's piped in, where `TAR-SYSTEM` needs a file it can seek in. It runs a word on each file in the tar file, with the file's name and a file id that reads what's in it. It takes `STDIN >BYTES` rather than `STDIN`, so it reads the bytes that are piped in, though `OPEN-GUNZIP` takes either. Save this as `sizes.fth`:
+Here it reads a tar file that's piped in, compressed with gzip, which `TAR-SYSTEM` couldn't, since it needs a file it can seek in. It takes `STDIN >BYTES` rather than `STDIN`, so it reads the bytes that are piped in, though `OPEN-GUNZIP` takes either. Save this as `sizes.fth`:
 
 ```forth sizes.fth
 : .SIZE ( addr u fileid -- )  SLURP-FID  DUP 6 .R SPACE  DROP FREE THROW  TYPE CR ;

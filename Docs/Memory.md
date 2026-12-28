@@ -1,4 +1,4 @@
-Ian's Forth has no garbage collector. Memory, files and the other things that a program opens stay until something gives them back, as in C, and each word's help says what that is. This guide goes through the three ways that something can last, how to tell which one a word's result has, scopes, which give things back for you when a word ends, even when it throws an exception, and how to hand something on to the word that called yours or to another task. It assumes you've read the [tutorial](Tutorial.md).
+Ian's Forth has no garbage collector. Memory, files and the other things that a program opens stay until something gives them back, as in C, and each word's help says what that is. This guide goes through the three ways that something can last, how to tell which one a word's result has, scopes, which give things back for you when a word ends, even when it throws an exception, and how to hand something on to the word that called yours or to another task. It assumes you've read [Learning Forth](Tutorial.md).
 
 ## How long things last
 
@@ -38,10 +38,11 @@ KEPT $FREE
 
 The words that might make a short-lived string are the ones whose help says they leave one, the ones that run another word or read text as Forth, such as `EXECUTE`, `EVALUATE` and `EACH-LINE`, and any definition that uses one of these. So a word that calls one of your own definitions before it's done with a short-lived string copies the string first. Ian's Forth often keeps a short-lived string for longer than that, but a program can't count on it: `ians-forth --test` gives each one back as soon as its time is up, so a test that uses one too late fails with -9, as the [testing guide](Testing.md#strings-used-too-late) shows.
 
-Each task has short-lived strings of its own, so another task that runs while yours waits can't change them, and a wait doesn't end one. `FREE` knows a short-lived string from one that's yours, and gives -60 rather than give it back:
+Each task has short-lived strings of its own, so another task that runs while yours waits can't change them, and a wait doesn't end one. `FREE` knows a short-lived string from one that's yours, and gives -60 rather than give it back, which `THROW` reports as "FREE failed.":
 
 ```forth
 42 N>S DROP FREE .  \ -60
+42 N>S DROP FREE THROW  \ FREE failed.
 ```
 
 The strings that `S"` and `S\"` leave outside a definition have places of their own, and last until your task has read eight more of them, so a few typed at the prompt can be used together. One inside a definition lasts as long as the definition does.
@@ -84,6 +85,13 @@ S" one" S" one" ' SAME-HASH? SCOPE-EXECUTE .  \ -1
 ' COUNTDOWN SCOPE-EXECUTE  \ 3 2 1
 ```
 
+`DELETE-LATER` registers a file or folder to delete, for a temporary file that has to outlast the word that made it, such as one that a word hands on to its caller:
+
+```forth
+: DRAFT ( -- )  S" draft.txt" DELETE-LATER DROP  S" Half done" S" draft.txt" SPIT-FILE ;
+' DRAFT SCOPE-EXECUTE  S" draft.txt" FILE-EXISTS? .  \ 0
+```
+
 Outside any `SCOPE-EXECUTE`, the whole program is the scope, so what's registered at the prompt, or outside a definition in a file, is given back when the program ends. A task's word is a scope of its own, so what a task registers is given back when its word ends.
 
 ## Opening something for a word
@@ -95,7 +103,14 @@ Most things that one word gives back have a word that opens one, runs another wo
 S" note.txt" R/O ' .NOTE OPEN-FILE-EXECUTE  \ Hello
 ```
 
-`CREATE-FILE-EXECUTE`, `ALLOCATE-EXECUTE`, `TABLE-EXECUTE`, `VECTOR-EXECUTE`, `SCANNER-EXECUTE` and `S>JSON-EXECUTE` work the same way, and so do the others whose names end in `-EXECUTE` after an opening word's name. The [parser tutorial](Parser.md#putting-it-together) uses `SCANNER-EXECUTE` to give back its scanner even when the text has a mistake in it. The word only borrows what it's given, since it's closed or given back as the word ends, so the word mustn't keep it or return it.
+The name says which: a word named for an opening word with `-EXECUTE` after it opens what that word opens, runs your word with it, and gives it back, so `ALLOCATE-EXECUTE` gives back what `ALLOCATE` reserved, and `TABLE-EXECUTE`, `SCANNER-EXECUTE` and `S>JSON-EXECUTE` free what `TABLE`, `SCANNER` and `S>JSON` make. `ALLOCATE-EXECUTE` takes a number of cells:
+
+```forth
+: SUM-OF-TWO ( addr -- n )  3 OVER !  4 OVER CELL+ !  DUP @ SWAP CELL+ @ + ;
+2 ' SUM-OF-TWO ALLOCATE-EXECUTE .  \ 7
+```
+
+`TEMP-FILE-EXECUTE` and `TEMP-DIR-EXECUTE` make a temporary file or folder for the word, and delete it, with everything in it, when the word ends. The [parser tutorial](Parser.md#putting-it-together) uses `SCANNER-EXECUTE` to give back its scanner even when the text has a mistake in it. The word only borrows what it's given, since it's closed or given back as the word ends, so the word mustn't keep it or return it.
 
 ## Handing something on
 
@@ -130,7 +145,12 @@ S" café" S" menu.txt" SPIT-FILE
 ' SCORES SCOPE-EXECUTE  DUP @ .  FREE THROW  \ 42
 ```
 
-`HAND-OVER` and `DISMISS` throw -300 for a registration that was already given back or dismissed, and -301 for one that isn't from this scope, such as a number that was never a registration. `HAND-OVER` also throws -301 at the top of a task's word or the program, where no scope encloses this one.
+`HAND-OVER` and `DISMISS` throw -300 for a registration that was already given back or dismissed, and -301 for one that isn't from this scope, such as a number that was never a registration. `HAND-OVER` also throws -301 at the top of a task's word or the program, where no scope encloses this one. The message names the registration:
+
+```forth
+: DISMISS-TWICE ( -- )  0 ['] DROP EXECUTE-LATER  DUP DISMISS  DISMISS ;
+' DISMISS-TWICE SCOPE-EXECUTE  \ SCOPE-EXECUTE: DISMISS-TWICE: DISMISS: Registration 13 was already released or dismissed.
+```
 
 ## Tasks
 
@@ -156,13 +176,18 @@ TASK GRILL  GRILL CONSTRUCT  ' GRILL-ONE GRILL START-TASK
 TICKETS FREE THROW
 ```
 
-`GIVE` throws -302 if the task hasn't started or has already ended, and then the registration stays where it was, so its scope still gives it back.
+`GIVE` throws -302 if the task hasn't started or has already ended, and then the registration stays where it was, so its scope still gives it back. The grill has finished its one ticket, so it can't take another:
+
+```forth
+: LATE-TICKET ( -- )  TABLE FREE-LATER GRILL GIVE ;
+' LATE-TICKET SCOPE-EXECUTE  \ SCOPE-EXECUTE: LATE-TICKET: GIVE: GRILL isn't running, so it can't take registration 16.
+```
 
 Strings go from task to task as copies, as `SEND$` sends them, so each task gives back its own. A short-lived string never goes to another task as it is, since it ends once your task makes another, so send it with `SEND$`, or copy it with `SAVE-MEM` and `GIVE` the copy's registration.
 
 ## After it's given back
 
-Once `FREE` has given memory back, its address stays wrong for good. Ian's Forth never hands out the same address twice, so a word that uses an old one throws -9 rather than reading whatever was allocated after it, and `FREE` and `RESIZE` refuse it:
+Once `FREE` has given memory back, its address stays wrong for good. Ian's Forth never hands out the same address twice, so a word that uses an old one throws -9, "Invalid address.", rather than reading whatever was allocated after it, and `FREE` and `RESIZE` refuse it:
 
 ```forth
 100 ALLOCATE THROW VALUE SCORES
@@ -170,6 +195,7 @@ SCORES FREE THROW
 100 ALLOCATE THROW VALUE TOTALS
 SCORES TOTALS = .  \ 0
 SCORES ' @ CATCH NIP .  \ -9
+SCORES @  \ @: Invalid address.
 SCORES FREE .  \ -60
 TOTALS FREE THROW
 ```
