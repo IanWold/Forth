@@ -29,8 +29,23 @@ internal static class Standard {
         ("Extended-Character extensions", ["+X/STRING", "-TRAILING-GARBAGE", "CHAR", "EKEY>XCHAR", "PARSE", "X-WIDTH", "XC-WIDTH", "XCHAR-", "XHOLD", "X\\STRING-", "[CHAR]"]),
     ];
 
-    private static readonly HashSet<string> Names = [with(StringComparer.OrdinalIgnoreCase), .. Sets.SelectMany(set => set.Words)];
+    private static readonly Dictionary<string, string> Owners = Owned();
 
     public static bool Contains(string name) =>
-        Names.Contains(name);
+        Owners.ContainsKey(name);
+
+    public static string? Set(string name) =>
+        Owners.GetValueOrDefault(name);
+
+    private static Dictionary<string, string> Owned() {
+        var owners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (set, words) in Sets) {
+            foreach (var word in words) {
+                owners.TryAdd(word, set);
+            }
+        }
+
+        return owners;
+    }
 }

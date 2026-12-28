@@ -8,8 +8,11 @@ public partial class FindingTests {
     [GeneratedRegex(@"\\([\\`*_\[\]<>#|~&])")]
     private static partial Regex Escaped();
 
-    [GeneratedRegex(@"\[`(?<name>[^`]+)`\]\((?<page>reference-[\w-]+)\.md\)")]
+    [GeneratedRegex(@"\[`(?<name>[^`]+)`\]\(reference-[\w-]+\.md\)")]
     private static partial Regex SiteLink();
+
+    [GeneratedRegex(@"^## `(?<name>[^ `]+)[^\n]*`\n\n(?<from>[^\n]*)$", RegexOptions.Multiline)]
+    private static partial Regex Origin();
 
     private static readonly string Program = Path.Combine(AppContext.BaseDirectory, "ians-forth");
 
@@ -52,7 +55,7 @@ public partial class FindingTests {
         );
         Assert.Equal(["5 DUP .S  \\ <2> 5 5"], dup["examples"]!.AsArray().Select(example => (string)example!).Take(1));
         Assert.Contains("?DUP", dup["seeAlso"]!.AsArray().Select(name => (string)name!));
-        Assert.Equal("https://ian.wold.guru/Forth/reference-stack.html#DUP", (string)dup["reference"]!);
+        Assert.Equal("https://ian.wold.guru/Forth/reference.html#DUP", (string)dup["reference"]!);
         Assert.Null(dup["file"]);
 
         Assert.Equal(("turtle", "turtle", "official-package", "ians-forth", "agreed"), ((string)forward["wordList"]!, (string)forward["package"]!, (string)forward["layer"]!, (string)forward["origin"]!, (string)forward["checked"]!));
@@ -65,6 +68,39 @@ public partial class FindingTests {
         Assert.Equal(("ians-forth", "Floating point"), ((string)sqrt["origin"]!, (string)sqrt["set"]!));
         Assert.Equal("ians-forth", (string)Record(await Run(workspace, "--json", "--help", "FIND-NAME"))["origin"]!);
         Assert.Equal(("JSON", "standard-library"), ((string)jsonNull["wordList"]!, (string)jsonNull["layer"]!));
+    }
+
+    [Fact(Timeout = 120_000)]
+    public async Task SaysWhereEveryEntryComesFrom() {
+        var workspace = Suite.CreateWorkspace(nameof(SaysWhereEveryEntryComesFrom));
+        var sets = JsonNode.Parse((await Run(workspace, "--json", "--words")).Output)!["sets"]!.AsArray();
+        Dictionary<string, string> origins = [];
+
+        foreach (var set in sets) {
+            var (status, page, errors) = await Run(workspace, "--words", (string)set!["name"]!, "--markdown");
+
+            Assert.Equal((0, ""), (status, errors));
+
+            foreach (Match entry in Origin().Matches(page)) {
+                origins[entry.Groups["name"].Value] = entry.Groups["from"].Value;
+            }
+        }
+
+        Assert.Equal(sets.Sum(set => (int)set!["count"]!), origins.Count);
+        Assert.All(origins.Values, from => Assert.Matches(@"^From (?:the [\w -]+ word set of the Forth 2012 standard|Ian's Forth|the \w+ package, so `REQUIRE \w+`(?: and `ALSO \w+`)? first)\.$", from));
+        Assert.Equal(
+            [
+                "From the Core word set of the Forth 2012 standard.",
+                "From the Core word set of the Forth 2012 standard.",
+                "From the Core extensions word set of the Forth 2012 standard.",
+                "From the File-Access word set of the Forth 2012 standard.",
+                "From Ian's Forth.",
+                "From Ian's Forth.",
+                "From the net package, so `REQUIRE net` and `ALSO NET` first.",
+                "From the turtle package, so `REQUIRE turtle` first.",
+            ],
+            ((string[])["DUP", "S\"", "NIP", "READ-LINE", "EACH-LINE", "FIND-NAME", "HTTP-GET", "FORWARD"]).Select(name => origins[name])
+        );
     }
 
     [Theory(Timeout = 30_000)]
@@ -299,15 +335,23 @@ public partial class FindingTests {
 
             ## `LUNAR-DAY`
 
+            From the tides package, so `REQUIRE tides` first.
+
             ## `TIDES-A-DAY ( -- n )`
+
+            From the tides package, so `REQUIRE tides` first.
 
             The number of high tides in a lunar day.
 
             ## `HIGH-WATER ( -- a-addr )`
 
+            From the tides package, so `REQUIRE tides` first.
+
             Holds the height of the last high water, in centimetres.
 
             ## `TIDAL-RANGE ( high low -- cm )`
+
+            From the tides package, so `REQUIRE tides` first.
 
             Leaves the range of a tide in centimetres, the height of high water less the height of low water.
 
@@ -315,14 +359,16 @@ public partial class FindingTests {
             420 60 TIDAL-RANGE .  \ 360
             ```
 
-            See also: `NEXT-HIGH`, `HALF-DAY`, [`ABS`](https://ian.wold.guru/Forth/reference-arithmetic.html#ABS)
+            See also: `NEXT-HIGH`, `HALF-DAY`, [`ABS`](https://ian.wold.guru/Forth/reference.html#ABS)
 
             ## `NEXT-HIGH ( minutes1 -- minutes2 )`
+
+            From the tides package, so `REQUIRE tides` first.
 
             Leaves the time of the next high water, in minutes after midnight, from the time of the last one.
             A time of 1440 or more is on the next day.
 
-            See also: `TIDAL-RANGE`, [`FORWARD`](https://ian.wold.guru/Forth/reference-turtle-graphics.html#FORWARD)
+            See also: `TIDAL-RANGE`, [`FORWARD`](https://ian.wold.guru/Forth/reference.html#FORWARD)
 
             """;
 
@@ -336,7 +382,7 @@ public partial class FindingTests {
         Assert.Equal(0, (await Run(station, "--get")).Status);
         Assert.Equal((0, Page, ""), await Run(station, "--markdown", "--words", "tides"));
         Assert.Equal(
-            (0, $"{entry}TIDAL-RANGE is in the tides package, so REQUIRE tides first.\n\nSee also: `NEXT-HIGH`, `HALF-DAY`, [`ABS`](https://ian.wold.guru/Forth/reference-arithmetic.html#ABS)\n", ""),
+            (0, $"{entry}See also: `NEXT-HIGH`, `HALF-DAY`, [`ABS`](https://ian.wold.guru/Forth/reference.html#ABS)\n", ""),
             await Run(station, "--help", "TIDAL-RANGE", "--markdown")
         );
 
@@ -388,7 +434,7 @@ public partial class FindingTests {
 
         foreach (var page in pages) {
             var text = await File.ReadAllTextAsync(page, cancellation);
-            var linked = SiteLink().Replace(text, link => $"[`{link.Groups["name"].Value}`](https://ian.wold.guru/Forth/{link.Groups["page"].Value}.html#{Uri.EscapeDataString(link.Groups["name"].Value)})");
+            var linked = SiteLink().Replace(text, link => $"[`{link.Groups["name"].Value}`](https://ian.wold.guru/Forth/reference.html#{Uri.EscapeDataString(link.Groups["name"].Value)})");
 
             Assert.Equal((0, linked, ""), await Run(workspace, "--words", text.Split('\n', 2)[0]["# ".Length..], "--markdown"));
         }

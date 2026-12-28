@@ -81,7 +81,7 @@ public partial class LanguageServerTests {
 
         Assert.StartsWith("```forth\n: INCHES ( mm -- in )\n```\n\nTurns millimetres of rain into inches,\nrounding down.\n\nIts stack comment agrees with its code.\n", program);
         Assert.StartsWith("```forth\nDUP ( x -- x x )\n```\n\nCopies the top item on the stack.\n", builtIn);
-        Assert.Contains("(https://ian.wold.guru/Forth/reference-stack.html#DUP)", builtIn);
+        Assert.Contains("(https://ian.wold.guru/Forth/reference.html#DUP)", builtIn);
         Assert.Null(await server.Ask("textDocument/hover", "scratch.fth", 4, 0));
         Assert.Equal(0, await server.Exit());
     }

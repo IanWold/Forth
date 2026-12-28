@@ -43,7 +43,7 @@ internal static partial class ReferencePage {
         var header = record.Word is { Documented: false, Source: { } source } && help.StartsWith(source.TrimEnd(), StringComparison.Ordinal)
             ? source.TrimEnd()
             : help.Split("\n\n")[0];
-        var entry = new StringBuilder($"## `{record.Line1}`\n");
+        var entry = new StringBuilder($"## `{record.Line1}`\n\n{record.From}\n");
 
         foreach (var block in help[header.Length..].Split("\n\n").Skip(1)) {
             var lines = block.Split('\n');

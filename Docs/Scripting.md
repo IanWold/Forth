@@ -900,11 +900,13 @@ A program that runs with `--json` prints into `output` rather than onto standard
 
 `totals` has the counts of tests `passed` and `failed`, as the text form's last line does. `leaks` has a record for each file of tests that left memory allocated or files open, with its `file`, the `memory` and `files` it left, and the `places` that made them, each with a `file`, `line`, `word` and `task`. `coverage` is null without `--cover`, and with it has how many `definitions` there were, how many `ran`, and the ones that were `missed`, each with its `file`, `line` and `name`. `output` is what the files of tests printed, as it is for a program.
 
-With `--markdown`, `--help WORD` and `--words SET` print Markdown instead, laid out as the [reference](https://ian.wold.guru/Forth/reference.html)'s pages are, with a heading for each word and its stack effect, and its examples as Forth code:
+With `--markdown`, `--help WORD` and `--words SET` print Markdown instead, laid out as the [reference](https://ian.wold.guru/Forth/reference.html)'s pages are, with a heading for each word and its stack effect, a line that says where the word comes from, and its examples as Forth code:
 
 ```console
-$ ians-forth --help ABS --markdown | head -n 3
+$ ians-forth --help ABS --markdown | head -n 5
 ## `ABS ( n -- u )`
+
+From the Core word set of the Forth 2012 standard.
 
 Leaves the absolute value of a number, which is the number without its sign.
 ```

@@ -58,15 +58,15 @@ HELP AVERAGE
 \ Its stack comment agrees with its code.
 ```
 
-`LOCATE` says where a word comes from. For a word of your own, that's the file and the line where it's defined, and for a built-in word, it's the word's set and its page in the reference:
+`LOCATE` says where a word comes from. For a word of your own, that's the file and the line where it's defined, and for a built-in word, it's the word's set and its address in the reference:
 
 ```forth
 LOCATE TRIM
 \ TRIM is built in, in the Text word set.
-\ https://ian.wold.guru/Forth/reference-text.html#TRIM
+\ https://ian.wold.guru/Forth/reference.html#TRIM
 ```
 
-The reference has a page for each word set, with the help of every word in it, which is the same text that `--help` prints. Each page is there as Markdown too, at the same address with `.md` in place of `.html`, such as `https://ian.wold.guru/Forth/reference-text.md`, so an agent can read one word set as plain text rather than the whole reference. `WORDS` lists the names of all the words that the search order finds, and `ians-forth -e` runs a line of Forth in a fresh Ian's Forth, which is a quick way to try a word:
+The reference has a page for each word set, with the help of every word in it, which is the same text that `--help` prints. Each page is there as Markdown too, named for its set, such as `https://ian.wold.guru/Forth/reference-text.md` for Text, so an agent can read one word set as plain text rather than the whole reference. `WORDS` lists the names of all the words that the search order finds, and `ians-forth -e` runs a line of Forth in a fresh Ian's Forth, which is a quick way to try a word:
 
 ```console
 $ ians-forth -e 'S" 42" S>N? . .'
