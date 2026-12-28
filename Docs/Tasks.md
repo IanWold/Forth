@@ -1,4 +1,4 @@
-Tasks let a program do several things at once: wait for two servers at the same time, read a sensor while it writes a log, or share jobs out among workers. This guide starts tasks and passes work between them, then shows groups, which keep track of the tasks that a word starts, how a task's exceptions reach the rest of the program, how to cancel a task, and how to keep time. It ends with a pool of workers built from these words. It assumes you've read the [tutorial](Tutorial.md#tasks).
+Tasks let a program do several things at once: wait for two servers at the same time, read a sensor while it writes a log, or share jobs out among workers. This guide starts tasks and passes work between them, then shows groups, which keep track of the tasks that a word starts, how a task's exceptions reach the rest of the program, how to cancel a task, and how to keep time. It ends with a pool of workers built from these words. It assumes you've read the [tutorial](Tutorial.md).
 
 ## Taking turns
 

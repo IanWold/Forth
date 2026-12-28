@@ -1,10 +1,42 @@
 ## Tutorials
 
-Each tutorial builds something a step at a time. The first two are ways in, for someone new to Forth and for someone who already knows it, and the rest each build a whole program.
+Each tutorial builds something a step at a time. The first nine are the parts of Learning Forth, for someone who programs in another language and hasn't used Forth, and are best read in order, a part at a sitting. The one after them is a way in for someone who already knows Forth, and the rest each build a whole program.
 
-### [The Basics](Tutorial.md)
+### [Forth's Model](Tutorial.md)
 
-Starts at the prompt and ends with a program in a file, introducing Forth along the way. Start here if you haven't used Forth before.
+Starts where Get Started leaves off, with words that run in order, the stack, stack effects, getting help, the dictionary and reading an error. Start here if you program but haven't used Forth.
+
+### [Values and Memory](Values.md)
+
+What an item on the stack can stand for, variables, constants and values, memory of your own, numbers with fractions on a stack of their own, and text as an address and a length.
+
+### [Definitions That Read Well](Definitions.md)
+
+Turns a word that works but is hard to follow into small words with good names, stack comments that Ian's Forth checks, locals where they help, and a short stack.
+
+### [Control Flow and xts](ControlFlow.md)
+
+Decisions, counted loops and loops that test, passing words to other words as execution tokens, and quotations.
+
+### [Interpreting and Compiling](Compiling.md)
+
+What `:` does, immediate words, words that define words, word lists, and telling the standard words from Ian's Forth's own.
+
+### [Organizing a Program](Organizing.md)
+
+Programs in files, loading one file from another with `INCLUDE` and `REQUIRE`, keeping a file's helpers to itself, projects, and packages.
+
+### [Catching Errors and Closing What You Open](CatchingErrors.md)
+
+Throwing and catching exceptions, errors of your own, flags and iors, who owns what a word leaves, and scopes, which give it back however a word ends.
+
+### [A Real Program](WeatherSummary.md)
+
+Builds a command that summarizes a CSV file of weather readings, with options, messages for a file it can't read, tests, and `--build`.
+
+### [Where to Go Next](NextSteps.md)
+
+Interfaces, tasks, calling C, the rest of the guides, and Forth outside Ian's Forth.
 
 ### [Ian's Forth for Forth Programmers](Extensions.md)
 
