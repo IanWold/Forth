@@ -42,7 +42,7 @@ SHOPPING 3 ' SHORT-ITEM EACH-LINE-UP-TO  \ - mil...
 SHOPPING CLOSE-FILE THROW
 ```
 
-If reading a line fails, as it can for a file that isn't UTF-8 under `UTF8 STRICT`, both words say which line it was.
+If reading a line fails, as it can for a file that isn't UTF-8 under `UTF8 STRICT`, both words say which line it was, as [Text and bytes](Streams.md#text-and-bytes) shows.
 
 `OPEN-FILE-EXECUTE` opens a file, runs a word with the file id on top of the stack, and closes the file when the word ends, even if it throws an exception, so a word can't leave it open:
 
@@ -54,6 +54,16 @@ S" shopping.txt" R/O ' SHOUT OPEN-FILE-EXECUTE  \ - milk!
 [Memory and Resources](Memory.md) has more words like it, for memory, tables and the other things that a program gives back.
 
 The standard file words, such as `OPEN-FILE`, `READ-LINE`, and `WRITE-LINE`, work too. Files are UTF-8 text, unless they're opened with `BIN`, which reads and writes one byte at a time, and [Streams](Streams.md) shows how sockets, serial ports and other programs carry bytes.
+
+A file that isn't there stops `SLURP-FILE` with exception -38, and the message names the file. `OPEN-FILE` leaves an ior instead, -69, which `THROW` reports in the same words, so a program that can do without the file checks the ior, or asks `FILE-EXISTS?` first:
+
+```forth
+S" groceries.txt" SLURP-FILE  \ SLURP-FILE: File not found: groceries.txt
+S" groceries.txt" R/O OPEN-FILE NIP .  \ -69
+S" groceries.txt" FILE-EXISTS? .  \ 0
+```
+
+A file that's there but can't be read or written, such as one that only another user may read, or one in a folder that doesn't exist, gives -37, with the system's reason after the file's name, such as "SLURP-FILE: Unable to read /etc/shadow: Access to the path '/etc/shadow' is denied."
 
 ## Copying, and files in memory
 

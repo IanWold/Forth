@@ -2,7 +2,7 @@ Ian's Forth reads and writes JSON and CSV, reads XML, and fills in templates for
 
 The words for JSON and XML are in word lists of their own, so their names stay out of your program's way until you ask for them with `ALSO JSON` or `ALSO XML`. The words that write add to the string in a variable, or write to a file, so a document too big for a string can go out a part at a time. Since the data often comes from somewhere else, every reader checks what it reads, and has limits, as [Data you didn't write](#data-you-didnt-write) explains.
 
-This guide assumes you've read the [tutorial](Tutorial.md). [Text](Text.md) has the words for the strings inside a document, and [Collections](Collections.md) has the tables and vectors to keep what you read in.
+This guide assumes you've read [Learning Forth](Tutorial.md). [Text](Text.md) has the words for the strings inside a document, and [Collections](Collections.md) has the tables and vectors to keep what you read in.
 
 ## Reading JSON
 
@@ -33,6 +33,12 @@ S" users" DOC JSON-COUNT .  \ 2
 ```
 
 `JSON$@` reads a string, and `JSON@` reads a whole number, or -1 for true and 0 for false. `JSONF@` reads any number onto the float stack, and `JSON-COUNT` tells how many items an array has, or how many keys an object has.
+
+A path that leads nowhere throws -272, and the message says how far it got:
+
+```forth
+S" users[2].name" DOC JSON$@  \ JSON$@: Requires users[2] to exist, but users has 2 items.
+```
 
 With `FORMAT` to fill in the index, a loop can go through every item. `FREE` gives the document back at the end:
 
@@ -97,7 +103,13 @@ S" users" USERS ' .USER EACH-JSON-ITEM  \ users[0]: Ada
 USERS CLOSE-FILE THROW
 ```
 
-A `[*]` in the path stands for every index, so `[*].readings` goes through the readings of every record in an array. `READ-JSON` reads just the next value, and leaves a handle to free with `FREE` and a flag that's false at the end of the file. All three read from any file id, such as a pipe, a socket or `STDIN`. When a file ends partway through a value, they throw exception -39, and the message tells where the value started.
+A `[*]` in the path stands for every index, so `[*].readings` goes through the readings of every record in an array. `READ-JSON` reads just the next value, and leaves a handle to free with `FREE` and a flag that's false at the end of the file. All three read from any file id, such as a pipe, a socket or `STDIN`. When a file ends partway through a value, they throw exception -39, and the message tells where the value started:
+
+```forth
+S\" {\"station\": \"ws-07\", \"temp\"" S>FILE VALUE CUT-SHORT
+CUT-SHORT ' .READING EACH-JSON-VALUE  \ EACH-JSON-VALUE: Requires the rest of the JSON value that starts at line 1, column 1, but the file ends at line 1, column 28.
+CUT-SHORT CLOSE-FILE THROW
+```
 
 ## Writing JSON
 
@@ -112,6 +124,13 @@ OUT JSON{
 OUT }JSON
 OUT $@ TYPE  \ {"name":"Ada","langs":["en","fr"],"active":true}
 OUT $FREE
+```
+
+A key outside an object, or a value where a key should be, throws -270 with what's wrong:
+
+```forth
+VARIABLE LOOSE
+S" name" LOOSE JSON-KEY  \ JSON-KEY: Requires JSON{ before JSON-KEY, because keys go in objects.
 ```
 
 After a line break, the next value starts a new line of its own, which is how JSON Lines files keep one value on each line:
@@ -167,12 +186,14 @@ ALSO XML
 S" feed.xml" SLURP-FILE  2DUP S>XML VALUE FEED  DROP FREE THROW
 ```
 
-A path to an element is written like a path in JSON. It starts inside the outermost element, which is `rss` here, and has the name of an element after each dot, with an index in brackets, counting from 0, when there's more than one with that name. `XML$@` leaves the text of an element, with `&amp;` and the other entities turned into the characters they stand for, and `XML-COUNT` tells how many elements a path leads to:
+A path to an element is written like a path in JSON. It starts inside the outermost element, which is `rss` here, and has the name of an element after each dot, with an index in brackets, counting from 0, when there's more than one with that name. `XML$@` leaves the text of an element, with `&amp;` and the other entities turned into the characters they stand for, and `XML-COUNT` tells how many elements a path leads to. A path that leads to none, such as `channel.link`, since the links are in the items, throws -282, and `XML?` checks first:
 
 ```forth
 S" channel.title" FEED XML$@ TYPE  \ Ada's Notes
 S" channel.item[1].title" FEED XML$@ TYPE  \ Notes & Translations
 S" channel.item" FEED XML-COUNT .  \ 2
+S" channel.link" FEED XML$@  \ XML$@: Requires channel.link to exist.
+S" channel.link" FEED XML? .  \ 0
 ```
 
 An attribute goes at the end of a path, after `.@`, or after `@` for an attribute of the outermost element:
@@ -194,7 +215,7 @@ With `FORMAT` to fill in the index, a loop can go through every item. The dates 
 FEED FREE THROW
 ```
 
-`XML?` checks whether there's an element or an attribute at a path, for when there might not be one, since `XML$@` and `XML-COUNT` throw when there's nothing there. `XML-NAME@` gives the names of the elements inside one, for documents whose names you don't know in advance. A prefix is part of a name, as in `atom:link`. The DOCTYPE is skipped, so the entities that it defines stay as they're written.
+`XML?` works for an attribute too, and `XML-COUNT` throws as `XML$@` does when there's nothing there. `XML-NAME@` gives the names of the elements inside one, for documents whose names you don't know in advance. A prefix is part of a name, as in `atom:link`. The DOCTYPE is skipped, so the entities that it defines stay as they're written.
 
 `S>XML` needs the whole document in a string. `EACH-XML-ELEMENT` reads an open file as it goes instead, and runs a word on each element at a path as soon as the element ends, with a handle to that element alone. The path is written as for `S>XML`, without indexes or attributes, so `channel.item` is each item in turn:
 
@@ -249,7 +270,7 @@ PEOPLE CLOSE-FILE THROW
 
 A field in double quotes can hold commas and line breaks, and two double quotes in a row stand for one. The strings only last until the word finishes, so copy any that you want to keep.
 
-CSV that's already in memory, such as the body of a page that `HTTP-GET` fetched, becomes a file that `EACH-ROW` reads with `S>FILE`:
+CSV that's already in memory, such as the body of a page that the [net package](Networking.md#web-pages)'s `HTTP-GET` fetched, becomes a file that `EACH-ROW` reads with `S>FILE`:
 
 ```forth
 S\" item,price\nbread,2\n" S>FILE VALUE PRICES
@@ -258,7 +279,26 @@ PRICES ' .ROW EACH-ROW  \ item: price
 PRICES CLOSE-FILE THROW
 ```
 
-To read tab-separated values, store a tab in `CSV-SEPARATOR` with `9 TO CSV-SEPARATOR`, and for a file that puts something other than double quotes around its fields, store that in `CSV-QUOTE`. `READ-CSV`, which Gforth has as well, is another way to read CSV: it takes a file's name, and runs a word on each field, along with the field's place in its row and the row's number.
+A file that ends inside a field's quotes, as one cut short can, throws -39 once `EACH-ROW` reaches the end, after running the word on the rows before it:
+
+```forth
+S\" name,born\n\"Hopper, Grace,1906\n" S>FILE TO PRICES
+PRICES ' .ROW EACH-ROW  \ name: born
+\ EACH-ROW: Requires a " to close the field that starts with one, field 1 of row 2, but the file ends first.
+PRICES CLOSE-FILE THROW
+```
+
+To read tab-separated values, store a tab in `CSV-SEPARATOR`, and for a file that puts something other than double quotes around its fields, store that in `CSV-QUOTE`:
+
+```forth
+9 TO CSV-SEPARATOR
+S\" item\tprice\nbread\t2\n" S>FILE TO PRICES
+PRICES ' .ROW EACH-ROW  \ item: price
+\ bread: 2
+PRICES CLOSE-FILE THROW  ',' TO CSV-SEPARATOR
+```
+
+`READ-CSV`, which Gforth has as well, is another way to read CSV: it takes a file's name, and runs a word on each field, along with the field's place in its row and the row's number.
 
 `WRITE-ROW` writes a row to an open file. It takes the fields as strings and then the number of fields, as `EACH-ROW` gives them, and puts quotes only around the fields that need them:
 
@@ -364,6 +404,12 @@ STOCK-REPORT EXECUTE
 
 The code in all the blocks goes into one definition, so the quotation that `EACH-KEY` runs starts in one block and ends in another, with a line of text in between. A line with nothing on it but blocks, and spaces before or after them, doesn't print its line break, so the lines that start and end the quotation don't leave blank lines, while a space or a tab between two blocks prints as it is, so a line can hold a row of a table. `EXECUTE` runs a template, `>STRING-EXECUTE` makes a string of what it prints, and `OUTFILE-EXECUTE` writes it to a file.
 
+The code is compiled when the template is made, so a mistake in it stops `TEMPLATE` or `TEMPLATE-FILE` rather than each run, and the message says which line of the template it's on:
+
+```forth
+S" Dear {{ CUSTOMER TYPE }}," TEMPLATE  \ TEMPLATE: Line 1 of the template: CUSTOMER: Unable to recognize word.
+```
+
 In a web page, what the code prints has to be escaped, or a name such as `<script>` would become part of the page. Templates made while `HTML-ESCAPE` is `TRUE` escape what their code prints, while their own text prints as it is. As Go's html/template does, they follow the page as it's printed, and escape each value to suit where it lands. In text and attributes, that's what `>HTML` does. A link has to start with `http:`, `https:` or `mailto:`, or have no scheme, or it becomes `#ZgotmplZ`, Go's marker, so `javascript:` can't get in:
 
 ```forth
@@ -396,13 +442,6 @@ S\" {\"station\": \"North ridge\", \"wind\": 12,}" ' S>JSON CATCH .  2DROP  \ -2
 PREVIOUS
 ```
 
-The decoders tell input that stops partway apart from input that's wrong. `UTF8>` throws -39 for bytes that end in the middle of a character, as they can when they arrive from a socket a few at a time, and -273 for bytes that can never be UTF-8, so a program knows whether to wait for more or to give up:
-
-```forth
-S" 636166c3" HEX> ' UTF8> CATCH .  2DROP  \ -39
-S" 636166c328" HEX> ' UTF8> CATCH .  2DROP  \ -273
-```
-
-`GUNZIP`, `INFLATE`, `PEM>` and `URL>` do the same, and the CSV words throw -39 for a file that ends inside quotes, while `BASE64>` and `BASE32>` are lenient, as most programs that read them are, so check that a key or a token decodes to as many bytes as it should.
+The decoders tell input that stops partway apart from input that's wrong. `UTF8>` throws -39 for bytes that end in the middle of a character, as they can when they arrive from a socket a few at a time, and -273 for bytes that can never be UTF-8, so a program knows whether to wait for more or to give up, as [Encodings and Hashes](Encodings.md#bytes-base64-and-hashes) shows. `GUNZIP`, `INFLATE`, `PEM>` and `URL>` do the same, and the CSV words throw -39 for a file that ends inside quotes, while `BASE64>` and `BASE32>` are lenient, as most programs that read them are, so check that a key or a token decodes to as many bytes as it should.
 
 Each reader also has limits, so that a few bytes of input can't make it nest forever, fill memory or work for minutes: JSON and XML nest up to 1,000 deep, a CSV row has up to 65,536 fields, a zip file lists up to 1,000,000 files, and `JSON@` refuses a number written with more than 4,300 digits. Each word's help gives its limits. A regular expression stops matching after `REGEX-TIMEOUT` milliseconds, 5,000 unless you change it, since some patterns backtrack for hours on text made for them, and `TIMEOUT-EXECUTE` puts a limit on everything a word does.

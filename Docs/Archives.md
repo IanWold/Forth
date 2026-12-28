@@ -27,7 +27,11 @@ S" cmp -s access.log.gz streamed.log.gz && echo same" SYSTEM  \ same
 
 Until it's closed, the gzip data is cut off. One that's still open when the program ends, at `BYE` or the end of its file, is closed then, before the file under it, since Ian's Forth closes the files a program left open newest first, so `CLOSE-FILE` is for finishing it sooner. `FLUSH-FILE` writes out what it has so far, so that `zcat`, or `OPEN-GUNZIP` in another program, can read every line written up to then, as `tail -f` would. Each flush costs a few bytes and some of the compression, so flush when a reader needs the lines, rather than after each one.
 
-`DEFLATE` and `INFLATE` do the same for deflate data without gzip's header, which is how zip files and PNG pictures keep it. `INFLATE` also reads the zlib format, which Python's `zlib.compress` writes.
+`DEFLATE` and `INFLATE` do the same for deflate data without gzip's header, which is how zip files and PNG pictures keep it. `INFLATE` also reads the zlib format, which Python's `zlib.compress` writes:
+
+```forth
+LOG $@ DEFLATE INFLATE NIP .  \ 17890
+```
 
 ## Reading a gzipped log a line at a time
 
@@ -71,7 +75,15 @@ S" cut.log.gz" R/O ' .VISITS OPEN-FILE-EXECUTE
 \ OPEN-FILE-EXECUTE: .VISITS: OPEN-GUNZIP-EXECUTE: AS-TEXT: OPEN-TEXT-EXECUTE: .LINES: EACH-LINE: Unable to read line 1: Requires the rest of the compressed data, but it ends at byte 30.
 ```
 
-A file that isn't gzip data at all throws as soon as it's read, with a message that says so. [Analyzing Logs](LogReader.md) builds a whole program on these words, which reads today's log and the rotated ones beside it, some gzipped and some not, as one stream, and counts the lines it can't make sense of rather than stopping at them.
+A file that isn't gzip data at all throws as soon as it's read, with a message that says so:
+
+```forth
+S\" Zoë signed in\n" S" plain.log" SPIT-FILE
+S" plain.log" R/O ' .VISITS OPEN-FILE-EXECUTE
+\ OPEN-FILE-EXECUTE: .VISITS: OPEN-GUNZIP-EXECUTE: AS-TEXT: OPEN-TEXT-EXECUTE: .LINES: EACH-LINE: Unable to read line 1: Requires gzip data, which starts with the bytes 31 and 139, at byte 0.
+```
+
+[Analyzing Logs](LogReader.md) builds a whole program on these words, which reads today's log and the rotated ones beside it, some gzipped and some not, as one stream, and counts the lines it can't make sense of rather than stopping at them.
 
 ## Tar and zip files
 
@@ -141,7 +153,7 @@ ALSO XML
 PREVIOUS
 ```
 
-`S>XML-EXECUTE` reads the XML, runs `EACH-STRING` with the document on top of the stack, and gives the document back when `EACH-STRING` ends, even if the word that it runs on each string throws. `S" budget.xlsx" ' .NAME SHEET-STRINGS` would print each one on a line of its own.
+`S>XML-EXECUTE` reads the XML, runs `EACH-STRING` with the document on top of the stack, and gives the document back when `EACH-STRING` ends, even if the word that it runs on each string throws. A spreadsheet has more files than `xl/sharedStrings.xml`, but that one is enough for `SHEET-STRINGS`, so [Writing an archive](#writing-an-archive) makes one to try it on.
 
 ## Writing an archive
 
@@ -158,6 +170,16 @@ S" stations.zip" ' .NAME EACH-ZIP-FILE  \ stations/ws-07.csv
 ```
 
 An archive is written one file at a time, so `CREATE-FILE` gives -63 until the file before it is closed, and nothing in it can be read back until `FREE` has finished it. Folders come from the `/` in the names, as they do in zip files, so `stations/` needs no `MAKE-DIR`. Each file has the time from the task's clock when it was made, so under `FAKE-CLOCK-EXECUTE` the same files make the same archive byte for byte, and a build that checks its archives in only changes them when what's in them changes.
+
+A zip file made this way can be a spreadsheet for `SHEET-STRINGS`, from [Tar and zip files](#tar-and-zip-files), with only the file of text in it:
+
+```forth
+: WRITE-SHEET ( -- )  S" <sst><si><t>Rent</t></si><si><t>Bus fares</t></si></sst>" S" xl/sharedStrings.xml" SPIT-FILE ;
+: WRITE-BUDGET ( fileid -- )  CREATE-ZIP-SYSTEM  DUP ['] WRITE-SHEET FILE-SYSTEM-EXECUTE  FREE THROW ;
+S" budget.xlsx" W/O BIN ' WRITE-BUDGET CREATE-FILE-EXECUTE
+S" budget.xlsx" ' .NAME SHEET-STRINGS  \ Rent
+\ Bus fares
+```
 
 `CREATE-TAR-SYSTEM` does the same for a tar file, and `OPEN-GZIP` under it makes a `.tar.gz`. A tar file has each file's size ahead of what's in it, so the file system holds each file in memory, or in a temporary file once it passes 16 MiB, until `CLOSE-FILE`. `RESIZE-FILE` on a new file gives its size first, and then a big file goes straight through instead:
 

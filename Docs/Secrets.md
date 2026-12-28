@@ -29,7 +29,7 @@ S" correct horse" PASSWORD? .  \ -1
 S" Correct horse" PASSWORD? .  \ 0
 ```
 
-The 600,000 rounds take about a quarter of a second on a recent x64 laptop, which nobody signing in will notice, but which makes guessing slow. On x64, OpenSSL's PBKDF2 does them about four times faster, since it uses the processor's SHA instructions and .NET doesn't give them to Ian's Forth's own code there, so in the same quarter of a second a program using OpenSSL affords four times the rounds, which is one more reason to use Argon2id for new passwords.
+The 600,000 rounds, which OWASP recommends, take about a quarter of a second on a recent x64 laptop, which nobody signing in will notice, but which makes guessing slow. `PBKDF2-SHA256`'s help says how that compares with OpenSSL's PBKDF2 on each kind of processor, which is one more reason to use Argon2id for new passwords.
 
 ## Two-factor codes
 
@@ -43,7 +43,7 @@ CREATE STEP 8 CHARS ALLOT
 S" GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" BASE32> 59 TOTP .  \ 287082
 ```
 
-`BE!` writes the step as an 8-byte message, and the last byte of the signature says where to take 4 bytes from for the code. With `NOW` in place of 59, `TOTP` leaves the code that an app would show now.
+`BE!` writes the step as an 8-byte message, and the last byte of the signature says where to take 4 bytes from for the code. `$7FFFFFFF AND` clears the top bit of those 4 bytes, as the standard for these codes says, so the number is never negative, and its last six digits are the code. With `NOW` in place of 59, `TOTP` leaves the code that an app would show now.
 
 ## Encryption and signatures
 
@@ -58,6 +58,12 @@ Its keys are bytes, and `>PEM` turns bytes into text to keep in a file, which `P
 ```forth
 32 RANDOM-BYTES S" SECRET KEY" >PEM S" station.pem" SPIT-FILE
 S" station.pem" SLURP-FILE  2DUP PEM> NIP .  DROP FREE THROW  \ 32
+```
+
+`PEM>` throws -39 for text that ends before the PEM does, such as a key file that was cut short:
+
+```forth
+S" -----BEGIN SECRET KEY-----" PEM>  \ PEM>: Requires an -----END line for the -----BEGIN line at index 0, but the text ends at index 26.
 ```
 
 `ENCRYPT` encrypts bytes with a key of 32 bytes, and `DECRYPT` gives them back with the same key, or throws an exception if anyone changed them. This encrypts a file with the key from `station.pem`, and keeps the encrypted bytes in base64, since `SPIT-FILE` writes text:

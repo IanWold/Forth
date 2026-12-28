@@ -13,7 +13,16 @@ Did you mean dump or dup?
 Exit status 1
 ```
 
-When no name is that close, it suggests `--search` instead, which finds words by what they do, for when you know what you want but not what it's called. It lists the words whose names have the text in them first, then the words whose help has its words, with the ones that have more of them, or have them in their name or their help's first sentence, ahead of the rest. Each line is a word's stack effect and the first sentence of its help:
+When no name is that close, it suggests `--search` instead:
+
+```console
+$ ians-forth --help quaternion; echo "Exit status $?"
+Unable to recognize quaternion.
+Try ians-forth --search 'quaternion', which looks through the help as well as the names.
+Exit status 1
+```
+
+`--search` finds words by what they do, for when you know what you want but not what it's called. It lists the words whose names have the text in them first, then the words whose help has its words, with the ones that have more of them, or have them in their name or their help's first sentence, ahead of the rest. Each line is a word's stack effect and the first sentence of its help:
 
 ```console
 $ ians-forth --search square root | head -3
