@@ -5,6 +5,9 @@ using System.Text.Unicode;
 namespace Forth;
 
 internal class Request(Connection connection, string method, string target, string version) {
+    public const int PartLimit = 1000;
+    public const int PartHeadLimit = 16 * 1024;
+
     private readonly List<long> owned = [];
     private readonly Dictionary<string, (long Address, long Length)> kept = [];
     private readonly List<string> answering = [];
@@ -40,7 +43,7 @@ internal class Request(Connection connection, string method, string target, stri
     public void Add(string line) =>
         answering.Add(line);
 
-    public bool Understood() {
+    public int Understood() {
         var question = Target.IndexOf('?');
         var path = question < 0 ? Target : Target[..question];
 
@@ -50,15 +53,15 @@ internal class Request(Connection connection, string method, string target, stri
         }
         else if (path == "*") {
             if (Method != "OPTIONS" || question >= 0) {
-                return false;
+                return 400;
             }
         }
         else if (!path.StartsWith('/')) {
-            return false;
+            return 400;
         }
 
-        if (Decoded(path, plus: false) is not { } decoded || decoded.Contains('\0') || decoded.Contains('\\')) {
-            return false;
+        if (Decoded(path, plus: false) is not { } decoded || decoded.Contains('\0') || decoded.Contains('\\') || Escapes(decoded)) {
+            return 400;
         }
 
         Path = decoded;
@@ -68,16 +71,16 @@ internal class Request(Connection connection, string method, string target, stri
         }
 
         if (question >= 0 && !Pairs(Target[(question + 1)..], Query)) {
-            return false;
+            return 400;
         }
 
         var type = Header("Content-Type");
 
         if (Media(type, "application/x-www-form-urlencoded")) {
-            return Pairs(Encoding.Latin1.GetString(Body), Fields);
+            return Pairs(Encoding.Latin1.GetString(Body), Fields) ? 0 : 400;
         }
 
-        return Body.Length == 0 || !Media(type, "multipart/form-data") || Multipart(Parameter(type, "boundary"));
+        return Body.Length == 0 || !Media(type, "multipart/form-data") ? 0 : Multipart(Parameter(type, "boundary"));
     }
 
     public string Field(string name) {
@@ -203,6 +206,22 @@ internal class Request(Connection connection, string method, string target, stri
         return Utf8.IsValid(span) ? Encoding.UTF8.GetString(span) : null;
     }
 
+    private static bool Escapes(string path) {
+        var depth = 0;
+
+        foreach (var segment in path.Split('/')) {
+            if (segment == ".." && --depth < 0) {
+                return true;
+            }
+
+            if (segment is not ("" or "." or "..")) {
+                depth++;
+            }
+        }
+
+        return false;
+    }
+
     private static string Cleaned(string path) {
         List<string> segments = [];
 
@@ -290,9 +309,9 @@ internal class Request(Connection connection, string method, string target, stri
         return parts;
     }
 
-    private bool Multipart(string? boundary) {
+    private int Multipart(string? boundary) {
         if (string.IsNullOrEmpty(boundary) || boundary.Length > 70) {
-            return false;
+            return 400;
         }
 
         var body = Body.AsSpan();
@@ -301,14 +320,14 @@ internal class Request(Connection connection, string method, string target, stri
         var at = body.StartsWith(delimiter) ? 0 : body.IndexOf(next) is >= 0 and var found ? found + 2 : -1;
 
         if (at < 0) {
-            return false;
+            return 400;
         }
 
         at += delimiter.Length;
 
         while (true) {
             if (body[at..].StartsWith("--"u8)) {
-                return true;
+                return 0;
             }
 
             while (at < body.Length && body[at] is (byte)' ' or (byte)'\t') {
@@ -316,16 +335,26 @@ internal class Request(Connection connection, string method, string target, stri
             }
 
             if (!body[at..].StartsWith("\r\n"u8)) {
-                return false;
+                return 400;
             }
 
             at += 2;
 
-            var ending = body[at..].IndexOf("\r\n\r\n"u8);
+            if (Parts.Count == PartLimit) {
+                return 413;
+            }
+
+            var searched = body.Slice(at, Math.Min(body.Length - at, PartHeadLimit + 4));
+            var ending = searched.IndexOf("\r\n\r\n"u8);
+
+            if (ending < 0 && searched.Length == PartHeadLimit + 4) {
+                return 413;
+            }
+
             var close = ending < 0 ? -1 : body[(at + ending + 4)..].IndexOf(next);
 
             if (close < 0) {
-                return false;
+                return 400;
             }
 
             var disposition = "";
@@ -343,7 +372,7 @@ internal class Request(Connection connection, string method, string target, stri
             var file = Parameter(disposition, "filename");
 
             if (name is null || file is null && !Utf8.IsValid(body.Slice(start, close))) {
-                return false;
+                return 400;
             }
 
             Parts.Add(new(name, file, start, close));

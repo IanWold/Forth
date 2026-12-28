@@ -1,0 +1,5 @@
+POST /readings HTTP/1.1
+Host: garden.example.com
+Content-Length: 1234567890123456789
+
+wren

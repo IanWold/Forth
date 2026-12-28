@@ -1,0 +1,7 @@
+
+
+GET /garden HTTP/1.1
+Host: garden.example.com
+X-Length: 0
+Connection: close
+

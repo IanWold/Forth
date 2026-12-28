@@ -1,0 +1,3 @@
+GET /garden HTTP/1.2
+Host: garden.example.com
+

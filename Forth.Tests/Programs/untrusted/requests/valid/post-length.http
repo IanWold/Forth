@@ -1,0 +1,8 @@
+POST /readings HTTP/1.1
+Host: garden.example.com
+Content-Type: text/plain
+Content-Length: 16
+X-Length: 16
+Connection: close
+
+temperature=21.5

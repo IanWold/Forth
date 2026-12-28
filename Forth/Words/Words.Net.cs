@@ -464,12 +464,15 @@ internal static partial class Words {
             If the word throws an exception, the request gets 500 Internal Server Error, the exception and where it happened are written on standard error, and HTTP-SERVE goes on serving.
 
             Each connection gets a task of its own, named after the word, which answers the connection's requests one after another, so a slow request holds up only its own connection.
+            It answers up to 256 connections at once, and one more gets 503 Service Unavailable and is closed, as one is when the system won't make a thread for its task, while HTTP-SERVE goes on serving the others.
             The tasks are in a task group of HTTP-SERVE's own, as TASK-GROUP-EXECUTE makes one, so when KILL or a group around it cancels HTTP-SERVE, the requests it's answering are cancelled too, and their scopes run.
-            A connection closes once it has waited 5 seconds for a request.
+            A connection closes once it has waited 5 seconds for a request, or once an answer has gone 10 seconds without the client taking any more of it, so a client that stops reading doesn't keep its task.
             It reads HTTP/1.1 and HTTP/1.0, keeps connections open between requests, and takes bodies sent with a Content-Length or in chunks.
             A request with more than 1 MB in its first line and headers gets 431, one with a body longer than REQUEST-LIMIT gets 413, and one it can't make sense of gets 400, all without running the word.
+            Each line has to end with CR LF, and a request also gets 400 for a header folded onto the next line, a space before a header's colon, a control character such as NUL, two Content-Lengths, or a Content-Length with a Transfer-Encoding.
+            That's stricter than some servers are, so that a proxy in front of the program can't read a request as a different one.
             A request gets 408 Request Timeout, and its connection closes, if its first line and headers haven't all arrived 10 seconds after their first byte, or if its body goes 5 seconds without a byte, so a client can't hold a connection open by sending slowly.
-            A path with . or .. segments or repeated slashes gets 301 Moved Permanently to its cleaned path, and one with a NUL or a backslash gets 400, as REQUEST-PATH says, also without running the word.
+            A path with . or .. segments or repeated slashes gets 301 Moved Permanently to its cleaned path, and one with a NUL, a backslash, or a .. that climbs above the top gets 400, as REQUEST-PATH says, also without running the word.
             It answers OPTIONS * itself, with 200 and no body, since it asks about the server rather than a path, and a target of * with any other method gets 400, so REQUEST-PATH always starts with a /.
             It doesn't serve HTTPS, so a program that needs it can run behind a server that does, such as Caddy or nginx.
             On port 0, it serves on a port that the system chooses and nothing can find out, so a program that needs a free port, as a test does, makes its server with 0 CREATE-SERVER, asks SERVER-PORT, and serves on it with HTTP-SERVE-ON.
@@ -548,7 +551,7 @@ internal static partial class Words {
 
             It's decoded, so %20 is a space, and the bytes are read as UTF-8, so /caf%C3%A9 is /café.
             A + stays a +, as it does in a path.
-            A request whose path doesn't decode, or has a NUL or a backslash in it once it's decoded, gets 400 before the word runs, so a \ can't act as a folder's separator on Windows.
+            A request whose path doesn't decode, has a NUL or a backslash in it once it's decoded, or has a .. that climbs above the top, as /birds/../../notes.txt does, gets 400 before the word runs, so a \ can't act as a folder's separator on Windows.
 
             A path with . or .. segments or repeated slashes once it's decoded, such as /birds/../notes.txt, gets 301 Moved Permanently to its cleaned path, /notes.txt, with the same query, as Go's ServeMux does, so the word never sees one.
             A %2F decodes to a /, so it's cleaned too, and HTTP-GET follows the 301, as it does here with the server above:
@@ -657,13 +660,15 @@ internal static partial class Words {
 
             It reads the two kinds of form that browsers send: application/x-www-form-urlencoded, decoded as REQUEST-QUERY decodes a query, and multipart/form-data, which forms that upload files use.
             For a field that holds an uploaded file, it leaves the file's name as the browser sent it, and SAVE-UPLOAD saves the file.
+            That name comes from the client and can hold folders and .. segments, so a program that makes a file's name from it checks where it leads first, with PATH-CLEAN, or with RELATIVE-PATH from the folder it saves to.
             Upper and lower case are different in the name, and when the form has the name more than once, it leaves the first value.
             A request whose form doesn't decode gets 400 before the word runs.
+            A multipart form gets 400 if its boundary is longer than 70 characters or it has no final boundary, and 413 if it has more than 1,000 parts or a part with more than 16 KB of headers.
             It throws exception -21 outside the word that HTTP-SERVE runs.
 
             REQUEST-FORM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: HTTP-SERVE, SAVE-UPLOAD, REQUEST-QUERY, REQUEST-BODY
+            See also: HTTP-SERVE, SAVE-UPLOAD, REQUEST-QUERY, REQUEST-BODY, PATH-CLEAN, RELATIVE-PATH
             """,
             Lifetime.Owner("The string", "the request's", "the word that HTTP-SERVE runs returns")
         ] =
@@ -1634,9 +1639,15 @@ internal static partial class Words {
                 ? "HTTP-SERVE-ON"
                 : "HTTP-SERVE";
         List<long> tasks = [];
+        List<(Socket Socket, Task Turning)> turned = [];
 
         var accepting = new Word(serving => {
             var scheduler = serving.Scheduler;
+
+            void TurnAway(Socket socket) {
+                turned.RemoveAll(away => away.Turning.IsCompleted);
+                turned.Add((socket, Connection.TurnAway(socket, lingering: turned.Count < Connection.Most)));
+            }
 
             while (true) {
                 if (server.Closed) {
@@ -1679,6 +1690,11 @@ internal static partial class Words {
                 var socket = accept.Result;
                 socket.NoDelay = true;
 
+                if (tasks.Count >= Connection.Most) {
+                    TurnAway(socket);
+                    continue;
+                }
+
                 if (!serving.Memory.TryAllocate(State.UserSize, out var address)) {
                     socket.Dispose();
                     return Errors.Thrown(-59);
@@ -1692,9 +1708,14 @@ internal static partial class Words {
                 if (scheduler.Start(address, new Word(visiting => Visit(visiting, connection, visit))) is Error refused) {
                     scheduler.ForgetBlock(address);
                     serving.Memory.TryFree(address);
-                    connection.Close();
 
-                    return refused;
+                    if (refused.Code != Errors.AllocateFailed) {
+                        connection.Close();
+                        return refused;
+                    }
+
+                    TurnAway(socket);
+                    continue;
                 }
 
                 tasks.Add(address);
@@ -1714,6 +1735,10 @@ internal static partial class Words {
                     state.Scheduler.ForgetBlock(task);
                     state.Memory.TryFree(task);
                 }
+            }
+
+            foreach (var (socket, _) in turned) {
+                socket.Dispose();
             }
         }
     });

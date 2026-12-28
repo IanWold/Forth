@@ -1,0 +1,3 @@
+GET /garden?bird=%E2%98 HTTP/1.1
+Host: garden.example.com
+

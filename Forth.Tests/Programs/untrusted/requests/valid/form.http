@@ -1,0 +1,8 @@
+POST /birds HTTP/1.1
+Host: garden.example.com
+Content-Type: application/x-www-form-urlencoded
+Content-Length: 28
+X-Length: 28
+Connection: close
+
+bird=blue+tit&note=caf%C3%A9

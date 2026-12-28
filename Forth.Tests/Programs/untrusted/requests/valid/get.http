@@ -1,0 +1,7 @@
+GET /garden/robin?bird=wren&count=2 HTTP/1.1
+Host: garden.example.com
+User-Agent: corpus
+X-Bird: robin
+X-Length: 0
+Connection: close
+
