@@ -213,7 +213,7 @@ internal static unsafe partial class Callbacks {
                 }
             }
 
-            if (callback.Word.Call(state) is Error failed) {
+            if (callback.Word.CallHeld(state) is Error failed) {
                 return Failed(failed);
             }
 

@@ -36,9 +36,9 @@ internal class Instance(Implementation implementation, long value, long opened) 
             stack.Push(argument);
         }
 
-        switch (method.Call(state)) {
+        switch (method.CallHeld(state)) {
             case Error error:
-                throw new Interruption(error);
+                throw new Interruption(Library.Outside(error));
             case Bye:
                 throw new Interruption(new Error(Errors.Unsupported, $"Cannot use BYE in {name} in {Implementation.Name}."));
         }

@@ -40,7 +40,7 @@ internal class Library {
         };
     }
 
-    private static Error Outside(Error error) {
+    public static Error Outside(Error error) {
         if (error.Located) {
             return error;
         }

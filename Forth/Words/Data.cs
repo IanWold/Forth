@@ -24,4 +24,4 @@ internal record DoubleValue(long Address) : Data(Address, state => {
 });
 
 internal record Deferred(long Address) : Data(Address, state =>
-    state.TryGetWord(state.Memory[Address], out var word) ? word.Call(state) : new Error(Errors.Unset, "Requires an action set with IS."));
+    state.TryGetWord(state.Memory[Address], out var word) ? word.CallHeld(state) : new Error(Errors.Unset, "Requires an action set with IS."));

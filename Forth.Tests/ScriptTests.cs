@@ -253,6 +253,41 @@ public partial class ScriptTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task TlsFailuresNameTheWordAndThePackage() {
+        static async Task<(string Output, string Errors)> Printed(string workspace, CancellationToken cancellation, params string[] arguments) {
+            using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), arguments) {
+                WorkingDirectory = workspace,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            })!;
+            var output = forth.StandardOutput.ReadToEndAsync(cancellation);
+            var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+            await forth.WaitForExitAsync(cancellation);
+
+            return (await output, await errors);
+        }
+
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(TlsFailuresNameTheWordAndThePackage));
+        var connect = """
+            REQUIRE net
+            ALSO NET
+            : CONNECT ( -- )  S" 127.0.0.1" 8766 OPEN-TLS-SOCKET CLOSE-FILE THROW ;
+            """;
+
+        WebServer.Start();
+
+        await File.WriteAllTextAsync(Path.Combine(workspace, "connect.fth"), $"{connect}\n' CONNECT CATCH . -274 ERROR$ TYPE CR\nCONNECT\n", cancellation);
+
+        var (output, errors) = await Printed(workspace, cancellation, "connect.fth");
+
+        Assert.StartsWith("-274 net: Unable to connect to 127.0.0.1 on port 8766: ", output);
+        Assert.StartsWith("connect.fth:5:1: error: OPEN-TLS-SOCKET: net: Unable to connect to 127.0.0.1 on port 8766: ", errors);
+        Assert.StartsWith("CONNECT: OPEN-TLS-SOCKET: net: Unable to connect to 127.0.0.1 on port 8766: ", (await Printed(workspace, cancellation, "-e", $"{connect} CONNECT")).Errors);
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task EditOpensTheEditor() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Uses a shell script as the editor.");
 

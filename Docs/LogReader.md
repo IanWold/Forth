@@ -254,7 +254,7 @@ S" access.log" SHOW-LOG
 \ 2026-12-14T09:32:00Z 192.0.2.40 - - 400 0 0ms
 \ 2026-12-14T09:35:30Z 192.0.2.21 GET /readings 200 5307 9ms
 S" error.log" SHOW-LOG
-\ SHOW-LOG: SCOPE-EXECUTE: OPEN-LOG: OPEN-PART: File not found: error.log
+\ SHOW-LOG: OPEN-LOG: OPEN-PART: File not found: error.log
 ```
 
 ## The report

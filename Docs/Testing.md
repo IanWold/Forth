@@ -295,7 +295,7 @@ Nothing reached the disk, and each test starts from an empty file system, so a t
 
 ```forth
 : FRESH-SCORE ( fs -- n )  ['] LOAD-SCORE FILE-SYSTEM-EXECUTE ;
-' FRESH-SCORE MEMORY-SYSTEM-EXECUTE  \ MEMORY-SYSTEM-EXECUTE: FRESH-SCORE: FILE-SYSTEM-EXECUTE: LOAD-SCORE: SLURP-FILE: File not found: score.txt
+' FRESH-SCORE MEMORY-SYSTEM-EXECUTE  \ FRESH-SCORE: LOAD-SCORE: SLURP-FILE: File not found: score.txt
 ```
 
 Packages still come from the disk, and so do the files that a command run with `RUN` or `SYSTEM` reads, since it's another program. A test that needs a folder of files to read can keep them in a zip file instead, and read it with `ZIP-SYSTEM-EXECUTE`, as [File Systems](FileSystems.md) shows.

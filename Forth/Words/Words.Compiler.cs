@@ -1764,7 +1764,7 @@ internal static partial class Words {
                     }
 
                     state.Depth = calls;
-                    result = Unwind(state, later, scopes, Errors.OutOfMemory().Within(word), false);
+                    result = Unwind(state, later, scopes, Errors.OutOfMemory().Within(word, given: true), false);
                 }
 
                 if (result is Ok) {
