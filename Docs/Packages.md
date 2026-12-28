@@ -169,26 +169,18 @@ END-PACKAGE
 
 New words go into a list of the package's own after `PACKAGE`, and `PUBLIC` sends the words after it to the list they went to before, which is the package's word list when `REQUIRE` loads it. `PRIVATE` switches back again, and `END-PACKAGE` takes the package's own list away, so only `.SQUARE` can use `SIDES`. Errors leave the private words out too: when one throws, the message and the trace go only as far as the public word that the program called, and the message says which package it came from. The package's own tests load its file by its path, not as a package, so they see every word.
 
-If your package keeps something for each task, such as a setting or what's queued for its next call, keep it in a user variable from `+USER`, since each task has its own copy. A word that changes one and then fails would leave the change behind, so `CATCH-RESTORES` has `CATCH` put the variable back as it was when `CATCH` started, whenever the word it runs throws, as it puts back the stack. A weather station's package might queue readings for its next upload, as `HTTP-HEADER` queues headers for the next request, and a reading queued by a word that failed shouldn't go with the upload:
+If your package keeps something for each task, such as a setting or what's queued for its next call, keep it in a user variable from `+USER`, since each task has its own copy. A word that changes one and then fails would leave the change behind, so `CATCH-RESTORES` has `CATCH` put the variable back as it was when `CATCH` started, whenever the word it runs throws, as it puts back the stack. A weather station's package might add up the rain for its next report, as `HTTP-HEADER` queues headers for the next request, and rain added by a word that failed shouldn't go in the report:
 
 ```forth
-1 CELLS +USER QUEUED
-1 CELLS +USER UPLOADED
-8 CELLS +USER READINGS
-QUEUED CATCH-RESTORES
-: WAITING ( -- u )  QUEUED @ UPLOADED @ - 0 MAX ;
-: QUEUE ( n -- )  WAITING 8 = ABORT" The queue is full."  QUEUED @ UPLOADED @ MAX QUEUED !  READINGS WAITING CELLS + !  1 QUEUED +! ;
-: UPLOAD ( -- )  WAITING 0 ?DO  READINGS I CELLS + ?  LOOP  QUEUED @ UPLOADED ! ;
-: QUEUE-THEN-FAIL ( -- )  25 QUEUE  7 THROW ;
-21 QUEUE  ' QUEUE-THEN-FAIL CATCH .  UPLOAD  \ 7 21
+1 CELLS +USER RAIN
+RAIN CATCH-RESTORES
+: ADD-RAIN ( mm -- )  RAIN +! ;
+: REPORT ( -- )  RAIN ?  0 RAIN ! ;
+: ADD-THEN-FAIL ( -- )  5 ADD-RAIN  7 THROW ;
+2 ADD-RAIN  ' ADD-THEN-FAIL CATCH .  REPORT  \ 7 2
 ```
 
-`QUEUED` counts every reading the task has queued and `UPLOADED` the ones that have gone, so the readings waiting are the difference, and putting `QUEUED` back drops only the ones queued since the `CATCH` started. The count only goes up because the word that failed might have uploaded first. A count that started again at 0 after each upload would then go back to readings that had already gone, and the next upload would send whatever had been queued in their place. This one goes back to no more than `UPLOADED`, which `WAITING` takes as nothing waiting, and `QUEUE` catches it up before it adds a reading:
-
-```forth
-: UPLOAD-THEN-FAIL ( -- )  UPLOAD  23 QUEUE  7 THROW ;
-22 QUEUE  ' UPLOAD-THEN-FAIL CATCH .  24 QUEUE  UPLOAD  \ 22 7 24
-```
+The 5 millimetres that `ADD-THEN-FAIL` added are gone once it fails, and the 2 from before the `CATCH` stay for the report. Putting `RAIN` back is only right because `ADD-THEN-FAIL` doesn't report, though. A word that reported and then failed would get back the rain it had reported, and the next report would count it again. If your package's words can do that, keep two totals instead: all the rain added, registered with `CATCH-RESTORES`, and all the rain reported, which isn't. The rain waiting is the difference. A failure can then take the first back below the second, so bring it up to the second before adding to it or reporting.
 
 Register a variable as the package loads, since a `CATCH` that was already running when it was registered doesn't put it back. A line at the prompt that fails puts it back too, as a `CATCH` around the line would.
 

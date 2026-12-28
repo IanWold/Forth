@@ -6,7 +6,7 @@ The standard leaves some things to each system, and asks each one to say what it
 
 ## Differences that catch code out
 
-Most of the choices below never matter to a program, but a few differ from other Forths often enough to catch code that's moved from one to another. Portable code doesn't count on any one answer to these.
+Most of the choices below never matter to a program, but a few differ from other Forths often enough to catch code out when you move it from one to another. If your code has to run on other Forths too, don't count on any one answer to these.
 
 Memory is counted in cells in Ian's Forth, where a cell and a character each take one address, and a character is a whole Unicode character, so a string's length counts characters rather than bytes. In many Forths a cell takes eight addresses and a character one byte. Portable code writes `CELLS`, `CELL+`, `CHARS` and `CHAR+` rather than numbers, and doesn't count on a string's length being its size in bytes:
 
@@ -324,4 +324,4 @@ The ambiguous conditions:
 
 A few words that the standard doesn't have come with Ian's Forth anyway, such as Gforth's `CLEARSTACK`, which empties the stack. Many more are for everyday programming, such as scripting, JSON and networking, and [Ian's Forth for Forth Programmers](Extensions.md#whats-worth-using) introduces them.
 
-To find which of them a program uses, `ians-forth --portability` reads it and lists each word that isn't in the 2012 standard, with where it's used and whether Gforth has it too, as [Standard Forth and Ian's Forth](Portability.md) shows.
+To find which of them your program uses, `ians-forth --portability` reads it and lists each word that isn't in the 2012 standard, with where it's used and whether Gforth has it too, as [Standard Forth and Ian's Forth](Portability.md) shows.

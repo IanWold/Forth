@@ -1,4 +1,4 @@
-A stream is a file id that's read or written in order, such as a socket, a pipe, a serial port or standard input, rather than a file that you can move about in. This guide shows you how to read text and bytes from streams, put layers over them that join, limit, count and hash what passes through, write to several at once, join two tasks with a pipe, and make a file id of your own in Forth. [Files and Streams](FilesAndStreams.md) says how file ids work, and who closes them.
+A stream is a file id that's read or written in order, such as a socket, a pipe, a serial port or standard input, rather than a file that you can move about in. This guide shows you how to read text and bytes from streams, even when they arrive in pieces, put layers over them that join, limit, count and hash what passes through, write to several at once, join two tasks with a pipe, and make a file id of your own in Forth. [Files and Streams](FilesAndStreams.md) says how file ids work, and who closes them.
 
 ## Text and bytes
 
@@ -52,9 +52,34 @@ $ printf 'hello' | ians-forth hash.fth
 
 The file id that `>BYTES` leaves belongs to the one it was given, so close only that one, when you've finished with both.
 
+## Reads that arrive in pieces
+
+A read from a socket, a pipe or a serial port leaves what has arrived, which can be less than was asked for, and the next read leaves more. `READ-LINE`, `EACH-LINE` and `SLURP-FID` put the pieces together, and `READ-LINE` ends a line at a carriage return without waiting to see whether a line feed follows, so a device that ends its lines with a carriage return is answered at once. `READ-EXACTLY` waits for as many characters as it's asked for, which a protocol with a length in front of each message needs, and leaves -39 if the stream ends first. The iotest package's `OPEN-TRICKLE`, which [Testing with streams](Testing.md#testing-with-streams) uses, gives a string a few characters at a time, as a stream would. It shows both:
+
+```forth
+REQUIRE iotest
+S" abcdef" S>FILE VALUE SENT
+SENT 2 OPEN-TRICKLE THROW VALUE ARRIVING
+PAD 6 ARRIVING READ-FILE THROW .  \ 2
+PAD 4 ARRIVING READ-EXACTLY THROW .  \ 4
+ARRIVING CLOSE-FILE THROW  SENT CLOSE-FILE THROW
+```
+
+A file, a string or a file in a file system has the rest of its data already, so `READ-FILE` on one leaves as much as it's asked for until the end, as the standard says.
+
 ## Layers
 
-A stream can pass through other file ids on its way, each a layer over the one beneath it, as `OPEN-TEXT` is. `OPEN-CONCAT` reads several streams one after another, `OPEN-LIMIT` ends after so many characters, `OPEN-COUNTING` adds what passes through to a cell, and `OPEN-TEE` writes what it reads into another file id as well, as Go's `io.TeeReader` does. `OPEN-HASH` makes a file id that hashes what's written to it, and `DIGEST` leaves the hash so far, so a tee into one hashes a stream while the program reads it, rather than reading it twice. Each layer leaves the stream beneath it open, so `READ-BOTH` registers each file id it opens with `CLOSE-LATER`, through `LATER`, which drops the registration that `CLOSE-LATER` leaves, and `SCOPE-EXECUTE` closes them all when `READ-BOTH` ends:
+A stream can pass through other file ids on its way, each a layer over the one beneath it, as `OPEN-TEXT` is. The simplest is `OPEN-LIMIT`, which ends after so many characters and never asks the stream beneath it for more. A word that reads to the end reads only that part, and the rest is still there for the next read:
+
+```forth
+S\" north 12\nsouth 9\n" S>FILE VALUE READINGS
+READINGS 9 OPEN-LIMIT THROW VALUE FIRST-READING
+FIRST-READING SLURP-FID  2DUP TYPE  DROP FREE THROW  \ north 12
+READINGS SLURP-FID  2DUP TYPE  DROP FREE THROW  \ south 9
+FIRST-READING CLOSE-FILE THROW  READINGS CLOSE-FILE THROW
+```
+
+Layers stack, so one pass over a stream can do several things to it. `READ-BOTH` reads two readings as one stream, and counts and hashes them as it goes:
 
 ```forth
 : LATER ( fileid -- fileid )  DUP CLOSE-LATER DROP ;
@@ -71,7 +96,11 @@ HASHED DIGEST >HEX TYPE  \ 1a0b7de547064d70de13e4f884a1856e07079ff3b71003783a23b
 HASHED CLOSE-FILE THROW
 ```
 
-The file id beneath a layer stays yours, as it does under `OPEN-TEXT`, which is why `CLOSE-LATER` in a scope suits them: it closes the newest first, each layer before what it reads, even when reading fails partway. The files that a program leaves open are closed newest first when it ends, too, so a layer that writes, such as `OPEN-GZIP`, finishes before the file under it. Each has an `-EXECUTE` form too, `OPEN-CONCAT-EXECUTE`, `OPEN-LIMIT-EXECUTE`, `OPEN-COUNTING-EXECUTE` and `OPEN-TEE-EXECUTE`, which closes the layer when its word ends. `OPEN-SLICE` reads part of a file that seeks, so many characters from a position, and seeks within that part, so a word that reads a whole file reads one record of a bigger one, and `OPEN-SLICE-EXECUTE` closes the slice when its word ends. The [access logs example](https://github.com/IanWold/Forth/tree/main/Examples/logs) reads a set of rotated logs, some of them gzipped, as one stream this way, with a limit, a count and a hash.
+From the inside out, `OPEN-CONCAT` reads the two strings one after another, and `OPEN-COUNTING` adds what passes through it to a cell, here `PASSED`. `OPEN-TEE` writes what it reads into another file id as well, as Go's `io.TeeReader` does. That file id, `HASHED`, is from `OPEN-HASH`, which hashes what's written to it, and `DIGEST` leaves the hash so far. So the tee hashes the stream while the program reads it, rather than reading it twice.
+
+Each layer leaves the stream beneath it open, as `OPEN-TEXT` does. So `READ-BOTH` registers each file id it opens with `CLOSE-LATER`, through `LATER`, which drops the registration that `CLOSE-LATER` leaves, and `SCOPE-EXECUTE` closes them all when `READ-BOTH` ends. `CLOSE-LATER` in a scope suits layers, since it closes the newest first, each layer before what it reads, even when reading fails partway. The files that a program leaves open are closed newest first when it ends, too, so a layer that writes, such as `OPEN-GZIP`, finishes before the file under it.
+
+Each layer has an `-EXECUTE` form too, `OPEN-CONCAT-EXECUTE`, `OPEN-LIMIT-EXECUTE`, `OPEN-COUNTING-EXECUTE` and `OPEN-TEE-EXECUTE`, which closes the layer when its word ends. `OPEN-SLICE` reads part of a file that seeks, so many characters from a position, and seeks within that part, so a word that reads a whole file reads one record of a bigger one, and `OPEN-SLICE-EXECUTE` closes the slice when its word ends. The [access logs example](https://github.com/IanWold/Forth/tree/main/Examples/logs) reads a set of rotated logs, some of them gzipped, as one stream this way, with a limit, a count and a hash.
 
 The layers read what they're asked for and no more, so a tee or a count holds what the program has read. A word that reads lines reads a block ahead to find where each line ends, so beneath `READ-LINE` and `EACH-LINE` they run ahead by up to a block, as they would under any reader.
 
@@ -120,7 +149,7 @@ The waits are those of channels, so `TIMEOUT-EXECUTE`, `KILL` and the fake clock
 
 ## Copying part of a stream
 
-`COPY-FID` copies to the end, and `COPY-EXACTLY` copies so many characters and leaves -39 if the stream ends first, as `READ-EXACTLY` does, so a protocol that sends a length and then that many bytes can pass them on. `OPEN-LIMIT` and then `COPY-FID` copies at most so many instead:
+`COPY-FID` copies to the end, so copying from an `OPEN-LIMIT`, as in [Layers](#layers), copies at most so many characters. `COPY-EXACTLY` copies exactly so many and leaves -39 if the stream ends first, as `READ-EXACTLY` does, so a protocol that sends a length and then that many bytes can pass them on:
 
 ```forth
 S" abcdefgh" S>FILE VALUE LETTERS
@@ -164,7 +193,7 @@ S\" milk\neggs\n" S" shopping.txt" SPIT-FILE
 0 VALUE SHOPPING
 ```
 
-A `READ-FILE` method stores up to u1 characters at addr and leaves how many it stored, with 0 for the end of the file. It can store fewer than u1 and more the next time, as text arriving over a network does, and the words that read lines put the pieces back together. This reader gives another file's text four characters at a time, which makes a good test for a word that reads lines, and the iotest package's `OPEN-TRICKLE`, in [Testing](Testing.md#testing-with-streams), gives as few as you ask:
+A `READ-FILE` method stores up to u1 characters at addr and leaves how many it stored, with 0 for the end of the file. It can store fewer than u1 and more the next time, as text arriving over a network does, and the words that read lines put the pieces back together. This reader gives another file's text four characters at a time, which makes a good test for a word that reads lines, and the iotest package's `OPEN-TRICKLE`, from [Reads that arrive in pieces](#reads-that-arrive-in-pieces), gives as few as you ask:
 
 ```forth
 BEGIN-IMPLEMENTATION TRICKLE
@@ -191,16 +220,3 @@ SHOPPING SEEKER IMPLEMENTS? .  SHOPPING CLOSE-FILE THROW  \ 0
 STDIN SEEKER IMPLEMENTS? .  \ 0
 S" shopping.txt" R/O OPEN-FILE THROW  DUP SEEKER IMPLEMENTS? .  CLOSE-FILE THROW  \ -1
 ```
-
-## Reads that arrive in pieces
-
-A read from a socket, a pipe or a serial port leaves what has arrived, which can be less than was asked for, and the next read leaves more. `READ-LINE`, `EACH-LINE` and `SLURP-FID` put the pieces together, and `READ-LINE` ends a line at a carriage return without waiting to see whether a line feed follows, so a device that ends its lines with a carriage return is answered at once. `READ-EXACTLY` waits for as many characters as it's asked for, which a protocol with a length in front of each message needs, and leaves -39 if the stream ends first. A `TRICKLE` value, from [Making a file id in Forth](#making-a-file-id-in-forth), shows both:
-
-```forth
-S" abcdef" S>FILE TRICKLE TO SHOPPING
-PAD 6 SHOPPING READ-FILE THROW .  \ 4
-PAD 2 SHOPPING READ-EXACTLY THROW .  \ 2
-SHOPPING CLOSE-FILE THROW
-```
-
-A file, a string or a file in a file system has the rest of its data already, so `READ-FILE` on one leaves as much as it's asked for until the end, as the standard says.

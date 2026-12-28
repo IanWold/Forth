@@ -40,7 +40,21 @@ T{ S\" 3\n4\nnot a number\n5" S>FILE  DUP TOTAL  SWAP CLOSE-FILE THROW -> 12 }T
 
 ## Stand-ins
 
-When an edge does need testing, a stand-in takes the place of the outside world. `S>FILE` turns a string into a file id to read from, and `$>FILE` makes one that adds what's written to it to a string variable, so a word that takes a file id can be tested with neither a file nor a terminal. `MEMORY-SYSTEM` makes a file system in memory, which `FILE-SYSTEM-EXECUTE` puts in place of the disk while a word runs, for words that open files by name. `PRINTS?` checks what a word prints, `LOGFILE-EXECUTE` sends a word's log lines somewhere a test can read them, and `FAKE-CLOCK-EXECUTE` runs a word on a clock that doesn't make a test wait, as [Concurrent Programs](Concurrency.md#testing-words-that-wait) shows.
+When an edge does need testing, a stand-in takes the place of the outside world. `.TOTAL` opens a file by its name and prints, so its test gives it a file system in memory, from `MEMORY-SYSTEM`, and checks what it printed with `PRINTS?`. `FILE-SYSTEM-EXECUTE` puts the file system in place of the disk while a word runs. The file in memory holds different amounts from the one on the disk:
+
+```forth
+MEMORY-SYSTEM VALUE FILES
+: SETUP ( -- )  S\" 10\n20" S" amounts.txt" SPIT-FILE ;
+FILES ' SETUP FILE-SYSTEM-EXECUTE
+: .TOTAL-IN-MEMORY ( addr u -- )  FILES ['] .TOTAL FILE-SYSTEM-EXECUTE ;
+S" amounts.txt" .TOTAL-IN-MEMORY  \ Total: 30
+T{ S" amounts.txt" S" Total: 30 " ' .TOTAL-IN-MEMORY PRINTS? -> TRUE }T
+FILES FREE THROW
+```
+
+`.TOTAL` read the `amounts.txt` in memory rather than the one on the disk, and what `PRINTS?` runs doesn't reach the screen. `PRINTS?` compares exactly, so its string ends with the space that `.` prints after a number.
+
+A word that takes a file id rather than a name needs less. `S>FILE` turns a string into a file id to read from, as `TOTAL`'s test does. `$>FILE` makes one that adds what's written to it to a string variable, as the network service's test below does. So the word can be tested with neither a file nor a terminal. `LOGFILE-EXECUTE` sends a word's log lines somewhere a test can read them, and `FAKE-CLOCK-EXECUTE` runs a word on a clock that doesn't make a test wait, as [Concurrent Programs](Concurrency.md#testing-words-that-wait) shows.
 
 For anything else outside, such as a device or a service, the program talks to it through an [interface](Interfaces.md), and the tests give it an implementation of their own, as the weather station's do. [Choosing an Abstraction](Abstraction.md#interfaces) says when that's worth it.
 

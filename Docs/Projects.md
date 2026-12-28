@@ -82,7 +82,7 @@ A package compiles against the words that Ian's Forth starts with, so nothing th
 
 A package has to leave the stack empty, so `REQUIRE` throws -22 if it leaves anything there, which usually means a `PACKAGE` without its `END-PACKAGE`. Afterwards, `REQUIRE` puts the package's word list in the search order just after `FORTH`, so the program's own words come first, and warns about each of the package's words that has the same name as a word in another word list in the order, since one of them hides the other.
 
-Each task has its own search order, so a task that was already running when another task loaded the package uses `REQUIRE` too, which adds the word list without loading the package again. A task that asks for a package while another is loading it waits until it's loaded.
+Each task has its own search order, so a task that was already running when another task loaded the package needs a `REQUIRE` of its own. That adds the word list without loading the package again. A task that asks for a package while another is loading it waits until it's loaded.
 
 The words between `PACKAGE` and `PUBLIC`, or after `PRIVATE`, are seen only by the package's own words. When one of them throws, the message and the trace go only as far as the public word that the program called, and the message says which package it came from. [Writing a package](Packages.md#writing-a-package) shows them.
 
