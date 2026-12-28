@@ -25,7 +25,7 @@ Exit status 1
 
 The first line starts with the file, line and column that Ian's Forth was reading, which is `FASTEST` on line 6, and then says what went wrong, with the error's number in brackets. Each line under it is one of your words that the error happened inside, starting with the innermost, and where in that word it was: `/` in `SPEED`, which `FASTEST` ran on line 5. Editors such as VS Code and CI systems such as GitHub Actions understand this form, so they can take you to each place. The exit status of 1 tells a script that runs the program that it failed.
 
-At the prompt, an error also marks the word that failed in the line that you typed, and suggests words with a similar name when it's one that Ian's Forth doesn't know, as the [tutorial](Tutorial.md#finding-mistakes) shows.
+At the prompt, an error also marks the word that failed in the line that you typed, and suggests words with a similar name when it's one that Ian's Forth doesn't know, as the [tutorial](Tutorial.md#finding-mistakes) shows. [Errors](Errors.md) lists every error's number, with what causes it and what to do about it.
 
 ## Watching the stack
 

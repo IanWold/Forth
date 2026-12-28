@@ -348,7 +348,7 @@ internal class State {
 
     public TextInterpreter Inherit() {
         var source = new StringSource("", 0);
-        var inherited = new TextInterpreter(Memory, new Compiler(Compiler.Current) { Latest = Compiler.Latest }) { Source = source };
+        var inherited = new TextInterpreter(Memory, new Compiler(Compiler.Current) { Latest = Compiler.Latest, Nameless = Compiler.Nameless }) { Source = source };
 
         inherited.Sources.Add(source);
         SetOrder(inherited, text.Order);
@@ -394,6 +394,7 @@ internal class State {
 
         list.Add(word);
         Compiler.Latest = word;
+        Compiler.Nameless = false;
     }
 
     private void Redefined(WordList list, Word word, Word replaced, int column) {
@@ -1078,6 +1079,7 @@ internal class State {
     public Snapshot Snapshot() => new(
         Memory.Here,
         Compiler.Latest,
+        Compiler.Nameless,
         WordLists.Count,
         [.. WordLists.Select(list => list.History.Count)],
         [.. text.Order],
@@ -1129,6 +1131,7 @@ internal class State {
         foreach (var job in Scheduler.Jobs) {
             if (job.Text is { Compiler: { Latest: { } latest } compiler } && words.Contains(latest)) {
                 compiler.Latest = snapshot.Latest;
+                compiler.Nameless = snapshot.Nameless;
             }
         }
     }
@@ -1184,6 +1187,7 @@ internal class State {
         Scheduler.Forget(snapshot.Here);
         Memory.Restore(snapshot.Here);
         Compiler.Latest = snapshot.Latest;
+        Compiler.Nameless = snapshot.Nameless;
         WordLists.RemoveRange(snapshot.WordListCount, WordLists.Count - snapshot.WordListCount);
 
         for (var i = 0; i < WordLists.Count; i++) {

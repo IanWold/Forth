@@ -94,7 +94,7 @@ Given more than one file, `--test` runs each in a fresh Ian's Forth and adds up 
 
 Without `--test`, a test that fails prints the same thing, and the program goes on. `#ERRORS` counts the tests that failed, so a program that runs its own tests can check it at the end.
 
-With `--json`, `--test` prints one JSON document instead, with a record for each test that says where it is, whether it passed, and what it expected and got, for a script or a coding agent to read. [Output for other programs](Scripting.md#output-for-other-programs) describes it.
+With `--json`, `--test` prints one JSON document instead, with a record for each test that says where it is, whether it passed, and what it expected and got, for a script or a coding agent to read. [JSON output of the command line](JsonCliOutput.md#tests) describes it.
 
 ## One test at a time
 

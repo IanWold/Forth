@@ -131,14 +131,14 @@ public partial class HelpTests : IDisposable {
     }
 
     [Fact]
-    public void DesignListsTheKinds() {
-        var design = File.ReadAllText(Path.Combine(Suite.Root, "Docs/Design.md"));
-        var start = design.IndexOf("## Comments and contracts");
-        var section = design[start..design.IndexOf("\n## ", start)];
+    public void LanguageListsTheKinds() {
+        var language = File.ReadAllText(Path.Combine(Suite.Root, "Docs/Language.md"));
+        var start = language.IndexOf("## Stack effects");
+        var section = language[start..language.IndexOf("\n## ", start)];
         var spans = CodeSpan().Matches(section).Select(span => span.Groups["code"].Value).ToHashSet();
 
         Assert.All(Kinds.All, kind => Assert.Contains(kind, spans));
-        Assert.All(spans.Where(span => !span.Contains(' ') && !span.StartsWith('"')), span => Assert.True(span is "--" or "|" or "i*x" or "j*x" or "F:" or "B:" or "R:" || Kinds.Of(span) is not null, $"{span} isn't a kind."));
+        Assert.All(spans.Where(span => !span.Contains(' ') && !span.StartsWith('"')), span => Assert.True(span is "--" or "|" or "i*x" or "j*x" or "F:" or "B:" or "R:" || Kinds.Of(span) is not null || Words.TryGetBuiltIn(span, out _, out _), $"{span} isn't a kind or a word."));
     }
 
     [Theory]

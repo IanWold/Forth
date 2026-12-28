@@ -42,7 +42,7 @@ Behavior that the standard leaves to each system, such as the size of a cell, is
 
 The report groups the words by where they come from: Ian's Forth's own, a package's, or tied to a platform, which is the C interface, signals, the shell that `SYSTEM` runs commands in, and any package that uses them, such as `serial`. `REQUIRE turtle` is listed with its package, since another Forth's `REQUIRE` would look for a file named `turtle`, but the program's own words, such as `BAR`, aren't listed, since what they're made of already is. A word that's in the next standard, or in `ttester.fs`, which the standard's own tests load, says so beside its name.
 
-A word that the report can't work out without running the program, such as one that a defining word of the program's own makes, or one that Ian's Forth doesn't have in a branch of `[IF]` for another platform, is listed as not known rather than left out, so the report never says that a program is portable, only what it found. It doesn't cover the [differences](#differences-that-catch-code-out) in what the standard leaves to each Forth, either, since a word can be standard and a use of it still not portable. The language server can mark the same words as you type, once you turn on its setting, as [Editing Ian's Forth](Editing.md#marking-words-outside-the-standard) shows, and `--json` gives the report as a JSON document, as [Output for other programs](Scripting.md#output-for-other-programs) describes.
+A word that the report can't work out without running the program, such as one that a defining word of the program's own makes, or one that Ian's Forth doesn't have in a branch of `[IF]` for another platform, is listed as not known rather than left out, so the report never says that a program is portable, only what it found. It doesn't cover the [differences](#differences-that-catch-code-out) in what the standard leaves to each Forth, either, since a word can be standard and a use of it still not portable. The language server can mark the same words as you type, once you turn on its setting, as [Editing Ian's Forth](Editing.md#marking-words-outside-the-standard) shows, and `--json` gives the report as a JSON document, as [JSON output of the command line](JsonCliOutput.md#portability) describes.
 
 ## Keeping the portable part apart
 
@@ -121,7 +121,7 @@ Behavior that the standard leaves to each system, such as the size of a cell, is
 
 ## Differences that catch code out
 
-The standard leaves some things to each Forth, and portable code doesn't count on any one answer. These are in how a program uses standard words rather than in which words it uses, so `--portability` can't find them.
+The standard leaves some things to each Forth, and portable code doesn't count on any one answer. These are in how a program uses standard words rather than in which words it uses, so `--portability` can't find them. The ones here are those that most often catch code out, and [the standard's page](Conformance.md#differences-that-catch-code-out) lists every choice that the standard leaves to each Forth, with what Ian's Forth does.
 
 Memory is counted in cells in Ian's Forth, where a cell and a character each take one address, and a character is a whole Unicode character, so a string's length counts characters rather than bytes. In many Forths a cell takes eight addresses and a character one byte. Portable code writes `CELLS`, `CELL+`, `CHARS` and `CHAR+` rather than numbers, and doesn't count on a string's length being its size in bytes:
 
@@ -138,5 +138,3 @@ Division rounds toward zero here, so -7 divided by 2 is -3, where some Forths ro
 ```
 
 Cells are 64 bits, so a portable word doesn't count on a number above 2,147,483,647 fitting in one, since on some Forths a cell is 32 bits. And the standard only promises that standard words are found when they're written in capitals, which these guides write them in anyway, as [Laying Out Source](Layout.md#names) says.
-
-Ian's Forth's own words take an execution token last, and words borrowed from another Forth keep the order they had there, as [Design Principles](Design.md#standard-forth-underneath) explains, so code moved from Gforth that uses a borrowed word still works. Quotations, `[:` and `;]`, are in the next standard, and Gforth and others already have them, so a portable file can use them, as it can use locals with `{:` and `:}`, which are in the 2012 standard.
