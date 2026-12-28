@@ -53,6 +53,15 @@ It follows a proposal for the next version of the standard.
 Gforth and VFX call it INITIATE, and SwiftForth's ACTIVATE starts a task running the rest of the definition it's in, rather than a word's xt.
 ```
 
+A word that Gforth has says so in the same sentence, and names the file that Gforth loads it from when it isn't there from the start:
+
+```console
+$ ians-forth --help slurp-file | grep 'is in Gforth'
+SLURP-FILE is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+$ ians-forth --help execute-task | grep 'is in Gforth'
+EXECUTE-TASK is in Gforth's unix/pthread.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+```
+
 A borrowed word keeps the stack effect it had where it came from, even where that breaks Ian's Forth's own rules, so code that uses it keeps working. That's why `START-TASK` takes its xt below the task, and `OUTFILE-EXECUTE` takes its xt below the file id. Ian's Forth's own words take an xt last, after the data it works on, so a quotation comes at the end of the line and reads like a block. `ians-forth --portability` lists every word that a program uses from outside the standard, grouped by where it comes from, as [Standard Forth and Ian's Forth](Portability.md) shows.
 
 ## What's worth using
@@ -167,16 +176,16 @@ ORDER
 
 ## Porting a program
 
-Most standard code runs here unchanged, and so does much of what's written for Gforth, so porting is mostly a matter of finding the few words that aren't here, and the few places where a program counts on something that the standard leaves to each system. We'll bring over a small program written for Gforth: a library that checks the check digit of an ISBN-13, the number on the back of a book, and a command that checks the numbers it's given. Then we'll use the library from a program of our own, test it, and make it a package.
+Most standard code runs here unchanged, and so does much of what's written for Gforth, so porting is mostly a matter of finding the few words that aren't here, and the few places where a program counts on something that the standard leaves to each system. We'll bring over a small program written for Gforth: a library that checks the check digit of an ISBN, the number on the back of a book, in its 13-digit form or the older 10-digit one, and a command that lists the numbers it's given that aren't valid. Then we'll use the library from a program of our own, test it, and make it a package.
 
 ### Running it
 
-The library goes through the digits of a string, counting every second one three times over, and the number is right when the sum is a multiple of ten. It uses two of Gforth's words: `BOUNDS`, which turns a string into the limits of a `?DO` loop over it, and `UNDER+`, which adds to the item under the top of the stack. Save it as `isbn.fth`, in a folder called `isbn`:
+For an ISBN-13, the library goes through the digits of a string, counting every second one three times over, and the number is right when the sum is a multiple of ten. An ISBN-10 counts its first digit ten times, the next nine times, and so on down to the last, and the sum has to be a multiple of eleven, so its check digit can be 10, which is written as an X. The library uses three of Gforth's words: `BOUNDS`, which turns a string into the limits of a `?DO` loop over it, `UNDER+`, which adds to the item under the top of the stack, and `TOUPPER`, which turns a small letter into a capital, so that the X can be small too. Save it as `isbn.fth`, in a folder called `isbn`:
 
 ```forth isbn/isbn.fth
-\ ISBN-13 check digits.
+\ ISBN check digits, for ISBN-13 and ISBN-10.
 
-: ISBN-DIGITS ( addr u -- sum count )
+: ISBN-13-DIGITS ( addr u -- sum count )
     0 0 2SWAP BOUNDS ?DO
         I C@ [CHAR] 0 -  DUP 10 U< IF
             OVER 1 AND IF  3 *  THEN
@@ -186,23 +195,39 @@ The library goes through the digits of a string, counting every second one three
         THEN
     LOOP ;
 
+: ISBN-10-DIGIT ( char -- n )
+    TOUPPER  DUP [CHAR] X = IF  DROP 10  ELSE  [CHAR] 0 -  THEN ;
+
+: ISBN-10-DIGITS ( addr u -- sum count )
+    0 0 2SWAP BOUNDS ?DO
+        I C@ ISBN-10-DIGIT  DUP 11 U< IF
+            OVER 10 SWAP - *  UNDER+ 1+
+        ELSE
+            DROP
+        THEN
+    LOOP ;
+
 : ISBN? ( addr u -- flag )
-    ISBN-DIGITS 13 =  SWAP 10 MOD 0=  AND ;
-\G Leaves true if the string is an ISBN-13 whose check digit is right.
-\G Anything in it that isn't a digit, such as a hyphen, is skipped.
+    2DUP ISBN-13-DIGITS 13 =  SWAP 10 MOD 0=  AND
+    -ROT ISBN-10-DIGITS 10 =  SWAP 11 MOD 0=  AND  OR ;
+\G Leaves true if the string is an ISBN-13 or an ISBN-10 whose check digit is right.
+\G An ISBN-10's check digit can be X, for 10, in either case, and anything else that isn't a digit, such as a hyphen, is skipped.
 ```
 
-The `\G` lines are how Gforth gives a word its help, and Ian's Forth reads them the same way. The command loads the library, and checks each argument that `NEXT-ARG`, which Gforth has too, gives it. Save it beside the library as `check.fth`:
+The `\G` lines are how Gforth gives a word its help, and Ian's Forth reads them the same way. The command loads the library, and checks each argument that `NEXT-ARG`, which Gforth has too, gives it. It gathers the numbers that aren't valid in a string with `$+!`, and prints them at the end with Gforth's `$.`. Save it beside the library as `check.fth`:
 
 ```forth isbn/check.fth
-\ Checks the ISBNs on the command line.
+\ Lists the ISBNs on the command line that aren't valid.
 REQUIRE isbn.fth
 
+VARIABLE WRONG  0 WRONG !
+
 : CHECK ( addr u -- )
-    2DUP TYPE  ISBN? IF  ."  is valid"  ELSE  ."  isn't valid"  THEN  CR ;
+    2DUP ISBN? IF  2DROP  ELSE  S"  " WRONG $+!  WRONG $+!  THEN ;
 
 : CHECK-ALL ( -- )
-    BEGIN  NEXT-ARG  DUP WHILE  CHECK  REPEAT  2DROP ;
+    BEGIN  NEXT-ARG  DUP WHILE  CHECK  REPEAT  2DROP
+    ." Not valid:"  WRONG $. CR ;
 
 CHECK-ALL
 ```
@@ -212,23 +237,20 @@ Before we run a program written for another Forth, we'll `--check` it. That read
 ```console
 $ cd isbn
 $ ians-forth --check check.fth
-isbn.fth:4:15: error: BOUNDS: Unable to recognize word. [-13]
-isbn.fth:7:13: error: UNDER+: Unable to recognize word. [-13]
+check.fth:11:27: error: $.: Unable to recognize word. [-13]
+isbn.fth:14:5: error: TOUPPER: Unable to recognize word. [-13]
 ```
 
-Ian's Forth has neither word, so the library has to define them where they're missing, with `[UNDEFINED]` and `[IF]`. Gforth skips the definitions and goes on using its own words, so the file still works there:
+`BOUNDS` and `UNDER+` are here, as they are in Gforth, so only `TOUPPER` and `$.` are missing. Each file defines the one it uses where it's missing, with `[UNDEFINED]` and `[IF]`. Gforth skips the definitions and goes on using its own words, so the files still work there:
 
 ```forth isbn/isbn.fth
-\ ISBN-13 check digits.
+\ ISBN check digits, for ISBN-13 and ISBN-10.
 
-[UNDEFINED] BOUNDS [IF]
-    : BOUNDS ( addr u -- addr+u addr )  OVER + SWAP ;
-[THEN]
-[UNDEFINED] UNDER+ [IF]
-    : UNDER+ ( n1 n2 n3 -- n1+n3 n2 )  ROT + SWAP ;
+[UNDEFINED] TOUPPER [IF]
+    : TOUPPER ( char -- char2 )  DUP [CHAR] a [CHAR] z 1+ WITHIN IF  32 -  THEN ;
 [THEN]
 
-: ISBN-DIGITS ( addr u -- sum count )
+: ISBN-13-DIGITS ( addr u -- sum count )
     0 0 2SWAP BOUNDS ?DO
         I C@ [CHAR] 0 -  DUP 10 U< IF
             OVER 1 AND IF  3 *  THEN
@@ -238,30 +260,60 @@ Ian's Forth has neither word, so the library has to define them where they're mi
         THEN
     LOOP ;
 
+: ISBN-10-DIGIT ( char -- n )
+    TOUPPER  DUP [CHAR] X = IF  DROP 10  ELSE  [CHAR] 0 -  THEN ;
+
+: ISBN-10-DIGITS ( addr u -- sum count )
+    0 0 2SWAP BOUNDS ?DO
+        I C@ ISBN-10-DIGIT  DUP 11 U< IF
+            OVER 10 SWAP - *  UNDER+ 1+
+        ELSE
+            DROP
+        THEN
+    LOOP ;
+
 : ISBN? ( addr u -- flag )
-    ISBN-DIGITS 13 =  SWAP 10 MOD 0=  AND ;
-\G Leaves true if the string is an ISBN-13 whose check digit is right.
-\G Anything in it that isn't a digit, such as a hyphen, is skipped.
+    2DUP ISBN-13-DIGITS 13 =  SWAP 10 MOD 0=  AND
+    -ROT ISBN-10-DIGITS 10 =  SWAP 11 MOD 0=  AND  OR ;
+\G Leaves true if the string is an ISBN-13 or an ISBN-10 whose check digit is right.
+\G An ISBN-10's check digit can be X, for 10, in either case, and anything else that isn't a digit, such as a hyphen, is skipped.
+```
+
+```forth isbn/check.fth
+\ Lists the ISBNs on the command line that aren't valid.
+REQUIRE isbn.fth
+
+[UNDEFINED] $. [IF]
+    : $. ( $addr -- )  $@ TYPE ;
+[THEN]
+
+VARIABLE WRONG  0 WRONG !
+
+: CHECK ( addr u -- )
+    2DUP ISBN? IF  2DROP  ELSE  S"  " WRONG $+!  WRONG $+!  THEN ;
+
+: CHECK-ALL ( -- )
+    BEGIN  NEXT-ARG  DUP WHILE  CHECK  REPEAT  2DROP
+    ." Not valid:"  WRONG $. CR ;
+
+CHECK-ALL
 ```
 
 Now the command runs:
 
 ```console
-$ ians-forth check.fth 978-0-9958473-0-9 978-0-9958473-0-6
-978-0-9958473-0-9 is valid
-978-0-9958473-0-6 isn't valid
+$ ians-forth check.fth 978-0-9958473-0-9 978-0-9958473-0-6 0-9958473-8-x 0-9958473-8-5
+Not valid: 978-0-9958473-0-6 0-9958473-8-5
 ```
 
-A missing word sometimes has another name here, and `ians-forth --search` with the other Forth's name often finds it, since the help of many words says what other Forths call them, as `ians-forth --search STR=` finds `COMPARE`.
+A missing word sometimes has another name here, and `ians-forth --search` with the other Forth's name often finds it, since the help of many words says what other Forths call them, as `ians-forth --search TOUPPER` finds `UPPER`, which changes the small letters of a whole string to capitals.
 
-Missing words are the easy part, since `--check` finds every one. What no tool can find is code that counts on something the standard leaves to each system, since the words it uses are all standard. The ones that catch Gforth code out most often here are addresses that count bytes, as in `8 +` to step over a cell, where `CELL+` works everywhere, strings whose lengths are taken as their sizes in bytes, and code that changes where a word returns to, as `R> DROP` does in some Forths, since the return stack holds only what a program puts there. [Differences that catch code out](Conformance.md#differences-that-catch-code-out) has all of them, along with the familiar names that mean something different here.
+Missing words are the easy part, since `--check` finds every one. What no tool can find is code that counts on something the standard leaves to each system, since the words it uses are all standard. The ones that catch Gforth code out most often here are addresses that count bytes, as in `8 +` to step over a cell, where `CELL+` works everywhere, strings whose lengths are taken as their sizes in bytes, and code that changes where a word returns to, as `R> DROP` and `RDROP` do in some Forths, since the return stack holds only what a program puts there. [Differences that catch code out](Conformance.md#differences-that-catch-code-out) has all of them, along with the familiar names that mean something different here.
 
-Some words are here mainly for code that comes from elsewhere. All of the 2012 standard is, including words that many programs never use, such as `N>R` and `NR>`, which move a counted group of items to the return stack and back, and `SUBSTITUTE`, `REPLACES` and `UNESCAPE`, which fill in named placeholders in text. `ATOMIC@`, `ATOMIC!`, `ATOMIC-XCHG` and `ATOMIC-CAS` follow a proposal for the next standard, for Forths whose tasks run at the same time, and they work here too, though with tasks that take turns, `@` and `!` can't be interrupted anyway. `<=` compares as its name says, where `> 0=` is the portable way to write it, and `FRESH-LINE` starts a new line only when the output isn't at the start of one already. The floating-point functions also have names without the F, as synonyms of the standard's, so a formula from another language reads as it did there, and `SIGNUM` leaves the sign of a float:
+Some words are here mainly for code that comes from elsewhere. All of the 2012 standard is, including words that many programs never use, such as `N>R` and `NR>`, which move a counted group of items to the return stack and back, and `SUBSTITUTE`, `REPLACES` and `UNESCAPE`, which fill in named placeholders in text. `ATOMIC@`, `ATOMIC!`, `ATOMIC-XCHG` and `ATOMIC-CAS` follow a proposal for the next standard, for Forths whose tasks run at the same time, and they work here too, though with tasks that take turns, `@` and `!` can't be interrupted anyway. `<=` compares as its name says, where `> 0=` is the portable way to write it, `FRESH-LINE` starts a new line only when the output isn't at the start of one already, and `SIGNUM` leaves the sign of a float:
 
 ```forth
-PI 2E F/ SIN F.  1E EXP LN F.  2E 10E POW F.  -2.5E TRUNC F.  -2.5E SIGNUM F.  \ 1. 1. 1024. -2. -1.
-0.5E ASIN SIN F.  0.5E ACOS COS F.  2E ATAN TAN F.  1E 1E ATAN2 4E F* F.  \ 0.5 0.5 2. 3.14159265358979
-1E SINH 1E COSH F/ F.  1E TANH F.  \ 0.761594155955765 0.761594155955765
+-2.5E SIGNUM F.  0E SIGNUM F.  2.5E SIGNUM F.  \ -1. 0. 1.
 ```
 
 ### Using it as a library
@@ -297,7 +349,7 @@ T{ S" 978-0-9958473" ISBN? -> FALSE }T
 ```console
 $ ians-forth --test --cover isbn-test.fth
 3 tests passed.
-All 4 definitions ran.
+All 5 definitions ran.
 ```
 
 A test that fails prints the test, with its file, line and column, and what the code left instead, and `--test` then leaves with exit status 1, so a CI job stops there. [Testing](Testing.md) has the rest, such as testing what a word prints, and testing a property with random inputs.
@@ -307,14 +359,14 @@ A test that fails prints the test, with its file, line and column, and what the 
 Loaded with `INCLUDE`, the library works, but its words land among the program's, the program has to know where the file is, and nothing notices when the file changes. A package fixes all three. Its words go in a word list of their own, a program names it and the version it wants in its project file, and `project.lock` notices any change. A package is a git repository with its main file, named after the package, at the top, so `isbn` is nearly one already. It needs a project file of its own, to say which version of Ian's Forth it needs, and a version, which is a git tag:
 
 ```forth isbn/project.fth
-\ isbn checks the check digits of ISBN-13 numbers
+\ isbn checks the check digits of ISBN-13 and ISBN-10 numbers
 IANS-FORTH 0.12.0
 ```
 
 ```console
 $ git init -q
 $ git add .
-$ git commit -q -m "Check ISBN-13 numbers"
+$ git commit -q -m "Check ISBN numbers"
 $ git tag v1.0.0
 ```
 
@@ -341,6 +393,7 @@ And save a list of books for it to check as `books.txt`:
 ```text shelf/books.txt
 978-0-9958473-0-9
 979-8-88841-206-1
+0-9958473-8-X
 ```
 
 `ians-forth --get` fetches the package into a `packages` folder beside the project file, and records what it got in `project.lock`. `REQUIRE isbn` then checks the package's files against the lock, and loads them:
@@ -352,6 +405,7 @@ Got isbn v1.0.0
 $ ians-forth shelf.fth < books.txt
 ok     978-0-9958473-0-9
 wrong  979-8-88841-206-1
+ok     0-9958473-8-X
 ```
 
 The `\G` lines are the package's help now, which `--help` shows in the project, along with which package to `REQUIRE`:
@@ -360,8 +414,8 @@ The `\G` lines are the package's help now, which `--help` shows in the project, 
 $ ians-forth --help 'isbn?'
 ISBN? ( addr u -- flag )
 
-Leaves true if the string is an ISBN-13 whose check digit is right.
-Anything in it that isn't a digit, such as a hyphen, is skipped.
+Leaves true if the string is an ISBN-13 or an ISBN-10 whose check digit is right.
+An ISBN-10's check digit can be X, for 10, in either case, and anything else that isn't a digit, such as a hyphen, is skipped.
 
 ISBN? is in the isbn package, so REQUIRE isbn first.
 ```

@@ -47,6 +47,17 @@ public partial class PortabilityTests {
 
         var said = names.Zip(helps, (word, help) => (word.Name, Help: Spaces().Replace(help, " "))).ToList();
         var listed = Listed().Matches(report).Select(match => match.Groups["name"].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var headings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var heading = "";
+
+        foreach (var line in report.Split('\n')) {
+            if (Listed().Match(line) is { Success: true } match) {
+                headings[match.Groups["name"].Value] = heading;
+            }
+            else if (line.Length > 0) {
+                heading = line;
+            }
+        }
 
         Assert.DoesNotContain("Not known without running the program:", report);
         Assert.Contains("SLURP-FILE", listed);
@@ -54,6 +65,12 @@ public partial class PortabilityTests {
         Assert.Equal(
             said.Where(word => word.Help.Contains("isn't part of the Forth 2012 standard", StringComparison.Ordinal) || word.Help.Contains("is new in the next version of the Forth standard", StringComparison.Ordinal)).Select(word => word.Name).Order(StringComparer.OrdinalIgnoreCase),
             said.Where(word => listed.Contains(word.Name)).Select(word => word.Name).Order(StringComparer.OrdinalIgnoreCase)
+        );
+        Assert.Equal("Gforth has them too:", headings["SLURP-FILE"]);
+        Assert.Contains("  OPEN-SOCKET (unix/socket.fs)  ", report);
+        Assert.Equal(
+            said.Where(word => word.Help.Contains($"{word.Name} is in Gforth", StringComparison.Ordinal) && !headings[word.Name].StartsWith("Tied to the platform", StringComparison.Ordinal)).Select(word => word.Name).Order(StringComparer.OrdinalIgnoreCase),
+            headings.Where(word => word.Value == "Gforth has them too:").Select(word => word.Key).Order(StringComparer.OrdinalIgnoreCase)
         );
     }
 
@@ -81,6 +98,7 @@ public partial class PortabilityTests {
                 : WIPE ( -- )  S" clear" SYSTEM DROP  TERMINAL-RESET ;
             [THEN]
             WIPE 100 FORWARD
+            S" done" UPPER TYPE
 
             """,
             cancellation
@@ -94,7 +112,8 @@ public partial class PortabilityTests {
         Assert.Empty(document["diagnostics"]!.AsArray());
         Assert.Equal(
             [
-                ("STRING-PREFIX?", "ians-forth", null, null, 2, 41),
+                ("UPPER", "ians-forth", null, null, 8, 10),
+                ("STRING-PREFIX?", "gforth", null, null, 2, 41),
                 ("REQUIRE turtle", "package", "turtle", null, 1, 1),
                 ("FORWARD", "package", "turtle", null, 7, 10),
                 ("SYSTEM", "platform", null, "the shell", 3, 28),
@@ -104,7 +123,7 @@ public partial class PortabilityTests {
             ],
             document["words"]!.AsArray().Select(word => ((string)word!["name"]!, (string)word["group"]!, (string?)word["package"], (string?)word["platform"], (int)word["line"]!, (int)word["column"]!))
         );
-        Assert.Equal("SYSTEM is tied to the platform through the shell, and isn't part of the Forth 2012 standard.", (string)document["words"]![3]!["message"]!);
+        Assert.Equal("SYSTEM is tied to the platform through the shell, and isn't part of the Forth 2012 standard.", (string)document["words"]![4]!["message"]!);
     }
 
     private static async Task<string> Run(string folder, CancellationToken cancellation, params string[] arguments) {

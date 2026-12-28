@@ -52,7 +52,7 @@ BEGIN-STRUCTURE SUMMARY
     FIELD: SUMMARY.STATIONS
 END-STRUCTURE
 
-: NAMED? ( addr u station -- addr u flag )  >R 2DUP R> STATION.NAME COMPARE 0= ;
+: NAMED? ( addr u station -- addr u flag )  >R 2DUP R> STATION.NAME STR= ;
 
 : STATION-OF ( vector addr u -- station )
     {: stations name len :}
@@ -174,9 +174,9 @@ END-STRUCTURE
 : ANSWERED ( addr u -- )
     BUILT $FREE  TRIM
     2DUP S" json " STRING-PREFIX? DUP AS-JSON !  IF  5 /STRING TRIM  THEN
-    2DUP S" latest" COMPARE 0= IF  2DROP .LATEST EXIT  THEN
-    2DUP S" stations" COMPARE 0= IF  2DROP .STATIONS EXIT  THEN
-    2DUP S" help" COMPARE 0= IF  2DROP .HELP EXIT  THEN
+    2DUP S" latest" STR= IF  2DROP .LATEST EXIT  THEN
+    2DUP S" stations" STR= IF  2DROP .STATIONS EXIT  THEN
+    2DUP S" help" STR= IF  2DROP .HELP EXIT  THEN
     2DUP S" ^day\s+(\S+)\s+(\S+)$" MATCH? IF  2DROP DAY-REQUEST .DAY EXIT  THEN
     -24 -ROT S" Unknown request: %s. Try help." FORMAT THROW$ ;
 

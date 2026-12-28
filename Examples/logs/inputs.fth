@@ -11,7 +11,7 @@
 
 : OPEN-LOG ( addr u -- fileid )
     {: path len :}
-    path len S" -" COMPARE 0= IF  STDIN >BYTES  EXIT  THEN
+    path len S" -" STR= IF  STDIN >BYTES  EXIT  THEN
     path len OLDEST {: rotated :}
     rotated  BEGIN  DUP WHILE  path len 2 PICK OPEN-ROTATED  SWAP 1-  REPEAT  DROP
     path len OPEN-PART  rotated 1+ OPEN-CONCAT OPENED ;

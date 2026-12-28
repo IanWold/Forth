@@ -55,7 +55,7 @@ A set has its `name`, `layer`, `wordList` and `package`, and a `count` of its wo
 
 ## Portability
 
-A record of `--portability`'s has the word's `name`, its `group`, which is `ians-forth`, `package`, `platform`, `tested` or `unknown`, for the headings of the text, the `package` and the `platform` it comes from, or null, the `file`, `line` and `column` where it's used, and the `message` that the language server shows for it.
+A record of `--portability`'s has the word's `name`, its `group`, which is `ians-forth`, `gforth`, `package`, `platform`, `tested` or `unknown`, for the headings of the text, the `package` and the `platform` it comes from, or null, the `file`, `line` and `column` where it's used, and the `message` that the language server shows for it.
 
 ## Programs
 
@@ -71,6 +71,6 @@ A program that runs with `--json` prints into `output` rather than onto standard
 - `result`: `passed`, `failed`, or `threw` when its code threw an exception. A `T{` that threw ends its file, as an error that nothing catches does, and the error is in `diagnostics` too.
 - `problem`: what was wrong, or null for a test that passed. That's `INCORRECT RESULT`, `WRONG NUMBER OF RESULTS`, `INCORRECT FP RESULT` or `WRONG NUMBER OF FP RESULTS`, the message of the error that a test threw, or for a `FOR-ALL`, the run that failed and how.
 - `expected` and `actual`: what the test expected and what its code left, as text, in decimal, with the floating-point numbers after `F:`, or null when it threw. For a `FOR-ALL`, `expected` is null, and `actual` is the input that failed, or null when none did.
-- `seed`: for a `FOR-ALL` that failed, what to set `SEED` to for the input that failed to come first, and for one that passed, the seed it started with, as text, since it can be larger than some JSON readers allow for a number.
+- `seed`: for a `FOR-ALL` that failed, the seed to set with `SEED!` for the input that failed to come first, and for one that passed, the seed it started with, as text, since it can be larger than some JSON readers allow for a number.
 
 `totals` has the counts of tests `passed` and `failed`, as the text form's last line does. `leaks` has a record for each file of tests that left memory allocated or files open, with its `file`, the `memory` and `files` it left, and the `places` that made them, each with a `file`, `line`, `word` and `task`. `coverage` is null without `--cover`, and with it has how many `definitions` there were, how many `ran`, and the ones that were `missed`, each with its `file`, `line` and `name`. `output` is what the files of tests printed, as it is for a program.

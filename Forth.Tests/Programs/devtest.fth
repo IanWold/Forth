@@ -58,7 +58,7 @@ VARIABLE DEV-RUNS
 
 T{ 0 DEV-RUNS !  5 ' DEV-TICK BENCH  DEV-RUNS @ -> 5 }T
 T{ 3 ' DEV-TICK BENCH PRINTED S\" ^Average [0-9.]+ .s, fastest [0-9.]+ .s\n$" MATCH? -> TRUE }T
-T{ ." x" 1 ' DEV-TICK BENCH PRINTED DROP 2 S\" x\n" S= -> TRUE }T
+T{ ." x" 1 ' DEV-TICK BENCH PRINTED DROP 2 S\" x\n" STR= -> TRUE }T
 T{ 0 DEV-RUNS !  3 ' DEV-FAIL ' BENCH CATCH NIP NIP  DEV-RUNS @ -> 77 1 }T
 T{ 0 ' DEV-TICK ' BENCH CATCH NIP NIP -> -24 }T
 T{ -1 ' DEV-TICK ' BENCH CATCH NIP NIP -> -24 }T
@@ -75,7 +75,7 @@ T{ ' DEV-RUN PROFILE PRINTED S\" ^([^\n]*\n){6}$" MATCH? -> TRUE }T
 T{ 3 ' DEV-COUNTDOWN PROFILE PRINTED S\" ^Calls +Working +Waiting  Word\n +4 +[0-9.]+ .s +DEV-COUNTDOWN\n$" MATCH? -> TRUE }T
 T{ 5 DEV-NONAME PROFILE PRINTED S\" ^Calls +Working +Waiting  Word\n +1 +[0-9.]+ .s +:NONAME\n +1 +[0-9.]+ .s +DEV-SQUARE\n$" MATCH? -> 25 TRUE }T
 T{ 2 ' DEV-SAME PROFILE PRINTED S\" ^Calls +Working +Waiting  Word\n +1 +[0-9.]+ .s +DEV-SAME\n +1 +[0-9.]+ .s +DEV-SQUARE\n$" MATCH? -> 8 TRUE }T
-T{ ." x" ' DEV-SQUARES PROFILE PRINTED DROP 7 S\" x\nCalls" S= -> TRUE }T
+T{ ." x" ' DEV-SQUARES PROFILE PRINTED DROP 7 S\" x\nCalls" STR= -> TRUE }T
 T{ 0 DEV-RUNS !  ' DEV-FAIL ' PROFILE CATCH NIP  DEV-RUNS @ -> 77 1 }T
 T{ ' DEV-FAIL ' PROFILE CATCH 2DROP S\"   DEV-FAIL\n" MENTIONS -> TRUE }T
 T{ 1 ' DROP PROFILE S" " PRINTS -> TRUE }T

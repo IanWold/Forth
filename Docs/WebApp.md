@@ -19,7 +19,7 @@ TASK WEB  WEB CONSTRUCT
 We'll start with a version that answers the front page and nothing else. `REQUEST-PATH` leaves the path that the request asked for, and `RESPOND` answers with a body and a status, 200 for a page that's there:
 
 ```forth
-: HOME ( -- )  REQUEST-PATH S" /" COMPARE 0= IF  S" Our garden's birds" 200 RESPOND  THEN ;
+: HOME ( -- )  REQUEST-PATH S" /" STR= IF  S" Our garden's birds" 200 RESPOND  THEN ;
 ' HOME IS GARDEN
 ' OPEN-GARDEN WEB START-TASK  PAUSE
 ```
@@ -48,7 +48,7 @@ Each bird gets a page of its own, such as `/birds/robin`, that gives its count. 
 
 ```forth
 : BIRD ( addr u -- )  TALLY TABLE@ IF  N>S 200 RESPOND  ELSE  DROP  THEN ;
-: PATH? ( addr u -- flag )  REQUEST-PATH COMPARE 0= ;
+: PATH? ( addr u -- flag )  REQUEST-PATH STR= ;
 : ROUTE ( -- )
     S" /" PATH? IF  S" Our garden's birds" 200 RESPOND EXIT  THEN
     REQUEST-PATH S" ^/birds/([a-z ]+)$" MATCH? IF  1 GROUP BIRD  THEN ;
@@ -84,7 +84,7 @@ A feeder camera could report what it sees by posting JSON such as `{"bird":"blue
 ```forth
 : RECORD ( json -- )  >R  S" count" R@ JSON@  S" bird" R> JSON$@ SEEN ;
 : SIGHTING ( -- )  REQUEST-BODY ['] RECORD S>JSON-EXECUTE  S" Counted" 201 RESPOND ;
-: POST? ( -- flag )  REQUEST-METHOD S" POST" COMPARE 0= ;
+: POST? ( -- flag )  REQUEST-METHOD S" POST" STR= ;
 : ROUTE ( -- )
     S" /" PATH? IF  S" Our garden's birds" 200 RESPOND EXIT  THEN
     S" /api/birds" PATH? IF  BIRDS-JSON EXIT  THEN
@@ -352,8 +352,8 @@ TABLE VALUE TALLY
 VARIABLE OUT
 
 : SEEN ( n addr u -- )  TALLY TABLE+! ;
-: PATH? ( addr u -- flag )  REQUEST-PATH COMPARE 0= ;
-: POST? ( -- flag )  REQUEST-METHOD S" POST" COMPARE 0= ;
+: PATH? ( addr u -- flag )  REQUEST-PATH STR= ;
+: POST? ( -- flag )  REQUEST-METHOD S" POST" STR= ;
 : BIRD-NAME? ( addr u -- flag )  S" ^[a-z ]+$" MATCH? ;
 : PHOTO-FILE ( addr u -- addr2 u2 )  S" photos/%s.jpg" FORMAT ;
 

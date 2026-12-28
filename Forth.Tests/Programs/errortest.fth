@@ -34,7 +34,7 @@ T{ : TWO-LOCALS {: A B :} ; S" 1 TWO-LOCALS" THROWN -> -4 }T
 T{ S" FIELD: X" THROWN -> -4 }T
 T{ S" ' DROP FORTH-WORDLIST TRAVERSE-WORDLIST" THROWN -> -4 }T
 T{ S" ARG" THROWN -> -4 }T
-T{ S" CHOOSE" THROWN -> -4 }T
+T{ S" RANDOM" THROWN -> -4 }T
 T{ S" TIMER" THROWN -> -4 }T
 
 T{ S" 1 +" THROWN -> -4 }T
@@ -299,23 +299,23 @@ S" Too windy." EXCEPTION CONSTANT TOO-WINDY
 : PLACED? ( addr1 u1 addr2 u2 addr3 u3 -- flag )  2>R  2OVER 2SWAP STRING-PREFIX?  -ROT 2R> STRING-SUFFIX? AND ;
 
 T{ ' GAUGE CATCH -> -24 }T
-T{ -24 ERROR$ S" Requires a wind speed." S= -> TRUE }T
+T{ -24 ERROR$ S" Requires a wind speed." STR= -> TRUE }T
 T{ -24 ERROR-LOCATION S" WIND-ERROR (" S" errortest.fth:290:53)" PLACED? -> TRUE }T
 T{ ' CALIBRATE CATCH -> -38 }T
-T{ -38 ERROR$ S" Unable to calibrate: File not found: no-such-gauge.json" S= -> TRUE }T
+T{ -38 ERROR$ S" Unable to calibrate: File not found: no-such-gauge.json" STR= -> TRUE }T
 T{ -38 ERROR-LOCATION S" READ-GAUGE (" S" errortest.fth:292:45)" PLACED? -> TRUE }T
-T{ ' RECALIBRATE CATCH -38 ERROR$ S" Unable to start: Unable to calibrate: File not found: no-such-gauge.json" S= -> -38 TRUE }T
-T{ ' KEEPS-MESSAGE CATCH -38 ERROR$ S" File not found: no-such-gauge.json" S= -> -38 TRUE }T
-T{ ' NEW-CODE CATCH 7 ERROR$ S" Gauge seven failed." S= -> 7 TRUE }T
+T{ ' RECALIBRATE CATCH -38 ERROR$ S" Unable to start: Unable to calibrate: File not found: no-such-gauge.json" STR= -> -38 TRUE }T
+T{ ' KEEPS-MESSAGE CATCH -38 ERROR$ S" File not found: no-such-gauge.json" STR= -> -38 TRUE }T
+T{ ' NEW-CODE CATCH 7 ERROR$ S" Gauge seven failed." STR= -> 7 TRUE }T
 T{ 7 ERROR-LOCATION S" NEW-CODE (" S" errortest.fth:296:70)" PLACED? -> TRUE }T
-T{ ' REWORDS-LATER CATCH -38 ERROR$ S" Too late: File not found: no-such-gauge.json" S= -> -38 TRUE }T
+T{ ' REWORDS-LATER CATCH -38 ERROR$ S" Too late: File not found: no-such-gauge.json" STR= -> -38 TRUE }T
 T{ 5 0 S" Unused" THROW$ -> 5 }T
 T{ 0 ERROR$ NIP -> 0 }T
-T{ 12345 ERROR$ S" Uncaught exception 12345." S= -> TRUE }T
+T{ 12345 ERROR$ S" Uncaught exception 12345." STR= -> TRUE }T
 T{ 12345 ERROR-LOCATION NIP -> 0 }T
-T{ TOO-WINDY ERROR$ S" Too windy." S= -> TRUE }T
-T{ TOO-WINDY S" " ' THROW$ CATCH NIP NIP NIP TOO-WINDY ERROR$ S" Too windy." S= -> TOO-WINDY TRUE }T
-T{ S\" 99 S\" Thrown outside a definition.\" THROW$" THROWN 99 ERROR$ S" Thrown outside a definition." S= -> 99 TRUE }T
+T{ TOO-WINDY ERROR$ S" Too windy." STR= -> TRUE }T
+T{ TOO-WINDY S" " ' THROW$ CATCH NIP NIP NIP TOO-WINDY ERROR$ S" Too windy." STR= -> TOO-WINDY TRUE }T
+T{ S\" 99 S\" Thrown outside a definition.\" THROW$" THROWN 99 ERROR$ S" Thrown outside a definition." STR= -> 99 TRUE }T
 T{ S" no-such-gauge.json" ' SLURP-FILE CATCH NIP NIP -38 ERROR-LOCATION S" " S" errortest.fth:319:40" PLACED? -> -38 TRUE }T
 T{ 1 -1 3 ' THROW$ CATCH NIP NIP NIP -> -9 }T
 T{ 1 ' THROW$ CATCH -> 1 -4 }T
@@ -323,7 +323,7 @@ T{ 1 ' THROW$ CATCH -> 1 -4 }T
 TASK GAUGE-TASK  GAUGE-TASK CONSTRUCT
 
 T{ ' GAUGE GAUGE-TASK START-TASK  GAUGE-TASK ' JOIN CATCH NIP -> -24 }T
-T{ -24 ERROR$ S" Requires a wind speed." S= -> TRUE }T
+T{ -24 ERROR$ S" Requires a wind speed." STR= -> TRUE }T
 T{ -24 ERROR-LOCATION S" WIND-ERROR (" S" errortest.fth:290:53) in task GAUGE-TASK" PLACED? -> TRUE }T
 
 TESTING THROW and THROW$ again in the definition that caught the error
@@ -331,7 +331,7 @@ TESTING THROW and THROW$ again in the definition that caught the error
 : NO-BIRD ( -- )  -24 S" Requires a bird's name." THROW$ ;
 : NO-NUMBER ( -- )  -24 THROW ;
 : NO-WING ( -- )  -24 S" Requires a wingspan." THROW$ ;
-: ANSWERS? ( xt addr u -- flag )  2>R CATCH ?DUP IF ERROR$ ELSE S" " THEN 2R> S= ;
+: ANSWERS? ( xt addr u -- flag )  2>R CATCH ?DUP IF ERROR$ ELSE S" " THEN 2R> STR= ;
 : SIGHTINGS ( -- flag1 flag2 flag3 )
     ['] NO-BIRD S" Requires a bird's name." ANSWERS?
     ['] NO-NUMBER S" Invalid numeric argument." ANSWERS?
@@ -359,32 +359,32 @@ CREATE SPANS  3 FLOATS ALLOT  1E SPANS F!  2E SPANS FLOAT+ F!  3E SPANS 2 FLOATS
 : EXECUTES-THROW ( -- )  ['] NO-BIRD CATCH ['] THROW EXECUTE ;
 
 T{ SIGHTINGS -> TRUE TRUE TRUE }T
-T{ ' HUSHED-THEN-NAMED CATCH -24 ERROR$ S" Invalid numeric argument." S= -> -24 TRUE }T
+T{ ' HUSHED-THEN-NAMED CATCH -24 ERROR$ S" Invalid numeric argument." STR= -> -24 TRUE }T
 T{ -24 ERROR-LOCATION S" NO-NUMBER (" S" errortest.fth:332:25)" PLACED? -> TRUE }T
-T{ ' HUSHED-THEN-THROWN CATCH -24 ERROR$ S" Invalid numeric argument." S= -> -24 TRUE }T
+T{ ' HUSHED-THEN-THROWN CATCH -24 ERROR$ S" Invalid numeric argument." STR= -> -24 TRUE }T
 T{ -24 ERROR-LOCATION S" HUSHED-THEN-THROWN (" S" errortest.fth:341:42)" PLACED? -> TRUE }T
-T{ ' HUSHED-THEN-REWORDED CATCH -24 ERROR$ S" Requires a wingspan." S= -> -24 TRUE }T
+T{ ' HUSHED-THEN-REWORDED CATCH -24 ERROR$ S" Requires a wingspan." STR= -> -24 TRUE }T
 T{ -24 ERROR-LOCATION S" HUSHED-THEN-REWORDED (" S" errortest.fth:342:69)" PLACED? -> TRUE }T
-T{ ' PASSES-ON CATCH -24 ERROR$ S" Requires a bird's name." S= -> -24 TRUE }T
+T{ ' PASSES-ON CATCH -24 ERROR$ S" Requires a bird's name." STR= -> -24 TRUE }T
 T{ -24 ERROR-LOCATION S" NO-BIRD (" S" errortest.fth:331:51)" PLACED? -> TRUE }T
-T{ ' RELAYS CATCH -24 ERROR$ S" Unable to log the sighting: Requires a bird's name." S= -> -24 TRUE }T
+T{ ' RELAYS CATCH -24 ERROR$ S" Unable to log the sighting: Requires a bird's name." STR= -> -24 TRUE }T
 T{ -24 ERROR-LOCATION S" NO-BIRD (" S" errortest.fth:331:51)" PLACED? -> TRUE }T
-T{ ' TIDIED CATCH -24 ERROR$ S" Unable to log the sighting: Requires a bird's name." S= -> -24 TRUE }T
+T{ ' TIDIED CATCH -24 ERROR$ S" Unable to log the sighting: Requires a bird's name." STR= -> -24 TRUE }T
 T{ -24 ERROR-LOCATION S" NO-BIRD (" S" errortest.fth:331:51)" PLACED? -> TRUE }T
-T{ ' TIDIED-BADLY CATCH -24 ERROR$ S" Unable to log the sighting: Requires a bird's name." S= -> -24 TRUE }T
+T{ ' TIDIED-BADLY CATCH -24 ERROR$ S" Unable to log the sighting: Requires a bird's name." STR= -> -24 TRUE }T
 T{ -24 ERROR-LOCATION S" NO-BIRD (" S" errortest.fth:331:51)" PLACED? -> TRUE }T
-T{ ' CATCHES-AGAIN CATCH -24 ERROR$ S" Requires a wingspan." S= -> -24 TRUE }T
+T{ ' CATCHES-AGAIN CATCH -24 ERROR$ S" Requires a wingspan." STR= -> -24 TRUE }T
 T{ -24 ERROR-LOCATION S" CATCHES-AGAIN (" S" errortest.fth:350:99)" PLACED? -> TRUE }T
-T{ ' TRIES CATCH -24 ERROR$ S" Unable to log the sighting." S= -> -24 TRUE }T
+T{ ' TRIES CATCH -24 ERROR$ S" Unable to log the sighting." STR= -> -24 TRUE }T
 T{ -24 ERROR-LOCATION S" TRIES (" S" errortest.fth:352:73)" PLACED? -> TRUE }T
-T{ ' TRIES-QUOTED CATCH -24 ERROR$ S" Unable to log the sighting." S= -> -24 TRUE }T
+T{ ' TRIES-QUOTED CATCH -24 ERROR$ S" Unable to log the sighting." STR= -> -24 TRUE }T
 T{ -24 ERROR-LOCATION S" TRIES-QUOTED (" S" errortest.fth:353:96)" PLACED? -> TRUE }T
-T{ QUOTED-CAUSE S" Requires a bird's name." S= -> TRUE }T
-T{ 1000 RECORDS -24 ERROR$ S" Unable to record: Requires a wingspan." S= -> TRUE }T
+T{ QUOTED-CAUSE S" Requires a bird's name." STR= -> TRUE }T
+T{ 1000 RECORDS -24 ERROR$ S" Unable to record: Requires a wingspan." STR= -> TRUE }T
 T{ -24 ERROR-LOCATION S" NO-WING (" S" errortest.fth:333:48)" PLACED? -> TRUE }T
-T{ ' MEASURED CATCH -24 ERROR$ S" Requires a percentage from 0 to 100, not 100.5." S= -> -24 TRUE }T
-T{ ' NO-BIRD CATCH ' NO-NUMBER CATCH -24 ERROR$ S" Invalid numeric argument." S= -> -24 -24 TRUE }T
-T{ ' EXECUTES-THROW CATCH -24 ERROR$ S" Requires a bird's name." S= -> -24 TRUE }T
+T{ ' MEASURED CATCH -24 ERROR$ S" Requires a percentage from 0 to 100, not 100.5." STR= -> -24 TRUE }T
+T{ ' NO-BIRD CATCH ' NO-NUMBER CATCH -24 ERROR$ S" Invalid numeric argument." STR= -> -24 -24 TRUE }T
+T{ ' EXECUTES-THROW CATCH -24 ERROR$ S" Requires a bird's name." STR= -> -24 TRUE }T
 
 TESTING THROW with the ior of a word that failed in the definition, and THROW$ without it
 
@@ -399,21 +399,21 @@ TESTING THROW with the ior of a word that failed in the definition, and THROW$ w
 : MISSES-THEN-REWORDS ( -- )  ['] OPENS CATCH  S" no-such-nest.txt" R/O OPEN-FILE 2DROP  S" Unable to find the birds." THROW$ ;
 : READS-BADLY ( -- )
     S" 6f6b0a636166e90a" HEX> S>FILE UTF8 STRICT OPEN-TEXT THROW >R
-    PAD 80 R@ READ-LINE THROW 2DROP  PAD 80 R@ READ-LINE THROW 2DROP  R> DROP ;
+    PAD 80 R@ READ-LINE THROW 2DROP  PAD 80 R@ READ-LINE THROW 2DROP  RDROP ;
 : READS-CLOSED ( -- )  S" x" S>FILE DUP CLOSE-FILE THROW  PAD 1 ROT READ-FILE THROW DROP ;
 MEMORY-SYSTEM VALUE BIRD-FILES
 : DELETES ( -- )  S" no-such-bird.txt" DELETE-FILE THROW ;
 
-T{ ' OPENS CATCH -69 ERROR$ S" File not found: no-such-bird.txt" S= -> -69 TRUE }T
-T{ ' OPENS-REWORDED CATCH -69 ERROR$ S" Unable to open the list." S= -> -69 TRUE }T
-T{ ' OPENS-ELSEWHERE CATCH -69 ERROR$ S" OPEN-FILE failed." S= -> -69 TRUE }T
-T{ ' OPENS-THEN-CATCHES CATCH -69 ERROR$ S" OPEN-FILE failed." S= -> -69 TRUE }T
-T{ ' OPENS-TWICE CATCH -69 ERROR$ S" File not found: no-such-nest.txt" S= -> -69 TRUE }T
-T{ ' CAUGHT-THEN-OPENS CATCH -24 ERROR$ S" Requires a bird's name." S= -> -24 TRUE }T
-T{ ' OPENS-THEN-CAUGHT CATCH -24 ERROR$ S" Invalid numeric argument." S= -> -24 TRUE }T
-T{ ' MISSES-THEN-REWORDS CATCH -69 ERROR$ S" Unable to find the birds: File not found: no-such-bird.txt" S= -> -69 TRUE }T
-T{ ' READS-BADLY CATCH -273 ERROR$ S" Requires UTF-8 under UTF8 STRICT, not a malformed character." S= -> -273 TRUE }T
-T{ ' READS-CLOSED CATCH -70 ERROR$ S" READ-FILE failed." S= -> -70 TRUE }T
+T{ ' OPENS CATCH -69 ERROR$ S" File not found: no-such-bird.txt" STR= -> -69 TRUE }T
+T{ ' OPENS-REWORDED CATCH -69 ERROR$ S" Unable to open the list." STR= -> -69 TRUE }T
+T{ ' OPENS-ELSEWHERE CATCH -69 ERROR$ S" OPEN-FILE failed." STR= -> -69 TRUE }T
+T{ ' OPENS-THEN-CATCHES CATCH -69 ERROR$ S" OPEN-FILE failed." STR= -> -69 TRUE }T
+T{ ' OPENS-TWICE CATCH -69 ERROR$ S" File not found: no-such-nest.txt" STR= -> -69 TRUE }T
+T{ ' CAUGHT-THEN-OPENS CATCH -24 ERROR$ S" Requires a bird's name." STR= -> -24 TRUE }T
+T{ ' OPENS-THEN-CAUGHT CATCH -24 ERROR$ S" Invalid numeric argument." STR= -> -24 TRUE }T
+T{ ' MISSES-THEN-REWORDS CATCH -69 ERROR$ S" Unable to find the birds: File not found: no-such-bird.txt" STR= -> -69 TRUE }T
+T{ ' READS-BADLY CATCH -273 ERROR$ S" Requires UTF-8 under UTF8 STRICT, not a malformed character." STR= -> -273 TRUE }T
+T{ ' READS-CLOSED CATCH -70 ERROR$ S" READ-FILE failed." STR= -> -70 TRUE }T
 T{ BIRD-FILES ' DELETES ' FILE-SYSTEM-EXECUTE CATCH NIP NIP -64 ERROR$ S" DELETE-FILE failed: " STRING-PREFIX? -> -64 TRUE }T
 T{ BIRD-FILES FREE -> 0 }T
 
@@ -422,13 +422,13 @@ TASK RINGER  RINGER CONSTRUCT
 : SPOT ( -- )  ['] NO-BIRD CATCH  PAUSE  THROW ;
 : WATCHES ( -- n1 flag1 n2 flag2 )
     ['] SPOT SPOTTER START-TASK  PAUSE
-    ['] NO-NUMBER CATCH  -24 ERROR$ S" Invalid numeric argument." S=
-    SPOTTER ['] JOIN CATCH NIP  -24 ERROR$ S" Requires a bird's name." S= ;
+    ['] NO-NUMBER CATCH  -24 ERROR$ S" Invalid numeric argument." STR=
+    SPOTTER ['] JOIN CATCH NIP  -24 ERROR$ S" Requires a bird's name." STR= ;
 : RINGS ( -- )  PAUSE ;
 : HANDS-OVER ( -- )  ['] NO-BIRD CATCH DROP  ['] RINGS RINGER START-TASK  RINGER JOIN ;
 : AFTER-RINGING ( -- )  HANDS-OVER  NO-NUMBER ;
 
 T{ WATCHES -> -24 TRUE -24 TRUE }T
-T{ ' AFTER-RINGING CATCH -24 ERROR$ S" Invalid numeric argument." S= -> -24 TRUE }T
+T{ ' AFTER-RINGING CATCH -24 ERROR$ S" Invalid numeric argument." STR= -> -24 TRUE }T
 
 CR .( End of error tests) CR

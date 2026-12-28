@@ -19,7 +19,7 @@ public partial class FindingTests {
     [Fact(Timeout = 60_000)]
     public async Task ExplainsAWordAlikeEverywhere() {
         var workspace = Suite.CreateWorkspace(nameof(ExplainsAWordAlikeEverywhere));
-        string[] names = ["DUP", "S\"", ">R", "KEY", "SLURP-FILE", "JSON-NULL", "SQRT", "FMEAN"];
+        string[] names = ["DUP", "S\"", ">R", "KEY", "SLURP-FILE", "JSON-NULL", "XEMIT", "FMEAN"];
         var lines = (string[])["ALSO JSON", ": SAMPLE", .. names.Select(name => name == "S\"" ? "  S\" rain\" 2DROP" : $"  {name}"), ";"];
 
         await File.WriteAllLinesAsync(Path.Combine(workspace, "sample.fth"), lines, TestContext.Current.CancellationToken);
@@ -62,10 +62,10 @@ public partial class FindingTests {
         Assert.Equal(("turtle/turtle.fth", Array.FindIndex(turtle, line => line.StartsWith(": FORWARD ", StringComparison.Ordinal)) + 1), ((string)forward["file"]!, (int)forward["line"]!));
         Assert.EndsWith("FORWARD is in the turtle package, so REQUIRE turtle first.\n\nSee also: BACK, RIGHT, LEFT, PEN-UP, DRAW, TURTLE", (string)forward["help"]!);
 
-        var sqrt = Record(await Run(workspace, "--json", "--help", "SQRT"));
+        var xemit = Record(await Run(workspace, "--json", "--help", "XEMIT"));
         var jsonNull = Record(await Run(workspace, "--json", "--help", "JSON-NULL"));
 
-        Assert.Equal(("ians-forth", "Floating point"), ((string)sqrt["origin"]!, (string)sqrt["set"]!));
+        Assert.Equal(("standard", "Output"), ((string)xemit["origin"]!, (string)xemit["set"]!));
         Assert.Equal("ians-forth", (string)Record(await Run(workspace, "--json", "--help", "FIND-NAME"))["origin"]!);
         Assert.Equal(("JSON", "standard-library"), ((string)jsonNull["wordList"]!, (string)jsonNull["layer"]!));
     }
@@ -146,14 +146,14 @@ public partial class FindingTests {
     public async Task SuggestsNamesForAnUnknownOne() {
         var workspace = Suite.CreateWorkspace(nameof(SuggestsNamesForAnUnknownOne));
         var number = JsonNode.Parse((await Run(workspace, "--json", "--help", "NUMBER")).Output)!;
-        var search = JsonNode.Parse((await Run(workspace, "--json", "--search", "STR=")).Output)!;
+        var search = JsonNode.Parse((await Run(workspace, "--json", "--search", "NEEDS")).Output)!;
         var set = JsonNode.Parse((await Run(workspace, "--json", "--words", "randm numbers")).Output)!;
 
         Assert.Empty(number["words"]!.AsArray());
         Assert.Equal([">NUMBER"], number["suggestions"]!.AsArray().Select(word => (string)word!["name"]!));
         Assert.Equal("""[{"code":-13,"severity":"error","file":null,"line":null,"column":null,"message":"Unable to recognize NUMBER.","trace":[]}]""", number["diagnostics"]!.ToJsonString());
 
-        Assert.Equal(("STR=", "COMPARE"), ((string)search["query"]!, (string)search["words"]![0]!["name"]!));
+        Assert.Equal(("NEEDS", "REQUIRE"), ((string)search["query"]!, (string)search["words"]![0]!["name"]!));
         Assert.True((int)search["total"]! > search["words"]!.AsArray().Count);
         Assert.Equal(20, search["words"]!.AsArray().Count);
 

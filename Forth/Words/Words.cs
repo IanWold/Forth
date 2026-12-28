@@ -8,30 +8,12 @@ internal static partial class Words {
     public const string Site = "https://ian.wold.guru/Forth/";
 
     public static readonly (string Alias, string Name)[] Aliases = [
-        ("SQRT", "FSQRT"),
-        ("POW", "F**"),
-        ("SIN", "FSIN"),
-        ("COS", "FCOS"),
-        ("TAN", "FTAN"),
-        ("ASIN", "FASIN"),
-        ("ACOS", "FACOS"),
-        ("ATAN", "FATAN"),
-        ("ATAN2", "FATAN2"),
-        ("SINH", "FSINH"),
-        ("COSH", "FCOSH"),
-        ("TANH", "FTANH"),
-        ("ROUND", "FROUND"),
-        ("TRUNC", "FTRUNC"),
-        ("EXP", "FEXP"),
-        ("LN", "FLN"),
         ("XEMIT", "EMIT"),
         ("XKEY", "KEY"),
         ("XKEY?", "KEY?"),
     ];
 
     public static readonly WordSet[] BuiltInSets = Sets();
-
-    private static readonly HashSet<string> StandardAliases = ["XEMIT", "XKEY", "XKEY?"];
 
     public static readonly Dictionary<string, Dictionary<string, Word>> Lists = Combine(BuiltInSets);
 
@@ -146,20 +128,10 @@ internal static partial class Words {
         foreach (var (alias, name) in Aliases) {
             var target = forth[name];
 
-            forth.Add(alias, target with {
-                Name = alias,
-                Source = $"SYNONYM {alias} {name}",
-                Description = StandardAliases.Contains(alias) ? target.Description : Unstandard(target.Description, $"{alias} isn't part of the Forth 2012 standard, so other Forths may not have it."),
-            });
+            forth.Add(alias, target with { Name = alias, Source = $"SYNONYM {alias} {name}" });
         }
 
         return lists;
-
-        static string Unstandard(string description, string sentence) {
-            var also = description.LastIndexOf("\nSee also:", StringComparison.Ordinal);
-
-            return also < 0 ? $"{description.TrimEnd()}\n\n{sentence}" : $"{description[..also].TrimEnd()}\n\n{sentence}\n\n{description[(also + 1)..]}";
-        }
     }
 
     public static Result Run(Word[] code, int ip, State state) {

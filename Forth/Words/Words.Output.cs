@@ -35,7 +35,7 @@ internal static partial class Words {
             Use it to see what a word has done to the stack, especially when something goes wrong.
             Floating-point numbers and big integers have their own stacks, which .S doesn't show.
 
-            See also: ., DEPTH, CLEAR
+            See also: ., DEPTH, CLEARSTACK
             """
         ] =
             new(state => {
@@ -309,7 +309,7 @@ internal static partial class Words {
 
                 HEX FF DEC. DECIMAL  \ 255
 
-            DEC. isn't part of the Forth 2012 standard, so other Forths may not have it.
+            DEC. is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: HEX., BIN., ., DECIMAL
             """
@@ -326,7 +326,7 @@ internal static partial class Words {
 
             With the $ in front, you can type the number back in as it is.
 
-            HEX. isn't part of the Forth 2012 standard, so other Forths may not have it.
+            HEX. is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: DEC., BIN., U., HEX
             """

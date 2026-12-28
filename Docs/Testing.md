@@ -160,13 +160,13 @@ What FREE-LATER and CLOSE-LATER registered outside any SCOPE-EXECUTE is released
 A short-lived string lasts until your task runs another word that might make one, as [Memory and Resources](Memory.md#how-long-things-last) explains. A normal run often keeps it for longer, so a word that uses one too late can seem to work for a long time. `--test` gives each short-lived string back as soon as its time is up, so a test of that word fails straight away with -9. This word makes its second string before it's done with the first:
 
 ```forth label-test.fth
-: SAME-LABEL? ( n1 n2 -- flag )  N>S ROT N>S COMPARE 0= ;
+: SAME-LABEL? ( n1 n2 -- flag )  N>S ROT N>S STR= ;
 T{ 7 7 SAME-LABEL? -> TRUE }T
 ```
 
 ```console
 $ ians-forth --test label-test.fth
-label-test.fth:2:8: error: COMPARE: Invalid address range. [-9]
+label-test.fth:2:8: error: STR=: Invalid address range. [-9]
   at SAME-LABEL? (label-test.fth:1:46)
 0 tests passed, 1 failed.
 ```
@@ -179,16 +179,16 @@ A test with `T{` tries one input that you chose. `FOR-ALL` tries a property with
 
 ```forth
 : AVERAGE ( n1 n2 -- n3 )  + 2/ ;
-: ANY-NUMBER ( -- n )  -1 1 RSHIFT CHOOSE ;
+: ANY-NUMBER ( -- n )  -1 1 RSHIFT RANDOM ;
 : SAME-AVERAGE? ( n -- flag )  DUP DUP AVERAGE = ;
-42 TO SEED
+42 SEED!
 100 ' ANY-NUMBER ' SAME-AVERAGE? FOR-ALL
 \ FOR-ALL FAILED: 100 ' ANY-NUMBER ' SAME-AVERAGE? FOR-ALL
 \ Run 1 of 100 failed with 6839728766377637705.
-\ Set SEED to 42 to run it first.
+\ Put 42 SEED! before it to run it first.
 ```
 
-`ANY-NUMBER` picks a number up to the largest that fits in a cell, and the first one it picked is more than half of that, so adding it to itself overflows. `FOR-ALL` stops at the first input that fails, and prints what to set `SEED` to for that input to come first, so you can try it again once you've fixed the word. Writing `AVERAGE` as `2DUP AND -ROT XOR 2/ +` gets the same result without adding the numbers, and then the property holds.
+`ANY-NUMBER` picks a number up to the largest that fits in a cell, and the first one it picked is more than half of that, so adding it to itself overflows. `FOR-ALL` stops at the first input that fails, and prints the seed to set with `SEED!` for that input to come first, so you can try it again once you've fixed the word. Writing `AVERAGE` as `2DUP AND -ROT XOR 2/ +` gets the same result without adding the numbers, and then the property holds.
 
 An exception in either word counts as the property not holding, and `--test` counts each `FOR-ALL` as one test.
 
@@ -237,9 +237,9 @@ REQUIRE iotest
 : STATION-CODE ( fileid -- addr u )  PAD 4 ROT READ-FILE THROW  PAD SWAP ;
 S" KMSP" S>FILE VALUE SENT
 SENT 1 OPEN-TRICKLE THROW VALUE ARRIVING
-T{ ARRIVING STATION-CODE S" KMSP" COMPARE -> 0 }T
-\ INCORRECT RESULT: T{ ARRIVING STATION-CODE S" KMSP" COMPARE -> 0 }T
-\ Actual: -1
+T{ ARRIVING STATION-CODE S" KMSP" STR= -> TRUE }T
+\ INCORRECT RESULT: T{ ARRIVING STATION-CODE S" KMSP" STR= -> TRUE }T
+\ Actual: 0
 ARRIVING CLOSE-FILE THROW  SENT CLOSE-FILE THROW
 ```
 

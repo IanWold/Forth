@@ -80,14 +80,14 @@ Arithmetic takes the two numbers on top, and leaves the answer in their place:
 
 Numbers are 64-bit integers, and division rounds toward zero, so `-7 2 /` gives -3. Numbers with fractions are on a stack of their own, which the next part shows, and [the language reference](Language.md#arithmetic) has the exact rules.
 
-Some words do nothing but rearrange the stack. `DUP` copies the top item, `DROP` throws it away, `SWAP` swaps the top two, `OVER` copies the second one to the top, and `ROT` brings the third one up to the top. Try them with `.S` to see what they do, and use `CLEAR` to empty the stack when you want to start again:
+Some words do nothing but rearrange the stack. `DUP` copies the top item, `DROP` throws it away, `SWAP` swaps the top two, `OVER` copies the second one to the top, and `ROT` brings the third one up to the top. Try them with `.S` to see what they do, and use `CLEARSTACK` to empty the stack when you want to start again:
 
 ```forth
 1 2 3 ROT .S  \ <3> 2 3 1
-CLEAR .S  \ <0>
+CLEARSTACK .S  \ <0>
 ```
 
-Words are case-insensitive, so `clear` works as well as `CLEAR`. These pages write them in capitals so they stand out.
+Words are case-insensitive, so `clearstack` works as well as `CLEARSTACK`. These pages write them in capitals so they stand out.
 
 ## Stack effects
 
@@ -115,9 +115,9 @@ TUCK   ( x1 x2 -- x2 x1 x2 )
 
 ```forth
 1 2 NIP .S  \ <1> 2
-CLEAR 1 2 TUCK .S  \ <3> 2 1 2
-CLEAR 1 2 3 4 2SWAP .S  \ <4> 3 4 1 2
-CLEAR
+CLEARSTACK 1 2 TUCK .S  \ <3> 2 1 2
+CLEARSTACK 1 2 3 4 2SWAP .S  \ <4> 3 4 1 2
+CLEARSTACK
 ```
 
 The names say what kind of item each one is, like `n` for a number, `flag` for true or false, and `addr` for an address, so most words' stack effects say more than `x` does, such as `+ ( n1 n2 -- n3 )`. Built-in words always give the same kind of item the same name, and [the language reference](Language.md#stack-effects) has every kind.
@@ -157,8 +157,9 @@ Put quotes around a name with characters that mean something to your shell, as i
 When you're not sure what a word is called, `--search` looks for it by what it does, and lists the words that fit, best first:
 
 ```console
-$ ians-forth --search square root | head -1
-SQRT ( F: r1 -- r2 )  Leaves the square root of a floating-point number.
+$ ians-forth --search square root | head -2
+BSQRT ( B: b1 -- b2 )  Leaves the square root of a big integer, rounded down to a whole number.
+FSQRT ( F: r1 -- r2 )  Leaves the square root of a floating-point number.
 ```
 
 Tab finishes the name of a word that you've started typing. When more than one word fits, it shows them in a menu under the line, with their stack effects:
@@ -312,10 +313,10 @@ Each pair of parentheses is a step that comes first, and the multiplication come
 
 ```forth
 1 2 3 -ROT .S  \ <3> 3 1 2
-CLEAR
+CLEARSTACK
 : BURY ( x1 x2 x3 -- x3 x1 x2 )  ROT ROT ;
 1 2 3 BURY .S  \ <3> 3 1 2
-CLEAR
+CLEARSTACK
 ```
 
 </details>

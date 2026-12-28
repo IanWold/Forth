@@ -165,7 +165,7 @@ S" Requires a reading: a station, a date, a temperature and the rain." EXCEPTION
     2DUP S>N? IF  NIP NIP EXIT  THEN
     DROP NOT-A-READING -ROT S" Requires a whole number, not %s." FORMAT THROW$ ;
 
-: WANTED? ( addr u -- flag )  STATION DUP IF  COMPARE 0=  ELSE  2DROP 2DROP TRUE  THEN ;
+: WANTED? ( addr u -- flag )  STATION DUP IF  STR=  ELSE  2DROP 2DROP TRUE  THEN ;
 
 : READING ( addr1 u1 addr2 u2 addr3 u3 addr4 u4 n -- )
     4 <> IF  NOT-A-READING THROW  THEN
@@ -332,7 +332,7 @@ VARIABLE ROW
     2DUP S>N? IF  NIP NIP EXIT  THEN
     DROP NOT-A-READING ROW @ 2SWAP S" Row %d isn't a reading, since %s isn't a whole number." FORMAT THROW$ ;
 
-: WANTED? ( addr u -- flag )  STATION DUP IF  COMPARE 0=  ELSE  2DROP 2DROP TRUE  THEN ;
+: WANTED? ( addr u -- flag )  STATION DUP IF  STR=  ELSE  2DROP 2DROP TRUE  THEN ;
 
 : READING ( addr1 u1 addr2 u2 addr3 u3 addr4 u4 n -- )
     1 ROW +!

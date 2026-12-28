@@ -11,9 +11,9 @@ VARIABLE SEEN
 
 TESTING READINGS-PATH
 
-T{ MORNING S" readings" READINGS-PATH S" readings/2026-12-14.csv.gz" COMPARE -> 0 }T
-T{ S" 2026-12-14T23:59:59Z" S>TIME? DROP  S" /var/lib/weather" READINGS-PATH S" /var/lib/weather/2026-12-14.csv.gz" COMPARE -> 0 }T
-T{ MORNING 86400 + S" readings" READINGS-PATH S" readings/2026-12-15.csv.gz" COMPARE -> 0 }T
+T{ MORNING S" readings" READINGS-PATH S" readings/2026-12-14.csv.gz" STR= -> TRUE }T
+T{ S" 2026-12-14T23:59:59Z" S>TIME? DROP  S" /var/lib/weather" READINGS-PATH S" /var/lib/weather/2026-12-14.csv.gz" STR= -> TRUE }T
+T{ MORNING 86400 + S" readings" READINGS-PATH S" readings/2026-12-15.csv.gz" STR= -> TRUE }T
 
 TESTING STATION-NAME?
 
@@ -24,13 +24,13 @@ T{ S" " STATION-NAME? S" -roof" STATION-NAME? S" Garden" STATION-NAME? S" back y
 
 TESTING WRITE-READING
 
-T{ MORNING 52 S" garden" BATCHED  BATCH $@ S\" 2026-12-14T09:30:00Z,garden,52\n" COMPARE -> 0 }T
-T{ MORNING 60 + 0 S" roof-2" BATCHED  BATCH $@ S\" 2026-12-14T09:30:00Z,garden,52\n2026-12-14T09:31:00Z,roof-2,0\n" COMPARE -> 0 }T
+T{ MORNING 52 S" garden" BATCHED  BATCH $@ S\" 2026-12-14T09:30:00Z,garden,52\n" STR= -> TRUE }T
+T{ MORNING 60 + 0 S" roof-2" BATCHED  BATCH $@ S\" 2026-12-14T09:30:00Z,garden,52\n2026-12-14T09:31:00Z,roof-2,0\n" STR= -> TRUE }T
 T{ MORNING 52 S" Garden" ' BATCHED CATCH NIP NIP NIP NIP -> -24 }T
-T{ -24 ERROR$ S" Requires a station's name of lowercase letters, digits and hyphens, not Garden." COMPARE -> 0 }T
+T{ -24 ERROR$ S" Requires a station's name of lowercase letters, digits and hyphens, not Garden." STR= -> TRUE }T
 T{ MORNING 52 S" back,yard" ' BATCHED CATCH NIP NIP NIP NIP -> -24 }T
 T{ MORNING 101 S" garden" ' BATCHED CATCH NIP NIP NIP NIP -> -24 }T
-T{ -24 ERROR$ S" Requires a humidity from 0 to 100, not 101." COMPARE -> 0 }T
+T{ -24 ERROR$ S" Requires a humidity from 0 to 100, not 101." STR= -> TRUE }T
 T{ MORNING -1 S" garden" ' BATCHED CATCH NIP NIP NIP NIP -> -24 }T
 
 TESTING APPEND-READINGS and EACH-READING
@@ -41,9 +41,9 @@ MEMORY-SYSTEM VALUE DISKLESS
     S\" 2026-12-14T09:32:00Z,garden,57\n" S" 2026-12-14.csv.gz" APPEND-READINGS ;
 DISKLESS ' APPEND-TWICE FILE-SYSTEM-EXECUTE
 : UNPACK-DAY ( -- addr u )  S" 2026-12-14.csv.gz" UNPACKED ;
-T{ DISKLESS ' UNPACK-DAY FILE-SYSTEM-EXECUTE S\" time,station,humidity\n2026-12-14T09:30:00Z,garden,52\n2026-12-14T09:31:00Z,roof-2,0\n2026-12-14T09:32:00Z,garden,57\n" COMPARE -> 0 }T
+T{ DISKLESS ' UNPACK-DAY FILE-SYSTEM-EXECUTE S\" time,station,humidity\n2026-12-14T09:30:00Z,garden,52\n2026-12-14T09:31:00Z,roof-2,0\n2026-12-14T09:32:00Z,garden,57\n" STR= -> TRUE }T
 : READ-DAY ( -- addr u )  S" 2026-12-14.csv.gz" READINGS-OF ;
-T{ DISKLESS ' READ-DAY FILE-SYSTEM-EXECUTE S" 2026-12-14T09:30:00Z garden 52|2026-12-14T09:31:00Z roof-2 0|2026-12-14T09:32:00Z garden 57|" COMPARE -> 0 }T
+T{ DISKLESS ' READ-DAY FILE-SYSTEM-EXECUTE S" 2026-12-14T09:30:00Z garden 52|2026-12-14T09:31:00Z roof-2 0|2026-12-14T09:32:00Z garden 57|" STR= -> TRUE }T
 : COUNTED ( u1 n1 n2 addr u -- u2 )  2DROP 2DROP 1+ ;
 : COUNT-DAY ( -- u )  0 S" 2026-12-14.csv.gz" ['] COUNTED EACH-READING ;
 T{ DISKLESS ' COUNT-DAY FILE-SYSTEM-EXECUTE -> 3 }T
@@ -54,7 +54,7 @@ TESTING files that aren't readings
 
 : MISSING ( -- )  S" 2026-12-16.csv.gz" READINGS-OF 2DROP ;
 T{ DISKLESS ' MISSING ' FILE-SYSTEM-EXECUTE CATCH NIP NIP -> -69 }T
-T{ -69 ERROR$ S" Unable to read 2026-12-16.csv.gz." COMPARE -> 0 }T
+T{ -69 ERROR$ S" Unable to read 2026-12-16.csv.gz." STR= -> TRUE }T
 
 : GARBLE ( -- )
     S\" time,station,humidity\n2026-12-14T09:30:00Z,garden,52\n2026-12-14T09:31:00Z,garden,wet\n" S" wet.csv.gz" GZIPPED
@@ -67,17 +67,17 @@ T{ -69 ERROR$ S" Unable to read 2026-12-16.csv.gz." COMPARE -> 0 }T
 DISKLESS ' GARBLE FILE-SYSTEM-EXECUTE
 : FAILS ( addr u -- n )  DISKLESS [: ['] READINGS-OF CATCH  NIP NIP ;] FILE-SYSTEM-EXECUTE ;
 T{ S" wet.csv.gz" FAILS -> BAD-READING }T
-T{ BAD-READING ERROR$ S" Row 3 of wet.csv.gz isn't a reading." COMPARE -> 0 }T
-T{ SEEN $@ S" 2026-12-14T09:30:00Z garden 52|" COMPARE -> 0 }T
+T{ BAD-READING ERROR$ S" Row 3 of wet.csv.gz isn't a reading." STR= -> TRUE }T
+T{ SEEN $@ S" 2026-12-14T09:30:00Z garden 52|" STR= -> TRUE }T
 T{ S" short.csv.gz" FAILS -> BAD-READING }T
-T{ BAD-READING ERROR$ S" Row 1 of short.csv.gz isn't a reading." COMPARE -> 0 }T
+T{ BAD-READING ERROR$ S" Row 1 of short.csv.gz isn't a reading." STR= -> TRUE }T
 T{ S" when.csv.gz" FAILS -> BAD-READING }T
-T{ BAD-READING ERROR$ S" Row 2 of when.csv.gz isn't a reading." COMPARE -> 0 }T
+T{ BAD-READING ERROR$ S" Row 2 of when.csv.gz isn't a reading." STR= -> TRUE }T
 T{ S" named.csv.gz" FAILS -> BAD-READING }T
 T{ S" high.csv.gz" FAILS -> BAD-READING }T
 T{ S" plain.csv.gz" FAILS -> -37 }T
 T{ S" cut.csv.gz" FAILS -> -39 }T
-T{ -39 ERROR$ S" Unable to read row 2: Requires the rest of the compressed data, but it ends at byte 61." COMPARE -> 0 }T
+T{ -39 ERROR$ S" Unable to read row 2: Requires the rest of the compressed data, but it ends at byte 61." STR= -> TRUE }T
 
 TESTING a word that fails
 

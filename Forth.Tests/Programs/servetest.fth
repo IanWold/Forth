@@ -20,10 +20,10 @@ CREATE SITE-BYTES 256 CHARS ALLOT
 : SITE-URL ( addr u -- addr2 u2 )  SITE-PORT -ROT S" http://localhost:%d%s" FORMAT ;
 : SITE-KEEP ( addr u n -- n )  >R 2DUP SITE-PAGE $! DROP FREE THROW R> ;
 : SITE-GOT ( -- addr u )  SITE-PAGE $@ ;
-: SITE-IS? ( addr u -- flag )  SITE-GOT COMPARE 0= ;
+: SITE-IS? ( addr u -- flag )  SITE-GOT STR= ;
 : SITE-ASK ( addr u -- n )  SITE-URL HTTP-GET SITE-KEEP ;
 : SITE-SEND ( addr1 u1 addr2 u2 -- n )  SITE-URL HTTP-POST SITE-KEEP ;
-: SITE-PATH? ( addr u -- flag )  REQUEST-PATH COMPARE 0= ;
+: SITE-PATH? ( addr u -- flag )  REQUEST-PATH STR= ;
 
 : SITE-ECHO ( -- )  REQUEST-METHOD REQUEST-BODY S" %s %s" FORMAT 200 RESPOND ;
 : SITE-QUERY ( -- )  S" bird" REQUEST-QUERY S" count" REQUEST-QUERY S" none" REQUEST-QUERY S" [%s] [%s] [%s]" FORMAT 200 RESPOND ;
@@ -136,7 +136,7 @@ TASK SITE-DRIPPER  SITE-DRIPPER CONSTRUCT
 ' SITE-DRIPPING SITE-DRIPPER START-TASK
 
 T{ S" /hello" SITE-ASK S" Hello, world!" SITE-IS? -> 200 TRUE }T
-T{ S" Content-Type" HTTP-HEADER@ S" text/plain; charset=utf-8" COMPARE -> 0 }T
+T{ S" Content-Type" HTTP-HEADER@ S" text/plain; charset=utf-8" STR= -> TRUE }T
 T{ S" /nowhere" SITE-ASK S" Not Found" SITE-IS? -> 404 TRUE }T
 T{ S" /echo" SITE-ASK S" GET " SITE-IS? -> 200 TRUE }T
 T{ S" Ada" S" /echo" SITE-SEND S" POST Ada" SITE-IS? -> 200 TRUE }T
@@ -182,7 +182,7 @@ TESTING RESPOND-FILE
 : SITE-SAVED-BYTES ( -- n )  S" site-saved.bin" R/O BIN OPEN-FILE THROW >R  SITE-LINE 200 R@ READ-FILE THROW  R> CLOSE-FILE THROW ;
 : SITE-IN-ORDER? ( -- flag )  TRUE 200 0 DO  SITE-LINE I CHARS + C@ I = AND  LOOP ;
 T{ S" /bytes" SITE-URL S" site-saved.bin" HTTP-SAVE -> 200 }T
-T{ S" Content-Type" HTTP-HEADER@ S" application/octet-stream" COMPARE S" Content-Length" HTTP-HEADER@ S" 256" COMPARE -> 0 0 }T
+T{ S" Content-Type" HTTP-HEADER@ S" application/octet-stream" STR= S" Content-Length" HTTP-HEADER@ S" 256" STR= -> TRUE TRUE }T
 T{ SITE-SAVED-BYTES SITE-IN-ORDER? -> 200 TRUE }T
 T{ S" " S" /bytes" SITE-URL S" HEAD" HTTP-REQUEST SITE-KEEP SITE-GOT NIP S" Content-Length" HTTP-HEADER@ S" 256" COMPARE -> 200 0 0 }T
 T{ S" /style" SITE-ASK S" body { color: green }" SITE-IS? S" Content-Type" HTTP-HEADER@ S" text/css; charset=utf-8" COMPARE -> 200 TRUE 0 }T

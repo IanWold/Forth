@@ -44,15 +44,15 @@ OPEN-TEST-SERVER
 SERVER 1 ' SERVE-DASHBOARD WEB START-TASK-WITH
 
 T{ S" /readings.json" FETCH -> 200 }T
-T{ S" Content-Type" HTTP-HEADER@ S" application/json" COMPARE -> 0 }T
-T{ BODY $@  SHOWING ' WRITE-STATIONS-JSON WRITTEN  COMPARE -> 0 }T
+T{ S" Content-Type" HTTP-HEADER@ S" application/json" STR= -> TRUE }T
+T{ BODY $@  SHOWING ' WRITE-STATIONS-JSON WRITTEN  STR= -> TRUE }T
 T{ S" /" FETCH -> 200 }T
-T{ S" Content-Type" HTTP-HEADER@ S" text/html; charset=utf-8" COMPARE -> 0 }T
-T{ BODY $@  SHOWING ' WRITE-PAGE WRITTEN  COMPARE -> 0 }T
+T{ S" Content-Type" HTTP-HEADER@ S" text/html; charset=utf-8" STR= -> TRUE }T
+T{ BODY $@  SHOWING ' WRITE-PAGE WRITTEN  STR= -> TRUE }T
 T{ S" /?station=shed" FETCH -> 200 }T
 T{ S" /readings" FETCH -> 404 }T
 T{ S" /templates/page.html" FETCH -> 404 }T
-T{ LOG-LINES S\" INFO Answered task=DASHBOARD method=GET path=/readings.json status=200\nINFO Answered task=DASHBOARD method=GET path=/ status=200\nINFO Answered task=DASHBOARD method=GET path=/ status=200\nINFO Answered task=DASHBOARD method=GET path=/readings status=404\nINFO Answered task=DASHBOARD method=GET path=/templates/page.html status=404\n" COMPARE -> 0 }T
+T{ LOG-LINES S\" INFO Answered task=DASHBOARD method=GET path=/readings.json status=200\nINFO Answered task=DASHBOARD method=GET path=/ status=200\nINFO Answered task=DASHBOARD method=GET path=/ status=200\nINFO Answered task=DASHBOARD method=GET path=/readings status=404\nINFO Answered task=DASHBOARD method=GET path=/templates/page.html status=404\n" STR= -> TRUE }T
 
 T{ SERVER CLOSE-SERVER  WEB JOIN -> }T
 T{ S" /" ' FETCH CATCH NIP NIP -> -274 }T
@@ -98,7 +98,7 @@ END-IMPLEMENTATION
 FRESH  OPEN-TEST-SERVER
 T{ ' WATCH-BROKEN ' ON-DISKLESS CATCH NIP -> SILENT }T
 T{ SILENT ERROR$ S" Unable to read the shed station: " STRING-PREFIX? -> TRUE }T
-T{ LOG-LINES  PORT S\" INFO Serving port=%d\nERROR Stopped readings=0 reason=failed\n" FORMAT COMPARE -> 0 }T
+T{ LOG-LINES  PORT S\" INFO Serving port=%d\nERROR Stopped readings=0 reason=failed\n" FORMAT STR= -> TRUE }T
 T{ WEB FINISHED? -> TRUE }T
 T{ S" /" ' FETCH CATCH NIP NIP -> -274 }T
 

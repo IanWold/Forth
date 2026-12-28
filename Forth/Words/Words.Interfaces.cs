@@ -27,9 +27,8 @@ internal static partial class Words {
 
             It throws exception -29 inside another interface or an implementation.
 
-            INTERFACE isn't part of the Forth 2012 standard, so other Forths may not have it.
-            Gforth has it in objects.fs, where it goes with classes.
-            Gforth's objects.fs and Mini-OOF build classes with CLASS and METHOD on top of OBJECT, and here an implementation takes the place of a class, and SELECTOR the place of METHOD.
+            INTERFACE is in Gforth's objects.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+            There it goes with classes: Gforth's objects.fs and Mini-OOF build classes with CLASS and METHOD on top of OBJECT, and here an implementation takes the place of a class, and SELECTOR the place of METHOD.
 
             See also: SELECTOR, END-INTERFACE, BEGIN-IMPLEMENTATION, IMPLEMENTS?
             """
@@ -75,8 +74,8 @@ internal static partial class Words {
 
             The stack comment is what the stack-effect checker uses for the words that use the selector, as it uses the comments of other words.
 
-            SELECTOR isn't part of the Forth 2012 standard, so other Forths may not have it.
-            Gforth has it in objects.fs, without the stack comment, and with the object always on top.
+            SELECTOR is in Gforth's objects.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+            Gforth's SELECTOR has no stack comment, and always has the object on top.
 
             See also: INTERFACE, END-INTERFACE, BEGIN-IMPLEMENTATION, WARNINGS
             """
@@ -157,8 +156,7 @@ internal static partial class Words {
 
             It throws exception -22 without INTERFACE.
 
-            END-INTERFACE isn't part of the Forth 2012 standard, so other Forths may not have it.
-            Gforth has it in objects.fs.
+            END-INTERFACE is in Gforth's objects.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: INTERFACE, SELECTOR, IMPLEMENTATION, HELP
             """
@@ -261,8 +259,8 @@ internal static partial class Words {
 
             It throws exception -22 outside an implementation, and -269 if interface isn't an interface.
 
-            IMPLEMENTATION isn't part of the Forth 2012 standard, so other Forths may not have it.
-            Gforth has it in objects.fs, where it goes in a class.
+            IMPLEMENTATION is in Gforth's objects.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+            There it goes in a class.
 
             See also: BEGIN-IMPLEMENTATION, END-IMPLEMENTATION, INTERFACE
             """

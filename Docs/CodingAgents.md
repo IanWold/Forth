@@ -16,7 +16,7 @@ Removes the top two items from the stack.
 
 Use it to discard two items that belong together, such as the address and length of a string, or the two halves of a double-cell number.
 
-See also: DROP, CLEAR
+See also: DROP, CLEARSTACK
 ```
 
 The first line is the word's contract: the items it takes, then `--`, then the items it leaves, with the top of the stack last on each side. [Design Principles](Design.md#comments-and-contracts) says what each kind of item, such as `addr`, `u` or `xt`, means.
@@ -112,9 +112,8 @@ The server answers one call at a time, in the order they come, and sets no time 
 Ian's Forth has nearly every word of the Forth 2012 standard, and a great many of its own. The help of a word that isn't in the standard says so near its end, the help of one that comes from another Forth says which, and some say what other Forths call a word like it:
 
 ```console
-$ ians-forth --help EXECUTE-TASK | tail -5
-EXECUTE-TASK isn't part of the Forth 2012 standard, so other Forths may not have it.
-Gforth has it.
+$ ians-forth --help EXECUTE-TASK | tail -4
+EXECUTE-TASK is in Gforth's unix/pthread.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 Gforth's Cilk library also has SPAWN, which runs a word in a worker task.
 
 See also: START-TASK, TASK-GROUP-EXECUTE, JOIN, FREE, START-TASK-WITH
@@ -153,11 +152,18 @@ A number is read from a string with `S>N?`, which leaves the number and a flag, 
 S" 42" S>N? . .  \ -1 42
 ```
 
-Strings are compared with `COMPARE`, which leaves 0 when they're the same, rather than with STR=. `CAPSCOMPARE` ignores the difference between capital and small letters, and `STRING-PREFIX?` and `STRING-SUFFIX?` look at the ends of a string. In a test, `COMPARE -> 0` checks a string:
+Strings are compared with `STR=`, which leaves true when they're the same, or with `COMPARE`, which also says which one comes first. `CAPSCOMPARE` ignores the difference between capital and small letters, and `STRING-PREFIX?` and `STRING-SUFFIX?` look at the ends of a string. In a test, `STR= -> TRUE` checks a string:
 
 ```forth
-S" mint" S" mint" COMPARE 0= .  \ -1
+S" mint" S" mint" STR= .  \ -1
 T{ S" mint" S" MINT" CAPSCOMPARE -> 0 }T
+```
+
+There's no CELL, Gforth's word for the size of a cell, since the standard's `1 CELLS` says the same, and `CELL+` moves an address on to the next cell. Each address holds a whole cell here, so a cell takes up one address, but writing them keeps a program right in the Forths where it takes up 8:
+
+```forth
+CREATE PAIR  10 , 20 ,
+PAIR CELL+ @ .  1 CELLS .  \ 20 1
 ```
 
 There are interfaces rather than classes, so there's no CLASS, METHOD or OBJECT. `INTERFACE` and `SELECTOR` declare an interface, and `BEGIN-IMPLEMENTATION`, `IMPLEMENTATION` and `END-IMPLEMENTATION` implement it. An implementation's name makes a value of it from what's on the stack, and `IMPLEMENTS?` asks whether a value implements an interface. [Interfaces](Interfaces.md) explains them:
@@ -225,14 +231,15 @@ Here's an agent working through the loop. A community garden keeps a report of w
 : SAVE-REPORT ( addr u -- )  REPORT-FILE 2SWAP SPIT-FILE ;
 ```
 
-and these tests of it, as `garden-test.fth`. `REPORT` reads the report back, and `FREE-LATER` frees what it read when the file of tests ends:
+and these tests of it, as `garden-test.fth`. `READINGS` holds two of the beds' readings, `REPORT` reads the report back, and `FREE-LATER` frees what it read when the file of tests ends:
 
 ```forth garden-test.fth
 REQUIRE garden.fth
 
 TESTING DRY?
-T{ 25 DRY? -> TRUE }T
-T{ 41 DRY? -> FALSE }T
+CREATE READINGS  25 , 41 ,
+T{ READINGS @ DRY? -> TRUE }T
+T{ READINGS CELL + @ DRY? -> FALSE }T
 
 TESTING SAVE-REPORT
 : REPORT ( -- addr u )  REPORT-FILE SLURP-FILE  OVER FREE-LATER DROP ;
@@ -243,28 +250,29 @@ Before running anything, it checks the tests, and the file that they load:
 
 ```console
 $ ians-forth --check garden-test.fth
-garden-test.fth:9:62: error: STR=: Unable to recognize word. [-13]
+garden-test.fth:6:13: error: CELL: Unable to recognize word. [-13]
 ```
 
-STR= is Gforth's, and it isn't here, so the agent searches for it:
+CELL is Gforth's, and it isn't here, so the agent searches for it:
 
 ```console
-$ ians-forth --search STR= | head -1
-COMPARE ( addr1 u1 addr2 u2 -- n )  Compares two strings.
+$ ians-forth --search CELL | head -1
+CELL+ ( addr1 -- addr2 )  Changes the address of a cell into the address of the next one.
 ```
 
-`COMPARE` leaves 0 when two strings are the same, so the last test becomes:
+`CELL+` steps over a cell, so the second test becomes:
 
 ```forth garden-test.fth
 REQUIRE garden.fth
 
 TESTING DRY?
-T{ 25 DRY? -> TRUE }T
-T{ 41 DRY? -> FALSE }T
+CREATE READINGS  25 , 41 ,
+T{ READINGS @ DRY? -> TRUE }T
+T{ READINGS CELL+ @ DRY? -> FALSE }T
 
 TESTING SAVE-REPORT
 : REPORT ( -- addr u )  REPORT-FILE SLURP-FILE  OVER FREE-LATER DROP ;
-T{ S" 3 beds are dry" SAVE-REPORT  REPORT S" 3 beds are dry" COMPARE -> 0 }T
+T{ S" 3 beds are dry" SAVE-REPORT  REPORT S" 3 beds are dry" STR= -> TRUE }T
 ```
 
 Now the checker has nothing to say, and the tests can run:
@@ -272,8 +280,8 @@ Now the checker has nothing to say, and the tests can run:
 ```console
 $ ians-forth --check garden-test.fth
 $ ians-forth --test garden-test.fth
-garden-test.fth:9:36: error: SLURP-FILE: File not found: report.txt [-38]
-  at REPORT (garden-test.fth:8:37)
+garden-test.fth:10:36: error: SLURP-FILE: File not found: report.txt [-38]
+  at REPORT (garden-test.fth:9:37)
 2 tests passed, 1 failed.
 ```
 

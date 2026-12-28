@@ -97,7 +97,7 @@ On Linux, the `net` package needs libcurl, which Debian's and Ubuntu's container
 
 ```forth
 : BIRDS ( -- )
-    REQUEST-PATH S" /birds" COMPARE 0= IF  S" robin, wren, blue tit" 200 RESPOND  THEN ;
+    REQUEST-PATH S" /birds" STR= IF  S" robin, wren, blue tit" 200 RESPOND  THEN ;
 ```
 
 `8080 ' BIRDS HTTP-SERVE` serves it until Ctrl+C stops the program, and a browser at http://localhost:8080/birds shows the list. A request that the word doesn't answer gets 404, so the word only has to deal with the paths it knows. `HTTP-SERVE` doesn't return while it serves, so to try a server from the prompt or from the program itself, run it in a task. The rest of the program goes on, here asking the server for pages with `HTTP-GET`, and `KILL` stops it:
@@ -410,7 +410,7 @@ It got its answer on the third try, well within its 5 seconds. When the service 
 WEATHER-SITE CLOSE-SERVER  WEATHER-SERVER JOIN
 ```
 
-When many programs retry the same service, a random part in each wait, such as `DUP DUP 2/ CHOOSE + MS`, keeps them from all trying again at the same moment. A request that's still waiting when the deadline comes is stopped too, since `TIMEOUT-EXECUTE` stops a word wherever it waits.
+When many programs retry the same service, a random part in each wait, such as `DUP DUP 2/ RANDOM + MS`, keeps them from all trying again at the same moment. A request that's still waiting when the deadline comes is stopped too, since `TIMEOUT-EXECUTE` stops a word wherever it waits.
 
 The deadline covers everything inside it, and the network words have limits of their own for one step at a time, each of them in milliseconds. `HTTP-TIMEOUT` limits each HTTP request as a whole, from connecting to the end of the answer, and it's 100 seconds unless you change it. `SET-CONNECT-TIMEOUT` limits how long `OPEN-SOCKET` and `OPEN-TLS-SOCKET` take to connect, as [Sockets](#sockets) shows, and `SET-SOCKET-TIMEOUT` how long each `READ-SOCKET` and `READ-SOCKET-FROM` waits, and `READ-WITHIN` gives one read a limit of its own, as [Datagrams](#datagrams) shows. The first two throw -292 when the time is up, as `TIMEOUT-EXECUTE` does, while `READ-SOCKET` leaves an empty string and `READ-WITHIN` leaves ior -292, so a program can wait again. `SET-CONNECT-TIMEOUT` and `SET-SOCKET-TIMEOUT` are each task's own, and start at 0, for no limit, and `GET-CONNECT-TIMEOUT` and `GET-SOCKET-TIMEOUT` leave them, so a word that wants a limit of its own can put the task's back afterwards:
 

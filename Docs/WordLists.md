@@ -32,15 +32,15 @@ The words after `PACKAGE` go in a word list of the file's own, `PUBLIC` sends th
 A definition with the name of a built-in word gets a warning, since it's usually a clash rather than what you meant:
 
 ```forth
-: ROUND ( cents -- cents )  50 + 100 / 100 * ;
-\ Warning: ROUND replaces a built-in word.
+: FLOOR ( cents -- cents )  100 / 100 * ;
+\ Warning: FLOOR replaces a built-in word.
 ```
 
 Replacing it only changes what the words after it find. The words defined before it, and every package, still get the built-in one, so a program that replaces a word and a package that uses it disagree about what it means. Pick a name that says what your word does instead, which is usually a better name anyway:
 
 ```forth
-: NEAREST-DOLLAR ( cents -- cents )  50 + 100 / 100 * ;
-1249 NEAREST-DOLLAR .  \ 1200
+: WHOLE-DOLLARS ( cents -- cents )  100 / 100 * ;
+1249 WHOLE-DOLLARS .  \ 1200
 ```
 
 `[DEFINED]` or `HELP` before you settle on a name tells you whether it's taken.

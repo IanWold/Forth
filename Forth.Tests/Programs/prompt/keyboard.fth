@@ -18,11 +18,11 @@ T{ EKEY EKEY>XCHAR -> CHAR 😀 TRUE }T
 
 TESTING ACCEPT
 
-T{ PAD 20 ACCEPT PAD SWAP S" typed text" S= -> TRUE }T
+T{ PAD 20 ACCEPT PAD SWAP S" typed text" STR= -> TRUE }T
 typed text
-T{ PAD 3 ACCEPT PAD SWAP S" lon" S= -> TRUE }T
+T{ PAD 3 ACCEPT PAD SWAP S" lon" STR= -> TRUE }T
 longer than three
-T{ PAD 20 ACCEPT PAD SWAP S" é😀" S= -> TRUE }T
+T{ PAD 20 ACCEPT PAD SWAP S" é😀" STR= -> TRUE }T
 é😀
 T{ PAD 20 ACCEPT -> 0 }T
 

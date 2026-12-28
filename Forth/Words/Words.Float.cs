@@ -235,7 +235,7 @@ internal static partial class Words {
 
                 PI F.  \ 3.14159265358979
 
-            PI isn't part of the Forth 2012 standard, so other Forths may not have it.
+            PI is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: FSIN, FCOS, FATAN2
             """
@@ -395,7 +395,7 @@ internal static partial class Words {
                 2e 1.5e F> .  \ -1
                 1.5e 2e F> .  \ 0
 
-            F> isn't part of the Forth 2012 standard.
+            F> is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
             FSWAP F< does the same thing and works in every Forth that has floating-point numbers.
 
             See also: F<, F>=, F0>, >
@@ -412,7 +412,7 @@ internal static partial class Words {
                 1.5e 2e F<= .  \ -1
                 2e 2e F<= .  \ -1
 
-            F<= isn't part of the Forth 2012 standard, so other Forths may not have it.
+            F<= is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: F>=, F<, <=
             """
@@ -428,7 +428,7 @@ internal static partial class Words {
                 2e 1.5e F>= .  \ -1
                 2e 2e F>= .  \ -1
 
-            F>= isn't part of the Forth 2012 standard, so other Forths may not have it.
+            F>= is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: F<=, F>, >=
             """
@@ -448,7 +448,7 @@ internal static partial class Words {
 
                 0.1e 0.2e F+ 0.3e F= .  \ 0
 
-            F= isn't part of the Forth 2012 standard, so other Forths may not have it.
+            F= is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: F<>, F~, F0=, =
             """
@@ -464,7 +464,7 @@ internal static partial class Words {
                 1.5e 2e F<> .  \ -1
                 2e 2e F<> .  \ 0
 
-            F<> isn't part of the Forth 2012 standard, so other Forths may not have it.
+            F<> is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: F=, F~, <>
             """
@@ -480,7 +480,7 @@ internal static partial class Words {
                 1.5e F0> .  \ -1
                 0e F0> .  \ 0
 
-            F0> isn't part of the Forth 2012 standard, so other Forths may not have it.
+            F0> is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: F0<, F0>=, F>, 0>
             """
@@ -496,7 +496,7 @@ internal static partial class Words {
                 -1.5e F0<= .  \ -1
                 0e F0<= .  \ -1
 
-            F0<= isn't part of the Forth 2012 standard, so other Forths may not have it.
+            F0<= is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: F0>=, F0<, F<=
             """
@@ -512,7 +512,7 @@ internal static partial class Words {
                 1.5e F0>= .  \ -1
                 0e F0>= .  \ -1
 
-            F0>= isn't part of the Forth 2012 standard, so other Forths may not have it.
+            F0>= is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: F0<=, F0>, F>=
             """
@@ -528,7 +528,7 @@ internal static partial class Words {
                 1.5e F0<> .  \ -1
                 0e F0<> .  \ 0
 
-            F0<> isn't part of the Forth 2012 standard.
+            F0<> is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
             F0= 0= does the same thing and works in every Forth that has floating-point numbers.
 
             See also: F0=, F<>, 0<>

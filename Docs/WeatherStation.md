@@ -532,7 +532,7 @@ The words for serving are in the `NET` word list, which `ALSO NET` puts in the s
 ALSO NET
 
 : ANSWER ( -- )
-    REQUEST-PATH S" /readings.json" COMPARE 0= IF
+    REQUEST-PATH S" /readings.json" STR= IF
         S" Content-Type: application/json" RESPONSE-HEADER  LATEST-JSON 200 RESPOND
     THEN ;
 
@@ -806,7 +806,7 @@ PREVIOUS
 ALSO NET
 
 : ANSWER ( -- )
-    REQUEST-PATH S" /readings.json" COMPARE 0= IF
+    REQUEST-PATH S" /readings.json" STR= IF
         S" Content-Type: application/json" RESPONSE-HEADER  LATEST-JSON 200 RESPOND
     THEN ;
 
@@ -911,8 +911,8 @@ TESTING readings from a station
 3 TO QUOTA
 12 SIMULATE S" garden" ADD-SITE
 T{ ' WATCH-ONCE WATCHED -> }T
-T{ LOGGED $@ S\" 2026-12-14T09:30:00Z INFO Reading station=garden humidity=52\n2026-12-14T09:30:01Z INFO Reading station=garden humidity=59\n2026-12-14T09:30:02Z INFO Reading station=garden humidity=66\n2026-12-14T09:30:02Z INFO Saved readings=3\n2026-12-14T09:30:02Z INFO Stopped readings=3 reason=done\n" COMPARE -> 0 }T
-T{ SAVED S" 09:30:00 garden 52|09:30:01 garden 59|09:30:02 garden 66|" COMPARE -> 0 }T
+T{ LOGGED $@ S\" 2026-12-14T09:30:00Z INFO Reading station=garden humidity=52\n2026-12-14T09:30:01Z INFO Reading station=garden humidity=59\n2026-12-14T09:30:02Z INFO Reading station=garden humidity=66\n2026-12-14T09:30:02Z INFO Saved readings=3\n2026-12-14T09:30:02Z INFO Stopped readings=3 reason=done\n" STR= -> TRUE }T
+T{ SAVED S" 09:30:00 garden 52|09:30:01 garden 59|09:30:02 garden 66|" STR= -> TRUE }T
 0 CLOSE-SITES
 
 TESTING a station that's too slow
@@ -920,7 +920,7 @@ TESTING a station that's too slow
 1 TO QUOTA
 9000 SLUGGISH S" cellar" ADD-SITE
 T{ ' WATCH-ONCE WATCHED -> }T
-T{ LOGGED $@ S\" 2026-12-14T09:30:05Z WARN Missed a reading station=cellar reason=timeout\n2026-12-14T09:30:05Z INFO Stopped readings=0 reason=done\n" COMPARE -> 0 }T
+T{ LOGGED $@ S\" 2026-12-14T09:30:05Z WARN Missed a reading station=cellar reason=timeout\n2026-12-14T09:30:05Z INFO Stopped readings=0 reason=done\n" STR= -> TRUE }T
 0 CLOSE-SITES
 
 TESTING stopping when asked
@@ -932,7 +932,7 @@ TASK SIGNALLER  SIGNALLER CONSTRUCT
 12 SIMULATE S" garden" ADD-SITE
 T{ ' WATCH-UNTIL-SIGNAL WATCHED -> }T
 T{ LOGGED $@ S\" 2026-12-14T09:30:02Z INFO Saved readings=3\n2026-12-14T09:30:02Z INFO Stopped readings=3 reason=signal signal=15\n" STRING-SUFFIX? -> TRUE }T
-T{ SAVED S" 09:30:00 garden 52|09:30:01 garden 59|09:30:02 garden 66|" COMPARE -> 0 }T
+T{ SAVED S" 09:30:00 garden 52|09:30:01 garden 59|09:30:02 garden 66|" STR= -> TRUE }T
 0 CLOSE-SITES
 
 TESTING a station that stops answering
@@ -940,7 +940,7 @@ TESTING a station that stops answering
 S\" 81\n86\n" S>FILE PLAYBACK SERIAL-STATION S" porch" ADD-SITE
 T{ ' WATCH-ONCE ' WATCHED CATCH NIP -> SILENT }T
 T{ LOGGED $@ S\" 2026-12-14T09:30:02Z INFO Saved readings=2\n2026-12-14T09:30:02Z ERROR Stopped readings=2 reason=failed\n" STRING-SUFFIX? -> TRUE }T
-T{ SAVED S" 09:30:00 porch 81|09:30:01 porch 86|" COMPARE -> 0 }T
+T{ SAVED S" 09:30:00 porch 81|09:30:01 porch 86|" STR= -> TRUE }T
 0 CLOSE-SITES
 
 TESTING serving the readings

@@ -548,7 +548,7 @@ internal static partial class Words {
             With TIME>ZONE-DATE, that adds days, months and years to a time, and keeps the time on the clock when summer time starts or ends in between, as adding seconds doesn't:
 
                 : .PARIS ( n -- )  DUP S" Europe/Paris" ZONE-OFFSET +  S" %F %R" TIME>S TYPE ;
-                : MONTH-LATER ( n -- n2 )  S" Europe/Paris" TIME>ZONE-DATE  >R 1+ R>  S" Europe/Paris" ZONE-DATE>TIME ;
+                : MONTH-LATER ( n -- n2 )  S" Europe/Paris" TIME>ZONE-DATE  1 UNDER+  S" Europe/Paris" ZONE-DATE>TIME ;
                 S" 2027-03-14T09:30:00+01:00" S>TIME? DROP CONSTANT MARKET-DAY
                 MARKET-DAY MONTH-LATER .PARIS  \ 2027-04-14 09:30
                 MARKET-DAY 31 86400 * + .PARIS  \ 2027-04-14 10:30
@@ -650,7 +650,7 @@ internal static partial class Words {
             The number fits in one cell, so UTIME DROP leaves it as an ordinary number.
             Subtract one time from another to find out how long something took.
 
-            UTIME isn't part of the Forth 2012 standard, so other Forths may not have it.
+            UTIME is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: COUNTER, NOW, TIME&DATE, MS
             """

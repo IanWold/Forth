@@ -112,10 +112,10 @@ Each stack grows as it needs to, as memory allows, and each task has its own. `E
 
 The control-flow stack, which `IF`, `BEGIN` and `DO` use while a definition is compiled, is separate from the data stack, so a definition can use the data stack while it compiles, as between `[` and `]`. `CS-PICK` and `CS-ROLL` work on it.
 
-`.S` prints the data stack, with its depth, and `CLEAR` empties it:
+`.S` prints the data stack, with its depth, and `CLEARSTACK` empties it:
 
 ```forth
-1 2 3 .S CLEAR  \ <3> 1 2 3
+1 2 3 .S CLEARSTACK  \ <3> 1 2 3
 ```
 
 ## Word lists and the search order

@@ -184,20 +184,20 @@ T{ BESIDE CHECK-FILE-SYSTEM  BESIDE FREE  BEHIND CLOSE-FILE -> 0 0 }T
 BEGIN-IMPLEMENTATION PAIR-SYSTEM
     FILE-SYSTEM IMPLEMENTATION
     : FS-OPEN ( addr u fam fs -- fileid ior )
-        2DROP  2DUP S" a.txt" S= IF  2DROP S" alpha" S>FILE 0 EXIT  THEN
-        S" b.txt" S= IF  S" beta" S>FILE 0 EXIT  THEN  0 -69 ;
+        2DROP  2DUP S" a.txt" STR= IF  2DROP S" alpha" S>FILE 0 EXIT  THEN
+        S" b.txt" STR= IF  S" beta" S>FILE 0 EXIT  THEN  0 -69 ;
     : FS-DIR ( addr u fs xt -- ior )
-        NIP >R  S" ." S= IF  S" a.txt" R@ EXECUTE  S" b.txt" R> EXECUTE  0 EXIT  THEN  R> DROP -263 ;
+        NIP >R  S" ." STR= IF  S" a.txt" R@ EXECUTE  S" b.txt" R> EXECUTE  0 EXIT  THEN  RDROP -263 ;
     : FS-STATUS ( addr u fs -- flag ior )
-        DROP  2DUP S" ." S= IF  2DROP TRUE 0 EXIT  THEN
-        2DUP S" a.txt" S= >R  S" b.txt" S= R> OR IF  FALSE 0  ELSE  FALSE -67  THEN ;
+        DROP  2DUP S" ." STR= IF  2DROP TRUE 0 EXIT  THEN
+        2DUP S" a.txt" STR= >R  S" b.txt" STR= R> OR IF  FALSE 0  ELSE  FALSE -67  THEN ;
 END-IMPLEMENTATION
 T{ 0 PAIR-SYSTEM CHECK-FILE-SYSTEM -> }T
 BEGIN-IMPLEMENTATION SLASHED-SYSTEM
     FILE-SYSTEM IMPLEMENTATION
     : FS-OPEN ( addr u fam fs -- fileid ior )  2DROP 2DROP 0 -69 ;
     : FS-DIR ( addr u fs xt -- ior )  NIP NIP NIP  S" a/b" ROT EXECUTE  0 ;
-    : FS-STATUS ( addr u fs -- flag ior )  DROP S" ." S= IF  TRUE 0  ELSE  FALSE -67  THEN ;
+    : FS-STATUS ( addr u fs -- flag ior )  DROP S" ." STR= IF  TRUE 0  ELSE  FALSE -67  THEN ;
 END-IMPLEMENTATION
 T{ 0 SLASHED-SYSTEM ' CHECK-FILE-SYSTEM CATCH NIP -> -279 }T
 T{ STDIN ' CHECK-FILE-SYSTEM CATCH NIP -> -269 }T

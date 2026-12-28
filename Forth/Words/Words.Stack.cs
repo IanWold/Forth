@@ -15,7 +15,7 @@ internal static partial class Words {
 
                 17 5 /MOD DROP .  \ 2
 
-            See also: NIP, 2DROP, CLEAR
+            See also: NIP, 2DROP, CLEARSTACK
             """
         ] =
             Require((s, _) => { }),
@@ -132,7 +132,7 @@ internal static partial class Words {
                 : TOTAL ( price quantity fee -- total )  -ROT * + ;
                 5 3 2 TOTAL .  \ 17
 
-            -ROT isn't part of the Forth 2012 standard.
+            -ROT is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
             ROT ROT does the same thing and works in every Forth.
 
             See also: ROT, TUCK
@@ -172,7 +172,7 @@ internal static partial class Words {
             This adds the last two while keeping the last one for the next step:
 
                 : STEP ( a b -- b a+b )  TUCK + ;
-                CLEAR 1 1 STEP STEP STEP .S  \ <2> 3 5
+                CLEARSTACK 1 1 STEP STEP STEP .S  \ <2> 3 5
 
             See also: OVER, NIP, -ROT
             """
@@ -188,7 +188,7 @@ internal static partial class Words {
 
             Use it to discard two items that belong together, such as the address and length of a string, or the two halves of a double-cell number.
 
-            See also: DROP, CLEAR
+            See also: DROP, CLEARSTACK
             """
         ] =
             Require((s, _, _) => { }),
@@ -204,7 +204,7 @@ internal static partial class Words {
             This puts two numbers in order, smallest first:
 
                 : IN-ORDER ( n1 n2 -- n1 n2 )  2DUP > IF SWAP THEN ;
-                CLEAR 8 3 IN-ORDER .S  \ <2> 3 8
+                CLEARSTACK 8 3 IN-ORDER .S  \ <2> 3 8
 
             See also: DUP, 2OVER
             """
@@ -325,21 +325,21 @@ internal static partial class Words {
 
             Floating-point numbers have their own stack, which FDEPTH counts.
 
-            See also: .S, CLEAR, FDEPTH
+            See also: .S, CLEARSTACK, FDEPTH
             """
         ] =
             Do(s => s.Push(s.Count)),
 
-        ["CLEAR", """
+        ["CLEARSTACK", """
             ( i*x -- )
 
             Removes every item from the stack.
 
-                1 2 3 CLEAR .S  \ <0>
+                1 2 3 CLEARSTACK .S  \ <0>
 
-            Floating-point numbers and big integers have their own stacks, which CLEAR leaves alone.
+            Floating-point numbers and big integers have their own stacks, which CLEARSTACK leaves alone.
 
-            CLEAR isn't part of the Forth 2012 standard, so other Forths may not have it.
+            CLEARSTACK is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: DROP, DEPTH
             """
@@ -353,15 +353,15 @@ internal static partial class Words {
             Moves the top item on the stack to the return stack, which is a second stack for setting items aside.
 
             Use it to get an item out of the way while you work with the ones below it, then bring it back with R>.
-            This adds 1 to the second item:
+            This multiplies the two items below the top one, then adds the top one:
 
-                : 1+UNDER ( n x -- n x )  >R 1+ R> ;
-                5 10 1+UNDER .S  \ <2> 6 10
+                : AREA+ ( width height n -- n2 )  >R * R> + ;
+                3 4 5 AREA+ .  \ 17
 
             Bring every item back before the end of the definition that set it aside.
             Many other Forths crash if you don't, because they also use the return stack to run definitions.
 
-            See also: R>, R@, 2>R, N>R
+            See also: R>, R@, RDROP, 2>R, N>R
             """
         ] =
             Take((state, value) => state.ReturnStack.Push(value)),
@@ -371,14 +371,35 @@ internal static partial class Words {
 
             Moves the top item on the return stack back to the stack.
 
-                10 20 >R 1+ R> .S  \ <2> 11 20
+                1 2 3 >R + R> .S  \ <2> 3 3
 
             It throws exception -6 if the return stack is empty.
 
-            See also: >R, R@, 2R>, NR>
+            See also: >R, R@, RDROP, 2R>, NR>
             """
         ] =
             FromReturnStack(1, (returns, s) => s.Push(returns.Pop())),
+
+        ["RDROP", """
+            ( -- ) ( R: x -- )
+
+            Removes the top item from the return stack.
+
+            Use it when a definition has set an item aside with >R, and a way through the definition doesn't need it back, such as one that leaves early.
+            This takes a price from a balance, unless the balance is too small:
+
+                : PAY ( balance price -- balance2 )  >R  DUP R@ < IF  RDROP EXIT  THEN  R> - ;
+                10 3 PAY .  2 3 PAY .  \ 7 2
+
+            It throws exception -6 if the return stack is empty.
+
+            RDROP is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+            R> DROP does the same thing and works in every Forth.
+
+            See also: >R, R>, 2R>
+            """
+        ] =
+            FromReturnStack(1, (returns, _) => returns.Pop()),
 
         ["R@", """
             ( -- x ) ( R: x -- x )

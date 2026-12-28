@@ -118,8 +118,8 @@ internal static partial class Words {
 
             A word that several tasks run can use it to tell them apart, or to reach the running task's own user variables with HIS.
 
-            UP@ isn't part of the Forth 2012 standard, so other Forths may not have it.
-            Gforth has it, and its name is short for user pointer fetch, since a task's address is where its user variables start.
+            UP@ is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+            Its name is short for user pointer fetch, since a task's address is where its user variables start.
 
             See also: OPERATOR, HIS, TASK-STATE, KILL
             """
@@ -241,8 +241,7 @@ internal static partial class Words {
 
             It throws exception -59 if it can't reserve the memory, or if the operating system won't make another thread.
 
-            EXECUTE-TASK isn't part of the Forth 2012 standard, so other Forths may not have it.
-            Gforth has it.
+            EXECUTE-TASK is in Gforth's unix/pthread.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
             Gforth's Cilk library also has SPAWN, which runs a word in a worker task.
 
             See also: START-TASK, TASK-GROUP-EXECUTE, JOIN, FREE, START-TASK-WITH
@@ -293,8 +292,7 @@ internal static partial class Words {
 
             It throws -24 if a-addr isn't a task made by CONSTRUCT, or if it's the running task or OPERATOR, which would never finish.
 
-            JOIN isn't part of the Forth 2012 standard, so other Forths may not have it.
-            Gforth has it.
+            JOIN is in Gforth's unix/pthread.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: KILL, START-TASK, TASK-STATE, CATCH
             """,
@@ -323,8 +321,7 @@ internal static partial class Words {
 
             It throws -24 if a-addr isn't a task made by CONSTRUCT, or if it's OPERATOR.
 
-            KILL isn't part of the Forth 2012 standard, so other Forths may not have it.
-            Gforth has it.
+            KILL is in Gforth's unix/pthread.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: JOIN, START-TASK, TASK-STATE, SCOPE-EXECUTE, CATCH
             """,
@@ -579,7 +576,7 @@ internal static partial class Words {
             A word that reads a socket or a pipe also gives them a turn once its task has had the turn for 10 milliseconds, even when what it reads is already there.
             PAUSE checks for Ctrl+C, TIMEOUT-EXECUTE and KILL even when there's no other task, and STOP-POINT checks for them without giving a turn.
 
-            PAUSE isn't part of the Forth 2012 standard, so other Forths may not have it.
+            PAUSE is in Gforth's unix/pthread.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
             It follows a proposal for the next version of the standard.
 
             See also: TASK, START-TASK, STOP, MS, STOP-POINT
@@ -627,7 +624,7 @@ internal static partial class Words {
             If AWAKEN woke the task before it got to STOP, STOP doesn't stop it.
             It throws exception -261 if every other task is waiting too, so none of them could wake it.
 
-            STOP isn't part of the Forth 2012 standard, so other Forths may not have it.
+            STOP is in Gforth's unix/pthread.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
             It follows a proposal for the next version of the standard.
 
             See also: AWAKEN, PAUSE, START-TASK, OPERATOR

@@ -21,12 +21,11 @@ TESTING failures, which these tests run in EVALUATE and capture
 : EVALUATED ( addr u -- )  ['] EVALUATE OUTPUT-OF ;
 : PRINTED ( -- addr u )  CAPTURED-OUTPUT 2@ ;
 : PRINTED? ( addr u -- flag )  PRINTED 2SWAP SEARCH NIP NIP ;
-: SAME? ( addr1 u1 addr2 u2 -- flag )  COMPARE 0= ;
 : THROWN-BY ( addr u -- n )  ['] EVALUATE CATCH DUP IF NIP NIP THEN ;
 
 S" T{ 1 2 + -> 4 }T" EVALUATED
 T{ S\" : INCORRECT RESULT: T{ 1 2 + -> 4 }T\n  Actual: 3\n" PRINTED? -> TRUE }T
-T{ S" testingtest.fth:27:22: error: INCORRECT RESULT: T{ 1 2 + -> 4 }T" PRINTED? -> TRUE }T
+T{ S" testingtest.fth:26:22: error: INCORRECT RESULT: T{ 1 2 + -> 4 }T" PRINTED? -> TRUE }T
 T{ DEPTH FDEPTH #ERRORS @ -> 0 0 1 }T
 
 S" 1 T{ 2 -> 3 }T DROP" EVALUATED
@@ -70,7 +69,7 @@ T{ S\" Actual: 10\n" PRINTED? -> TRUE }T
 
 S\" T{ 1\n2 -> 1 3 }T\n" S" multiline-test.fth" SPIT-FILE
 S" multiline-test.fth" ' INCLUDED OUTPUT-OF
-T{ PRINTED S\" multiline-test.fth:2:1: error: INCORRECT RESULT: 2 -> 1 3 }T\n  Actual: 1 2\n" SAME? -> TRUE }T
+T{ PRINTED S\" multiline-test.fth:2:1: error: INCORRECT RESULT: 2 -> 1 3 }T\n  Actual: 1 2\n" STR= -> TRUE }T
 
 : FAILS-INSIDE ( -- )  T{ 1 -> 2 }T ;
 ' FAILS-INSIDE OUTPUT-OF
@@ -139,17 +138,17 @@ T{ 1 2 ' PRINTS? CATCH NIP NIP -> -4 }T
 
 TESTING FOR-ALL
 
-: TWO-NUMBERS ( -- n1 n2 )  1000 CHOOSE 1000 CHOOSE ;
+: TWO-NUMBERS ( -- n1 n2 )  1000 RANDOM 1000 RANDOM ;
 : ADDS-BOTH-WAYS ( n1 n2 -- flag )  2DUP + -ROT SWAP + = ;
 : SMALL ( n1 n2 -- flag )  + 1500 < ;
 : TRUTHFUL ( -- flag )  TRUE ;
 : NOTHING ( -- )  ;
 : DIVIDES ( n1 n2 -- flag )  / DROP TRUE ;
-: ZERO-AND ( -- n 0 )  1000 CHOOSE 0 ;
+: ZERO-AND ( -- n 0 )  1000 RANDOM 0 ;
 : BROKEN ( -- )  -7 THROW ;
 VARIABLE RUNS
 : COUNTED ( -- flag )  1 RUNS +! TRUE ;
-: HALF-FLOAT ( F: -- r )  100 CHOOSE S>F 2E F/ ;
+: HALF-FLOAT ( F: -- r )  100 RANDOM S>F 2E F/ ;
 : WHOLE? ( F: r -- S: flag )  FDUP FLOOR F= ;
 
 0 RUNS !
@@ -158,11 +157,11 @@ T{ 100 ' TWO-NUMBERS ' ADDS-BOTH-WAYS FOR-ALL DEPTH FDEPTH -> 0 0 }T
 T{ 1 ' NOTHING ' TRUTHFUL FOR-ALL -> }T
 T{ #ERRORS @ -> 23 }T
 
-42 TO SEED
+42 SEED!
 S" 100 ' TWO-NUMBERS ' SMALL FOR-ALL" EVALUATED
-T{ S\" testingtest.fth:162:39: error: FOR-ALL FAILED: 100 ' TWO-NUMBERS ' SMALL FOR-ALL\n  Run 14 of 100 failed with 741 785.\n  Set SEED to 1270680123050334796 to run it first.\n" PRINTED? -> TRUE }T
+T{ S\" testingtest.fth:161:39: error: FOR-ALL FAILED: 100 ' TWO-NUMBERS ' SMALL FOR-ALL\n  Run 14 of 100 failed with 741 785.\n  Put 1270680123050334796 SEED! before it to run it first.\n" PRINTED? -> TRUE }T
 T{ DEPTH #ERRORS @ -> 0 24 }T
-1270680123050334796 TO SEED
+1270680123050334796 SEED!
 S" 100 ' TWO-NUMBERS ' SMALL FOR-ALL" EVALUATED
 T{ S" Run 1 of 100 failed with 741 785." PRINTED? -> TRUE }T
 
@@ -244,21 +243,21 @@ TESTING COVERAGE
 S\" : COVER-ONLY ( -- ) ;\n" S" cover-one.fth" SPIT-FILE
 : RUN-COVER-ONE ( -- )  S" cover-one.fth" INCLUDED ;
 ' RUN-COVER-ONE ' COVERAGE OUTPUT-OF
-T{ PRINTED S\" There are no definitions to check.\n" SAME? -> TRUE }T
+T{ PRINTED S\" There are no definitions to check.\n" STR= -> TRUE }T
 : USE-COVER-ONLY ( -- )  COVER-ONLY ;
 ' USE-COVER-ONLY ' COVERAGE OUTPUT-OF
-T{ PRINTED S\" The one definition ran.\n" SAME? -> TRUE }T
+T{ PRINTED S\" The one definition ran.\n" STR= -> TRUE }T
 
 S\" : COVER-SQUARE ( n -- n*n )  DUP * ;\n: COVER-CUBE ( n -- n*n*n )  DUP COVER-SQUARE * ;\n: COVER-BOTH ( -- )\n    [: 1 ;] DROP [: 2 ;] EXECUTE DROP ;\n" S" cover-lib.fth" SPIT-FILE
 S\" INCLUDE cover-lib.fth\n: COVER-HELPER ( -- ) ;\nT{ 3 COVER-SQUARE -> 9 }T\nCOVER-BOTH\n" S" cover-test.fth" SPIT-FILE
 : RUN-COVER-TEST ( -- )  S" cover-test.fth" INCLUDED ;
 ' RUN-COVER-TEST ' COVERAGE OUTPUT-OF
-T{ PRINTED S\" 3 of 6 definitions ran. These didn't:\ncover-lib.fth:2: COVER-CUBE\ncover-lib.fth:4: [: in COVER-BOTH\ncover-one.fth:1: COVER-ONLY\n" SAME? -> TRUE }T
+T{ PRINTED S\" 3 of 6 definitions ran. These didn't:\ncover-lib.fth:2: COVER-CUBE\ncover-lib.fth:4: [: in COVER-BOTH\ncover-one.fth:1: COVER-ONLY\n" STR= -> TRUE }T
 T{ 2 COVER-CUBE -> 8 }T
 
 : EVERYTHING ( -- )  2 COVER-CUBE DROP COVER-BOTH COVER-ONLY COVER-HELPER ;
 ' EVERYTHING ' COVERAGE OUTPUT-OF
-T{ PRINTED S\" 6 of 7 definitions ran. This one didn't:\ncover-lib.fth:4: [: in COVER-BOTH\n" SAME? -> TRUE }T
+T{ PRINTED S\" 6 of 7 definitions ran. This one didn't:\ncover-lib.fth:4: [: in COVER-BOTH\n" STR= -> TRUE }T
 
 : THROWS-AFTER ( -- )  2 COVER-CUBE DROP 5 THROW ;
 VARIABLE COVER-CODE

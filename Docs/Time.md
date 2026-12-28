@@ -22,7 +22,7 @@ Like `S>N?`, `S>TIME?` leaves a flag that says whether the string was a date. It
 `TIME>DATE` takes a time apart into the second, minute, hour, day, month and year, in the order that `TIME&DATE` leaves them, and `DATE>TIME` puts them back together. A number past the end of its range carries over, so month 13 is January of the next year:
 
 ```forth
-: NEXT-MONTH ( n -- n2 )  TIME>DATE >R 1+ R> DATE>TIME ;
+: NEXT-MONTH ( n -- n2 )  TIME>DATE 1 UNDER+ DATE>TIME ;
 1797240600 NEXT-MONTH S" %F" TIME>S TYPE  \ 2027-01-14
 ```
 
@@ -48,7 +48,7 @@ Zones have names such as `Asia/Tokyo` and `Europe/Paris` on Linux and macOS, whi
 ```forth
 : NEW-YORK ( -- addr u )  S" America/New_York" ;
 : .NEW-YORK ( n -- )  DUP NEW-YORK ZONE-OFFSET +  S" %F %R" TIME>S TYPE ;
-: MONTH-LATER ( n -- n2 )  NEW-YORK TIME>ZONE-DATE  >R 1+ R>  NEW-YORK ZONE-DATE>TIME ;
+: MONTH-LATER ( n -- n2 )  NEW-YORK TIME>ZONE-DATE  1 UNDER+  NEW-YORK ZONE-DATE>TIME ;
 S" 2027-03-01T09:30:00-05:00" S>TIME? DROP CONSTANT LESSON
 LESSON MONTH-LATER .NEW-YORK  \ 2027-04-01 09:30
 LESSON 31 86400 * + .NEW-YORK  \ 2027-04-01 10:30

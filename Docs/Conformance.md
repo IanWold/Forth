@@ -39,11 +39,11 @@ A floating-point number needs an exponent, as in `1.5E` or `2E`, and goes on a s
 
 Names ignore case here, so `dup` and `DUP` are the same word, while the standard only promises that standard words are found when they're written in capitals, which these guides write them in anyway, as [Laying Out Source](Layout.md#names) says.
 
-The return stack holds only what a program puts there, since Ian's Forth keeps the places to return to elsewhere, and a `DO` loop's index and limit are elsewhere too. So code that changes where a word returns to, as `R> DROP` does in some Forths, doesn't work here, and `R@` inside a loop doesn't leave the index, which `I` does. Definitions take no data space, so `,` never compiles code, and `HERE` doesn't move while a colon definition compiles.
+The return stack holds only what a program puts there, since Ian's Forth keeps the places to return to elsewhere, and a `DO` loop's index and limit are elsewhere too. So code that changes where a word returns to, as `R> DROP` and `RDROP` do in some Forths, doesn't work here, and `R@` inside a loop doesn't leave the index, which `I` does. Definitions take no data space, so `,` never compiles code, and `HERE` doesn't move while a colon definition compiles.
 
 Ian's Forth's own words take an execution token last, and words borrowed from another Forth keep the order they had there, as [Design Principles](Design.md#standard-forth-underneath) explains, so code moved from Gforth that uses a borrowed word still works. Quotations, `[:` and `;]`, are in the next standard, and Gforth and others already have them, so a portable file can use them, as it can use locals with `{:` and `:}`, which are in the 2012 standard.
 
-`REQUIRE` with a name that has only lowercase letters, digits and hyphens loads a package rather than a file, where other Forths would look for a file with that name, so a file named like that needs `./` in front, as in `REQUIRE ./hello`. Words that other Forths have under other names, such as NUMBER, STR=, SPAWN and NEEDS, are under different names here, as [Words that aren't here](CodingAgents.md#words-that-arent-here) lists.
+`REQUIRE` with a name that has only lowercase letters, digits and hyphens loads a package rather than a file, where other Forths would look for a file with that name, so a file named like that needs `./` in front, as in `REQUIRE ./hello`. Words that other Forths have under other names, such as NUMBER, CELL, SPAWN and NEEDS, are under different names here, as [Words that aren't here](CodingAgents.md#words-that-arent-here) lists.
 
 ## Testing
 
@@ -322,6 +322,6 @@ The ambiguous conditions:
 
 ## More than the standard
 
-A few words that the standard doesn't have come with Ian's Forth anyway, such as `CLEAR`, which empties the stack. Many more are for everyday programming, such as scripting, JSON and networking, and [Ian's Forth for Forth Programmers](Extensions.md#whats-worth-using) introduces them.
+A few words that the standard doesn't have come with Ian's Forth anyway, such as Gforth's `CLEARSTACK`, which empties the stack. Many more are for everyday programming, such as scripting, JSON and networking, and [Ian's Forth for Forth Programmers](Extensions.md#whats-worth-using) introduces them.
 
-To find which of them a program uses, `ians-forth --portability` reads it and lists each word that isn't in the 2012 standard, with where it's used, as [Standard Forth and Ian's Forth](Portability.md) shows.
+To find which of them a program uses, `ians-forth --portability` reads it and lists each word that isn't in the 2012 standard, with where it's used and whether Gforth has it too, as [Standard Forth and Ian's Forth](Portability.md) shows.

@@ -212,7 +212,7 @@ The handle is freed when the word finishes, so copy anything you want to keep. O
 
 ```forth
 VARIABLE ITEMS
-: ?ITEM ( addr u xml n -- )  NIP XML-START = IF  S" item" COMPARE 0= IF  1 ITEMS +!  THEN  ELSE  2DROP  THEN ;
+: ?ITEM ( addr u xml n -- )  NIP XML-START = IF  S" item" STR= IF  1 ITEMS +!  THEN  ELSE  2DROP  THEN ;
 S" feed.xml" R/O OPEN-FILE THROW TO FEED-FILE
 FEED-FILE ' ?ITEM EACH-XML-EVENT  ITEMS ?  \ 2
 FEED-FILE CLOSE-FILE THROW

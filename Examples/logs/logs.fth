@@ -21,9 +21,9 @@ MAX-PATHS 1 < [IF]  MAX-PATHS S" --max-paths needs a number above 0, not %d." FO
 MAX-CLIENTS 1 < [IF]  MAX-CLIENTS S" --max-clients needs a number above 0, not %d." FORMAT USAGE-ERROR  [THEN]
 
 : PRINTER-FOR ( addr u -- xt )
-    2DUP S" text" COMPARE 0= IF  2DROP ['] WRITE-TEXT EXIT  THEN
-    2DUP S" csv" COMPARE 0= IF  2DROP ['] WRITE-CSV EXIT  THEN
-    2DUP S" json" COMPARE 0= IF  2DROP ['] WRITE-JSON-REPORT EXIT  THEN
+    2DUP S" text" STR= IF  2DROP ['] WRITE-TEXT EXIT  THEN
+    2DUP S" csv" STR= IF  2DROP ['] WRITE-CSV EXIT  THEN
+    2DUP S" json" STR= IF  2DROP ['] WRITE-JSON-REPORT EXIT  THEN
     S" --format needs text, csv or json, not %s." FORMAT USAGE-ERROR ;
 
 REPORT-FORMAT PRINTER-FOR TO PRINTER

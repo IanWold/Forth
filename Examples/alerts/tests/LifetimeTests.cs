@@ -488,8 +488,8 @@ public class LifetimeTests {
         using var forth = new Interpreter(new InterpreterOptions { Output = output, Errors = output });
 
         Assert.Null(forth.Evaluate("""
-            : SAME-AFTER-MAKING ( addr1 u1 addr2 u2 -- flag )  1 N>S 2DROP  COMPARE 0= ;
-            : FIRST-OF-NINE ( addr1 u1 ... addr9 u9 -- flag )  8 0 DO 2DROP LOOP  S" s0" COMPARE 0= ;
+            : SAME-AFTER-MAKING ( addr1 u1 addr2 u2 -- flag )  1 N>S 2DROP  STR= ;
+            : FIRST-OF-NINE ( addr1 u1 ... addr9 u9 -- flag )  8 0 DO 2DROP LOOP  S" s0" STR= ;
             2VARIABLE KEPT
             : KEEP ( addr u -- )  KEPT 2! ;
             """,

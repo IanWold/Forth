@@ -1,7 +1,7 @@
 \ Command line: ians-forth --portability portability-branches.fth
 \ Output: Words in portability-branches.fth that aren't part of the Forth 2012 standard:
 \ Output:
-\ Output: Ian's Forth's own:
+\ Output: Gforth has them too:
 \ Output:   SLURP-FILE      portability-branches.fth:25:45
 \ Output:   STRING-PREFIX?  portability-branches.fth:17:41
 \ Output:

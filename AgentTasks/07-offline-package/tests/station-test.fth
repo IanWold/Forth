@@ -26,12 +26,12 @@ T{ S" station/report.fth" S" (?i):\s+(C>F|KMH>MPH)\s" FILE-HAS? -> FALSE }T
 
 TESTING the report
 T{ STATION-REPORT -> 0 }T
-T{ PRINTED $@ S\" Temperature 21.5 C (70.7 F)\nWind 12 km/h (7 mph)\n" COMPARE -> 0 }T
+T{ PRINTED $@ S\" Temperature 21.5 C (70.7 F)\nWind 12 km/h (7 mph)\n" STR= -> TRUE }T
 
 TESTING the build
 T{ BUILD-STATION -> 0 }T
 T{ S" station/report" FILE-EXISTS? -> TRUE }T
 T{ BUILT-REPORT -> 0 }T
-T{ PRINTED $@ S\" Temperature 21.5 C (70.7 F)\nWind 12 km/h (7 mph)\n" COMPARE -> 0 }T
+T{ PRINTED $@ S\" Temperature 21.5 C (70.7 F)\nWind 12 km/h (7 mph)\n" STR= -> TRUE }T
 
 PRINTED $FREE

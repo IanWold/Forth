@@ -45,7 +45,7 @@ Tasks pass numbers and strings to each other through channels, as Go's goroutine
 
 ```forth
 4 CHANNEL VALUE READINGS
-: AVERAGE ( -- )  0 0 BEGIN  READINGS RECEIVE  WHILE  ROT + SWAP 1+  REPEAT  DROP  ." Average " / . ;
+: AVERAGE ( -- )  0 0 BEGIN  READINGS RECEIVE  WHILE  UNDER+ 1+  REPEAT  DROP  ." Average " / . ;
 ' AVERAGE HELPER START-TASK
 21 READINGS SEND  19 READINGS SEND  23 READINGS SEND  READINGS CLOSE-CHANNEL
 HELPER JOIN  \ Average 21

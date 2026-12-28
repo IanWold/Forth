@@ -127,7 +127,7 @@ END-IMPLEMENTATION
 CREATE PIECES  1 , 2 , 3 , 7 , 64 , 4096 ,
 6 CONSTANT #PIECES
 
-: ASCII? ( addr u -- flag )  TRUE -ROT  CHARS OVER + SWAP ?DO  I C@ 127 U> IF  DROP FALSE LEAVE  THEN  1 CHARS +LOOP ;
+: ASCII? ( addr u -- flag )  TRUE -ROT  CHARS BOUNDS ?DO  I C@ 127 U> IF  DROP FALSE LEAVE  THEN  1 CHARS +LOOP ;
 
 : GUARDED ( fileid -- fileid reg )  DUP CLOSER IMPLEMENTS? IF  DUP CLOSE-LATER  ELSE  0  THEN ;
 
@@ -151,7 +151,7 @@ CREATE PIECES  1 , 2 , 3 , 7 , 64 , 4096 ,
     WHILE
         +
     REPEAT
-    >R  got R@ text size COMPARE IF  piece got R@ text size S" Reading %d at a time gave %.60q, not %.60q." FAIL  THEN  R> DROP
+    >R  got R@ text size COMPARE IF  piece got R@ text size S" Reading %d at a time gave %.60q, not %.60q." FAIL  THEN  RDROP
     got piece file READ-FILE 2DUP OR IF  piece -ROT S" Reading %d at a time, a read after the end left %d and the ior %d, not 0 0." FAIL  THEN  2DROP
     file reg CLOSED ;
 
@@ -190,7 +190,7 @@ CREATE PIECES  1 , 2 , 3 , 7 , 64 , 4096 ,
     WHILE
         SENTENCE NIP 2 PICK - OVER MIN
         SENTENCE DROP 3 PICK CHARS + OVER file WRITE-FILE ?DUP IF  S" Writing %d characters left the ior %d." FAIL  THEN
-        ROT + SWAP 1+
+        UNDER+ 1+
     REPEAT
     2DROP ;
 
@@ -223,7 +223,7 @@ DEFER VISITING
 
 : COLLECT ( addr u -- )
     2DUP [CHAR] / SCAN NIP IF  S" FS-DIR gave the name %q, which has a / in it." FAIL  THEN
-    2DUP S" ." COMPARE 0= >R  2DUP S" .." COMPARE 0= R> OR  OVER 0= OR IF  S" FS-DIR gave the name %q." FAIL  THEN
+    2DUP S" ." STR= >R  2DUP S" .." STR= R> OR  OVER 0= OR IF  S" FS-DIR gave the name %q." FAIL  THEN
     NAMES $+!  S" /" NAMES $+! ;
 
 : LISTING ( addr u -- addr2 u2 )
@@ -232,12 +232,12 @@ DEFER VISITING
     2DROP NAMES $@ SAVE-MEM  NAMES $FREE ;
 
 : CHILD ( addr1 u1 addr2 u2 -- addr3 u3 )
-    2OVER S" ." COMPARE 0= IF  2SWAP 2DROP SAVE-MEM EXIT  THEN
+    2OVER S" ." STR= IF  2SWAP 2DROP SAVE-MEM EXIT  THEN
     S" %s/%s" FORMAT SAVE-MEM ;
 
 : WALK-NAME ( addr1 u1 addr2 u2 addr3 u3 -- addr1 u1 addr3 u3 )
     DUP 0= IF  2DROP EXIT  THEN
-    2SWAP 2OVER COMPARE 0= IF  S" FS-DIR of %q gave %q twice." FAIL  THEN
+    2SWAP 2OVER STR= IF  S" FS-DIR of %q gave %q twice." FAIL  THEN
     2OVER 2OVER CHILD  OVER FREE-LATER DROP  VISITING ;
 
 : WALK ( addr u -- )

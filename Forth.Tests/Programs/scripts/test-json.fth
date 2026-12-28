@@ -1,6 +1,6 @@
 \ Command line: ians-forth --test --json test-json.fth
 : READING ( -- n )  21 ;
-: SAMPLES ( -- n1 n2 )  1000 CHOOSE 1000 CHOOSE ;
+: SAMPLES ( -- n1 n2 )  1000 RANDOM 1000 RANDOM ;
 : CALM? ( n1 n2 -- flag )  + 1500 < ;
 
 TESTING température "outside" \ ✓
@@ -12,7 +12,7 @@ T{ S" wind" NIP -> 4 }T  T{ 5 >R R> -> 5 }T
 T{ READING
     -> 21 }T
 .( {"format":2,"tests":[]} "quoted" \ back) CR
-42 TO SEED
+42 SEED!
 100 ' SAMPLES ' CALM? FOR-ALL
 T{ READING 0 / -> 0 }T
 T{ READING -> 21 }T

@@ -338,6 +338,29 @@ internal static partial class Words {
         ] =
             Region((state, address, length) => state.Stack.Push(address, length)),
 
+        ["BOUNDS", """
+            ( addr1 u -- addr2 addr1 )
+
+            Turns the start and length of a region of memory into its end and its start, which ?DO takes to visit each address in it.
+            addr2 is the address just past the end, addr1 plus u.
+
+                : .LETTERS ( addr u -- )  BOUNDS ?DO  I C@ EMIT SPACE  LOOP ;
+                S" fern" .LETTERS  \ f e r n
+
+            For a region of cells, change the count with CELLS first, and step with +LOOP:
+
+                CREATE SCORES 3 , 5 , 8 ,
+                : TOTAL ( addr u -- n )  0 -ROT  CELLS BOUNDS ?DO  I @ +  1 CELLS +LOOP ;
+                SCORES 3 TOTAL .  \ 16
+
+            BOUNDS is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+            OVER + SWAP does the same thing and works in every Forth.
+
+            See also: ?DO, I, CELLS, ?REGION
+            """
+        ] =
+            Require(2, s => (s[1], s[0]) = (s[1] + s[0], s[1])),
+
         ["MOVE", """
             ( addr1 addr2 u -- )
 
@@ -612,13 +635,12 @@ internal static partial class Words {
 
             Copies the string into new memory, as ALLOCATE reserves it, so that it lasts after the words that come next, which a short-lived string doesn't.
 
-                : SAME-HASH? ( addr1 u1 addr2 u2 -- flag )  2SWAP SHA256 SAVE-MEM  OVER FREE-LATER DROP  2SWAP SHA256 COMPARE 0= ;
+                : SAME-HASH? ( addr1 u1 addr2 u2 -- flag )  2SWAP SHA256 SAVE-MEM  OVER FREE-LATER DROP  2SWAP SHA256 STR= ;
                 S" one" S" one" SAME-HASH? .  \ -1
 
             It throws exception -59 if there isn't enough memory.
 
-            SAVE-MEM isn't part of the Forth 2012 standard, so other Forths may not have it.
-            It's the same as Gforth's SAVE-MEM.
+            SAVE-MEM is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ALLOCATE, FREE, FREE-LATER, MOVE, $!
             """,

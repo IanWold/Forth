@@ -105,13 +105,13 @@ That's how Forth does namespaces. A package's words go in a word list of their o
 
 ## Standard Forth and Ian's Forth
 
-Forth has a standard, Forth 2012, which says what the core words do, and Ian's Forth implements all of it, so a program written to the standard runs here. Most of what the earlier parts used is standard Forth: the stack words, arithmetic, `:` and `;`, `IF` and the loops, variables and values, `CREATE` and `DOES>`, the floating-point words and `{:` for locals. Some of it is Ian's Forth's own, such as `CLEAR`, `HELP` and `SPLIT`, and some is from the next version of the standard, such as quotations, which other Forths may not have yet.
+Forth has a standard, Forth 2012, which says what the core words do, and Ian's Forth implements all of it, so a program written to the standard runs here. Most of what the earlier parts used is standard Forth: the stack words, arithmetic, `:` and `;`, `IF` and the loops, variables and values, `CREATE` and `DOES>`, the floating-point words and `{:` for locals. Some of it comes from Gforth, such as `CLEARSTACK` and `HELP`, some is Ian's Forth's own, such as `SPLIT`, and some is from the next version of the standard, such as quotations, which other Forths may not have yet.
 
 You don't have to remember which is which, since every word that isn't in the 2012 standard says so at the end of its help, and a standard word doesn't:
 
 ```console
-$ ians-forth --help clear | grep standard
-CLEAR isn't part of the Forth 2012 standard, so other Forths may not have it.
+$ ians-forth --help clearstack | grep standard
+CLEARSTACK is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 $ ians-forth --help '[:' | grep standard
 [: is new in the next version of the Forth standard, so older Forths may not have it.
 $ ians-forth --help dup | grep -c standard
@@ -160,7 +160,7 @@ Find out which of `ROT`, `-ROT`, `TUCK` and `NIP` are standard Forth, without lo
 
 ```console
 $ ians-forth --help -rot | grep standard
--ROT isn't part of the Forth 2012 standard.
+-ROT is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 $ ians-forth --help rot | grep -c standard
 0
 $ ians-forth --help tuck | grep -c standard

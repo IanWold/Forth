@@ -22,7 +22,7 @@ TESTING PLOT
 
 T{ ' FIVE 0E 1E PLOT S\" \n5 ┤⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉\n  │\n" MENTIONS -> TRUE }T
 T{ ' FIVE 0E 1E PLOT PRINTED NIP -> 15 4 * 64 + }T
-T{ ." x" ' FIVE 0E 1E PLOT PRINTED DROP 5 S\" x\n  │" S= -> TRUE }T
+T{ ." x" ' FIVE 0E 1E PLOT PRINTED DROP 5 S\" x\n  │" STR= -> TRUE }T
 T{ ' BELOW 0E 1E PLOT S\"  0 ┤⠑⠢⢄⡀" MENTIONS -> TRUE }T
 T{ ' BELOW 0E 1E PLOT S\" \n-1 ┤" MENTIONS -> TRUE }T
 T{ ' BELOW 1E 0E PLOT S\"  0 ┤" MENTIONS -> TRUE }T
@@ -44,14 +44,14 @@ VECTOR VALUE POINTS
 VARIABLE PLOTTED
 
 T{ ' FIVE 0E 1E PLOT PRINTED PLOTTED $! -> }T
-T{ NEW-POINTS 5E POINT ALL-POINTS PLOT-DATA PRINTED PLOTTED $@ COMPARE -> 0 }T
+T{ NEW-POINTS 5E POINT ALL-POINTS PLOT-DATA PRINTED PLOTTED $@ STR= -> TRUE }T
 T{ ' SAME 0E 1E PLOT PRINTED PLOTTED $! -> }T
-T{ RAMP ALL-POINTS PLOT-DATA PRINTED PLOTTED $@ COMPARE -> 0 }T
+T{ RAMP ALL-POINTS PLOT-DATA PRINTED PLOTTED $@ STR= -> TRUE }T
 T{ NEW-POINTS -3E POINT 7E POINT ALL-POINTS PLOT-DATA S\" \n-3 ┤" MENTIONS -> TRUE }T
 T{ ALL-POINTS PLOT-DATA S"  7 ┤" MENTIONS -> TRUE }T
 T{ NEW-POINTS 0E POINT NAN POINT 1E POINT 2E POINT NAN POINT 1E POINT ALL-POINTS PLOT-DATA S\" ⠁                                  ⠈\n" MENTIONS -> TRUE }T
 T{ ALL-POINTS PLOT-DATA S\" \n0 ┤⡀\n" MENTIONS -> TRUE }T
-T{ ." x" ALL-POINTS PLOT-DATA PRINTED DROP 5 S\" x\n2 ┤" S= -> TRUE }T
+T{ ." x" ALL-POINTS PLOT-DATA PRINTED DROP 5 S\" x\n2 ┤" STR= -> TRUE }T
 T{ NEW-POINTS ALL-POINTS ' PLOT-DATA CATCH NIP NIP -> -24 }T
 T{ NAN POINT 1E 0E F/ POINT ALL-POINTS ' PLOT-DATA CATCH NIP NIP -> -24 }T
 T{ POINTS -1 ' PLOT-DATA CATCH NIP NIP -> -9 }T
@@ -141,7 +141,7 @@ NEW-POINTS
 0.0E POINT 100.0E POINT
 T{ ALL-POINTS 20 HISTOGRAM S\"  0 –   5 ████████████████████████████████████████████████ 15\n 5 –  10 ██████████████████████▍ 7\n10 –  15 ██████████████████████████████████████▍ 12\n15 –  20 ██████████████████████▍ 7\n20 –  25 ███████████████████████████████████▎ 11\n25 –  30 █████████████████████████▋ 8\n30 –  35 ████████████████████████████▊ 9\n35 –  40 ████████████████████████████▊ 9\n40 –  45 ████████████████████████████████ 10\n45 –  50 ████████████████████████████████████████████▊ 14\n50 –  55 ████████████████████████████████ 10\n55 –  60 ████████████████████████████████ 10\n60 –  65 ████████████████████████████████████████████▊ 14\n65 –  70 ███████████████████████████████████▎ 11\n70 –  75 ████████████████████████████████ 10\n75 –  80 ███████████████████████████████████▎ 11\n80 –  85 ████████████████████████████████ 10\n85 –  90 ████████████████ 5\n90 –  95 ███████████████████████████████████▎ 11\n95 – 100 █████████████████████████▋ 8\n" PRINTS -> TRUE }T
 T{ NEW-POINTS 5E POINT NAN POINT ALL-POINTS 3 HISTOGRAM S" 4.83 – 5.17 ███" MENTIONS -> TRUE }T
-T{ ." x" ALL-POINTS 3 HISTOGRAM PRINTED DROP 3 S\" x\n " S= -> TRUE }T
+T{ ." x" ALL-POINTS 3 HISTOGRAM PRINTED DROP 3 S\" x\n " STR= -> TRUE }T
 T{ ALL-POINTS 0 ' HISTOGRAM CATCH NIP NIP NIP -> -24 }T
 T{ ALL-POINTS 1001 ' HISTOGRAM CATCH NIP NIP NIP -> -24 }T
 T{ ALL-POINTS 1000 HISTOGRAM -> }T
@@ -160,7 +160,7 @@ T{ 4 S" a" MIXED TABLE! 0 S" bb" MIXED TABLE! -3 S" c" MIXED TABLE! 2 S" 漢字"
 T{ MIXED BAR-CHART S\" a    ████████████████████████████████████████████████████ 4\nbb    0\nc     -3\n漢字 ██████████████████████████ 2\n" PRINTS -> TRUE }T
 T{ 2 S" a" TWO TABLE! 1 S" b" TWO TABLE! TWO BAR-CHART S\" a ████████████████████████████████████████████████████████ 2\nb ████████████████████████████ 1\n" PRINTS -> TRUE }T
 T{ 1000 S" a" TINY TABLE! 1 S" b" TINY TABLE! 0 S" c" TINY TABLE! TINY BAR-CHART S\" \nb ▏ 1\nc  0\n" MENTIONS -> TRUE }T
-T{ ." x" TWO BAR-CHART PRINTED DROP 3 S\" x\na" S= -> TRUE }T
+T{ ." x" TWO BAR-CHART PRINTED DROP 3 S\" x\na" STR= -> TRUE }T
 T{ TABLE DUP BAR-CHART FREE S" " PRINTS -> 0 TRUE }T
 T{ 0 ' BAR-CHART CATCH NIP -> -269 }T
 T{ ' BAR-CHART CATCH -> -4 }T
@@ -170,7 +170,7 @@ TESTING SAVE-CHART
 2VARIABLE PNG-DATA
 2VARIABLE RAW-DATA
 : CHART-SVG= ( addr u -- flag )
-    S" picturetest.svg" SAVE-CHART  S" picturetest.svg" SLURP-FILE  2DUP 2>R  S=  2R> DROP FREE THROW ;
+    S" picturetest.svg" SAVE-CHART  S" picturetest.svg" SLURP-FILE  2DUP 2>R  STR=  2R> DROP FREE THROW ;
 : CHART-SVG-HAS ( addr u -- flag )
     S" picturetest.svg" SAVE-CHART  S" picturetest.svg" SLURP-FILE  2DUP 2>R  2SWAP SEARCH NIP NIP  2R> DROP FREE THROW ;
 : PNG@ ( n -- addr )  PNG-DATA 2@ DROP SWAP CHARS + ;
@@ -179,7 +179,7 @@ TESTING SAVE-CHART
 : LOAD-PNG ( addr u -- )  R/O BIN OPEN-FILE THROW  DUP SLURP-FID  ROT CLOSE-FILE THROW  PNG-DATA 2!  41 PNG@ 33 PNG@ 4 BE@ INFLATE KEEP RAW-DATA 2! ;
 : FREE-PNG ( -- ior )  RAW-DATA 2@ DROP FREE THROW  PNG-DATA 2@ DROP FREE ;
 : PIXEL ( x y -- c )  16 PNG@ 4 BE@ 1+ * 1+ +  RAW@ C@ ;
-: DARKEST ( x y w h -- c )  255 SWAP 0 DO  OVER 0 DO  2OVER SWAP I + SWAP J + PIXEL MIN  LOOP  LOOP NIP NIP NIP ;
+: DARKEST ( x y w h -- c )  255 SWAP 0 DO  OVER 0 DO  2OVER I UNDER+ J + PIXEL MIN  LOOP  LOOP NIP NIP NIP ;
 : CHUNK-OK? ( n -- flag )  DUP PNG@ 4 BE@ OVER 4 + PNG@ OVER 4 + CRC32 SWAP ROT 8 + + PNG@ 4 BE@ = ;
 TABLE VALUE ODD-KEYS
 TABLE VALUE MANY-KEYS
@@ -194,10 +194,10 @@ T{ S\" <path d=\"M46.5 296.5 L" CHART-SVG-HAS S\" L624 23.5\" fill=\"none\" stro
 T{ NEW-POINTS 1E POINT NAN POINT 2E POINT ALL-POINTS PLOT-DATA S\" <path d=\"M46.5 296.5\" fill" CHART-SVG-HAS S\" <path d=\"M624 23.5\" fill" CHART-SVG-HAS -> TRUE TRUE }T
 T{ ' FIVE 0E 1E PLOT S\" <text x=\"26\" y=\"166\" font-family=\"monospace\" font-size=\"17\" text-anchor=\"end\" xml:space=\"preserve\">5</text>" CHART-SVG-HAS -> TRUE }T
 T{ TWO BAR-CHART S" picturetest.png" SAVE-CHART S" picturetest.png" LOAD-PNG -> }T
-T{ 0 PNG@ 8 >HEX S" 89504e470d0a1a0a" COMPARE 12 PNG@ 4 S" IHDR" COMPARE 37 PNG@ 4 S" IDAT" COMPARE -> 0 0 0 }T
+T{ 0 PNG@ 8 >HEX S" 89504e470d0a1a0a" STR= 12 PNG@ 4 S" IHDR" STR= 37 PNG@ 4 S" IDAT" STR= -> TRUE TRUE TRUE }T
 T{ 16 PNG@ 4 BE@ 20 PNG@ 4 BE@ 24 PNG@ 5 >HEX S" 0800000000" COMPARE -> 470 88 0 }T
 T{ 8 CHUNK-OK? 33 CHUNK-OK? -> TRUE TRUE }T
-T{ PNG-DATA 2@ + 12 CHARS - 12 >HEX S" 0000000049454e44ae426082" COMPARE -> 0 }T
+T{ PNG-DATA 2@ + 12 CHARS - 12 >HEX S" 0000000049454e44ae426082" STR= -> TRUE }T
 T{ 41 PNG@ 2 >HEX S" 789c" COMPARE RAW-DATA 2@ NIP PNG-DATA 2@ NIP 2000 < -> 0 41448 TRUE }T
 T{ 100 30 PIXEL 200 50 PIXEL 300 50 PIXEL 5 5 PIXEL 100 45 PIXEL 0 RAW@ C@ -> 68 68 255 255 255 0 }T
 T{ 16 21 10 20 DARKEST 0 0 16 88 DARKEST -> 0 255 }T
@@ -242,7 +242,7 @@ REQUIRE turtle
 ALSO TURTLE
 
 : SVG= ( addr u -- flag )
-    S" picturetest.svg" SAVE-SVG  S" picturetest.svg" SLURP-FILE  2DUP 2>R  S=  2R> DROP FREE THROW ;
+    S" picturetest.svg" SAVE-SVG  S" picturetest.svg" SLURP-FILE  2DUP 2>R  STR=  2R> DROP FREE THROW ;
 
 : DRAWN ( addr u -- flag )
     S" picturetest.svg" SAVE-SVG  S" picturetest.svg" SLURP-FILE  2DUP 2>R  2SWAP SEARCH NIP NIP  2R> DROP FREE THROW ;
@@ -282,7 +282,7 @@ T{ ERASE-DRAWING 90 RIGHT 10 FORWARD DRAW S\" ⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉�
 T{ ERASE-DRAWING 10 SQUARE DRAW S\" ⡏⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⢹\n⡇                              ⢸\n" MENTIONS -> TRUE }T
 T{ ERASE-DRAWING 10 SQUARE DRAW S\" ⣇⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣸\n" MENTIONS -> TRUE }T
 T{ ERASE-DRAWING 1000 SQUARE DRAW PRINTED NIP -> 16 33 * }T
-T{ ." x" ERASE-DRAWING 10 FORWARD DRAW PRINTED DROP 3 S\" x\n⡇" S= -> TRUE }T
+T{ ." x" ERASE-DRAWING 10 FORWARD DRAW PRINTED DROP 3 S\" x\n⡇" STR= -> TRUE }T
 T{ DRAW DRAW PRINTED NIP -> 32 2 * }T
 
 ERASE-DRAWING

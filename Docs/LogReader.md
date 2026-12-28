@@ -533,8 +533,8 @@ NEXT-ARG DUP [IF]  S" Unexpected argument %s." FORMAT USAGE-ERROR  [ELSE]  2DROP
 TOP 1 < [IF]  TOP S" --top needs a number above 0, not %d." FORMAT USAGE-ERROR  [THEN]
 
 : PRINTER-FOR ( addr u -- xt )
-    2DUP S" text" COMPARE 0= IF  2DROP ['] .TEXT EXIT  THEN
-    2DUP S" csv" COMPARE 0= IF  2DROP ['] .CSV-REPORT EXIT  THEN
+    2DUP S" text" STR= IF  2DROP ['] .TEXT EXIT  THEN
+    2DUP S" csv" STR= IF  2DROP ['] .CSV-REPORT EXIT  THEN
     S" --format needs text or csv, not %s." FORMAT USAGE-ERROR ;
 
 REPORT-FORMAT PRINTER-FOR TO PRINTER
@@ -586,10 +586,10 @@ MEMORY-SYSTEM VALUE ROTATION
     S\" elsewhere\n" S" error.log" SPIT-FILE ;
 ROTATION ' ROTATE FILE-SYSTEM-EXECUTE
 
-T{ S" access.log" ROTATION ' READ-LOG FILE-SYSTEM-EXECUTE S\" two\none\nnow\n" COMPARE -> 0 }T
-T{ S" error.log" ROTATION ' READ-LOG FILE-SYSTEM-EXECUTE S\" elsewhere\n" COMPARE -> 0 }T
+T{ S" access.log" ROTATION ' READ-LOG FILE-SYSTEM-EXECUTE S\" two\none\nnow\n" STR= -> TRUE }T
+T{ S" error.log" ROTATION ' READ-LOG FILE-SYSTEM-EXECUTE S\" elsewhere\n" STR= -> TRUE }T
 T{ S" missing.log" ROTATION ' READ-LOG ' FILE-SYSTEM-EXECUTE CATCH NIP NIP NIP NIP -> -69 }T
-T{ -69 ERROR$ S" File not found: missing.log" COMPARE -> 0 }T
+T{ -69 ERROR$ S" File not found: missing.log" STR= -> TRUE }T
 
 TESTING REPORT
 
@@ -599,14 +599,14 @@ MEMORY-SYSTEM VALUE FEW
 FEW ' WRITE-FEW FILE-SYSTEM-EXECUTE
 : FEW-REPORT ( u -- addr u )  S" access.log" ROT FEW ['] REPORTED FILE-SYSTEM-EXECUTE ;
 
-T{ 5 FEW-REPORT S\" Requests: 4, from 2 clients\nStatuses: 2xx 2, 3xx 1, 5xx 1\nTimes: median 16ms, 95th percentile 812ms, slowest 952ms\nBusiest paths:\nPath       Requests  Mean ms\n/readings         2       16\n/                 1        3\n/alerts           1      952\nOther lines: 1\n" COMPARE -> 0 }T
+T{ 5 FEW-REPORT S\" Requests: 4, from 2 clients\nStatuses: 2xx 2, 3xx 1, 5xx 1\nTimes: median 16ms, 95th percentile 812ms, slowest 952ms\nBusiest paths:\nPath       Requests  Mean ms\n/readings         2       16\n/                 1        3\n/alerts           1      952\nOther lines: 1\n" STR= -> TRUE }T
 T{ 1 FEW-REPORT S\" Busiest paths:\nPath       Requests  Mean ms\n/readings         2       16\nOther lines: 1\n" STRING-SUFFIX? -> TRUE }T
-T{ ' .CSV-REPORT TO PRINTER  2 FEW-REPORT  ' .TEXT TO PRINTER  S\" path,requests,mean_ms\n\"/readings\",2,16\n\"/\",1,3\n" COMPARE -> 0 }T
+T{ ' .CSV-REPORT TO PRINTER  2 FEW-REPORT  ' .TEXT TO PRINTER  S\" path,requests,mean_ms\n\"/readings\",2,16\n\"/\",1,3\n" STR= -> TRUE }T
 
 MEMORY-SYSTEM VALUE NOTHING
 : WRITE-NOTHING ( -- )  S\" not a request\n\n" S" access.log" SPIT-FILE ;
 NOTHING ' WRITE-NOTHING FILE-SYSTEM-EXECUTE
-T{ S" access.log" 5 NOTHING ' REPORTED FILE-SYSTEM-EXECUTE S\" Requests: 0, from 0 clients\nOther lines: 2\n" COMPARE -> 0 }T
+T{ S" access.log" 5 NOTHING ' REPORTED FILE-SYSTEM-EXECUTE S\" Requests: 0, from 0 clients\nOther lines: 2\n" STR= -> TRUE }T
 
 TESTING a line that's too long
 
@@ -629,7 +629,7 @@ MEMORY-SYSTEM VALUE DAMAGED
     S\" 2026-12-14T00:01:00Z 192.0.2.4 GET / 200 1187 2ms\n" S" access.log" SPIT-FILE ;
 DAMAGED ' DAMAGE FILE-SYSTEM-EXECUTE
 T{ S" access.log" 5 DAMAGED ' REPORTED ' FILE-SYSTEM-EXECUTE CATCH NIP NIP NIP NIP NIP -> -39 }T
-T{ -39 ERROR$ S" Unable to read line 1: Unexpected end of file." COMPARE -> 0 }T
+T{ -39 ERROR$ S" Unable to read line 1: Unexpected end of file." STR= -> TRUE }T
 
 ROTATION FREE THROW  FEW FREE THROW  NOTHING FREE THROW  LONG FREE THROW  DAMAGED FREE THROW
 PRINTED $FREE

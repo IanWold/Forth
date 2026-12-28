@@ -86,20 +86,37 @@ internal static class Portability {
             return new(name, Origin.Unknown, path, use.Line, use.Start, use.End, $"{name} isn't known without running the program.");
         }
 
-        var original = Words.Aliases.FirstOrDefault(alias => alias.Alias.Equals(name, StringComparison.OrdinalIgnoreCase)).Name;
-        var (note, message) = original is not null
-            ? ($"the standard's {original}", $"{name} {Outside}, which calls it {original}.")
-            : word.Description.Contains("is new in the next version of the Forth standard", StringComparison.Ordinal)
-                ? ("in the next standard", $"{name} {Outside}, but it's in the next one.")
-                : word.Description.Contains("get it by loading ttester.fs", StringComparison.Ordinal)
-                    ? ("ttester.fs", $"{name} {Outside}, but other Forths get it by loading ttester.fs.")
-                    : (null, $"{name} is Ian's Forth's own, and {Outside}.");
+        var gforth = Gforth(word);
+        var (origin, note, message) = word.Description.Contains("is new in the next version of the Forth standard", StringComparison.Ordinal)
+            ? (Origin.IansForth, "in the next standard", $"{name} {Outside}, but it's in the next one.")
+            : word.Description.Contains("get it by loading ttester.fs", StringComparison.Ordinal)
+                ? (Origin.IansForth, "ttester.fs", $"{name} {Outside}, but other Forths get it by loading ttester.fs.")
+                : gforth is null
+                    ? (Origin.IansForth, null, $"{name} is Ian's Forth's own, and {Outside}.")
+                    : gforth.Length == 0
+                        ? (Origin.Gforth, null, $"{name} is in Gforth, but {Outside}.")
+                        : (Origin.Gforth, gforth, $"{name} is in Gforth's {gforth}, but {Outside}.");
 
         return tested.Contains(word)
             ? Tested(name, path, use, note)
             : Platforms.TryGetValue(name, out var reason)
                 ? new(name, Origin.Platform, path, use.Line, use.Start, use.End, $"{name} is tied to the platform through {reason}, and {Outside}.", Platform: reason)
-                : new(name, Origin.IansForth, path, use.Line, use.Start, use.End, message, Note: note);
+                : new(name, origin, path, use.Line, use.Start, use.End, message, Note: note);
+    }
+
+    private static string? Gforth(Word word) {
+        var said = $"{word.Name} is in Gforth";
+        var start = word.Description.IndexOf(said, StringComparison.Ordinal);
+
+        if (start < 0) {
+            return null;
+        }
+
+        var rest = word.Description.AsSpan(start + said.Length);
+
+        return rest.StartsWith("'s ", StringComparison.Ordinal) && rest.IndexOf(", but", StringComparison.Ordinal) is > 3 and var end
+            ? rest[3..end].ToString()
+            : "";
     }
 
     private static Finding Unknown(Document document, string path, int line, int start, int end) {
