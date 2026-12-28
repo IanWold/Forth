@@ -256,6 +256,51 @@ While `ians-forth server.fth` runs, `nc localhost 8080` prints the greeting, unt
 
 `SERVE` suits a protocol of your own, and `HTTP-SERVE` suits HTTP, which it reads and writes for you. Other tasks get a turn while a network word waits, so a task can run a server, or wait for a page, while the rest of the program goes on. Each task has its own headers for `HTTP-HEADER` and `HTTP-HEADER@`, so tasks that make requests at the same time don't mix them up.
 
+## Limits a server needs
+
+Anything on the network can connect to a server, so it has to expect a client that sends too much, sends it too slowly or sends nothing at all, and a crowd of them at once, as [Data from outside can be wrong](Design.md#data-from-outside-can-be-wrong) explains. `HTTP-SERVE` has its limits built in, which [Serving HTTP](#serving-http) lists, and `REQUEST-LIMIT` is the one you're most likely to change. What it can't know is how long your own work should take, so a word that asks a slow database or another service puts a limit around that with `TIMEOUT-EXECUTE`, and answers 503 in good time rather than leave the client waiting. Only -292 is the word's to handle, so anything else, such as the task being cancelled, goes on up:
+
+```forth
+: SLOW-FORECAST ( -- addr u )  3000 MS  S" Sunny" ;
+: FORECAST ( -- )
+    250 ['] SLOW-FORECAST ['] TIMEOUT-EXECUTE CATCH
+    DUP -292 = IF  DROP 2DROP  S" Too slow, so try again soon" 503 RESPOND  EXIT  THEN  THROW
+    200 RESPOND ;
+0 CREATE-SERVER VALUE FORECASTS
+: OPEN-FORECASTS ( -- )  FORECASTS ['] FORECAST HTTP-SERVE-ON ;
+TASK FORECASTER  FORECASTER CONSTRUCT  ' OPEN-FORECASTS FORECASTER START-TASK
+FORECASTS SERVER-PORT S" http://localhost:%d/" FORMAT HTTP-GET .  2DUP TYPE  DROP FREE THROW  \ 503 Too slow, so try again soon
+FORECASTS CLOSE-SERVER  FORECASTER JOIN
+```
+
+A server of your own, made with `SERVE` or `ACCEPT-SOCKET`, has none of these limits unless you give it them. `SERVE` answers one connection at a time, so a client that connects and says nothing holds up every client after it. `GREET-WITHIN` gives each conversation half a second, and closes one that runs out, without stopping the server, which `SERVE-ON` would do if the word threw. It reads the name into a buffer one character longer than the longest name it takes, so a name that's too long is told apart from one that just fits, and refused rather than cut short:
+
+```forth
+: READ-NAME ( fileid -- addr u flag )  PAD 41 ROT READ-LINE THROW  PAD -ROT ;
+: GREET-NAME ( fileid -- )
+    DUP READ-NAME 0= IF  2DROP DROP  EXIT  THEN
+    DUP 40 > IF  2DROP S" Requires a name of at most 40 characters." ROT WRITE-LINE THROW  EXIT  THEN
+    S" Hello, %s!" FORMAT ROT WRITE-LINE THROW ;
+: GREET-WITHIN ( fileid -- )
+    500 ['] GREET-NAME ['] TIMEOUT-EXECUTE CATCH  DUP -292 = IF  DROP 2DROP DROP  EXIT  THEN  THROW ;
+0 CREATE-SERVER VALUE GREETER
+:NONAME ( -- )  GREETER ['] GREET-WITHIN SERVE-ON ; FORECASTER START-TASK
+```
+
+Each client here sends a line, or nothing, and prints what comes back, until the server closes the connection:
+
+```forth
+: ASK-GREETER ( addr u -- )
+    S" localhost" GREETER SERVER-PORT OPEN-SOCKET {: client :}
+    client WRITE-SOCKET  client SLURP-FID  DUP 0= IF  ." (closed)"  THEN  2DUP TYPE  DROP FREE THROW  client CLOSE-SOCKET ;
+S\" Ada\n" ASK-GREETER  \ Hello, Ada!
+S" " ASK-GREETER  \ (closed)
+S\" Grace Brewster Murray Hopper, Rear Admiral, US Navy\n" ASK-GREETER  \ Requires a name of at most 40 characters.
+GREETER CLOSE-SERVER  FORECASTER JOIN
+```
+
+A server that gives each connection a task of its own, so that a slow client holds up only itself, also needs a limit on how many tasks it starts, since each one is a thread. [A conversation](ReadingsService.md#a-conversation) and [Many connections at once](ReadingsService.md#many-connections-at-once) build one, with a fixed number of tasks and an answer for the client that comes when they're all busy. `LISTEN` sets how many connections can wait for `ACCEPT-SOCKET`, though `CREATE-SERVER` already lets as many wait as the system allows, so only a server that wants fewer needs it. Gforth's servers don't listen until `LISTEN`, so a program from Gforth has it after `CREATE-SERVER`, where it does no harm.
+
 ## Datagrams
 
 UDP sends separate messages, called datagrams, rather than a stream, and nothing connects first, so it suits small messages such as a sensor's readings, where a lost one matters less than a slow one. `CREATE-UDP-SERVER` receives the datagrams sent to a port, and `OPEN-UDP-SOCKET` makes a socket that sends them to one. Each `WRITE-SOCKET` sends one datagram, and `READ-SOCKET-FROM` reads one and remembers who sent it, so a `WRITE-SOCKET` on the server answers them:
@@ -328,3 +373,49 @@ S" weather.example" IP? .  \ 0
 ```
 
 `IP?` and `IP-IN?` don't use the network, so they're in the `FORTH` word list rather than `NET`, for a program that reads addresses from a log, say, and never opens a socket.
+
+## Retrying a request until a deadline
+
+A service that's starting up or busy answers 503 for a moment, and one that's restarting can't be reached at all, so a program that depends on one tries again rather than failing the first time. It waits longer after each try, so a struggling service isn't swamped, and gives up at a deadline, so it doesn't try for ever. This stand-in service, in a task, is busy for the first two requests:
+
+```forth
+VARIABLE ASKED
+: BUSY-TWICE ( -- )
+    1 ASKED +!  ASKED @ 3 < IF  S" Busy, so try again soon" 503 RESPOND  EXIT  THEN
+    S" 21.5" 200 RESPOND ;
+0 CREATE-SERVER VALUE WEATHER-SITE
+: OPEN-WEATHER-SITE ( -- )  WEATHER-SITE ['] BUSY-TWICE HTTP-SERVE-ON ;
+TASK WEATHER-SERVER  WEATHER-SERVER CONSTRUCT  ' OPEN-WEATHER-SITE WEATHER-SERVER START-TASK
+: TEMPERATURE-URL ( -- addr u )  WEATHER-SITE SERVER-PORT S" http://localhost:%d/temperature" FORMAT ;
+```
+
+`TRY-TEMPERATURE` asks once, and leaves a flag that says whether it got an answer. A status other than 200 is worth another try, and so is -274, which a service that can't be reached throws. Anything else, such as Ctrl+C, goes on up. `FETCH-TEMPERATURE` tries until it gets an answer, waiting 100 milliseconds after the first try and twice as long after each one after that, and `TIMEOUT-EXECUTE` gives all the tries together a deadline:
+
+```forth
+: TRY-TEMPERATURE ( -- addr u flag )
+    TEMPERATURE-URL ['] HTTP-GET CATCH  DUP -274 = IF  DROP 2DROP 0 0 FALSE  EXIT  THEN  THROW
+    200 = IF  TRUE  EXIT  THEN
+    DROP FREE THROW  0 0 FALSE ;
+: FETCH-TEMPERATURE ( -- addr u )
+    100 BEGIN  TRY-TEMPERATURE 0= WHILE  2DROP  DUP MS  2*  REPEAT  ROT DROP ;
+: TEMPERATURE-WITHIN ( u -- addr u )  ['] FETCH-TEMPERATURE TIMEOUT-EXECUTE ;
+5000 TEMPERATURE-WITHIN  2DUP TYPE SPACE  DROP FREE THROW  ASKED ?  \ 21.5 3
+```
+
+It got its answer on the third try, well within its 5 seconds. When the service stays busy, the deadline comes while `FETCH-TEMPERATURE` is waiting to try again, and `TIMEOUT-EXECUTE` throws -292:
+
+```forth
+-1000 ASKED !
+500 ' TEMPERATURE-WITHIN CATCH ERROR$ TYPE  DROP  \ Time limit reached.
+WEATHER-SITE CLOSE-SERVER  WEATHER-SERVER JOIN
+```
+
+When many programs retry the same service, a random part in each wait, such as `DUP DUP 2/ CHOOSE + MS`, keeps them from all trying again at the same moment. A request that's still waiting when the deadline comes is stopped too, since `TIMEOUT-EXECUTE` stops a word wherever it waits.
+
+The deadline covers everything inside it, and the network words have limits of their own for one step at a time, each of them in milliseconds. `HTTP-TIMEOUT` limits each HTTP request as a whole, from connecting to the end of the answer, and it's 100 seconds unless you change it. `SET-CONNECT-TIMEOUT` limits how long `OPEN-SOCKET` and `OPEN-TLS-SOCKET` take to connect, as [Sockets](#sockets) shows, and `SET-SOCKET-TIMEOUT` how long each `READ-SOCKET` and `READ-SOCKET-FROM` waits, and `READ-WITHIN` gives one read a limit of its own, as [Datagrams](#datagrams) shows. The first two throw -292 when the time is up, as `TIMEOUT-EXECUTE` does, while `READ-SOCKET` leaves an empty string and `READ-WITHIN` leaves ior -292, so a program can wait again. `SET-CONNECT-TIMEOUT` and `SET-SOCKET-TIMEOUT` are each task's own, and start at 0, for no limit, and `GET-CONNECT-TIMEOUT` and `GET-SOCKET-TIMEOUT` leave them, so a word that wants a limit of its own can put the task's back afterwards:
+
+```forth
+: OPEN-QUICKLY ( addr u n -- fileid )
+    GET-CONNECT-TIMEOUT >R  500 SET-CONNECT-TIMEOUT  ['] OPEN-SOCKET CATCH  R> SET-CONNECT-TIMEOUT  THROW ;
+S" localhost" 8765 OPEN-QUICKLY  CLOSE-SOCKET  GET-CONNECT-TIMEOUT .  \ 0
+```

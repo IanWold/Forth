@@ -47,7 +47,16 @@ With `FORMAT` to fill in the index, a loop can go through every item. `FREE` giv
 DOC FREE THROW
 ```
 
-`JSON?` checks whether there's a value at a path at all, and `JSON-TYPE` tells what kind of value it is. To read JSON that's piped into a program, use `STDIN SLURP-FID` in place of `SLURP-FILE`.
+`JSON?` checks whether there's a value at a path at all, and `JSON-TYPE` tells what kind of value it is: `JSON-NULL`, `JSON-BOOLEAN`, `JSON-NUMBER`, `JSON-STRING`, `JSON-ARRAY` or `JSON-OBJECT`. A service often sends null for a value it doesn't have, which `JSON@` won't read as a number, so check first when a value can be missing:
+
+```forth
+S\" {\"high\":4,\"low\":null}" S>JSON VALUE TODAY
+S" low" TODAY JSON-TYPE JSON-NULL = .  \ -1
+S" low" TODAY JSON@  \ JSON@: Requires low to be a number, not null.
+TODAY FREE THROW
+```
+
+To read JSON that's piped into a program, use `STDIN SLURP-FID` in place of `SLURP-FILE`.
 
 `EACH-JSON` runs a word on the path to each item of an array, or each value of an object, so a loop doesn't need `FORMAT` or `JSON-COUNT`. The paths start from the outside of the document, ready for the other JSON words:
 
@@ -58,6 +67,8 @@ S" " COUNTS ' .PATH EACH-JSON  \ red green
 S" green" COUNTS ' .PATH EACH-JSON  \ green[0] green[1]
 COUNTS FREE THROW
 ```
+
+`JSON-KEY@` leaves the name of an object's key by its place, counting from 0 in the order the keys were written, for a loop with `JSON-COUNT` that wants the names rather than the paths.
 
 A file of JSON Lines, or any file too big to read into a string, can be read a value at a time. Save this as `readings.jsonl`:
 
@@ -247,7 +258,7 @@ PRICES ' .ROW EACH-ROW  \ item: price
 PRICES CLOSE-FILE THROW
 ```
 
-To read tab-separated values, store a tab in `CSV-SEPARATOR` with `9 TO CSV-SEPARATOR`. `READ-CSV`, which Gforth has as well, is another way to read CSV: it takes a file's name, and runs a word on each field, along with the field's place in its row and the row's number.
+To read tab-separated values, store a tab in `CSV-SEPARATOR` with `9 TO CSV-SEPARATOR`, and for a file that puts something other than double quotes around its fields, store that in `CSV-QUOTE`. `READ-CSV`, which Gforth has as well, is another way to read CSV: it takes a file's name, and runs a word on each field, along with the field's place in its row and the row's number.
 
 `WRITE-ROW` writes a row to an open file. It takes the fields as strings and then the number of fields, as `EACH-ROW` gives them, and puts quotes only around the fields that need them:
 
@@ -292,6 +303,41 @@ BODY $@ TYPE  \ name,born
 \ Grace Hopper,1906
 BODY $FREE
 ```
+
+## Summing a CSV column
+
+To add up a column, the word that `EACH-ROW` runs turns the field it wants into a number, with `S>N?` for a whole number or `>FLOAT` for one with a fraction. Both leave a flag rather than throwing, so the word can skip the row of headings, and say which row is wrong when a field isn't a number, rather than add up what it can and leave you a total that's quietly wrong. Save this as `rides.csv`:
+
+```csv rides.csv
+date,km,minutes
+2026-12-01,12.5,41
+2026-12-03,8.2,30
+2026-12-06,21.0,75
+```
+
+`ADD-RIDE` counts the rows, skips the first, adds each ride's minutes to a variable, and keeps each distance in a vector of floating-point numbers. `FSUM` adds those up at the end, without the rounding errors that adding them one at a time with `F+` builds up:
+
+```forth
+VARIABLE ROW  VARIABLE MINUTES  VECTOR VALUE DISTANCES
+: NOT-A-NUMBER ( addr u -- )  -24 -ROT ROW @ S" Requires a number, not %s, on row %d." FORMAT THROW$ ;
+: WHOLE-IN ( addr u -- n )  2DUP S>N? IF  NIP NIP  EXIT  THEN  DROP NOT-A-NUMBER ;
+: FLOAT-IN ( addr u -- ) ( F: -- r )  2DUP >FLOAT IF  2DROP  EXIT  THEN  NOT-A-NUMBER ;
+: ADD-RIDE ( addr1 u1 addr2 u2 addr3 u3 n -- )
+    DROP  1 ROW +!  ROW @ 1 = IF  2DROP 2DROP 2DROP  EXIT  THEN
+    WHOLE-IN MINUTES +!  FLOAT-IN DISTANCES FPUSH  2DROP ;
+: ADD-RIDES ( fileid -- )  0 ROW !  ['] ADD-RIDE EACH-ROW ;
+S" rides.csv" R/O ' ADD-RIDES OPEN-FILE-EXECUTE
+MINUTES ?  DISTANCES CELL+ DISTANCES @ FSUM F.  \ 146 41.7
+```
+
+A field that isn't a number stops the sum, with the message that `NOT-A-NUMBER` gives and the words it was in, so you know which row to fix:
+
+```forth
+S\" date,km,minutes\n2026-12-08,9.5,3O\n" ' ADD-RIDES S>FILE-EXECUTE
+\ S>FILE-EXECUTE: ADD-RIDES: EACH-ROW: ADD-RIDE: WHOLE-IN: NOT-A-NUMBER: Requires a number, not 3O, on row 2.
+```
+
+`>FLOAT` reads an empty field as 0, while `S>N?` refuses one, so where an empty distance shouldn't count as no distance at all, check the field's length first. `ADD-RIDE` also counts on three fields in each row, which is the number `EACH-ROW` gives it last, so a word for a file that someone else wrote checks that number before it takes the fields, and throws in the same way. [Summing up](Collections.md#summing-up) goes on from a column of numbers to the mean, the median and a bar chart.
 
 ## Templates
 

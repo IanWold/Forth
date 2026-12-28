@@ -25,7 +25,7 @@ A task starts with empty stacks. `START-TASK-WITH` moves values from your stack 
 HELPER JOIN  \ The area is 12
 ```
 
-Once a task's word has finished, `START-TASK` or `START-TASK-WITH` can start it again, as here, but not while it's still running, which is why `JOIN` comes first. `TASK-STATE` says whether a task is running, waiting, or has ended, failed or been cancelled.
+Once a task's word has finished, `START-TASK` or `START-TASK-WITH` can start it again, as here, but not while it's still running, which is why `JOIN` comes first. `TASK-STATE` says what a task is doing: `TASK-MADE` for one that `CONSTRUCT` has made and nothing has started yet, `TASK-RUNNING` or `TASK-WAITING` while its word runs, and `TASK-ENDED`, `TASK-FAILED` or `TASK-CANCELLED` once the word is done.
 
 `TASK` makes a fixed number of tasks when the program is compiled. When the number depends on what the program reads, `EXECUTE-TASK` makes a task in memory of its own, starts it, and leaves its address. The task is named after its word, and its memory is yours to give back with `FREE` once the task has finished:
 
@@ -55,6 +55,51 @@ READINGS FREE THROW
 A channel that holds 0 items hands each number straight from one task to another, so `SEND` waits until a task takes it. Sending down a closed channel throws -293, and so does a `SEND` that's waiting when the channel closes. `SEND$` and `RECEIVE$` pass copies of strings, and `WAIT-CHANNELS` waits for whichever of several channels has something first. It always takes the first ready one in the order you gave them, so put the channel that matters most first.
 
 A table or memory sent down a channel is the receiving task's to give back from then on. If the sender registered it with `FREE-LATER`, `GIVE` moves the registration to the receiving task, as [Memory and Resources](Memory.md#tasks) shows, so the sender's scope doesn't give it back while the other task still uses it.
+
+## Sharing state across a wait
+
+Tasks only take turns at a wait, so a word that reads a variable and writes it back with no wait in between has the variable to itself, and needs no lock. When it waits in the middle, though, such as to ask a database or another service, the other tasks run there, and one of them can change what it read. `SELL` reads the stock, waits 20 milliseconds where a real one would record the sale, and writes back the stock less what it sold, so two clerks who sell at once both start from 10, and one sale is lost:
+
+```forth
+VARIABLE STOCK  10 STOCK !
+: SELL ( n -- )  STOCK @  20 MS  SWAP - STOCK ! ;
+TASK CLERK-A  CLERK-A CONSTRUCT  TASK CLERK-B  CLERK-B CONSTRUCT
+: UNSAFE-SALE ( -- )  1 SELL ;
+' UNSAFE-SALE CLERK-A START-TASK  ' UNSAFE-SALE CLERK-B START-TASK
+CLERK-A JOIN  CLERK-B JOIN  STOCK ?  \ 9
+```
+
+A mutex keeps the other tasks out across the wait. `GET` takes it, waiting while another task has it, and `RELEASE` gives it back, so only one task at a time runs what's between them. `/MUTEX` is the memory that one takes, and `MUTEX-INIT` gets it ready. `LOCKED` gives the mutex back in a scope, as [Scopes](Memory.md#scopes) explains, so it's given back even when the word it runs throws:
+
+```forth
+CREATE STOCK-LOCK  /MUTEX ALLOT  STOCK-LOCK MUTEX-INIT
+: LOCKED ( xt -- )  [: STOCK-LOCK GET  STOCK-LOCK ['] RELEASE EXECUTE-LATER DROP  EXECUTE ;] SCOPE-EXECUTE ;
+: SALE ( -- )  ['] UNSAFE-SALE LOCKED ;
+10 STOCK !
+' SALE CLERK-A START-TASK  ' SALE CLERK-B START-TASK
+CLERK-A JOIN  CLERK-B JOIN  STOCK ?  \ 8
+```
+
+Without the scope, a sale that throws between `GET` and `RELEASE` keeps the mutex for good, and the next task that asks for it waits for ever. When no other task is left that could give it back, `GET` throws -261 rather than wait, and says what each task is waiting for:
+
+```forth
+: CARELESS-SALE ( -- )  STOCK-LOCK GET  1 0 / SELL  STOCK-LOCK RELEASE ;
+' CARELESS-SALE CLERK-A START-TASK  CLERK-A ' JOIN CATCH .  \ -10
+STOCK-LOCK GET  \ GET: No task can run: OPERATOR waits for a mutex.
+```
+
+Some state belongs to each task rather than to all of them, such as the customer that a clerk is serving. A user variable has a copy in each task, as `BASE` does, so each task has a number base of its own. `+USER` makes one of so many address units, and `$USER` makes one for a string, which is given back when its task ends, so it leaves nothing allocated. `HIS` leaves the address of another task's copy:
+
+```forth
+$USER CUSTOMER
+1 CELLS +USER SERVED
+: SERVE-CUSTOMER ( addr u -- )  CUSTOMER $!  20 MS  1 SERVED +!  ." Served " CUSTOMER $@ TYPE SPACE ;
+S" Ada" 2 ' SERVE-CUSTOMER CLERK-A START-TASK-WITH  S" Grace" 2 ' SERVE-CUSTOMER CLERK-B START-TASK-WITH
+CLERK-A JOIN  CLERK-B JOIN  \ Served Ada Served Grace
+CLERK-A SERVED HIS ?  SERVED ?  \ 1 0
+```
+
+With a `VARIABLE` for the customer, Grace's clerk would have written over Ada's name during the wait, and both would have served Grace. `STOP` and `AWAKEN` are the plainest way for one task to wait for another, since `STOP` waits until another task gives `AWAKEN` its address, but a channel carries the news along with the wake-up, so it's usually the better way.
 
 ## Groups
 

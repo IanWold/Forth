@@ -26,7 +26,7 @@ LIST-SHOPPING  \ - milk
 \ - eggs
 ```
 
-`SPIT-FILE`, `MAKE-DIR`, `DELETE-FILE` and the other words that change files change a memory file system's files as they would the disk's, so the test can look at what the word wrote too. `FILE-MODIFIED` and `FILE-MODE` work on them as well, with times from the clock of the task that wrote each file, so a test under `FAKE-CLOCK-EXECUTE` sees the fake time. Its files last until `FREE` gives it back, and after that the words that would read it throw -269 or give an ior, rather than read files that are gone.
+`SPIT-FILE`, `MAKE-DIR`, `DELETE-FILE` and the other words that change files change a memory file system's files as they would the disk's, so the test can look at what the word wrote too. `FILE-MODIFIED` and `FILE-MODE` work on them as well, with times from the clock of the task that wrote each file, so a test under `FAKE-CLOCK-EXECUTE` sees the fake time. Its files last until `FREE` gives it back, and after that the words that would read it throw -269 or give an ior, rather than read files that are gone. `MEMORY-SYSTEM-EXECUTE` makes one for a word, and gives it back when the word ends, so each test can have one of its own, as [Testing with files](Testing.md#testing-with-files) shows.
 
 Afterwards, the words go back to the file system they used before, even if the word throws an exception. A task that the word starts uses the same file system, as a task started under `FAKE-CLOCK-EXECUTE` uses the fake clock, so a test can run a server on a memory file system, while tasks that were already running keep theirs. `DISK` leaves the disk, so a word can still reach it with another `FILE-SYSTEM-EXECUTE`. `ZIP-SYSTEM` and `TAR-SYSTEM` read an open zip or tar file as a file system, and `CREATE-ZIP-SYSTEM` and `CREATE-TAR-SYSTEM` write one, as [Compressed files and archives](Archives.md) shows.
 
@@ -53,3 +53,5 @@ Each method gets a path with `/` between folders and `.` for the top folder, and
 : TIDY ( -- ior )  S" 2026/first.txt" DELETE-FILE ;
 NOTES-VIEW ' TIDY FILE-SYSTEM-EXECUTE .  \ -64
 ```
+
+`FS-OPEN` opens a file in one file system without making it the one that the other words use, as the methods above do with `DISK`, and `FS-OPEN-EXECUTE` closes the file when its word ends, as `OPEN-FILE-EXECUTE` does.

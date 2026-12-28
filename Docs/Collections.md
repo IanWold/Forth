@@ -4,7 +4,7 @@ This guide assumes you've read the [tutorial](Tutorial.md).
 
 ## Tables
 
-A table keeps a value under each string you give it. `TABLE!` stores a value under a string, and `TABLE@` leaves the value and a flag that says whether there was one. `TABLE+!` adds to the value under a string, starting from 0 the first time, so this counts how many times it sees each color:
+A table keeps a value under each string you give it. `TABLE!` stores a value under a string, and `TABLE@` leaves the value and a flag that says whether there was one. `HAS?` leaves only the flag, and `REMOVE` takes a string and its value out of the table. `TABLE+!` adds to the value under a string, starting from 0 the first time, so this counts how many times it sees each color:
 
 ```forth
 TABLE VALUE SEEN

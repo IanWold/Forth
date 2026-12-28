@@ -111,7 +111,7 @@ Did you mean --version?
 Exit status 2
 ```
 
-`ARG` leaves an argument without using it up: `1 ARG` is the next one, and `0 ARG` is the name of the program, `ians-forth`. `ARGC @` is how many there are, counting `0 ARG`. When a program ends, Ian's Forth runs any arguments that are left as programs too, so use up the ones that are meant for yours. For options such as `-v` and `--port 9000`, see the section on options at the end.
+`ARG` leaves an argument without using it up: `1 ARG` is the next one, and `0 ARG` is the name of the program, `ians-forth`. `ARGC @` is how many there are, counting `0 ARG`, and `SHIFT-ARGS` uses up the next one without leaving it, for an argument that the program skips. When a program ends, Ian's Forth runs any arguments that are left as programs too, so use up the ones that are meant for yours. For options such as `-v` and `--port 9000`, see the section on options at the end.
 
 `GETENV` leaves the value of an environment variable, or an empty string if there isn't one with that name:
 

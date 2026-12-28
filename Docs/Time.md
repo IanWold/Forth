@@ -1,6 +1,6 @@
 Ian's Forth keeps three kinds of time apart, since mixing them up is where code that works with dates usually goes wrong. An instant is a moment, the same everywhere, which `NOW` leaves as Unix time. A duration is a length of time in milliseconds, which is what every word that waits or sets a limit takes, such as `MS` and `TIMEOUT-EXECUTE`. And a date and time in a zone is what a clock on the wall shows, which jumps when summer time starts or ends, so a day in a zone isn't always 86,400 seconds. [Three kinds of time](Design.md#three-kinds-of-time) says more about why.
 
-To measure how long something takes, `COUNTER` leaves milliseconds from a clock that only goes forward, so changing the computer's clock doesn't upset it. Tickers, which tick on a schedule, and alarms, which go off once, are channels that tasks wait on, so they're in [Keeping time](Tasks.md#keeping-time).
+To measure how long something takes, `COUNTER` leaves milliseconds from a clock that only goes forward, so changing the computer's clock doesn't upset it, as [How long something takes](#how-long-something-takes) shows. Tickers, which tick on a schedule, and alarms, which go off once, are channels that tasks wait on, so they're in [Keeping time](Tasks.md#keeping-time).
 
 ## Reading and writing dates
 
@@ -24,6 +24,13 @@ Like `S>N?`, `S>TIME?` leaves a flag that says whether the string was a date. It
 ```forth
 : NEXT-MONTH ( n -- n2 )  TIME>DATE >R 1+ R> DATE>TIME ;
 1797240600 NEXT-MONTH S" %F" TIME>S TYPE  \ 2027-01-14
+```
+
+`DAY-OF-WEEK` leaves the day of the week, from 0 for Sunday to 6 for Saturday, as C and .NET number them, and `%A` in `TIME>S` writes its name. It goes by the day in UTC, so for a day in a zone, add the zone's offset first, as [Time zones](#time-zones) does:
+
+```forth
+: WEEKEND? ( n -- flag )  DAY-OF-WEEK  DUP 0=  SWAP 6 =  OR ;
+1797240600 WEEKEND? .  1797240600 5 86400 * + WEEKEND? .  \ 0 -1
 ```
 
 ## Time zones
@@ -68,3 +75,22 @@ When the clocks go forward, the times that they skip never happen, so `ZONE-DATE
 S" 1h30m" S>DURATION? . .  \ -1 5400000
 S" 2026-12-25" S>TIME? DROP  S" 2026-12-14T09:30:00Z" S>TIME? DROP  -  1000 * DURATION>S TYPE  \ 10d14h30m
 ```
+
+## How long something takes
+
+`COUNTER` leaves a number of milliseconds, counted from some time in the past, so what matters is the difference between two of them. `TIMER` takes the number that `COUNTER` left before, and prints how many milliseconds have gone by since, which makes a word that times any other:
+
+```forth
+: TIME-IT ( xt -- )  COUNTER >R  EXECUTE  R> TIMER ." ms" ;
+```
+
+`' SOME-WORD TIME-IT` prints something like `79 ms`, and a slightly different number each time, since whatever else the computer is doing slows it down too, so time it a few times before you trust the number. `NOW` won't do for this, since it counts whole seconds by the computer's clock, which can be changed while the word runs. `UTIME` counts microseconds since 1970, for a time too short for milliseconds, but by the computer's clock too.
+
+`COUNTER` follows the fake clock under `FAKE-CLOCK-EXECUTE`, so a test of a word that measures gets the same number every time:
+
+```forth
+: NAP ( -- )  250 MS ;
+' NAP  0 ' TIME-IT FAKE-CLOCK-EXECUTE  \ 250 ms
+```
+
+`REAL-COUNTER` always counts the real time, even under the fake clock, so a deadline on a wait for the outside world, such as a socket or another program, still runs out in a test, as [Testing with time](Testing.md#testing-with-time) explains.

@@ -20,7 +20,7 @@ S" printf" S" caf\303\251\n" 2 R/O ' AS-TEXT OPEN-PROGRAM-EXECUTE  \ café
 
 Without the layer, `FIRST-LINE` would leave the five bytes of café, and `TYPE` would show the last two as Ã©. Writing without one sends each character as a byte, so é goes as the single byte 233, which isn't UTF-8, and ☕, which is above 255, throws exception -12 before anything is written. `UTF8 STRICT` checks the text instead of replacing it: `READ-FILE` leaves the text before the first bad byte, and the next read leaves 0 and -273, with the bad bytes still in the stream.
 
-The layer reads from the stream's own buffer and never ahead of what it gives, so a program can read a header as text and the rest from the stream itself as bytes, as an HTTP response or a file format with a text header needs. Closing the layer closes only the layer, so close the stream afterwards, or open both with `-EXECUTE` words, as above, or register both with `CLOSE-LATER` in a scope, which closes the newest first. `OPEN-GUNZIP` works the same way, and always gives bytes, so a compressed text file needs `OPEN-TEXT` over it too.
+The layer reads from the stream's own buffer and never ahead of what it gives, so a program can read a header as text and the rest from the stream itself as bytes, as an HTTP response or a file format with a text header needs. Closing the layer closes only the layer, so close the stream afterwards, or open both with `-EXECUTE` words, as above, or register both with `CLOSE-LATER` in a scope, which closes the newest first. `OPEN-GUNZIP` works the same way, and always gives bytes, so a compressed text file needs `OPEN-TEXT` over it too, as [Reading a gzipped log a line at a time](Archives.md#reading-a-gzipped-log-a-line-at-a-time) shows.
 
 Standard input, output and error stay text, since that's what a pipeline passes along, and `>BYTES` leaves the bytes beneath them, or beneath any text file id, so a script can hash or unpack what's piped into it. Save this as `hash.fth`:
 
@@ -54,7 +54,7 @@ HASHED DIGEST >HEX TYPE  \ 1a0b7de547064d70de13e4f884a1856e07079ff3b71003783a23b
 HASHED CLOSE-FILE THROW
 ```
 
-Each layer leaves the file id beneath it open, and yours, as `OPEN-TEXT` does, so `CLOSE-LATER` in a scope suits them: it closes the newest first, each layer before what it reads, even when reading fails partway. The files that a program leaves open are closed newest first when it ends, too, so a layer that writes, such as `OPEN-GZIP`, finishes before the file under it. Each has an `-EXECUTE` form too, such as `OPEN-LIMIT-EXECUTE`, which closes the layer when its word ends. `OPEN-SLICE` reads part of a file that seeks, so many characters from a position, and seeks within that part, so a word that reads a whole file reads one record of a bigger one. The [access logs example](https://github.com/IanWold/Forth/tree/main/Examples/logs) reads a set of rotated logs, some of them gzipped, as one stream this way, with a limit, a count and a hash.
+Each layer leaves the file id beneath it open, and yours, as `OPEN-TEXT` does, so `CLOSE-LATER` in a scope suits them: it closes the newest first, each layer before what it reads, even when reading fails partway. The files that a program leaves open are closed newest first when it ends, too, so a layer that writes, such as `OPEN-GZIP`, finishes before the file under it. Each has an `-EXECUTE` form too, `OPEN-CONCAT-EXECUTE`, `OPEN-LIMIT-EXECUTE`, `OPEN-COUNTING-EXECUTE` and `OPEN-TEE-EXECUTE`, which closes the layer when its word ends. `OPEN-SLICE` reads part of a file that seeks, so many characters from a position, and seeks within that part, so a word that reads a whole file reads one record of a bigger one, and `OPEN-SLICE-EXECUTE` closes the slice when its word ends. The [access logs example](https://github.com/IanWold/Forth/tree/main/Examples/logs) reads a set of rotated logs, some of them gzipped, as one stream this way, with a limit, a count and a hash.
 
 The layers read what they're asked for and no more, so a tee or a count holds what the program has read. A word that reads lines reads a block ahead to find where each line ends, so beneath `READ-LINE` and `EACH-LINE` they run ahead by up to a block, as they would under any reader.
 
@@ -83,6 +83,8 @@ NUMBERS $@ NIP .  \ 0
 GATHERED CLOSE-FILE THROW  NUMBERS $@ TYPE  \ 1 2 3 4 5
 INTO-NUMBERS CLOSE-FILE THROW  NUMBERS $FREE
 ```
+
+`OPEN-FANOUT-EXECUTE` and `OPEN-BUFFERED-EXECUTE` close the layer when a word ends, as the other layers' `-EXECUTE` forms do, so what `OPEN-BUFFERED` kept is written even if the word throws.
 
 ## A pipe between tasks
 

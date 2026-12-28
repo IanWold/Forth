@@ -82,6 +82,8 @@ SHOPPING CLOSE-FILE THROW
 GROCERIES $FREE
 ```
 
+`S>FILE-EXECUTE` and `$>FILE-EXECUTE` make the same file ids for a word, and close them when the word ends, whether it returns or throws, as `OPEN-FILE-EXECUTE` does for a file on the disk. Closing a `$>FILE` file id leaves the string in the variable, so it's still yours to give back with `$FREE`.
+
 ## When a file changed, and who may run it
 
 `FILE-MODIFIED` leaves when a file was last changed, as Unix time that the [date words](Time.md) read. `FILE-MODE` and `SET-FILE-MODE` read and change who may read, write and run a file, written in octal as `chmod` writes it, so a program can make a script that it writes runnable:
