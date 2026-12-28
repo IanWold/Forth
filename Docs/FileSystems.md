@@ -1,4 +1,4 @@
-The words that read files by name, from `OPEN-FILE` and `SLURP-FILE` to `GLOB` and `INCLUDED`, read them from the disk. `FILE-SYSTEM-EXECUTE` runs a word with another file system in its place, so the same word reads files in memory, in a zip or tar file, or somewhere a program decides for itself.
+When you test a word that reads files, you'd rather not make real files on the disk for it and clean them up after, and when the files are in a zip, you'd rather not unpack them first. The words that read files by name, from `OPEN-FILE` and `SLURP-FILE` to `GLOB` and `INCLUDED`, read them from the disk, but `FILE-SYSTEM-EXECUTE` runs a word with another file system in its place, so the same word reads files in memory, in a zip or tar file, or somewhere a program decides for itself.
 
 The examples here use the files from [Files](Files.md) and [Paths and Folders](Folders.md), a shopping list and two notes, and the words that print them:
 
@@ -41,7 +41,7 @@ Afterwards, the words go back to the file system they used before, even if the w
 
 ## A file system of your own
 
-A file system is a value of the [interface](Interfaces.md) `FILE-SYSTEM`, whose selectors are `FS-OPEN`, `FS-DIR` and `FS-STATUS`, so a program can make one of its own. This one shows only the `notes` folder, with paths inside it, by passing each path on to the disk with `notes/` in front of it:
+A file system is a value of the [interface](Interfaces.md) `FILE-SYSTEM`, whose selectors are `FS-OPEN`, `FS-DIR` and `FS-STATUS`, so you can make one of your own. This one shows only the `notes` folder, with paths inside it, by passing each path on to the disk with `notes/` in front of it:
 
 ```forth
 : IN-NOTES ( addr u -- addr2 u2 )  S" notes/%s" FORMAT ;

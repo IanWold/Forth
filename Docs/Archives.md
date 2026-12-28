@@ -1,4 +1,4 @@
-Ian's Forth reads and writes gzip, tar and zip files with words of its own, so a program needs no other tools to unpack a download or pack up a folder. Each format works on a whole string in memory or on a file id as it goes, so a compressed log or an archive can be bigger than memory.
+Ian's Forth reads and writes gzip, tar and zip files with words of its own, so your program needs no other tools to unpack a download or pack up a folder. Each format works on a whole string in memory or on a file id as it goes, so a compressed log or an archive can be bigger than memory.
 
 ## Gzip and deflate
 
@@ -16,7 +16,7 @@ PACKED CLOSE-FILE THROW
 S" gzip -dc access.log.gz | tail -n 1" SYSTEM  \ GET /page/999 500
 ```
 
-`OPEN-GZIP` compresses as it writes, so a program writes a big log or report compressed without holding all of it in memory, and the bytes come out the same as the ones `GZIP` leaves for all of it. It leaves an ior, as `OPEN-FILE` does, and the file that it writes to stays open, so close that after the new file id, or let `OPEN-GZIP-EXECUTE` close the new file id when a word ends, which finishes the gzip data:
+`OPEN-GZIP` compresses as it writes, so you can write a big log or report compressed without holding all of it in memory, and the bytes come out the same as the ones `GZIP` leaves for all of it. It leaves an ior, as `OPEN-FILE` does, and the file that it writes to stays open, so close that after the new file id, or let `OPEN-GZIP-EXECUTE` close the new file id when a word ends, which finishes the gzip data:
 
 ```forth
 : WRITE-LOG ( fileid -- )  1000 0 DO  I DUP STATUS S" GET /page/%d %d" FORMAT  2 PICK WRITE-LINE THROW  LOOP  DROP ;
@@ -194,6 +194,6 @@ S" stations.tar.gz" R/O BIN ' .SIZES OPEN-FILE-EXECUTE  \ 27 stations/ws-07.csv
 
 ## Archives that someone else made
 
-Archives keep each file's name as it was written, and the person who made one can write any name, such as `../../.profile`. `EACH-ZIP-FILE` and `EACH-TAR-FILE` give you those names as they are, so check one before you write a file by it on the disk. `ZIP-SYSTEM`, `TAR-SYSTEM` and `EACH-TAR-ENTRY` leave out names that start with `/` or have `..` in them, so a word that reads through them can't reach outside the archive. `EACH-TAR-FILE` and `EACH-TAR-ENTRY` read a tar file as they go, so they run your word on the files before any damage further on, and a program that should only act on a whole, sound archive runs one once to check, then again to act. `CREATE-ZIP-SYSTEM` and `CREATE-TAR-SYSTEM` won't write those names, or ones with a `\`, which programs on Windows take for a folder, or a drive letter such as `C:`, and they make no links, so an archive made with them unpacks the same everywhere.
+Archives keep each file's name as it was written, and the person who made one can write any name, such as `../../.profile`. `EACH-ZIP-FILE` and `EACH-TAR-FILE` give you those names as they are, so check one before you write a file by it on the disk. `ZIP-SYSTEM`, `TAR-SYSTEM` and `EACH-TAR-ENTRY` leave out names that start with `/` or have `..` in them, so a word that reads through them can't reach outside the archive. `EACH-TAR-FILE` and `EACH-TAR-ENTRY` read a tar file as they go, so they run your word on the files before any damage further on, and if your program should only act on a whole, sound archive, run one once to check, then again to act. `CREATE-ZIP-SYSTEM` and `CREATE-TAR-SYSTEM` won't write those names, or ones with a `\`, which programs on Windows take for a folder, or a drive letter such as `C:`, and they make no links, so an archive made with them unpacks the same everywhere.
 
 The words that unpack data throw an exception rather than fill memory when the result would be more than a string can hold, so a small file that unpacks to something huge does no harm.

@@ -1,4 +1,4 @@
-Ian's Forth talks to databases through the words in the `SQL` word list, which work the same whatever the database is, as Go's database/sql does. A driver connects them to one kind of database, and the `sqlite` package, which comes with Ian's Forth, is the driver for SQLite, which keeps a whole database in one file, or in memory, with no server to run. This guide keeps a weather station's readings in SQLite, then writes a driver of its own, and then talks to Redis, which isn't an SQL database, over a socket. It assumes you've read [Learning Forth](Tutorial.md).
+Ian's Forth talks to databases through the words in the `SQL` word list, which work the same whatever the database is, as Go's database/sql does. A driver connects them to one kind of database, and the `sqlite` package, which comes with Ian's Forth, is the driver for SQLite, which keeps a whole database in one file, or in memory, with no server to run. In this guide, we'll keep a weather station's readings in SQLite, then write a driver of our own, and then talk to Redis, which isn't an SQL database, over a socket. It assumes you've read [Learning Forth](Tutorial.md).
 
 ## Opening a database
 
@@ -24,7 +24,7 @@ S" INSERT INTO readings VALUES ('Hilltop', 12.5), ('Harbor', 9.5), ('Hilltop', 1
 WEATHER CHANGES .  \ 3
 ```
 
-The string can hold several statements, separated by semicolons, which run in turn. `LAST-ROWID` leaves the id of the row that the last `INSERT` added, which is what a program needs when another table refers to the new row.
+The string can hold several statements, separated by semicolons, which run in turn. `LAST-ROWID` leaves the id of the row that the last `INSERT` added, which is what you need when another table refers to the new row.
 
 ## Reading rows
 
@@ -44,7 +44,7 @@ COLDEST RESET-SQL  COLDEST .READINGS  \ Harbor 9.5 Hilltop 11.5 Hilltop 12.5
 COLDEST FINALIZE
 ```
 
-`RESET-SQL` takes a statement back to its start, as here, after the first row was read above. A statement prepared once can run as many times as a program likes, which saves SQLite working out the query again each time.
+`RESET-SQL` takes a statement back to its start, as here, after the first row was read above. A statement prepared once can run as many times as you like, which saves SQLite working out the query again each time.
 
 `EACH-RESULT` runs a word on each row, and resets the statement afterwards, even when the word throws. The word gets the stack as it was below the statement, so it can keep a running total there:
 
@@ -55,7 +55,7 @@ S" SELECT celsius FROM readings WHERE station = 'Hilltop'" WEATHER PREPARE VALUE
 HILLTOP FINALIZE
 ```
 
-A string from `COLUMN$@` lasts until the next `STEP`, `RESET-SQL` or `FINALIZE` of its statement, so the strings of one row's columns can be used together, but one that a program keeps for longer needs a copy, such as `SAVE-MEM` makes. `PREPARE-EXECUTE` prepares a statement for a word and finalizes it when the word ends:
+A string from `COLUMN$@` lasts until the next `STEP`, `RESET-SQL` or `FINALIZE` of its statement, so the strings of one row's columns can be used together, but one that you keep for longer needs a copy, such as `SAVE-MEM` makes. `PREPARE-EXECUTE` prepares a statement for a word and finalizes it when the word ends:
 
 ```forth
 : .WARMEST ( stmt -- )  DUP STEP DROP  0 SWAP COLUMNF@ F. ;
@@ -77,7 +77,7 @@ WEATHER LAST-ROWID .  \ 5
 
 `FORMAT` could put the name in the SQL too, but then the name would be SQL, and a station called `x'); DROP TABLE readings; --` would end the statement and start another. A parameter is only ever a value, whatever it holds, so the database stores that name as it is. Binding is faster, too, since the statement is prepared once.
 
-A statement keeps its parameters' values when it's reset, so each `RECORD` resets the statement before it binds, and a statement that has run can't be given new values until it's reset. Each `INSERT` on its own waits for the disk to have the row before it returns, so a program that adds many rows at once puts them in a transaction. SQLite then writes them all at the `COMMIT`, which is many times faster, and a program that fails partway adds none of them:
+A statement keeps its parameters' values when it's reset, so each `RECORD` resets the statement before it binds, and a statement that has run can't be given new values until it's reset. Each `INSERT` on its own waits for the disk to have the row before it returns, so when you add many rows at once, put them in a transaction. SQLite then writes them all at the `COMMIT`, which is many times faster, and a program that fails partway adds none of them:
 
 ```forth
 : RECORD-HOURLY ( -- )  24 0 DO  S" Ridge" I S>F 0.25e F* RECORD  LOOP ;
@@ -87,7 +87,7 @@ RECORDING FINALIZE
 
 ## Types and NULL
 
-Each value in SQLite has a type of its own, and `COLUMN-TYPE` says which, as `SQL-INTEGER`, `SQL-FLOAT`, `SQL-TEXT`, `SQL-BLOB` or `SQL-NULL`. NULL is SQL's value for one that's missing, and the other column words read it as 0 or an empty string, so `COLUMN-TYPE` is how a program tells it from those:
+Each value in SQLite has a type of its own, and `COLUMN-TYPE` says which, as `SQL-INTEGER`, `SQL-FLOAT`, `SQL-TEXT`, `SQL-BLOB` or `SQL-NULL`. NULL is SQL's value for one that's missing, and the other column words read it as 0 or an empty string, so `COLUMN-TYPE` is how you tell it from those:
 
 ```forth
 S" SELECT celsius, NULL FROM readings LIMIT 1" WEATHER PREPARE VALUE LATEST
@@ -139,7 +139,7 @@ On Linux, the `sqlite` package needs libsqlite3, which Debian's and Ubuntu's con
 
 ## Writing a driver
 
-A driver is a word that opens a connection, registered under a name with `SQL-DRIVER`, and the connection and its statements are values of two [interfaces](Interfaces.md), `DATABASE` and `STATEMENT`, whose selectors are the words above. So the rest of a program works the same with any driver, and a driver of a program's own can stand in for a real database. This one runs nothing, and shows what a program would have run, which is handy for checking what a change to a program's SQL does before it touches real data. A statement's item is the address of a variable that keeps its SQL, as [`$!`](Text.md#strings) keeps a string:
+A driver is a word that opens a connection, registered under a name with `SQL-DRIVER`, and the connection and its statements are values of two [interfaces](Interfaces.md), `DATABASE` and `STATEMENT`, whose selectors are the words above. So the rest of a program works the same with any driver, and a driver of a program's own can stand in for a real database. The one we'll write runs nothing, and shows what a program would have run, which is handy for checking what a change to a program's SQL does before it touches real data. A statement's item is the address of a variable that keeps its SQL, as [`$!`](Text.md#strings) keeps a string:
 
 ```forth
 BEGIN-IMPLEMENTATION SHOWN-STATEMENT
@@ -218,7 +218,7 @@ CREATE REPLY 256 ALLOT
     line length AFTER  DUP 2 +  REPLY SWAP socket READ-EXACTLY THROW DROP  REPLY SWAP ;
 ```
 
-To try them without a Redis server, this guide starts a stand-in of its own, which knows three commands, `PING`, `INCR` and `GET`, and keeps its counts in a table. It runs in a task, so the rest of the page can talk to it, on a port that the system chooses, as [Serving HTTP](Networking.md#serving-http) explains, and it reads each string as a line, which is enough for the commands here:
+To try them without a Redis server, we'll start a stand-in of our own, which knows three commands, `PING`, `INCR` and `GET`, and keeps its counts in a table. It runs in a task, so the rest of the page can talk to it, on a port that the system chooses, as [Serving HTTP](Networking.md#serving-http) explains, and it reads each string as a line, which is enough for the commands here:
 
 ```forth
 CREATE HEARD-LINE 80 ALLOT
@@ -263,7 +263,7 @@ STAND-IN-SITE CLOSE-SERVER  STAND-IN-SERVER JOIN
 COUNTS FREE THROW
 ```
 
-Redis keeps no tables and runs no SQL, so these words stand on their own rather than being a driver. A connection to Redis that tasks share needs the turns that the sqlite driver takes, since answers come back in the order the commands went, so a program that talks to Redis from several tasks gives each task a socket of its own.
+Redis keeps no tables and runs no SQL, so these words stand on their own rather than being a driver. A connection to Redis that tasks share needs the turns that the sqlite driver takes, since answers come back in the order the commands went, so if you talk to Redis from several tasks, give each task a socket of its own.
 
 The last of the readings are still in weather.db, so close it:
 

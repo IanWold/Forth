@@ -1,4 +1,4 @@
-Ian's Forth keeps each character of a string in a cell of its own, as a whole Unicode character, so a string's length counts characters, and slicing one never cuts a character in half. Capitals and comparisons follow Unicode's rules too, so the words here work on any language's text, not just English.
+Ian's Forth keeps each character of a string in a cell of its own, as a whole Unicode character, so a string's length counts characters, and slicing one never cuts a character in half, as it can in a language that counts bytes. Capitals and comparisons follow Unicode's rules too, so the words here work on any language's text, not just English.
 
 Many of the strings that words leave you, such as `FORMAT`'s, are short-lived, which saves you giving each one back, but means copying one that you want to keep, as the end of [Strings](#strings) shows. This guide assumes you've read [Learning Forth](Tutorial.md), and one of its examples uses `-n`, from [Code on the command line](Scripting.md#code-on-the-command-line), to work through what's piped into it.
 
@@ -136,4 +136,4 @@ When the widths aren't known ahead of time, print a tab between the cells and le
 \ Watermelons      3
 ```
 
-Both count columns on the screen, so a Chinese character, which takes two, still lines up, and `X-WIDTH` and `XC-WIDTH` count them in the same way, for a string or one character, for a program that lines things up by itself. The string that `>STRING-EXECUTE` leaves is in memory reserved by `ALLOCATE`, so `FREE` gives it back, but `TABULATE` works out a short-lived string from the one it's given, as `FORMAT` does.
+Both count columns on the screen, so a Chinese character, which takes two, still lines up, and `X-WIDTH` and `XC-WIDTH` count them in the same way, for a string or one character, for when you line things up yourself. The string that `>STRING-EXECUTE` leaves is in memory reserved by `ALLOCATE`, so `FREE` gives it back, but `TABULATE` works out a short-lived string from the one it's given, as `FORMAT` does.

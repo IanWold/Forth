@@ -36,7 +36,7 @@ VARIABLE KEPT
 KEPT $FREE
 ```
 
-The words that might make a short-lived string are the ones whose help says they leave one, the ones that run another word or read text as Forth, such as `EXECUTE`, `EVALUATE` and `EACH-LINE`, and any definition that uses one of these. So a word that calls one of your own definitions before it's done with a short-lived string copies the string first. Ian's Forth often keeps a short-lived string for longer than that, but a program can't count on it: `ians-forth --test` gives each one back as soon as its time is up, so a test that uses one too late fails with -9, as the [testing guide](Testing.md#strings-used-too-late) shows.
+The words that might make a short-lived string are the ones whose help says they leave one, the ones that run another word or read text as Forth, such as `EXECUTE`, `EVALUATE` and `EACH-LINE`, and any definition that uses one of these. So if your word calls one of your own definitions before it's done with a short-lived string, copy the string first. Ian's Forth often keeps a short-lived string for longer than that, but a program can't count on it: `ians-forth --test` gives each one back as soon as its time is up, so a test that uses one too late fails with -9, as the [testing guide](Testing.md#strings-used-too-late) shows.
 
 Each task has short-lived strings of its own, so another task that runs while yours waits can't change them, and a wait doesn't end one. `FREE` knows a short-lived string from one that's yours, and gives -60 rather than give it back, which `THROW` reports as "FREE failed.":
 
@@ -69,7 +69,7 @@ S" note.txt" S" note.txt" ' SAME-FILE? SCOPE-EXECUTE .  \ -1
 
 If the second file is missing, the second `SLURP-FILE` throws, and the first file's string is still given back.
 
-A word that needs two short-lived strings at once copies the first with `SAVE-MEM` and registers the copy, so that making the second can't end the first:
+When a word needs two short-lived strings at once, copy the first with `SAVE-MEM` and register the copy, so that making the second can't end the first:
 
 ```forth
 : SAME-HASH? ( addr1 u1 addr2 u2 -- flag )

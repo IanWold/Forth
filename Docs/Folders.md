@@ -1,4 +1,4 @@
-A path is text to the file words, which tidy it before the system sees it, so the words that take paths apart and put them together work on the text alone, and the files don't have to exist. The words for folders make them, walk them, and find the files in them that match a pattern. Links are where the two can disagree, as [Folders](#folders) explains.
+Sooner or later a program needs a file's name without its folder, somewhere to put its output, or every `.txt` file under a folder. A path is text to the file words, which tidy it before the system sees it, so the words that take paths apart and put them together work on the text alone, and the files don't have to exist. The words for folders make them, walk them, and find the files in them that match a pattern. Links are where the two can disagree, as [Folders](#folders) explains.
 
 ## Paths
 
@@ -48,7 +48,7 @@ S" notes/**/*.txt" ' .NAME GLOB  \ notes/2026/first.txt notes/2026/second.txt
 S" notes" ' .PATH EACH-PATH THROW  \ notes/2026 notes/2026/first.txt notes/2026/second.txt
 ```
 
-Where `GLOB` treats a folder it can't read as empty and says nothing, `EACH-PATH` gives the word that folder with ior -306, and the word decides whether to carry on. It leaves `SKIP-DIR` to skip what's in a folder, such as a `.git` folder, `SKIP-ALL` to stop early, and any other number to stop with that number as `EACH-PATH`'s ior, so the `THROW` above reports the word's own failure as well as one reading `notes` itself.
+Where `GLOB` treats a folder it can't read as empty and says nothing, `EACH-PATH` gives the word that folder with ior -306, and your word decides whether to carry on. It leaves `SKIP-DIR` to skip what's in a folder, such as a `.git` folder, `SKIP-ALL` to stop early, and any other number to stop with that number as `EACH-PATH`'s ior, so the `THROW` above reports the word's own failure as well as one reading `notes` itself.
 
 A folder that isn't there at all is the one failure that doesn't reach the word. `EACH-PATH` leaves -263 without running it, the ior that `OPEN-DIR` leaves for a missing folder, which `THROW` reports as "OPEN-DIR failed.", while `GLOB` matches nothing:
 
@@ -56,7 +56,7 @@ A folder that isn't there at all is the one failure that doesn't reach the word.
 S" notes/2025" ' .PATH EACH-PATH .  \ -263
 ```
 
-The kind is `PATH-FILE`, `PATH-DIR` or `PATH-LINK`, so a word that wants only files compares it with `PATH-FILE`. `EACH-PATH` doesn't follow links, so a link comes to the word as `PATH-LINK`, whether it leads to a file, a folder or nowhere. Links are also where the file words and other programs can disagree about a path. The file words read a path as `PATH-CLEAN` leaves it, from the text alone, while a program that `RUN` starts gets the path as it is, and the system follows a link before the `..` after it. `REAL-PATH` asks the system, so a path that goes both to the file words and to a program names the same place for both once it has been through `REAL-PATH`:
+The kind is `PATH-FILE`, `PATH-DIR` or `PATH-LINK`, so when you want only files, compare it with `PATH-FILE`. `EACH-PATH` doesn't follow links, so a link comes to the word as `PATH-LINK`, whether it leads to a file, a folder or nowhere. Links are also where the file words and other programs can disagree about a path. The file words read a path as `PATH-CLEAN` leaves it, from the text alone, while a program that `RUN` starts gets the path as it is, and the system follows a link before the `..` after it. `REAL-PATH` asks the system, so a path that goes both to the file words and to a program names the same place for both once it has been through `REAL-PATH`:
 
 ```forth
 S" ln" S" -s" S" notes/2026" S" this-year" 4 RUN DROP FREE THROW
@@ -72,7 +72,7 @@ S" 2026/f*" ' .NAME GLOB  \ 2026/first.txt
 S" .." SET-DIR THROW
 ```
 
-If the current folder is deleted, by the program or by anything else, names that don't start from the root lead nowhere until `SET-DIR` is given a full path, so the file words give them the ior they give a missing file. Everything else carries on as before, and an error still shows where it happened.
+If the current folder is deleted, by your program or by anything else, names that don't start from the root lead nowhere until `SET-DIR` is given a full path, so the file words give them the ior they give a missing file. Everything else carries on as before, and an error still shows where it happened.
 
 `OPEN-DIR`, `READ-DIR`, and `CLOSE-DIR` list a folder one name at a time, and `OPEN-DIR-EXECUTE` closes the folder when its word ends:
 

@@ -151,7 +151,7 @@ SPEEDS ' FREE-GROUP EACH-KEY  SPEEDS FREE THROW
 
 ## Summing up
 
-Once a program has read its data, the statistics words sum it up and the chart words draw it. Save this as `orders.csv`:
+Once you've read your data, the statistics words sum it up and the chart words draw it. Save this as `orders.csv`:
 
 ```csv orders.csv
 region,amount
@@ -202,7 +202,7 @@ SALES 90E FPERCENTILE F.  \ 25.625
 
 `FPERCENTILE` leaves the number that a given percent of them are below, so 90 percent of these orders are below 25.625. `FSUM` adds them up, without the rounding errors that adding them one at a time builds up, and `FSORT` sorts them.
 
-A file with only its heading leaves no numbers at all, and the statistics words throw -24 for that rather than make up a mean, so a report checks the count first:
+A file with only its heading leaves no numbers at all, and the statistics words throw -24 for that rather than make up a mean, so check the count first:
 
 ```forth
 VECTOR VALUE NO-SALES

@@ -1,8 +1,8 @@
-A stream is a file id that's read or written in order, such as a socket, a pipe, a serial port or standard input, rather than a file that you can move about in. This guide reads text and bytes from streams, puts layers over them that join, limit, count and hash what passes through, writes to several at once, joins two tasks with a pipe, and makes a file id of your own in Forth. [Files and Streams](FilesAndStreams.md) says how file ids work, and who closes them.
+A stream is a file id that's read or written in order, such as a socket, a pipe, a serial port or standard input, rather than a file that you can move about in. This guide shows you how to read text and bytes from streams, put layers over them that join, limit, count and hash what passes through, write to several at once, join two tasks with a pipe, and make a file id of your own in Forth. [Files and Streams](FilesAndStreams.md) says how file ids work, and who closes them.
 
 ## Text and bytes
 
-Files, sockets, serial ports and programs all carry bytes, and a program says when they're text. A file opened without `BIN` is text already, as [Files](Files.md) shows, but a socket, a serial port and a program's pipe give each byte as a character from 0 to 255, and take one byte for each character, so a binary protocol or a compressed download reads exactly what was sent. Text that only has ASCII characters is the same as its bytes, so a program that sends and reads ASCII lines, as most devices and many protocols do, reads them as lines either way:
+Files, sockets, serial ports and programs all carry bytes, and it's up to your program to say when they're text. A file opened without `BIN` is text already, as [Files](Files.md) shows, but a socket, a serial port and a program's pipe give each byte as a character from 0 to 255, and take one byte for each character, so a binary protocol or a compressed download reads exactly what was sent. Text that only has ASCII characters is the same as its bytes, so a program that sends and reads ASCII lines, as most devices and many protocols do, reads them as lines either way:
 
 ```forth
 S" printf" S" humidity 52\n" 2 R/O OPEN-PROGRAM THROW VALUE READING
@@ -37,7 +37,7 @@ CHECKED ' .LINE EACH-LINE  \ tea
 CHECKED CLOSE-FILE THROW  GARBLED CLOSE-FILE THROW
 ```
 
-The layer reads from the stream's own buffer and never ahead of what it gives, so a program can read a header as text and the rest from the stream itself as bytes, as an HTTP response or a file format with a text header needs. Closing the layer closes only the layer, so close the stream afterwards, or open both with `-EXECUTE` words, as above, or register both with `CLOSE-LATER` in a scope, which closes the newest first. `OPEN-GUNZIP` works the same way, and always gives bytes, so a compressed text file needs `OPEN-TEXT` over it too, as [Reading a gzipped log a line at a time](Archives.md#reading-a-gzipped-log-a-line-at-a-time) shows.
+The layer reads from the stream's own buffer and never ahead of what it gives, so you can read a header as text and the rest from the stream itself as bytes, as an HTTP response or a file format with a text header needs. Closing the layer closes only the layer, so close the stream afterwards, or open both with `-EXECUTE` words, as above, or register both with `CLOSE-LATER` in a scope, which closes the newest first. `OPEN-GUNZIP` works the same way, and always gives bytes, so a compressed text file needs `OPEN-TEXT` over it too, as [Reading a gzipped log a line at a time](Archives.md#reading-a-gzipped-log-a-line-at-a-time) shows.
 
 Standard input, output and error stay text, since that's what a pipeline passes along, and `>BYTES` leaves the bytes beneath them, or beneath any text file id, so a script can hash or unpack what's piped into it. Save this as `hash.fth`:
 
@@ -134,7 +134,7 @@ INTO-FIVE CLOSE-FILE THROW  LETTERS CLOSE-FILE THROW  FIRST-FIVE $FREE
 
 ## Making a file id in Forth
 
-Files, pipes, sockets and strings are all file ids because each is a value of four interfaces whose selectors are the standard file words: `READER` has `READ-FILE`, `WRITER` has `WRITE-FILE` and `FLUSH-FILE`, `CLOSER` has `CLOSE-FILE`, and `SEEKER` has `FILE-POSITION`, `REPOSITION-FILE`, `FILE-SIZE` and `RESIZE-FILE`. A program can implement them as it would any [interface](Interfaces.md), and every word that takes a file id then works on its values, from `READ-LINE` and `EACH-LINE` to `OUTFILE-EXECUTE` and `LOG-FID`.
+Files, pipes, sockets and strings are all file ids because each is a value of four interfaces whose selectors are the standard file words: `READER` has `READ-FILE`, `WRITER` has `WRITE-FILE` and `FLUSH-FILE`, `CLOSER` has `CLOSE-FILE`, and `SEEKER` has `FILE-POSITION`, `REPOSITION-FILE`, `FILE-SIZE` and `RESIZE-FILE`. You can implement them as you would any [interface](Interfaces.md), and every word that takes a file id then works on its values, from `READ-LINE` and `EACH-LINE` to `OUTFILE-EXECUTE` and `LOG-FID`.
 
 This writer sends what's written to it on to two other files, as `tee` does. Its value is made from the address of the two file ids, and each method leaves a nonzero ior if either file fails:
 

@@ -6,7 +6,7 @@ This guide assumes you've read [Learning Forth](Tutorial.md). [Text](Text.md) ha
 
 ## Reading JSON
 
-The words for JSON are in a word list of their own, so put it in the search order first with `ALSO JSON`. Their names all have `JSON` in them, which keeps them apart from a program's own words, and a program that uses `ALSO JSON` gets a warning for a word of its own with one of their names, since `ALSO JSON` hides it. Save this as `users.json`:
+The words for JSON are in a word list of their own, so put it in the search order first with `ALSO JSON`. Their names all have `JSON` in them, which keeps them apart from your program's own words, and if your program has a word of its own with one of their names, you get a warning, since `ALSO JSON` hides it. Save this as `users.json`:
 
 ```json users.json
 {
@@ -239,7 +239,7 @@ FEED-FILE ' ?ITEM EACH-XML-EVENT  ITEMS ?  \ 2
 FEED-FILE CLOSE-FILE THROW
 ```
 
-Both check the XML as `S>XML` does, but they find a problem only when they reach it, after running the word on everything before it. A program that mustn't act on part of a broken document can read it once to check it, and again to act on it.
+Both check the XML as `S>XML` does, but they find a problem only when they reach it, after running the word on everything before it. If your program mustn't act on part of a broken document, read it once to check it, and again to act on it.
 
 There are no words that write XML, because `FORMAT` and `>HTML`, which turns `&`, `<` and the other characters that XML gives a meaning to into entities, write it as easily as any other text:
 
@@ -346,7 +346,7 @@ BODY $FREE
 
 ## Summing a CSV column
 
-To add up a column, the word that `EACH-ROW` runs turns the field it wants into a number, with `S>N?` for a whole number or `>FLOAT` for one with a fraction. Both leave a flag rather than throwing, so the word can skip the row of headings, and say which row is wrong when a field isn't a number, rather than add up what it can and leave you a total that's quietly wrong. Save this as `rides.csv`:
+To add up a column, we'll have the word that `EACH-ROW` runs turn the field it wants into a number, with `S>N?` for a whole number or `>FLOAT` for one with a fraction. Both leave a flag rather than throwing, so the word can skip the row of headings, and say which row is wrong when a field isn't a number, rather than add up what it can and leave you a total that's quietly wrong. Save this as `rides.csv`:
 
 ```csv rides.csv
 date,km,minutes
@@ -377,7 +377,7 @@ S\" date,km,minutes\n2026-12-08,9.5,3O\n" ' ADD-RIDES S>FILE-EXECUTE
 \ S>FILE-EXECUTE: ADD-RIDES: EACH-ROW: ADD-RIDE: WHOLE-IN: NOT-A-NUMBER: Requires a number, not 3O, on row 2.
 ```
 
-`>FLOAT` reads an empty field as 0, while `S>N?` refuses one, so where an empty distance shouldn't count as no distance at all, check the field's length first. `ADD-RIDE` also counts on three fields in each row, which is the number `EACH-ROW` gives it last, so a word for a file that someone else wrote checks that number before it takes the fields, and throws in the same way. [Summing up](Collections.md#summing-up) goes on from a column of numbers to the mean, the median and a bar chart.
+`>FLOAT` reads an empty field as 0, while `S>N?` refuses one, so where an empty distance shouldn't count as no distance at all, check the field's length first. `ADD-RIDE` also counts on three fields in each row, which is the number `EACH-ROW` gives it last, so for a file that someone else wrote, check that number before taking the fields, and throw in the same way. [Summing up](Collections.md#summing-up) goes on from a column of numbers to the mean, the median and a bar chart.
 
 ## Templates
 

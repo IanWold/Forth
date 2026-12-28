@@ -79,7 +79,7 @@ SHOUTER CLOSE-PIPE THROW .  \ 0
 
 What the program prints is read as it comes, so a program can write as much as it likes to the file before it reads anything back. Ian's Forth keeps up to about 64 KB of it that hasn't been read, and then the program waits until some is, so a program that prints far more than is read doesn't fill the memory. While a write to the program waits, there's no limit, so writing everything first never gets stuck. A pipe carries bytes rather than text, which makes no difference to ASCII text such as this, and [Streams](Streams.md#text-and-bytes) shows how to read and write other text through one.
 
-`PIPE-ERRORS`, after the fam, keeps what a program prints to standard error for `PROGRAM-ERRORS`, which leaves a file id that reads it. A program that prints a lot to both waits once either has 64 KB unread, so a script reads them in two [tasks](Tasks.md), one each:
+`PIPE-ERRORS`, after the fam, keeps what a program prints to standard error for `PROGRAM-ERRORS`, which leaves a file id that reads it. A program that prints a lot to both waits once either has 64 KB unread, so read them in two [tasks](Tasks.md), one each:
 
 ```forth
 VARIABLE PROBLEMS
@@ -131,4 +131,4 @@ NAPPING STOP-PROGRAM THROW
 NAPPING CLOSE-PIPE THROW .  \ 143
 ```
 
-`OPEN-PROGRAM-EXECUTE` and `OPEN-PIPE-EXECUTE` close the program when their word ends, and so does a scope that it was registered in with `CLOSE-LATER`. When the word ends with an exception, they stop the program as SIGKILL does, rather than waiting for it, and `$?` leaves 137. A program that's still open when Ian's Forth ends keeps running on its own, so a script closes the programs that it needs to finish.
+`OPEN-PROGRAM-EXECUTE` and `OPEN-PIPE-EXECUTE` close the program when their word ends, and so does a scope that it was registered in with `CLOSE-LATER`. When the word ends with an exception, they stop the program as SIGKILL does, rather than waiting for it, and `$?` leaves 137. A program that's still open when Ian's Forth ends keeps running on its own, so close any program that you need to see finish.

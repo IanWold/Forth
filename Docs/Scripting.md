@@ -95,7 +95,7 @@ Exit status 1
 
 ## Arguments and the environment
 
-Anything after a file is passed to the program. `NEXT-ARG` uses up the next argument and leaves it as a string, or leaves `0 0` once they've all been used. Save this as `greet.fth`:
+Anything after a file is passed to your program. `NEXT-ARG` uses up the next argument and leaves it as a string, or leaves `0 0` once they've all been used. Save this as `greet.fth`:
 
 ```forth greet.fth
 : GREET-ALL ( -- )
@@ -118,7 +118,7 @@ Did you mean --version?
 Exit status 2
 ```
 
-`ARG` leaves an argument without using it up: `1 ARG` is the next one, and `0 ARG` is the name of the program, `ians-forth`. `ARGC @` is how many there are, counting `0 ARG`, and `SHIFT-ARGS` uses up the next one without leaving it, for an argument that the program skips.
+`ARG` leaves an argument without using it up: `1 ARG` is the next one, and `0 ARG` is the name of the program, `ians-forth`. `ARGC @` is how many there are, counting `0 ARG`, and `SHIFT-ARGS` uses up the next one without leaving it, for an argument you want to skip.
 
 When a program ends, Ian's Forth runs any arguments that are left as programs too, so use up the ones that are meant for yours. `hello.fth` doesn't use its arguments, so Ian's Forth looks for a program called `Ada`:
 
@@ -149,11 +149,11 @@ S" " S" GREETING_NAME" SETENV
 
 The environment belongs to the whole program, so a variable that one task sets is set for every task. To give a variable only to the programs that one word starts, `PROGRAM-ENV-EXECUTE` runs the word with it, as [Running Other Programs](RunningPrograms.md#a-folder-and-variables-of-its-own) shows.
 
-`HOME-DIR` leaves the folder that's yours on the computer. `CONFIG-DIR` leaves the folder where programs keep their settings, and `CACHE-DIR` the one where they keep files that they could make again, such as downloads. They're in different places on Linux, macOS and Windows, so a program that uses them keeps its files where people expect them on each.
+`HOME-DIR` leaves the folder that's yours on the computer. `CONFIG-DIR` leaves the folder where programs keep their settings, and `CACHE-DIR` the one where they keep files that they could make again, such as downloads. They're in different places on Linux, macOS and Windows, so a program that uses them, rather than a path you wrote out, keeps its files where people expect them on each.
 
 ## Standard input and output
 
-`STDIN`, `STDOUT`, and `STDERR` stand for standard input, output, and error, and the file words work on them as if they were files. `EACH-LINE` runs a word on every line that's left in a file, so this numbers the lines that are piped into it. Save this as `number.fth`:
+`STDIN`, `STDOUT`, and `STDERR` stand for standard input, output, and error, and you read and write them with the same words as files. `EACH-LINE` runs a word on every line that's left in a file, so this numbers the lines that are piped into it. Save this as `number.fth`:
 
 ```forth number.fth
 VARIABLE #LINES
@@ -332,7 +332,7 @@ $ TIDES_DAYS=2 ians-forth tides.fth --days 5
 Station 9414290, 5 days
 ```
 
-In the file, a number is a JSON number, a switch is `true` or `false`, and a duration or text is a string, such as `"30m"`. Keys that aren't settings are left alone, so a newer file still works with an older program. In the environment, a switch is `1`, `0`, `true` or `false`, and a variable that's empty counts as not set.
+In the file, a number is a JSON number, a switch is `true` or `false`, and a duration or text is a string, such as `"30m"`. I chose to leave keys that aren't settings alone, so a newer file still works with an older program. In the environment, a switch is `1`, `0`, `true` or `false`, and a variable that's empty counts as not set.
 
 `PARSE-SETTINGS` adds a `--config` option, as it adds `--help`, that names another file to read instead, as `TIDES_CONFIG` does too. It's fine for `tides.json` not to be there, but a file that `--config` names has to be. To keep the file in the folder where the user's settings go, name it with `CONFIG-DIR`, as in `CONFIG-DIR S" tides/settings.json" PATH-JOIN S" TIDES" PARSE-SETTINGS`.
 
@@ -351,7 +351,7 @@ Options:
 Settings come from tides.json, then environment variables such as TIDES_STATION, then these options, each overriding the one before.
 ```
 
-A program's tests can run it with arguments, as its users do, since `EXECUTABLE-PATH` leaves the path of the `ians-forth` that's running them. Save this as `tides-test.fth`:
+Your program's tests can run it with arguments, just as its users do, since `EXECUTABLE-PATH` leaves the path of the `ians-forth` that's running them. Save this as `tides-test.fth`:
 
 ```forth tides-test.fth
 : TIDES ( addr u -- )  2>R EXECUTABLE-PATH S" tides.fth" PROGRAM-PATH 2R> 3 RUN  2DUP TYPE  DROP FREE THROW ;
@@ -365,7 +365,7 @@ $ ians-forth --test tides-test.fth
 
 ## Logging
 
-A program that runs for a while, such as a server or a nightly job, can keep a log of what it does. `LOG-INFO` writes a line on standard error with the time in UTC, the level and a message, and `LOG-DEBUG`, `LOG-WARN` and `LOG-ERROR` write lines at the other levels:
+A program that runs for a while, such as a server or a nightly job, is easier to look after when it keeps a log of what it does, since you weren't watching when something went wrong. `LOG-INFO` writes a line on standard error with the time in UTC, the level and a message, and `LOG-DEBUG`, `LOG-WARN` and `LOG-ERROR` write lines at the other levels:
 
 ```forth
 S" Backup started" LOG-INFO  \ 2026-12-14T09:30:00Z INFO Backup started

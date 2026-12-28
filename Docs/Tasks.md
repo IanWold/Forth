@@ -1,4 +1,4 @@
-Tasks let a program do several things at once: wait for two servers at the same time, read a sensor while it writes a log, or share jobs out among workers. This guide starts tasks and passes work between them, then shows groups, which keep track of the tasks that a word starts, how a task's exceptions reach the rest of the program, how to cancel a task, and how to keep time. It ends with a pool of workers built from these words. It assumes you've read [Learning Forth](Tutorial.md).
+Tasks let a program do several things at once: wait for two servers at the same time, read a sensor while it writes a log, or share jobs out among workers. This guide starts with tasks and how they pass work to each other, then shows groups, which keep track of the tasks that a word starts, how a task's exceptions reach the rest of the program, how to cancel a task, and how to keep time. It ends with a pool of workers, which we'll build from these words. It assumes you've read [Learning Forth](Tutorial.md).
 
 ## Taking turns
 
@@ -27,7 +27,7 @@ HELPER JOIN  \ The area is 12
 
 Once a task's word has finished, `START-TASK` or `START-TASK-WITH` can start it again, as here, but not while it's still running, which is why `JOIN` comes first. `TASK-STATE` says what a task is doing: `TASK-MADE` for one that `CONSTRUCT` has made and nothing has started yet, `TASK-RUNNING` or `TASK-WAITING` while its word runs, and `TASK-ENDED`, `TASK-FAILED` or `TASK-CANCELLED` once the word is done.
 
-`TASK` makes a fixed number of tasks when the program is compiled. When the number depends on what the program reads, `EXECUTE-TASK` makes a task in memory of its own, starts it, and leaves its address. The task is named after its word, and its memory is yours to give back with `FREE` once the task has finished:
+`TASK` makes a fixed number of tasks when the program is compiled. When the number depends on what your program reads, `EXECUTE-TASK` makes a task in memory of its own, starts it, and leaves its address. The task is named after its word, and its memory is yours to give back with `FREE` once the task has finished:
 
 ```forth
 : TICK ( -- )  ." Tick" ;
@@ -151,7 +151,7 @@ TASK WATCHER  WATCHER CONSTRUCT
 PAUSE  WATCHER KILL  \ Stopped watching
 ```
 
-The exception lands once, so a task that catches -299 and carries on keeps running. `TIMEOUT-EXECUTE` stops a word with -292 when its time is up, and Ctrl+C throws -28, as the other signals that ask a program to stop do, so a program can tell a cancel, a time limit and an interruption apart. A `CATCH` that catches everything should throw all three again, as this one does, so that the task stops when something outside it wants it to, as [Cancelling and deadlines](Concurrency.md#cancelling-and-deadlines) explains:
+The exception lands once, so a task that catches -299 and carries on keeps running. `TIMEOUT-EXECUTE` stops a word with -292 when its time is up, and Ctrl+C throws -28, as the other signals that ask a program to stop do, so you can tell a cancel, a time limit and an interruption apart. A `CATCH` that catches everything should throw all three again, as this one does, so that the task stops when something outside it wants it to, as [Cancelling and deadlines](Concurrency.md#cancelling-and-deadlines) explains:
 
 ```forth
 : STOPPING? ( n -- flag )  DUP -299 =  OVER -292 = OR  SWAP -28 = OR ;
@@ -223,7 +223,7 @@ If the file stops with an exception instead, the tasks are cancelled, and Ian's 
 
 Ctrl+C asks a program to stop, and so does SIGTERM, which `kill`, docker and systemd send, and SIGHUP, which a terminal sends when it closes. Each of them throws exception -28 in the main task, at its next loop or wait, so the program stops as it does for any exception that nothing catches: its tasks are cancelled, their `CATCH`es and scopes run, and then the main task's scopes run. Being asked to stop isn't an error, so nothing is printed. Once the cleanup is done, the program ends as killed by the signal, as other programs do, so the shell shows exit status 130, 143 or 129, which is 128 plus the signal's number, and a shell loop that runs it stops at Ctrl+C.
 
-So a program that gives back what it holds with scopes needs nothing more. Save this as `serve.fth`:
+So if your program gives back what it holds with scopes, it needs nothing more. Save this as `serve.fth`:
 
 ```forth serve.fth
 : CLOSED ( x -- )  DROP ." Port closed" CR ;
@@ -243,7 +243,7 @@ The `2>/dev/null` keeps `sh` from printing Terminated, which it says of a progra
 
 A second signal stops the program at once, whether it comes before the first has landed or while the program is stopping, and the scopes that haven't run yet don't run. So pressing Ctrl+C twice stops a program that's stuck, in a long C function or in a slow cleanup.
 
-A program that should stop in a way of its own, such as a server that finishes the requests it has started, takes the signals on a channel instead. While a channel from `SIGNALS` is open, each signal comes down it as its number, 2, 15 or 1, and nothing is thrown. `SIGNALS-EXECUTE` makes one for a word, and gives it back when the word ends. The word then stops in order: it stops taking new work, cancels its tasks or tells them to finish, and waits for them, with a time limit in case one is stuck. If they finish, it returns, so the scopes run and the output is flushed as the program ends, and if they don't, `(BYE)` leaves without them. Save this as `worker.fth`:
+When your program should stop in a way of its own, such as a server that finishes the requests it has started, take the signals on a channel instead. While a channel from `SIGNALS` is open, each signal comes down it as its number, 2, 15 or 1, and nothing is thrown. `SIGNALS-EXECUTE` makes one for a word, and gives it back when the word ends. The word then stops in order: it stops taking new work, cancels its tasks or tells them to finish, and waits for them, with a time limit in case one is stuck. If they finish, it returns, so the scopes run and the output is flushed as the program ends, and if they don't, `(BYE)` leaves without them. Save this as `worker.fth`:
 
 ```forth worker.fth
 TASK WORKER  WORKER CONSTRUCT
@@ -272,7 +272,7 @@ Some cleanups can't run, however a program is written, such as after SIGKILL or 
 
 ## A pool of workers
 
-A pool runs a word for each of many jobs, in a few tasks at once, so that a program can fetch pages or resize pictures four at a time rather than one at a time or all at once. This one runs xt, which takes ( n -- ), for each n from 1 to u, in `limit` workers:
+A pool runs a word for each of many jobs, in a few tasks at once, so that a program can fetch pages or resize pictures four at a time rather than one at a time or all at once. The one we'll build runs xt, which takes ( n -- ), for each n from 1 to u, in `limit` workers:
 
 ```forth
 : WORKER ( jobs xt -- )
@@ -327,4 +327,4 @@ VARIABLE FAILURES
 
 ## How many tasks
 
-Each task is a thread of the operating system that waits for its turn, so a program can run thousands of tasks at once, but not tens of thousands. [Design Principles](Design.md#tasks-take-turns) has the numbers, and what happens past them.
+Each task is a thread of the operating system that waits for its turn, so you can run thousands of tasks at once, but not tens of thousands. [Design Principles](Design.md#tasks-take-turns) has the numbers, and what happens past them.

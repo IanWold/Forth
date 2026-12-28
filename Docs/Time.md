@@ -51,7 +51,7 @@ Zones have names such as `Asia/Tokyo` and `Europe/Paris` on Linux and macOS, whi
 1797240600 S" Asia/Tokio" ZONE-OFFSET  \ ZONE-OFFSET: Unable to find the time zone Asia/Tokio.
 ```
 
-`TIME>ZONE-DATE` takes a time apart as a clock in a zone shows it, and `ZONE-DATE>TIME` puts a date and time in a zone back together, carrying over as `DATE>TIME` does. Between them, they add days, months and years in a zone. That keeps the time on the clock when summer time starts or ends along the way, where adding the seconds in a month doesn't:
+`TIME>ZONE-DATE` takes a time apart as a clock in a zone shows it, and `ZONE-DATE>TIME` puts a date and time in a zone back together, carrying over as `DATE>TIME` does. Between them, you can add days, months and years in a zone. That keeps the time on the clock when summer time starts or ends along the way, where adding the seconds in a month doesn't:
 
 ```forth
 : NEW-YORK ( -- addr u )  S" America/New_York" ;

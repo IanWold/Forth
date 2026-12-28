@@ -1,4 +1,4 @@
-Ian's Forth has testing built in. It has the words that the Forth standard's own tests are written with, and it can run files of tests from the command line, list the definitions that they never ran, try a property with random inputs, run code that waits on a fake clock, and check assertions inside definitions. This guide assumes you've read [Learning Forth](Tutorial.md), or know some Forth already.
+Ian's Forth has testing built in, so there's nothing to install before you write your first test. It has the words that the Forth standard's own tests are written with, and it can run files of tests from the command line, list the definitions that they never ran, try a property with random inputs, run code that waits on a fake clock, and check assertions inside definitions. This guide assumes you've read [Learning Forth](Tutorial.md), or know some Forth already.
 
 ## Writing a test
 
