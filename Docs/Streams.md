@@ -18,7 +18,24 @@ READING CLOSE-PIPE THROW DROP
 S" printf" S" caf\303\251\n" 2 R/O ' AS-TEXT OPEN-PROGRAM-EXECUTE  \ café
 ```
 
-Without the layer, `FIRST-LINE` would leave the five bytes of café, and `TYPE` would show the last two as Ã©. Writing without one sends each character as a byte, so é goes as the single byte 233, which isn't UTF-8, and ☕, which is above 255, throws exception -12 before anything is written. `UTF8 STRICT` checks the text instead of replacing it: `READ-FILE` leaves the text before the first bad byte, and the next read leaves 0 and -273, with the bad bytes still in the stream.
+Without the layer, `FIRST-LINE` would leave the five bytes of café, and `TYPE` would show the last two as Ã©. Writing without one sends each character as a byte, so é goes as the single byte 233, which isn't UTF-8, and ☕, which is above 255, throws exception -12 before anything is written, as it does for a file opened with `BIN`:
+
+```forth
+S" bytes.bin" W/O BIN CREATE-FILE THROW VALUE RAW
+S" ☕" RAW WRITE-FILE THROW  \ WRITE-FILE: Requires bytes from 0 to 255, not 9749 at index 0, so use >UTF8 first, or OPEN-TEXT, for text.
+RAW CLOSE-FILE THROW
+```
+
+`UTF8 STRICT` checks the text instead of replacing it: `READ-FILE` leaves the text before the first bad byte, and the next read leaves 0 and -273, with the bad bytes still in the stream, and `EACH-LINE` throws -273 with the number of the line. Here the second line has é as the one byte e9, which isn't UTF-8:
+
+```forth
+: .LINE ( addr u -- )  TYPE CR ;
+S" 7465610a636166e90a" HEX> S>FILE VALUE GARBLED
+GARBLED UTF8 STRICT OPEN-TEXT THROW VALUE CHECKED
+CHECKED ' .LINE EACH-LINE  \ tea
+\ EACH-LINE: Unable to read line 2: Requires UTF-8 under UTF8 STRICT, not a malformed character.
+CHECKED CLOSE-FILE THROW  GARBLED CLOSE-FILE THROW
+```
 
 The layer reads from the stream's own buffer and never ahead of what it gives, so a program can read a header as text and the rest from the stream itself as bytes, as an HTTP response or a file format with a text header needs. Closing the layer closes only the layer, so close the stream afterwards, or open both with `-EXECUTE` words, as above, or register both with `CLOSE-LATER` in a scope, which closes the newest first. `OPEN-GUNZIP` works the same way, and always gives bytes, so a compressed text file needs `OPEN-TEXT` over it too, as [Reading a gzipped log a line at a time](Archives.md#reading-a-gzipped-log-a-line-at-a-time) shows.
 
@@ -37,7 +54,7 @@ The file id that `>BYTES` leaves belongs to the one it was given, so close only 
 
 ## Layers
 
-A stream can pass through other file ids on its way, each a layer over the one beneath it, as `OPEN-TEXT` is. `OPEN-CONCAT` reads several streams one after another, `OPEN-LIMIT` ends after so many characters, `OPEN-COUNTING` adds what passes through to a cell, and `OPEN-TEE` writes what it reads into another file id as well, as Go's `io.TeeReader` does. `OPEN-HASH` makes a file id that hashes what's written to it, and `DIGEST` leaves the hash so far, so a tee into one hashes a stream while the program reads it, rather than reading it twice:
+A stream can pass through other file ids on its way, each a layer over the one beneath it, as `OPEN-TEXT` is. `OPEN-CONCAT` reads several streams one after another, `OPEN-LIMIT` ends after so many characters, `OPEN-COUNTING` adds what passes through to a cell, and `OPEN-TEE` writes what it reads into another file id as well, as Go's `io.TeeReader` does. `OPEN-HASH` makes a file id that hashes what's written to it, and `DIGEST` leaves the hash so far, so a tee into one hashes a stream while the program reads it, rather than reading it twice. Each layer leaves the stream beneath it open, so `READ-BOTH` registers each file id it opens with `CLOSE-LATER`, through `LATER`, which drops the registration that `CLOSE-LATER` leaves, and `SCOPE-EXECUTE` closes them all when `READ-BOTH` ends:
 
 ```forth
 : LATER ( fileid -- fileid )  DUP CLOSE-LATER DROP ;
@@ -54,7 +71,7 @@ HASHED DIGEST >HEX TYPE  \ 1a0b7de547064d70de13e4f884a1856e07079ff3b71003783a23b
 HASHED CLOSE-FILE THROW
 ```
 
-Each layer leaves the file id beneath it open, and yours, as `OPEN-TEXT` does, so `CLOSE-LATER` in a scope suits them: it closes the newest first, each layer before what it reads, even when reading fails partway. The files that a program leaves open are closed newest first when it ends, too, so a layer that writes, such as `OPEN-GZIP`, finishes before the file under it. Each has an `-EXECUTE` form too, `OPEN-CONCAT-EXECUTE`, `OPEN-LIMIT-EXECUTE`, `OPEN-COUNTING-EXECUTE` and `OPEN-TEE-EXECUTE`, which closes the layer when its word ends. `OPEN-SLICE` reads part of a file that seeks, so many characters from a position, and seeks within that part, so a word that reads a whole file reads one record of a bigger one, and `OPEN-SLICE-EXECUTE` closes the slice when its word ends. The [access logs example](https://github.com/IanWold/Forth/tree/main/Examples/logs) reads a set of rotated logs, some of them gzipped, as one stream this way, with a limit, a count and a hash.
+The file id beneath a layer stays yours, as it does under `OPEN-TEXT`, which is why `CLOSE-LATER` in a scope suits them: it closes the newest first, each layer before what it reads, even when reading fails partway. The files that a program leaves open are closed newest first when it ends, too, so a layer that writes, such as `OPEN-GZIP`, finishes before the file under it. Each has an `-EXECUTE` form too, `OPEN-CONCAT-EXECUTE`, `OPEN-LIMIT-EXECUTE`, `OPEN-COUNTING-EXECUTE` and `OPEN-TEE-EXECUTE`, which closes the layer when its word ends. `OPEN-SLICE` reads part of a file that seeks, so many characters from a position, and seeks within that part, so a word that reads a whole file reads one record of a bigger one, and `OPEN-SLICE-EXECUTE` closes the slice when its word ends. The [access logs example](https://github.com/IanWold/Forth/tree/main/Examples/logs) reads a set of rotated logs, some of them gzipped, as one stream this way, with a limit, a count and a hash.
 
 The layers read what they're asked for and no more, so a tee or a count holds what the program has read. A word that reads lines reads a block ahead to find where each line ends, so beneath `READ-LINE` and `EACH-LINE` they run ahead by up to a block, as they would under any reader.
 
@@ -71,7 +88,7 @@ BOTH-WAYS CLOSE-FILE THROW  KEPT-COPY CLOSE-FILE THROW
 S" copy.txt" SLURP-FILE  2DUP TYPE  DROP FREE THROW  \ 3 files copied
 ```
 
-A write to a socket or a program's pipe goes out as it's made, one call to the system each, so a program that prints into one a number or a character at a time spends most of its time making calls. `OPEN-BUFFERED` keeps up to 4,096 characters and writes them together, when it's full, at `FLUSH-FILE` and when it's closed, which made a million short writes to a socket more than twice as fast. A file has a buffer of its own already, and a second one only slows it down, so `OPEN-BUFFERED` refuses a file id that seeks with -21:
+A write to a socket or a program's pipe goes out as it's made, one call to the system each, so a program that prints into one a number or a character at a time spends most of its time making calls. `OPEN-BUFFERED` keeps up to 4,096 characters and writes them together, when it's full, at `FLUSH-FILE` and when it's closed, so many short writes take few calls. A file has a buffer of its own already, and a second one only slows it down, so `OPEN-BUFFERED` refuses a file id that seeks with -21, as the last line shows:
 
 ```forth
 VARIABLE NUMBERS
@@ -82,6 +99,7 @@ INTO-NUMBERS OPEN-BUFFERED THROW VALUE GATHERED
 NUMBERS $@ NIP .  \ 0
 GATHERED CLOSE-FILE THROW  NUMBERS $@ TYPE  \ 1 2 3 4 5
 INTO-NUMBERS CLOSE-FILE THROW  NUMBERS $FREE
+S" copy.txt" W/O OPEN-FILE THROW  DUP OPEN-BUFFERED NIP .  CLOSE-FILE THROW  \ -21
 ```
 
 `OPEN-FANOUT-EXECUTE` and `OPEN-BUFFERED-EXECUTE` close the layer when a word ends, as the other layers' `-EXECUTE` forms do, so what `OPEN-BUFFERED` kept is written even if the word throws.
@@ -167,6 +185,9 @@ SHOPPING CLOSE-FILE THROW
 A nonzero ior from a method comes out of `READ-FILE`, `READ-LINE` and the other words that leave an ior, and words that don't, such as `EACH-LINE` and `OUTFILE-EXECUTE`, throw it. A word given a value without the interface it needs leaves or throws -269, so `FILE-POSITION` fails on a `TRICKLE` value, which isn't a `SEEKER`. `IMPLEMENTS?` tells which interfaces a file id has, so a word can check first:
 
 ```forth
+S" abc" S>FILE TRICKLE TO SHOPPING
+SHOPPING FILE-POSITION THROW  \ Requires a value of SEEKER.
+SHOPPING SEEKER IMPLEMENTS? .  SHOPPING CLOSE-FILE THROW  \ 0
 STDIN SEEKER IMPLEMENTS? .  \ 0
 S" shopping.txt" R/O OPEN-FILE THROW  DUP SEEKER IMPLEMENTS? .  CLOSE-FILE THROW  \ -1
 ```

@@ -1,4 +1,4 @@
-To Ian's Forth, a serial port is a file id like any other, so `WRITE-LINE` and `READ-LINE` talk to a board on one as they would to a socket. What's different is that the board is a computer of its own. Many restart when the port opens, and they send when they're ready rather than when you ask, so a program opens the port once, and often reads it in a task of its own. This guide assumes you've read the [tutorial](Tutorial.md).
+To Ian's Forth, a serial port is a file id like any other, so `WRITE-LINE` and `READ-LINE` talk to a board on one as they would to a socket. What's different is that the board is a computer of its own. Many restart when the port opens, and they send when they're ready rather than when you ask, so a program opens the port once, and often reads it in a task of its own. This guide assumes you've read [Learning Forth](Tutorial.md).
 
 ## Talking to a board
 
@@ -22,10 +22,10 @@ Ports have names such as `/dev/ttyACM0` on Linux, `/dev/cu.usbmodem101` on macOS
 
 ```forth
 : OPEN-BOARD ( addr u -- fileid )  115200 OPEN-SERIAL ;
-S" /dev/ttyACM9" ' OPEN-BOARD CATCH ERROR$ TYPE  2DROP  \ serial: Unable to open /dev/ttyACM9: No such file or directory.
+S" /dev/ttyACM9" ' OPEN-BOARD CATCH .  2DROP  \ -276
 ```
 
-The message names the port it tried, and a program that lists the ports there are with it, as `.PORTS` does, tells whoever runs it what to try instead:
+The message names the port it tried, followed by the system's reason, such as "serial: Unable to open /dev/ttyACM9: No such file or directory." on Linux, and a program that lists the ports there are with it, as `.PORTS` does, tells whoever runs it what to try instead:
 
 ```forth
 : .PORTS ( -- )  ." Ports: "  [: TYPE SPACE ;] EACH-SERIAL-PORT  CR ;

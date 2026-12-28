@@ -11,7 +11,11 @@ S" 2026-12-14T09:30:00Z" S>TIME? . .  \ -1 1797240600
 1797240600 S" " TIME>S TYPE  \ 2026-12-14T09:30:00Z
 ```
 
-Like `S>N?`, `S>TIME?` leaves a flag that says whether the string was a date. It reads an offset from UTC at the end of a time, such as `+01:00`, and takes a time without one as UTC. It also reads the dates in HTTP headers, so `S" Last-Modified" HTTP-HEADER@ S>TIME?` says when a web page last changed.
+Like `S>N?`, `S>TIME?` leaves a flag that says whether the string was a date. It reads an offset from UTC at the end of a time, such as `+01:00`, and takes a time without one as UTC. It also reads the dates in HTTP headers, so `S" Last-Modified" HTTP-HEADER@ S>TIME?`, with `HTTP-HEADER@` from the [net package](Networking.md#web-pages), says when a web page last changed. A date written another way, such as day first, isn't guessed at, so it leaves false:
+
+```forth
+S" 14/12/2026" S>TIME? . .  \ 0 0
+```
 
 `TIME>S` takes the placeholders that the `date` command and C's `strftime` use, such as `%Y` for the year and `%B` for the name of the month. A `-` after the `%` leaves out a leading zero:
 
@@ -41,7 +45,11 @@ All of these work in UTC. `UTC-OFFSET` leaves how many seconds the computer's ti
 1797240600 DUP S" Asia/Tokyo" ZONE-OFFSET + S" %H:%M in Tokyo" TIME>S TYPE  \ 18:30 in Tokyo
 ```
 
-Zones have names such as `Asia/Tokyo` and `Europe/Paris` on Linux and macOS, while Windows has names of its own, such as `Tokyo Standard Time`. An empty name means the computer's own zone, the one `UTC-OFFSET` uses.
+Zones have names such as `Asia/Tokyo` and `Europe/Paris` on Linux and macOS, while Windows has names of its own, such as `Tokyo Standard Time`. An empty name means the computer's own zone, the one `UTC-OFFSET` uses, and a name that the computer doesn't know throws -278:
+
+```forth
+1797240600 S" Asia/Tokio" ZONE-OFFSET  \ ZONE-OFFSET: Unable to find the time zone Asia/Tokio.
+```
 
 `TIME>ZONE-DATE` takes a time apart as a clock in a zone shows it, and `ZONE-DATE>TIME` puts a date and time in a zone back together, carrying over as `DATE>TIME` does. Between them, they add days, months and years in a zone. That keeps the time on the clock when summer time starts or ends along the way, where adding the seconds in a month doesn't:
 
@@ -73,6 +81,7 @@ When the clocks go forward, the times that they skip never happen, so `ZONE-DATE
 
 ```forth
 S" 1h30m" S>DURATION? . .  \ -1 5400000
+S" 90 minutes" S>DURATION? . .  \ 0 0
 S" 2026-12-25" S>TIME? DROP  S" 2026-12-14T09:30:00Z" S>TIME? DROP  -  1000 * DURATION>S TYPE  \ 10d14h30m
 ```
 

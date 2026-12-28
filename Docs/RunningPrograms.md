@@ -35,7 +35,13 @@ Without it, the shell would take the `'` in the name as the start of a quote.
 S" ls" S" Ada's notes.txt" 2 RUN  2DUP TYPE  DROP FREE THROW  \ Ada's notes.txt
 ```
 
-Ian's Forth finds the program in the folders that `PATH` names, as a shell does. If it can't find the program or start it, `RUN` throws exception -291 with the reason, where a shell would set `$?` instead. Afterwards, `$?` leaves the program's exit status, as it does after `SYSTEM`.
+Ian's Forth finds the program in the folders that `PATH` names, as a shell does. If it can't find the program or start it, `RUN` throws exception -291 with the reason, where `SYSTEM` leaves it to the shell, which prints a message of its own and sets `$?` to 127:
+
+```forth
+S" weather-tool" 1 RUN  \ RUN: Unable to find weather-tool in the folders that PATH names.
+```
+
+Afterwards, `$?` leaves the program's exit status, as it does after `SYSTEM`.
 
 `RUN-WITH` hands the program a string as its standard input, so a script can pass text to a tool such as `sort` or `jq` and read the answer:
 

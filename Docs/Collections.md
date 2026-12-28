@@ -1,6 +1,6 @@
 Ian's Forth has two collections: vectors, which are lists of cells that grow as you add to them, and tables, which keep a value under each string. They share a few rules, so what you learn for one holds for the other. The words that go through one, such as `EACH`, `MAP` and `EACH-KEY`, take the collection first and the word to run on each item last, so inside a definition a quotation can take the word's place. That word mustn't change the collection it's going through, since these words read the collection rather than a copy of it. And whatever a word makes for you, whether it's a vector, a table or the new vector that `MAP` leaves, is yours to give back with `FREE`.
 
-This guide assumes you've read the [tutorial](Tutorial.md).
+This guide assumes you've read [Learning Forth](Tutorial.md).
 
 ## Tables
 
@@ -31,7 +31,14 @@ YESTERDAY SILENT COPY-KEYS  TODAY SILENT REMOVE-KEYS
 SILENT ' .COUNT EACH-KEY  \ harbor 1
 ```
 
-The word that `EACH-KEY` runs mustn't store anything in the table it's going through, or remove anything from it, since `EACH-KEY` reads the table itself as it goes. If the word does, `EACH-KEY` throws -21. To remove keys as you go, collect them in another table and remove them all afterwards. This takes the colors seen only once out of `SEEN`:
+The word that `EACH-KEY` runs mustn't store anything in the table it's going through, or remove anything from it, since `EACH-KEY` reads the table itself as it goes. If the word does, `EACH-KEY` throws -21:
+
+```forth
+: FORGET-RARE ( addr u n -- )  2 < IF  SEEN REMOVE  ELSE  2DROP  THEN ;
+SEEN ' FORGET-RARE EACH-KEY  \ EACH-KEY: Requires a table that doesn't change until EACH-KEY is done.
+```
+
+To remove keys as you go, collect them in another table and remove them all afterwards. This takes the colors seen only once out of `SEEN`:
 
 ```forth
 TABLE VALUE RARE
@@ -194,3 +201,11 @@ SALES 90E FPERCENTILE F.  \ 25.625
 ```
 
 `FPERCENTILE` leaves the number that a given percent of them are below, so 90 percent of these orders are below 25.625. `FSUM` adds them up, without the rounding errors that adding them one at a time builds up, and `FSORT` sorts them.
+
+A file with only its heading leaves no numbers at all, and the statistics words throw -24 for that rather than make up a mean, so a report checks the count first:
+
+```forth
+VECTOR VALUE NO-SALES
+NO-SALES CELL+ NO-SALES @ FMEAN  \ FMEAN: Requires at least 1 number.
+NO-SALES FREE THROW
+```

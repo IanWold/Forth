@@ -1,4 +1,4 @@
-Ian's Forth runs programs from the command line as well as at the prompt, so you can use it for the small tools and scripts you might otherwise write for a shell. This guide assumes you've read the [tutorial](Tutorial.md), or know some Forth already.
+Ian's Forth runs programs from the command line as well as at the prompt, so you can use it for the small tools and scripts you might otherwise write for a shell. This guide assumes you've read [Learning Forth](Tutorial.md), or know some Forth already.
 
 A program on the command line is one or more files, and any code given with `-e`, which Ian's Forth runs in order, so a later file can use the words that an earlier one defined. When the last one ends, Ian's Forth leaves with an exit status that tells the shell whether it worked, so a script or a CI job can stop when it didn't. The arguments after the first file are the program's to use up, and standard input, output and error are file ids, which the file words read and write as they do files. Ctrl+C stops a program in order, running its cleanup first, as [Tasks and Channels](Tasks.md#ctrlc-and-other-signals-stop-a-program-cleanly) shows. That's what lets a program work as one command among others, in a pipeline or started by cron.
 
@@ -6,22 +6,21 @@ For the files that a program reads and writes, see [Files and Streams](FilesAndS
 
 ## Running a program
 
-Give Ian's Forth a file, and it runs it and then leaves:
-
-```sh
-ians-forth hello.fth
-```
-
-With more than one file, it runs them in order, so a file can use the words that an earlier one defined.
-
-On Linux and macOS, start a file with `#!/usr/bin/env ians-forth` to run it like any other command. Save this as `hello.fth`:
+Give Ian's Forth a file, and it runs it and then leaves. Save this as `hello.fth`:
 
 ```forth hello.fth
 #!/usr/bin/env ians-forth
 .( Hello from a script) CR
 ```
 
-Then make it executable and run it:
+```console
+$ ians-forth hello.fth
+Hello from a script
+```
+
+With more than one file, it runs them in order, so a file can use the words that an earlier one defined.
+
+On Linux and macOS, a file that starts with `#!/usr/bin/env ians-forth`, as `hello.fth` does, runs like any other command. Make it executable and run it:
 
 ```console
 $ chmod +x hello.fth
@@ -84,7 +83,15 @@ $ printf 'one\ntwo\nthree\n' | ians-forth -e 0 -n '2DROP 1+' -e .
 3
 ```
 
-If the code fails on a line, the error says which line of standard input it was on, as in `stdin:3:`.
+If the code fails on a line, the error says which line of standard input it was on, and the lines after it aren't read:
+
+```console
+$ printf '10\n5\n0\n4\n' | ians-forth -n 'S>N? DROP 100 SWAP / . CR'; echo "Exit status $?"
+10
+20
+stdin:3: /: Division by zero.
+Exit status 1
+```
 
 ## Arguments and the environment
 
@@ -111,7 +118,18 @@ Did you mean --version?
 Exit status 2
 ```
 
-`ARG` leaves an argument without using it up: `1 ARG` is the next one, and `0 ARG` is the name of the program, `ians-forth`. `ARGC @` is how many there are, counting `0 ARG`, and `SHIFT-ARGS` uses up the next one without leaving it, for an argument that the program skips. When a program ends, Ian's Forth runs any arguments that are left as programs too, so use up the ones that are meant for yours. For options such as `-v` and `--port 9000`, see the section on options at the end.
+`ARG` leaves an argument without using it up: `1 ARG` is the next one, and `0 ARG` is the name of the program, `ians-forth`. `ARGC @` is how many there are, counting `0 ARG`, and `SHIFT-ARGS` uses up the next one without leaving it, for an argument that the program skips.
+
+When a program ends, Ian's Forth runs any arguments that are left as programs too, so use up the ones that are meant for yours. `hello.fth` doesn't use its arguments, so Ian's Forth looks for a program called `Ada`:
+
+```console
+$ ians-forth hello.fth Ada; echo "Exit status $?"
+Hello from a script
+File not found: Ada
+Exit status 1
+```
+
+For options such as `-v` and `--port 9000`, see [Options and settings](#options-and-settings).
 
 `GETENV` leaves the value of an environment variable, or an empty string if there isn't one with that name:
 
@@ -198,9 +216,12 @@ $ ians-forth --build welcome.fth -o welcome --embed banner.txt
 $ rm banner.txt
 $ ./welcome
 Welcome aboard!
+$ ians-forth --build welcome.fth -o welcome --embed banner.txt; echo "Exit status $?"
+No files match banner.txt.
+Exit status 1
 ```
 
-Before the program is built, `PROGRAM-PATH` leads to the file beside `welcome.fth`, so the program works from any folder. Once it's built, the path leads inside the program, as if the program were a folder that held its files, and `SLURP-FILE`, `OPEN-FILE`, `TEMPLATE-FILE`, `INCLUDED`, `GLOB` and the other file words read them from there. They can't be changed, so opening one for writing leaves an ior. A path without `PROGRAM-PATH` still leads to a file on the disk, relative to the current folder, so a built program can read the user's own files even when they have the same names as the ones inside it.
+The second build stops, since `banner.txt` is gone. Before the program is built, `PROGRAM-PATH` leads to the file beside `welcome.fth`, so the program works from any folder. Once it's built, the path leads inside the program, as if the program were a folder that held its files, and `SLURP-FILE`, `OPEN-FILE`, `TEMPLATE-FILE`, `INCLUDED`, `GLOB` and the other file words read them from there. They can't be changed, so opening one for writing leaves an ior. A path without `PROGRAM-PATH` still leads to a file on the disk, relative to the current folder, so a built program can read the user's own files even when they have the same names as the ones inside it.
 
 `--embed` takes a pattern like the ones `GLOB` takes, relative to the main file's folder, and can be given as many times as you need, as in `--embed 'templates/*.html' --embed static`. A pattern that matches a folder takes everything in it, apart from names that start with a dot. Put quotes around a pattern with `*` in it, so the shell leaves it for `--build`. If a pattern doesn't match anything, the build stops and says so. The files are attached as they are, so the program's size grows by theirs, and it reads each one only when the program opens it.
 
@@ -242,7 +263,21 @@ Options:
   -h, --help           Print this help
 ```
 
-An option that wasn't declared, or a value that's wrong, such as `--times many`, prints what's wrong and the same list on standard error, and leaves with exit status 2, as other commands do. When there's more than one problem, it prints each of them before the list. `.USAGE` prints the list too, so a program that declares `-h` and `--help` itself can print a line about its other arguments first.
+An option that wasn't declared, or a value that's wrong, prints what's wrong and the same list on standard error, and leaves with exit status 2, as other commands do:
+
+```console
+$ ians-forth greeter.fth --times many Ada; echo "Exit status $?"
+--times needs a number, not many.
+
+Options:
+  -l, --loud           Say it loudly
+  -t, --times=N        How many times to say it (default 1)
+  -g, --greeting=TEXT  The greeting to use (default Hello)
+  -h, --help           Print this help
+Exit status 2
+```
+
+When there's more than one problem, it prints each of them before the list. `.USAGE` prints the list too, so a program that declares `-h` and `--help` itself can print a line about its other arguments first.
 
 Once `PARSE-OPTIONS` has run, the arguments that are left are the program's own, for `NEXT-ARG`, so Ian's Forth doesn't run them as programs when the program ends.
 

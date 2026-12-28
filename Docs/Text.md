@@ -1,6 +1,6 @@
 Ian's Forth keeps each character of a string in a cell of its own, as a whole Unicode character, so a string's length counts characters, and slicing one never cuts a character in half. Capitals and comparisons follow Unicode's rules too, so the words here work on any language's text, not just English.
 
-Many of the strings that words leave you, such as `FORMAT`'s, are short-lived, which saves you giving each one back, but means copying one that you want to keep, as the end of [Strings](#strings) shows. This guide assumes you've read the [tutorial](Tutorial.md), and one of its examples uses `-n`, from [Code on the command line](Scripting.md#code-on-the-command-line), to work through what's piped into it.
+Many of the strings that words leave you, such as `FORMAT`'s, are short-lived, which saves you giving each one back, but means copying one that you want to keep, as the end of [Strings](#strings) shows. This guide assumes you've read [Learning Forth](Tutorial.md), and one of its examples uses `-n`, from [Code on the command line](Scripting.md#code-on-the-command-line), to work through what's piped into it.
 
 ## Strings
 
@@ -8,6 +8,12 @@ A string in Forth is two numbers on the stack: the address of its first characte
 
 ```forth
 S" Ada" 36 S" %s is %d" FORMAT TYPE  \ Ada is 36
+```
+
+Each placeholder takes a value from the stack, so a value that's missing stops `FORMAT` with -4, as it does here without the name:
+
+```forth
+36 S" %s is %d" FORMAT  \ FORMAT: Requires 5 values on the stack.
 ```
 
 `N>S` turns a number into a string, and `S>N?` reads one back, with a flag that says whether the whole string was a number:
@@ -32,7 +38,7 @@ S" Help" S" HELP" COMPARE .  \ 1
 S" Help" S" HELP" CAPSCOMPARE .  \ 0
 ```
 
-`UPPER`, `LOWER` and `CAPSCOMPARE` follow Unicode's rules for every language that has capitals, so the German ß becomes SS. `CASEFOLD` leaves text in the form that `CAPSCOMPARE` compares, which suits the keys of a table that shouldn't mind capitals. Two strings can also look the same but be written differently, as é can be one character or an e followed by an accent that goes over it, and `>NFC` writes both the same way:
+`UPPER`, `LOWER` and `CAPSCOMPARE` follow Unicode's rules for every language that has capitals, so the German ß becomes SS. `CASEFOLD` leaves text in the form that `CAPSCOMPARE` compares, which suits the keys of a table that shouldn't mind capitals. Two strings can also look the same but be written differently, as é can be one character or an e followed by an accent that goes over it, and `>NFC` writes both the same way. Here `COMBINED` holds the character `'e'` and then `$301`, which is U+0301 in hexadecimal, the accent that goes over the character before it:
 
 ```forth
 S" Straße" UPPER TYPE  \ STRASSE
@@ -93,7 +99,11 @@ S" 2026-12-25" S" (\d+)-(\d+)-(\d+)" S" $3/$2/$1" REPLACE-ALL TYPE  \ 25/12/2026
 S" ada  09:14   ok" S" \s+" ' .FIELD SPLIT-MATCHES  \ [ada] [09:14] [ok]
 ```
 
-`EACH-MATCH` runs a word on every match. Regular expressions are written the way .NET writes them, and `HELP MATCH?` lists the parts of them that you'll use most.
+`EACH-MATCH` runs a word on every match. Regular expressions are written the way .NET writes them, and `HELP MATCH?` lists the parts of them that you'll use most. A pattern that isn't one throws -268, with .NET's reason, such as "MATCH?: Invalid pattern '^login (\w+' at offset 11. Not enough )'s." for a bracket that isn't closed:
+
+```forth
+S" login ada" S" ^login (\w+" ' MATCH? CATCH .  2DROP 2DROP  \ -268
+```
 
 To read text a piece at a time, as a parser does, `SCANNER` makes a scanner, which keeps a position in its text. `SCAN?` reads what a pattern matches right at the position, and moves past it:
 

@@ -12,7 +12,22 @@ S" Requires a file name." EXCEPTION CONSTANT NO-FILE
 ' FILE-ARG CATCH NO-FILE = .  \ -1
 ```
 
-`CATCH` can tell each exception apart from Forth's own, since each one has a number of its own.
+`CATCH` can tell each exception apart from Forth's own, since each one has a number of its own. Uncaught, it looks like this. Save this as `report.fth`:
+
+```forth report.fth
+S" Requires a file name." EXCEPTION CONSTANT NO-FILE
+: FILE-ARG ( -- addr u )  NEXT-ARG DUP 0= IF NO-FILE THROW THEN ;
+FILE-ARG SLURP-FILE TYPE
+```
+
+```console
+$ ians-forth report.fth; echo "Exit status $?"
+report.fth:3:1: error: Requires a file name. [-2048]
+  at FILE-ARG (report.fth:2:54)
+Exit status 1
+```
+
+The number in brackets is the one that `EXCEPTION` gave it.
 
 `THROW$` throws a number with a message that the program makes as it runs, so the message can say which value was wrong. It takes the number first, as `THROW` does, and 0 throws nothing:
 
@@ -55,4 +70,21 @@ In a file, the place has the file, line and column too, such as `LOAD-STATIONS (
 
 ## Errors from tasks and packages
 
-An error that a task passes on through `JOIN` keeps the task's trace, with an `in task` line where the task's part of it ends, and `ERROR-LOCATION` ends with the task's name. An error in a package's words starts with the package's name, such as `tides: Requires a station other than 0.`, so it's clear which package it came from, and it leaves out the words the package keeps private, so it names the word that the program called. And a program that runs out of memory throws -59, which `CATCH` can catch as it catches any other error.
+An error that a task passes on through `JOIN` keeps the task's trace, with an `in task` line where the task's part of it ends, and `ERROR-LOCATION` ends with the task's name. Save this as `tally.fth`:
+
+```forth tally.fth
+TASK TALLIER  TALLIER CONSTRUCT
+: TALLY ( -- )  0 0 / DROP ;
+' TALLY TALLIER START-TASK
+TALLIER JOIN
+```
+
+```console
+$ ians-forth tally.fth
+tally.fth:4:9: error: /: Division by zero. [-10]
+  at TALLY (tally.fth:2:21)
+  in task TALLIER
+  at JOIN (built in)
+```
+
+[When a task fails](Tasks.md#when-a-task-fails) says more about how they get there. An error in a package's words starts with the package's name, such as `tides: Requires a station other than 0.`, so it's clear which package it came from, and it leaves out the words the package keeps private, so it names the word that the program called. And a program that runs out of memory throws -59, which `CATCH` can catch as it catches any other error.
