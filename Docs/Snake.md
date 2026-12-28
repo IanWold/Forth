@@ -1,4 +1,4 @@
-This guide builds a snake game for the terminal. You steer a snake around a box with the arrow keys, it grows each time it eats, and the game ends when it runs into the wall or into itself:
+In this tutorial, we'll build a snake game for the terminal. You steer a snake around a box with the arrow keys, it grows each time it eats, and the game ends when it runs into the wall or into itself:
 
 ```
 ┌────────────────────────────────────────────────┐
@@ -22,7 +22,7 @@ This guide builds a snake game for the terminal. You steer a snake around a box 
 Score: 4
 ```
 
-Along the way, it moves the cursor around the screen, prints in color, reads keys as they're pressed, and picks random numbers. It assumes you've read the [tutorial](Tutorial.md).
+Along the way, we'll move the cursor around the screen, print in color, read keys as they're pressed, and pick random numbers. It assumes you've read the [tutorial](Tutorial.md).
 
 You can type each piece at the prompt as you go, and try out each word once it's defined. The whole program is at the end, ready to save in a file.
 
@@ -35,7 +35,7 @@ The board is a grid of squares, 24 across and 16 down:
 16 CONSTANT HEIGHT
 ```
 
-A square's place on the board takes two numbers, its column and its row, counting from 0 at the top left. One number is easier to keep track of, though, so each square gets one: its row times the width, plus its column.
+A square's place on the board takes two numbers, its column and its row, counting from 0 at the top left. One number is easier to keep track of, though, so we'll give each square one: its row times the width, plus its column.
 
 `XY>POS` works out that number, and `POS>XY` turns it back into the column and the row with `/MOD`, which leaves the remainder and the quotient of a division:
 
@@ -46,7 +46,7 @@ A square's place on the board takes two numbers, its column and its row, countin
 53 POS>XY .S 2DROP  \ <2> 5 2
 ```
 
-`AT-XY` moves the cursor to a column and a row of the screen, so that whatever is printed next goes there. A character in a terminal is about twice as tall as it is wide, so each square is two characters wide, which makes it square. The wall around the board takes up the first column and the first row, so `AT-SQUARE` moves the cursor one step further in each direction:
+`AT-XY` moves the cursor to a column and a row of the screen, so that whatever is printed next goes there. A character in a terminal is about twice as tall as it is wide, so we'll make each square two characters wide, which makes it square. The wall around the board takes up the first column and the first row, so `AT-SQUARE` moves the cursor one step further in each direction:
 
 ```forth
 : AT-SQUARE ( pos -- )  POS>XY  SWAP 2* 1+  SWAP 1+  AT-XY ;
@@ -67,7 +67,7 @@ Type `.BOARD` at the prompt to see it.
 
 ## The snake
 
-The snake is a list of the squares it covers, from its head to its tail. `CREATE` makes a word that leaves an address, and `ALLOT` reserves memory after it. Each number in memory takes up a cell, and `CELLS` works out how much memory that many cells need, so `BODY` has room for a number for each square on the board, which is enough for the longest snake.
+We'll keep the snake as a list of the squares it covers, from its head to its tail. `CREATE` makes a word that leaves an address, and `ALLOT` reserves memory after it. Each number in memory takes up a cell, and `CELLS` works out how much memory that many cells need, so `BODY` has room for a number for each square on the board, which is enough for the longest snake.
 
 `LENGTH` holds how many squares the snake covers. `SEGMENT` leaves the address of one of them, counting from 0 at the head, and `HEAD` leaves the square that the head is on:
 
@@ -186,7 +186,7 @@ VARIABLE PLAYING
     HEAD FOOD @ = IF  EAT  ELSE  LEFT-BEHIND .EMPTY  THEN ;
 ```
 
-Only the head and the tail change from one step to the next, so those are the only squares it draws. Drawing the whole board each time would be slower, and it would flicker.
+Only the head and the tail change from one step to the next, so those are the only squares we draw. Drawing the whole board each time would be slower, and it would flicker.
 
 ## Steering
 
@@ -237,7 +237,7 @@ The arrow keys turn the snake, by changing `DX` and `DY`. The snake can't turn r
     0 HEIGHT 2 + AT-XY  ." Game over! You scored " SCORE @ . CR ;
 ```
 
-Type `PLAY` at the prompt to play. When the game ends, the prompt shows the cursor again, and you can type `PLAY` for another go.
+That's everything the game needs. Type `PLAY` at the prompt, and the snake is off! When the game ends, the prompt shows the cursor again, and you can type `PLAY` for another go.
 
 ## The whole program
 

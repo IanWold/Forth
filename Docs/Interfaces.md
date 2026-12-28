@@ -1,8 +1,8 @@
-An interface is a set of words that different kinds of value can each do in their own way. A program written with an interface's words works with any of them, so it can choose one while it runs, and its tests can give it a stand-in. Ian's Forth's words for them come from Gforth's objects.fs, without the classes that go with them there. This guide assumes you've read the [tutorial](Tutorial.md), or know some Forth already.
+When the same job can be done in several ways, as a program can write its output to a file, a string or a socket, you want to write the rest of the program once, for all of them. An interface is a set of words that different kinds of value can each do in their own way. A program written with an interface's words works with any of them, so it can choose one while it runs, and its tests can give it a stand-in. Ian's Forth's words for them come from Gforth's objects.fs, without the classes that go with them there, since Ian's Forth isn't an object system. This guide assumes you've read the [tutorial](Tutorial.md), or know some Forth already.
 
 If you know Go, these interfaces are for the same things as Go's, with two differences. An implementation says which interfaces it implements, rather than implementing every interface whose words it happens to have. And Ian's Forth checks an implementation as the program loads, and each call as the program runs, where Go checks them when it compiles, before the program runs.
 
-The guide builds a program for a weather station: a board with a humidity sensor, which the program reads over a serial port. The same program can run on a laptop with a simulated station instead, and its tests use readings recorded earlier.
+To show them at work, we'll build a program for a weather station: a board with a humidity sensor, which the program reads over a serial port. The same program can run on a laptop with a simulated station instead, and its tests use readings recorded earlier.
 
 ## Declaring an interface
 

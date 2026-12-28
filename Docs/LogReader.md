@@ -1,4 +1,4 @@
-This tutorial builds a program that reads a web server's access logs and reports on the requests in them: how many there were, from how many clients, what statuses they got, how long they took, and which paths were busiest. It reports in text for a person, or in CSV for a spreadsheet. It reads the logs as logrotate leaves them, today's in `access.log` and older ones beside it, numbered, and some of them gzipped, as one stream, a line at a time, so a year of logs takes no more memory than a day of them.
+In this tutorial, we'll build a program that reads a web server's access logs and reports on the requests in them: how many there were, from how many clients, what statuses they got, how long they took, and which paths were busiest. It reports in text for a person, or in CSV for a spreadsheet. It reads the logs as logrotate leaves them, today's in `access.log` and older ones beside it, numbered, and some of them gzipped, as one stream, a line at a time, so a year of logs takes no more memory than a day of them.
 
 Logs come from outside, so the program can't trust what's in them. A line might not be a request at all, or might be cut short, or might be a megabyte long, and the program counts those rather than stopping at them. The program we'll end up with is a smaller version of the [log analyzer](https://github.com/IanWold/Forth/tree/main/Examples/logs) in Examples, and the end of this tutorial says what that one does besides. It assumes you've read the [tutorial](Tutorial.md), and the [Text and Data](Data.md) guide says more about the words we'll use for text than we will here.
 
@@ -36,7 +36,7 @@ The clients' addresses are 192.0.2.x, which are set aside for examples, so they'
 
 ## Reading a line
 
-A request goes in a structure, with a field for each part of the line that the report needs:
+We'll read each request into a structure, with a field for each part of the line that the report needs:
 
 ```forth
 BEGIN-STRUCTURE REQUEST

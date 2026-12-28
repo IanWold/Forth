@@ -1,4 +1,4 @@
-This tutorial builds a weather station: a program that reads the humidity from a few stations every so often, logs each reading, keeps the readings in files, a day to a file, serves the latest ones as JSON over HTTP, and stops in order when it's asked to. A station is a board with a humidity sensor on a serial port, or a simulated one, so the program runs on any computer, and every step here runs without a board. It's the kind of program that runs for months under a service manager, so much of what we'll build is about what happens when something goes wrong: a station that's slow to answer, one that answers with nonsense, one that stops answering, and a signal to stop.
+In this tutorial, we'll build a weather station: a program that reads the humidity from a few stations every so often, logs each reading, keeps the readings in files, a day to a file, serves the latest ones as JSON over HTTP, and stops in order when it's asked to. A station is a board with a humidity sensor on a serial port, or a simulated one, so the program runs on any computer, and every step here runs without a board. It's the kind of program that runs for months under a service manager, so much of it is about what happens when something goes wrong: a station that's slow to answer, one that answers with nonsense, one that stops answering, and a signal to stop.
 
 The program we'll end up with is a smaller version of the [weather station](https://github.com/IanWold/Forth/tree/main/Examples/weather) in Examples, and the end of this tutorial says what that one does besides. It assumes you've read the [tutorial](Tutorial.md), and it uses interfaces and tasks, which the [Interfaces](Interfaces.md) and [Tasks](Tasks.md) guides explain in more depth than we will here.
 
@@ -6,7 +6,7 @@ Make a folder for the program, and start `ians-forth` in it. You can type each p
 
 ## A station
 
-Each kind of station reads the humidity in its own way, so `STATION` is an interface, with a selector that reads the humidity in percent and one that closes the station once the program has finished with it:
+Each kind of station reads the humidity in its own way, so we'll make `STATION` an interface, with a selector that reads the humidity in percent and one that closes the station once the program has finished with it:
 
 ```forth
 INTERFACE

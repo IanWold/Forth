@@ -1,4 +1,4 @@
-Ian's Forth has a language server built in, so an editor can give you what the prompt does: colors, the help for the word under the cursor, completion, and warnings as you type, along with formatting. `ians-forth --lsp` runs it, and any editor that speaks the Language Server Protocol can use it. This guide sets it up in VS Code, Neovim and Helix, and then checks programs in CI with `ians-forth --check` and `ians-forth --format --check`, which report the same problems without an editor.
+Ian's Forth has a language server built in, so an editor can give you what the prompt does: colors, the help for the word under the cursor, completion, and warnings as you type, along with formatting. `ians-forth --lsp` runs it, and any editor that speaks the Language Server Protocol can use it. This guide shows how to set it up in VS Code, Neovim and Helix, and then how to check your programs in CI with `ians-forth --check` and `ians-forth --format --check`, which report the same problems without an editor.
 
 The language server needs Ian's Forth 0.12.0 or later. It reads your files without running any of them, following `INCLUDE`, `REQUIRE` and the project's packages within the project's folder, so opening a folder never runs its code, and running a program is always something you ask for.
 
@@ -7,6 +7,8 @@ The language server needs Ian's Forth 0.12.0 or later. It reads your files witho
 As you type, it marks words it doesn't know, control structures such as `IF` without a `THEN`, comments and strings that aren't closed, and stack comments that disagree with their code, with the same messages that running the program would give. Hovering over a word shows its help if it's built in, or its stack comment and the comments above it if your program defines it. Completion offers the words in scope with their stack effects, including the ones your files define, and you can go to a word's definition, find everywhere it's used, and see a file's definitions in an outline.
 
 It colors words as the prompt does: immediate words such as `IF` and `;`, words that read the name after them such as `:` and `VARIABLE`, the names they read, and numbers, strings and comments, each in a color of their own.
+
+Its messages, help and colors are the same as Ian's Forth's own, since the server is made of the same parts: the dictionary, the help, the highlighter and the checker. I made it part of `ians-forth`, rather than a program of its own, so that nothing is written twice, and a new word shows up in your editor without a new extension.
 
 It formats a file, or only the lines you've selected, by the conventions in [Layout](Layout.md#the-formatter), as `ians-forth --format` does: it indents each line four spaces for each structure it's inside and evens out the spaces between words, and never changes a word or where a line ends.
 
