@@ -129,6 +129,12 @@ jobs:
         dotnet-version: 11.0.x
     - name: Publish
       run: dotnet publish Forth/Forth.csproj -c Release -r ${{ matrix.platform }} -o output
+    - name: Show the bytes ians-forth prints
+      run: |
+        output/ians-forth --version | od -c
+        output/ians-forth --version > version.txt
+        od -c version.txt
+        output/ians-forth -e '.( Hello) CR' | od -c
     - name: Compile the test library
       run: |
         mkdir -p Forth.Tests/Programs/lib/${{ matrix.platform }}
