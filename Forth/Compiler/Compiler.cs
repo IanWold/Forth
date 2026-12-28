@@ -10,6 +10,7 @@ internal class Compiler(WordList current) {
     public Definition? Definition { get; set; }
     public List<Control> Control { get; } = [];
     public Word? Latest { get; set; }
+    public bool Nameless { get; set; }
     public WordList Current { get; set; } = current;
     public Interface? Declaring { get; set; }
     public Implementation? Implementing { get; set; }

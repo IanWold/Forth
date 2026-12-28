@@ -385,7 +385,7 @@ It has no -EXECUTE form, since its two ends usually belong to two tasks, and eac
 A file that other programs read, such as settings, is replaced whole rather than written over.
 REPLACE-FILE-EXECUTE writes a new file beside the old one, renames it over the old one when the xt returns, and deletes it if the xt throws, so a reader finds the old file or the new one, never part of either, and a program killed halfway leaves the old one as it was.
 REPLACE-FILE is that rename on its own.
-On Linux and macOS the rename is a single call to rename(2), which the system carries out in one step, while Windows' MoveFileEx doesn't promise that, and fails while another program has either file open.
+On Linux and macOS the rename is a single call to rename(2), which the system carries out in one step, while Windows' MoveFileEx doesn't promise that, and fails while another program has either file open, as [Platforms](Platforms.md#files) says.
 Neither copies, so a file on another file system gives -307 rather than a copy that could stop halfway.
 A power cut can lose what the system hadn't yet written to the disk, which SYNC-FILE waits for, so the xt syncs the new file before it returns when the file has to survive one.
 RENAME-FILE still refuses to replace a file, and SPIT-FILE still writes over one as it goes.
@@ -445,48 +445,10 @@ A declaration is different.
 The first line of a built-in word's help, a selector's comment, and the types in a C function's declaration are contracts.
 They're written in a defined notation, and the interpreter acts on them and checks them.
 
-A contract lists the items a word takes, then `--`, then the items it leaves, with the top of the stack last on each side.
-Each item is a kind, or a kind followed by a digit, such as `u1` or `xt2`, when a word takes or leaves more than one of a kind.
-Any other name is a plain cell.
-Your own comments can use any names, but a built-in word's help uses only kinds, so the same thing always has the same name.
-
-Most kinds are the standard's.
-A cell that could be anything is `x`, and two cells that could be anything are `xd`.
-A signed number is `n`, a number that's never negative is `+n`, and an unsigned number, such as a count or a length, is `u`.
-A double-cell number takes two cells, and it's `d` if it's signed or `ud` if it isn't.
-A flag, which is true or false, is `flag`, and a flag that's always true or always false is `true` or `false`.
-An `ior` is 0 if something worked, or an exception number if it didn't.
-An execution token is `xt`, a name token is `nt`, and a word list is `wid`.
-A file id, which reads or writes a stream of bytes, or text over one, is `fileid`, and how to open a file, from R/O, W/O or R/W, is `fam`.
-A connection over the network, a pipe and a serial port are all file ids, since they're streams of bytes.
-
-Memory and text have kinds from the standard too.
-An address is `addr`, an aligned address is `a-addr`, and a string is `addr u`.
-A character is `char`, and a Unicode character, which can take more than one byte in memory, is `xchar`.
-Gforth adds `$addr`, the address of a string variable, and the C interface adds `a`, a native address outside Forth's memory.
-A task is the `a-addr` that TASK makes, as in the proposal that the task words follow.
-
-The rest are Ian's Forth's own, and most of them are handles for things the interpreter keeps.
-A folder that OPEN-DIR opened is a `dirid`, a file system is an `fs`, and a server from CREATE-SERVER or CREATE-UDP-SERVER is a `server`.
-A `vector`, a `table`, a `channel` and a `scanner` are what VECTOR, TABLE, CHANNEL and SCANNER make.
-JSON read by S>JSON is `json`, and XML read by S>XML is `xml`.
-An `interface` is an interface, and a `value` is a value of an implementation of one.
-A C library from OPEN-LIB is a `lib`, a color for the terminal is a `color`, and how OPEN-TEXT turns bytes into text, from UTF8, is an `encoding`.
-A database that OPEN-DB opened is a `db`, and a statement that PREPARE made from it is a `stmt`.
-A registration from FREE-LATER, CLOSE-LATER, DELETE-LATER or EXECUTE-LATER, which HAND-OVER, GIVE and DISMISS take, is a `reg`.
-
-Items on other stacks go in a group of their own after the data stack's.
-A floating-point number is `r`, in a group after `F:`, as in `( addr -- ) ( F: -- r )`.
-A big integer is `b`, in a group after `B:`, and items on the return stack go in a group after `R:`.
-An item in quotes, such as `"name"`, isn't on any stack: it's text that the word reads after it.
-
-A borrowed word whose results depend on whether it succeeded writes them as the standard does, as alternatives separated by `|` that the item on top tells apart, as in DIGIT?'s `( char -- u true | false )` and ?DUP's `( x -- 0 | x x )`.
-When the difference is on another stack, the alternatives line up, as in >FLOAT's `( addr u -- true | false ) ( F: -- r | )`.
-An IF, WHILE or UNTIL just after one of these words tests the item on top, and the checker follows each alternative from there.
-Ian's Forth's own words always leave the same number of items, as the shape of a word above says.
-
-An effect that can't be known from the word alone is written with `i*x` and `j*x`, which stand for any number of items, as in EXECUTE's `( i*x xt -- j*x )`, and the checker doesn't check a definition that uses one.
-Neither does it check one that uses a word whose items are counted by a number on the stack, written as a sequence such as GET-ORDER's `( -- widn ... wid1 n )`.
+A contract lists the items a word takes, then `--`, then the items it leaves, with the top of the stack last on each side, as in SEARCH's `( addr1 u1 addr2 u2 -- addr3 u3 flag )`.
+Each item is a kind, such as `u` for an unsigned number or `fileid` for a file id, so the same thing always has the same name, while your own comments can use any names.
+Items on other stacks go in groups of their own, such as `( F: -- r )`, and a word whose items can't be known from the word alone, such as EXECUTE, says so with `i*x`, which the checker doesn't try to count.
+[Stack effects](Language.md#stack-effects) lists the kinds, the groups and how alternatives are written.
 
 A selector's comment is a contract too, and only its kinds carry meaning.
 The selector's value is the last item before the dashes, unless that item is an `xt`, such as `xt` or `xt2`, and then the value is the item below it.
@@ -580,8 +542,8 @@ So a program can count on thousands of tasks at once, but not tens of thousands,
 Ctrl+C, SIGTERM and SIGHUP ask a program to stop, and Ian's Forth turns each of them into exception -28 in the main task, as Ctrl+C has always been at the prompt, at its next loop or wait, or when the C function it's in returns.
 So a program that's asked to stop stops as it does for any exception that nothing catches: its tasks are cancelled and their CATCHes and scopes run, then the main task's scopes run, open files are saved, and Ian's Forth leaves.
 Being asked to stop isn't an error, so nothing is printed, and once the cleanup is done, Ian's Forth restores the signal's default and raises it again, so the process ends as killed by the signal, as a C program that didn't handle it would.
-A shell then shows 128 plus the signal's number, 130, 143 or 129, and one that runs the program in a loop stops at Ctrl+C, which it wouldn't for a program that merely exited with 130.
-Windows has no signals to end with, so there the exit status is 130 or 143.
+So a shell loop that runs the program stops at Ctrl+C, which it wouldn't for a program that merely exited with 130.
+[Exit statuses](CommandLine.md#exit-statuses) lists the status for each signal, and what Windows, which has no signals to end with, leaves instead.
 Using -28 means that a program needs nothing new to stop in order, since the scopes that tidy up after an error tidy up after a signal, and CATCH can still tell it from -292 and -299.
 At the prompt, Ctrl+C stops what's running and the prompt carries on, and SIGTERM and SIGHUP end the session as BYE does.
 A signal that was ignored when Ian's Forth started stays ignored, as nohup and a shell's background jobs expect.
@@ -637,11 +599,10 @@ A scope's releases run with the deadline lifted, so one that loops, waits or cal
 The same Ian's Forth, project file, lock file and package contents give the same definitions, whatever the program did before it loaded them.
 A package compiles against the built-in words and the packages it requires, not against what the program has defined, even when other tasks define words while it loads, and its words go in a word list of its own, so a clash between two packages is a warning rather than a quiet change of meaning.
 
-A name means a package only through the project file that uses it: a program can REQUIRE only what its project file names with DEPENDS, a package only what its own names, and a name never finds a file in a package's place.
-Only REQUIRE and REQUIRED know about packages: REQUIRE with a plain name means a package, while INCLUDE and INCLUDED always mean a file, as the standard has them.
-A package's identity is its repository's URL, so it lands in a folder named for the repository, and two packages can each give the same short name to a different one.
-project.lock records a hash of each package's files, which REQUIRE checks the first time it loads a package, and --build and `--get --check` check for every package, so an edited or incomplete packages folder is noticed, with no network needed.
-Outside a project, your own packages folder works the same way.
+A name means a package only through the project file that uses it, so a program can REQUIRE only what its project file names, and a package only what its own names, while INCLUDE always means a file, as the standard has it.
+A package's identity is its repository's URL, so two packages can each give the same short name to a different one.
+project.lock records a hash of each package's files, which is checked before a package loads, so an edited or incomplete packages folder is noticed, with no network needed.
+[Projects and packages](Projects.md) has the exact rules: what a project file may say, where REQUIRE looks, and how versions are chosen.
 
 A package is code you trust, as a library is in any language.
 Loading one isn't a sandbox.
@@ -822,26 +783,11 @@ XML skips a DOCTYPE, so it expands no entities and fetches nothing, and nothing 
 If a word ever does, it will keep each entry inside the folder it's given.
 The limits that a program might need to change are settings, and the rest are fixed.
 
-The limits are these, and each is in the help of the words it applies to.
-JSON nests up to 1,000 deep, and JSON@ and JSONF@ refuse a number written with more than 4,300 digits, as Python does, since working out what it stands for takes seconds.
-XML nests up to 1,000 deep, with up to 10,000 attributes on an element, EACH-XML-ELEMENT keeps an element of up to 16,777,216 characters, as much as a string holds, and a CSV row holds up to 65,536 fields.
-A zip file lists up to 1,000,000 files in up to 64 MiB, a tar file read as a file system holds up to 1,000,000 entries, and the names in either, with the folders they lead through, come to at most 67,108,864 characters.
-A gzip header's name or comment and a tar file's long name or extended header are up to 1 MiB each.
-B**MOD takes numbers of up to 65,536 bits, PARSE-SETTINGS reads a settings file of up to 1 MiB, and SLURP-FILE refuses a file of more than 64 MiB before reading any of it, since it could never fit in a string.
-PBKDF2-SHA256 takes from 1 to 10,000,000 rounds, which is about four seconds at most.
-The language server and the MCP server read a message of up to 64 MiB, and skip a bigger one without keeping it.
-HTTP-SERVE reads a request's line and headers of up to 1 MB together, answering 431 past that, and closes a connection that waits 5 seconds for its next request, or whose client takes nothing of an answer for 10 seconds.
-It answers 408 to a request whose line and headers haven't all arrived 10 seconds after their first byte, or whose body goes 5 seconds without a byte, so a client can't hold a connection, and the task that answers it, by sending slowly or by not reading.
-It answers up to 256 connections at once, and 503 to one more, or to one that the system won't make a thread for, so a crowd can't stop it serving.
-Its lines have to end with CR LF, and a folded header, a space before a header's colon, a control character, two Content-Lengths, or a Content-Length with a Transfer-Encoding get 400, so a proxy in front of it can't read a request as a different one.
-A request whose path has . or .. segments or repeated slashes once it's decoded gets 301 to the cleaned path, and one with a NUL, a backslash, or a .. that climbs above the top gets 400, so REQUEST-PATH never has them, and a \ can't act as a folder's separator on Windows.
-A multipart form has a boundary of up to 70 characters, up to 1,000 parts and up to 16 KB of headers in each, with 400 or 413 past them.
-The net package's HTTP words take an answer's headers of up to 307,200 bytes in all, in up to 5,000 lines of less than 102,400 bytes each, which are libcurl's own limits, and follow up to 50 redirects, throwing -274 past any of them on every platform.
-A redirect to another server, port or scheme leaves behind the Authorization, Proxy-Authorization, Cookie and Host headers that HTTP-HEADER added, and one from https:// has to go to https://, so the package follows redirects itself rather than leave it to libcurl or WinHTTP, which differ.
-The words that keep the answer in a string refuse one of more than HTTP-LIMIT bytes after decompression, 16 MiB unless the program changes it, with -59, and before reading any of it when its Content-Length says so, while HTTP-SAVE writes through a new file that it renames over the old one only once the whole answer has arrived.
-A regex stops after REGEX-TIMEOUT milliseconds of matching, 5,000 unless the program changes it, and HTTP-SERVE answers 413 to a request body of more than REQUEST-LIMIT bytes, 1 MiB unless the program changes it, which with HTTP-LIMIT makes those the three limits here that are settings.
-A word that can run long within its limits, as B**MOD can above 8,192 bits, PBKDF2-SHA256 can with many rounds and the tar readers can on a big file, stops for TIMEOUT-EXECUTE and Ctrl+C partway through.
-So does a word that reads a stream with no end, which needs no limit of its own: OPEN-GUNZIP's file, COPY-FID and the words that read JSON, XML, CSV, lines and tar entries as they go, even when the stream always has more ready and never makes them wait.
+Each limit is in the help of the words it applies to, and [Limits](Language.md#limits) lists them all.
+JSON nests up to 1,000 deep, for example, and HTTP-SERVE reads a request's line and headers of up to 1 MB together, answering 431 past that.
+HTTP-LIMIT, REQUEST-LIMIT and REGEX-TIMEOUT are the three that are settings.
+The net package follows redirects itself rather than leave them to libcurl or WinHTTP, which differ, so its limits and the headers it leaves behind are the same on every platform.
+A word that can run long within its limits, such as B**MOD on big numbers, stops for TIMEOUT-EXECUTE and Ctrl+C partway through, and so does a word that reads a stream with no end, which needs no limit of its own.
 
 Each format has a corpus in Forth.Tests/Programs/untrusted, of valid files, malformed ones and ones at the limits, and untrustedtest.fth checks the code and the place each one gives.
 HTTP answers are in its http folder, which a task in untrustedtest.fth serves byte for byte, along with the answers at each limit, which it makes as it goes, so the corpus checks libcurl and WinHTTP alike on every platform that CI runs.

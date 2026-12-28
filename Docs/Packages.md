@@ -94,17 +94,7 @@ GREET  \ HELLO FROM ANOTHER PACKAGE
 
 Loading a package runs its code, and that code can do anything that the program can, such as read and write files, run commands and use the network. A package is code you trust, as a library is in any language, so know where a package comes from before you use it, and read what changed before you upgrade it. Fetching a package with `--get` doesn't run any of its code, so you can read it in the `packages` folder before anything loads it.
 
-## Where REQUIRE looks
-
-A name with only lowercase letters, digits and hyphens, such as `hello`, is always a package, and never a file. `REQUIRE` looks it up in the program's project file, whose `DEPENDS` line says which repository it is, and loads it from that repository's folder in `packages`. A program can only `REQUIRE` the packages that its own project file names, and a package only the ones that its own project file names, so nothing works by accident because another package happened to bring it in. Each project file's names are its own, so two packages can each call a different repository `json`, and each gets the one it asked for.
-
-The program's project file is the one in the folder that holds its main file, or in the nearest folder above it, so a test in a folder of its own still finds the program's packages. The main file is the first file on the command line, and at the prompt, or with only `-e`, Ian's Forth looks from the current folder instead.
-
-`REQUIRE hello` loads the package's main file, which `MAIN` in the package's own project file names, or `hello.fth` without it. A path that starts with the name of a package the project uses, as in `hello/shout.fth`, is a file in that package. Any other path is a file, beside the file that's loading it or in the current folder, so a file whose name looks like a package's needs `./` in front, as in `REQUIRE ./hello`. `INCLUDE` only ever loads files, as the standard has it, so `INCLUDE hello` loads a file named `hello`, never the package.
-
-The first time `REQUIRE` loads a package, it checks the package's files against the hash in `project.lock`. It stops if they've changed, if the package isn't in `packages`, or if `project.lock` doesn't have the version that the project file asks for, and the message says what to do, which is usually to run `ians-forth --get`.
-
-A few packages come with Ian's Forth, such as `turtle` for turtle graphics, `net` for HTTP, `serial` for serial ports and `iotest` for testing streams. They need no `DEPENDS` line, no `--get` and no entry in `project.lock`, since they're part of `ians-forth` and have its version, so `REQUIRE turtle` works in any program, script or prompt. A project whose project file names a package of the same name gets its own instead. HELP and `--help` know their words before they're loaded, and a program that uses one too early is told which package to `REQUIRE`. The `net` package puts its words in the `NET` word list, beside the built-in socket words, rather than in a word list of its own, so `ALSO NET` follows `REQUIRE net`, as the [Networking guide](Networking.md) shows.
+To upgrade a package, change its tag in the project file and run `--get` again. A name such as `hello` always means a package, never a file, so a file of your own with a name like that loads with `./` in front, as in `REQUIRE ./hello`. [Where REQUIRE looks](Projects.md#where-require-looks) and [Versions](Projects.md#versions) have the exact rules: which project file a program uses, the packages that come with Ian's Forth, such as `turtle` and `net`, and how `--get` chooses one version when packages ask for different ones.
 
 ## Packages for scripts
 
@@ -119,18 +109,6 @@ It's `~/.local/share/ians-forth/packages` on Linux, `~/Library/Application Suppo
 Your packages folder has one version of each package, which every script on your computer shares. Fetching a new version upgrades the package for all of them, so a script that needs particular versions belongs in a project of its own. A `packages` folder beside a script without a project file isn't looked in.
 
 Inside a project, `--get` with a package's name, its repository and a version adds that `DEPENDS` line to the project file, or changes the one that's there, and fetches it.
-
-## Versions
-
-A package's versions are the tags in its repository, and each is a semantic version such as `v1.2.0`: the last number goes up for fixes, the middle one for new words, and the first one for changes that could break the programs that use the package. Before 1.0, a package is still settling, and as semantic versioning has it, the middle number goes up for changes that could break programs, as in `v0.3.0`.
-
-A program has one copy of each repository. When packages ask for different versions of another package, `--get` uses the newest version that any of them asks for, which keeps working for the ones that asked for older ones as long as the first number is the same, or the first two before 1.0. When they ask for versions that differ there, `--get` stops with a message naming both, because no one version can work for them.
-
-To upgrade a package, change its tag in the project file and run `--get` again. When a project file stops naming a package, `--get` takes it out of the `packages` folder.
-
-A tag can be moved to another commit after it's been published. When a tag gives anything different from what `project.lock` says it gave, `--get` stops and says so, rather than quietly fetching code that nobody has looked at. If you trust the change, delete the package's line from `project.lock` and run `--get` again.
-
-The repository can be an `https://` or `ssh://` URL, an ssh address such as `git@github.com:someone/markdown-forth`, or a folder on your computer, relative to the project file. A folder has to be the top of a repository, since git fetches a whole repository, so a package kept inside a bigger repository needs one of its own, and `--get` says so when it's given a folder inside one. A package from a folder on your computer goes in a folder of `packages` with the same name as its own, as `packages/hello` here, and `--get` stops if two repositories would go in the same folder. `--get` fetches only the tag, with git, leaves out submodules, and never runs the package's code. It reads each package's project file with only the project words available, so that can't run any code either.
 
 ## Checking packages
 

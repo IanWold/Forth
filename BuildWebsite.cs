@@ -339,6 +339,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
         foreach (var file in project.OutputFiles.Where(file => file.FilePath.EndsWith(".html"))) {
             file.Metadata["page"] = file.Name;
             file.Metadata["guide"] = guides.Contains(file.Name);
+            file.Metadata["tool"] = ((string[])["language", "errors", "commandline", "jsonclioutput", "projects", "platforms", "conformance", "glossary"]).Contains(file.Name);
 
             if (release is null) {
                 file.Metadata["unreleased"] = true;
@@ -432,7 +433,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     <ul>
                         <li><a {% if page == "getstarted" %}aria-current="page" {% elsif page == "install" %}aria-current="true" {% endif %}href="getstarted.html">Get Started</a></li>
                         <li><a {% if page == "guides" %}aria-current="page" {% elsif guide %}aria-current="true" {% endif %}href="guides.html">Guides</a></li>
-                        <li><a {% if page == "reference" %}aria-current="page" {% elsif page contains "reference" %}aria-current="true" {% endif %}href="reference.html">Reference</a></li>
+                        <li><a {% if page == "reference" %}aria-current="page" {% elsif page contains "reference" or tool %}aria-current="true" {% endif %}href="reference.html">Reference</a></li>
                         <li><a href="https://github.com/IanWold/Forth">GitHub</a></li>
                     </ul>
                 </nav>
@@ -486,6 +487,41 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 {% endfor %}
             </section>
             {% endfor %}
+            <section class="layer">
+                <h2 id="the-language-and-tools">The language and tools</h2>
+                <section class="set">
+                    <h3><a href="language.html">The Language</a></h3>
+                    <p>How text is read and compiled, numbers, strings, memory, the stacks, word lists, control structures, locals, exceptions, the notation of stack effects, and the limits.</p>
+                </section>
+                <section class="set">
+                    <h3><a href="errors.html">Errors</a></h3>
+                    <p>Every exception, with the message it prints, what causes it, and what to do about it.</p>
+                </section>
+                <section class="set">
+                    <h3><a href="commandline.html">The Command Line</a></h3>
+                    <p>Every option of <code>ians-forth</code>, its exit statuses, and the environment variables it reads.</p>
+                </section>
+                <section class="set">
+                    <h3><a href="jsonclioutput.html">JSON Output of the Command Line</a></h3>
+                    <p>The documents that <code>--json</code> prints, member by member.</p>
+                </section>
+                <section class="set">
+                    <h3><a href="projects.html">Projects and Packages</a></h3>
+                    <p>Project files, <code>project.lock</code>, where <code>REQUIRE</code> looks, how <code>--get</code> chooses versions, and what a built program carries.</p>
+                </section>
+                <section class="set">
+                    <h3><a href="platforms.html">Platforms</a></h3>
+                    <p>What a release needs, and what differs between Linux, macOS and Windows.</p>
+                </section>
+                <section class="set">
+                    <h3><a href="conformance.html">Standard Conformance</a></h3>
+                    <p>Every choice that the Forth 2012 standard leaves to each system, and what Ian's Forth does.</p>
+                </section>
+                <section class="set">
+                    <h3><a href="glossary.html">Glossary</a></h3>
+                    <p>The terms these pages use, and what other languages call them.</p>
+                </section>
+            </section>
 
             <script>
                 function forward() {

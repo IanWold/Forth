@@ -89,9 +89,7 @@ The request forgets the fields once it has sent them, and each task has its own,
 
 ## Linux without libcurl
 
-On Linux, the `net` package needs libcurl, which Fedora, openSUSE and Arch have from the start. Debian's and Ubuntu's container images don't, and there `REQUIRE net` fails with a message that names the command for each distribution, such as `apt-get install libcurl4` on Debian and Ubuntu, or `apk add libcurl-openssl4` on Wolfi. The web server, sockets and servers below are built in, so they work either way.
-
-Images with no package manager, such as Google's distroless images and Ubuntu's chiseled .NET images, can't install it, so copy it in from a build stage of the same distribution instead, such as debian:12 for distroless's debian12 images or ubuntu:24.04 for the chiseled noble ones. Copy libcurl.so.4 and the libraries that `ldd` lists for it into the final image's /usr/lib, leaving out the C library's, which the image already has.
+On Linux, the `net` package needs libcurl, which Debian's and Ubuntu's container images don't have, and there `REQUIRE net` fails with a message that names the command to install it, such as `apt-get install libcurl4`. [Linux without libcurl](Platforms.md#linux-without-libcurl) says what each distribution needs, and what to do in an image with no package manager. The web server, sockets and servers below are built in, so they work either way.
 
 ## Serving HTTP
 

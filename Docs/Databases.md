@@ -125,11 +125,7 @@ The statement is reset as it stops, and the connection works as before. Two conn
 
 ## Linux without SQLite
 
-On Linux, the `sqlite` package needs libsqlite3, which Fedora, openSUSE, Arch, Amazon Linux 2023 and Red Hat's UBI images have from the start. Debian 12's and Ubuntu's container images don't, and there `REQUIRE sqlite` fails with exception -295 and a message that names the command for each distribution, such as `apt-get install libsqlite3-0` on Debian and Ubuntu, or `apk add sqlite-libs` on Wolfi. macOS comes with SQLite, and Windows 10 and later come with winsqlite3.dll, which the driver uses there.
-
-Images with no package manager, such as Google's distroless images and Ubuntu's chiseled .NET images, can't install it, so copy it in from a build stage of the same distribution instead, such as debian:12 for distroless's debian12 images or ubuntu:24.04 for the chiseled noble ones. Copy libsqlite3.so.0 and the libraries that `ldd` lists for it into the final image's /usr/lib, leaving out the C library's, which the image already has.
-
-The driver uses whichever SQLite the system has, and older ones lack some of the newer SQL: Red Hat Enterprise Linux 9's SQLite, 3.34, has no `->>` operator, `STRICT` tables, `RETURNING` or math functions, and Ubuntu 22.04's, 3.37, has no `->>`. A program that has to run there keeps to the rest.
+On Linux, the `sqlite` package needs libsqlite3, which Debian's and Ubuntu's container images don't have, and there `REQUIRE sqlite` fails with exception -295 and a message that names the command to install it, such as `apt-get install libsqlite3-0`. [Linux without SQLite](Platforms.md#linux-without-sqlite) says what each distribution needs, what to do in an image with no package manager, and which newer SQL the older SQLite of some systems lacks.
 
 ## Writing a driver
 

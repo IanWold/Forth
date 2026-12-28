@@ -94,6 +94,7 @@ internal static partial class Words {
                 }
                 else {
                     word.Private = state.Job.Scope is not null;
+                    state.Compiler.Nameless = true;
                     state.Stack.Push(state.ExecutionToken(word));
                 }
 
@@ -754,11 +755,16 @@ internal static partial class Words {
                 7 SQUARE .  \ 49
 
             Use it to add new kinds of control structure, or anything else that changes how definitions are written.
+            It throws exception -260 if nothing has been defined yet, or straight after a word made with :NONAME, which has no name and so is never found while compiling.
 
-            See also: POSTPONE, STATE, COMPILE,
+            See also: POSTPONE, STATE, COMPILE,, :NONAME
             """
         ] =
             new(state => {
+                if (state.Compiler.Nameless) {
+                    return new Error(Errors.NoDefinition, "Requires a definition with a name.");
+                }
+
                 if (state.Compiler.Latest is not { } latest) {
                     return new Error(Errors.NoDefinition, "Requires a definition.");
                 }
