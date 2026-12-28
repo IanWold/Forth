@@ -1,4 +1,4 @@
-This guide turns text into bytes and back, writes bytes as hexadecimal, base64 and base32, hashes and signs them, reads and writes the numbers inside a file format, and works out checksums. [Bytes](Bytes.md) says how text and bytes differ in Ian's Forth, and what the errors mean when bytes from outside are wrong.
+Bytes that pass between your program and another have to be in a form that both understand, whether that's base64 in a JSON document, a signature that a web service checks, or a number in a file format's header. This guide shows you how to turn text into bytes and back, write bytes as hexadecimal, base64 and base32, hash and sign them, read and write the numbers inside a file format, and work out checksums. [Bytes](Bytes.md) says how text and bytes differ in Ian's Forth, and what the errors mean when bytes from outside are wrong.
 
 ## Bytes, base64 and hashes
 
@@ -22,7 +22,7 @@ S" 48006900" HEX> UTF16> TYPE  \ Hi
 
 Text that a C function leaves in its own memory comes out as bytes with `NATIVE>BYTES`, ready for `UTF8>` or `UTF16>`, as [Calling C](CallingC.md) shows.
 
-Bytes that come from outside the program can be damaged or cut short, so the words that decode them check as they go. `UTF8>`, `UTF16>`, `HEX>`, `BASE64>` and the others throw exception -273 for bytes that aren't what they should be, and -39 for bytes that end partway through, as a message arriving over a socket can, so a program can tell "wait for the rest" from "give up". Either way, the message says where the trouble starts:
+Bytes that come from outside the program can be damaged or cut short, so the words that decode them check as they go. `UTF8>`, `UTF16>`, `HEX>`, `BASE64>` and the others throw exception -273 for bytes that aren't what they should be, and -39 for bytes that end partway through, as a message arriving over a socket can, so your program can tell "wait for the rest" from "give up". Either way, the message says where the trouble starts:
 
 ```forth
 S" 636166c3" HEX> ' UTF8> CATCH .  2DROP  \ -39

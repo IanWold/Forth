@@ -26,7 +26,7 @@ EVENTS CLOSE-FILE THROW
 
 The file id carries bytes, as a socket does, so `UTF8 OPEN-TEXT` reads text through it, and closing it ends the answer, even one that would go on for ever. `HTTP-TIMEOUT` limits how long the headers take, and after them `READ-FILE` and `READ-LINE` wait for as long as the server takes, so `TIMEOUT-EXECUTE` limits them instead, or `READ-WITHIN` reads with a limit, as [Datagrams](#datagrams) shows.
 
-A request that takes longer than `HTTP-TIMEOUT`, which is 100 seconds at first, throws exception -292, the same exception `TIMEOUT-EXECUTE` throws, so a program can tell it from a server that can't be reached, which throws -274. Each message names the URL, and then says why: "Timed out after 100000 ms, which HTTP-TIMEOUT sets." for -292, and for -274 the reason that libcurl or WinHTTP gave, such as libcurl's "Could not connect to server." when nothing listens on the port. Ctrl+C stops a request that's waiting. On Windows, WinHTTP waits in calls that can't be stopped partway, so Ctrl+C, `TIMEOUT-EXECUTE` and `KILL` stop a request once the call it's in returns, which is within `HTTP-TIMEOUT`.
+A request that takes longer than `HTTP-TIMEOUT`, which is 100 seconds at first, throws exception -292, the same exception `TIMEOUT-EXECUTE` throws, so you can tell it from a server that can't be reached, which throws -274. Each message names the URL, and then says why: "Timed out after 100000 ms, which HTTP-TIMEOUT sets." for -292, and for -274 the reason that libcurl or WinHTTP gave, such as libcurl's "Could not connect to server." when nothing listens on the port. Ctrl+C stops a request that's waiting. On Windows, WinHTTP waits in calls that can't be stopped partway, so Ctrl+C, `TIMEOUT-EXECUTE` and `KILL` stop a request once the call it's in returns, which is within `HTTP-TIMEOUT`.
 
 An answer longer than `HTTP-LIMIT`, which is 16 MiB at first, throws exception -59, so a server can't fill the memory with a page that never ends. `HTTP-SAVE` and `HTTP-OPEN` don't keep the answer in memory, so the limit leaves them alone, and `HTTP-SAVE` writes to a new file that replaces the old one only once the whole file has arrived. An answer that's wrong, such as one that ends partway or has more headers than libcurl takes, throws -274, as a server that can't be reached does, which leaves -275 for a URL that the program got wrong. The words follow up to 50 redirects, and one to another server leaves behind the `Authorization`, `Proxy-Authorization`, `Cookie` and `Host` headers that `HTTP-HEADER` added, so a token for one site isn't sent to another, and nothing that started on `https://` goes on without TLS.
 
@@ -138,7 +138,7 @@ BIRD-SITE CLOSE-SERVER  BIRD-SERVER JOIN
 
 `RESPOND-FILE` answers with a file, with a Content-Type from its extension, such as `text/css` for a style sheet, and `SAVE-UPLOAD` saves a file that a form uploaded. A body can be up to `REQUEST-LIMIT` bytes, which is 1 MiB at first, and a longer one gets 413 without the word running, so a form that uploads photos needs a bigger limit. A request that stalls partway gets 408 Request Timeout, if its headers take more than 10 seconds or its body goes quiet for 5, so a client can't hold a connection open by sending slowly. And a request for a path with `.` or `..` in it, such as `/notes/../secret.txt`, is sent on to its cleaned path, `/secret.txt`, before the word sees it, so `REQUEST-PATH` never has a `..` in it. One with a `\` in it gets 400, since Windows reads a `\` as a `/`, and so does one whose `..` would climb above the top, such as `/../secret.txt`. [Building a Web App](WebApp.md) puts these together into a small site with a page, a form and a JSON API.
 
-`HTTP-SERVE` doesn't serve HTTPS, so a site that needs it runs behind a server that does, such as Caddy or nginx, which takes the HTTPS connections and passes each request on to the Forth server as plain HTTP on the same computer. Caddy gets the site's certificate by itself, and renews it, so a Caddyfile of three lines is all it takes for a server on port 8080:
+`HTTP-SERVE` doesn't serve HTTPS, so if your site needs it, run it behind a server that does, such as Caddy or nginx, which takes the HTTPS connections and passes each request on to the Forth server as plain HTTP on the same computer. Caddy gets the site's certificate by itself, and renews it, so a Caddyfile of three lines is all it takes for a server on port 8080:
 
 ```text
 birds.example.com {
@@ -267,7 +267,7 @@ While `ians-forth server.fth` runs, `nc localhost 8080` prints the greeting, unt
 
 ## Limits a server needs
 
-Anything on the network can connect to a server, so it has to expect a client that sends too much, sends it too slowly or sends nothing at all, and a crowd of them at once, as [Data from outside can be wrong](Design.md#data-from-outside-can-be-wrong) explains. `HTTP-SERVE` has its limits built in, which [Serving HTTP](#serving-http) lists, and `REQUEST-LIMIT` is the one you're most likely to change. What it can't know is how long your own work should take, so a word that asks a slow database or another service puts a limit around that with `TIMEOUT-EXECUTE`, and answers 503 in good time rather than leave the client waiting. Only -292 is the word's to handle, so anything else, such as the task being cancelled, goes on up:
+Anything on the network can connect to a server, so it has to expect a client that sends too much, sends it too slowly or sends nothing at all, and a crowd of them at once, as [Data from outside can be wrong](Design.md#data-from-outside-can-be-wrong) explains. `HTTP-SERVE` has its limits built in, which [Serving HTTP](#serving-http) lists, and `REQUEST-LIMIT` is the one you're most likely to change. What it can't know is how long your own work should take, so when your word asks a slow database or another service, put a limit around that with `TIMEOUT-EXECUTE`, and answer 503 in good time rather than leave the client waiting. Only -292 is the word's to handle, so anything else, such as the task being cancelled, goes on up:
 
 ```forth
 : SLOW-FORECAST ( -- addr u )  3000 MS  S" Sunny" ;
@@ -323,7 +323,7 @@ S" ok" STATION WRITE-SOCKET
 SENSOR PAD 80 READ-SOCKET TYPE  \ ok
 ```
 
-A datagram can be lost on the way without either end hearing of it, so a program that waits for an answer shouldn't wait for ever. `SET-SOCKET-TIMEOUT` makes `READ-SOCKET` and `READ-SOCKET-FROM` give up after a number of milliseconds and leave an empty string:
+A datagram can be lost on the way without either end hearing of it, so if your program waits for an answer, it shouldn't wait for ever. `SET-SOCKET-TIMEOUT` makes `READ-SOCKET` and `READ-SOCKET-FROM` give up after a number of milliseconds and leave an empty string:
 
 ```forth
 100 SET-SOCKET-TIMEOUT
@@ -375,7 +375,7 @@ S" weather.example" IP? .  \ 0
 
 ## Retrying a request until a deadline
 
-A service that's starting up or busy answers 503 for a moment, and one that's restarting can't be reached at all, so a program that depends on one tries again rather than failing the first time. It waits longer after each try, so a struggling service isn't swamped, and gives up at a deadline, so it doesn't try for ever. This stand-in service, in a task, is busy for the first two requests:
+A service that's starting up or busy answers 503 for a moment, and one that's restarting can't be reached at all, so a program that depends on one should try again rather than fail the first time. We'll have it wait longer after each try, so a struggling service isn't swamped, and give up at a deadline, so it doesn't try for ever. This stand-in service, in a task, is busy for the first two requests:
 
 ```forth
 VARIABLE ASKED

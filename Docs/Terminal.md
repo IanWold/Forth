@@ -1,4 +1,4 @@
-Ian's Forth can color what it prints, draw on any part of the screen, read keys as they're pressed, show numbers and words as graphs and charts, and draw pictures with turtle graphics. This guide assumes you've read [Learning Forth](Tutorial.md).
+A program in a terminal can do more than print one line after another. Ian's Forth can color what it prints, draw on any part of the screen, read keys as they're pressed, show numbers and words as graphs and charts, and draw pictures with turtle graphics. This guide assumes you've read [Learning Forth](Tutorial.md).
 
 ## Colors
 

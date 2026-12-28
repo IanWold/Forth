@@ -1,4 +1,4 @@
-Some values have to be hard to guess, such as a session's token, a key made from a password, or the code that an authenticator app shows, and the words in this guide make them. Encrypting and signing need more than that, and come from the `crypto` package at the end.
+Some values have to be hard to guess, such as a session's token, a key made from a password, or the code that an authenticator app shows, and this guide shows you how to make them. Encrypting and signing need more than that, and come from the `crypto` package at the end.
 
 ## Random bytes and UUIDs
 
@@ -17,7 +17,7 @@ S" 0190a4f2" S>UUID? . 2DROP  \ 0
 
 ## Passwords
 
-A program shouldn't store passwords, but a key made from each one. A new program does that best with `PASSWORD-HASH` from the `crypto` package below, which uses Argon2id. `PBKDF2-SHA256` is built in for the formats and systems that already keep keys made with PBKDF2. It makes a key from a password and a salt, which is a few random bytes kept with the key, and takes many rounds, so that someone who gets the keys can't try passwords quickly. To check a password, make its key again and compare the keys with `DIGEST?`, which takes as long however much of them matches:
+Your program shouldn't store passwords, only a key made from each one. If you're writing a new program, use `PASSWORD-HASH` from the `crypto` package below, which uses Argon2id. `PBKDF2-SHA256` is built in for the formats and systems that already keep keys made with PBKDF2. It makes a key from a password and a salt, which is a few random bytes kept with the key, and takes many rounds, so that someone who gets the keys can't try passwords quickly. To check a password, make its key again and compare the keys with `DIGEST?`, which takes as long however much of them matches:
 
 ```forth
 600000 CONSTANT ROUNDS
@@ -75,4 +75,4 @@ S" readings.csv" SLURP-FILE  2DUP >UTF8 STATION-KEY $@ ENCRYPT >BASE64 S" readin
 S" readings.enc" SLURP-FILE  2DUP BASE64> STATION-KEY $@ DECRYPT UTF8> TYPE  DROP FREE THROW
 ```
 
-`SIGNATURE` signs a message with a secret key, and `VERIFY` checks it with the public key that goes with it, so a program can tell that a message came from whoever has the secret key and hasn't changed. The package's [README](https://github.com/IanWold/Forth.Crypto#readme) shows how, along with sealing a message so that only the holder of a secret key can read it, agreeing on a key with another program, and hashing passwords with Argon2id, and says where its copies of libsodium come from.
+`SIGNATURE` signs a message with a secret key, and `VERIFY` checks it with the public key that goes with it, so you can tell that a message came from whoever has the secret key and hasn't changed. The package's [README](https://github.com/IanWold/Forth.Crypto#readme) shows how, along with sealing a message so that only the holder of a secret key can read it, agreeing on a key with another program, and hashing passwords with Argon2id, and says where its copies of libsodium come from.

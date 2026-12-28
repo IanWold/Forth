@@ -4,7 +4,7 @@ This guide is about errors of your own: making one with a message that says what
 
 ## Errors of your own
 
-To stop with a message of its own, a program can make an exception with `EXCEPTION`, which leaves a number for `THROW`. When nothing catches it, Ian's Forth prints the message, and a program run from the command line ends with exit status 1:
+To stop your program with a message of its own, make an exception with `EXCEPTION`, which leaves a number for `THROW`. When nothing catches it, Ian's Forth prints the message, and a program run from the command line ends with exit status 1:
 
 ```forth
 S" Requires a file name." EXCEPTION CONSTANT NO-FILE

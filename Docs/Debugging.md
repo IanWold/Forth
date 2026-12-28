@@ -1,4 +1,4 @@
-When a program doesn't do what you expect, the prompt is where you find out why. This guide reads an error, watches the stack while a program runs, stops a program where it failed or wherever you choose, steps through its words, looks at what its tasks are doing, and finds what makes it slow. It assumes you've read [Learning Forth](Tutorial.md), or know some Forth already.
+When a program doesn't do what you expect, the prompt is where you find out why. In this guide, we'll read an error, watch the stack while a program runs, stop a program where it failed or wherever you choose, step through its words, look at what its tasks are doing, and find what makes it slow. It assumes you've read [Learning Forth](Tutorial.md), or know some Forth already.
 
 ## Reading an error
 
@@ -98,7 +98,7 @@ Stopped where the program failed, with its stacks as they were. Other tasks wait
 
 The `90` is the fastest speed that `FASTEST` had found when it failed. `/` takes its two numbers before it fails, so they're gone, but `2 LEG` gets the third leg again. Changing its hours to 1 shows that `FASTEST` works once the data is right, and then you can fix `trip.fth` to match.
 
-A line that fails at this prompt is reported as at any other, and the stacks go back to how they were before it, so a mistake doesn't lose what you were looking at. `exit` or Ctrl+D leaves the prompt and ends the program as the error would have, with exit status 1, and `BYE` ends it as `BYE` always does.
+A line that fails at this prompt is reported as at any other, and the stacks go back to how they were before it, so a mistake doesn't lose what you were looking at. `exit` or Ctrl+D leaves the prompt and ends the program as the error would have, with exit status 1, and `BYE` ends it as `BYE` always does. If you've used Gforth, its `--debug` means something else, but I chose the name anyway, since people expect a debugger from it.
 
 ## Stepping through a word
 

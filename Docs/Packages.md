@@ -1,4 +1,4 @@
-A package is a folder of Forth that someone else wrote, which a program loads by its name, as in `REQUIRE markdown`. Packages come straight from git repositories, and there's no registry: a program's project file names each package it uses, where its repository is, and which version to use. The [package tutorial](WritePackage.md) writes one and uses it from start to finish, and this guide covers the details.
+When someone has already written the code you need, such as a Markdown renderer, you can use theirs. A package is a folder of Forth that someone else wrote, which a program loads by its name, as in `REQUIRE markdown`. Packages come straight from git repositories, and there's no registry: a program's project file names each package it uses, where its repository is, and which version to use. The [package tutorial](WritePackage.md) writes one and uses it from start to finish, and this guide covers the details.
 
 ## Using packages
 
@@ -169,7 +169,7 @@ END-PACKAGE
 
 New words go into a list of the package's own after `PACKAGE`, and `PUBLIC` sends the words after it to the list they went to before, which is the package's word list when `REQUIRE` loads it. `PRIVATE` switches back again, and `END-PACKAGE` takes the package's own list away, so only `.SQUARE` can use `SIDES`. Errors leave the private words out too: when one throws, the message and the trace go only as far as the public word that the program called, and the message says which package it came from. The package's own tests load its file by its path, not as a package, so they see every word.
 
-A package that keeps something for each task, such as a setting or what's queued for its next call, keeps it in a user variable from `+USER`, since each task has its own copy. A word that changes one and then fails would leave the change behind, so `CATCH-RESTORES` has `CATCH` put the variable back as it was when `CATCH` started, whenever the word it runs throws, as it puts back the stack. A weather station's package might queue readings for its next upload, as `HTTP-HEADER` queues headers for the next request, and a reading queued by a word that failed shouldn't go with the upload:
+If your package keeps something for each task, such as a setting or what's queued for its next call, keep it in a user variable from `+USER`, since each task has its own copy. A word that changes one and then fails would leave the change behind, so `CATCH-RESTORES` has `CATCH` put the variable back as it was when `CATCH` started, whenever the word it runs throws, as it puts back the stack. A weather station's package might queue readings for its next upload, as `HTTP-HEADER` queues headers for the next request, and a reading queued by a word that failed shouldn't go with the upload:
 
 ```forth
 1 CELLS +USER QUEUED

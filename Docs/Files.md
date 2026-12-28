@@ -1,4 +1,4 @@
-This guide reads and writes files by name: whole or a line at a time, copied, replaced so that whatever reads one finds it whole, or made for a while and deleted afterwards. [Files and Streams](FilesAndStreams.md) says how the file ids it uses work, and who closes them.
+Most programs keep something in a file, whether it's the settings they start with, a report they write, or a list they add to from one run to the next. This guide shows you how to read and write files by name: whole or a line at a time, copied, replaced so that whatever reads one finds it whole, or made for a while and deleted afterwards. [Files and Streams](FilesAndStreams.md) says how the file ids it uses work, and who closes them.
 
 ## Reading and writing a file
 
@@ -32,7 +32,7 @@ SHOPPING SHOUT  \ - milk!
 SHOPPING CLOSE-FILE THROW
 ```
 
-A line can be as long as a string can, which is too long to keep for a file that came from somewhere else, such as a log or an upload. `EACH-LINE-UP-TO` keeps at most so many characters of each line, and gives its word a flag that's true for a line that was longer, whose rest it reads and leaves out:
+A line can be as long as a string can, which is more than you want to keep for a file that came from somewhere else, such as a log or an upload. `EACH-LINE-UP-TO` keeps at most so many characters of each line, and gives its word a flag that's true for a line that was longer, whose rest it reads and leaves out:
 
 ```forth
 : SHORT-ITEM ( addr u flag -- )  >R  ." - " TYPE  R> IF ." ..." THEN CR ;
@@ -55,7 +55,7 @@ S" shopping.txt" R/O ' SHOUT OPEN-FILE-EXECUTE  \ - milk!
 
 The standard file words, such as `OPEN-FILE`, `READ-LINE`, and `WRITE-LINE`, work too. Files are UTF-8 text, unless they're opened with `BIN`, which reads and writes one byte at a time, and [Streams](Streams.md) shows how sockets, serial ports and other programs carry bytes.
 
-A file that isn't there stops `SLURP-FILE` with exception -38, and the message names the file. `OPEN-FILE` leaves an ior instead, -69, which `THROW` reports in the same words, so a program that can do without the file checks the ior, or asks `FILE-EXISTS?` first:
+A file that isn't there stops `SLURP-FILE` with exception -38, and the message names the file. `OPEN-FILE` leaves an ior instead, -69, which `THROW` reports in the same words, so when your program can do without the file, check the ior, or ask `FILE-EXISTS?` first:
 
 ```forth
 S" groceries.txt" SLURP-FILE  \ SLURP-FILE: File not found: groceries.txt
@@ -125,7 +125,7 @@ S" settings.txt" W/O ' SAVE-UNITS-SAFELY REPLACE-FILE-EXECUTE
 
 ## Temporary files and folders
 
-`TEMP-FILE` makes a new, empty file that only you can read, and leaves its name, for a file that a program only needs for a while. `TEMP-FILE-EXECUTE` makes one, runs a word with its name, and deletes the file when the word ends, even if it throws:
+`TEMP-FILE` makes a new, empty file that only you can read, and leaves its name, for a file you only need for a while. `TEMP-FILE-EXECUTE` makes one, runs a word with its name, and deletes the file when the word ends, even if it throws:
 
 ```forth
 : DRAFT ( addr u -- )  2DUP S" Halfway there" 2SWAP SPIT-FILE  SLURP-FILE  2DUP TYPE  DROP FREE THROW ;
