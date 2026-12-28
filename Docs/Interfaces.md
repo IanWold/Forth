@@ -1,4 +1,4 @@
-When the same job can be done in several ways, as a program can write its output to a file, a string or a socket, you want to write the rest of the program once, for all of them. An interface is a set of words that different kinds of value can each do in their own way. A program written with an interface's words works with any of them, so it can choose one while it runs, and its tests can give it a stand-in. Ian's Forth's words for them come from Gforth's objects.fs, without the classes that go with them there, since Ian's Forth isn't an object system. This guide assumes you've read the [tutorial](Tutorial.md), or know some Forth already.
+When the same job can be done in several ways, as a program can write its output to a file, a string or a socket, you want to write the rest of the program once, for all of them. An interface is a set of words that different kinds of value can each do in their own way. A program written with an interface's words works with any of them, so it can choose one while it runs, and its tests can give it a stand-in. Ian's Forth's words for them come from Gforth's objects.fs, without the classes that go with them there, since Ian's Forth isn't an object system. This guide assumes you've read [Learning Forth](Tutorial.md), or know some Forth already.
 
 If you know Go, these interfaces are for the same things as Go's, with two differences. An implementation says which interfaces it implements, rather than implementing every interface whose words it happens to have. And Ian's Forth checks an implementation as the program loads, and each call as the program runs, where Go checks them when it compiles, before the program runs.
 
@@ -45,7 +45,7 @@ WEATHER HUMIDITY .  \ 50
 WEATHER ' . EACH-READING  \ 52 59 66 43 50
 ```
 
-The selectors run the simulation's methods, which get the seed in place of the station. An implementation keeps one item, so one that needs more keeps the address of a structure instead.
+The selectors run the simulation's methods, which get the seed in place of the station. An implementation keeps one item, so one that needs more keeps the address of a structure instead, which stays the program's to free, since `FREE` on the value gives back only the value.
 
 The station is a handle, as tables and channels are. `FREE` gives it back, and doesn't change the item it was made from.
 
@@ -86,16 +86,20 @@ CREATE REPLY 80 CHARS ALLOT
 BEGIN-IMPLEMENTATION SERIAL-STATION
     STATION IMPLEMENTATION
     POWERED IMPLEMENTATION
+    CLOSER IMPLEMENTATION
     : HUMIDITY ( fid -- n )  S" humidity" 2 PICK ASK  ANSWER DROP ;
     : BATTERY ( fid -- percent )  S" battery" 2 PICK ASK  ANSWER DROP ;
     : EACH-READING ( fid xt -- )
         S" log" 3 PICK ASK
         BEGIN  OVER ANSWER  WHILE  OVER EXECUTE  REPEAT
         DROP 2DROP ;
+    : CLOSE-FILE ( fid -- ior )  CLOSE-FILE ;
 END-IMPLEMENTATION
 ```
 
 `ASK` and `ANSWER` aren't selectors, so they're ordinary words, which any part of the program can use. `EACH-READING` stops at the first line that isn't a number, which is the empty line at the end of the log.
+
+The port stays open until something closes it, and `FREE` on the station would give back only the station, so the board's implementation implements `CLOSER` as well, Ian's Forth's own interface for closing a file id. Its `CLOSE-FILE` method closes the port with the `CLOSE-FILE` that every file id has, since a method's name isn't found inside its own definition, and then `CLOSE-FILE` gives back the station too, as it does any file id.
 
 Now the program can choose a station as it starts. `CONNECT` uses the board when the environment variable `STATION_PORT` names its port, and the simulation when it doesn't. `OPEN-SERIAL` is in the `serial` package, which comes with Ian's Forth, so the program requires it too:
 
@@ -152,6 +156,13 @@ WEATHER REPORT  \ Now 50 peak 66
 
 `IMPLEMENTS?` leaves false for anything that isn't a value of an implementation at all, such as a number, so a word can check before it uses a selector.
 
+A program that's done with a station checks in the same way whether it has something to close. `CLOSE-FILE` closes the board's port and gives back the station, and `FREE` gives back the others, which have nothing open:
+
+```forth
+: DISCONNECT ( station -- )  DUP CLOSER IMPLEMENTS? IF  CLOSE-FILE THROW  ELSE  FREE THROW  THEN ;
+CONNECT DUP REPORT  DISCONNECT  \ Now 50 peak 66
+```
+
 ## When something's wrong
 
 An implementation has to define every selector of the interfaces it implements, and `END-IMPLEMENTATION` names any that it doesn't:
@@ -207,8 +218,8 @@ A selector whose stack comment ends in an ior is different: it leaves zeros and 
 
 Ian's Forth's own file ids are values of four interfaces, `READER`, `WRITER`, `CLOSER` and `SEEKER`, whose selectors are the standard file words, such as `READ-FILE` and `WRITE-FILE`. A program can make a file id of its own by implementing them, and every word that takes a file id works on it, as [Making a file id in Forth](Streams.md#making-a-file-id-in-forth) shows.
 
-Connections are values of one more, `TIMED-READER`, in the `NET` word list, whose selector `READ-WITHIN` reads with a time limit. A file id made in Forth that implements it, as the net package's TLS sockets and WebSockets do, is read within the limit that `SET-SOCKET-TIMEOUT` sets whenever `READ-SOCKET` reads it, and `HELP TIMED-READER` shows one that passes the limit on to a socket beneath it. Its method leaves -292 when the time runs out, and keeps anything it had read partway for the next call, so the reader loses nothing.
+Connections are values of one more, `TIMED-READER`, in the `NET` word list, whose selector `READ-WITHIN` reads with a time limit, and a file id made in Forth can implement it too, as [Datagrams](Networking.md#datagrams) explains.
 
 File systems are values of another, `FILE-SYSTEM`, whose selectors `FS-OPEN`, `FS-DIR` and `FS-STATUS` open, list and look up files. `FILE-SYSTEM-EXECUTE` runs a word with one in place of the disk, so a file system made in Forth is where `OPEN-FILE`, `SLURP-FILE`, `GLOB` and the other words that read files by name look, as [File Systems](FileSystems.md) shows.
 
-Databases are values of two more. A connection that `OPEN-DB` opens is a value of `DATABASE`, and a statement that `PREPARE` makes is a value of `STATEMENT`, so a driver for another database implements the two, as [Writing a driver](Databases.md#writing-a-driver) shows.
+Databases are values of two more, in the `SQL` word list. A connection that `OPEN-DB` opens is a value of `DATABASE`, and a statement that `PREPARE` makes is a value of `STATEMENT`, so a driver for another database implements the two, as [Writing a driver](Databases.md#writing-a-driver) shows.

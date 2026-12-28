@@ -100,7 +100,7 @@ Text and bytes over sockets, pipes and serial ports, layers that join, limit, co
 
 ### [Running Other Programs](RunningPrograms.md)
 
-Running a command and keeping what it prints, quoting what goes into it, passing it input, reading and writing a program as it runs, giving it a folder and variables of its own, and stopping one that takes too long.
+Running a command and capturing its output, quoting what goes into it, passing it input, reading and writing a program as it runs, giving it a folder and variables of its own, and stopping one that takes too long.
 
 ### [Text](Text.md)
 

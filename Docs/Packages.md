@@ -60,6 +60,15 @@ SHOUT  \ Hello from a package!
 
 `REQUIRE` loads each file only once, however many files ask for it, so packages can `REQUIRE` the packages they use without loading them twice.
 
+A package that the project file doesn't name stops `REQUIRE` with exception -38, and the message says what to do about it:
+
+```console
+$ ians-forth -e 'REQUIRE markdown'
+REQUIRE: Package not found: markdown. project.fth doesn't depend on it, so add it with ians-forth --get markdown URL TAG.
+```
+
+One that the project file names but `--get` hasn't fetched yet, such as after someone adds a `DEPENDS` line by hand, says "project.lock doesn't have it, so run ians-forth --get."
+
 The package's word list goes just after `FORTH`, so the words that the program defines come first, and a package loaded later comes before one loaded earlier:
 
 ```forth
@@ -122,7 +131,22 @@ Checked loud v1.0.0 from repos/loud
 
 It lists each problem instead, and stops with a status of 1, when a package is missing or its files have changed, when `project.lock` doesn't have a version that a project file asks for, or when `packages` has a folder that `project.lock` doesn't name. It can't tell whether a tag has moved since, which only `--get` can, with the network.
 
-Since `REQUIRE` checks a package's files, a package can't be changed where it is, in `packages`. Change it in its repository instead, tag a new version, and `--get` it. `--get` writes a `.gitattributes` file in `packages` that tells git to leave the line endings of the files there alone, so a project checked out on Windows still matches its `project.lock`.
+`REQUIRE` checks a package's files too, so a package can't be changed where it is, in `packages`. Here a change to hello stops both, with exception -37 from `REQUIRE`, and `--get` puts the package back as its tag has it:
+
+```console
+$ echo '\ A change' >> packages/hello/hello.fth
+$ ians-forth -e 'REQUIRE hello'
+REQUIRE: The files in packages/hello don't match project.lock: something changed them after --get fetched hello v1.0.0. Run ians-forth --get to put them back.
+$ ians-forth --get --check; echo $?
+Checked loud v1.0.0 from repos/loud
+The files in packages/hello don't match project.lock: something changed them after --get fetched hello v1.0.0. Run ians-forth --get to put them back.
+1
+$ ians-forth --get
+Got hello v1.0.0
+Got loud v1.0.0
+```
+
+To change a package, change it in its repository instead, tag a new version, and `--get` it. `--get` writes a `.gitattributes` file in `packages` that tells git to leave the line endings of the files there alone, so a project checked out on Windows still matches its `project.lock`.
 
 ## Writing a package
 
@@ -130,7 +154,7 @@ A package is a git repository with the package's code at its top, and one packag
 
 The [package template](https://github.com/IanWold/forth-package-template) is a repository to start one from, with a project file that sets `MAIN`, a package with one word and its help, tests, a README, a license, notes for coding agents and a workflow that tests it, and the [package tutorial](WritePackage.md) starts from it.
 
-A package compiles against the words that Ian's Forth starts with, so nothing a program does before `REQUIRE` changes what the package's code means. While it loads, `FORTH` has only the built-in words, and not the ones the program has defined since. The search order has the package's own word list, where its new words go, then `FORTH`, then the word lists of the packages that it `REQUIRE`s itself. `BASE` is decimal, the stack is empty, and no interface or implementation is open, and all of those go back to how they were afterwards. A package has to leave the stack empty too, so `REQUIRE` stops with exception -22 if it leaves anything there, which usually means a `PACKAGE` without its `END-PACKAGE`.
+A package compiles against the words that Ian's Forth starts with, so nothing a program does before `REQUIRE` changes what the package's code means. While it loads, `FORTH` has only the built-in words, and not the ones the program has defined since. The search order has the package's own word list, where its new words go, then `FORTH`, then the word lists of the packages that it `REQUIRE`s itself. `BASE` is decimal, the stack is empty, and no interface or implementation is open, and all of those go back to how they were afterwards. A package has to leave the stack empty too, so `REQUIRE` stops with exception -22 if it leaves anything there, which usually means a `PACKAGE` without its `END-PACKAGE`, and the message says so: "leaky left 2 items on the stack, but a package has to leave it empty. Check that each PACKAGE has its END-PACKAGE."
 
 A package's words are in a word list of their own already, so all it has to do is keep out of sight the words that only help the others, with `PACKAGE`, `PRIVATE` and `PUBLIC`:
 
@@ -178,7 +202,7 @@ A package finds its own files, such as the data it reads, with `PACKAGE-PATH`, w
 Sunny
 ```
 
-A package can have a project file of its own, with `DEPENDS` lines for the packages it uses, `MAIN` for its main file, and `IANS-FORTH` for the oldest version of Ian's Forth it works with. `--get` reads it when it fetches the package, and `REQUIRE` stops with exception -277 when a package needs a newer Ian's Forth than the one running it. `ians-forth --version` says which one that is. Its `EMBED` lines name the files that a program built with the package carries for it, relative to the package's folder:
+A package can have a project file of its own, with `DEPENDS` lines for the packages it uses, `MAIN` for its main file, and `IANS-FORTH` for the oldest version of Ian's Forth it works with. `--get` reads it when it fetches the package, and `REQUIRE` stops with exception -277 when a package needs a newer Ian's Forth than the one running it, with a message such as "forecast needs Ian's Forth 0.13.0 or newer, and this is 0.12.0." `ians-forth --version` says which one is running. Its `EMBED` lines name the files that a program built with the package carries for it, relative to the package's folder:
 
 ```forth repos/forecast/project.fth
 EMBED forecast.txt

@@ -19,7 +19,7 @@ S" red" SAW  S" blue" SAW  S" red" SAW
 SEEN ' .COUNT EACH-KEY  \ red 2 blue 1
 ```
 
-The table keeps its own copy of each string, so the strings that you store values under don't have to last, like the lines that `-n` gives.
+The table keeps its own copy of each string, so the strings that you store values under don't have to last, like the lines that [`-n`](Scripting.md#code-on-the-command-line) gives.
 
 `COPY-KEYS`, `KEEP-KEYS` and `REMOVE-KEYS` combine two tables by changing the second one. `COPY-KEYS` stores every key of the first table in the second, `KEEP-KEYS` keeps only the keys that both have, and `REMOVE-KEYS` removes the keys that the first one has. This finds the stations that reported yesterday but not today:
 

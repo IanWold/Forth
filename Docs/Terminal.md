@@ -1,4 +1,4 @@
-Ian's Forth can color what it prints, draw on any part of the screen, read keys as they're pressed, show numbers and words as graphs and charts, and draw pictures with turtle graphics. This guide assumes you've read the [tutorial](Tutorial.md).
+Ian's Forth can color what it prints, draw on any part of the screen, read keys as they're pressed, show numbers and words as graphs and charts, and draw pictures with turtle graphics. This guide assumes you've read [Learning Forth](Tutorial.md).
 
 ## Colors
 
@@ -10,7 +10,7 @@ Ian's Forth can color what it prints, draw on any part of the screen, read keys 
 PASSED SPACE FAILED  \ passed FAILED
 ```
 
-The eight colors, `BLACK`, `RED`, `GREEN`, `YELLOW`, `BLUE`, `MAGENTA`, `CYAN` and `WHITE`, work in any terminal, `BRIGHT` makes them lighter, and `RGB` makes any color at all. The styles are `BOLD`, `DIM`, `ITALIC`, `UNDERLINE`, `INVERSE`, which swaps the text's color with its background's, `STRIKETHROUGH` and `BLINK`, though not every terminal shows all of them.
+The eight colors, `BLACK`, `RED`, `GREEN`, `YELLOW`, `BLUE`, `MAGENTA`, `CYAN` and `WHITE`, work in any terminal, `BRIGHT` makes them lighter, and `RGB` makes any color at all, though some older terminals can't show it exactly, so the eight are safer for anything that matters. The styles are `BOLD`, `DIM`, `ITALIC`, `UNDERLINE`, `INVERSE`, which swaps the text's color with its background's, `STRIKETHROUGH` and `BLINK`, though not every terminal shows all of them.
 
 Colors only reach a terminal. When the output goes to a file or another program, or the `NO_COLOR` environment variable is set, the text stays plain, so files and `grep` never see the codes that make the colors. A program that ends, or that Ctrl+C stops, leaves the terminal in its own colors again.
 
@@ -109,8 +109,6 @@ CREATE TEMPS  12 , 15 , 19 , 23 , 21 , 16 ,
 
 The graph is made of braille characters, which have eight dots each, and the numbers on the left are the largest and smallest y. In a terminal it fills the screen, and when the output goes to a file it's 60 characters wide and 16 lines high. `DRAWING-SIZE` leaves that size, with as many columns kept free as you ask for labels, for a drawing of your own.
 
-`PLOT-DATA` draws the same graph of numbers that a program already has, such as readings from a sensor or a column of a CSV file, from the first on the left to the last on the right. It takes floating-point numbers in cells, which `FPUSH` adds to a vector.
-
 `HISTOGRAM` shows how numbers are spread out. It shares their range into parts of the same width, and draws a bar for each part as long as the count of numbers in it. These are how many milliseconds a web server took to answer ten requests, in four parts:
 
 ```forth
@@ -125,6 +123,28 @@ TIMES CELL+ TIMES @ 4 HISTOGRAM
 ```
 
 The bars grow in eighths of a character, so small differences show. `BAR-CHART` draws the same kind of bars for the numbers in a table, with each key on the left, and [Collections](Collections.md#summing-up) charts a CSV file with it.
+
+`PLOT-DATA` draws the graph that `PLOT` does for numbers that a program already has, such as readings from a sensor or a column of a CSV file, from the first on the left to the last on the right. It takes floating-point numbers in cells, as `HISTOGRAM` does, so the same ten times show the slow request as it came, fourth:
+
+```forth
+TIMES CELL+ TIMES @ PLOT-DATA
+\ 31 ┤                   ⢀⢧
+\    │                   ⡸⠈⡆
+\    │                   ⡇ ⢸
+\    │                  ⢸   ⢇
+\    │                  ⡇   ⠘⡄
+\    │                 ⢰⠁    ⢱
+\    │                 ⡎      ⢇
+\    │                ⢠⠃      ⠘⡄                          ⡰⢣
+\    │                ⡜        ⢣                        ⢀⠜  ⢇
+\    │               ⢀⠇        ⠈⡆                      ⡠⠊   ⠈⡆
+\    │               ⡸          ⠘⢄                    ⡔⠁     ⠘⡄
+\    │               ⡇            ⠑⢄                ⢀⠎        ⠸⡀
+\    │      ⡠⡀      ⢸               ⠑⢄           ⢀⡠⠊⠁          ⢱
+\    │   ⣀⠔⠉ ⠈⠢⡀    ⡇                 ⠑⠤⢄⣀⡀    ⡠⠒⠁              ⢣
+\    │⢀⠤⠊      ⠈⠢⡀ ⢰⠁                     ⠈⠉⠑⠒⠉                 ⠈⢆
+\ 11 ┤⠁          ⠈⠢⡎                                             ⠈
+```
 
 `SAVE-CHART` saves the last chart drawn as a picture, drawn with lines and filled bars instead of characters, so it's sharper and can go in a web page or a report. It saves a PNG or an SVG, whichever the file's name ends in:
 

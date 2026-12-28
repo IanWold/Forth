@@ -1,4 +1,4 @@
-Ian's Forth has testing built in. It has the words that the Forth standard's own tests are written with, and it can run files of tests from the command line, list the definitions that they never ran, try a property with random inputs, run code that waits on a fake clock, and check assertions inside definitions. This guide assumes you've read the [tutorial](Tutorial.md), or know some Forth already.
+Ian's Forth has testing built in. It has the words that the Forth standard's own tests are written with, and it can run files of tests from the command line, list the definitions that they never ran, try a property with random inputs, run code that waits on a fake clock, and check assertions inside definitions. This guide assumes you've read [Learning Forth](Tutorial.md), or know some Forth already.
 
 ## Writing a test
 
@@ -18,7 +18,25 @@ T{ -3 SQUARE -> -9 }T
 \ Actual: 9
 ```
 
-When the code leaves more or fewer items than the test expects, it prints `WRONG NUMBER OF RESULTS` instead. Either way, the stack goes back to how it was before `T{`, so the tests after it still work.
+When the code leaves more or fewer items than the test expects, it says so instead:
+
+```forth
+T{ 3 SQUARE -> 9 9 }T
+\ WRONG NUMBER OF RESULTS: T{ 3 SQUARE -> 9 9 }T
+\ Actual: 9
+```
+
+Either way, the stack goes back to how it was before `T{`, so the tests after it still work.
+
+A test of a word that should throw runs it with `CATCH`, and checks the exception's number. `CATCH` puts the stack back as it was below the execution token, so the word's inputs are still there to drop:
+
+```forth
+: SHARE ( total people -- each )  DUP 1 < IF  -24 THROW  THEN  / ;
+T{ 12 3 SHARE -> 4 }T
+T{ 12 0 ' SHARE CATCH NIP NIP -> -24 }T
+```
+
+If the word returns instead, `CATCH` leaves 0, and the test fails.
 
 Other Forths, such as Gforth, have these words in a file called `ttester.fs`, which tests load first. A file of tests that loads its own copy gets that copy's words instead, which work the same way. Loading it warns that each of its words replaces a built-in word, so put `0 WARNINGS !` before it and `-1 WARNINGS !` after it to load it quietly.
 

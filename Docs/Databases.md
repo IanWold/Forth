@@ -1,4 +1,4 @@
-Ian's Forth talks to databases through the words in the `SQL` word list, which work the same whatever the database is, as Go's database/sql does. A driver connects them to one kind of database, and the `sqlite` package, which comes with Ian's Forth, is the driver for SQLite, which keeps a whole database in one file, or in memory, with no server to run. This guide keeps a weather station's readings in SQLite, then writes a driver of its own, and then talks to Redis, which isn't an SQL database, over a socket. It assumes you've read the [tutorial](Tutorial.md).
+Ian's Forth talks to databases through the words in the `SQL` word list, which work the same whatever the database is, as Go's database/sql does. A driver connects them to one kind of database, and the `sqlite` package, which comes with Ian's Forth, is the driver for SQLite, which keeps a whole database in one file, or in memory, with no server to run. This guide keeps a weather station's readings in SQLite, then writes a driver of its own, and then talks to Redis, which isn't an SQL database, over a socket. It assumes you've read [Learning Forth](Tutorial.md).
 
 ## Opening a database
 
@@ -121,7 +121,17 @@ S" WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(
 FOREVER FINALIZE
 ```
 
-The statement is reset as it stops, and the connection works as before. Two connections to the same file can both read it at once, but only one can write at a time, so while one writes, the other waits for its lock for as long as `PATIENCE` says, which is five seconds at first. Other tasks take turns while it waits, and if the time runs out, the statement throws -309 with database is locked. `TO PATIENCE` changes the wait, and a program whose tasks write a lot can give each task a connection of its own, keep its transactions short, and catch -309 to try again.
+The statement is reset as it stops, and the connection works as before. Two connections to the same file can both read it at once, but only one can write at a time, so while one writes, the other waits for its lock for as long as `PATIENCE` says, which is five seconds at first. Other tasks take turns while it waits, and if the time runs out, the statement throws -309. Here a second connection gives up after a tenth of a second, since the first holds a transaction open:
+
+```forth
+S" sqlite" S" weather.db" OPEN-DB VALUE LOGGER
+100 TO PATIENCE
+S" BEGIN IMMEDIATE" WEATHER EXEC-SQL
+S" INSERT INTO readings VALUES ('Ridge', 3.5)" LOGGER EXEC-SQL  \ EXEC-SQL: sqlite: database is locked.
+S" COMMIT" WEATHER EXEC-SQL  5000 TO PATIENCE  LOGGER CLOSE-DB
+```
+
+`TO PATIENCE` changes the wait, as here, and a program whose tasks write a lot can give each task a connection of its own, keep its transactions short, and catch -309 to try again.
 
 ## Linux without SQLite
 
@@ -208,7 +218,7 @@ CREATE REPLY 256 ALLOT
     line length AFTER  DUP 2 +  REPLY SWAP socket READ-EXACTLY THROW DROP  REPLY SWAP ;
 ```
 
-To try them without a Redis server, this guide starts a stand-in of its own, which knows three commands, `PING`, `INCR` and `GET`, and keeps its counts in a table. It runs in a task, so the rest of the page can talk to it, and it reads each string as a line, which is enough for the commands here:
+To try them without a Redis server, this guide starts a stand-in of its own, which knows three commands, `PING`, `INCR` and `GET`, and keeps its counts in a table. It runs in a task, so the rest of the page can talk to it, on a port that the system chooses, as [Serving HTTP](Networking.md#serving-http) explains, and it reads each string as a line, which is enough for the commands here:
 
 ```forth
 CREATE HEARD-LINE 80 ALLOT
@@ -227,14 +237,15 @@ TABLE VALUE COUNTS
         AFTER 1 = IF  socket PART 2DROP  S" +PONG" socket SEND-LINE
         ELSE  socket PART SAVE-MEM  socket PART  2OVER 2SWAP socket ANSWER  DROP FREE THROW  THEN
     REPEAT  2DROP ;
-: OPEN-STAND-IN ( -- )  8863 ['] STAND-IN SERVE ;
-TASK STAND-IN-SERVER  STAND-IN-SERVER CONSTRUCT  ' OPEN-STAND-IN STAND-IN-SERVER START-TASK  PAUSE
+0 CREATE-SERVER VALUE STAND-IN-SITE
+: OPEN-STAND-IN ( -- )  STAND-IN-SITE ['] STAND-IN SERVE-ON ;
+TASK STAND-IN-SERVER  STAND-IN-SERVER CONSTRUCT  ' OPEN-STAND-IN STAND-IN-SERVER START-TASK
 ```
 
-A real Redis listens on port 6379, so a program that talks to one uses that in place of 8863. `PING` checks that the server is there:
+A real Redis listens on port 6379, so a program that talks to one uses that in place of the stand-in's port. `PING` checks that the server is there:
 
 ```forth
-S" localhost" 8863 OPEN-SOCKET VALUE REDIS
+S" localhost" STAND-IN-SITE SERVER-PORT OPEN-SOCKET VALUE REDIS
 S" *1" REDIS SEND-LINE  S" PING" REDIS SEND-PART  REDIS READ-REPLY TYPE  \ PONG
 ```
 
@@ -248,7 +259,7 @@ S" INCR" S" readings:Hilltop" REDIS ASK TYPE  \ 2
 S" GET" S" readings:Hilltop" REDIS ASK TYPE  \ 2
 S" GET" S" readings:Harbor" REDIS ASK NIP .  \ 0
 REDIS CLOSE-SOCKET
-STAND-IN-SERVER KILL
+STAND-IN-SITE CLOSE-SERVER  STAND-IN-SERVER JOIN
 COUNTS FREE THROW
 ```
 

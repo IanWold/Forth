@@ -1,4 +1,4 @@
-When what you need is already in a C library, such as a database engine or a library that talks to a device, you don't have to write it again in Forth. Ian's Forth can call the functions in a C library, the shared libraries that end in `.so` on Linux, `.dylib` on macOS and `.dll` on Windows, from a Forth file, with nothing to compile. A package can then bind a library such as SQLite, and the people who use it need only Ian's Forth and the library. The words come from Gforth's C interface. This guide assumes you've read the [tutorial](Tutorial.md) and can read a little C.
+When what you need is already in a C library, such as a database engine or a library that talks to a device, you don't have to write it again in Forth. Ian's Forth can call the functions in a C library, the shared libraries that end in `.so` on Linux, `.dylib` on macOS and `.dll` on Windows, from a Forth file, with nothing to compile. A package can then bind a library such as SQLite, and the people who use it need only Ian's Forth and the library. The words come from Gforth's C interface. This guide assumes you've read [Learning Forth](Tutorial.md) and can read a little C.
 
 Its examples call C's standard library, which Ian's Forth has already loaded, so you can run them as they are. A few of them use functions that Linux and macOS have and Windows doesn't, and the guide says which.
 
@@ -168,19 +168,20 @@ END-C-LIBRARY
 C-CALLBACK COMPARISON a a -- int
 ```
 
-`COMPARISON` takes an xt and leaves a function pointer, which C calls with two addresses, expecting an int back. Here's a word to compare two ints, and an array of three of them in native memory:
+`COMPARISON` takes an xt and leaves a function pointer, which C calls with two addresses, expecting an int back. Here's a word to compare two ints, and one to print an array of them from native memory:
 
 ```forth
 : BY-SIZE ( a1 a2 -- n )  SWAP NATIVE-L@ L>S  SWAP NATIVE-L@ L>S  - ;
-12 NATIVE-ALLOCATE THROW CONSTANT NUMBERS
-30 NUMBERS NATIVE-L!  10 NUMBERS 4 + NATIVE-L!  20 NUMBERS 8 + NATIVE-L!
+: .INTS ( a n -- )  0 ?DO  DUP I 4 * + NATIVE-L@ .  LOOP  DROP ;
 ```
 
-`qsort` takes the array, how many items it has, how big each is, and the function:
+`qsort` takes the array, how many items it has, how big each is, and the function. `SORT-THREE` fills an array of three in the memory that `NATIVE-ALLOCATE-EXECUTE` gives it, and sorts them:
 
 ```forth
-NUMBERS 3 4 ' BY-SIZE COMPARISON QSORT
-NUMBERS NATIVE-L@ .  NUMBERS 4 + NATIVE-L@ .  NUMBERS 8 + NATIVE-L@ .  \ 10 20 30
+: SORT-THREE ( a -- )
+    30 OVER NATIVE-L!  10 OVER 4 + NATIVE-L!  20 OVER 8 + NATIVE-L!
+    DUP 3 4 ['] BY-SIZE COMPARISON QSORT  3 .INTS ;
+12 ' SORT-THREE NATIVE-ALLOCATE-EXECUTE  \ 10 20 30
 ```
 
 The function pointers come from a pool that's compiled into Ian's Forth, so there are only so many. Making one for the same xt again gives the same pointer, so a word can make one each time it runs, and `MARKER` gives back the ones made since it. An interpreter gives back all of its own when its program ends, too, so one process can run program after program without running out: `ians-forth --test` runs each file in an interpreter of its own, and a [.NET program](Embedding.md) can make and dispose of as many interpreters as it likes.
@@ -269,6 +270,7 @@ SCRATCH 15 NATIVE>BYTES UTF8> TYPE  \ 3 items at 1.50
 
 ```forth
 SCRATCH 15 NATIVE>TEXT TYPE  \ 3 items at 1.50
+SCRATCH NATIVE-FREE .  \ 0
 ```
 
 A declaration gives one set of types, so a function called with different ones needs a declaration for each. On Windows, `snprintf` and the rest of the `printf` family are inline functions that the C library doesn't export, but the older `msvcrt` has `sprintf`.
@@ -336,7 +338,22 @@ C-FUNCTION SQLITE3-CLOSE sqlite3_close_v2 ~db -- int
 END-C-LIBRARY
 ```
 
-`C-FUNCTION` looks its function up at once, so a misspelled name stops the file from loading, with exception -295 naming the libraries it looked in. `0` passes NULL without taking anything from the stack, as `sqlite3_open_v2` takes for its last argument here. `LIB-ERROR` says why the last library that couldn't be found wasn't.
+`0` passes NULL without taking anything from the stack, as `sqlite3_open_v2` takes for its last argument here. `C-FUNCTION` looks its function up at once, so a misspelled name stops the file from loading, with exception -295 naming the libraries it looked in:
+
+```forth
+C-LIBRARY counting
+C-FUNCTION STRING-LENGTH strlenn s -- u  \ C-FUNCTION: C function not found: strlenn isn't in C's standard library.
+END-C-LIBRARY
+```
+
+A library that can't be found doesn't stop the file, so a package can name each platform's library and the ones that aren't there are skipped. `LIB-ERROR` leaves why the last one wasn't found, such as "Library not found: libweather.so.9 (libweather.so.9 can't be loaded).", where what's in the brackets comes from the system's loader and differs from one system to another:
+
+```forth
+C-LIBRARY weather
+S" libweather.so.9" ADD-LIB
+END-C-LIBRARY
+LIB-ERROR NIP 0> .  \ -1
+```
 
 A function that only newer versions of a library have, such as SQLite's `sqlite3_error_offset`, which came in version 3.38, would stop the file from loading with an older one. `OPTIONAL` before the declaration defines the word anyway, and the word throws -295 when it runs instead:
 

@@ -12,7 +12,7 @@ Its messages, help and colors are the same as Ian's Forth's own, since the serve
 
 It formats a file, or only the lines you've selected, by the conventions in [Layout](Layout.md#the-formatter), as `ians-forth --format` does: it indents each line four spaces for each structure it's inside and evens out the spaces between words, and never changes a word or where a line ends.
 
-The server finds definitions by reading for the defining words it knows, such as `:`, `CREATE`, `VARIABLE` and `VALUE`. A word made by a defining word of your program's own, or by `EVALUATE`, is unknown to it, since finding it would mean running the program, so in a program that has such words, an unknown word is a hint rather than an error.
+The server finds definitions as `--check` does, by reading for the defining words it knows, so a word made by a defining word of your program's own is a hint rather than an error, as [Checking a program without running it](Tools.md#checking-a-program-without-running-it) explains.
 
 To learn what your files declare, the server runs Ian's Forth's own declaring words, such as `CONSTANT`, `VARIABLE`, `CREATE`, `BEGIN-STRUCTURE`, `VOCABULARY` and `C-FUNCTION`, and the stack, arithmetic, comparison and string words that work out what they're given, as in `60 60 * CONSTANT HOUR`. It never runs your own words, your immediate words, `DOES>` actions, the words that deferred words stand for, or C functions, and `C-FUNCTION` records a function's types without looking for it in the library. It goes by which word it is rather than by its name, so a word of your own named `CONSTANT` runs nothing either. Hovering over a constant shows its value when the server could work it out, and says the value isn't known when it comes from one of your words, since only running the program would tell, and that it depends on the platform when it comes from `S" PLATFORM" ENVIRONMENT?`. A flag like either could choose any branch of an `[IF]`, so the server checks them all, though in the branch for another platform, a word it can't find isn't reported, since that platform might have it.
 
@@ -134,7 +134,7 @@ config = { iansForth = { markNonStandardWords = true } }
 
 ## Checking programs in CI
 
-`ians-forth --check` reports what the server would, for the files you name and the files they include, without running anything. It prints each problem with the file, line and column it's on, and exits with status 1 if one of them is an error, so it can stop a CI job, while warnings are printed but don't fail it. Save this as `station.fth`:
+`ians-forth --check` reports what the server would, for the files you name and the files they include, without running anything, as [Checking a program without running it](Tools.md#checking-a-program-without-running-it) shows. In CI, what matters is that it exits with status 1 if one of the problems is an error, so it can stop a job, while warnings are printed but don't fail it. Save this as `station.fth`:
 
 ```forth station.fth
 : CELSIUS ( f -- c )  32 - 5 9 */ ;
@@ -147,7 +147,7 @@ station.fth:2:1: warning: AVERAGE says ( t1 t2 -- t ) but leaves 2 items. [stack
 Exit status 0
 ```
 
-[Checking a program without running it](Tools.md#checking-a-program-without-running-it) has an example with an error. `ians-forth --format --check` does the same for layout: it says which lines `ians-forth --format` would change, and exits with status 1 if there are any. Given a folder, it checks the Forth files in it, and given nothing, the project that the current folder is in. Here `AVERAGE`'s body is indented two spaces rather than four:
+`ians-forth --format --check` does the same for layout: it says which lines `ians-forth --format` would change, and exits with status 1 if there are any. Given a folder, it checks the Forth files in it, and given nothing, the project that the current folder is in. Here `AVERAGE`'s body is indented two spaces rather than four:
 
 ```forth average.fth
 : AVERAGE ( t1 t2 -- t )

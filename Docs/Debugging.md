@@ -1,4 +1,4 @@
-When a program doesn't do what you expect, the prompt is where you find out why. This guide reads an error, watches the stack while a program runs, stops a program where it failed or wherever you choose, steps through its words, looks at what its tasks are doing, and finds what makes it slow. It assumes you've read the [tutorial](Tutorial.md), or know some Forth already.
+When a program doesn't do what you expect, the prompt is where you find out why. This guide reads an error, watches the stack while a program runs, stops a program where it failed or wherever you choose, steps through its words, looks at what its tasks are doing, and finds what makes it slow. It assumes you've read [Learning Forth](Tutorial.md), or know some Forth already.
 
 ## Reading an error
 
@@ -24,6 +24,28 @@ Exit status 1
 ```
 
 The first line starts with the file, line and column that Ian's Forth was reading, which is `FASTEST` on line 6, and then says what went wrong, with the error's number in brackets. Each line under it is one of your words that the error happened inside, starting with the innermost, and where in that word it was: `/` in `SPEED`, which `FASTEST` ran on line 5. Editors such as VS Code and CI systems such as GitHub Actions understand this form, so they can take you to each place. The exit status of 1 tells a script that runs the program that it failed.
+
+Two errors come up more than any others. A word that Ian's Forth doesn't know, such as one spelled wrong, stops the program with -13, and a word that finds fewer numbers on the stack than it takes stops it with -4. Save these as `typo.fth` and `short.fth`:
+
+```forth typo.fth
+: SPEED ( km hours -- km/h )  / ;
+120 2 SPED .
+```
+
+```forth short.fth
+: SPEED ( km hours -- km/h )  / ;
+120 SPEED .
+```
+
+```console
+$ ians-forth typo.fth
+typo.fth:2:7: error: SPED: Unable to recognize word. [-13]
+$ ians-forth short.fth
+short.fth:2:5: error: /: Requires 2 values on the stack. [-4]
+  at SPEED (short.fth:1:31)
+```
+
+The first never got as far as running `SPEED`, so there's no `at` line, and in the second, `/` found only the 120.
 
 At the prompt, an error also marks the word that failed in the line that you typed, and suggests words with a similar name when it's one that Ian's Forth doesn't know, as the [tutorial](Tutorial.md#finding-mistakes) shows. [Errors](Errors.md) lists every error's number, with what causes it and what to do about it.
 
@@ -140,7 +162,7 @@ trip.fth:6:1: error: /: Division by zero. [-10]
 
 ## Tasks
 
-A program with tasks fails in more ways, since a task can fail while the others carry on, or get stuck waiting for a task that has failed. This program gives out 8 slices of pizza between the guests at each party, with a task that takes the parties from a channel:
+A program with tasks fails in more ways, since a task can fail while the others carry on, or get stuck waiting for a task that has failed. This program gives out 8 slices of pizza between the guests at each party, with a task that takes the parties from a channel, as [Tasks and Channels](Tasks.md) explains:
 
 ```forth party.fth
 1 CHANNEL VALUE PARTIES
@@ -224,4 +246,25 @@ The table comes whenever the program ends, whether it finishes, fails or leaves 
 
 ## Finding the code
 
-Once you know which word is wrong, `LOCATE SPEED` shows the file and the line where `SPEED` was defined, along with its definition, and `WHERE SPEED` lists each line of your definitions that uses it. `EDIT SPEED` opens the file in your text editor at that line, and `SEE SPEED` shows only its definition, which works for words defined at the prompt too.
+Once you know which word is wrong, `LOCATE` shows the file and the line where it was defined, along with its definition, and `WHERE` lists each line of your definitions that uses it. Here they look at `trip.fth` with its data fixed:
+
+```forth trip.fth
+CREATE DISTANCES  120 , 90 , 45 , 60 ,
+CREATE HOURS  2 , 1 , 1 , 1 ,
+: LEG ( n -- km hours )  CELLS DUP DISTANCES + @  SWAP HOURS + @ ;
+: SPEED ( km hours -- km/h )  / ;
+: FASTEST ( -- km/h )  0  4 0 DO  I LEG SPEED MAX  LOOP ;
+FASTEST .
+```
+
+```forth
+INCLUDE trip.fth  \ 90
+LOCATE SPEED
+\ trip.fth:4
+\ : SPEED ( km hours -- km/h )  / ;
+WHERE SPEED  \ trip.fth:5: : FASTEST ( -- km/h )  0  4 0 DO  I LEG SPEED MAX  LOOP ;
+```
+
+`EDIT SPEED` opens the file in your text editor at that line, and `SEE SPEED` shows only the definition, which works for a word defined at the prompt too, where there's no file to show.
+
+Once a bug is fixed, a test keeps it from coming back, as the [testing guide](Testing.md) shows.
