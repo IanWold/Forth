@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Text;
 using Forth;
 using static Forth.Interpreter;
 
@@ -7,7 +8,13 @@ WorkingFolder.Remember();
 var standard = Console.IsOutputRedirected ? new StandardOutputStream() : null;
 
 using var writer = standard is not null
-    ? new StreamWriter(standard, Console.OutputEncoding, bufferSize: 16384)
+    ? new StreamWriter(
+        standard,
+        Console.OutputEncoding.CodePage == Encoding.UTF8.CodePage
+            ? new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)
+            : Console.OutputEncoding,
+        bufferSize: 16384
+    )
     : Console.Out;
 
 var output = new Output(writer) { Raw = standard ?? Console.OpenStandardOutput() };

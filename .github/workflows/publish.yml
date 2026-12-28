@@ -176,6 +176,7 @@ jobs:
         printed="$(ians-forth --version | tr -d '\r')"
         echo "$printed"
         if [ "$printed" != "Ian's Forth $VERSION" ]; then
+          printf '%s' "$printed" | od -c
           echo "::error::ians-forth --version printed '$printed' rather than 'Ian's Forth $VERSION'"
           exit 1
         fi
