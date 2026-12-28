@@ -1,6 +1,6 @@
-This tutorial builds a small web app that keeps count of the birds that visit a garden. It has a page that lists them, a form for adding a sighting, a JSON API for other programs, such as a script that watches a feeder camera, and photos of the birds. Along the way it covers `HTTP-SERVE` and the words that read a request and answer it, templates for the page, and what the server does when something goes wrong. It assumes you've read the [tutorial](Tutorial.md) and the [networking guide](Networking.md), which introduces `HTTP-GET` and `HTTP-SERVE`.
+In this tutorial, we'll build a small web app that keeps count of the birds that visit a garden. It has a page that lists them, a form for adding a sighting, a JSON API for other programs, such as a script that watches a feeder camera, and photos of the birds. Along the way, we'll meet `HTTP-SERVE` and the words that read a request and answer it, templates for the page, and what the server does when something goes wrong. It assumes you've read the [tutorial](Tutorial.md) and the [networking guide](Networking.md), which introduces `HTTP-GET` and `HTTP-SERVE`.
 
-You can type each piece at the prompt as you go. The server runs in a task, so the prompt stays free while it serves, and each step tries the server from the prompt with `HTTP-GET`. A browser at http://localhost:8852 shows the same pages. The whole program is at the end, ready to save in a file.
+You can type each piece at the prompt as you go. The server runs in a task, so the prompt stays free while it serves, and at each step we'll try the server from the prompt with `HTTP-GET`. A browser at http://localhost:8852 shows the same pages. The whole program is at the end, ready to save in a file.
 
 ## The smallest server
 
@@ -16,7 +16,7 @@ TASK WEB  WEB CONSTRUCT
 
 `REQUIRE net` loads `HTTP-GET` and the other words that ask a server for a page, which we'll use to try ours. `HTTP-SERVE` is built in, and doesn't need the package.
 
-The first version answers the front page and nothing else. `REQUEST-PATH` leaves the path that the request asked for, and `RESPOND` answers with a body and a status, 200 for a page that's there:
+We'll start with a version that answers the front page and nothing else. `REQUEST-PATH` leaves the path that the request asked for, and `RESPOND` answers with a body and a status, 200 for a page that's there:
 
 ```forth
 : HOME ( -- )  REQUEST-PATH S" /" COMPARE 0= IF  S" Our garden's birds" 200 RESPOND  THEN ;
@@ -36,7 +36,7 @@ S" /owls" VISIT  \ 404 Not Found
 
 ## Counting birds
 
-A table keeps the count of each kind of bird, with the bird's name as the key. `TABLE+!` adds to what's under a key, starting from 0 for a bird it hasn't seen before:
+We'll keep the count of each kind of bird in a table, with the bird's name as the key. `TABLE+!` adds to what's under a key, starting from 0 for a bird it hasn't seen before:
 
 ```forth
 TABLE VALUE TALLY
@@ -113,7 +113,7 @@ S" robin" S" http://localhost:8852/api/sightings" HTTP-POST .  2DUP TYPE  DROP F
 
 `S>JSON-EXECUTE` threw, and nothing caught it, so the server answered 500 Internal Server Error and wrote the error on standard error. It starts with the request it was answering, and then the words it went through, from `GARDEN`, the word that `HTTP-SERVE` runs, to `S>JSON-EXECUTE`. Then the server went on serving, as a web server should. Run from a file, the error gives the file and line of each word instead, as an error in any task does.
 
-A 500 says the server is at fault, though, and here it's the request. `CATCH` turns the error into 400 Bad Request, which tells the camera's script to fix what it sends. `ROUTE` calls the `SIGHTING` that was there when `ROUTE` was defined, so it's defined again too, and `IS` points `GARDEN` at the new one:
+A 500 says the server is at fault, though, and here it's the request, so we'll use `CATCH` to turn the error into 400 Bad Request, which tells the camera's script to fix what it sends. `ROUTE` calls the `SIGHTING` that was there when `ROUTE` was defined, so it's defined again too, and `IS` points `GARDEN` at the new one:
 
 ```forth
 : SIGHTING ( -- )
@@ -408,7 +408,7 @@ S" Listening on http://localhost:8852" LOG-INFO
 8852 ' GARDEN HTTP-SERVE
 ```
 
-Run it with `ians-forth garden.fth`, and open http://localhost:8852 in a browser. Add a few birds with the form, and they're on the page. The tally lives in memory, so it starts empty each time the program does.
+Run it with `ians-forth garden.fth`, and open http://localhost:8852 in a browser. Add a few birds with the form, and there they are on the page. The tally lives in memory, so it starts empty each time the program does.
 
 ## Making it your own
 

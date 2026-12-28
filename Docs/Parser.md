@@ -1,4 +1,4 @@
-This tutorial writes a calculator that works out expressions such as `2 + 3 * (4 - 1)`, multiplying before it adds, as arithmetic does, and that keeps values in variables. It reads the text a token at a time with a scanner, and works out the value with a recursive-descent parser, where each rule of a grammar becomes a word. The same approach reads configuration files, small languages and data formats that one regular expression can't describe. It assumes you've read the [tutorial](Tutorial.md), and that you've met regular expressions, which the [Text and Data guide](Data.md) introduces.
+In this tutorial, we'll write a calculator that works out expressions such as `2 + 3 * (4 - 1)`, multiplying before it adds, as arithmetic does, and that keeps values in variables. We'll read the text a token at a time with a scanner, and work out the value with a recursive-descent parser, where each rule of a grammar becomes a word. The same approach reads configuration files, small languages and data formats that one regular expression can't describe. It assumes you've read the [tutorial](Tutorial.md), and that you've met regular expressions, which the [Text and Data guide](Data.md) introduces.
 
 You can type each piece at the prompt as you go, and try out each word once it's defined. The whole program is at the end, ready to save in a file.
 
@@ -39,7 +39,7 @@ SRC FREE THROW
 
 ## Tokens
 
-The calculator reads four kinds of token: numbers, names, operators and brackets. Each kind gets a word of its own. They all read from whichever scanner is in `SRC`, so that the words of the parser don't have to pass it around.
+The calculator reads four kinds of token: numbers, names, operators and brackets. We'll give each kind a word of its own. They all read from whichever scanner is in `SRC`, so that the words of the parser don't have to pass it around.
 
 An expression can have spaces wherever it likes, so each of these words skips spaces first, with `SKIP-SPACE`. `\s*` matches any number of spaces, none included, so it always matches, and the flag that `SCAN?` leaves isn't needed:
 
@@ -53,7 +53,7 @@ An expression can have spaces wherever it likes, so each of these words skips sp
 : NUMBER? ( -- n true | false )  SKIP-SPACE S" \d+" SRC SCAN? DUP IF 0 GROUP S>N? DROP SWAP THEN ;
 ```
 
-Try it on a scanner that holds each kind of token. The rest of this section reads it to the end:
+Try it on a scanner that holds each kind of token, which we'll read to the end in the rest of this section:
 
 ```forth
 S" 7 * (2 + x)" SCANNER TO SRC
@@ -159,7 +159,7 @@ S" width" ' FACTOR TRY  \ 0
 S" width" ' FACTOR TRY  \ 5
 ```
 
-A factor in brackets has to wait to be tried until `EXPRESSION` has its definition.
+We can't try a factor in brackets yet, since that has to wait until `EXPRESSION` has its definition.
 
 ## Terms
 
@@ -223,7 +223,7 @@ SRC SCAN-REST TYPE  \ x + 1
 SRC FREE THROW
 ```
 
-The string that `0 GROUP` leaves is temporary, and reading the expression would soon replace it. So the statement keeps a copy of the name in `TARGET`, where `$!` stores it and `$@` gives it back:
+The string that `0 GROUP` leaves is temporary, and reading the expression would soon replace it. So we'll keep a copy of the name in `TARGET`, where `$!` stores it and `$@` gives it back:
 
 ```forth
 VARIABLE TARGET
@@ -345,7 +345,7 @@ $ printf 'x = 6\nx * 7\n(x + 1) * (x - 1)\nwidth = 2 * (x + 1\n' | ians-forth ca
 Expected ) at column 19
 ```
 
-Run without anything piped into it, it works out each line you type, until you press Ctrl+D.
+There's our calculator, brackets, variables, error messages and all. Run without anything piped into it, it works out each line you type, until you press Ctrl+D.
 
 ## Making it your own
 

@@ -1,6 +1,6 @@
-Ian's Forth can call the functions in a C library, the shared libraries that end in `.so` on Linux, `.dylib` on macOS and `.dll` on Windows, from a Forth file, with nothing to compile. A package can then bind a library such as SQLite, and the people who use it need only Ian's Forth and the library. The words come from Gforth's C interface. This guide assumes you've read the [tutorial](Tutorial.md) and can read a little C.
+When what you need is already in a C library, such as a database engine or a library that talks to a device, you don't have to write it again in Forth. Ian's Forth can call the functions in a C library, the shared libraries that end in `.so` on Linux, `.dylib` on macOS and `.dll` on Windows, from a Forth file, with nothing to compile. A package can then bind a library such as SQLite, and the people who use it need only Ian's Forth and the library. The words come from Gforth's C interface. This guide assumes you've read the [tutorial](Tutorial.md) and can read a little C.
 
-Its examples call C's standard library, which Ian's Forth has already loaded, so they run as they are. A few of them use functions that Linux and macOS have and Windows doesn't, and the guide says which.
+Its examples call C's standard library, which Ian's Forth has already loaded, so you can run them as they are. A few of them use functions that Linux and macOS have and Windows doesn't, and the guide says which.
 
 ## Declaring a function
 

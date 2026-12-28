@@ -1,4 +1,4 @@
-This tutorial builds a small service that answers questions over TCP about the readings that a weather station keeps: the latest reading from each station, and what a station read on a given day. A request is one line, and so is a JSON answer, while a text answer ends with a blank line, so a person can talk to the service with `nc`, and a program in any language can talk to it with a few lines of code. It reads the readings from the station's files, a day to a file of gzipped CSV, and answers many connections at once, each in a task of its own.
+In this tutorial, we'll build a small service that answers questions over TCP about the readings that a weather station keeps: the latest reading from each station, and what a station read on a given day. A request is one line, and so is a JSON answer, while a text answer ends with a blank line, so a person can talk to the service with `nc`, and a program in any language can talk to it with a few lines of code. It reads the readings from the station's files, a day to a file of gzipped CSV, and answers many connections at once, each in a task of its own.
 
 A service that anyone on the network can connect to has to expect the worst of what they send, so a lot of what we'll build is about limits: how long a request can be, how long a connection can sit idle, how many connections it answers at once, and which files a request can make it read. The service we'll end up with is a smaller version of the [readings service](https://github.com/IanWold/Forth/tree/main/Examples/service) in Examples, and the end of this tutorial says what that one does besides. It assumes you've read the [tutorial](Tutorial.md), and it helps to have read [Building a Weather Station](WeatherStation.md), which writes the files that this service reads. The [Networking](Networking.md) and [Tasks](Tasks.md) guides say more about sockets and tasks than we will here.
 
@@ -409,7 +409,7 @@ CALLER CLOSE-SOCKET
 
 ## Many connections at once
 
-Each connection gets a task, and a task is a thread, so a service that started one for every connection could be made to start thousands. Instead, the service has a fixed number of tasks, its *slots*, made once with `CONSTRUCT` in memory from `ALLOCATE`, and a connection that comes when they're all busy gets an answer saying so, and is closed. A slot is free when its task isn't running or waiting:
+Each connection gets a task, and a task is a thread, so a service that started one for every connection could be made to start thousands. Instead, we'll give the service a fixed number of tasks, its *slots*, made once with `CONSTRUCT` in memory from `ALLOCATE`, and a connection that comes when they're all busy gets an answer saying so, and is closed. A slot is free when its task isn't running or waiting:
 
 ```forth
 : SLOT ( slots n -- task )  /TASK * + ;

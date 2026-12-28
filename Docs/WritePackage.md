@@ -1,4 +1,4 @@
-This tutorial writes a package, which is a folder of Forth that other programs load by its name. It writes `roman`, a small package that prints numbers as Roman numerals, starting from the package template, publishes it on GitHub, and then uses it from another program. It assumes you've read the [tutorial](Tutorial.md), have [git](https://git-scm.com) installed, and have a GitHub account. The [packages guide](Packages.md) explains everything here in more detail.
+In this tutorial, we'll write a package, which is a folder of Forth that other programs load by its name. Ours is `roman`, a small package that prints numbers as Roman numerals: we'll start it from the package template, publish it on GitHub, and then use it from another program. It assumes you've read the [tutorial](Tutorial.md), have [git](https://git-scm.com) installed, and have a GitHub account. The [packages guide](Packages.md) explains everything here in more detail.
 
 ## Starting from the template
 
@@ -11,7 +11,7 @@ $ ians-forth --test tests/*.fth
 5 tests passed.
 ```
 
-Put your own GitHub name in place of `you`, here and below. The template's package is called `wind`, and its one word, `BEAUFORT`, gives the force on the Beaufort scale of a wind speed. The rest of this tutorial turns it into `roman`, one file at a time.
+Put your own GitHub name in place of `you`, here and below. The template's package is called `wind`, and its one word, `BEAUFORT`, gives the force on the Beaufort scale of a wind speed. We'll turn it into `roman`, one file at a time.
 
 ## The package
 
@@ -139,7 +139,7 @@ $ git push -q origin main --tags
 
 Pushing runs the template's workflow, which installs the latest release of Ian's Forth on Linux, macOS and Windows and runs the checks and the tests on each, and the repository's Actions tab on GitHub shows how they went. It runs again for every push and pull request, and once a week, so you'll hear about a release of Ian's Forth that breaks the package even when you haven't changed anything. The [packages guide](Packages.md#testing-a-package-on-every-system) says more about it.
 
-That's all publishing takes. There's no registry: anyone who knows the repository's URL can use the package.
+That's all publishing takes, and `roman` is out in the world! There's no registry, by design: anyone who knows the repository's URL can use the package.
 
 ## Using it from another program
 
@@ -248,7 +248,7 @@ You could also change the tag in `project.fth` and run `ians-forth --get` again.
 
 ## Binding a C library
 
-A package can also call a C library, which is how word sets that need a lot of code, such as a database's, get into Ian's Forth. The [Calling C guide](CallingC.md) explains the words. This package binds two functions from C's math library, which Ian's Forth has already loaded, so it needs nothing installed. Save it in a folder of its own as `roots/roots.fth`:
+A package can also call a C library, which is how word sets that need a lot of code, such as a database's, get into Ian's Forth. The [Calling C guide](CallingC.md) explains the words. Here we'll bind two functions from C's math library, which Ian's Forth has already loaded, so the package needs nothing installed. Save it in a folder of its own as `roots/roots.fth`:
 
 ```forth roots/roots.fth
 PACKAGE ROOTS-C
