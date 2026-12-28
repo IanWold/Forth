@@ -96,6 +96,19 @@ BAD                                 \ Error: BAD: Unable to recognize word.
 : QUOTED [: 1 0 / ;] EXECUTE ;
 : REWORDS ['] OUTER CATCH ?DUP IF S" Unable to share the bill." THROW$ THEN ;
 : SPLITS REWORDS ;
+: SCOPED [: INNER ;] SCOPE-EXECUTE ;
+: SLOW 1000 MS ;
+: HURRIED 10 ['] SLOW TIMEOUT-EXECUTE ;
+: READ-NOTES S" notes.txt" SLURP-FILE 2DROP ;
+: FRESH ['] READ-NOTES MEMORY-SYSTEM-EXECUTE ;
+: EACH-LETTER S" a" S>FILE [: 2DROP INNER ;] EACH-LINE ;
+DEFER READING  ' INNER IS READING
+: SHOW-READING READING ;
+: CLOSED DROP INNER ;
+: REGISTERED 0 ['] CLOSED EXECUTE-LATER DROP ;
+: RELEASES ['] REGISTERED SCOPE-EXECUTE ;
+4 MEMORY-PIPE VALUE CHOKED  DROP
+: CHOKE S" too many bytes" CHOKED WRITE-FILE THROW ;
 
 OUTER                               \ Error: OUTER: INNER: /: Division by zero.
 RETHROWS                            \ Error: RETHROWS: INNER: /: Division by zero.
@@ -152,7 +165,16 @@ S" Too cold." EXCEPTION THROW       \ Error: Too cold.
 -24 S" Too windy." THROW$           \ Error: Too windy.
 SPLITS                              \ Error: SPLITS: REWORDS: Unable to share the bill: OUTER: INNER: /: Division by zero.
 -2049 THROW                         \ Error: Uncaught exception -2049.
-QUOTED                              \ Error: QUOTED: EXECUTE: /: Division by zero.
+QUOTED                              \ Error: QUOTED: /: Division by zero.
+SCOPED                              \ Error: SCOPED: INNER: /: Division by zero.
+HURRIED                             \ Error: HURRIED: SLOW: MS: Time limit reached.
+FRESH                               \ Error: FRESH: READ-NOTES: SLURP-FILE: File not found: notes.txt
+EACH-LETTER                         \ Error: EACH-LETTER: INNER: /: Division by zero.
+' INNER EXECUTE                     \ Error: INNER: /: Division by zero.
+SHOW-READING                        \ Error: SHOW-READING: READING: INNER: /: Division by zero.
+RELEASES                            \ Error: RELEASES: SCOPE-EXECUTE: CLOSED: INNER: /: Division by zero.
+S" missing.txt" R/O ' DROP OPEN-FILE-EXECUTE \ Error: OPEN-FILE-EXECUTE: File not found: missing.txt
+CHOKE                               \ Error: CHOKE: WRITE-FILE: No task can run: OPERATOR waits to receive.
 ENDLESS                             \ Error: ... ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: Return stack overflow.
 
 CREATE WORKER /TASK ALLOT  WORKER CONSTRUCT

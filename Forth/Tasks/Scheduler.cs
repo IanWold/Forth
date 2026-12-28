@@ -835,7 +835,7 @@ internal class Scheduler(State state) {
             result = Words.EndTask(state, called);
         }
         catch (OutOfMemoryException) {
-            result = Words.EndTask(state, Errors.OutOfMemory().Within(word));
+            result = Words.EndTask(state, Errors.OutOfMemory().Within(word, given: true));
         }
         catch (Exception exception) {
             result = new Error(Errors.Unsupported, $"Internal error: {exception.Message}");

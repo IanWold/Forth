@@ -370,11 +370,11 @@ S" rides.csv" R/O ' ADD-RIDES OPEN-FILE-EXECUTE
 MINUTES ?  DISTANCES CELL+ DISTANCES @ FSUM F.  \ 146 41.7
 ```
 
-A field that isn't a number stops the sum, with the message that `NOT-A-NUMBER` gives and the words it was in, so you know which row to fix:
+A field that isn't a number stops the sum, with the message that `NOT-A-NUMBER` gives and which of your words it was in, so you know which row to fix:
 
 ```forth
 S\" date,km,minutes\n2026-12-08,9.5,3O\n" ' ADD-RIDES S>FILE-EXECUTE
-\ S>FILE-EXECUTE: ADD-RIDES: EACH-ROW: ADD-RIDE: WHOLE-IN: NOT-A-NUMBER: Requires a number, not 3O, on row 2.
+\ ADD-RIDES: ADD-RIDE: WHOLE-IN: NOT-A-NUMBER: Requires a number, not 3O, on row 2.
 ```
 
 `>FLOAT` reads an empty field as 0, while `S>N?` refuses one, so where an empty distance shouldn't count as no distance at all, check the field's length first. `ADD-RIDE` also counts on three fields in each row, which is the number `EACH-ROW` gives it last, so a word for a file that someone else wrote checks that number before it takes the fields, and throws in the same way. [Summing up](Collections.md#summing-up) goes on from a column of numbers to the mean, the median and a bar chart.

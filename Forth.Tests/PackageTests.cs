@@ -170,6 +170,36 @@ public class PackageTests {
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task ErrorsLeaveOutTheWordsThatRunAnXt() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(ErrorsLeaveOutTheWordsThatRunAnXt)));
+
+        await Install(workspace, [
+            ("app/packages/gauge/gauge.fth", """
+                PACKAGE GAUGE-PARTS
+                : CHECKED ( n -- n )  DUP 0< IF  -24 S" Requires a reading of 0 or more." THROW$  THEN ;
+                PUBLIC
+                : READING ( n -- n )  ['] CHECKED SCOPE-EXECUTE ;
+                : EACH-GAUGE ( xt -- )  3 SWAP EXECUTE ;
+                END-PACKAGE
+
+                """
+            ),
+            ("app/main.fth", "REQUIRE gauge\n: SHOW ( n -- )  READING . ;\n-5 ' SHOW CATCH NIP . -24 ERROR$ TYPE CR\n-5 SHOW\n"),
+        ], cancellation);
+
+        Assert.Equal(
+            (1, "-24 gauge: Requires a reading of 0 or more.\n", "main.fth:4:4: error: READING: gauge: Requires a reading of 0 or more. [-24]\n  at SCOPE-EXECUTE (built in)\n  at READING (packages/gauge/gauge.fth:4:35)\n  at SHOW (main.fth:2:18)\n"),
+            await Run(workspace, "app", "main.fth")
+        );
+        Assert.Equal((1, "", "SHOW: READING: gauge: Requires a reading of 0 or more.\n  at READING (packages/gauge/gauge.fth:4:35)\n"), await Run(workspace, "app", "-e", "REQUIRE gauge  : SHOW ( n -- )  READING . ;  -5 SHOW"));
+        Assert.Equal((1, "", "EACH-GAUGE: BROKEN: /: Division by zero.\n  at EACH-GAUGE (packages/gauge/gauge.fth:5:32)\n"), await Run(workspace, "app", "-e", "REQUIRE gauge  : BROKEN ( n -- )  0 / DROP ;  ' BROKEN EACH-GAUGE"));
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task PackageHelpKeepsEveryStackGroup() {
         var cancellation = TestContext.Current.CancellationToken;
 

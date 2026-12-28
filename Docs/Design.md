@@ -117,6 +117,9 @@ S" missing.txt" SLURP-FILE  \ SLURP-FILE: File not found: missing.txt
 ```
 
 An error carries its message, its number and where it happened, and a program adds to it rather than replacing it.
+Its message names the words it came through, from the one the program called to the one that threw.
+A built-in word that runs an xt it's given, such as EXECUTE, SCOPE-EXECUTE or EACH-LINE, is left out when the error came from that xt, whether a program or a package called it, since the word that called it and the xt's word say where the error went, and the trace still shows it.
+A definition that takes an xt is still a step, as every definition is.
 THROW$ throws a message made as the program runs, and given the number of the error just caught, it puts what the program was doing in front and keeps the reason.
 ERROR$ and ERROR-LOCATION give a caught error's message and place, to log or show.
 An error a task passes on through JOIN keeps the task's trace, and an error in a package's words starts with the package's name and leaves out its private words, so it reads like a built-in word's.

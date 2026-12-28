@@ -133,7 +133,7 @@ internal static partial class Words {
 
                 stateStack.Push(address, length);
 
-                if (driver.Call(state) is not Ok and var failed) {
+                if (driver.CallHeld(state) is not Ok and var failed) {
                     return failed;
                 }
 
@@ -900,6 +900,6 @@ internal static partial class Words {
     private static Word Closing(string name, string closing) {
         Word? close = null;
 
-        return new(state => (close ??= BuiltIn(closing)).Call(state)) { Name = name };
+        return new(state => (close ??= BuiltIn(closing)).CallHeld(state)) { Name = name };
     }
 }

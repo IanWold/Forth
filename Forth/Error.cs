@@ -20,8 +20,8 @@ internal record Error(long Code, string Text) {
     public Error Within(ReadOnlySpan<char> context) =>
         Located ? this : Add(context.ToString(), null, null, 0);
 
-    public Error Within(Word word) =>
-        Located ? this : Add(word.Name, word, null, 0);
+    public Error Within(Word word, bool given = false) =>
+        Located ? this : Add(word.Name, word, null, 0, given);
 
     public Error Within(Word[] code, int index) =>
         Located ? this : Add(code[index].Name, code[index], code, index);
@@ -32,7 +32,7 @@ internal record Error(long Code, string Text) {
     public Error In(Word word) =>
         word.Body is { } body ? In(body) : this;
 
-    private Error Add(string name, Word? word, Word[]? code, int index) {
+    private Error Add(string name, Word? word, Word[]? code, int index, bool given = false) {
         if (Gone is { } gone && ReferenceEquals(word, gone)) {
             return this with { Gone = null };
         }
@@ -47,7 +47,7 @@ internal record Error(long Code, string Text) {
             return error.Dropped ? error : error with { Dropped = true };
         }
 
-        return error with { Trace = new Frame(name, word, code, index, error.Trace) };
+        return error with { Trace = new Frame(name, word, code, index, error.Trace) { Given = given } };
     }
 
     public Error At(string place, bool included = true) =>
@@ -98,7 +98,9 @@ internal record Error(long Code, string Text) {
                 }
 
                 var name = frames[i].Task is not { } task
-                    ? Named(frames[i]) ?? ""
+                    ? Passes(frames, i)
+                        ? ""
+                        : Named(frames[i]) ?? ""
                     : Repeated(frames, i, task)
                         ? ""
                         : task;
@@ -253,6 +255,9 @@ internal record Error(long Code, string Text) {
 
         return false;
     }
+
+    private static bool Passes(List<Frame> frames, int i) =>
+        i > 0 && frames[i - 1].Given;
 
     private static string Innermost(List<Frame> frames) =>
         frames.Count > 0 && Named(frames[0]) is { } name ? $"{name}: " : "";

@@ -1131,7 +1131,7 @@ internal static partial class Words {
         clock?.Limit = long.MaxValue;
 
         try {
-            released = entry.Release!.Call(state);
+            released = entry.Release!.CallHeld(state);
         }
         finally {
             job.Unwinding = unwinding;

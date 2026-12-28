@@ -56,6 +56,11 @@ internal record Word(Instruction Action, bool Immediate = false) {
         : $"[: in {Body.Owner.Label}";
 
     public Result Call(State state) => Action(state) switch {
+        Error error => error.Within(this, given: true),
+        var result => result,
+    };
+
+    public Result CallHeld(State state) => Action(state) switch {
         Error error => error.Within(this),
         var result => result,
     };

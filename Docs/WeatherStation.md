@@ -444,11 +444,11 @@ STOPS ' WATCH IN-THE-MORNING
 \ 2026-12-14T09:30:01Z INFO Reading station=porch humidity=86
 \ 2026-12-14T09:30:02Z INFO Saved readings=2
 \ 2026-12-14T09:30:02Z ERROR Stopped readings=2 reason=failed
-\ ... TASK-GROUP-EXECUTE: SAMPLE: Unable to read the porch station: TICKER-EXECUTE: TAKE-READINGS: READ-STATION: TIMEOUT-EXECUTE: HUMIDITY: ASK: The station stopped answering.
+\ ... WATCH: SUPERVISE: TASK-GROUP-EXECUTE: SAMPLE: Unable to read the porch station: TAKE-READINGS: READ-STATION: HUMIDITY: ASK: The station stopped answering.
 0 CLOSE-SITES
 ```
 
-The two readings it took were saved before the error came out of `WATCH`. The error says which station it was, and lists the words it came out through, from the task group that the samplers run in, through `SAMPLE`, the word that the porch's task runs, to `ASK`, which gave up waiting.
+The two readings it took were saved before the error came out of `WATCH`. The error says which station it was, and lists the words it came out through, from `WATCH` and the task group that the samplers run in, through `SAMPLE`, the word that the porch's task runs, to `ASK`, which gave up waiting.
 
 ## The program
 
@@ -490,7 +490,7 @@ S" garden, shed" 9600 STOPS ' WATCH-STATIONS IN-THE-MORNING
 \ 2026-12-14T09:30:01Z INFO Saved readings=4
 \ 2026-12-14T09:30:01Z INFO Stopped readings=4 reason=done
 S" Garden" 9600 STOPS WATCH-STATIONS
-\ WATCH-STATIONS: SCOPE-EXECUTE: WATCHING: OPEN-STATIONS: SPLIT: ADD-STATION: Requires stations named with lowercase letters, digits and hyphens, not Garden.
+\ WATCH-STATIONS: WATCHING: OPEN-STATIONS: ADD-STATION: Requires stations named with lowercase letters, digits and hyphens, not Garden.
 ```
 
 ## Serving the readings

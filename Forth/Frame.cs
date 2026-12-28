@@ -4,6 +4,7 @@ internal record Frame(string Name, Word? Word, Word[]? Code, int Index, Frame? I
     public Body? Body { get; init; }
     public string? Task { get; init; }
     public int Count { get; init; } = 1;
+    public bool Given { get; init; }
     public int Depth { get; } = (Inner?.Depth ?? 0) + 1;
 
     public bool Repeats(Word[] code, int index) =>

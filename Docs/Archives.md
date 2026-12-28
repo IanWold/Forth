@@ -67,12 +67,12 @@ S" visits.log.gz" R/O ' .VISITS OPEN-FILE-EXECUTE  \ Zoë signed in
 \ José signed out
 ```
 
-A gzipped log that was cut short, such as one copied while it was still being written, throws once the reading reaches the cut, and says where the data ends, rather than quietly ending early. The words it went through are in the message, from the outside in:
+A gzipped log that was cut short, such as one copied while it was still being written, throws once the reading reaches the cut, and says where the data ends, rather than quietly ending early. The words it went through are in the message, from the outside in, other than the `-EXECUTE` words that ran them:
 
 ```forth
 S" head -c 30 visits.log.gz > cut.log.gz" SYSTEM
 S" cut.log.gz" R/O ' .VISITS OPEN-FILE-EXECUTE
-\ OPEN-FILE-EXECUTE: .VISITS: OPEN-GUNZIP-EXECUTE: AS-TEXT: OPEN-TEXT-EXECUTE: .LINES: EACH-LINE: Unable to read line 1: Requires the rest of the compressed data, but it ends at byte 30.
+\ .VISITS: AS-TEXT: .LINES: EACH-LINE: Unable to read line 1: Requires the rest of the compressed data, but it ends at byte 30.
 ```
 
 A file that isn't gzip data at all throws as soon as it's read, with a message that says so:
@@ -80,7 +80,7 @@ A file that isn't gzip data at all throws as soon as it's read, with a message t
 ```forth
 S\" Zoë signed in\n" S" plain.log" SPIT-FILE
 S" plain.log" R/O ' .VISITS OPEN-FILE-EXECUTE
-\ OPEN-FILE-EXECUTE: .VISITS: OPEN-GUNZIP-EXECUTE: AS-TEXT: OPEN-TEXT-EXECUTE: .LINES: EACH-LINE: Unable to read line 1: Requires gzip data, which starts with the bytes 31 and 139, at byte 0.
+\ .VISITS: AS-TEXT: .LINES: EACH-LINE: Unable to read line 1: Requires gzip data, which starts with the bytes 31 and 139, at byte 0.
 ```
 
 [Analyzing Logs](LogReader.md) builds a whole program on these words, which reads today's log and the rotated ones beside it, some gzipped and some not, as one stream, and counts the lines it can't make sense of rather than stopping at them.
