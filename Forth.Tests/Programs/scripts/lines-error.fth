@@ -3,5 +3,5 @@
 \ Input: 0
 \ Input: 2
 \ Output: 2
-\ Error: stdin:2: /: Division by zero.
+\ Error: stdin:2:1: error: /: Division by zero. [-10]
 \ Exit code: 1

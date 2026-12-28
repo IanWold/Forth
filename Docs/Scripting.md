@@ -89,7 +89,7 @@ If the code fails on a line, the error says which line of standard input it was 
 $ printf '10\n5\n0\n4\n' | ians-forth -n 'S>N? DROP 100 SWAP / . CR'; echo "Exit status $?"
 10
 20
-stdin:3: /: Division by zero.
+stdin:3:1: error: /: Division by zero. [-10]
 Exit status 1
 ```
 

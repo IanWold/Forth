@@ -10,7 +10,7 @@ Every document starts with `format` and `release`, and ends with `diagnostics`. 
 
 - `code`: the error's exception number, such as `-13`, or the warning's name, such as `"stack-comment"`, which is what the text form shows in brackets, or null when it has neither, as for a mistake in the command line.
 - `severity`: `error`, `warning`, or `note` for an unknown word that `--check` can't be sure of, as [Checking a program without running it](Tools.md#checking-a-program-without-running-it) explains.
-- `file`, `line` and `column`: where it happened, counting from 1, or null when that's not in a file.
+- `file`, `line` and `column`: where it happened, counting from 1, or null when that's not in a file. An error in code from [`-n`](Scripting.md#code-on-the-command-line) gives `stdin`, the line of standard input it was on, and column 1.
 - `message`: what went wrong, without the place.
 - `trace`: what the text form prints under the error, as records, innermost first.
 
