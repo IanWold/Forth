@@ -40,7 +40,15 @@ That lasts as a caught error does, until the definition ends or starts a `CATCH`
 
 An error the program can make gets a number of its own from `EXCEPTION`, with a message, in a constant named for what went wrong, as `UNPRICED` is. Then the message is what's printed when nothing catches it, and a `CATCH` can tell it apart from every other error.
 
-When the message should say which value was wrong, `THROW$` throws a number with a message made as the program runs. [Reporting Errors](ReportingErrors.md) shows both.
+When the message should say which value was wrong, `THROW$` throws the number with a message made as the program runs. Here `PRICE` says which item has no price, and the error is still `UNPRICED`, so a `CATCH` tells it apart as before:
+
+```forth
+: PRICE ( addr u -- cents )  2DUP PRICE? IF  NIP NIP  ELSE  DROP  S" Requires a price for %s." FORMAT  UNPRICED -ROT THROW$  THEN ;
+: BASKET ( -- cents )  S" bread" PRICE  S" cake" PRICE + ;
+' BASKET CATCH DUP UNPRICED = .  ERROR$ TYPE  \ -1 Requires a price for cake.
+```
+
+[Reporting Errors](ReportingErrors.md) shows both words, and what Ian's Forth prints when nothing catches the error.
 
 ## Catching an error
 

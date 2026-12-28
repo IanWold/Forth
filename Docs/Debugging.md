@@ -1,4 +1,4 @@
-When a program doesn't do what you expect, the prompt is where you find out why. In this guide, we'll read an error, watch the stack while a program runs, stop a program where it failed or wherever you choose, step through its words, look at what its tasks are doing, and find what makes it slow. It assumes you've read [Learning Forth](Tutorial.md), or know some Forth already.
+When a program doesn't do what you expect, the prompt is where you find out why. In this guide, we'll read an error, watch the stack while a program runs, stop a program where it failed or wherever you choose, step through its words, go to the code that needs fixing, look at what its tasks are doing, and find what makes it slow. It assumes you've read [Learning Forth](Tutorial.md), or know some Forth already.
 
 ## Reading an error
 
@@ -96,7 +96,7 @@ Stopped where the program failed, with its stacks as they were. Other tasks wait
 ||> exit
 ```
 
-The `90` is the fastest speed that `FASTEST` had found when it failed. `/` takes its two numbers before it fails, so they're gone, but `2 LEG` gets the third leg again. Changing its hours to 1 shows that `FASTEST` works once the data is right, and then you can fix `trip.fth` to match.
+The `90` is the fastest speed that `FASTEST` had found when it failed. `/` takes its two numbers before it fails, so they're gone, but `2 LEG` gets the third leg again. Changing its hours to 1 shows that `FASTEST` works once the data is right. Then you can fix `trip.fth` to match, as [Finding the code](#finding-the-code) does.
 
 A line that fails at this prompt is reported as at any other, and the stacks go back to how they were before it, so a mistake doesn't lose what you were looking at. `exit` or Ctrl+D leaves the prompt and ends the program as the error would have, with exit status 1, and `BYE` ends it as `BYE` always does. If you've used Gforth, its `--debug` means something else, but I chose the name anyway, since people expect a debugger from it.
 
@@ -159,6 +159,31 @@ trip.fth:6:1: error: /: Division by zero. [-10]
 ```
 
 `BREAK:` can only be used inside a definition, and it works inside a quotation and after `DOES>` too.
+
+## Finding the code
+
+Once you know which word to change, `LOCATE` shows the file and the line where it was defined, along with its definition, and `WHERE` lists each line of your definitions that uses it. Here they look at `trip.fth` with its data fixed, and without its `BREAK:`:
+
+```forth trip.fth
+CREATE DISTANCES  120 , 90 , 45 , 60 ,
+CREATE HOURS  2 , 1 , 1 , 1 ,
+: LEG ( n -- km hours )  CELLS DUP DISTANCES + @  SWAP HOURS + @ ;
+: SPEED ( km hours -- km/h )  / ;
+: FASTEST ( -- km/h )  0  4 0 DO  I LEG SPEED MAX  LOOP ;
+FASTEST .
+```
+
+```forth
+INCLUDE trip.fth  \ 90
+LOCATE SPEED
+\ trip.fth:4
+\ : SPEED ( km hours -- km/h )  / ;
+WHERE SPEED  \ trip.fth:5: : FASTEST ( -- km/h )  0  4 0 DO  I LEG SPEED MAX  LOOP ;
+```
+
+`EDIT SPEED` opens the file in your text editor at that line, and `SEE SPEED` shows only the definition, which works for a word defined at the prompt too, where there's no file to show.
+
+Once a bug is fixed, a test keeps it from coming back, as the [testing guide](Testing.md) shows.
 
 ## Tasks
 
@@ -243,28 +268,3 @@ Calls  Working  Waiting  Word
 Working is how long a word took from start to finish, counting the words that it used, but not the time that it spent waiting. Waiting is the time that it spent waiting, in `MS`, for a channel, for the network or another program, or while other tasks took their turns, and it's blank when there was none. `REPORT` took as long as `COUNTING`, but nearly all of it was waiting for the count to come through the channel. The time goes in `PRIME?`, which tries every number below `n` as a divisor, when stopping at its square root would be enough.
 
 The table comes whenever the program ends, whether it finishes, fails or leaves with `BYE`, and it goes to standard error, so the program's own output can still go to a file or a pipe. Counting takes time too, so a word that uses many short words looks slower than it is. At the prompt, `' REPORT PROFILE` does the same for one word, and `BENCH` runs a word many times and prints its average and fastest times, which is the way to compare two versions of `PRIME?`.
-
-## Finding the code
-
-Once you know which word is wrong, `LOCATE` shows the file and the line where it was defined, along with its definition, and `WHERE` lists each line of your definitions that uses it. Here they look at `trip.fth` with its data fixed:
-
-```forth trip.fth
-CREATE DISTANCES  120 , 90 , 45 , 60 ,
-CREATE HOURS  2 , 1 , 1 , 1 ,
-: LEG ( n -- km hours )  CELLS DUP DISTANCES + @  SWAP HOURS + @ ;
-: SPEED ( km hours -- km/h )  / ;
-: FASTEST ( -- km/h )  0  4 0 DO  I LEG SPEED MAX  LOOP ;
-FASTEST .
-```
-
-```forth
-INCLUDE trip.fth  \ 90
-LOCATE SPEED
-\ trip.fth:4
-\ : SPEED ( km hours -- km/h )  / ;
-WHERE SPEED  \ trip.fth:5: : FASTEST ( -- km/h )  0  4 0 DO  I LEG SPEED MAX  LOOP ;
-```
-
-`EDIT SPEED` opens the file in your text editor at that line, and `SEE SPEED` shows only the definition, which works for a word defined at the prompt too, where there's no file to show.
-
-Once a bug is fixed, a test keeps it from coming back, as the [testing guide](Testing.md) shows.

@@ -28,13 +28,13 @@ On Linux, the `sqlite` package needs libsqlite3, which Fedora, openSUSE, Arch, A
 
 Images with no package manager, such as Google's distroless images and Ubuntu's chiseled .NET images, can't install it, so copy it in from a build stage of the same distribution instead, such as debian:12 for distroless's debian12 images or ubuntu:24.04 for the chiseled noble ones. Copy libsqlite3.so.0 and the libraries that `ldd` lists for it into the final image's /usr/lib, leaving out the C library's, which the image already has.
 
-The driver uses whichever SQLite the system has, and older ones lack some of the newer SQL: Red Hat Enterprise Linux 9's SQLite, 3.34, has no `->>` operator, `STRICT` tables, `RETURNING` or math functions, and Ubuntu 22.04's, 3.37, has no `->>`. A program that has to run there keeps to the rest.
+The driver uses whichever SQLite the system has, and older ones lack some of the newer SQL: Red Hat Enterprise Linux 9's SQLite, 3.34, has no `->>` operator, `STRICT` tables, `RETURNING` or math functions, and Ubuntu 22.04's, 3.37, has no `->>`. If your program has to run there, keep to the rest.
 
 ## Paths
 
 `/` separates folders on every system, Windows included, so a program that writes its paths with `/` works everywhere, and `GLOB`'s patterns always use it. On Windows, `\` separates folders too, for `BASENAME`, `DIRNAME`, `PATH-CLEAN` and the words that open files, and `FULL-PATH` gives a path that starts with the drive, such as `C:\`, with `\` between folders, as the system does. `PATH-CLEAN` and `RELATIVE-PATH` leave `/` between folders everywhere. There's no path between two drives, so `RELATIVE-PATH` throws -24 for one.
 
-Linux's file systems count capital and small letters as different in names, and macOS's and Windows' usually don't, so `RELATIVE-PATH`, `--build`'s check that it isn't writing over the program, and `--test FILE:LINE` ignore case there. A program that has to run everywhere spells each name the same way every time. On Windows, `REAL-PATH` follows junctions as well as symbolic links.
+Linux's file systems count capital and small letters as different in names, and macOS's and Windows' usually don't, so `RELATIVE-PATH`, `--build`'s check that it isn't writing over the program, and `--test FILE:LINE` ignore case there. If your program has to run everywhere, spell each name the same way every time. On Windows, `REAL-PATH` follows junctions as well as symbolic links.
 
 The folders for your own files come from the environment, so they differ by system:
 
@@ -53,7 +53,7 @@ Files on Linux and macOS have permissions, and on Windows only a read-only setti
 
 ## Line endings
 
-Ian's Forth reads and writes text as UTF-8 on every system. `WRITE-LINE` ends each line with a line feed alone, on Windows too, which every editor there reads. `CR` and Ian's Forth's own messages end lines on standard output as the system does, so on Windows they write a carriage return and a line feed, and a script there that compares what a program prints strips the carriage returns first, as `tr -d '\r'` does. `READ-LINE` takes a line feed, a carriage return and a line feed, or a carriage return alone as the end of a line, so files written on Windows read the same everywhere, and so do Forth files: a program checked out on Windows with git's line endings loads as it does on Linux.
+Ian's Forth reads and writes text as UTF-8 on every system. `WRITE-LINE` ends each line with a line feed alone, on Windows too, which every editor there reads. `CR` and Ian's Forth's own messages end lines on standard output as the system does, so on Windows they write a carriage return and a line feed. If a script there compares what a program prints, strip the carriage returns first, as `tr -d '\r'` does. `READ-LINE` takes a line feed, a carriage return and a line feed, or a carriage return alone as the end of a line, so files written on Windows read the same everywhere, and so do Forth files: a program checked out on Windows with git's line endings loads as it does on Linux.
 
 `--get` writes a `.gitattributes` file in a project's `packages` folder that tells git to leave the line endings of the files there alone, so their hashes match `project.lock` on Windows too.
 
@@ -69,7 +69,7 @@ Windows has no signals, so Ctrl+C and Ctrl+Break come as signal 2, and closing t
 
 On Linux and macOS, a signal can make a C function that waits return early, as usleep does with EINTR, and for a function marked `BLOCKING`, Ctrl+C, SIGTERM or SIGHUP then throws -28 as it returns.
 
-On Linux and macOS, an exit status is from 0 to 255, so `(BYE)` keeps only the lowest 8 bits of its number, and a program that means to run everywhere keeps to those.
+On Linux and macOS, an exit status is from 0 to 255, so `(BYE)` keeps only the lowest 8 bits of its number. If your program means to run everywhere, keep to those.
 
 ## Running programs
 
