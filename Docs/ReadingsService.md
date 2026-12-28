@@ -79,7 +79,7 @@ The records go in a vector, a list that grows as it needs to. `STATION-OF` finds
 : STATION-OF ( vector addr u -- station )
     {: stations name len :}
     stations @ 0 ?DO
-        I stations NTH @  DUP STATION.NAME name len COMPARE 0= IF  UNLOOP EXIT  THEN  DROP
+        I stations NTH @  DUP STATION.NAME name len STR= IF  UNLOOP EXIT  THEN  DROP
     LOOP
     STATION ALLOCATE THROW  len OVER STATION.LENGTH !  name OVER STATION.TEXT len CHARS MOVE
     DUP stations PUSH ;
@@ -297,8 +297,8 @@ S" help.txt" TEMPLATE-IN VALUE HELP-TEMPLATE
 : ANSWERED ( addr u -- )
     BUILT $FREE  TRIM
     2DUP S" json " STRING-PREFIX? DUP AS-JSON !  IF  5 /STRING TRIM  THEN
-    2DUP S" latest" COMPARE 0= IF  2DROP .LATEST EXIT  THEN
-    2DUP S" help" COMPARE 0= IF  2DROP .HELP EXIT  THEN
+    2DUP S" latest" STR= IF  2DROP .LATEST EXIT  THEN
+    2DUP S" help" STR= IF  2DROP .HELP EXIT  THEN
     2DUP S" ^day\s+(\S+)\s+(\S+)$" MATCH? IF  2DROP DAY-REQUEST .DAY EXIT  THEN
     -24 -ROT S" Unknown request: %s. Try help." FORMAT THROW$ ;
 S" json day shed 2026-12-14" ANSWERED
@@ -356,7 +356,7 @@ ALSO NET
             S" too-long" CLOSING  EXIT
         THEN
         buffer SWAP TRIM  DUP 0= IF  2DROP  ELSE
-            2DUP S" quit" COMPARE 0= IF  2DROP S" quit" CLOSING  EXIT  THEN
+            2DUP S" quit" STR= IF  2DROP S" quit" CLOSING  EXIT  THEN
             2DUP socket REPLY  S" request" LOG-FIELD  S" Answered" LOG-INFO
         THEN
     REPEAT  DROP  S" closed" CLOSING ;
@@ -528,7 +528,7 @@ END-STRUCTURE
 : STATION-OF ( vector addr u -- station )
     {: stations name len :}
     stations @ 0 ?DO
-        I stations NTH @  DUP STATION.NAME name len COMPARE 0= IF  UNLOOP EXIT  THEN  DROP
+        I stations NTH @  DUP STATION.NAME name len STR= IF  UNLOOP EXIT  THEN  DROP
     LOOP
     STATION ALLOCATE THROW  len OVER STATION.LENGTH !  name OVER STATION.TEXT len CHARS MOVE
     DUP stations PUSH ;
@@ -642,8 +642,8 @@ END-STRUCTURE
 : ANSWERED ( addr u -- )
     BUILT $FREE  TRIM
     2DUP S" json " STRING-PREFIX? DUP AS-JSON !  IF  5 /STRING TRIM  THEN
-    2DUP S" latest" COMPARE 0= IF  2DROP .LATEST EXIT  THEN
-    2DUP S" help" COMPARE 0= IF  2DROP .HELP EXIT  THEN
+    2DUP S" latest" STR= IF  2DROP .LATEST EXIT  THEN
+    2DUP S" help" STR= IF  2DROP .HELP EXIT  THEN
     2DUP S" ^day\s+(\S+)\s+(\S+)$" MATCH? IF  2DROP DAY-REQUEST .DAY EXIT  THEN
     -24 -ROT S" Unknown request: %s. Try help." FORMAT THROW$ ;
 
@@ -683,7 +683,7 @@ ALSO NET
             S" too-long" CLOSING  EXIT
         THEN
         buffer SWAP TRIM  DUP 0= IF  2DROP  ELSE
-            2DUP S" quit" COMPARE 0= IF  2DROP S" quit" CLOSING  EXIT  THEN
+            2DUP S" quit" STR= IF  2DROP S" quit" CLOSING  EXIT  THEN
             2DUP socket REPLY  S" request" LOG-FIELD  S" Answered" LOG-INFO
         THEN
     REPEAT  DROP  S" closed" CLOSING ;
@@ -816,14 +816,14 @@ VARIABLE ANSWERED-TEXT
 
 TESTING answers
 
-T{ S" latest" ASKED S\" Latest readings, on 2026-12-14\nStation  Humidity  Time\ngarden        59%  09:31 UTC\nshed          63%  09:30 UTC\n\n" COMPARE -> 0 }T
-T{ S" json latest" ASKED S\" {\"day\":\"2026-12-14\",\"stations\":[{\"name\":\"garden\",\"humidity\":59,\"time\":\"2026-12-14T09:31:00Z\"},{\"name\":\"shed\",\"humidity\":63,\"time\":\"2026-12-14T09:30:00Z\"}]}\n" COMPARE -> 0 }T
-T{ S" day garden 2026-12-14" ASKED S\" garden on 2026-12-14, 2 readings\nLowest   52%  at 09:30 UTC\nHighest  59%  at 09:31 UTC\nMean     56%\n\n" COMPARE -> 0 }T
-T{ S" day porch 2026-12-14" ASKED S\" error: No readings from porch on 2026-12-14.\n\n" COMPARE -> 0 }T
-T{ S" json day ../secret 2026-12-14" ASKED S\" {\"error\":\"Requires a station's name of lowercase letters, digits and hyphens, not ../secret.\"}\n" COMPARE -> 0 }T
-T{ S" day garden 2026-12-15" ASKED S\" error: No readings on 2026-12-15.\n\n" COMPARE -> 0 }T
-T{ S" day garden tomorrow" ASKED S\" error: Requires a day such as 2026-12-14, not tomorrow.\n\n" COMPARE -> 0 }T
-T{ S" weather" ASKED S\" error: Unknown request: weather. Try help.\n\n" COMPARE -> 0 }T
+T{ S" latest" ASKED S\" Latest readings, on 2026-12-14\nStation  Humidity  Time\ngarden        59%  09:31 UTC\nshed          63%  09:30 UTC\n\n" STR= -> TRUE }T
+T{ S" json latest" ASKED S\" {\"day\":\"2026-12-14\",\"stations\":[{\"name\":\"garden\",\"humidity\":59,\"time\":\"2026-12-14T09:31:00Z\"},{\"name\":\"shed\",\"humidity\":63,\"time\":\"2026-12-14T09:30:00Z\"}]}\n" STR= -> TRUE }T
+T{ S" day garden 2026-12-14" ASKED S\" garden on 2026-12-14, 2 readings\nLowest   52%  at 09:30 UTC\nHighest  59%  at 09:31 UTC\nMean     56%\n\n" STR= -> TRUE }T
+T{ S" day porch 2026-12-14" ASKED S\" error: No readings from porch on 2026-12-14.\n\n" STR= -> TRUE }T
+T{ S" json day ../secret 2026-12-14" ASKED S\" {\"error\":\"Requires a station's name of lowercase letters, digits and hyphens, not ../secret.\"}\n" STR= -> TRUE }T
+T{ S" day garden 2026-12-15" ASKED S\" error: No readings on 2026-12-15.\n\n" STR= -> TRUE }T
+T{ S" day garden tomorrow" ASKED S\" error: Requires a day such as 2026-12-14, not tomorrow.\n\n" STR= -> TRUE }T
+T{ S" weather" ASKED S\" error: Unknown request: weather. Try help.\n\n" STR= -> TRUE }T
 
 TESTING the server
 
@@ -854,12 +854,12 @@ VARIABLE HEARD
 T{ 8796 2 STARTED  S" localhost" 8796 OPEN-SOCKET TO ALICE -> }T
 T{ S" latest" ALICE WRITE-LINE THROW  ALICE HEAR S\" Latest readings, on 2026-12-14\n" STRING-PREFIX? -> TRUE }T
 T{ S" quit" ALICE WRITE-LINE THROW  ALICE CLOSED? -> TRUE }T
-T{ ALICE CLOSE-SOCKET  LOG-LINES S\" INFO Answered task=CONVERSE request=latest\nINFO Closed a connection task=CONVERSE reason=quit\n" COMPARE -> 0 }T
+T{ ALICE CLOSE-SOCKET  LOG-LINES S\" INFO Answered task=CONVERSE request=latest\nINFO Closed a connection task=CONVERSE reason=quit\n" STR= -> TRUE }T
 
 CREATE LONG-REQUEST  300 ALLOT  LONG-REQUEST 300 CHAR x FILL
-T{ S" localhost" 8796 OPEN-SOCKET TO ALICE  LONG-REQUEST 300 ALICE WRITE-LINE THROW  ALICE HEAR S\" error: Requires a request of at most 256 characters.\n\n" COMPARE -> 0 }T
+T{ S" localhost" 8796 OPEN-SOCKET TO ALICE  LONG-REQUEST 300 ALICE WRITE-LINE THROW  ALICE HEAR S\" error: Requires a request of at most 256 characters.\n\n" STR= -> TRUE }T
 T{ ALICE CLOSED? -> TRUE }T
-T{ ALICE CLOSE-SOCKET  LOG-LINES S\" INFO Closed a connection task=CONVERSE reason=too-long\n" COMPARE -> 0 }T
+T{ ALICE CLOSE-SOCKET  LOG-LINES S\" INFO Closed a connection task=CONVERSE reason=too-long\n" STR= -> TRUE }T
 
 T{ S" localhost" 8796 OPEN-SOCKET TO ALICE  S" help" ALICE WRITE-LINE THROW  ALICE HEAR NIP 0> -> TRUE }T
 T{ S" localhost" 8796 OPEN-SOCKET TO BOB  S" help" BOB WRITE-LINE THROW  BOB HEAR NIP 0> -> TRUE }T
@@ -868,10 +868,10 @@ T{ ALICE CLOSE-SOCKET  BOB CLOSE-SOCKET  LOG-LINES S\" INFO Stopped task=SERVICE
 
 300 TO IDLE
 T{ 8797 1 STARTED  S" localhost" 8797 OPEN-SOCKET TO ALICE  S" help" ALICE WRITE-LINE THROW  ALICE HEAR NIP 0> -> TRUE }T
-T{ S" localhost" 8797 OPEN-SOCKET TO BOB  BOB HEAR S\" error: Busy, so try again soon.\n\n" COMPARE -> 0 }T
+T{ S" localhost" 8797 OPEN-SOCKET TO BOB  BOB HEAR S\" error: Busy, so try again soon.\n\n" STR= -> TRUE }T
 T{ BOB CLOSED?  ALICE CLOSED? -> TRUE TRUE }T
 T{ ALICE CLOSE-SOCKET  BOB CLOSE-SOCKET  2 STOPPED -> }T
-T{ LOG-LINES S\" INFO Answered task=CONVERSE request=help\nINFO Closed a connection task=ACCEPTOR reason=busy\nINFO Closed a connection task=CONVERSE reason=idle\nINFO Stopped task=SERVICE signal=2\n" COMPARE -> 0 }T
+T{ LOG-LINES S\" INFO Answered task=CONVERSE request=help\nINFO Closed a connection task=ACCEPTOR reason=busy\nINFO Closed a connection task=CONVERSE reason=idle\nINFO Stopped task=SERVICE signal=2\n" STR= -> TRUE }T
 
 LOG-FID CLOSE-FILE THROW  STDERR TO LOG-FID
 LOGGED $FREE  PLAIN $FREE  HEARD $FREE  ANSWERED-TEXT $FREE

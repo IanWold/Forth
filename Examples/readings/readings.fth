@@ -53,7 +53,7 @@ END-STRUCTURE
 : NOT-A-READING ( pass -- )
     BAD-READING  OVER PASS.ROW @  ROT PASS.PATH 2@  S" Row %d of %s isn't a reading." FORMAT THROW$ ;
 
-: HEADER? ( addr u pass -- flag )  PASS.ROW @ 1 =  -ROT S" time" COMPARE 0=  AND ;
+: HEADER? ( addr u pass -- flag )  PASS.ROW @ 1 =  -ROT S" time" STR=  AND ;
 
 : READ-ROW ( pass addr1 u1 ... addrn un n -- pass )
     DUP 2* 1+ PICK {: pass :}

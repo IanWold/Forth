@@ -75,7 +75,7 @@ internal static partial class Words {
             In a program that's run from a file, it shows the file and the line number, as in game.fth:12.
             Numbers on the floating-point stack come after F:.
 
-            ~~ isn't part of the Forth 2012 standard, so other Forths may not have it.
+            ~~ is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: .S, DBG
             """
@@ -136,7 +136,7 @@ internal static partial class Words {
             When there's nothing left to read, such as when the input comes from a file that has ended, it goes through every step without waiting.
             It throws exception -32 if the word wasn't defined with :, because then it doesn't have any steps.
 
-            DBG isn't part of the Forth 2012 standard, so other Forths may not have it.
+            DBG is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: BREAK:, ~~, .S, SEE
             """
@@ -167,8 +167,7 @@ internal static partial class Words {
 
             It can only be used inside a definition.
 
-            BREAK: isn't part of the Forth 2012 standard, so other Forths may not have it.
-            Gforth has it.
+            BREAK: is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: DBG, ~~, .TASKS
             """
@@ -227,7 +226,7 @@ internal static partial class Words {
             Both explain the words in the word lists that come with Ian's Forth, such as JSON, even when those lists aren't in the search order, and the words of the packages that come with it, such as turtle, before REQUIRE loads them.
             When you don't know a word's name, ians-forth --search finds words by what their help says, and ians-forth --words lists the word sets.
 
-            HELP isn't part of the Forth 2012 standard, so other Forths may not have it.
+            HELP is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SEE, WORDS
             """
@@ -343,7 +342,7 @@ internal static partial class Words {
                 \ DUP is built in, in the Stack word set.
                 \ https://ian.wold.guru/Forth/reference.html#DUP
 
-            LOCATE isn't part of the Forth 2012 standard, so other Forths may not have it.
+            LOCATE is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: EDIT, WHERE, SEE, HELP
             """
@@ -404,7 +403,7 @@ internal static partial class Words {
             Changes that you make don't reach Ian's Forth until you load the file again with INCLUDE.
             It throws exception -32 if the word wasn't loaded from a file, and -38 if the file isn't there anymore.
 
-            EDIT isn't part of the Forth 2012 standard, so other Forths may not have it.
+            EDIT is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: LOCATE, WHERE, INCLUDE
             """
@@ -463,7 +462,7 @@ internal static partial class Words {
             It finds the places where a definition runs the word, including in quotations, and where ['], POSTPONE, TO, IS or ACTION-OF name it.
             It doesn't look at what you typed outside of definitions.
 
-            WHERE isn't part of the Forth 2012 standard, so other Forths may not have it.
+            WHERE is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: LOCATE, EDIT, SEE
             """
@@ -749,9 +748,9 @@ internal static partial class Words {
             So a program that never searches SQL can have a STEP of its own without a warning.
             The PROJECT word list doesn't count, since only project files use it, so a program can have a MAIN of its own too.
 
+            WARNINGS is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
             Gforth's WARNINGS has levels too, where -2 adds warnings for beginners, -3 adds pedantic warnings, and -4 makes warnings into errors.
             Here, -2 and below add the redefined warning for your own words, and any other number but 0 gives the usual warnings.
-            WARNINGS isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: (, :, HELP, REQUIRE
             """

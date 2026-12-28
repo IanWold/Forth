@@ -11,12 +11,12 @@ TESTING PARSE-REQUEST
 
 T{ LINE PARSED? -> TRUE }T
 T{ PARSED REQUEST.TIME @ -> S" 2026-12-14T09:30:00Z" S>TIME? DROP }T
-T{ CLIENT $@ S" 192.0.2.17" COMPARE -> 0 }T
-T{ PATH $@ S" /readings" COMPARE -> 0 }T
+T{ CLIENT $@ S" 192.0.2.17" STR= -> TRUE }T
+T{ PATH $@ S" /readings" STR= -> TRUE }T
 T{ PARSED REQUEST.STATUS @ PARSED REQUEST.MS @ -> 200 12 }T
 
 T{ S" 2026-12-14T09:34:00Z 192.0.2.21 POST /readings/latest?station=3 201 0 1ms" PARSED? -> TRUE }T
-T{ PATH $@ S" /readings/latest?station=3" COMPARE -> 0 }T
+T{ PATH $@ S" /readings/latest?station=3" STR= -> TRUE }T
 T{ PARSED REQUEST.STATUS @ PARSED REQUEST.MS @ -> 201 1 }T
 
 TESTING lines that aren't requests

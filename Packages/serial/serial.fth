@@ -314,8 +314,8 @@ PUBLIC
 \G It throws exception -276 if it can't open the port, as when the port isn't there, another program is using it, or you aren't allowed to use it, and -24 if n is below 1.
 \G On Linux, you usually need to be in the dialout group to use serial ports.
 \G
-\G OPEN-SERIAL isn't part of the Forth 2012 standard, so other Forths may not have it.
-\G Gforth has it in unix/serial.fs, where the speed is a constant such as B115200 rather than the number.
+\G OPEN-SERIAL is in Gforth's unix/serial.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+\G There the speed is a constant such as B115200 rather than the number.
 \G
 \G See also: EACH-SERIAL-PORT, CLOSE-FILE, READ-LINE, WRITE-LINE, READ-SOCKET, OPEN-TEXT
 

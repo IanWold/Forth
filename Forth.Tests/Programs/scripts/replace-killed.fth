@@ -10,12 +10,12 @@ VARIABLE LEFT
 : START-CHILD ( addr u -- )  PROGRAM-PATH  EXECUTABLE-PATH 2SWAP 2 R/O OPEN-PROGRAM THROW TO CHILD ;
 : HEARD ( -- addr u )  PAD 256 CHILD READ-LINE THROW DROP  PAD SWAP ;
 : STOP-CHILD ( -- n )  CHILD 200 ['] CLOSE-PIPE ['] TIMEOUT-EXECUTE CATCH  >R DROP 2DROP R> ;
-: HOLDS? ( addr1 u1 addr2 u2 -- flag )  2SWAP SLURP-FILE 2DUP 2>R S= 2R> DROP FREE THROW ;
+: HOLDS? ( addr1 u1 addr2 u2 -- flag )  2SWAP SLURP-FILE 2DUP 2>R STR= 2R> DROP FREE THROW ;
 : NOTE-HIDDEN ( addr u -- )  OVER C@ [CHAR] . = IF LEFT $! ELSE 2DROP THEN ;
 : FIND-HIDDEN ( -- )  S" ." OPEN-DIR THROW >R  BEGIN PAD 256 R@ READ-DIR THROW WHILE PAD SWAP NOTE-HIDDEN REPEAT DROP  R> CLOSE-DIR THROW ;
 
 T{ S" Old settings, all of them" S" settings.txt" SPIT-FILE -> }T
-T{ S" replacing/half.fth" START-CHILD  HEARD S" halfway" S= -> TRUE }T
+T{ S" replacing/half.fth" START-CHILD  HEARD S" halfway" STR= -> TRUE }T
 T{ STOP-CHILD -> -292 }T
 T{ S" settings.txt" S" Old settings, all of them" HOLDS? -> TRUE }T
 T{ FIND-HIDDEN  LEFT $@ S" .settings.txt.ians-forth-" STRING-PREFIX?  LEFT $@ S" New sett" HOLDS? -> TRUE TRUE }T

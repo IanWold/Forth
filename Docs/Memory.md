@@ -62,7 +62,7 @@ Giving something back as soon as you've used it works until a word in between th
 
 ```forth
 : SAME-FILE? ( addr1 u1 addr2 u2 -- flag )
-    SLURP-FILE OVER FREE-LATER DROP  2SWAP SLURP-FILE OVER FREE-LATER DROP  COMPARE 0= ;
+    SLURP-FILE OVER FREE-LATER DROP  2SWAP SLURP-FILE OVER FREE-LATER DROP  STR= ;
 S" note.txt" S" note.txt" ' SAME-FILE? SCOPE-EXECUTE .  \ -1
 ```
 
@@ -73,7 +73,7 @@ A word that needs two short-lived strings at once copies the first with `SAVE-ME
 ```forth
 : SAME-HASH? ( addr1 u1 addr2 u2 -- flag )
     2SWAP SHA256 SAVE-MEM  OVER FREE-LATER DROP
-    2SWAP SHA256 COMPARE 0= ;
+    2SWAP SHA256 STR= ;
 S" one" S" one" ' SAME-HASH? SCOPE-EXECUTE .  \ -1
 ```
 

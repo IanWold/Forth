@@ -3,9 +3,9 @@ INCLUDE ../tester.fth
 
 2VARIABLE PRINTED  2VARIABLE COMPLAINED
 : RAN ( addr1 u1 addr2 u2 -- n )  COMPLAINED 2!  PRINTED 2!  $? ;
-: PRINTED? ( addr u -- flag )  PRINTED 2@ S= ;
-: COMPLAINED? ( addr u -- flag )  COMPLAINED 2@ S= ;
-: COMPLAINED-FIRST? ( addr u -- flag )  COMPLAINED 2@ 2 PICK MIN S= ;
+: PRINTED? ( addr u -- flag )  PRINTED 2@ STR= ;
+: COMPLAINED? ( addr u -- flag )  COMPLAINED 2@ STR= ;
+: COMPLAINED-FIRST? ( addr u -- flag )  COMPLAINED 2@ 2 PICK MIN STR= ;
 
 TESTING PARSE-SETTINGS with no settings file
 
@@ -70,7 +70,7 @@ T{ S" " PRINTED? -> TRUE }T
 T{ S\" TIDES_DAYS needs a number, not x.\n--every needs a duration such as 30s, not -5s.\nUnknown option --nope.\n--feet doesn't take a value.\n\nOptions:\n  -s, --station=TEXT  The tide station's id, such as 9414290 (required)\n  -d, --days=N        How many days to show, from 1 to 14 (default 3)\n  --every=DURATION    How far apart the rows are (default 1h)\n  --feet              Show heights in feet\n  --config=FILE       Where to read settings from (default tides.json)\n  -h, --help          Print this help\n\nSettings come from tides.json, then environment variables such as TIDES_STATION, then these options, each overriding the one before.\n" COMPLAINED? -> TRUE }T
 
 T{ EXECUTABLE-PATH S" tides.fth" S" --nope" S" --help" 4 RUN-ERRORS RAN -> 0 }T
-T{ S\" Options:\n  -s, --station=TEXT" PRINTED 2@ 2 PICK MIN S= -> TRUE }T
+T{ S\" Options:\n  -s, --station=TEXT" PRINTED 2@ 2 PICK MIN STR= -> TRUE }T
 T{ S" " COMPLAINED? -> TRUE }T
 S" " S" TIDES_DAYS" SETENV
 

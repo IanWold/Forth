@@ -711,7 +711,7 @@ public partial class ScriptTests {
                 """
                 : SPEND ( -- )  20 0 ?DO  I N>S 2DROP  LOOP ;
                 TASK SPENDER  SPENDER CONSTRUCT
-                T{ ' SPEND SPENDER START-TASK PAUSE  S" abc" GZIP GUNZIP S" abc" COMPARE -> 0 }T
+                T{ ' SPEND SPENDER START-TASK PAUSE  S" abc" GZIP GUNZIP S" abc" STR= -> TRUE }T
                 T{ S" abc" DEFLATE INFLATE S" abc" COMPARE  S" a b" TABULATE NIP -> 0 3 }T
                 : WRITE-PACKED ( fileid -- )  >R S" abc" GZIP R> WRITE-FILE THROW ;
                 S" packed.gz" W/O BIN ' WRITE-PACKED CREATE-FILE-EXECUTE
@@ -751,8 +751,8 @@ public partial class ScriptTests {
             (
                 "late-test.fth",
                 """
-                T{ 3 N>S SAVE-MEM OVER FREE-LATER DROP  4 N>S 2DROP  S" 3" COMPARE -> 0 }T
-                T{ 3 N>S  4 N>S 2DROP  S" 3" COMPARE -> 0 }T
+                T{ 3 N>S SAVE-MEM OVER FREE-LATER DROP  4 N>S 2DROP  S" 3" STR= -> TRUE }T
+                T{ 3 N>S  4 N>S 2DROP  S" 3" STR= -> TRUE }T
                 """
             ),
         ]) {
@@ -762,7 +762,7 @@ public partial class ScriptTests {
         Assert.Equal(("2 tests passed.\n", "", 0), await Test("--test", "rounds-test.fth"));
         Assert.Equal(("7 tests passed.\n", "", 0), await Test("--test", "lifetimes-test.fth"));
         Assert.Equal(("5 tests passed.\nhanded-test.fth left 1 block of memory allocated:\nhanded-test.fth:12: SCOPE-EXECUTE\n", "", 0), await Test("--test", "handed-test.fth"));
-        Assert.Equal(("1 test passed, 1 failed.\n", "late-test.fth:2:30: error: COMPARE: Invalid address range. [-9]\n", 1), await Test("--test", "late-test.fth"));
+        Assert.Equal(("1 test passed, 1 failed.\n", "late-test.fth:2:30: error: STR=: Invalid address range. [-9]\n", 1), await Test("--test", "late-test.fth"));
         Assert.Equal(("0 \n", "", 0), await Test("late-test.fth", "-e", "#ERRORS @ . CR BYE"));
         Assert.Equal(
             ("2 tests passed.\nleak-test.fth left 3 blocks of memory allocated and 1 file open:\nleak-test.fth:2: SCRATCH\nleak-test.fth:4: OPEN-FILE\nleak-test.fth:5: TABLE\nleak-test.fth:10: PAUSE in task HELPER\n", "", 0),

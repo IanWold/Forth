@@ -16,9 +16,9 @@ VARIABLE OUT
 TESTING WRITE-STATIONS-JSON
 
 : JSON-OF-TWO ( -- addr u )  [: 2 NEW-SITES  DUP GARDEN  DUP SHED  ['] WRITE-STATIONS-JSON WRITTEN ;] SCOPE-EXECUTE ;
-T{ JSON-OF-TWO S\" {\"stations\":[{\"name\":\"garden\",\"latest\":{\"time\":\"2026-12-14T09:32:00Z\",\"humidity\":66},\"recent\":[{\"time\":\"2026-12-14T09:30:00Z\",\"humidity\":52},{\"time\":\"2026-12-14T09:31:00Z\",\"humidity\":59},{\"time\":\"2026-12-14T09:32:00Z\",\"humidity\":66}]},{\"name\":\"shed\",\"latest\":null,\"recent\":[]}]}\n" COMPARE -> 0 }T
+T{ JSON-OF-TWO S\" {\"stations\":[{\"name\":\"garden\",\"latest\":{\"time\":\"2026-12-14T09:32:00Z\",\"humidity\":66},\"recent\":[{\"time\":\"2026-12-14T09:30:00Z\",\"humidity\":52},{\"time\":\"2026-12-14T09:31:00Z\",\"humidity\":59},{\"time\":\"2026-12-14T09:32:00Z\",\"humidity\":66}]},{\"name\":\"shed\",\"latest\":null,\"recent\":[]}]}\n" STR= -> TRUE }T
 : JSON-OF-NONE ( -- addr u )  [: 0 NEW-SITES  ['] WRITE-STATIONS-JSON WRITTEN ;] SCOPE-EXECUTE ;
-T{ JSON-OF-NONE S\" {\"stations\":[]}\n" COMPARE -> 0 }T
+T{ JSON-OF-NONE S\" {\"stations\":[]}\n" STR= -> TRUE }T
 
 TESTING WRITE-PAGE
 

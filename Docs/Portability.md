@@ -11,7 +11,7 @@ $ ians-forth --help dup | grep -c standard
 0
 ```
 
-Some of the words Ian's Forth adds come from Gforth or from the next standard, and keep their names, so another Forth may have them too, as [Where the extensions come from](Extensions.md#where-the-extensions-come-from) describes. Code that has to run on any standard Forth can't count on them, though.
+Some of the words Ian's Forth adds come from Gforth or from the next standard, and keep their names, so another Forth may have them too, and their help says so, as [Where the extensions come from](Extensions.md#where-the-extensions-come-from) describes. Code that has to run on any standard Forth can't count on them, though.
 
 For a whole program, `ians-forth --portability` asks about every word at once. It reads the program's files without running them, as `--check` does, including the branches of `[IF]` for every platform, and lists each word they use that isn't in the 2012 standard, with every place it's used. This program charts the day's rain with the `turtle` package. Save it as `rain.fth`:
 
@@ -30,7 +30,9 @@ Words in rain.fth that aren't part of the Forth 2012 standard:
 Ian's Forth's own:
   FREE-LATER     rain.fth:4:40
   SCOPE-EXECUTE  rain.fth:5:21
-  SLURP-FILE     rain.fth:4:23
+
+Gforth has them too:
+  SLURP-FILE  rain.fth:4:23
 
 The turtle package:
   REQUIRE turtle  rain.fth:1:1
@@ -40,7 +42,7 @@ The turtle package:
 Behavior that the standard leaves to each system, such as the size of a cell, isn't in this report: https://ian.wold.guru/Forth/portability.html#differences-that-catch-code-out
 ```
 
-The report groups the words by where they come from: Ian's Forth's own, a package's, or tied to a platform, which is the C interface, signals, the shell that `SYSTEM` runs commands in, and any package that uses them, such as `serial`. `REQUIRE turtle` is listed with its package, since another Forth's `REQUIRE` would look for a file named `turtle`, but the program's own words, such as `BAR`, aren't listed, since what they're made of already is. A word that's in the next standard, or in `ttester.fs`, which the standard's own tests load, says so beside its name.
+The report groups the words by where they come from: Ian's Forth's own, the ones Gforth has too, a package's, or tied to a platform, which is the C interface, signals, the shell that `SYSTEM` runs commands in, and any package that uses them, such as `serial`. `REQUIRE turtle` is listed with its package, since another Forth's `REQUIRE` would look for a file named `turtle`, but the program's own words, such as `BAR`, aren't listed, since what they're made of already is. A word that's in the next standard, or in `ttester.fs`, which the standard's own tests load, says so beside its name, and so does a word that Gforth has only once one of its files is loaded, such as `OPEN-SOCKET`, which is in `unix/socket.fs`.
 
 A word that the report can't work out without running the program, such as one that a defining word of the program's own makes, or one that Ian's Forth doesn't have in a branch of `[IF]` for another platform, is listed as not known rather than left out, so the report never says that a program is portable, only what it found. It doesn't cover the [differences](#differences-that-catch-code-out) in what the standard leaves to each Forth, either, since a word can be standard and a use of it still not portable. The language server can mark the same words as you type, once you turn on its setting, as [Editing Ian's Forth](Editing.md#marking-words-outside-the-standard) shows, and `--json` gives the report as a JSON document, as [JSON output of the command line](JsonCliOutput.md#portability) describes.
 

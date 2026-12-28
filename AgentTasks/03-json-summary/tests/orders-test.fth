@@ -5,7 +5,7 @@ VARIABLE REPORTED
 : SUMMARIZE ( addr u -- status )
     S" ians-forth" S" orders.fth" 2ROT 3 RUN-ERRORS  REPORTED KEEP  PRINTED KEEP  $? ;
 : TRIMMED ( addr u -- addr2 u2 )  S" (?m)[ \t]+$" S" " REPLACE-ALL ;
-: PRINTED? ( addr u -- flag )  PRINTED $@ TRIMMED COMPARE 0= ;
+: PRINTED? ( addr u -- flag )  PRINTED $@ TRIMMED STR= ;
 : REPORTED? ( addr u -- flag )  REPORTED $@ 2SWAP SEARCH NIP NIP ;
 
 TESTING a week of orders

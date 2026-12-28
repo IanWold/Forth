@@ -16,7 +16,7 @@ internal static partial class Words {
             File names that aren't full paths, such as notes.txt or data/notes.txt, are in the current folder.
             It starts as the folder where you ran ians-forth, and SET-DIR changes it.
 
-            GET-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+            GET-DIR is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SET-DIR, OPEN-DIR, PAD
             """,
@@ -55,7 +55,7 @@ internal static partial class Words {
             The words that take a name then leave the ior they leave for a missing file, such as -69 from OPEN-FILE, and FULL-PATH and RELATIVE-PATH throw -263.
             Everything else carries on as before, so an error still shows where it happened.
 
-            SET-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+            SET-DIR is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: GET-DIR, MAKE-DIR, PROGRAM-DIR-EXECUTE, INCLUDED
             """
@@ -87,7 +87,7 @@ internal static partial class Words {
 
             Under FILE-SYSTEM-EXECUTE, it reads the folder from that file system instead of the disk.
 
-            OPEN-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+            OPEN-DIR is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: READ-DIR, CLOSE-DIR, GLOB
             """,
@@ -149,7 +149,7 @@ internal static partial class Words {
             The next READ-DIR reads the same name again, so you can try again with a bigger buffer.
             The names don't include . and .., which some other Forths give for the folder itself and the folder it's in.
 
-            READ-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+            READ-DIR is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OPEN-DIR, CLOSE-DIR, DIR-EXISTS?
             """
@@ -193,7 +193,7 @@ internal static partial class Words {
                 S" boxes" OPEN-DIR THROW  DUP CLOSE-DIR .  \ 0
                 CLOSE-DIR .  \ -265
 
-            CLOSE-DIR isn't part of the Forth 2012 standard, so other Forths may not have it.
+            CLOSE-DIR is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OPEN-DIR, READ-DIR
             """
@@ -660,8 +660,7 @@ internal static partial class Words {
             On Windows, \ separates folders too.
             The string is the end of the one it was given, as -TRAILING leaves part of its string, so nothing is copied.
 
-            BASENAME isn't part of the Forth 2012 standard, so other Forths may not have it.
-            It's the same as Gforth's BASENAME.
+            BASENAME is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: DIRNAME, EXTENSION, PATH-JOIN
             """,
@@ -686,8 +685,7 @@ internal static partial class Words {
             On Windows, \ separates folders too.
             The string is the start of the one it was given, so nothing is copied.
 
-            DIRNAME isn't part of the Forth 2012 standard, so other Forths may not have it.
-            It's the same as Gforth's DIRNAME, which keeps the / at the end too.
+            DIRNAME is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: BASENAME, PATH-JOIN, GET-DIR
             """,

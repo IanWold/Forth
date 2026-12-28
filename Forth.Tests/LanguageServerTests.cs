@@ -192,10 +192,10 @@ public partial class LanguageServerTests {
         string[] marked = [
             "0:1 3 non-standard REQUIRE turtle loads the turtle package, which isn't part of the Forth 2012 standard.",
             "1:1 3 non-standard REQUIRE serial loads the serial package, which is tied to the platform through serial ports.",
-            "2:23 3 non-standard SLURP-FILE is Ian's Forth's own, and isn't part of the Forth 2012 standard.",
+            "2:23 3 non-standard SLURP-FILE is in Gforth, but isn't part of the Forth 2012 standard.",
             "3:5 3 non-standard FORWARD is in the turtle package, and isn't part of the Forth 2012 standard.",
             "4:23 3 non-standard OPEN-SERIAL is tied to the platform through serial ports, in the serial package, and isn't part of the Forth 2012 standard.",
-            "5:4 3 non-standard SQRT isn't part of the Forth 2012 standard, which calls it FSQRT.",
+            "5:7 3 non-standard UPPER is Ian's Forth's own, and isn't part of the Forth 2012 standard.",
         ];
 
         static IEnumerable<string> Shown(JsonArray diagnostics) =>
@@ -229,7 +229,7 @@ public partial class LanguageServerTests {
         : SHOW ( addr u -- )  SLURP-FILE TYPE ;
         100 FORWARD
         S" /dev/ttyACM0" 9600 OPEN-SERIAL DROP
-        2E SQRT F.  [UNDEFINED] EACH-LINE [IF] [THEN]
+        S" x" UPPER TYPE  [UNDEFINED] EACH-LINE [IF] [THEN]
         NOON
 
         """;

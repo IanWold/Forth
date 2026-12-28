@@ -328,25 +328,25 @@ internal static partial class Words {
             Tests a property n times, with random inputs.
             Each time, xt1 makes an input, and xt2 takes it and leaves true if the property holds:
 
-                : TWO-NUMBERS ( -- n1 n2 )  1000 CHOOSE 1000 CHOOSE ;
+                : TWO-NUMBERS ( -- n1 n2 )  1000 RANDOM 1000 RANDOM ;
                 : ADDS-BOTH-WAYS ( n1 n2 -- flag )  2DUP + -ROT SWAP + = ;
                 100 ' TWO-NUMBERS ' ADDS-BOTH-WAYS FOR-ALL
 
-            When the property doesn't hold, FOR-ALL stops, adds 1 to #ERRORS, and prints the input, along with what to set SEED to so that the input comes first the next time:
+            When the property doesn't hold, FOR-ALL stops, adds 1 to #ERRORS, and prints the input, along with the seed that makes the input come first the next time:
 
                 : SMALL ( n1 n2 -- flag )  + 1500 < ;
-                42 TO SEED
+                42 SEED!
                 100 ' TWO-NUMBERS ' SMALL FOR-ALL
                 \ FOR-ALL FAILED: 100 ' TWO-NUMBERS ' SMALL FOR-ALL
                 \ Run 14 of 100 failed with 741 785.
-                \ Set SEED to 1270680123050334796 to run it first.
+                \ Put 1270680123050334796 SEED! before it to run it first.
 
             An exception in xt1 or xt2 counts as the property not holding.
             FOR-ALL counts as one test for ians-forth --test.
 
             FOR-ALL isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: T{, CHOOSE, RANDOM, SEED
+            See also: T{, RANDOM, RND, SEED!
             """
         ] =
             new(state => {
@@ -427,7 +427,7 @@ internal static partial class Words {
 
                         testing.Results?.Add(record);
 
-                        Fail(state, "FOR-ALL FAILED", line, where, $"Run {run} of {count} {what}", $"Set SEED to {seeded} to run it first.");
+                        Fail(state, "FOR-ALL FAILED", line, where, $"Run {run} of {count} {what}", $"Put {seeded} SEED! before it to run it first.");
 
                         return Result.Ok;
                     }
@@ -457,7 +457,7 @@ internal static partial class Words {
             An assertion that isn't compiled is a comment, which costs nothing when the definition runs.
             It can only be used inside a definition.
 
-            ASSERT( isn't part of the Forth 2012 standard, so other Forths may not have it.
+            ASSERT( is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ), ASSERT0(, ASSERT2(, ASSERT-LEVEL, T{
             """
@@ -475,7 +475,7 @@ internal static partial class Words {
 
             It can only be used inside a definition.
 
-            ASSERT0( isn't part of the Forth 2012 standard, so other Forths may not have it.
+            ASSERT0( is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ASSERT(, ASSERT-LEVEL
             """
@@ -493,7 +493,7 @@ internal static partial class Words {
 
             It can only be used inside a definition.
 
-            ASSERT1( isn't part of the Forth 2012 standard, so other Forths may not have it.
+            ASSERT1( is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ASSERT(, ASSERT-LEVEL
             """
@@ -513,7 +513,7 @@ internal static partial class Words {
 
             It can only be used inside a definition.
 
-            ASSERT2( isn't part of the Forth 2012 standard, so other Forths may not have it.
+            ASSERT2( is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ASSERT(, ASSERT3(, ASSERT-LEVEL
             """
@@ -531,7 +531,7 @@ internal static partial class Words {
 
             It can only be used inside a definition.
 
-            ASSERT3( isn't part of the Forth 2012 standard, so other Forths may not have it.
+            ASSERT3( is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ASSERT(, ASSERT2(, ASSERT-LEVEL
             """
@@ -549,7 +549,7 @@ internal static partial class Words {
             It throws exception -22 if there's no assertion to end.
             It can only be used inside a definition.
 
-            ) isn't part of the Forth 2012 standard, so other Forths may not have it.
+            ) is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ASSERT(
             """
@@ -576,7 +576,7 @@ internal static partial class Words {
                 : HALF ( n -- n/2 )  ASSERT( DUP 2 MOD 0= )  2/ ;
                 7 HALF .  \ 3
 
-            ASSERT-LEVEL isn't part of the Forth 2012 standard, so other Forths may not have it.
+            ASSERT-LEVEL is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ASSERT(, ASSERT0(, ASSERT2(, ASSERT3(
             """

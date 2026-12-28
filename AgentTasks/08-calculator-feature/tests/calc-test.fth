@@ -2,7 +2,7 @@ VARIABLE PRINTED
 
 : CALCULATE ( addr u -- status )  S" ians-forth" S" calc.fth" 2 RUN-WITH  2DUP PRINTED $!  DROP FREE THROW  $? ;
 : TRIMMED ( addr u -- addr2 u2 )  S" (?m)[ \t]+$" S" " REPLACE-ALL ;
-: PRINTED? ( addr u -- flag )  PRINTED $@ TRIMMED COMPARE 0= ;
+: PRINTED? ( addr u -- flag )  PRINTED $@ TRIMMED STR= ;
 
 TESTING powers
 T{ S\" 2 ^ 10\n" CALCULATE -> 0 }T

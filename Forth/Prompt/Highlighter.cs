@@ -115,7 +115,7 @@ internal static partial class Highlighter {
                     reading.Flag = 0;
                     break;
 
-                case "0=" or "NOT":
+                case "0=":
                     reading.Flag = flag is { } value ? value == 0 ? -1 : 0 : null;
                     break;
 

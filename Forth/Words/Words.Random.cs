@@ -2,19 +2,19 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet RandomWords() => new("Random numbers") {
-        ["RANDOM", """
+        ["RND", """
             ( -- u )
 
             Leaves a random number, which can be any number that fits in a cell.
 
-                42 TO SEED  RANDOM U.  \ 13679457532755275413
+                42 SEED!  RND U.  \ 13679457532755275413
 
-            Use CHOOSE for a random number in a smaller range.
-            The numbers are different each time that Ian's Forth starts, unless you set SEED first.
+            Use RANDOM for a random number in a smaller range.
+            The numbers are different each time that Ian's Forth starts, unless you set the seed with SEED! first.
 
-            RANDOM isn't part of the Forth 2012 standard, and in Gforth it takes a number and works like CHOOSE.
+            RND is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CHOOSE, FRANDOM, SEED
+            See also: RANDOM, FRANDOM, SEED!
             """
         ] =
             new(state => {
@@ -22,19 +22,19 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["CHOOSE", """
+        ["RANDOM", """
             ( u1 -- u2 )
 
             Leaves a random number from 0 up to u1, not including u1 itself.
 
-                : ROLL-DIE ( -- n )  6 CHOOSE 1+ ;
-                42 TO SEED  ROLL-DIE . ROLL-DIE . ROLL-DIE .  \ 5 1 2
+                : ROLL-DIE ( -- n )  6 RANDOM 1+ ;
+                42 SEED!  ROLL-DIE . ROLL-DIE . ROLL-DIE .  \ 5 1 2
 
             It leaves 0 if u1 is 0.
 
-            CHOOSE isn't part of the Forth 2012 standard, so other Forths may not have it.
+            RANDOM is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: RANDOM, FRANDOM, SHUFFLE, SEED
+            See also: RND, FRANDOM, SHUFFLE, SEED!
             """
         ] =
             Take((state, limit) => state.Stack.Push((long)Math.BigMul(NextRandom(state), (ulong)limit, out _))),
@@ -44,14 +44,14 @@ internal static partial class Words {
 
             Leaves a random floating-point number from 0 up to 1, not including 1 itself.
 
-                42 TO SEED  FRANDOM F.  \ 0.741564878771823
+                42 SEED!  FRANDOM F.  \ 0.741564878771823
 
             Multiply it for a number in another range, so FRANDOM 6E F* is from 0 up to 6.
-            It comes from the same generator as RANDOM and CHOOSE, so setting SEED makes it the same each time.
+            It comes from the same generator as RND and RANDOM, so setting the seed with SEED! makes it the same each time.
 
             FRANDOM isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: FNORMAL, RANDOM, SEED
+            See also: FNORMAL, RANDOM, SEED!
             """
         ] =
             new(state => {
@@ -64,7 +64,7 @@ internal static partial class Words {
 
             Leaves a random floating-point number from the normal distribution with a mean of 0 and a standard deviation of 1, as Go's NormFloat64 does.
 
-                42 TO SEED  FNORMAL F.  \ 0.41471975043153
+                42 SEED!  FNORMAL F.  \ 0.41471975043153
 
             Most of them are near 0: about two in three are from -1 to 1, and fewer than three in a thousand are beyond -3 or 3.
             Multiply and add to get another mean and standard deviation, such as for heights with a mean of 170 and a standard deviation of 8:
@@ -72,11 +72,11 @@ internal static partial class Words {
                 : HEIGHT ( F: -- r )  FNORMAL 8E F* 170E F+ ;
 
             That suits simulations, and test data that looks like real measurements.
-            It comes from the same generator as RANDOM and CHOOSE, so setting SEED makes it the same each time.
+            It comes from the same generator as RND and RANDOM, so setting the seed with SEED! makes it the same each time.
 
             FNORMAL isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: FRANDOM, FSTDDEV, SEED
+            See also: FRANDOM, FSTDDEV, SEED!
             """
         ] =
             new(state => {
@@ -95,14 +95,14 @@ internal static partial class Words {
 
                 CREATE CARDS  1 , 2 , 3 , 4 , 5 ,
                 : .CARDS ( -- )  5 0 DO  CARDS I CELLS + ?  LOOP ;
-                42 TO SEED  CARDS 5 SHUFFLE  .CARDS  \ 2 3 5 1 4
+                42 SEED!  CARDS 5 SHUFFLE  .CARDS  \ 2 3 5 1 4
 
             It works on a vector's items too, as SORT does.
-            It comes from the same generator as RANDOM and CHOOSE, so setting SEED makes the order the same each time.
+            It comes from the same generator as RND and RANDOM, so setting the seed with SEED! makes the order the same each time.
 
             SHUFFLE isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: CHOOSE, SORT, SEED
+            See also: RANDOM, SORT, SEED!
             """
         ] =
             Region((state, address, length) => {
@@ -115,24 +115,24 @@ internal static partial class Words {
                 }
             }),
 
-        ["SEED", """
-            ( -- x )
+        ["SEED!", """
+            ( x -- )
 
-            Leaves the number that RANDOM, CHOOSE, FRANDOM, FNORMAL and SHUFFLE use to make random numbers.
-            It's different each time that Ian's Forth starts, and it's a VALUE, so TO changes it.
+            Sets the seed, the number that RND, RANDOM, FRANDOM, FNORMAL and SHUFFLE use to make random numbers.
+            It's different each time that Ian's Forth starts.
             Set it to get the same random numbers each time:
 
-                42 TO SEED  100 CHOOSE .  \ 74
-                42 TO SEED  100 CHOOSE .  \ 74
+                42 SEED!  100 RANDOM .  \ 74
+                42 SEED!  100 RANDOM .  \ 74
 
             Every random number changes it.
 
-            SEED isn't part of the Forth 2012 standard, so other Forths may not have it.
+            SEED! is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: RANDOM, CHOOSE, FRANDOM, SHUFFLE
+            See also: RND, RANDOM, FRANDOM, SHUFFLE
             """
         ] =
-            new Value(State.Seed),
+            Take((state, seed) => state.Memory[State.Seed] = seed),
 
         ["RANDOM-BYTES", """
             ( u -- addr u )
@@ -142,12 +142,12 @@ internal static partial class Words {
                 16 RANDOM-BYTES >HEX NIP .  \ 32
 
             Use them for anything that has to be hard to guess, such as a token, a key, or a salt for PBKDF2-SHA256.
-            RANDOM and CHOOSE are quicker, and SEED makes them repeat, which suits games and tests, but someone who sees a few of their numbers can work out the rest.
+            RND and RANDOM are quicker, and SEED! makes them repeat, which suits games and tests, but someone who sees a few of their numbers can work out the rest.
             It throws exception -24 if u is negative.
 
             RANDOM-BYTES isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: RANDOM, UUID, >HEX, >BASE64URL
+            See also: RND, UUID, >HEX, >BASE64URL
             """,
             Lifetime.ShortLived()
         ] =

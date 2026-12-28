@@ -110,6 +110,7 @@ internal static class PortabilityCommand {
         Console.Out.WriteLine();
         Console.Out.WriteLine(first.Origin switch {
             Origin.IansForth => "Ian's Forth's own:",
+            Origin.Gforth => "Gforth has them too:",
             Origin.Package => $"The {first.Package} package:",
             Origin.Platform when first.Package is not null => $"Tied to the platform through {first.Platform}, in the {first.Package} package:",
             Origin.Platform => $"Tied to the platform through {first.Platform}:",
@@ -140,6 +141,7 @@ internal static class PortabilityCommand {
         ["name"] = finding.Name,
         ["group"] = finding.Origin switch {
             Origin.IansForth => "ians-forth",
+            Origin.Gforth => "gforth",
             Origin.Package => "package",
             Origin.Platform => "platform",
             Origin.Tested => "tested",

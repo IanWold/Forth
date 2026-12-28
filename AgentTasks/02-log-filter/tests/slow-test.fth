@@ -30,7 +30,7 @@ VARIABLE #SLOW
 
 : SLOW-REQUESTS ( -- addr u )  S" ians-forth" S" slow.fth" S" large.log" LIMIT N>S 4 RUN ;
 
-: SAME-AS-EXPECTED? ( addr u -- flag )  2DUP EXPECTED $@ COMPARE 0=  -ROT DROP FREE THROW ;
+: SAME-AS-EXPECTED? ( addr u -- flag )  2DUP EXPECTED $@ STR=  -ROT DROP FREE THROW ;
 
 WRITE-LOG
 

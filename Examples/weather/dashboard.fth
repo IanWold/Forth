@@ -67,7 +67,7 @@ ALSO NET
     SHOWING SWAP xt EXECUTE
     200 ANSWERED  ANSWER-TEXT $@ 200 RESPOND ;
 
-: PATH? ( addr u -- flag )  REQUEST-PATH COMPARE 0= ;
+: PATH? ( addr u -- flag )  REQUEST-PATH STR= ;
 
 : DASHBOARD ( -- )
     S" /" PATH? IF  ['] WRITE-PAGE S" Content-Type: text/html; charset=utf-8" ANSWER  EXIT  THEN

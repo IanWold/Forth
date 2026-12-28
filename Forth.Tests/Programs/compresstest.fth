@@ -1,11 +1,11 @@
 TESTING DEFLATE INFLATE
 
 : FREED ( addr u -- )  DROP FREE THROW ;
-: SAME-FREED ( addr1 u1 addr2 u2 -- flag )  2OVER 2OVER S= >R FREED 2DROP R> ;
-: DEFLATED? ( addr u -- flag )  2DUP DEFLATE INFLATE S= ;
-: GZIPPED? ( addr u -- flag )  2DUP GZIP GUNZIP S= ;
+: SAME-FREED ( addr1 u1 addr2 u2 -- flag )  2OVER 2OVER STR= >R FREED 2DROP R> ;
+: DEFLATED? ( addr u -- flag )  2DUP DEFLATE INFLATE STR= ;
+: GZIPPED? ( addr u -- flag )  2DUP GZIP GUNZIP STR= ;
 : PACKED-SIZE ( addr u xt -- n )  EXECUTE NIP ;
-: UNPACKS-TO? ( addr1 u1 xt addr2 u2 -- flag )  2>R EXECUTE 2R> S= ;
+: UNPACKS-TO? ( addr1 u1 xt addr2 u2 -- flag )  2>R EXECUTE 2R> STR= ;
 : UNPACK-CAUGHT ( addr u xt -- n )  CATCH NIP NIP ;
 
 VARIABLE WORDS$
@@ -67,7 +67,7 @@ VARIABLE JOINED
 
 T{ S" " GZIPPED? S" Hello" GZIPPED? ALL-BYTES 256 GZIPPED? 3000 WORDS-TEXT GZIPPED? -> TRUE TRUE TRUE TRUE }T
 T{ S" Hello" ' GZIP PACKED-SIZE -> 25 }T
-T{ S" Hello" GZIP DROP 10 >HEX S" 1f8b08000000000000ff" COMPARE -> 0 }T
+T{ S" Hello" GZIP DROP 10 >HEX S" 1f8b08000000000000ff" STR= -> TRUE }T
 T{ S" 1f8b08000000000002fff348cdc9c907008289d1f705000000" HEX> ' GUNZIP S" Hello" UNPACKS-TO? -> TRUE }T
 T{ S" 1f8b081e000000000003060041420200686968656c6c6f2e747874006120636f6d6d656e74009544f348cdc9c907008289d1f705000000" HEX> ' GUNZIP S" Hello" UNPACKS-TO? -> TRUE }T
 T{ S" 1f8b08020000000000ff90c9f348cdc9c907008289d1f705000000" HEX> ' GUNZIP S" Hello" UNPACKS-TO? -> TRUE }T
@@ -93,10 +93,10 @@ TESTING GZIP GUNZIP with the gzip command
 
 : SAVE-BYTES ( addr1 u1 addr2 u2 -- )  W/O BIN CREATE-FILE THROW >R R@ WRITE-FILE THROW R> CLOSE-FILE THROW ;
 : LOAD-BYTES ( addr u -- addr2 u2 )  R/O BIN OPEN-FILE THROW DUP SLURP-FID ROT CLOSE-FILE THROW ;
-: SAME-AS-FILE? ( addr1 u1 addr2 u2 -- flag )  LOAD-BYTES 2OVER 2OVER S= >R FREED FREED R> ;
+: SAME-AS-FILE? ( addr1 u1 addr2 u2 -- flag )  LOAD-BYTES 2OVER 2OVER STR= >R FREED FREED R> ;
 : GZIP-READS? ( addr u -- flag )  2DUP S" sample.bin" SAVE-BYTES GZIP S" sample.gz" SAVE-BYTES  S" gzip -dc sample.gz | cmp -s - sample.bin" SYSTEM $? 0= ;
 : PACKED-BY-GZIP ( addr1 u1 addr2 u2 -- addr3 u3 )  2SWAP S" sample.bin" SAVE-BYTES  S" gzip %s -c sample.bin > sample.gz" FORMAT SYSTEM  S" sample.gz" LOAD-BYTES ;
-: GUNZIPS? ( addr1 u1 addr2 u2 -- flag )  2OVER 2SWAP PACKED-BY-GZIP 2DUP GUNZIP 2SWAP FREED S= ;
+: GUNZIPS? ( addr1 u1 addr2 u2 -- flag )  2OVER 2SWAP PACKED-BY-GZIP 2DUP GUNZIP 2SWAP FREED STR= ;
 VARIABLE MIXED$
 : MIXED ( -- addr u )  3000 WORDS-TEXT MIXED$ $!  50000 NOISE 2DUP MIXED$ $+! FREED  100000 65 SAME-BYTES 2DUP MIXED$ $+! FREED  3000 WORDS-TEXT MIXED$ $+!  MIXED$ $@ ;
 
@@ -129,9 +129,9 @@ CREATE LINE 100 CHARS ALLOT
 
 T{ S\" one\ntwo\r\nthree" S" lines.gz" WRITE-GZIP -> }T
 T{ S" lines.gz" R/O GUNZIPPED TO UNPACKED -> }T
-T{ LINE 100 UNPACKED READ-LINE ROT LINE SWAP S" one" S= -> TRUE 0 TRUE }T
-T{ LINE 100 UNPACKED READ-LINE ROT LINE SWAP S" two" S= -> TRUE 0 TRUE }T
-T{ LINE 100 UNPACKED READ-LINE ROT LINE SWAP S" three" S= -> TRUE 0 TRUE }T
+T{ LINE 100 UNPACKED READ-LINE ROT LINE SWAP S" one" STR= -> TRUE 0 TRUE }T
+T{ LINE 100 UNPACKED READ-LINE ROT LINE SWAP S" two" STR= -> TRUE 0 TRUE }T
+T{ LINE 100 UNPACKED READ-LINE ROT LINE SWAP S" three" STR= -> TRUE 0 TRUE }T
 T{ LINE 100 UNPACKED READ-LINE -> 0 FALSE 0 }T
 T{ UNPACKED FILE-POSITION NIP NIP 0= UNPACKED FILE-SIZE NIP NIP 0= -> FALSE FALSE }T
 T{ S" more" UNPACKED WRITE-FILE 0= -> FALSE }T
@@ -145,23 +145,23 @@ T{ UNPACKED SLURP-FID SWAP FREE UNPACKED CLOSE-FILE -> 3893 0 0 }T
 T{ PACKED FILE-POSITION NIP NIP 0= PACKED CLOSE-FILE -> TRUE 0 }T
 
 T{ S" café" >UTF8 S" cafe.gz" WRITE-GZIP -> }T
-T{ S" cafe.gz" R/O GUNZIPPED DUP SLURP-FID 2DUP S" café" >UTF8 S= -ROT FREED SWAP CLOSE-FILE PACKED CLOSE-FILE -> TRUE 0 0 }T
-T{ S" cafe.gz" R/O GUNZIPPED DUP UTF8 OPEN-TEXT THROW DUP SLURP-FID 2DUP S" café" S= -ROT FREED SWAP CLOSE-FILE ROT CLOSE-FILE PACKED CLOSE-FILE -> TRUE 0 0 0 }T
-T{ S" cafe.gz" R/O BIN GUNZIPPED DUP SLURP-FID 2DUP S" café" >UTF8 S= -ROT FREED SWAP CLOSE-FILE PACKED CLOSE-FILE -> TRUE 0 0 }T
+T{ S" cafe.gz" R/O GUNZIPPED DUP SLURP-FID 2DUP S" café" >UTF8 STR= -ROT FREED SWAP CLOSE-FILE PACKED CLOSE-FILE -> TRUE 0 0 }T
+T{ S" cafe.gz" R/O GUNZIPPED DUP UTF8 OPEN-TEXT THROW DUP SLURP-FID 2DUP S" café" STR= -ROT FREED SWAP CLOSE-FILE ROT CLOSE-FILE PACKED CLOSE-FILE -> TRUE 0 0 0 }T
+T{ S" cafe.gz" R/O BIN GUNZIPPED DUP SLURP-FID 2DUP S" café" >UTF8 STR= -ROT FREED SWAP CLOSE-FILE PACKED CLOSE-FILE -> TRUE 0 0 }T
 T{ S" cafe.gz" R/O BIN OPEN-FILE THROW TO PACKED LINE 2 PACKED READ-FILE THROW PACKED OPEN-GUNZIP SWAP TO UNPACKED -> 2 0 }T
 T{ LINE 100 UNPACKED READ-LINE UNPACKED CLOSE-FILE PACKED CLOSE-FILE -> 0 0 -71 0 0 }T
 
 : WRITE-HEADED ( -- )  S" headed.gz" W/O BIN CREATE-FILE THROW TO PACKED  S" header" PACKED WRITE-LINE THROW  S" body" GZIP PACKED WRITE-FILE THROW  PACKED CLOSE-FILE THROW ;
-T{ WRITE-HEADED S" headed.gz" R/O BIN OPEN-FILE THROW TO PACKED LINE 100 PACKED READ-LINE ROT LINE SWAP S" header" S= -> TRUE 0 TRUE }T
-T{ PACKED OPEN-GUNZIP THROW DUP SLURP-FID 2DUP S" body" S= -ROT FREED SWAP CLOSE-FILE PACKED CLOSE-FILE -> TRUE 0 0 }T
+T{ WRITE-HEADED S" headed.gz" R/O BIN OPEN-FILE THROW TO PACKED LINE 100 PACKED READ-LINE ROT LINE SWAP S" header" STR= -> TRUE 0 TRUE }T
+T{ PACKED OPEN-GUNZIP THROW DUP SLURP-FID 2DUP S" body" STR= -ROT FREED SWAP CLOSE-FILE PACKED CLOSE-FILE -> TRUE 0 0 }T
 
-T{ S" seq 3 | gzip | cat - cafe.gz" R/O BIN OPEN-PIPE THROW DUP TO PACKED OPEN-GUNZIP THROW DUP SLURP-FID 2DUP S\" 1\n2\n3\ncafé" >UTF8 S= -ROT FREED SWAP CLOSE-FILE PACKED CLOSE-FILE -> TRUE 0 0 }T
+T{ S" seq 3 | gzip | cat - cafe.gz" R/O BIN OPEN-PIPE THROW DUP TO PACKED OPEN-GUNZIP THROW DUP SLURP-FID 2DUP S\" 1\n2\n3\ncafé" >UTF8 STR= -ROT FREED SWAP CLOSE-FILE PACKED CLOSE-FILE -> TRUE 0 0 }T
 
 T{ S" not gzip" S" broken.gz" SPIT-FILE -> }T
 T{ S" broken.gz" R/O GUNZIPPED TO UNPACKED -> }T
 T{ LINE 100 UNPACKED READ-LINE UNPACKED CLOSE-FILE PACKED CLOSE-FILE -> 0 0 -71 0 0 }T
 T{ S" broken.gz" R/O GUNZIPPED DUP ' ADD-LINE ' EACH-LINE CATCH NIP NIP SWAP CLOSE-FILE PACKED CLOSE-FILE -> -37 0 0 }T
-T{ S" 1f8b08000000000002fff348cdc9c907008289d1f705000000" HEX> S>FILE DUP TO PACKED OPEN-GUNZIP THROW DUP SLURP-FID 2DUP S" Hello" S= -ROT FREED SWAP CLOSE-FILE PACKED CLOSE-FILE -> TRUE 0 0 }T
+T{ S" 1f8b08000000000002fff348cdc9c907008289d1f705000000" HEX> S>FILE DUP TO PACKED OPEN-GUNZIP THROW DUP SLURP-FID 2DUP S" Hello" STR= -ROT FREED SWAP CLOSE-FILE PACKED CLOSE-FILE -> TRUE 0 0 }T
 T{ S" ☕" S>FILE DUP TO PACKED OPEN-GUNZIP THROW DUP ' SLURP-FID CATCH NIP SWAP CLOSE-FILE PACKED CLOSE-FILE -> -37 0 0 }T
 T{ STDOUT OPEN-GUNZIP STDERR OPEN-GUNZIP -> 0 -269 0 -269 }T
 T{ 123456 OPEN-GUNZIP -> 0 -37 }T
@@ -181,11 +181,11 @@ VARIABLE ZIPPED$
 : CLOSE-ZIP-SINK ( -- )  GZIPPER CLOSE-FILE THROW  PACKED CLOSE-FILE THROW ;
 : WRITE-PIECES ( addr u n fileid -- )  SWAP 2>R  BEGIN  DUP  WHILE  2DUP R@ MIN TUCK 2R@ DROP WRITE-FILE THROW  /STRING  REPEAT  2DROP  2R> 2DROP ;
 : GZIPPED-IN ( addr u n -- addr2 u2 )  OPEN-ZIP-SINK  GZIPPER WRITE-PIECES  CLOSE-ZIP-SINK  ZIPPED ;
-: SAME-AS-GZIP? ( addr u n -- flag )  >R  2DUP R> GZIPPED-IN  2SWAP GZIP  S= ;
-: ZIPPED-TO? ( addr u -- flag )  ZIPPED GUNZIP S= ;
+: SAME-AS-GZIP? ( addr u n -- flag )  >R  2DUP R> GZIPPED-IN  2SWAP GZIP  STR= ;
+: ZIPPED-TO? ( addr u -- flag )  ZIPPED GUNZIP STR= ;
 
 T{ S" Hello" 1 SAME-AS-GZIP?  S" Hello" 100 SAME-AS-GZIP?  S" " 1 SAME-AS-GZIP? -> TRUE TRUE TRUE }T
-T{ S" " 1 GZIPPED-IN >HEX S" 1f8b08000000000000ff03000000000000000000" S= -> TRUE }T
+T{ S" " 1 GZIPPED-IN >HEX S" 1f8b08000000000000ff03000000000000000000" STR= -> TRUE }T
 T{ ALL-BYTES 256 3 SAME-AS-GZIP?  3000 WORDS-TEXT 7 SAME-AS-GZIP? -> TRUE TRUE }T
 T{ 200000 NOISE 2DUP 4096 SAME-AS-GZIP? -ROT FREED -> TRUE }T
 T{ 300000 65 SAME-BYTES 2DUP 65536 SAME-AS-GZIP? -ROT FREED -> TRUE }T
@@ -194,13 +194,13 @@ T{ MIXED 1 SAME-AS-GZIP?  MIXED 99999 SAME-AS-GZIP?  MIXED 1000000 SAME-AS-GZIP?
 T{ OPEN-ZIP-SINK  S" one" GZIPPER WRITE-LINE  GZIPPER FLUSH-FILE  ZIPPED NIP  GZIPPER FLUSH-FILE SWAP  ZIPPED NIP = -> 0 0 0 TRUE }T
 T{ S" two" GZIPPER WRITE-LINE  CLOSE-ZIP-SINK  S\" one\ntwo\n" ZIPPED-TO? -> 0 TRUE }T
 T{ OPEN-ZIP-SINK  GZIPPER FLUSH-FILE  ZIPPED NIP  CLOSE-ZIP-SINK -> 0 0 }T
-T{ OPEN-ZIP-SINK  GZIPPER CLOSE-FILE  S" after" PACKED WRITE-FILE  ZIPPED + 5 - 5 S" after" S=  PACKED CLOSE-FILE -> 0 0 TRUE 0 }T
+T{ OPEN-ZIP-SINK  GZIPPER CLOSE-FILE  S" after" PACKED WRITE-FILE  ZIPPED + 5 - 5 S" after" STR=  PACKED CLOSE-FILE -> 0 0 TRUE 0 }T
 
 T{ S" flushed.gz" W/O BIN CREATE-FILE THROW TO PACKED  PACKED OPEN-GZIP THROW TO GZIPPER -> }T
 T{ S" first" GZIPPER WRITE-LINE  S" second" GZIPPER WRITE-LINE  GZIPPER FLUSH-FILE -> 0 0 0 }T
 T{ S" flushed.gz" R/O BIN OPEN-FILE THROW TO FOLLOWED  FOLLOWED OPEN-GUNZIP THROW TO UNPACKED -> }T
-T{ LINE 100 UNPACKED READ-LINE ROT LINE SWAP S" first" S= -> TRUE 0 TRUE }T
-T{ LINE 100 UNPACKED READ-LINE ROT LINE SWAP S" second" S= -> TRUE 0 TRUE }T
+T{ LINE 100 UNPACKED READ-LINE ROT LINE SWAP S" first" STR= -> TRUE 0 TRUE }T
+T{ LINE 100 UNPACKED READ-LINE ROT LINE SWAP S" second" STR= -> TRUE 0 TRUE }T
 T{ LINE 100 UNPACKED READ-LINE ROT DROP -> FALSE -39 }T
 T{ UNPACKED CLOSE-FILE FOLLOWED CLOSE-FILE -> 0 0 }T
 T{ S" third" GZIPPER WRITE-LINE  CLOSE-ZIP-SINK -> 0 }T
@@ -218,7 +218,7 @@ T{ OPEN-ZIP-SINK  GZIPPER CLOSE-FILE  S" more" GZIPPER WRITE-FILE 0=  PACKED CLO
 T{ OPEN-ZIP-SINK  GZIPPER UTF8 OPEN-TEXT THROW TO UNPACKED  S" café ☕" UNPACKED WRITE-FILE  UNPACKED CLOSE-FILE  CLOSE-ZIP-SINK -> 0 0 }T
 T{ S" café ☕" >UTF8 SAVE-MEM 2DUP ZIPPED-TO? -ROT FREED -> TRUE }T
 T{ S" bytes.gz" W/O CREATE-FILE THROW TO PACKED  PACKED OPEN-GZIP THROW TO GZIPPER  ALL-BYTES 256 GZIPPER WRITE-FILE  CLOSE-ZIP-SINK -> 0 }T
-T{ S" bytes.gz" LOAD-BYTES 2DUP GUNZIP 2SWAP FREED ALL-BYTES 256 S= -> TRUE }T
+T{ S" bytes.gz" LOAD-BYTES 2DUP GUNZIP 2SWAP FREED ALL-BYTES 256 STR= -> TRUE }T
 
 : PACK-HELLO ( fileid -- )  S" Hello" ROT WRITE-FILE THROW ;
 : HALF-PACKED ( fileid -- )  PACK-HELLO  -7 THROW ;
@@ -230,7 +230,7 @@ T{ ZIP-SINK TO PACKED  PACKED 15 -75 OPEN-FAILING THROW TO UNPACKED  UNPACKED OP
 T{ S" Hello" GZIPPER WRITE-FILE  GZIPPER FLUSH-FILE  S" more" GZIPPER WRITE-FILE  GZIPPER FLUSH-FILE  GZIPPER CLOSE-FILE -> 0 -75 -75 -75 -75 }T
 T{ UNPACKED CLOSE-FILE  PACKED CLOSE-FILE  ZIPPED NIP -> 0 0 15 }T
 T{ ZIP-SINK TO PACKED  PACKED 1 OPEN-TRICKLE THROW TO UNPACKED  UNPACKED OPEN-GZIP THROW TO GZIPPER  MIXED GZIPPER WRITE-FILE -> 0 }T
-T{ GZIPPER CLOSE-FILE  UNPACKED CLOSE-FILE  PACKED CLOSE-FILE  ZIPPED MIXED GZIP S= -> 0 0 0 TRUE }T
+T{ GZIPPER CLOSE-FILE  UNPACKED CLOSE-FILE  PACKED CLOSE-FILE  ZIPPED MIXED GZIP STR= -> 0 0 0 TRUE }T
 : GZIP-WRITER ( -- fileid )  OPEN-ZIP-SINK GZIPPER ;
 : GZIP-WRITTEN ( -- addr u )  PACKED CLOSE-FILE THROW  ZIPPED GUNZIP SAVE-MEM  OVER FREE-LATER DROP ;
 T{ ' GZIP-WRITER ' GZIP-WRITTEN CHECK-WRITER -> }T
@@ -254,22 +254,22 @@ CREATE SAMPLE 120400 CHARS ALLOT
 VARIABLE FILLED
 VARIABLE FLUSHED
 VARIABLE ENCODED$
-: ALPHABET ( -- u )  3 CHOOSE  DUP 0= IF  DROP 2 EXIT  THEN  1 = IF  16  ELSE  256  THEN ;
-: ADD-LITERALS ( u -- )  64 CHOOSE 1+ 0 ?DO  DUP CHOOSE  SAMPLE FILLED @ CHARS + C!  1 FILLED +!  LOOP  DROP ;
-: ADD-COPY ( -- )  SAMPLE FILLED @ 1-  FILLED @ 40000 MIN CHOOSE -  CHARS +  SAMPLE FILLED @ CHARS +  256 CHOOSE 3 +  DUP FILLED +!  CMOVE ;
-: SAMPLE-BYTES ( -- addr u )  0 FILLED !  ALPHABET  120000 CHOOSE  BEGIN  FILLED @ OVER <  WHILE  OVER ADD-LITERALS  2 CHOOSE IF  ADD-COPY  THEN  REPEAT  NIP  SAMPLE SWAP ;
-: MAYBE-FLUSH ( fileid -- )  4 CHOOSE IF  DROP EXIT  THEN  TRUE FLUSHED !  FLUSH-FILE THROW ;
-: RANDOM-PIECES ( addr u fileid -- )  >R  BEGIN  DUP  WHILE  2DUP 30000 CHOOSE 1+ MIN TUCK R@ WRITE-FILE THROW  /STRING  R@ MAYBE-FLUSH  REPEAT  2DROP  R> DROP ;
-: SAME-UNLESS-FLUSHED? ( addr u -- flag )  FLUSHED @ IF  2DROP TRUE EXIT  THEN  GZIP ZIPPED S= ;
-: ROUND-TRIPS? ( addr u -- flag )  FALSE FLUSHED !  OPEN-ZIP-SINK  2DUP GZIPPER RANDOM-PIECES  CLOSE-ZIP-SINK  2DUP ZIPPED GUNZIP S=  -ROT SAME-UNLESS-FLUSHED? AND ;
+: ALPHABET ( -- u )  3 RANDOM  DUP 0= IF  DROP 2 EXIT  THEN  1 = IF  16  ELSE  256  THEN ;
+: ADD-LITERALS ( u -- )  64 RANDOM 1+ 0 ?DO  DUP RANDOM  SAMPLE FILLED @ CHARS + C!  1 FILLED +!  LOOP  DROP ;
+: ADD-COPY ( -- )  SAMPLE FILLED @ 1-  FILLED @ 40000 MIN RANDOM -  CHARS +  SAMPLE FILLED @ CHARS +  256 RANDOM 3 +  DUP FILLED +!  CMOVE ;
+: SAMPLE-BYTES ( -- addr u )  0 FILLED !  ALPHABET  120000 RANDOM  BEGIN  FILLED @ OVER <  WHILE  OVER ADD-LITERALS  2 RANDOM IF  ADD-COPY  THEN  REPEAT  NIP  SAMPLE SWAP ;
+: MAYBE-FLUSH ( fileid -- )  4 RANDOM IF  DROP EXIT  THEN  TRUE FLUSHED !  FLUSH-FILE THROW ;
+: RANDOM-PIECES ( addr u fileid -- )  >R  BEGIN  DUP  WHILE  2DUP 30000 RANDOM 1+ MIN TUCK R@ WRITE-FILE THROW  /STRING  R@ MAYBE-FLUSH  REPEAT  2DROP  RDROP ;
+: SAME-UNLESS-FLUSHED? ( addr u -- flag )  FLUSHED @ IF  2DROP TRUE EXIT  THEN  GZIP ZIPPED STR= ;
+: ROUND-TRIPS? ( addr u -- flag )  FALSE FLUSHED !  OPEN-ZIP-SINK  2DUP GZIPPER RANDOM-PIECES  CLOSE-ZIP-SINK  2DUP ZIPPED GUNZIP STR=  -ROT SAME-UNLESS-FLUSHED? AND ;
 T{ 30 ' SAMPLE-BYTES ' ROUND-TRIPS? FOR-ALL -> }T
 
-: ENCODES-ALIKE? {: addr u opener whole -- flag :}  S" " ENCODED$ $!  ENCODED$ $>FILE  DUP opener EXECUTE THROW  addr u 2 PICK RANDOM-PIECES  CLOSE-FILE THROW  CLOSE-FILE THROW  addr u whole EXECUTE ENCODED$ $@ S= ;
+: ENCODES-ALIKE? {: addr u opener whole -- flag :}  S" " ENCODED$ $!  ENCODED$ $>FILE  DUP opener EXECUTE THROW  addr u 2 PICK RANDOM-PIECES  CLOSE-FILE THROW  CLOSE-FILE THROW  addr u whole EXECUTE ENCODED$ $@ STR= ;
 : ENCODINGS-HOLD? ( addr u -- flag )  2DUP ['] OPEN-BASE64 ['] >BASE64 ENCODES-ALIKE?  -ROT ['] OPEN-HEX ['] >HEX ENCODES-ALIKE?  AND ;
 T{ 20 ' SAMPLE-BYTES ' ENCODINGS-HOLD? FOR-ALL  ENCODED$ $FREE -> }T
 
 : KEPT-DIGEST ( fileid -- addr u )  DUP DIGEST SAVE-MEM  ROT CLOSE-FILE THROW ;
-: SAME-KEPT? ( addr1 u1 addr2 u2 -- flag )  2OVER S=  -ROT FREED ;
+: SAME-KEPT? ( addr1 u1 addr2 u2 -- flag )  2OVER STR=  -ROT FREED ;
 : SUM-ALIKE? {: addr u xt -- flag :}  xt OPEN-HASH  addr u 2 PICK RANDOM-PIECES  DUP CHECKSUM  SWAP CLOSE-FILE THROW  addr u xt EXECUTE = ;
 : DIGEST-ALIKE? {: addr u xt -- flag :}  xt OPEN-HASH  addr u 2 PICK RANDOM-PIECES  KEPT-DIGEST  addr u xt EXECUTE SAME-KEPT? ;
 : SIGN-ALIKE? {: addr u -- flag :}  S" station-key" ['] HMAC-SHA256 OPEN-HMAC  addr u 2 PICK RANDOM-PIECES  KEPT-DIGEST  addr u S" station-key" HMAC-SHA256 SAME-KEPT? ;
@@ -289,8 +289,8 @@ T{ S" café" S" tarred/café.txt" SPIT-FILE S" " S" tarred/nothing.txt" SPIT-FIL
 T{ S" ln -s index.html tarred/link.html" SYSTEM $? -> 0 }T
 T{ S" tar cf site.tar tarred/index.html tarred/empty tarred/css/style.css tarred/link.html tarred/café.txt tarred/nothing.txt" SYSTEM $? -> 0 }T
 T{ S" tar czf site.tgz -C tarred ./index.html ./css" SYSTEM $? -> 0 }T
-T{ S" site.tar" TAR-LISTED S" tarred/index.html tarred/css/style.css tarred/café.txt tarred/nothing.txt " S= -> TRUE }T
-T{ S" site.tgz" TAR-LISTED S" index.html css/style.css " S= -> TRUE }T
+T{ S" site.tar" TAR-LISTED S" tarred/index.html tarred/css/style.css tarred/café.txt tarred/nothing.txt " STR= -> TRUE }T
+T{ S" site.tgz" TAR-LISTED S" index.html css/style.css " STR= -> TRUE }T
 T{ S" tarred/index.html" S" site.tar" S" <h1>Hello</h1>" UNTARRED? -> TRUE }T
 T{ S" ./tarred/css/style.css" S" site.tar" S" body {}" UNTARRED? -> TRUE }T
 T{ S" tarred/café.txt" S" site.tar" S" café" >UTF8 UNTARRED? -> TRUE }T
@@ -314,7 +314,7 @@ T{ S" cp site.tar checksum.tar" SYSTEM $? CHAR X 10 S" checksum.tar" DAMAGE -> 0
 T{ S" checksum.tar" ' ADD-NAME ' EACH-TAR-FILE CATCH NIP NIP NIP S" checksum.tar" DELETE-FILE -> -289 0 }T
 
 : FIRST-NAME ( addr u -- )  NAMES $! 1 THROW ;
-T{ S" site.tar" ' FIRST-NAME ' EACH-TAR-FILE CATCH NIP NIP NIP NAMES $@ S" tarred/index.html" S= -> 1 TRUE }T
+T{ S" site.tar" ' FIRST-NAME ' EACH-TAR-FILE CATCH NIP NIP NIP NAMES $@ S" tarred/index.html" STR= -> 1 TRUE }T
 T{ S" site.tar" 0 ' EACH-TAR-FILE CATCH NIP NIP NIP -> -256 }T
 T{ 1 2 ' EACH-TAR-FILE CATCH NIP NIP -> -4 }T
 
@@ -343,19 +343,19 @@ VARIABLE KEPT
 : KEEP-THROW ( addr u fileid -- )  KEPT !  2DROP  7 THROW ;
 : GONE? ( fileid -- flag )  PIECE 1 ROT READ-FILE NIP 0<> ;
 
-T{ S" site.tar" TAR-ENTRIES S" tarred/index.html:14 tarred/css/style.css:7 tarred/café.txt:5 tarred/nothing.txt:0 tarred/index.html:4 " S= -> TRUE }T
-T{ S" site.tgz" TAR-ENTRIES S" index.html:14 css/style.css:7 " S= -> TRUE }T
-T{ S" cat site.tgz" PIPED-ENTRIES S" index.html:14 css/style.css:7 " S= -> TRUE }T
-T{ S" site.tgz" R/O BIN ' GUNZIPPED-ENTRIES OPEN-FILE-EXECUTE S" index.html:14 css/style.css:7 " S= -> TRUE }T
-T{ S" site.tgz" 1 IN-PIECES S" index.html=<h1>Hello</h1>|css/style.css=body {}|" S= -> TRUE }T
-T{ S" site.tgz" 7 IN-PIECES S" index.html=<h1>Hello</h1>|css/style.css=body {}|" S= -> TRUE }T
-T{ S" site.tgz" 4096 IN-PIECES S" index.html=<h1>Hello</h1>|css/style.css=body {}|" S= -> TRUE }T
-T{ S" site.tgz" R/O BIN ' STARTS-OF OPEN-FILE-EXECUTE S" index.html=<h1|css/style.css=bod|" S= -> TRUE }T
-T{ S" site.tgz" R/O BIN ' ALL-ENDS OPEN-FILE-EXECUTE S" 14 -39 0 0 7 -39 0 0 " S=  KEPT @ GONE? -> TRUE TRUE }T
-T{ S" site.tgz" R/O BIN ' KINDS OPEN-FILE-EXECUTE S" -1 0 -1 0 " S=  KEPT @ GONE? -> TRUE TRUE }T
+T{ S" site.tar" TAR-ENTRIES S" tarred/index.html:14 tarred/css/style.css:7 tarred/café.txt:5 tarred/nothing.txt:0 tarred/index.html:4 " STR= -> TRUE }T
+T{ S" site.tgz" TAR-ENTRIES S" index.html:14 css/style.css:7 " STR= -> TRUE }T
+T{ S" cat site.tgz" PIPED-ENTRIES S" index.html:14 css/style.css:7 " STR= -> TRUE }T
+T{ S" site.tgz" R/O BIN ' GUNZIPPED-ENTRIES OPEN-FILE-EXECUTE S" index.html:14 css/style.css:7 " STR= -> TRUE }T
+T{ S" site.tgz" 1 IN-PIECES S" index.html=<h1>Hello</h1>|css/style.css=body {}|" STR= -> TRUE }T
+T{ S" site.tgz" 7 IN-PIECES S" index.html=<h1>Hello</h1>|css/style.css=body {}|" STR= -> TRUE }T
+T{ S" site.tgz" 4096 IN-PIECES S" index.html=<h1>Hello</h1>|css/style.css=body {}|" STR= -> TRUE }T
+T{ S" site.tgz" R/O BIN ' STARTS-OF OPEN-FILE-EXECUTE S" index.html=<h1|css/style.css=bod|" STR= -> TRUE }T
+T{ S" site.tgz" R/O BIN ' ALL-ENDS OPEN-FILE-EXECUTE S" 14 -39 0 0 7 -39 0 0 " STR=  KEPT @ GONE? -> TRUE TRUE }T
+T{ S" site.tgz" R/O BIN ' KINDS OPEN-FILE-EXECUTE S" -1 0 -1 0 " STR=  KEPT @ GONE? -> TRUE TRUE }T
 T{ S" site.tgz" R/O BIN OPEN-FILE THROW DUP ' KEEP-THROW ' EACH-TAR-ENTRY CATCH NIP NIP SWAP CLOSE-FILE THROW  KEPT @ GONE? -> 7 TRUE }T
 
-T{ S" short.tar" ' TAR-ENTRIES CATCH NIP NIP  NAMES $@ S" tarred/index.html:14 " S= -> -289 TRUE }T
+T{ S" short.tar" ' TAR-ENTRIES CATCH NIP NIP  NAMES $@ S" tarred/index.html:14 " STR= -> -289 TRUE }T
 T{ S" shorter.tar" ' TAR-ENTRIES CATCH NIP NIP -> -289 }T
 T{ S" short.tgz" ' TAR-ENTRIES CATCH NIP NIP -> -289 }T
 T{ S" tarred/index.html" ' TAR-ENTRIES CATCH NIP NIP -> -289 }T
@@ -389,7 +389,7 @@ T{ S" cd formats && tar --format=pax -cf ../pax.tar a.txt link.txt noise.bin fol
 T{ S" cd formats && tar --format=gnu -cf ../gnu.tar a.txt link.txt noise.bin folder n*.txt 日本.txt" SYSTEM $? -> 0 }T
 T{ S" cd formats && tar --format=pax -czf ../pax.tgz a.txt link.txt noise.bin folder n*.txt 日本.txt" SYSTEM $? -> 0 }T
 T{ S" cd formats && tar --format=gnu -czf ../gnu.tgz a.txt link.txt noise.bin folder n*.txt 日本.txt" SYSTEM $? -> 0 }T
-T{ S" v7.tar" TAR-LISTED S" a.txt noise.bin " S= S" v7.tar" UNTARS-PLAIN? -> TRUE TRUE }T
+T{ S" v7.tar" TAR-LISTED S" a.txt noise.bin " STR= S" v7.tar" UNTARS-PLAIN? -> TRUE TRUE }T
 T{ S" ustar.tar" UNTARS-PLAIN? DEEP S" ustar.tar" LISTS? DEEP S" ustar.tar" S" Deep" UNTARRED? -> TRUE TRUE TRUE }T
 T{ S" pax.tar" UNTARS-LONG? S" gnu.tar" UNTARS-LONG? S" pax.tgz" UNTARS-LONG? S" gnu.tgz" UNTARS-LONG? -> TRUE TRUE TRUE TRUE }T
 T{ DEEP$ $FREE LONG$ $FREE S" formats" DELETE-TREE -> 0 }T
@@ -405,7 +405,7 @@ T{ S" <h1>Hello</h1>" S" zipped/index.html" SPIT-FILE  S" Kept as it is" S" zipp
 T{ S" " S" zipped/empty.txt" SPIT-FILE  S" こんにちは" S" zipped/pages/日本.txt" SPIT-FILE -> }T
 T{ 3000 WORDS-TEXT S" zipped/words.txt" SPIT-FILE  100000 NOISE 2DUP S" zipped/noise.bin" SAVE-BYTES FREED -> }T
 T{ S" cd zipped && zip -qX ../site.zip index.html words.txt && zip -qX0 ../site.zip stored.txt && zip -qX ../site.zip empty.txt pages/ pages/日本.txt noise.bin" SYSTEM $? -> 0 }T
-T{ S" site.zip" ZIP-LISTED S" index.html words.txt stored.txt empty.txt pages/日本.txt noise.bin " S= -> TRUE }T
+T{ S" site.zip" ZIP-LISTED S" index.html words.txt stored.txt empty.txt pages/日本.txt noise.bin " STR= -> TRUE }T
 T{ S" index.html" S" site.zip" S" <h1>Hello</h1>" UNZIPPED? S" stored.txt" S" site.zip" S" Kept as it is" UNZIPPED? -> TRUE TRUE }T
 T{ S" empty.txt" S" site.zip" S" " UNZIPPED? S" pages/日本.txt" S" site.zip" S" こんにちは" >UTF8 UNZIPPED? -> TRUE TRUE }T
 T{ S" words.txt" S" site.zip" UNZIP-FILE S" zipped/words.txt" SAME-AS-FILE? S" noise.bin" S" site.zip" UNZIP-FILE S" zipped/noise.bin" SAME-AS-FILE? -> TRUE TRUE }T
@@ -415,7 +415,7 @@ T{ S" index.html" S" nothing.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -38 }T
 T{ S" nothing.zip" ' ADD-NAME ' EACH-ZIP-FILE CATCH NIP NIP NIP -> -38 }T
 
 T{ S" cd zipped && zip -qXfz ../zip64.zip index.html noise.bin" SYSTEM $? -> 0 }T
-T{ S" zip64.zip" ZIP-LISTED S" index.html noise.bin " S= S" noise.bin" S" zip64.zip" UNZIP-FILE S" zipped/noise.bin" SAME-AS-FILE? -> TRUE TRUE }T
+T{ S" zip64.zip" ZIP-LISTED S" index.html noise.bin " STR= S" noise.bin" S" zip64.zip" UNZIP-FILE S" zipped/noise.bin" SAME-AS-FILE? -> TRUE TRUE }T
 
 T{ S" cd zipped && zip -qX -P secret ../secret.zip index.html && zip -qX -Z bzip2 ../bzip2.zip words.txt" SYSTEM $? -> 0 }T
 T{ S" index.html" S" secret.zip" ' UNZIP-FILE CATCH NIP NIP NIP NIP -> -21 }T
@@ -458,14 +458,14 @@ TESTING CREATE-ZIP-SYSTEM CREATE-TAR-SYSTEM against UNZIP-FILE UNTAR-FILE EACH-T
 VARIABLE SAMPLE-SEEN
 VARIABLE SAMPLE-SAME
 : SAMPLE-NAME ( -- addr u )  S" readings/sample.bin" ;
-: SAMPLE-ENTRY ( addr u -- )  SAMPLE-NAME W/O BIN CREATE-FILE THROW  2 CHOOSE IF  OVER S>D 2 PICK RESIZE-FILE THROW  THEN  DUP >R RANDOM-PIECES  R> CLOSE-FILE THROW ;
+: SAMPLE-ENTRY ( addr u -- )  SAMPLE-NAME W/O BIN CREATE-FILE THROW  2 RANDOM IF  OVER S>D 2 PICK RESIZE-FILE THROW  THEN  DUP >R RANDOM-PIECES  R> CLOSE-FILE THROW ;
 : ARCHIVE-SAMPLE ( addr u fs -- )  DUP >R ['] SAMPLE-ENTRY FILE-SYSTEM-EXECUTE  R> FREE THROW ;
 : ZIP-SAMPLE ( addr u fileid -- )  CREATE-ZIP-SYSTEM ARCHIVE-SAMPLE ;
 : TAR-SAMPLE ( addr u fileid -- )  CREATE-TAR-SYSTEM ARCHIVE-SAMPLE ;
 : TGZ-SAMPLE ( addr u fileid -- )  ['] TAR-SAMPLE OPEN-GZIP-EXECUTE ;
 : SAMPLE-FILE ( addr u addr2 u2 xt -- )  >R W/O BIN R> CREATE-FILE-EXECUTE ;
 : UNPACKS? ( addr u xt -- flag )  >R 2>R  KEPT-SAMPLE 2@ SAMPLE-NAME 2R> R> EXECUTE SAME-FREED ;
-: SEE-SAMPLE ( addr u fileid -- )  1 SAMPLE-SEEN +!  SLURP-FID KEPT-SAMPLE 2@ 2SWAP SAME-FREED  -ROT SAMPLE-NAME S= AND  SAMPLE-SAME @ AND SAMPLE-SAME ! ;
+: SEE-SAMPLE ( addr u fileid -- )  1 SAMPLE-SEEN +!  SLURP-FID KEPT-SAMPLE 2@ 2SWAP SAME-FREED  -ROT SAMPLE-NAME STR= AND  SAMPLE-SAME @ AND SAMPLE-SAME ! ;
 : SEEN-ONCE? ( fileid -- flag )  0 SAMPLE-SEEN !  TRUE SAMPLE-SAME !  ['] SEE-SAMPLE EACH-TAR-ENTRY  SAMPLE-SAME @  SAMPLE-SEEN @ 1 = AND ;
 : TAR-SAMPLE? ( addr u -- flag )  R/O BIN ['] SEEN-ONCE? OPEN-FILE-EXECUTE ;
 : SAMPLE-PACKS? ( addr u -- flag )  2DUP KEPT-SAMPLE 2!  2DUP S" sample.zip" ['] ZIP-SAMPLE SAMPLE-FILE  2DUP S" sample.tar" ['] TAR-SAMPLE SAMPLE-FILE  S" sample.tgz" ['] TGZ-SAMPLE SAMPLE-FILE  S" sample.zip" ['] UNZIP-FILE UNPACKS?  S" sample.tar" ['] UNTAR-FILE UNPACKS? AND  S" sample.tgz" ['] UNTAR-FILE UNPACKS? AND  S" sample.tar" TAR-SAMPLE? AND  S" sample.tgz" TAR-SAMPLE? AND ;

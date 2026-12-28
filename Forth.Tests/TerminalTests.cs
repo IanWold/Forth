@@ -46,7 +46,7 @@ public class TerminalTests {
 
     [Fact]
     public void StylesBecomeEscapes() =>
-        Assert.Equal("\e[1m\e[2m\e[3m\e[4m\e[5m\e[7m\e[9m\e[0m", Run("BOLD DIM ITALIC UNDERLINE BLINK INVERSE STRIKETHROUGH RESET-STYLE"));
+        Assert.Equal("\e[1m\e[2m\e[3m\e[4m\e[5m\e[7m\e[9m\e[0m", Run("BOLD DIM ITALIC UNDERLINE BLINK INVERSE STRIKETHROUGH DEFAULT-COLOR"));
 
     [Fact]
     public void CursorWordsBecomeEscapes() =>

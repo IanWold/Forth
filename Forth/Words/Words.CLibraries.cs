@@ -736,7 +736,7 @@ internal static partial class Words {
 
             Functions set it only when they fail, so read it only after one says it did.
 
-            ERRNO isn't part of the Forth 2012 standard, so other Forths may not have it.
+            ERRNO is in Gforth's unix/libc.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: C-FUNCTION
             """
@@ -900,7 +900,7 @@ internal static partial class Words {
                 C-LIBRARY process
                 C-VARIABLE ENVIRONMENT environ
                 END-C-LIBRARY
-                : SETTINGS ( -- n )  0 ENVIRONMENT NATIVE@ BEGIN DUP NATIVE@ WHILE NATIVE-CELL+ SWAP 1+ SWAP REPEAT DROP ;
+                : SETTINGS ( -- n )  0 ENVIRONMENT NATIVE@ BEGIN DUP NATIVE@ WHILE NATIVE-CELL+ 1 UNDER+ REPEAT DROP ;
                 SETTINGS 0> .  \ -1
 
             NATIVE-CELL+ isn't part of the Forth 2012 standard, so other Forths may not have it.

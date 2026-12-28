@@ -1,6 +1,6 @@
 TESTING OUTFILE-EXECUTE >STRING-EXECUTE
 
-: CAPTURED ( addr1 u1 addr2 u2 -- flag )  2OVER S= >R DROP FREE THROW R> ;
+: CAPTURED ( addr1 u1 addr2 u2 -- flag )  2OVER STR= >R DROP FREE THROW R> ;
 : SLURPED ( addr1 u1 addr2 u2 -- flag )  2SWAP SLURP-FILE 2SWAP CAPTURED ;
 
 : GREETING ( -- )  ." Hello" CR 42 . 1.5E0 F. ;
@@ -64,7 +64,7 @@ T{ OVERHEARD @ OVERHEARD-LENGTH @ S" onetwo" CAPTURED -> TRUE }T
 
 TESTING what still goes to the screen
 
-: PAINTED ( -- )  RED FG ." red" RESET-STYLE 3 3 AT-XY PAGE CURSOR-HIDE CURSOR-SHOW ;
+: PAINTED ( -- )  RED FG ." red" DEFAULT-COLOR 3 3 AT-XY PAGE CURSOR-HIDE CURSOR-SHOW ;
 : LISTING ( -- )  ." x" ORDER ;
 : SHELL ( -- )  S" printf from-shell" SYSTEM ;
 

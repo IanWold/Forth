@@ -18,8 +18,8 @@ internal class Pass {
         "HEX", "DECIMAL", "DUP", "DROP", "SWAP", "OVER", "ROT", "-ROT", "NIP", "TUCK", "2DUP", "2DROP", "2SWAP", "2OVER",
         "+", "-", "*", "/", "MOD", "1+", "1-", "2*", "2/", "NEGATE", "ABS", "MIN", "MAX", "AND", "OR", "XOR", "INVERT", "LSHIFT", "RSHIFT",
         "CELL", "CELLS", "CELL+", "CHARS", "CHAR+", "FLOATS", "FLOAT+", "ALIGNED", "TRUE", "FALSE", "BL", "WARNINGS", "BASE", "!",
-        "=", "<>", "<", ">", "U<", "U>", "0=", "0<>", "0<", "0>", "NOT", "WITHIN",
-        "S\"", "S\\\"", "COMPARE", "SEARCH", "STRING-PREFIX?", "STRING-SUFFIX?",
+        "=", "<>", "<", ">", "U<", "U>", "0=", "0<>", "0<", "0>", "WITHIN",
+        "S\"", "S\\\"", "COMPARE", "STR=", "SEARCH", "STRING-PREFIX?", "STRING-SUFFIX?",
     ];
 
     private static readonly Dictionary<Word, string> Trusted = Trust();

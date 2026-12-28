@@ -33,7 +33,7 @@ internal static partial class Words {
 
             .QUOTED-CSV doesn't use it, so EMIT it between the fields you print.
 
-            CSV-SEPARATOR isn't part of the Forth 2012 standard, so other Forths may not have it.
+            CSV-SEPARATOR is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CSV-QUOTE, EACH-ROW, READ-CSV, WRITE-ROW, .QUOTED-CSV
             """
@@ -50,7 +50,7 @@ internal static partial class Words {
                 ''' TO CSV-QUOTE
                 S" Ada" .QUOTED-CSV  \ 'Ada'
 
-            CSV-QUOTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+            CSV-QUOTE is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CSV-SEPARATOR, EACH-ROW, WRITE-ROW, .QUOTED-CSV
             """
@@ -147,7 +147,7 @@ internal static partial class Words {
 
             Under FILE-SYSTEM-EXECUTE, it reads the file from that file system instead of the disk.
 
-            READ-CSV isn't part of the Forth 2012 standard, so other Forths may not have it.
+            READ-CSV is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: EACH-ROW, CSV-SEPARATOR, CSV-QUOTE, .QUOTED-CSV
             """,
@@ -198,7 +198,7 @@ internal static partial class Words {
             WRITE-ROW writes a whole row to a file, and puts quotes only around the fields that need them.
             It uses CSV-QUOTE in place of the double quote.
 
-            .QUOTED-CSV isn't part of the Forth 2012 standard, so other Forths may not have it.
+            .QUOTED-CSV is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: .CSV, EACH-ROW, READ-CSV, WRITE-ROW, CSV-SEPARATOR, CSV-QUOTE
             """"

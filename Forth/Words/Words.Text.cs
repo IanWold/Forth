@@ -81,7 +81,7 @@ internal static partial class Words {
             Capital letters are different from small ones.
             Every string starts with an empty string.
 
-            STRING-PREFIX? isn't part of the Forth 2012 standard, so other Forths may not have it.
+            STRING-PREFIX? is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: STRING-SUFFIX?, SEARCH, COMPARE
             """
@@ -105,7 +105,7 @@ internal static partial class Words {
             Capital letters are different from small ones.
             Every string ends with an empty string.
 
-            STRING-SUFFIX? isn't part of the Forth 2012 standard, so other Forths may not have it.
+            STRING-SUFFIX? is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: STRING-PREFIX?, SEARCH, COMPARE
             """
@@ -135,8 +135,8 @@ internal static partial class Words {
 
             The letters from a to z sort as their capitals do, as they do in Gforth, so _ comes after them.
 
-            CAPSCOMPARE isn't part of the Forth 2012 standard, so other Forths may not have it.
-            Gforth has it too, but only ignores the case of the letters from A to Z.
+            CAPSCOMPARE is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+            Gforth's CAPSCOMPARE only ignores the case of the letters from A to Z.
 
             See also: COMPARE, CASEFOLD, UPPER, EDIT-DISTANCE
             """
@@ -332,8 +332,8 @@ internal static partial class Words {
             The same text can be written in more than one way: é is the one character $E9, or an e followed by the combining accent $301.
             They look the same, but COMPARE finds them different, so put text from different places through >NFC before comparing it, copying the first with SAVE-MEM since it's short-lived:
 
-                S" é" ACCENTED 2 COMPARE 0= .  \ 0
-                S" é" >NFC SAVE-MEM OVER FREE-LATER DROP  ACCENTED 2 >NFC COMPARE 0= .  \ -1
+                S" é" ACCENTED 2 STR= .  \ 0
+                S" é" >NFC SAVE-MEM OVER FREE-LATER DROP  ACCENTED 2 >NFC STR= .  \ -1
 
             Most text is already in this form, so it usually leaves the same characters.
             It doesn't change characters that only look alike, such as ﬁ and fi.
@@ -587,8 +587,9 @@ internal static partial class Words {
 
                 S" key=value" '=' SCAN 1 /STRING TYPE  \ value
 
-            SCAN isn't part of the Forth 2012 standard, so other Forths may not have it.
-            It's the same as Gforth's SCAN, and SCANNER makes a scanner that reads text with regular expressions instead.
+            SCANNER makes a scanner that reads text with regular expressions instead.
+
+            SCAN is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SKIP, SEARCH, SPLIT, SCANNER
             """,
@@ -624,8 +625,7 @@ internal static partial class Words {
             It leaves an empty string at the end if every character in the string is char.
             The string it leaves is part of the same string.
 
-            SKIP isn't part of the Forth 2012 standard, so other Forths may not have it.
-            It's the same as Gforth's SKIP.
+            SKIP is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SCAN, TRIM, SPACE?
             """,
@@ -1136,7 +1136,7 @@ internal static partial class Words {
             Give the memory back with $FREE when you've finished with the string.
             The variable has to hold 0, as a new VARIABLE does, or a string from $! or $+!.
 
-            $! isn't part of the Forth 2012 standard, so other Forths may not have it.
+            $! is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: $@, $+!, $FREE, VARIABLE
             """
@@ -1154,7 +1154,7 @@ internal static partial class Words {
 
             It leaves an empty string if the variable holds 0, as a new VARIABLE does.
 
-            $@ isn't part of the Forth 2012 standard, so other Forths may not have it.
+            $@ is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: $!, $+!, $FREE
             """,
@@ -1183,7 +1183,7 @@ internal static partial class Words {
             If the variable holds 0, as a new VARIABLE does, it works like $!.
             It makes the memory bigger in large steps, so adding to a string many times is still quick.
 
-            $+! isn't part of the Forth 2012 standard, so other Forths may not have it.
+            $+! is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: $!, $@, $FREE
             """
@@ -1202,7 +1202,7 @@ internal static partial class Words {
 
             It does nothing if the variable already holds 0.
 
-            $FREE isn't part of the Forth 2012 standard, so other Forths may not have it.
+            $FREE is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: $!, $@, $+!, FREE
             """

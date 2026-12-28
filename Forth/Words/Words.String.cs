@@ -152,9 +152,7 @@ internal static partial class Words {
             Capital letters are different from small ones, and come before them.
             If one string is the start of the other, the shorter one comes first.
 
-            Gforth's STR= leaves true when two strings are the same, as COMPARE 0= does here.
-
-            See also: SEARCH, =, S"
+            See also: STR=, SEARCH, =, S"
             """
         ] =
             Regions((state, first, firstLength, second, secondLength) => {
@@ -164,6 +162,31 @@ internal static partial class Words {
                 var common = one.CommonPrefixLength(other);
 
                 state.Stack.Push(common < firstLength && common < secondLength ? one[common].CompareTo(other[common]) : firstLength.CompareTo(secondLength));
+                return Result.Ok;
+            }),
+
+        ["STR=", """
+            ( addr1 u1 addr2 u2 -- flag )
+
+            Tests whether two strings are the same.
+            It leaves -1 if they are, or 0 if they aren't.
+
+                S" apple" S" apple" STR= .  \ -1
+                S" apple" S" Apple" STR= .  \ 0
+
+            Capital letters are different from small ones.
+            Use COMPARE to put strings in order, and CAPSCOMPARE to ignore case.
+
+            STR= is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+            COMPARE 0= does the same thing and works in every Forth.
+
+            See also: COMPARE, STRING-PREFIX?, SEARCH
+            """
+        ] =
+            Regions((state, first, firstLength, second, secondLength) => {
+                var memory = state.Memory;
+
+                state.Stack.Push(Flag(memory.Span(first, firstLength).SequenceEqual(memory.Span(second, secondLength))));
                 return Result.Ok;
             }),
 

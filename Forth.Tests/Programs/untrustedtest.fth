@@ -132,11 +132,11 @@ TESTING what the valid files hold, where a reader is lenient or keeps names as t
 : ROOT-TEXT ( addr u -- addr2 u2 )  UNTRUSTED SLURP-FILE  OVER >R  S>XML  R> FREE THROW  S" " 2 PICK XML$@ SAVE-MEM  ROT FREE THROW ;
 : BYTES-IN ( addr u xt -- addr2 u2 )  >R  UNTRUSTED SLURP-FILE  OVER R> SWAP >R  EXECUTE SAVE-MEM  R> FREE THROW ;
 
-T{ S" zip/valid/odd-names.zip" ZIP-NAMES S" ok.txt|../outside.txt|/rooted.txt|C:\win.txt|a\..\..\b.txt|" COMPARE -> 0 }T
-T{ S" zip/valid/odd-names.zip" ZIP-TOP S" C:\win.txt|a\..\..\b.txt|ok.txt|" COMPARE -> 0 }T
-T{ S" zip/valid/site.zip" ZIP-NAMES S" index.html|css/style.css|" COMPARE -> 0 }T
-T{ S" tar/valid/garden.tar" TAR-NAMES S" notes/plan.txt|notes/seeds.txt|" COMPARE -> 0 }T
-T{ S" tar/valid/garden.tar.gz" TAR-TOP S" notes|" COMPARE -> 0 }T
+T{ S" zip/valid/odd-names.zip" ZIP-NAMES S" ok.txt|../outside.txt|/rooted.txt|C:\win.txt|a\..\..\b.txt|" STR= -> TRUE }T
+T{ S" zip/valid/odd-names.zip" ZIP-TOP S" C:\win.txt|a\..\..\b.txt|ok.txt|" STR= -> TRUE }T
+T{ S" zip/valid/site.zip" ZIP-NAMES S" index.html|css/style.css|" STR= -> TRUE }T
+T{ S" tar/valid/garden.tar" TAR-NAMES S" notes/plan.txt|notes/seeds.txt|" STR= -> TRUE }T
+T{ S" tar/valid/garden.tar.gz" TAR-TOP S" notes|" STR= -> TRUE }T
 T{ S" tar/valid/pax.tar" TAR-NAMES S" café-☕-" SEARCH NIP NIP -> TRUE }T
 T{ S" tar/valid/long-name.tar" TAR-NAMES NIP -> 159 }T
 
@@ -150,7 +150,7 @@ VARIABLE DIFFERENT
 : ENTRIES-AGREE? ( addr u -- flag )
     2DUP UNTRUSTED TAR-PATH $!  0 DIFFERENT !  S" " NAMED $!
     TAR-PATH $@ R/O BIN OPEN-FILE THROW  DUP ['] SAME-ENTRY EACH-TAR-ENTRY  CLOSE-FILE THROW
-    NAMED $@ STREAMED-NAMES $!  TAR-NAMES STREAMED-NAMES $@ COMPARE 0=  DIFFERENT @ 0= AND ;
+    NAMED $@ STREAMED-NAMES $!  TAR-NAMES STREAMED-NAMES $@ STR=  DIFFERENT @ 0= AND ;
 
 T{ S" tar/valid/garden.tar" ENTRIES-AGREE? -> TRUE }T
 T{ S" tar/valid/garden.tar.gz" ENTRIES-AGREE? -> TRUE }T
@@ -205,7 +205,7 @@ TESTING the XML events and elements of each valid file against S>XML
 
 T{ XML-INPUT >SEEDS $@ ' SAME-TEXT STREAMED-ALIKE -> 0 }T
 T{ XML-INPUT >SEEDS $@ ' SAME-ELEMENTS STREAMED-ALIKE -> 0 }T
-T{ S" xml/valid/catalog.xml" STREAMED-ELEMENTS S\" \n    The Lighthouse Keeper's Garden\n    1987\n    Shelved under <gardening> & <memoir>\n  |\n    Café au bord de l’eau\n    2003\n    \n  |" COMPARE -> 0 }T
+T{ S" xml/valid/catalog.xml" STREAMED-ELEMENTS S\" \n    The Lighthouse Keeper's Garden\n    1987\n    Shelved under <gardening> & <memoir>\n  |\n    Café au bord de l’eau\n    2003\n    \n  |" STR= -> TRUE }T
 
 TESTING the valid files that the writers made, which they still make byte for byte
 
@@ -219,7 +219,7 @@ VARIABLE FLUSHING
     [CHAR] | ['] LOG-LINE SPLIT ;
 : AS-IS ( i*x fileid xt -- j*x )  EXECUTE ;
 : WRITTEN-BY ( xt flag -- addr u )  FLUSHING !  S" " WRITTEN$ $!  WRITTEN$ $>FILE  DUP >R  ['] WRITE-LOG ROT EXECUTE  R> CLOSE-FILE THROW  WRITTEN$ $@ ;
-: MATCHES-CORPUS? ( addr1 u1 addr2 u2 input -- flag )  ACTIVE !  2SWAP SAVE-MEM  2SWAP LOADED  2OVER 2OVER COMPARE 0=  >R  DROP FREE THROW  DROP FREE THROW  R> ;
+: MATCHES-CORPUS? ( addr1 u1 addr2 u2 input -- flag )  ACTIVE !  2SWAP SAVE-MEM  2SWAP LOADED  2OVER 2OVER STR=  >R  DROP FREE THROW  DROP FREE THROW  R> ;
 
 T{ ' OPEN-GZIP-EXECUTE FALSE WRITTEN-BY  S" gzip/valid/written.gz" GZIP-INPUT MATCHES-CORPUS? -> TRUE }T
 T{ ' OPEN-GZIP-EXECUTE TRUE WRITTEN-BY  S" gzip/valid/written-flushed.gz" GZIP-INPUT MATCHES-CORPUS? -> TRUE }T
@@ -227,7 +227,7 @@ T{ ' AS-IS FALSE WRITTEN-BY GZIP  S" gzip/valid/written.gz" GZIP-INPUT MATCHES-C
 T{ ' AS-IS FALSE WRITTEN-BY DEFLATE  S" deflate/valid/written.zz" DEFLATE-INPUT MATCHES-CORPUS? -> TRUE }T
 T{ ' OPEN-BASE64-EXECUTE TRUE WRITTEN-BY  S" base64/valid/written.b64" BASE64-INPUT MATCHES-CORPUS? -> TRUE }T
 T{ ' OPEN-HEX-EXECUTE TRUE WRITTEN-BY  S" hex/valid/written.hex" HEX-INPUT MATCHES-CORPUS? -> TRUE }T
-T{ ' AS-IS FALSE WRITTEN-BY  GZIP-INPUT ACTIVE !  S" gzip/valid/written-flushed.gz" LOADED OVER >R GUNZIP COMPARE 0=  R> FREE THROW  WRITTEN$ $FREE -> TRUE }T
+T{ ' AS-IS FALSE WRITTEN-BY  GZIP-INPUT ACTIVE !  S" gzip/valid/written-flushed.gz" LOADED OVER >R GUNZIP STR=  R> FREE THROW  WRITTEN$ $FREE -> TRUE }T
 
 TESTING the zip and tar files that CREATE-ZIP-SYSTEM and CREATE-TAR-SYSTEM made, which they still make byte for byte
 
@@ -250,8 +250,8 @@ VARIABLE MADE-ARCHIVE$
 T{ ' ZIP-INTO ARCHIVE-MADE-BY  S" zip/valid/written.zip" ZIP-INPUT MATCHES-CORPUS? -> TRUE }T
 T{ ' TAR-INTO ARCHIVE-MADE-BY  S" tar/valid/written.tar" TAR-INPUT MATCHES-CORPUS? -> TRUE }T
 T{ ' TGZ-INTO ARCHIVE-MADE-BY  S" tar/valid/written.tar.gz" TAR-INPUT MATCHES-CORPUS?  MADE-ARCHIVE$ $FREE -> TRUE }T
-T{ S" zip/valid/written.zip" ZIP-NAMES WRITTEN-NAMES COMPARE  S" tar/valid/written.tar" TAR-NAMES WRITTEN-NAMES COMPARE -> 0 0 }T
-T{ S" zip/valid/written.zip" ZIP-TOP S" history|notes|readings|tools|" COMPARE  S" tar/valid/written.tar.gz" TAR-TOP S" history|notes|readings|tools|" COMPARE -> 0 0 }T
+T{ S" zip/valid/written.zip" ZIP-NAMES WRITTEN-NAMES STR=  S" tar/valid/written.tar" TAR-NAMES WRITTEN-NAMES STR= -> TRUE TRUE }T
+T{ S" zip/valid/written.zip" ZIP-TOP S" history|notes|readings|tools|" STR=  S" tar/valid/written.tar.gz" TAR-TOP S" history|notes|readings|tools|" STR= -> TRUE TRUE }T
 T{ S" tar/valid/written.tar" ENTRIES-AGREE?  S" tar/valid/written.tar.gz" ENTRIES-AGREE?  TAR-PATH $FREE  STREAMED-NAMES $FREE -> TRUE TRUE }T
 
 TESTING the malformed files in the corpus, each with its code and where it goes wrong
@@ -360,7 +360,7 @@ CREATE GZIP-PAIRS  0 , 0 ,  -39 , -39 ,  -70 , -288 ,  0 , -59 ,  1 ,
 CREATE JSON-PAIRS  0 , 0 ,  -39 , -270 ,  -270 , -270 ,  -59 , -59 ,  1 ,
 CREATE XML-PAIRS  0 , 0 ,  -39 , -280 ,  -280 , -280 ,  -59 , -59 ,  1 ,
 : ALIKE? ( n1 n2 -- flag )
-    PAIRS @ BEGIN  DUP @ 1 <>  WHILE  >R  2DUP R@ 2@ SWAP D= IF  2DROP R> DROP TRUE EXIT  THEN  R> 2 CELLS +  REPEAT
+    PAIRS @ BEGIN  DUP @ 1 <>  WHILE  >R  2DUP R@ 2@ SWAP D= IF  2DROP RDROP TRUE EXIT  THEN  R> 2 CELLS +  REPEAT
     DROP 2DROP FALSE ;
 : PAIR-ONE ( addr u -- )
     2DUP COMPARED @ CORPUS >R  2DUP WHOLE @ CORPUS R> SWAP
@@ -685,7 +685,7 @@ T{ GZIP-STREAM-INPUT CUT-SHORT -> 0 }T
 
 TESTING fuzzing: damaged copies of the valid files give only each reader's own codes, set FUZZ_SEED and FUZZ_ROUNDS to change the run
 
-: SETTING ( addr u n1 -- n2 )  >R  GETENV S>N? IF  R> DROP  ELSE  DROP R>  THEN ;
+: SETTING ( addr u n1 -- n2 )  >R  GETENV S>N? IF  RDROP  ELSE  DROP R>  THEN ;
 S" FUZZ_SEED" 61 SETTING CONSTANT FUZZ-SEED
 S" FUZZ_ROUNDS" 2000 SETTING CONSTANT FUZZ-ROUNDS
 
@@ -707,16 +707,16 @@ VARIABLE #LOADED
 : SEED-NAME ( n -- addr u )  >SEED 2 CELLS + 2@ ;
 
 : AT-CASE ( n -- c-addr )  CHARS CASE-BYTES + ;
-: SPOT ( -- n )  CASE-LENGTH @ 1+ CHOOSE ;
-: SOME ( -- n )  CASE-LENGTH @ CHOOSE ;
+: SPOT ( -- n )  CASE-LENGTH @ 1+ RANDOM ;
+: SOME ( -- n )  CASE-LENGTH @ RANDOM ;
 : GAP {: n u -- :}  n AT-CASE  n u + AT-CASE  CASE-LENGTH @ n - CHARS MOVE  u CASE-LENGTH +! ;
 : SHUT {: n u -- :}  n u + AT-CASE  n AT-CASE  CASE-LENGTH @ n - u - CHARS MOVE  u NEGATE CASE-LENGTH +! ;
 : FITS? ( u -- flag )  CASE-LENGTH @ + ROOM <= ;
-: FLIP ( -- )  CASE-LENGTH @ IF  SOME AT-CASE  DUP C@  1 8 CHOOSE LSHIFT XOR  SWAP C!  THEN ;
-: ADD-BYTE ( -- )  1 FITS? IF  SPOT  DUP 1 GAP  256 CHOOSE SWAP AT-CASE C!  THEN ;
+: FLIP ( -- )  CASE-LENGTH @ IF  SOME AT-CASE  DUP C@  1 8 RANDOM LSHIFT XOR  SWAP C!  THEN ;
+: ADD-BYTE ( -- )  1 FITS? IF  SPOT  DUP 1 GAP  256 RANDOM SWAP AT-CASE C!  THEN ;
 : CUT-BYTE ( -- )  CASE-LENGTH @ IF  SOME 1 SHUT  THEN ;
 : SPLICE ( -- )
-    #LOADED @ CHOOSE SEED-BYTES  DUP 1+ CHOOSE /STRING  {: from length :}
+    #LOADED @ RANDOM SEED-BYTES  DUP 1+ RANDOM /STRING  {: from length :}
     SPOT {: at :}  ROOM at - length MIN {: count :}
     from at AT-CASE count CHARS MOVE  at count + CASE-LENGTH ! ;
 : ENLARGE ( -- )
@@ -724,15 +724,15 @@ VARIABLE #LOADED
         9 FITS? IF  SPOT  DUP 9 GAP  AT-CASE 9 [CHAR] 9 FILL  THEN  EXIT
     THEN
     CASE-LENGTH @ 4 < IF  EXIT  THEN
-    CASE-LENGTH @ 3 - CHOOSE AT-CASE  4 CHOOSE IF  $FF OVER C!  $FF OVER CHAR+ C!  $FF OVER 2 CHARS + C!  $7F SWAP 3 CHARS + C!  ELSE  4 $FF FILL  THEN ;
+    CASE-LENGTH @ 3 - RANDOM AT-CASE  4 RANDOM IF  $FF OVER C!  $FF OVER CHAR+ C!  $FF OVER 2 CHARS + C!  $7F SWAP 3 CHARS + C!  ELSE  4 $FF FILL  THEN ;
 : REPEAT-PART ( -- )
     CASE-LENGTH @ 0= IF  EXIT  THEN
-    SOME {: from :}  CASE-LENGTH @ from - 64 MIN 1+ CHOOSE {: count :}
+    SOME {: from :}  CASE-LENGTH @ from - 64 MIN 1+ RANDOM {: count :}
     count FITS? 0= IF  EXIT  THEN
     SPOT {: at :}  at count GAP
     from at < IF  from  ELSE  from count +  THEN  AT-CASE  at AT-CASE  count CHARS MOVE ;
 VARIABLE MUTATIONS  6 MUTATIONS !
-: BREAK-BYTE ( -- )  1 FITS? IF  SPOT  DUP 1 GAP  S\" \r\n\z " DROP 4 CHOOSE CHARS + C@  SWAP AT-CASE C!  THEN ;
+: BREAK-BYTE ( -- )  1 FITS? IF  SPOT  DUP 1 GAP  S\" \r\n\z " DROP 4 RANDOM CHARS + C@  SWAP AT-CASE C!  THEN ;
 : LINE-START ( n -- n2 )  BEGIN  DUP  WHILE  DUP 1- AT-CASE C@ 10 <>  WHILE  1-  REPEAT  THEN ;
 : LINE-END ( n -- n2 )  BEGIN  DUP CASE-LENGTH @ <  WHILE  DUP AT-CASE C@ 10 <>  WHILE  1+  REPEAT  1+  THEN ;
 : DOUBLE-LINE ( -- )
@@ -745,10 +745,10 @@ VARIABLE MUTATIONS  6 MUTATIONS !
 : NEW-DIGIT ( -- )
     CASE-LENGTH @ 0= IF  EXIT  THEN
     SOME  CASE-LENGTH @ 0 DO  DUP CASE-DIGIT? IF  LEAVE  THEN  1+ CASE-LENGTH @ MOD  LOOP
-    DUP CASE-DIGIT? IF  10 CHOOSE [CHAR] 0 +  SWAP AT-CASE C!  ELSE  DROP  THEN ;
-: UNCHUNK ( -- )  CASE-BYTES CASE-LENGTH @ S" chunked" SEARCH IF  DROP  7 CHOOSE CHARS +  DUP C@ 1 XOR SWAP C!  ELSE  2DROP  THEN ;
+    DUP CASE-DIGIT? IF  10 RANDOM [CHAR] 0 +  SWAP AT-CASE C!  ELSE  DROP  THEN ;
+: UNCHUNK ( -- )  CASE-BYTES CASE-LENGTH @ S" chunked" SEARCH IF  DROP  7 RANDOM CHARS +  DUP C@ 1 XOR SWAP C!  ELSE  2DROP  THEN ;
 : MUTATE ( -- )
-    MUTATIONS @ CHOOSE CASE
+    MUTATIONS @ RANDOM CASE
         0 OF  FLIP  ENDOF
         1 OF  ADD-BYTE  ENDOF
         2 OF  CUT-BYTE  ENDOF
@@ -761,8 +761,8 @@ VARIABLE MUTATIONS  6 MUTATIONS !
         UNCHUNK
     ENDCASE ;
 : MAKE-CASE ( -- )
-    #LOADED @ CHOOSE DUP CASE-SEED !  SEED-BYTES  DUP CASE-LENGTH !  CASE-BYTES SWAP CHARS MOVE
-    4 CHOOSE 1+ 0 DO  MUTATE  LOOP ;
+    #LOADED @ RANDOM DUP CASE-SEED !  SEED-BYTES  DUP CASE-LENGTH !  CASE-BYTES SWAP CHARS MOVE
+    4 RANDOM 1+ 0 DO  MUTATE  LOOP ;
 
 : SHOW-CASE ( -- )
     CASE-BYTES CASE-LENGTH @  ACTIVE @ TEXT-INPUT? IF  ['] >UTF8 CATCH IF  2DROP S" (not UTF-8)" TYPE EXIT  THEN  THEN
@@ -774,7 +774,7 @@ VARIABLE MUTATIONS  6 MUTATIONS !
     PROBLEM  ." fuzzing " CASE-SEED @ SEED-NAME TYPE  ."  with seed " FUZZ-SEED .  ." round " ROUNDS-RUN @ .
     ." gave " . WHY $@ TYPE  ."  Input: " SHOW-CASE CR ;
 : FUZZ-ROUND ( -- )  MAKE-CASE  ATTEMPT  DUP ACTIVE @ ALLOWED? IF  DROP  ELSE  REPORT  THEN ;
-: FUZZ-ROUNDS-RUN ( -- )  FUZZ-SEED TO SEED  FUZZ-ROUNDS 0 ?DO  I ROUNDS-RUN !  FUZZ-ROUND  LOOP ;
+: FUZZ-ROUNDS-RUN ( -- )  FUZZ-SEED SEED!  FUZZ-ROUNDS 0 ?DO  I ROUNDS-RUN !  FUZZ-ROUND  LOOP ;
 
 TASK FUZZER  FUZZER CONSTRUCT
 
@@ -789,7 +789,7 @@ TASK FUZZER  FUZZER CONSTRUCT
     WHOLE-ATTEMPT  2DUP ALIKE? IF  2DROP EXIT  THEN
     PROBLEM  ." fuzzing " CASE-SEED @ SEED-NAME TYPE  ."  with seed " FUZZ-SEED .  ." round " ROUNDS-RUN @ .
     ." gave " SWAP . ." through the stream and " . ." whole. Input: " SHOW-CASE CR ;
-: DIFFER-ROUNDS-RUN ( -- )  FUZZ-SEED TO SEED  FUZZ-ROUNDS 0 ?DO  I ROUNDS-RUN !  DIFFER-ROUND  LOOP ;
+: DIFFER-ROUNDS-RUN ( -- )  FUZZ-SEED SEED!  FUZZ-ROUNDS 0 ?DO  I ROUNDS-RUN !  DIFFER-ROUND  LOOP ;
 : DIFFER ( input1 input2 pairs -- n )  PAIRS ! WHOLE !  ['] DIFFER-ROUNDS-RUN FUZZ-WITH ;
 
 T{ JSON-INPUT FUZZ -> 0 }T
@@ -1019,7 +1019,7 @@ VARIABLE LOAD-NAME
 T{ HTTP-LIMIT HTTP-TIMEOUT -> 16777216 100000 }T
 T{ S" valid/content-length.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE -> 200 0 }T
 T{ S" valid/chunked.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE -> 200 0 }T
-T{ S" valid/trailers.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE  S" X-Checked" HTTP-HEADER@ S" yes" COMPARE 0= WINDOWS? OR -> 200 0 TRUE }T
+T{ S" valid/trailers.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE  S" X-Checked" HTTP-HEADER@ S" yes" STR= WINDOWS? OR -> 200 0 TRUE }T
 T{ S" valid/close-delimited.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE -> 200 0 }T
 T{ S" valid/redirect.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE -> 200 0 }T
 T{ S" valid/redirect-relative.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE -> 200 0 }T
@@ -1046,7 +1046,7 @@ T{ S" malformed/two-lengths.http" CORPUS-GOT 200 -274 EITHER? -> TRUE }T
 T{ S" malformed/negative-length.http" CORPUS-GOT -> -274 }T
 T{ S" malformed/length-and-chunked.http" CORPUS-GOT 200 -274 EITHER? -> TRUE }T
 T{ S" malformed/huge-length.http" CORPUS-GOT  S" The answer is longer than HTTP-LIMIT's 16777216 bytes." SAID? -> -59 TRUE }T
-T{ S" malformed/folded.http" CORPUS-GOT  S" X-Folded" HTTP-HEADER@ S" one two three" COMPARE 0= WINDOWS? OR -> 200 TRUE }T
+T{ S" malformed/folded.http" CORPUS-GOT  S" X-Folded" HTTP-HEADER@ S" one two three" STR= WINDOWS? OR -> 200 TRUE }T
 T{ S" malformed/bare-lf.http" CORPUS-GOT  GOT$ S" Hello, world!" COMPARE -> 200 0 }T
 T{ S" malformed/nul-header.http" CORPUS-GOT 200 -274 EITHER? -> TRUE }T
 T{ S" malformed/no-colon.http" CORPUS-GOT 200 -274 EITHER? -> TRUE }T
@@ -1133,7 +1133,7 @@ VARIABLE CUT-LINE
     DUP CUT-AT  {: at got :}
     got -274 = IF  EXIT  THEN
     got 100 1000 WITHIN  CUT-CLOSING @ AND  at CUT-ENDED @ < 0= AND IF  EXIT  THEN
-    got 200 =  at CUT-LAST @ = AND  S" Transfer-Encoding" HTTP-HEADER@ NIP 0<> AND  GOT$ S" Hello, world!" COMPARE 0= AND IF  EXIT  THEN
+    got 200 =  at CUT-LAST @ = AND  S" Transfer-Encoding" HTTP-HEADER@ NIP 0<> AND  GOT$ S" Hello, world!" STR= AND IF  EXIT  THEN
     got 100 1000 WITHIN  WINDOWS? AND  at CUT-LINE @ = AND  GOT$ NIP 0= AND IF  EXIT  THEN
     PROBLEM  ." cut to " at .  ." bytes, " CUT-NAME $@ TYPE  ."  gave " got . WHY $@ TYPE CR ;
 : HTTP-PREFIXES ( addr u addr2 u2 flag -- n )
@@ -1161,7 +1161,7 @@ T{ S" valid/gzip.http" S" GET" FALSE HTTP-PREFIXES -> 0 }T
 : FETCH-CASE ( addr u -- )
     2DROP  S" " S" /fuzz" SERVED-URL S" GET" HTTP-REQUEST  >R DROP FREE THROW  R> 100 1000 WITHIN 0= IF  -4271 THROW  THEN ;
 CREATE HTTP-INPUT  ' FETCH-CASE , FALSE , 0 , -274 , -59 , 0 ,
-: HTTP-ROUNDS-RUN ( -- )  FUZZ-SEED TO SEED  FUZZ-ROUNDS 3 * 20 / 0 ?DO  I ROUNDS-RUN !  FUZZ-ROUND  LOOP ;
+: HTTP-ROUNDS-RUN ( -- )  FUZZ-SEED SEED!  FUZZ-ROUNDS 3 * 20 / 0 ?DO  I ROUNDS-RUN !  FUZZ-ROUND  LOOP ;
 : HTTP-FUZZ ( -- n )
     10 MUTATIONS !  65536 TO HTTP-LIMIT  2000 TO HTTP-TIMEOUT
     S" http/valid/content-length.http http/valid/chunked.http http/valid/trailers.http http/valid/close-delimited.http http/valid/redirect.http http/valid/no-content.http http/valid/continue.http http/valid/utf8-headers.http http/valid/repeated.http http/valid/gzip.http" HTTP-INPUT >SEEDS $!
@@ -1176,7 +1176,7 @@ ASK-PATH $FREE  GOT-BODY $FREE  LOAD-NAME $FREE  CUT-NAME $FREE  CUT-METHOD $FRE
 TESTING HTTP-SERVE against untrusted requests: the corpus in untrusted/requests/, the limits, every prefix, fuzzing, a crowd, cancelling and leaks
 
 : PLATFORM$ ( -- addr u )  S" PLATFORM" ENVIRONMENT? DROP ;
-PLATFORM$ S" win-x86" COMPARE 0= CONSTANT WIN-X86?
+PLATFORM$ S" win-x86" STR= CONSTANT WIN-X86?
 PLATFORM$ S" linux-" STRING-PREFIX? CONSTANT LINUX?
 : FD-SEEN ( addr u -- )  2DROP 1 COUNTED +! ;
 : FDS ( -- n )  0 COUNTED !  LINUX? IF  S" /proc/self/fd/*" ['] FD-SEEN GLOB  THEN  COUNTED @ ;
@@ -1209,9 +1209,9 @@ SCRATCH ' LARGE-FILE FILE-SYSTEM-EXECUTE
     REQUEST-METHOD  REQUEST-PATH TEXT-CRC  S" bird" REQUEST-QUERY TEXT-CRC  S" bird" REQUEST-FORM TEXT-CRC  S" X-Bird" REQUEST-HEADER@ TEXT-CRC  REQUEST-BODY NIP  REQUEST-BODY TEXT-CRC
     S" %s %d %d %d %d %d %d" FORMAT 200 RESPOND ;
 : DIGEST-REQUEST ( -- )
-    REQUEST-PATH S" /hold" COMPARE 0= IF  HOLD-REQUEST EXIT  THEN
-    REQUEST-PATH S" /large" COMPARE 0= IF  SCRATCH ['] SEND-LARGE FILE-SYSTEM-EXECUTE EXIT  THEN
-    REQUEST-PATH S" /broken-headers" COMPARE 0= IF  BROKEN-HEADERS EXIT  THEN
+    REQUEST-PATH S" /hold" STR= IF  HOLD-REQUEST EXIT  THEN
+    REQUEST-PATH S" /large" STR= IF  SCRATCH ['] SEND-LARGE FILE-SYSTEM-EXECUTE EXIT  THEN
+    REQUEST-PATH S" /broken-headers" STR= IF  BROKEN-HEADERS EXIT  THEN
     DIGEST-ASKED ;
 : GATEWAY-RUN ( -- )  GATEWAY ['] DIGEST-REQUEST HTTP-SERVE-ON ;
 TASK GATEWAY-TASK  GATEWAY-TASK CONSTRUCT
@@ -1251,7 +1251,7 @@ VARIABLE FOUND
 : ASK-ALL ( addr u -- addr2 u2 )  GATEWAY-OPEN  DUP >R WRITE-SOCKET  R> HEARD-ALL ;
 : STATUS-OF ( addr u -- n )  DUP 12 < IF  2DROP 0 EXIT  THEN  DROP 9 CHARS + 3 S>N? 0= IF  DROP 0  THEN ;
 : ASKED-STATUS ( addr u -- n )  ASK-ALL  OVER >R  STATUS-OF  R> FREE THROW ;
-: PAST ( addr u addr2 u2 -- addr3 u3 )  DUP >R SEARCH IF  R> /STRING  ELSE  R> DROP CHARS + 0  THEN ;
+: PAST ( addr u addr2 u2 -- addr3 u3 )  DUP >R SEARCH IF  R> /STRING  ELSE  RDROP CHARS + 0  THEN ;
 : CUT-OUT ( addr u addr2 u2 addr3 u3 a-addr -- addr4 u4 )
     {: marker markers ending endings into :}
     S" " into $!
@@ -1469,7 +1469,7 @@ VARIABLE FINAL
     fid ['] FUZZ-EXCHANGE CATCH  fid CLOSE-SOCKET  THROW
     OVER >R  JUDGED  R> FREE THROW  ?DUP IF  THROW  THEN ;
 CREATE SERVE-INPUT  ' ASK-FUZZ , FALSE , 0 , 0 ,
-: SERVE-ROUNDS-RUN ( -- )  FUZZ-SEED TO SEED  FUZZ-ROUNDS 3 * 20 / 0 ?DO  I ROUNDS-RUN !  FUZZ-ROUND  LOOP ;
+: SERVE-ROUNDS-RUN ( -- )  FUZZ-SEED SEED!  FUZZ-ROUNDS 3 * 20 / 0 ?DO  I ROUNDS-RUN !  FUZZ-ROUND  LOOP ;
 : SERVE-FUZZ ( -- n )
     10 MUTATIONS !  4096 TO REQUEST-LIMIT  FALSE CHECKING !
     S" requests/valid/get.http requests/valid/post-length.http requests/valid/post-chunked.http requests/valid/form.http requests/valid/multipart.http requests/valid/pipelined.http requests/valid/http10.http requests/valid/head.http requests/valid/continue.http requests/valid/absolute.http requests/valid/options-star.http requests/valid/utf8-path.http requests/valid/cleaned.http requests/valid/empty-lines.http requests/valid/keep-alive-10.http" SERVE-INPUT >SEEDS $!

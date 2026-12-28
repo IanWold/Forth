@@ -38,6 +38,8 @@ An extension never changes what a standard word does.
 A new word takes its name from the next standard if it has one, and keeps it as it is.
 Otherwise it starts from Gforth's name, then SwiftForth's, and may adjust it to the naming rules below, as FILENAME-MATCH? adds the `?` of a word that leaves a flag, as long as someone who knows the original would recognize it, and its help gives the original name.
 It gets a new name only after that.
+Each job has one word, so a word isn't added under a second name, and a word of Ian's Forth's own that does the same job as one of Gforth's takes Gforth's name, unless one of the rules here gives it a reason not to, as FILENAME-MATCH?'s `?` does.
+A word that Gforth has says so in its help, and `--portability` lists it with the words that Gforth has too.
 A borrowed word keeps its stack effect, even where that breaks a rule further down this page.
 That's why START-TASK takes its xt below the task, OUTFILE-EXECUTE takes its xt below the file id, and READ-SOCKET takes the socket first, as Gforth has them.
 It's also why OPEN-SOCKET, CREATE-SERVER, CLOSE-SOCKET, CLOSE-SERVER and OPEN-SERIAL throw when they fail, and OPEN-LIB leaves 0, rather than leaving an ior as OPEN-FILE does.
@@ -163,7 +165,7 @@ A definition that makes a string before it's done with one it was given copies t
 ```forth
 : SAME-HASH? ( addr1 u1 addr2 u2 -- flag )
     2SWAP SHA256 SAVE-MEM  OVER FREE-LATER DROP
-    2SWAP SHA256 COMPARE 0= ;
+    2SWAP SHA256 STR= ;
 S" one" S" one" SAME-HASH? .  \ -1
 ```
 
@@ -654,7 +656,7 @@ TIMED-READER is built in for the same reason, and because the built-in sockets a
 Regular expressions and Scanner use .NET's regex engine, Big integers uses .NET's BigInteger, and Text uses Unicode's tables for case, normalization and widths.
 JSON, XML, Data formats, Hashes and checksums, and Compression and archives loop over every byte or character, as FSUM, FSTDDEV and FSORT loop over every number and most of Collections over every item.
 Project files and Testing serve parts of `ians-forth` that are C#, since REQUIRE and `--get` read project files and `--test` counts the tests.
-RANDOM and FRANDOM are the generator that the other random words build on.
+RND and FRANDOM are the generator that the other random words build on.
 Pictures' charts were measured as a package written in Forth, and most of their words were about 3× to 22× slower a call than their C#, since drawing a graph and counting a histogram's parts loop over every number.
 Making them fast enough would have taken three or four primitives made only for charts, so they stay C#.
 Collections' words that run a word on each item were measured in Forth too: a Forth loop that runs a word on each item of a vector was about 3× to 4× slower a call than the same loop in C#, and grouping a vector into a table, or combining two tables' keys, 1.6× to 7.6× slower, so they stay C#.
@@ -846,6 +848,7 @@ A program or package says which version it needs with IANS-FORTH in its project 
 Before a word or a facility goes in, it should answer these questions:
 - What problem does it solve for a program?
 - What do the standard, Gforth and Ian's Forth already have for it?
+- Does a word here, or in Gforth, already do its job under another name? Then that word is the answer, under Gforth's name if Gforth has one, rather than a second word for the job.
 - Why won't composing existing words, or a package, do?
 - Which layer is it in? That follows from whether most applications need it, or it serves a specialized domain.
 - What's its stack effect, who owns what it leaves, how does it fail, and does it wait?

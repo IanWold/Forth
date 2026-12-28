@@ -45,6 +45,6 @@ TESTING QUOTATIONS OVER SEVERAL LINES
     EXECUTE ;
 
 T{ Q21 -> 3 }T
-T{ : Q22 [: S" text" ;] EXECUTE ; Q22 S" text" COMPARE -> 0 }T
+T{ : Q22 [: S" text" ;] EXECUTE ; Q22 S" text" STR= -> TRUE }T
 
 CR .( End of quotation tests) CR

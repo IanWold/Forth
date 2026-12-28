@@ -171,7 +171,7 @@ PRIVATE
     0 ?DO  10 SCAN DUP IF  1 /STRING  THEN  LOOP
     DROP OVER - ;
 
-: LINE-COUNT ( addr u -- n )  0 -ROT  OVER + SWAP ?DO  I C@ 10 = -  LOOP ;
+: LINE-COUNT ( addr u -- n )  0 -ROT  BOUNDS ?DO  I C@ 10 = -  LOOP ;
 
 : WAITING ( -- n )  ADDED @ SENT @ - 0 MAX ;
 
@@ -235,7 +235,7 @@ PRIVATE
 
 : NAME-BAD? ( addr u -- flag )
     DUP 0= IF  2DROP TRUE EXIT  THEN
-    FALSE -ROT  OVER + SWAP ?DO  I C@ TOKEN? 0= OR  LOOP ;
+    FALSE -ROT  BOUNDS ?DO  I C@ TOKEN? 0= OR  LOOP ;
 
 : BREAKS? ( addr u -- flag )
     2DUP 10 SCAN NIP >R  2DUP 13 SCAN NIP >R  0 SCAN NIP  R> OR R> OR 0<> ;
@@ -266,9 +266,9 @@ PRIVATE
 
 : LED ( addr u -- addr2 u2 )  BEGIN  DUP  WHILE  OVER C@ BL 1+ <  WHILE  1 /STRING  REPEAT  THEN ;
 
-: PLAIN? ( addr u -- flag )  TRUE -ROT  OVER + SWAP ?DO  I C@ 127 > IF  0= LEAVE  THEN  LOOP ;
+: PLAIN? ( addr u -- flag )  TRUE -ROT  BOUNDS ?DO  I C@ 127 > IF  0= LEAVE  THEN  LOOP ;
 
-: WIDE? ( addr u -- flag )  FALSE -ROT  OVER + SWAP ?DO  I C@ 255 > IF  0= LEAVE  THEN  LOOP ;
+: WIDE? ( addr u -- flag )  FALSE -ROT  BOUNDS ?DO  I C@ 255 > IF  0= LEAVE  THEN  LOOP ;
 
 : LENIENT ( addr u -- addr2 u2 )
     S>FILE {: file :}
@@ -342,7 +342,7 @@ PRIVATE
 
 : METHOD? ( addr u -- )
     DUP 0= IF  2DROP -275 S" Requires a method such as GET or POST, not ." THROW$  THEN
-    2DUP OVER + SWAP DO
+    2DUP BOUNDS DO
         I C@ $20 OR [CHAR] a [CHAR] z 1+ WITHIN 0= IF
             -275 -ROT S" Requires a method such as GET or POST, not %s." FORMAT THROW$
         THEN
@@ -353,7 +353,7 @@ PRIVATE
     2DUP 7 MIN S" http://" CAPSCOMPARE 0= >R
     8 MIN S" https://" CAPSCOMPARE 0= R> OR ;
 
-: SPACED? ( addr u -- flag )  FALSE -ROT  OVER + SWAP ?DO  I C@ DUP BL 1+ <  SWAP 127 = OR OR  LOOP ;
+: SPACED? ( addr u -- flag )  FALSE -ROT  BOUNDS ?DO  I C@ DUP BL 1+ <  SWAP 127 = OR OR  LOOP ;
 
 : URL? ( addr u -- )
     2DUP WEB-URL? 0= IF  -275 -ROT S" Requires a URL that starts with http:// or https://, not %s." FORMAT THROW$  THEN
@@ -369,9 +369,9 @@ PRIVATE
 : SENDS? ( record -- flag )
     DUP #PAYLOAD @ 0> IF  DROP TRUE EXIT  THEN
     DUP VERB @ SWAP #VERB @
-    2DUP S" POST" COMPARE 0= >R  2DUP S" PUT" COMPARE 0= >R  S" PATCH" COMPARE 0=  R> OR R> OR ;
+    2DUP S" POST" STR= >R  2DUP S" PUT" STR= >R  S" PATCH" STR=  R> OR R> OR ;
 
-: VERB? ( addr u record -- flag )  DUP VERB @ SWAP #VERB @ COMPARE 0= ;
+: VERB? ( addr u record -- flag )  DUP VERB @ SWAP #VERB @ STR= ;
 
 : GROWN ( u record -- )
     {: more record :}
@@ -506,8 +506,8 @@ PRIVATE
 
 : DOT-PIECE ( addr1 u1 flag addr2 u2 -- addr1 u3 flag2 )
     {: out made dotted piece pieces :}
-    piece pieces S" ." COMPARE 0= IF  out made TRUE EXIT  THEN
-    piece pieces S" .." COMPARE 0= IF  out made POPPED TRUE EXIT  THEN
+    piece pieces S" ." STR= IF  out made TRUE EXIT  THEN
+    piece pieces S" .." STR= IF  out made POPPED TRUE EXIT  THEN
     [CHAR] / out made CHARS + C!
     piece  out made 1+ CHARS +  pieces CHARS MOVE
     out made 1+ pieces + FALSE ;
@@ -541,7 +541,7 @@ PRIVATE
 : ESCAPED-PART ( addr u record -- addr2 u2 )
     {: record :}
     record GATHERED $FREE
-    ENCODED KEPT OVER + SWAP ?DO
+    ENCODED KEPT BOUNDS ?DO
         I C@ 33 127 WITHIN IF  I 1 record GATHERED $+!  ELSE  S" %" record GATHERED $+!  I 1 >HEX record GATHERED $+!  THEN
     LOOP
     record GATHERED $@ KEPT  record GATHERED $FREE ;
@@ -782,7 +782,7 @@ WINDOWS [IF]
         code WINHTTP-INVALID-URL =  code WINHTTP-UNRECOGNIZED-SCHEME = OR  record HOPS @ 0= AND IF  -275  ELSE  -274  THEN
         code REASON record UNREACHED ;
 
-    : USERS+! ( n place -- )  NATIVE-CELL+ DUP NATIVE@ ROT + SWAP NATIVE! ;
+    : USERS+! ( n place -- )  NATIVE-CELL+ DUP NATIVE@ UNDER+ NATIVE! ;
 
     : SESSION ( record -- n )
         {: record :}
@@ -1669,7 +1669,7 @@ WINDOWS [IF]
 
     : HOST? ( addr u -- flag )
         DUP 0= IF  2DROP FALSE EXIT  THEN
-        TRUE -ROT  OVER + SWAP ?DO  I C@ HOST-CHAR? AND  LOOP ;
+        TRUE -ROT  BOUNDS ?DO  I C@ HOST-CHAR? AND  LOOP ;
 
     : SECURE-URL ( addr u n -- addr2 u2 )
         {: host hosts port :}
@@ -1829,7 +1829,7 @@ END-IMPLEMENTATION
     OVER SAVING !  1 OVER FETCHING !
     DUP >R  ['] PERFORMED CATCH  0 R@ SAVING !
     DUP 0= IF  2 R@ FETCHING !  THEN
-    R> DROP THROW ;
+    RDROP THROW ;
 
 : SAVED-FILE ( record -- )
     {: record :}
@@ -1847,9 +1847,9 @@ END-IMPLEMENTATION
     ?DUP IF
         >R 2DROP 2DROP DROP
         record FETCHING @ CASE
-            0 OF  R> DROP  record PERFORMED  record SAVED-FILE  ENDOF
+            0 OF  RDROP  record PERFORMED  record SAVED-FILE  ENDOF
             1 OF  R> THROW  ENDOF
-            R> DROP record UNWRITTEN
+            RDROP record UNWRITTEN
         ENDCASE
     THEN ;
 
@@ -2475,7 +2475,7 @@ END-IMPLEMENTATION
         record HTTP-TIMEOUT ['] HANDSHAKEN ['] TIMEOUT-EXECUTE CATCH
         ?DUP IF
             >R 2DROP DROP
-            R@ -292 =  REAL-COUNTER started - HTTP-TIMEOUT < 0= AND IF  R> DROP record TIMED-OUT  THEN
+            R@ -292 =  REAL-COUNTER started - HTTP-TIMEOUT < 0= AND IF  RDROP record TIMED-OUT  THEN
             R> THROW
         THEN
     ELSE

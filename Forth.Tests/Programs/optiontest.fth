@@ -1,6 +1,6 @@
 TESTING SWITCH NUMBER-OPTION DURATION-OPTION TEXT-OPTION
 
-: USAGE? ( addr u -- flag )  ['] .USAGE >STRING-EXECUTE 2DUP 2>R S= 2R> DROP FREE THROW ;
+: USAGE? ( addr u -- flag )  ['] .USAGE >STRING-EXECUTE 2DUP 2>R STR= 2R> DROP FREE THROW ;
 : DECLARES ( addr1 u1 addr2 u2 -- n )  ['] SWITCH CATCH >R 2DROP 2DROP R> ;
 
 MARKER FORGET-OPTIONS
@@ -11,10 +11,10 @@ S" How long to wait" 90000 S" -w --wait" DURATION-OPTION WAIT
 S" Name to greet" S" World" S" -n --name" TEXT-OPTION WHO
 
 T{ VERBOSE PORT WAIT -> 0 8080 90000 }T
-T{ WHO S" World" S= -> TRUE }T
+T{ WHO S" World" STR= -> TRUE }T
 T{ PARSE-OPTIONS VERBOSE PORT WAIT -> 0 8080 90000 }T
 T{ TRUE TO VERBOSE 9000 TO PORT 1000 TO WAIT VERBOSE PORT WAIT -> TRUE 9000 1000 }T
-T{ S" Ada" TO WHO WHO S" Ada" S= -> TRUE }T
+T{ S" Ada" TO WHO WHO S" Ada" STR= -> TRUE }T
 
 TESTING .USAGE
 
@@ -72,7 +72,7 @@ S\" {\"station\": \"9414290\", \"days\": 7, \"every\": \"30m\", \"units\": \"met
 S" true" S" TIDES_FEET" SETENV
 
 T{ S" tides.json" S" TIDES" PARSE-SETTINGS -> }T
-T{ STATION S" 9414290" S= DAYS EVERY FEET? -> TRUE 7 1800000 TRUE }T
+T{ STATION S" 9414290" STR= DAYS EVERY FEET? -> TRUE 7 1800000 TRUE }T
 T{ S\" Options:\n  -s, --station=TEXT  Tide station (required)\n  -d, --days=N        Days to show (required)\n  --every=DURATION    Row spacing (default 1h)\n  --feet              Heights in feet\n  --config=FILE       Where to read settings from (default tides.json)\n  -h, --help          Print this help\n\nSettings come from tides.json, then environment variables such as TIDES_STATION, then these options, each overriding the one before.\n" USAGE? -> TRUE }T
 
 S" " S" TIDES_FEET" SETENV

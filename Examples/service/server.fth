@@ -4,7 +4,7 @@ ALSO NET
 256 CONSTANT LONGEST
 30000 VALUE IDLE
 
-: QUIT? ( addr u -- flag )  TRIM S" quit" COMPARE 0= ;
+: QUIT? ( addr u -- flag )  TRIM S" quit" STR= ;
 
 : BLANK? ( addr u -- flag )  TRIM NIP 0= ;
 

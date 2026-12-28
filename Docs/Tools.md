@@ -17,23 +17,23 @@ When no name is that close, it suggests `--search` instead, which finds words by
 
 ```console
 $ ians-forth --search square root | head -3
-SQRT ( F: r1 -- r2 )  Leaves the square root of a floating-point number.
 BSQRT ( B: b1 -- b2 )  Leaves the square root of a big integer, rounded down to a whole number.
 FSQRT ( F: r1 -- r2 )  Leaves the square root of a floating-point number.
+HYPOT ( F: r1 r2 -- r3 )  Leaves the length of the longest side of a right triangle, given the lengths of the other two.
 ```
 
-It prints the first 20 and says how many more there are, and when nothing matches, it says so and leaves with exit status 1. Some words' help says what other Forths call them, so searching for another Forth's name often finds the word to use here, as `ians-forth --search STR=` finds `COMPARE`.
+It prints the first 20 and says how many more there are, and when nothing matches, it says so and leaves with exit status 1. Some words' help says what other Forths call them, so searching for another Forth's name often finds the word to use here, as `ians-forth --search MKDIR-PARENTS` finds `MAKE-DIR`.
 
 `--words` lists the word sets, under the [layer](Design.md#layers) that each belongs to, with how many words each one has. Given a set's name, in any case, or a package's name, it lists the set's words with their stack effects:
 
 ```console
 $ ians-forth --words 'random numbers'
-RANDOM ( -- u )
-CHOOSE ( u1 -- u2 )
+RND ( -- u )
+RANDOM ( u1 -- u2 )
 FRANDOM ( F: -- r )
 FNORMAL ( F: -- r )
 SHUFFLE ( addr u -- )
-SEED ( -- x )
+SEED! ( x -- )
 RANDOM-BYTES ( u -- addr u )
 UUID ( -- addr u )
 UUID7 ( -- addr u )

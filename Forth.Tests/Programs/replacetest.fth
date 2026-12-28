@@ -4,8 +4,8 @@ MEMORY-SYSTEM VALUE RT-MEMORY
 TASK RT-WORKER  RT-WORKER CONSTRUCT
 0 CHANNEL VALUE RT-GATE
 
-: RT-HOLDS? ( addr1 u1 addr2 u2 -- flag )  2SWAP SLURP-FILE 2DUP 2>R S= 2R> DROP FREE THROW ;
-: RT-SAYS? ( addr1 u1 addr2 u2 -- flag )  2SWAP SH-GET 2DUP 2>R S= 2R> DROP FREE THROW ;
+: RT-HOLDS? ( addr1 u1 addr2 u2 -- flag )  2SWAP SLURP-FILE 2DUP 2>R STR= 2R> DROP FREE THROW ;
+: RT-SAYS? ( addr1 u1 addr2 u2 -- flag )  2SWAP SH-GET 2DUP 2>R STR= 2R> DROP FREE THROW ;
 : RT-HIDDEN ( addr u -- n )
     0 -ROT OPEN-DIR THROW >R
     BEGIN PAD 256 R@ READ-DIR THROW WHILE  DROP PAD C@ [CHAR] . = IF 1+ THEN  REPEAT DROP
@@ -57,7 +57,7 @@ T{ S" replacing/settings.txt" W/O ' RT-BAD RT-CAUGHT  S" replacing/settings.txt"
 T{ S" replacing/fresh.txt" W/O ' RT-NEW REPLACE-FILE-EXECUTE  S" replacing/fresh.txt" S" New settings" RT-HOLDS? -> TRUE }T
 T{ S" replacing/plain.txt" W/O CREATE-FILE THROW CLOSE-FILE THROW  S" replacing/fresh.txt" FILE-MODE THROW  S" replacing/plain.txt" FILE-MODE THROW = -> TRUE }T
 T{ S" replacing/unmade.txt" W/O ' RT-BAD RT-CAUGHT  S" replacing/unmade.txt" FILE-EXISTS?  S" replacing" RT-HIDDEN -> 5 FALSE 0 }T
-T{ S" replacing/rw.txt" R/W ' RT-READ-BACK REPLACE-FILE-EXECUTE  PAD SWAP S" round" S= -> TRUE }T
+T{ S" replacing/rw.txt" R/W ' RT-READ-BACK REPLACE-FILE-EXECUTE  PAD SWAP S" round" STR= -> TRUE }T
 T{ S" replacing/byte.bin" W/O BIN ' RT-BYTE REPLACE-FILE-EXECUTE -> }T
 T{ S" replacing/byte.bin" R/O BIN OPEN-FILE THROW  DUP PAD 10 ROT READ-FILE THROW  PAD C@  ROT CLOSE-FILE -> 1 200 0 }T
 T{ S" replacing/settings.txt" W/O ' RT-SYNCED REPLACE-FILE-EXECUTE  S" replacing/settings.txt" S" Durable" RT-HOLDS? -> TRUE }T
@@ -143,7 +143,7 @@ TESTING TEMP-FILE TEMP-DIR TEMP-FILE-EXECUTE TEMP-DIR-EXECUTE
 : RT-TEMP-SLOW ( addr u -- )  RT-PATH $!  5000 MS ;
 : RT-TEMP-TIMED ( -- )  50 [: ['] RT-TEMP-SLOW TEMP-FILE-EXECUTE ;] TIMEOUT-EXECUTE ;
 
-T{ TEMP-FILE RT-PATH $!  RT-PATH $@ BASENAME S" ians-forth-" STRING-PREFIX?  RT-PATH $@ EXTENSION S" .tmp" S=  RT-PATH $@ DELETE-FILE -> TRUE TRUE 0 }T
+T{ TEMP-FILE RT-PATH $!  RT-PATH $@ BASENAME S" ians-forth-" STRING-PREFIX?  RT-PATH $@ EXTENSION S" .tmp" STR=  RT-PATH $@ DELETE-FILE -> TRUE TRUE 0 }T
 T{ TEMP-DIR RT-PATH $!  RT-PATH $@ BASENAME S" ians-forth-" STRING-PREFIX?  RT-PATH $@ DELETE-TREE -> TRUE 0 }T
 
 T{ ' RT-INSIDE TEMP-FILE-EXECUTE  RT-PATH $@ FILE-EXISTS?  RT-PATH $@ BASENAME S" ians-forth-" STRING-PREFIX? -> TRUE 384 FALSE TRUE }T

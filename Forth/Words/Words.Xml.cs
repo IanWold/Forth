@@ -269,7 +269,7 @@ internal static partial class Words {
             This prints the station of each reading:
 
                 S\" <readings>\n  <reading station=\"north\"><temp>4.5</temp></reading>\n  <reading station=\"harbor\"><temp>7.0</temp></reading>\n</readings>\n" S" readings.xml" SPIT-FILE
-                : .STATION ( addr u xml n -- )  XML-START = IF  >R S" reading" COMPARE 0= IF  S" @station" R@ XML$@ TYPE SPACE  THEN  R> DROP  ELSE  DROP 2DROP  THEN ;
+                : .STATION ( addr u xml n -- )  XML-START = IF  >R S" reading" STR= IF  S" @station" R@ XML$@ TYPE SPACE  THEN  RDROP  ELSE  DROP 2DROP  THEN ;
                 S" readings.xml" R/O OPEN-FILE THROW VALUE READINGS
                 READINGS ' .STATION EACH-XML-EVENT  \ north harbor
                 READINGS CLOSE-FILE THROW

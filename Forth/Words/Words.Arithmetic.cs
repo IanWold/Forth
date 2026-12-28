@@ -135,6 +135,30 @@ internal static partial class Words {
         ] =
             Operator(a => a - 1),
 
+        ["UNDER+", """
+            ( n1 x n2 -- n3 x )
+
+            Adds n2 to the item below x.
+
+                5 10 1 UNDER+ .S 2DROP  \ <2> 6 10
+
+            Use it to add to a total or a count that's under the item you're working with.
+            This adds a price to a total and counts it, keeping the count on top:
+
+                : ADD ( total count price -- total2 count2 )  UNDER+ 1+ ;
+                0 0  250 ADD  199 ADD  .S  \ <2> 449 2
+
+            UNDER+ is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
+            ROT + SWAP does the same thing and works in every Forth.
+
+            See also: +, +!, >R
+            """
+        ] =
+            Require(3, s => {
+                var n = s.Pop();
+                s[1] += n;
+            }),
+
         ["2*", """
             ( n1 -- n2 )
 
@@ -372,7 +396,7 @@ internal static partial class Words {
                 3 5 <= .  \ -1
                 5 5 <= .  \ -1
 
-            <= isn't part of the Forth 2012 standard.
+            <= is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
             > 0= does the same thing and works in every Forth.
 
             See also: >=, <, =
@@ -389,7 +413,7 @@ internal static partial class Words {
                 5 3 >= .  \ -1
                 5 5 >= .  \ -1
 
-            >= isn't part of the Forth 2012 standard.
+            >= is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
             < 0= does the same thing and works in every Forth.
 
             See also: <=, >, =
@@ -445,7 +469,7 @@ internal static partial class Words {
 
                 3 5 < 0= .  \ 0
 
-            See also: 0<>, NOT, =
+            See also: 0<>, INVERT, =
             """
         ] =
             Predicate(a => a == 0),
@@ -495,24 +519,6 @@ internal static partial class Words {
             Predicate(a => a > 0),
 
         // Logic
-        ["NOT", """
-            ( x -- flag )
-
-            Reverses a flag: true becomes false, and false becomes true.
-
-                TRUE NOT .  \ 0
-                FALSE NOT .  \ -1
-
-            It does the same thing as 0=, so any number except 0 becomes false.
-            To reverse every bit of a number, use INVERT.
-
-            NOT isn't part of the Forth 2012 standard, and it reverses every bit in some other Forths, so use 0= in programs that need to run on them.
-
-            See also: 0=, INVERT, AND, OR
-            """
-        ] =
-            Predicate(a => a == 0),
-
         ["AND", """
             ( x1 x2 -- x3 )
 
@@ -572,7 +578,7 @@ internal static partial class Words {
             To change the sign of a number, use NEGATE.
             To reverse a flag that might be a number other than 0 and -1, use 0=.
 
-            See also: NEGATE, 0=, NOT, AND
+            See also: NEGATE, 0=, AND
             """
         ] =
             Operator(a => ~a),
@@ -620,7 +626,7 @@ internal static partial class Words {
             RSHIFT fills in with zeros instead, which makes a negative number very large.
             It throws exception -24 if u isn't from 0 to 63.
 
-            ARSHIFT isn't part of the Forth 2012 standard, so other Forths may not have it.
+            ARSHIFT is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: RSHIFT, 2/, LSHIFT
             """
@@ -637,7 +643,7 @@ internal static partial class Words {
 
             It throws exception -24 if u isn't from 0 to 63.
 
-            ROL isn't part of the Forth 2012 standard, so other Forths may not have it.
+            ROL is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ROR, LSHIFT
             """
@@ -654,7 +660,7 @@ internal static partial class Words {
 
             It throws exception -24 if u isn't from 0 to 63.
 
-            ROR isn't part of the Forth 2012 standard, so other Forths may not have it.
+            ROR is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ROL, RSHIFT
             """
@@ -707,7 +713,7 @@ internal static partial class Words {
             It leaves 64 for 0, which has no bits that are 1.
             For any other number, it's how many times the number can be halved before it's odd.
 
-            CTZ isn't part of the Forth 2012 standard, so other Forths may not have it.
+            CTZ is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CLZ, POPCOUNT
             """

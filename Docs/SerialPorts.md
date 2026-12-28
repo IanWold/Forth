@@ -36,8 +36,8 @@ With no board at all, a stand-in that answers as the board would lets you try th
 ```forth
 ALSO NET
 : BOARD-REPLY ( addr u -- addr2 u2 )
-    2DUP S" led on" COMPARE 0= IF  2DROP S" ok"  EXIT  THEN
-    2DUP S" led off" COMPARE 0= IF  2DROP S" ok"  EXIT  THEN
+    2DUP S" led on" STR= IF  2DROP S" ok"  EXIT  THEN
+    2DUP S" led off" STR= IF  2DROP S" ok"  EXIT  THEN
     S" unknown command: %s" FORMAT ;
 : PLAY-BOARD ( fileid -- )
     BEGIN  PAD 80 2 PICK READ-LINE THROW  WHILE  PAD SWAP BOARD-REPLY  2 PICK WRITE-LINE THROW  REPEAT  2DROP ;

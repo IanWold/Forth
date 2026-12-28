@@ -18,7 +18,7 @@ internal static partial class Words {
             When you run ians-forth greet.fth Ada, ARGC @ leaves 2 in greet.fth: one for ians-forth and one for Ada.
             The count goes down each time NEXT-ARG or SHIFT-ARGS uses up an argument.
 
-            ARGC isn't part of the Forth 2012 standard, so other Forths may not have it.
+            ARGC is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ARG, NEXT-ARG, SHIFT-ARGS
             """
@@ -39,7 +39,7 @@ internal static partial class Words {
             When a program ends, Ian's Forth runs any arguments that are left as programs too, unless the program ran PARSE-OPTIONS or PARSE-SETTINGS.
             Use them up with NEXT-ARG or SHIFT-ARGS, or end your program with BYE.
 
-            ARG isn't part of the Forth 2012 standard, so other Forths may not have it.
+            ARG is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: NEXT-ARG, ARGC, SHIFT-ARGS
             """,
@@ -67,7 +67,7 @@ internal static partial class Words {
             When a program ends, Ian's Forth runs any arguments that are left as programs too, so use up all the arguments that are meant for your program.
             Once the program has run PARSE-OPTIONS or PARSE-SETTINGS, the arguments that are left are the program's, and Ian's Forth doesn't run them.
 
-            NEXT-ARG isn't part of the Forth 2012 standard, so other Forths may not have it.
+            NEXT-ARG is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: ARG, ARGC, SHIFT-ARGS
             """,
@@ -89,7 +89,7 @@ internal static partial class Words {
 
                 SHIFT-ARGS ARGC @ .  \ 1
 
-            SHIFT-ARGS isn't part of the Forth 2012 standard, so other Forths may not have it.
+            SHIFT-ARGS is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: NEXT-ARG, ARG, ARGC
             """
@@ -114,7 +114,7 @@ internal static partial class Words {
 
             To keep it for longer, copy it with SAVE-MEM, or keep it in a variable with $!.
 
-            GETENV isn't part of the Forth 2012 standard, so other Forths may not have it.
+            GETENV is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SETENV, PROGRAM-ENV-EXECUTE, SYSTEM, ARG
             """,
@@ -370,7 +370,7 @@ internal static partial class Words {
 
             Use RUN instead to run a program without a shell, so that nothing needs quoting, and SH-GET to keep what a command prints as a string.
 
-            SYSTEM isn't part of the Forth 2012 standard, so other Forths may not have it.
+            SYSTEM is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SH-GET, RUN, OPEN-PIPE, $?, PROGRAM-DIR-EXECUTE, GETENV, BYE
             """,
@@ -415,9 +415,8 @@ internal static partial class Words {
 
                 S" echo Hello" SH-GET  2DUP TYPE  DROP FREE THROW  \ Hello
 
+            SH-GET is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
             In Gforth, the string lasts until the next SH-GET instead, so Gforth programs don't use FREE on it.
-
-            SH-GET isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SYSTEM, RUN, $?, OPEN-PIPE, FREE
             """,
@@ -488,7 +487,7 @@ internal static partial class Words {
             Programs start with SIGPIPE ignored, so many print an error message and leave a status of their own instead, often 1.
             Ian's Forth gives 137 on Windows too, when it stops a program itself.
 
-            $? isn't part of the Forth 2012 standard, so other Forths may not have it.
+            $? is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SYSTEM, SH-GET, RUN, CLOSE-PIPE, OPEN-PIPE-EXECUTE, STOP-PROGRAM
             """
@@ -532,7 +531,7 @@ internal static partial class Words {
             A command that doesn't exist still opens, because the shell starts, and then CLOSE-PIPE leaves an exit status that isn't 0.
             Other tasks take turns while reading or writing waits for the command.
 
-            OPEN-PIPE isn't part of the Forth 2012 standard, so other Forths may not have it.
+            OPEN-PIPE is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: CLOSE-PIPE, OPEN-PROGRAM, OPEN-TEXT, PIPE-ERRORS, SH-GET, SYSTEM, READ-LINE, WRITE-LINE
             """,
@@ -594,7 +593,7 @@ internal static partial class Words {
             When a scope closes the pipe after an exception, as OPEN-PIPE-EXECUTE and CLOSE-LATER do when the word they run throws, it doesn't wait.
             It stops the command and every program it started, as SIGKILL does, and leaves 137.
 
-            CLOSE-PIPE isn't part of the Forth 2012 standard, so other Forths may not have it.
+            CLOSE-PIPE is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OPEN-PIPE, OPEN-PROGRAM, CLOSE-FILE, STOP-PROGRAM, $?
             """,
@@ -1035,7 +1034,7 @@ internal static partial class Words {
 
             The numbers start at -2048 and go down, as in Gforth, so they never clash with Forth's own exceptions or the positive ones a program picks itself.
 
-            EXCEPTION isn't part of the Forth 2012 standard, so other Forths may not have it.
+            EXCEPTION is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: THROW, CATCH, ABORT"
             """
@@ -1062,7 +1061,7 @@ internal static partial class Words {
             It reads UTF-8 text, and STDIN >BYTES reads the same input as bytes, so STDIN >BYTES SLURP-FID SHA256 hashes what's piped in.
             CLOSE-FILE leaves it open.
 
-            STDIN isn't part of the Forth 2012 standard, so other Forths may not have it.
+            STDIN is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: STDOUT, STDERR, EACH-LINE, SLURP-FID, READ-LINE, ACCEPT, >BYTES
             """
@@ -1090,7 +1089,7 @@ internal static partial class Words {
             A program that doesn't catch it, in any task, ends without an error message, as killed by SIGPIPE, as other programs do, so a shell shows exit status 141, and a program that prints for ever can go in front of head.
             On Windows, which has no SIGPIPE, it leaves with exit status 141.
 
-            STDOUT isn't part of the Forth 2012 standard, so other Forths may not have it.
+            STDOUT is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: STDERR, STDIN, WRITE-LINE, TYPE, OUTFILE-EXECUTE, >BYTES
             """
@@ -1107,7 +1106,7 @@ internal static partial class Words {
 
             CLOSE-FILE leaves it open.
 
-            STDERR isn't part of the Forth 2012 standard, so other Forths may not have it.
+            STDERR is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: STDOUT, STDIN, WRITE-LINE
             """
@@ -1134,7 +1133,7 @@ internal static partial class Words {
 
             It throws exception -37 if the file isn't open for writing, or if writing to it fails.
 
-            OUTFILE-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+            OUTFILE-EXECUTE is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: >STRING-EXECUTE, $>FILE, WRITE-FILE, STDOUT
             """
@@ -1173,10 +1172,9 @@ internal static partial class Words {
                 ' GREET >STRING-EXECUTE  2DUP UPPER TYPE  DROP FREE THROW  \ HELLO, WORLD
 
             It catches everything that OUTFILE-EXECUTE would send to a file, and works the same way afterwards and with tasks, colors and errors.
-            Gforth's >STRING-EXECUTE leaves a string to FREE too.
             It throws exception -59 if the string would be too long.
 
-            >STRING-EXECUTE isn't part of the Forth 2012 standard, so other Forths may not have it.
+            >STRING-EXECUTE is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OUTFILE-EXECUTE, TABULATE, FREE
             """,

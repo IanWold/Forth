@@ -1,12 +1,12 @@
 \ Output: 500 Internal Server Error
 \ Output: 200 Still serving
 \ Error: serve-error.fth:15:22: error: GET /broken: /: Division by zero. [-10]
-\ Error:   at ROUTE (serve-error.fth:9:49)
+\ Error:   at ROUTE (serve-error.fth:9:43)
 \ Error:   in task ROUTE
 REQUIRE net
 ALSO NET
 : ROUTE ( -- )
-    REQUEST-PATH S" /broken" COMPARE 0= IF  1 0 / DROP  THEN
+    REQUEST-PATH S" /broken" STR= IF  1 0 / DROP  THEN
     S" Still serving" 200 RESPOND ;
 0 CREATE-SERVER VALUE LISTENER
 : OPEN-SITE ( -- )  LISTENER ['] ROUTE HTTP-SERVE-ON ;

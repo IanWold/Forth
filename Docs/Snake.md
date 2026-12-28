@@ -152,17 +152,17 @@ The snake crashes if its head goes off the board, or onto a square that the snak
 
 ## Food
 
-`CHOOSE` leaves a random number from 0 up to the number it's given, not including it, so `WIDTH HEIGHT * CHOOSE` picks a square anywhere on the board. `PLACE-FOOD` keeps picking until it finds one that the snake isn't on:
+`RANDOM` leaves a random number from 0 up to the number it's given, not including it, so `WIDTH HEIGHT * RANDOM` picks a square anywhere on the board. `PLACE-FOOD` keeps picking until it finds one that the snake isn't on:
 
 ```forth
 VARIABLE FOOD
-: PLACE-FOOD ( -- )  BEGIN  WIDTH HEIGHT * CHOOSE  DUP BITES?  WHILE  DROP  REPEAT  FOOD ! ;
+: PLACE-FOOD ( -- )  BEGIN  WIDTH HEIGHT * RANDOM  DUP BITES?  WHILE  DROP  REPEAT  FOOD ! ;
 ```
 
-`BEGIN`, `WHILE` and `REPEAT` make a loop that checks its flag in the middle: while `BITES?` is true, it drops the square and goes back to `BEGIN` for another. The random numbers are different every time Ian's Forth starts, but setting `SEED` makes them the same each time, which helps when you're trying something out:
+`BEGIN`, `WHILE` and `REPEAT` make a loop that checks its flag in the middle: while `BITES?` is true, it drops the square and goes back to `BEGIN` for another. The random numbers are different every time Ian's Forth starts, but setting the seed with `SEED!` makes them the same each time, which helps when you're trying something out:
 
 ```forth
-42 TO SEED  PLACE-FOOD  FOOD @ POS>XY .S 2DROP  \ <2> 20 11
+42 SEED!  PLACE-FOOD  FOOD @ POS>XY .S 2DROP  \ <2> 20 11
 ```
 
 The food is red. Each time the snake eats, the score goes up by one, the snake grows, and new food appears. `.SCORE` prints the score under the board:
@@ -281,7 +281,7 @@ VARIABLE DY
 : CRASH? ( x y -- flag )  2DUP OUTSIDE? IF 2DROP TRUE ELSE XY>POS BITES? THEN ;
 
 VARIABLE FOOD
-: PLACE-FOOD ( -- )  BEGIN  WIDTH HEIGHT * CHOOSE  DUP BITES?  WHILE  DROP  REPEAT  FOOD ! ;
+: PLACE-FOOD ( -- )  BEGIN  WIDTH HEIGHT * RANDOM  DUP BITES?  WHILE  DROP  REPEAT  FOOD ! ;
 
 VARIABLE SCORE
 : .FOOD ( -- )  FOOD @ AT-SQUARE  RED FG ." ()"  DEFAULT-COLOR ;

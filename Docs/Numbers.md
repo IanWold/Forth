@@ -110,19 +110,19 @@ A number with its top bit set is negative to `<`, `>` and `.`, but a very large 
 
 ## Random numbers
 
-`CHOOSE` leaves a random number from 0 up to the number it's given, not including it, so `6 CHOOSE 1+` rolls a die. `RANDOM` leaves any number that fits in a cell, `FRANDOM` a floating-point number from 0 up to 1, and `SHUFFLE` puts the cells of an array, or a vector's items, in a random order. They all come from one generator, which starts from a different `SEED` each time Ian's Forth runs. Setting `SEED` makes the numbers come out the same each time, so a test can say what it expects:
+`RANDOM` leaves a random number from 0 up to the number it's given, not including it, so `6 RANDOM 1+` rolls a die. `RND` leaves any number that fits in a cell, `FRANDOM` a floating-point number from 0 up to 1, and `SHUFFLE` puts the cells of an array, or a vector's items, in a random order. They all come from one generator, which starts from a different seed each time Ian's Forth runs. Setting the seed with `SEED!` makes the numbers come out the same each time, so a test can say what it expects:
 
 ```forth
-: ROLL-DIE ( -- n )  6 CHOOSE 1+ ;
-42 TO SEED  ROLL-DIE . ROLL-DIE . ROLL-DIE .  \ 5 1 2
-42 TO SEED  ROLL-DIE . ROLL-DIE . ROLL-DIE .  \ 5 1 2
+: ROLL-DIE ( -- n )  6 RANDOM 1+ ;
+42 SEED!  ROLL-DIE . ROLL-DIE . ROLL-DIE .  \ 5 1 2
+42 SEED!  ROLL-DIE . ROLL-DIE . ROLL-DIE .  \ 5 1 2
 ```
 
 `FNORMAL` leaves a number from the normal distribution, where about two in three are from -1 to 1. Multiplying and adding gives another spread and middle, such as people's heights in centimeters:
 
 ```forth
 : HEIGHT ( F: -- cm )  FNORMAL 8E F* 170E F+ ;
-42 TO SEED  HEIGHT F.  \ 173.317758003452
+42 SEED!  HEIGHT F.  \ 173.317758003452
 ```
 
 Someone who sees a few of these numbers can work out the next ones, so they're for games, simulations and tests. A token, a key or anything else that has to be hard to guess comes from `RANDOM-BYTES`, as [Random bytes and UUIDs](Secrets.md#random-bytes-and-uuids) shows.

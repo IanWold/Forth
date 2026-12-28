@@ -74,11 +74,11 @@ Inside a loop within a loop, `I` is the inner loop's count and `J` is the outer 
 \ 3  6  9
 ```
 
-`.R` prints a number right-aligned in as many columns as it's given. `LEAVE` ends a loop early, and `UNLOOP` before an `EXIT` leaves a definition from inside one. A counted loop is also how Forth goes through memory, since an address is a number to count with. `OVER + SWAP` turns a string into the address after its end and the address of its start, which are a limit and a start for `?DO`, and `I` is then each character's address:
+`.R` prints a number right-aligned in as many columns as it's given. `LEAVE` ends a loop early, and `UNLOOP` before an `EXIT` leaves a definition from inside one. A counted loop is also how Forth goes through memory, since an address is a number to count with. `BOUNDS` turns a string into the address after its end and the address of its start, which are a limit and a start for `?DO`, and `I` is then each character's address:
 
 ```forth
 : VOWELS ( addr u -- n )
-    0 -ROT  OVER + SWAP ?DO
+    0 -ROT  BOUNDS ?DO
         S" aeiou" I C@ SCAN NIP IF  1+  THEN
     LOOP ;
 S" programming" VOWELS .  \ 3
@@ -196,7 +196,7 @@ A local keeps the character out of the way while the loop counts:
 ```forth
 : COUNT-CHAR ( addr u char -- n )
     {: char :}
-    0 -ROT  OVER + SWAP ?DO  I C@ char = IF  1+  THEN  LOOP ;
+    0 -ROT  BOUNDS ?DO  I C@ char = IF  1+  THEN  LOOP ;
 S" banana" 'a' COUNT-CHAR .  \ 3
 ```
 

@@ -14,14 +14,14 @@ TESTING PARSE-OPTIONS
 T{ ARGC @ -> 17 }T
 T{ PARSE-OPTIONS -> }T
 T{ VERBOSE QUIET PORT WAIT -> TRUE FALSE -5 90000 }T
-T{ WHO S" Ada" S= -> TRUE }T
-T{ HOST S" example.com" S= -> TRUE }T
+T{ WHO S" Ada" STR= -> TRUE }T
+T{ HOST S" example.com" STR= -> TRUE }T
 T{ ARGC @ -> 6 }T
-T{ NEXT-ARG S" first" S= -> TRUE }T
-T{ NEXT-ARG S" -" S= -> TRUE }T
-T{ NEXT-ARG S" second" S= -> TRUE }T
-T{ NEXT-ARG S" --third" S= -> TRUE }T
-T{ NEXT-ARG S" -v" S= -> TRUE }T
+T{ NEXT-ARG S" first" STR= -> TRUE }T
+T{ NEXT-ARG S" -" STR= -> TRUE }T
+T{ NEXT-ARG S" second" STR= -> TRUE }T
+T{ NEXT-ARG S" --third" STR= -> TRUE }T
+T{ NEXT-ARG S" -v" STR= -> TRUE }T
 T{ NEXT-ARG -> 0 0 }T
 T{ PARSE-OPTIONS VERBOSE PORT ARGC @ -> TRUE -5 1 }T
 

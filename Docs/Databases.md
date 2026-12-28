@@ -217,7 +217,7 @@ TABLE VALUE COUNTS
 : PART ( socket -- addr u )  DUP HEARD 2DROP DROP  HEARD DROP ;
 : ANSWER ( addr1 u1 addr2 u2 socket -- )
     {: socket :}
-    2SWAP S" INCR" COMPARE 0= IF
+    2SWAP S" INCR" STR= IF
         2DUP 1 -ROT COUNTS TABLE+!  COUNTS TABLE@ DROP  S" :%d" FORMAT socket SEND-LINE  EXIT
     THEN
     COUNTS TABLE@ IF  S" %d" FORMAT socket SEND-PART  ELSE  DROP S" $-1" socket SEND-LINE  THEN ;

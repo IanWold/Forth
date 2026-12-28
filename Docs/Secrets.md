@@ -2,7 +2,7 @@ Some values have to be hard to guess, such as a session's token, a key made from
 
 ## Random bytes and UUIDs
 
-`RANDOM` and `CHOOSE` are quick and repeatable, which suits games and tests, but someone who sees a few of their numbers can work out the rest. `RANDOM-BYTES` gets bytes from the operating system's secure generator instead, for anything that has to be hard to guess, such as a token in a link that resets a password:
+`RND` and `RANDOM` are quick and repeatable, which suits games and tests, but someone who sees a few of their numbers can work out the rest. `RANDOM-BYTES` gets bytes from the operating system's secure generator instead, for anything that has to be hard to guess, such as a token in a link that resets a password:
 
 ```forth
 32 RANDOM-BYTES >BASE64URL NIP .  \ 43

@@ -377,25 +377,10 @@ internal static partial class Words {
                 GREEN FG BOLD ." Done" DEFAULT-COLOR ."  for now"  \ Done for now
 
             The prompt does this before it prints ok, and so does a program when it ends, even when Ctrl+C stops it, so a forgotten DEFAULT-COLOR doesn't color what comes after.
-            RESET-STYLE does the same.
 
-            DEFAULT-COLOR isn't part of the Forth 2012 standard, so other Forths may not have it.
+            DEFAULT-COLOR is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: RESET-STYLE, FG, BG, BOLD
-            """
-        ] =
-            Style("0"),
-
-        ["RESET-STYLE", """
-            ( -- )
-
-            Does the same as DEFAULT-COLOR: goes back to the terminal's own colors and ends every style.
-
-                BOLD ." Title" RESET-STYLE ."  and text"  \ Title and text
-
-            RESET-STYLE isn't part of the Forth 2012 standard, so other Forths may not have it.
-
-            See also: DEFAULT-COLOR, BOLD, FG
+            See also: FG, BG, BOLD
             """
         ] =
             Style("0"),
@@ -413,7 +398,7 @@ internal static partial class Words {
 
             When the output isn't a terminal, it leaves the numbers in the LINES and COLUMNS environment variables, or 24 rows and 80 columns without them.
 
-            FORM isn't part of the Forth 2012 standard, so other Forths may not have it.
+            FORM is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: AT-XY, PAGE
             """
@@ -556,7 +541,7 @@ internal static partial class Words {
 
             It throws exception -24 if either number is far too big for a screen.
 
-            AT-DELTAXY isn't part of the Forth 2012 standard, so other Forths may not have it.
+            AT-DELTAXY is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: AT-XY, SAVE-CURSOR-POSITION, FORM
             """

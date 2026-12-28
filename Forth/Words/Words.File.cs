@@ -1088,7 +1088,7 @@ internal static partial class Words {
 
             Under FILE-SYSTEM-EXECUTE, it reads the file from that file system instead of the disk.
 
-            SLURP-FILE isn't part of the Forth 2012 standard, so other Forths may not have it.
+            SLURP-FILE is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SPIT-FILE, SLURP-FID, EACH-LINE, FREE
             """,
@@ -1150,7 +1150,7 @@ internal static partial class Words {
             It reads text from a file opened without BIN, and bytes from a socket, a pipe, a serial port or a file opened with BIN.
             It throws exception -37 if it can't read the file.
 
-            SLURP-FID isn't part of the Forth 2012 standard, so other Forths may not have it.
+            SLURP-FID is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: SLURP-FILE, EACH-LINE, STDIN, FREE
             """,
