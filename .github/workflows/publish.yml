@@ -144,6 +144,55 @@ jobs:
         TAG: ${{ github.event.release.tag_name }}
       run: gh release upload "$TAG" artifacts/install.sh artifacts/install.ps1 artifacts/*.tar.gz artifacts/*.zip artifacts/*.vsix artifacts/SHA256SUMS --clobber
 
+  install:
+    needs: [version, release]
+    if: ${{ !github.event.release.prerelease }}
+    name: install (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+    - uses: actions/checkout@v7
+    - name: Install with install.sh
+      if: runner.os != 'Windows'
+      run: |
+        curl -fsSL https://github.com/IanWold/Forth/releases/latest/download/install.sh | sh
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+    - name: Install with install.ps1
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        irm https://github.com/IanWold/Forth/releases/latest/download/install.ps1 | iex
+        "$env:LOCALAPPDATA\Programs\ians-forth" >> $env:GITHUB_PATH
+    - name: Check the version
+      run: |
+        printed="$(ians-forth --version | tr -d '\r')"
+        echo "$printed"
+        if [ "$printed" != "Ian's Forth $VERSION" ]; then
+          echo "::error::ians-forth --version printed '$printed' rather than 'Ian's Forth $VERSION'"
+          exit 1
+        fi
+    - name: Run Get Started's program
+      run: |
+        tr -d '\r' < Docs/GetStarted.md > page.md
+        file="$(sed -n 's/^\$ ians-forth \([^ ]*\.fth\)$/\1/p' page.md | head -1)"
+        awk -v name="$file" 'on && $0 == "```" { on = 0; kept = body } on { body = body $0 "\n" } $0 == "```forth " name { body = ""; on = 1 } END { printf "%s", kept }' page.md > "$file"
+        awk -v command="\$ ians-forth $file" 'on && $0 == "```" { exit } on { print } $0 == command { on = 1 }' page.md > expected
+        ians-forth "$file" | tr -d '\r' > printed
+        diff expected printed
+        if [ "$RUNNER_OS" != Windows ]; then
+          chmod +x "$file"
+          "./$file" > printed
+          diff expected printed
+        fi
+
   marketplaces:
     needs: [version, release]
     runs-on: ubuntu-latest

@@ -33,19 +33,5 @@ On Windows, in PowerShell:
 irm https://github.com/IanWold/Forth/releases/latest/download/install.ps1 | iex
 ```
 
-The [install page](Install.md) covers specific versions, other folders and uninstalling.
-
-## Run
-
-Run `ians-forth` to start a prompt, and type `bye` to leave it. To run a program instead, give it the file:
-
-```sh
-ians-forth program.fth
-```
-
-Anything after the file is passed to the program, which reads it with `NEXT-ARG`. On Linux and macOS, start a file with `#!/usr/bin/env ians-forth` to run it like any other command.
-
-To find out what a word does, use `HELP DUP` at the prompt, or `ians-forth --help dup` on the command line.
-
-New to Forth? The [tutorial](Tutorial.md) walks you through the prompt, the language and running files, and the [guides](Guides.md) go on from there.
+[Get Started](GetStarted.md) goes on from there: checking that it installed, a first session at the prompt, a first program, and where to go next.
 
