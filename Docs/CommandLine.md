@@ -52,7 +52,7 @@ Anything after a file is passed to that file's program, which reads it with `NEX
 
 ### `-n`
 
-`-n CODE` runs the code once for each line of standard input, with the line on the stack as a string. The code is compiled once, before the first line, as a definition is, so it can use `IF` and loops, and the stack carries over from one line to the next. A `-e` before it runs before the first line, and a `-e` after it runs once standard input ends. An error says which line of standard input it happened on, as in `stdin:3:`. [Code on the command line](Scripting.md#code-on-the-command-line) has examples.
+`-n CODE` runs the code once for each line of standard input, with the line on the stack as a string. The code is compiled once, before the first line, as a definition is, so it can use `IF` and loops, and the stack carries over from one line to the next. A `-e` before it runs before the first line, and a `-e` after it runs once standard input ends. An error says which line of standard input it happened on, as in `stdin:3:1:`. [Code on the command line](Scripting.md#code-on-the-command-line) has examples.
 
 ### `--debug`
 

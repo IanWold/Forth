@@ -677,8 +677,14 @@ internal partial class Interpreter : IDebugger {
                 for (var number = 1; input.ReadLine() is string text; number++) {
                     state.Stack.Push(line, memory.Store(line, text));
 
-                    if (word.Call(state) is not Ok and var result) {
-                        return result is Error { Located: false } error ? error.Flatten($"stdin:{number}: ") with { Located = true } : result;
+                    if (word.Action(state) is not Ok and var result) {
+                        var place = $"stdin:{number}:1";
+
+                        return result switch {
+                            Error { Located: false } error => error.At(place),
+                            Error { Included: not null } nested => nested.IncludedFrom(place),
+                            _ => result,
+                        };
                     }
                 }
 

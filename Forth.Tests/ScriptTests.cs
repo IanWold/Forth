@@ -424,6 +424,53 @@ public partial class ScriptTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task LineErrorsTakeAFilesForm() {
+        static async Task<(string Output, string Errors, int Status)> Run(string workspace, string input, CancellationToken cancellation, params string[] arguments) {
+            using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), arguments) {
+                WorkingDirectory = workspace,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            })!;
+            var output = forth.StandardOutput.ReadToEndAsync(cancellation);
+            var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+            await forth.StandardInput.WriteAsync(input.AsMemory(), cancellation);
+            forth.StandardInput.Close();
+            await forth.WaitForExitAsync(cancellation);
+
+            return (await output, await errors, forth.ExitCode);
+        }
+
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(LineErrorsTakeAFilesForm));
+        var input = "10\n5\n0\n4\n";
+
+        await File.WriteAllTextAsync(Path.Combine(workspace, "ratio.fth"), ": RATIO ( n -- )  100 SWAP / . CR ;\n", cancellation);
+        await File.WriteAllTextAsync(Path.Combine(workspace, "ratios.fth"), "INCLUDE ratio.fth\n10 RATIO 5 RATIO\n0 RATIO\n4 RATIO\n", cancellation);
+
+        var lines = await Run(workspace, input, cancellation, "ratio.fth", "-n", "S>N? DROP RATIO");
+        var file = await Run(workspace, "", cancellation, "ratios.fth");
+
+        Assert.Equal(("10 \n20 \n", "stdin:3:1: error: /: Division by zero. [-10]\n  at RATIO (ratio.fth:1:28)\n", 1), lines);
+        Assert.Equal(lines with { Errors = lines.Errors.Replace("stdin:3:1:", "ratios.fth:3:3:") }, file);
+
+        var linesJson = await Run(workspace, input, cancellation, "--json", "ratio.fth", "-n", "S>N? DROP RATIO");
+        var fileJson = await Run(workspace, "", cancellation, "--json", "ratios.fth");
+
+        Assert.Equal(
+            (
+                """{"format":1,"release":null,"output":"10 \n20 \n","diagnostics":[{"code":-10,"severity":"error","file":"stdin","line":3,"column":1,"message":"/: Division by zero.","trace":[{"kind":"word","name":"RATIO","file":"ratio.fth","line":1,"column":28,"times":1}]}]}""" + "\n",
+                "",
+                1
+            ),
+            linesJson
+        );
+        Assert.Equal(linesJson with { Output = linesJson.Output.Replace("""stdin","line":3,"column":1""", """ratios.fth","line":3,"column":3""") }, fileJson);
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task ProgramsLeftOpenKeepRunning() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Uses sh and sleep.");
 
