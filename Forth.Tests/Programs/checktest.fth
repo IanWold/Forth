@@ -63,6 +63,8 @@ T{ : CHK-CASE ( n -- n )  CASE 1 OF ENDOF ENDCASE ; S" CHK-CASE says ( n -- n ) 
 T{ : CHK-CASES ( n -- )  CASE 1 OF 1 ENDOF ENDCASE ; S" " PRINTS -> TRUE }T
 T{ : CHK-EXIT ( n -- n n )  DUP 0= IF EXIT THEN 1- ; S" CHK-EXIT says ( n -- n n ) but leaves 1 item." MENTIONS -> TRUE }T
 T{ : CHK-EXITS ( n -- n n )  DUP 0= IF DROP EXIT THEN 1- ; S" " PRINTS -> TRUE }T
+T{ : CHK-QUOTED-EXIT ( -- xt )  [: ( n -- n n )  DUP 0= IF EXIT THEN 1- ;] ; S" The quotation in CHK-QUOTED-EXIT says ( n -- n n ) but leaves 1 item." MENTIONS -> TRUE }T
+T{ : CHK-QUOTED-EXITS ( -- xt )  [: ( n -- n )  DUP 0= IF EXIT THEN 1- ;] ; S" " PRINTS -> TRUE }T
 T{ : CHK-AHEAD ( -- )  AHEAD 1 THEN ; S" " PRINTS -> TRUE }T
 T{ : CHK-FACTORIAL ( n -- n! )  DUP 1 > IF DUP 1- RECURSE * THEN ; S" " PRINTS -> TRUE }T
 T{ : CHK-RECURSE ( n -- )  DUP IF 1- RECURSE ELSE DROP THEN 1 ; S" CHK-RECURSE says ( n -- ) but leaves 1 item." MENTIONS -> TRUE }T
@@ -89,6 +91,8 @@ T{ 7. 2CONSTANT CHK-PAIR : CHK-2CONST ( -- d )  CHK-PAIR ; S" " PRINTS -> TRUE }
 T{ 7E FCONSTANT CHK-FSEVEN : CHK-FCONST ( F: -- r )  CHK-FSEVEN ; S" " PRINTS -> TRUE }T
 T{ : CHK-ARRAY ( n "name" -- )  CREATE CELLS ALLOT DOES> ( n -- addr )  SWAP CELLS + ; S" " PRINTS -> TRUE }T
 T{ 5 CHK-ARRAY CHK-ITEMS : CHK-ITEM ( -- )  2 CHK-ITEMS ; S" CHK-ITEM says ( -- ) but leaves 1 item." MENTIONS -> TRUE }T
+T{ : CHK-CAPPED ( n "name" -- )  CREATE , DOES> ( n -- n' )  @ 2DUP > IF NIP EXIT THEN DROP ; S" " PRINTS -> TRUE }T
+T{ 9 CHK-CAPPED CHK-CAP : CHK-CAPS ( -- )  1 CHK-CAP ; S" CHK-CAPS says ( -- ) but leaves 1 item." MENTIONS -> TRUE }T
 T{ BEGIN-STRUCTURE CHK-POINT FIELD: CHK-X END-STRUCTURE : CHK-PX ( -- )  0 CHK-X ; S" CHK-PX says ( -- ) but leaves 1 item." MENTIONS -> TRUE }T
 T{ SYNONYM CHK-EXEC EXECUTE : CHK-SYNONYM ( xt -- )  CHK-EXEC 1 ; S" " PRINTS -> TRUE }T
 T{ SYNONYM CHK-DUP DUP : CHK-COPY ( n -- )  CHK-DUP ; S" CHK-COPY says ( n -- ) but leaves 2 items." MENTIONS -> TRUE }T

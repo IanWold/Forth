@@ -272,6 +272,72 @@ T{ SEE GT-DOZEN S" 12 CONSTANT GT-DOZEN ( -- n )" MENTIONS -> TRUE }T
 T{ HELP GT-WEEK S" 7 CONSTANT GT-WEEK" MENTIONS -> TRUE }T
 T{ GT-DOZEN -> 12 }T
 
+TESTING EXIT and DOES> in definitions that use them and definitions that don't
+
+: EX-PLAIN ( n -- n )  2* 1+ ;
+: EX-EMPTY ( -- )  ;
+: EX-CLAMP ( n -- n )  DUP 0< IF DROP 0 EXIT THEN  DUP 100 > IF DROP 100 EXIT THEN ;
+: EX-LAST ( -- n )  7 EXIT ;
+: EX-LARGER ( a b -- c )  {: a b :} a b > IF a EXIT THEN b ;
+: EX-FIRST-SQUARE-OVER ( n -- i )  10 0 DO  I I * OVER > IF DROP I UNLOOP EXIT THEN  LOOP  DROP -1 ;
+: EX-LEAVE-NOW ( -- )  POSTPONE EXIT ; IMMEDIATE
+: EX-EARLY ( -- n )  1 EX-LEAVE-NOW 2 ;
+
+T{ 4 EX-PLAIN EX-EMPTY -> 9 }T
+T{ -5 EX-CLAMP 50 EX-CLAMP 500 EX-CLAMP -> 0 50 100 }T
+T{ EX-LAST -> 7 }T
+T{ 3 9 EX-LARGER 9 3 EX-LARGER -> 9 9 }T
+T{ 20 EX-FIRST-SQUARE-OVER 200 EX-FIRST-SQUARE-OVER -> 5 -1 }T
+T{ EX-EARLY -> 1 }T
+T{ SEE EX-LAST S\" : EX-LAST ( -- n )  7 EXIT ;\n" PRINTS -> TRUE }T
+T{ HELP EX-CLAMP S" Its stack comment agrees with its code." MENTIONS -> TRUE }T
+
+: EX-FACTORIAL ( n -- n! )  DUP 1 > IF DUP 1- RECURSE * THEN ;
+: EX-COUNTDOWN ( n -- i*x )  DUP 0= IF EXIT THEN  DUP 1- RECURSE ;
+: EX-LEADING-DIGIT ( -- xt )  [: DUP 10 < IF EXIT THEN  10 / RECURSE ;] ;
+
+T{ 5 EX-FACTORIAL -> 120 }T
+T{ 3 EX-COUNTDOWN -> 3 2 1 0 }T
+T{ 4821 EX-LEADING-DIGIT EXECUTE 7 EX-LEADING-DIGIT EXECUTE -> 4 7 }T
+
+: EX-INNER ( -- n n )  [: 1 EXIT 2 ;] EXECUTE 3 ;
+: EX-OUTER ( -- n n )  [: 4 ;] EXECUTE 5 EXIT 6 ;
+: EX-BOTH ( flag -- n )  [: IF 7 EXIT THEN 8 ;] EXECUTE  DUP 7 = IF EXIT THEN 1+ ;
+: EX-NESTED ( -- n n n )  [: [: 1 EXIT 2 ;] EXECUTE 3 EXIT 4 ;] EXECUTE 5 ;
+:NONAME ( -- n )  [: 6 EXIT ;] EXECUTE 1+ EXIT 0 ; CONSTANT EX-NAMELESS
+
+T{ EX-INNER EX-OUTER -> 1 3 4 5 }T
+T{ TRUE EX-BOTH FALSE EX-BOTH -> 7 9 }T
+T{ EX-NESTED -> 1 3 5 }T
+T{ EX-NAMELESS EXECUTE -> 7 }T
+
+: EX-SAFE/ ( n1 n2 -- n3 )  [: DUP 0= IF 2DROP 0 EXIT THEN / ;] CATCH DROP ;
+: EX-CHECKED ( n -- n )  DUP 0< IF -24 THROW THEN  DUP 0= IF EXIT THEN 1- ;
+: EX-SUM ( -- n )  [: 1 2 + ;] CATCH DROP ;
+
+T{ 10 2 EX-SAFE/ 10 0 EX-SAFE/ -> 5 0 }T
+T{ 150 ' EX-CLAMP CATCH -> 100 0 }T
+T{ 0 ' EX-CHECKED CATCH 5 ' EX-CHECKED CATCH -> 0 0 4 0 }T
+T{ -1 ' EX-CHECKED CATCH NIP -> -24 }T
+T{ EX-SUM -> 3 }T
+
+: EX-COUNTER ( n "name" -- )  CREATE , DOES> ( -- n )  @ ;
+: EX-CAPPED ( n "name" -- )  CREATE , DOES> ( n -- n' )  @ 2DUP > IF NIP EXIT THEN DROP ;
+: EX-MAYBE ( n "name" -- )  CREATE DUP , 0< IF EXIT THEN DOES> ( -- n )  @ 2* ;
+: EX-PICKY ( n "name" -- )  CREATE , DOES> ( n -- n' )  @ [: OVER 0< IF DROP EXIT THEN + ;] EXECUTE ;
+:NONAME ( n "name" -- )  CREATE , DOES> ( -- n )  @ 3 * ; CONSTANT EX-TRIPLER
+5 EX-COUNTER EX-FIVE
+10 EX-CAPPED EX-TEN
+-4 EX-MAYBE EX-NEGATIVE
+4 EX-MAYBE EX-POSITIVE
+100 EX-PICKY EX-HUNDRED
+
+T{ EX-FIVE -> 5 }T
+T{ 3 EX-TEN 30 EX-TEN -> 3 10 }T
+T{ EX-NEGATIVE @ EX-POSITIVE -> -4 8 }T
+T{ -1 EX-HUNDRED 1 EX-HUNDRED -> -1 101 }T
+T{ 4 EX-TRIPLER EXECUTE EX-TWELVE EX-TWELVE -> 12 }T
+
 TESTING HELP with every stack group
 
 : SG-SCALE ( n1 -- n2 ) ( F: r1 -- r2 )  2* FDUP F+ ;
@@ -334,5 +400,24 @@ T{ HELP HV-FIVE S" stack comment" MENTIONS -> FALSE }T
 T{ HELP HV-SET S" stack comment" MENTIONS -> FALSE }T
 T{ HELP HV-LATER S" stack comment" MENTIONS -> FALSE }T
 T{ HELP DUP S" Its stack comment" MENTIONS -> FALSE }T
+
+TESTING the lifetime and waiting notes in HELP
+
+SYNONYM LW-NAP MS
+SYNONYM LW-SLURP SLURP-FID
+: LW-PLAIN ( n -- n )  1+ ;
+
+T{ HELP SLURP-FILE S\" as a string.\nThe string is yours, and lasts until you give it back with FREE.\n" MENTIONS -> TRUE }T
+T{ HELP ERROR$ S\" to someone using the program.\nThe string is short-lived, and lasts until this task runs another word that may make a short-lived string, or ends.\n" MENTIONS -> TRUE }T
+T{ HELP MS S\" in a second.\nOther tasks take turns while it waits, which is where Ctrl+C, TIMEOUT-EXECUTE and KILL can stop it.\n" MENTIONS -> TRUE }T
+T{ HELP SLURP-FID S\" or is STDIN.\nThe string is yours, and lasts until you give it back with FREE.\nWhen fileid is a socket, a pipe or a serial port, it waits for the other end.\nOther tasks take turns while it waits" MENTIONS -> TRUE }T
+T{ HELP OPEN-LIMIT S\" as Go's io.LimitReader does.\nThe new file id is yours, and stays open until you close it with CLOSE-FILE.\n" MENTIONS -> TRUE }T
+T{ HELP COPY-EXACTLY S\" it waits for the other end.\nOther tasks take turns while it waits" MENTIONS -> TRUE }T
+T{ HELP LW-NAP S" Other tasks take turns while it waits" MENTIONS -> TRUE }T
+T{ HELP LW-SLURP S\" The string is yours, and lasts until you give it back with FREE.\nWhen fileid is a socket" MENTIONS -> TRUE }T
+T{ HELP DUP S" lasts until" MENTIONS -> FALSE }T
+T{ HELP DUP S" take turns" MENTIONS -> FALSE }T
+T{ HELP LW-PLAIN S" lasts until" MENTIONS -> FALSE }T
+T{ HELP LW-PLAIN S" take turns" MENTIONS -> FALSE }T
 
 CR .( End of tools tests) CR
