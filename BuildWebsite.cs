@@ -443,8 +443,8 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             </header>
             <main class="container">{{ content }}</main>
             <footer>
-                <div class="container">
-                    <p>Ian's Forth and this website is hosted on <a href="https://github.com/IanWold/Forth'>GitHub</a>: <a href="https://github.com/IanWold/Forth/releases">Releases</a> • <a href="https://github.com/IanWold/Forth?tab=contributing-ov-file#contributing">Contributing</a> • <a href="https://github.com/IanWold/Forth?tab=security-ov-file#security">Security</a> • <a href="https://github.com/IanWold/Forth/blob/main/LICENSE">MIT License</a>.</p>
+                <div class="container" style="text-align: center;">
+                    <p>Ian's Forth and this website is hosted on <a href="https://github.com/IanWold/Forth">GitHub</a>: <a href="https://github.com/IanWold/Forth/releases">Releases</a> • <a href="https://github.com/IanWold/Forth?tab=contributing-ov-file#contributing">Contributing</a> • <a href="https://github.com/IanWold/Forth?tab=security-ov-file#security">Security</a> • <a href="https://github.com/IanWold/Forth/blob/main/LICENSE">MIT License</a>.</p>
                 </div>
             </footer>
             <script>
