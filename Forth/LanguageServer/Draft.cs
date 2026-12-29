@@ -15,4 +15,7 @@ internal class Draft(string opener, int line, int start) {
     public bool Trials { get; set; }
     public bool Refills { get; set; }
     public bool Parses { get; set; }
+
+    public bool Dynamic =>
+        Defines || Evaluates || Reads || Skips;
 }

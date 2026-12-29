@@ -48,14 +48,6 @@ internal class Reader(Func<string, string[]?> open) {
             }
         }
 
-        if (analysis.Guessing) {
-            for (var i = 0; i < analysis.Diagnostics.Count; i++) {
-                if (analysis.Diagnostics[i] is { Code: "-13" or "-14", Severity: Severity.Error } unknown) {
-                    analysis.Diagnostics[i] = unknown with { Severity = Severity.Hint };
-                }
-            }
-        }
-
         return analysis;
     }
 

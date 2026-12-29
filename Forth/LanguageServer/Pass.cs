@@ -237,14 +237,14 @@ internal class Pass {
                     Follow(quoted, name == "REQUIRED", token, mark.Start, mark.End);
                 }
                 else {
-                    analysis.Guessing = true;
+                    Guess();
                 }
 
                 Clear();
                 return;
 
-            case "EVALUATE" or ">IN" or "SOURCE" or "REFILL":
-                analysis.Guessing = true;
+            case "EVALUATE" or "INCLUDE-FILE" or "LOAD" or "THRU" or "PARSE" or "WORD" or ">IN" or "SOURCE" or "REFILL" or "RESTORE-INPUT":
+                Guess();
                 Clear();
                 return;
 
@@ -291,7 +291,10 @@ internal class Pass {
             var items = Highlighter.Parsed(word);
 
             trial = symbol.Trials ? null : trial;
-            analysis.Guessing |= symbol.Defines || symbol.Evaluates || symbol.Reads && items.Length == 0 || symbol.Skips && !items.Any(item => item.StartsWith("ccc", StringComparison.Ordinal));
+
+            if (symbol.Defines || symbol.Evaluates || symbol.Reads && items.Length == 0 || symbol.Skips && !items.Any(item => item.StartsWith("ccc", StringComparison.Ordinal))) {
+                Guess();
+            }
         }
 
         Clear();
@@ -303,18 +306,11 @@ internal class Pass {
         }
 
         if (!builtIn) {
-            if (!word.Immediate && analysis.Defined.TryGetValue(word, out var symbol)) {
-                definition.Defines |= symbol.Defines;
-                definition.Evaluates |= symbol.Evaluates;
-                definition.Reads |= symbol.Reads;
-                definition.Skips |= symbol.Skips;
-                definition.Trials |= symbol.Trials;
-                definition.Refills |= symbol.Refills;
-                definition.Parses |= symbol.Parses;
-            }
-
             if (word.Immediate) {
                 definition.Safe = false;
+            }
+            else {
+                Inherit(definition, word, name);
             }
 
             if (Highlighter.Ends(word)) {
@@ -334,12 +330,44 @@ internal class Pass {
                 return;
         }
 
-        definition.Defines |= name == ":" || Declaratives.Contains(name) && Highlighter.Parsed(word).Length > 0;
-        definition.Evaluates |= Evaluators.Contains(name);
-        definition.Reads |= Readers.Contains(name);
-        definition.Skips |= Skippers.Contains(name);
-        definition.Trials |= name == "}T";
-        definition.Refills |= name is "REFILL" or "SOURCE-ID";
+        Inherit(definition, word, name);
+    }
+
+    private void Inherit(Draft definition, Word word, string name) {
+        if (name.Length > 0) {
+            definition.Defines |= name == ":" || Declaratives.Contains(name) && Highlighter.Parsed(word).Length > 0;
+            definition.Evaluates |= Evaluators.Contains(name);
+            definition.Reads |= Readers.Contains(name);
+            definition.Skips |= Skippers.Contains(name);
+            definition.Trials |= name == "}T";
+            definition.Refills |= name is "REFILL" or "SOURCE-ID";
+        }
+        else if (analysis.Defined.TryGetValue(word, out var symbol)) {
+            definition.Defines |= symbol.Defines;
+            definition.Evaluates |= symbol.Evaluates;
+            definition.Reads |= symbol.Reads;
+            definition.Skips |= symbol.Skips;
+            definition.Trials |= symbol.Trials;
+            definition.Refills |= symbol.Refills;
+            definition.Parses |= symbol.Parses;
+        }
+    }
+
+    private void Ticked(Word word) {
+        var name = Highlighter.IsBuiltIn(word) ? word.Name.ToUpperInvariant() : "";
+
+        if (reading.Compiling && draft is { } definition) {
+            Inherit(definition, word, name);
+            return;
+        }
+
+        var effects = new Draft("'", line, 0);
+
+        Inherit(effects, word, name);
+
+        if (effects.Dynamic) {
+            Guess();
+        }
     }
 
     private void Name(Mark mark, string token) {
@@ -364,6 +392,10 @@ internal class Pass {
         if (Referrers.Contains(name)) {
             if (name is "POSTPONE" or "[COMPILE]" && reading.Compiling && draft is { } postponing && state.TryFind(token, out var postponed) && Highlighter.Parses(postponed)) {
                 postponing.Parses = true;
+            }
+
+            if (name is "'" or "[']" && state.TryFind(token, out var ticked)) {
+                Ticked(ticked);
             }
 
             if (!(name is "TO" or "IS" or "ACTION-OF" && reading.IsLocal(token))) {
@@ -446,6 +478,10 @@ internal class Pass {
         var word = definition.Safe ? Compile(definition, mark) : null;
 
         if (definition.Symbol is not { } symbol) {
+            if (definition.Dynamic) {
+                Guess();
+            }
+
             return;
         }
 
@@ -824,6 +860,8 @@ internal class Pass {
             if (choices[i].Read) {
                 analysis.Branches--;
             }
+
+            analysis.Unsure |= (choices[i].Kept ?? choices[i].Other)?.Unsure is true;
         }
 
         choices.Clear();
@@ -869,7 +907,7 @@ internal class Pass {
             reals[i] = state.Floats.PeekAt(reals.Length - 1 - i);
         }
 
-        return new(cells, [.. analysis.Doubts], reals, floor);
+        return new(cells, [.. analysis.Doubts], reals, floor, analysis.Unsure);
     }
 
     private void Put(Held held) {
@@ -887,6 +925,7 @@ internal class Pass {
 
         analysis.Doubts.AddRange(held.Doubts);
         floor = held.Floor;
+        analysis.Unsure = held.Unsure;
     }
 
     private void Merge(Held other, Doubt doubt) {
@@ -901,6 +940,8 @@ internal class Pass {
 
             doubts[i] = Max(Max(doubts[i], same ? other.Doubts[i] : Doubt.None), differs ? doubt : Doubt.None);
         }
+
+        analysis.Unsure |= other.Unsure;
     }
 
     private static Doubt Max(Doubt first, Doubt second) =>
@@ -981,7 +1022,9 @@ internal class Pass {
             _ => pending >= Checker.EffectOf(word).Takes,
         };
 
-        analysis.Guessing |= !ready && name is "SET-ORDER" or "SET-CURRENT" or "PREVIOUS";
+        if (!ready && name is "SET-ORDER" or "SET-CURRENT" or "PREVIOUS") {
+            Guess();
+        }
 
         return ready;
     }
@@ -1019,13 +1062,13 @@ internal class Pass {
 
         if (!embedded && !analysis.Reads(location.Path)) {
             Report(line, start, end, $"{word}: Not read, since {name} is outside {analysis.Area}.", Severity.Warning, "outside-folder");
-            analysis.Guessing = true;
+            Guess();
             return;
         }
 
         if (analysis.Depth >= Analysis.Deepest) {
             Report(line, start, end, $"{word}: Not read, since files include each other more than {Analysis.Deepest} deep.", Severity.Warning, "too-deep");
-            analysis.Guessing = true;
+            Guess();
             return;
         }
 
@@ -1114,8 +1157,16 @@ internal class Pass {
         }
     }
 
-    private void Report(int row, int start, int end, string message, long code) =>
-        Report(row, start, end, message, Severity.Error, code.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    private void Guess() {
+        analysis.Guessing = true;
+        analysis.Unsure = true;
+    }
+
+    private void Report(int row, int start, int end, string message, long code) {
+        var severity = analysis.Unsure && code is Errors.Undefined or Errors.CompileOnly ? Severity.Hint : Severity.Error;
+
+        Report(row, start, end, message, severity, code.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
 
     private void Report(int row, int start, int end, string message, Severity severity, string code) =>
         analysis.Diagnostics.Add(new(path, row, start, Math.Max(start, end), severity, message, code));

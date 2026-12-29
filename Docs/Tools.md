@@ -70,7 +70,23 @@ Exit status 1
 
 Running the file would stop at the first error, but `--check` carries on and reports every unknown word, every control structure or comment that isn't closed, and the warnings that running would give, such as a stack comment that doesn't match its code. It follows `INCLUDE`, `REQUIRE` and the project's packages by reading them too, as long as they're in the project's folder, or in the script's own folder and your own packages folder when there's no project, and checks each file named after it. It exits with status 1 if it found an error, so it can stop a CI job.
 
-It finds definitions by reading for the defining words it knows, such as `:`, `VARIABLE`, `CREATE` and `VALUE`. A word made by a defining word of the program's own, or by `EVALUATE`, is unknown to it, since that would mean running the program. In a program that has such words, an unknown word is a note rather than an error.
+It finds definitions by reading for the defining words it knows, such as `:`, `VARIABLE`, `CREATE` and `VALUE`. A word made by a defining word of the program's own, or by `EVALUATE`, is unknown to it, since that would mean running the program. Once `--check` reaches code like that, an unknown word is a note rather than an error, since that code might have defined it. An unknown word before that point is still an error, and so is a structure that isn't closed, wherever it is:
+
+```forth gauges.fth
+: INCHES ( mm -- in )  10 * 254 / ;
+: TOTAL ( mm1 mm2 -- in )  + INCHS ;
+S" : CALIBRATED ( mm -- mm )  2 + ;" EVALUATE
+12 CALIBRATED INCHES DROP
+```
+
+```console
+$ ians-forth --check gauges.fth; echo "Exit status $?"
+gauges.fth:2:30: error: INCHS: Unable to recognize word. [-13]
+gauges.fth:4:4: note: CALIBRATED: Unable to recognize word. [-13]
+Exit status 1
+```
+
+`CALIBRATED` is a note, since the `EVALUATE` before it might have defined it. Nothing before `INCHS` could have defined it, so it stays an error. The order is the one the program would run in, so code in an included file counts from the line that includes it. Notes and warnings don't change the exit status, so `INCHS` alone makes it 1.
 
 Editors get the same from `ians-forth --lsp`, a language server that talks to an editor over standard input and output. As you type, it gives the same errors and warnings, colors words as the prompt does, shows a word's help or stack comment when you hover over it, completes the words in scope, and goes to a definition or finds every use of a word. [Editing Ian's Forth](Editing.md) sets it up in VS Code, Neovim and Helix.
 
