@@ -1,6 +1,11 @@
 namespace Forth.Tests;
 
-public class FormattedRunner(FormattedCoreSuite core, FormattedFloatSuite floats, FormattedExtendedSuite extended) : IClassFixture<FormattedCoreSuite>, IClassFixture<FormattedFloatSuite>, IClassFixture<FormattedExtendedSuite> {
+public class FormattedRunner(
+    FormattedCoreSuite core,
+    FormattedFloatSuite floats,
+    FormattedExtendedSuite extended,
+    FormattedSupplementalSuite supplemental
+) : IClassFixture<FormattedCoreSuite>, IClassFixture<FormattedFloatSuite>, IClassFixture<FormattedExtendedSuite>, IClassFixture<FormattedSupplementalSuite> {
     public const string Apart = "clibtest.fth";
 
     [Theory]
@@ -11,7 +16,7 @@ public class FormattedRunner(FormattedCoreSuite core, FormattedFloatSuite floats
     [Theory]
     [MemberData(nameof(Runner.FloatFiles), MemberType = typeof(Runner))]
     public void Float(string file) {
-        Assert.SkipWhen(file == "fpio-test.4th", "Requires byte-addressed memory.");
+        Assert.SkipWhen(file == Runner.Adapted, Runner.ReadsBytes);
         floats.Check(file);
     }
 
@@ -21,4 +26,9 @@ public class FormattedRunner(FormattedCoreSuite core, FormattedFloatSuite floats
         Assert.SkipWhen(file == Apart, "A process loads a C library from one place, so FormatTests runs the formatted copy in a process of its own.");
         extended.Check(file);
     }
+
+    [Theory]
+    [MemberData(nameof(Runner.SupplementalFiles), MemberType = typeof(Runner))]
+    public void Supplemental(string file) =>
+        supplemental.Check(file);
 }

@@ -20,32 +20,29 @@ public class ExtendedSuite() : Suite(Runner) {
     public const string Runner = "Forth.Tests/Programs/runtests.fth";
 }
 
+public class SupplementalSuite() : Suite(Runner) {
+    public const string Runner = "Forth.Tests/Supplemental/runtests.fth";
+}
+
 public class FormattedCoreSuite() : Suite(StandardCoreSuite.Runner, Formatted.Root);
 
 public class FormattedFloatSuite() : Suite(StandardFloatSuite.Runner, Formatted.Root);
 
 public class FormattedExtendedSuite() : Suite(ExtendedSuite.Runner, Formatted.Root, FormattedRunner.Apart);
 
+public class FormattedSupplementalSuite() : Suite(SupplementalSuite.Runner, Formatted.Root);
+
 public abstract partial class Suite {
     public static readonly string Root = Path.GetFullPath("../../../..", AppContext.BaseDirectory);
 
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
-    private readonly Dictionary<string, string> failures = [];
+    private readonly Dictionary<string, string> failures;
 
     protected Suite(string runner, string? root = null, params string[] apart) {
-        var previous = Environment.CurrentDirectory;
-
         WebServer.Start();
         SerialPair.Share();
-        Environment.CurrentDirectory = CreateWorkspace(GetType().Name);
-
-        try {
-            Run(Path.Combine(root ?? Root, runner), apart);
-        }
-        finally {
-            Environment.CurrentDirectory = previous;
-        }
+        failures = Assess(Path.Combine(root ?? Root, runner), GetType().Name, apart);
     }
 
     public static IEnumerable<string> Files(string runner) =>
@@ -54,6 +51,19 @@ public abstract partial class Suite {
     public void Check(string file) {
         if (failures.TryGetValue(file, out var failure)) {
             Assert.Fail(failure);
+        }
+    }
+
+    internal static Dictionary<string, string> Assess(string runner, string workspace, params string[] apart) {
+        var previous = Environment.CurrentDirectory;
+
+        Environment.CurrentDirectory = CreateWorkspace(workspace);
+
+        try {
+            return Run(runner, apart);
+        }
+        finally {
+            Environment.CurrentDirectory = previous;
         }
     }
 
@@ -105,8 +115,9 @@ public abstract partial class Suite {
         return Path.Combine(copy, host);
     }
 
-    private void Run(string runner, string[] apart) {
+    private static Dictionary<string, string> Run(string runner, string[] apart) {
         var folder = Path.GetDirectoryName(runner)!;
+        Dictionary<string, string> failures = [];
         
         using var writer = new StreamWriter("output.txt") { AutoFlush = true };
         using var reader = new StreamReader(File.Open("output.txt", FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
@@ -141,6 +152,8 @@ public abstract partial class Suite {
         if (stuck is null) {
             Task.Run(() => EndProgram(interpreter)).Wait(Limit);
         }
+
+        return failures;
     }
 
     [GeneratedRegex("""^S" (?<file>[^"]+)"\s+INCLUDED""", RegexOptions.Multiline | RegexOptions.IgnoreCase)]

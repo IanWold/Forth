@@ -33,7 +33,8 @@ Ian's Forth never changes standard Forth to make an extension easier, and it doe
 
 ## Standard Forth underneath
 
-Every standard program runs unchanged, and the standard's test suite passes on every commit.
+Every standard program runs unchanged unless it has an environmental dependency that Ian's Forth doesn't meet, such as an address unit of 8 bits.
+The standard's test suite passes on every commit, and its one file with such a dependency passes as an adapted copy.
 An extension never changes what a standard word does.
 
 A new word takes its name from the next standard if it has one, and keeps it as it is.

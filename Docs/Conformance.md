@@ -2,6 +2,8 @@ Ian's Forth follows the [2012 Forth Standard](https://forth-standard.org/standar
 
 Of the Programming-Tools extensions, it leaves out five words: `;CODE`, `ASSEMBLER` and `CODE`, which write words in machine code, `EDITOR`, which reaches an editor's words, and `FORGET`, which the standard keeps only for older programs, since `MARKER` does the same job.
 
+A standard program runs here unchanged unless it has an environmental dependency that Ian's Forth doesn't meet. That's the standard's name for counting on something it leaves to each system, such as an address unit of 8 bits. [Differences that catch code out](#differences-that-catch-code-out) has the ones that most often matter. The standard's test suite passes as well, except for one file with such a dependency. Its tests pass in an adapted copy, as [Testing](#testing) explains.
+
 The standard leaves some things to each system, and asks each one to say what it does. This page says, in the standard's order: first the [system documentation](https://forth-standard.org/standard/doc) that section 4.1 asks for, and then what each optional word set asks for on top. Each item starts with the standard's own words, and then says what Ian's Forth does.
 
 ## Differences that catch code out
@@ -47,7 +49,11 @@ Ian's Forth's own words take an execution token last, and words borrowed from an
 
 ## Testing
 
-The standard comes with its own [test suite](https://github.com/Forth-Standard/forth-standard-test-suite). Ian's Forth's repository includes it, and `dotnet test` runs all of it, floating-point tests included.
+The standard comes with its own [test suite](https://github.com/Forth-Standard/forth-standard-test-suite). Ian's Forth's repository includes it unchanged, and `dotnet test` runs all of it, floating-point tests included. Every file passes except one, `fpio-test.4th`.
+
+That file checks how numbers are read. It stores each one with `SF!` and `DF!`, and compares the bits with the IEEE 754 patterns it expects. It reads those bits a byte at a time, so it depends on an address unit of 8 bits. Its notes don't mention that dependency. Here an address unit is a whole 64-bit cell, so the file sees only the lowest byte of each pattern. Run as it is, it fails 67 of its 69 checks of the bits.
+
+So `dotnet test` reports that file as skipped, and says why. Instead, it runs [a copy](https://github.com/IanWold/Forth/tree/main/Forth.Tests/Supplemental) that reads each pattern from a whole cell. The copy keeps the original's numbers and expected patterns, and another test checks that they still match. All of the copy's tests pass.
 
 The standard's tests don't cover everything, though, so a second suite of Forth programs, in [Forth.Tests/Programs](https://github.com/IanWold/Forth/tree/main/Forth.Tests/Programs), fills the gaps. It tests error messages, the prompt, Unicode text, and the corners of the word sets that the standard's tests skip.
 
