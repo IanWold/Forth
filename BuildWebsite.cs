@@ -429,7 +429,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 <nav class="container">
                     <a href="index.html"><img src="./logo.svg" alt="" height="18" style="margin-bottom: -3px">&nbsp;&nbsp;Ian's Forth</a>
                     <div class="search">
-                        <input type="search" aria-label="Search the words and pages" placeholder="Search" autocomplete="off" autocapitalize="none" spellcheck="false">
+                        <input type="search" aria-label="Search the words and pages" placeholder="Search the documentation..." autocomplete="off" autocapitalize="none" spellcheck="false">
                         <ol hidden></ol>
                     </div>
                     <ul>
