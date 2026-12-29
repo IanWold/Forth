@@ -82,6 +82,8 @@ A file's name with a colon and a line, as in `calc-test.fth:8`, runs only the te
 
 In a project, `--build` on its own makes the program that the project file's `MAIN` names into a command called after its `OUTPUT`, after checking the packages as `--get --check` does, and carries the packages too. [Projects](Projects.md#what-a-built-program-carries) lists what goes in, and [Building a program to share](Scripting.md#building-a-program-to-share) builds one.
 
+Either form stops without writing anything when the project or one of its packages needs a newer Ian's Forth than the one running, as [The version of Ian's Forth](Projects.md#the-version-of-ians-forth) says.
+
 On Windows, give OUT a name that ends in `.exe`. On macOS, `--build` signs the command with `codesign`, which macOS requires before it runs it.
 
 ### `-o`
@@ -96,11 +98,11 @@ On Windows, give OUT a name that ends in `.exe`. On macOS, `--build` signs the c
 
 `--get` on its own reads `project.fth` in the current folder, or the nearest one above it, fetches each package that it names into `packages` with git, along with the packages they use, and writes `project.lock`. Outside a project, it fetches every package in your own packages folder again.
 
-`--get NAME URL TAG` adds a `DEPENDS` line for the package to the project file, or changes the one that's there, and fetches it, and outside a project, adds it to your packages folder. `--get --check` checks the `packages` folder against `project.lock`, without git or the network. [Projects](Projects.md#getting-packages) has the details.
+`--get NAME URL TAG` adds a `DEPENDS` line for the package to the project file, or changes the one that's there, and fetches it, and outside a project, adds it to your packages folder. `--get --check` checks the `packages` folder against `project.lock`, without git or the network. Each of them stops when the project or one of its packages needs a newer Ian's Forth than the one running. [Projects](Projects.md#getting-packages) has the details.
 
 ### `--check`
 
-`--check FILE...` reads programs and reports what's wrong with them without running any of them: every unknown word, every control structure or comment that isn't closed, and the warnings that running would give, such as a stack comment that doesn't match its code. It follows `INCLUDE`, `REQUIRE` and the project's packages. It leaves with exit status 1 if it found an error, or couldn't read a file, so it can stop a CI job. [Checking a program without running it](Tools.md#checking-a-program-without-running-it) shows its output.
+`--check FILE...` reads programs and reports what's wrong with them without running any of them: every unknown word, every control structure or comment that isn't closed, and the warnings that running would give, such as a stack comment that doesn't match its code. It follows `INCLUDE`, `REQUIRE` and the project's packages. When the project needs a newer Ian's Forth than the one running, it reports that at the `IANS-FORTH` line of `project.fth`, and goes on. It leaves with exit status 1 if it found an error, or couldn't read a file, so it can stop a CI job. [Checking a program without running it](Tools.md#checking-a-program-without-running-it) shows its output.
 
 With `--get`, it checks the packages instead, as `--get` says, and with `--format`, it reports what the formatter would change, as `--format` says.
 

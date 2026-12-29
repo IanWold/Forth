@@ -23,8 +23,8 @@ public class LanguageClient : IAsyncDisposable {
 
     public JsonNode? Capabilities { get; private set; }
 
-    public static async Task<LanguageClient> Start(string folder, CancellationToken cancellation, JsonObject? capabilities = null, JsonObject? options = null) {
-        var process = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["--lsp"]) {
+    public static async Task<LanguageClient> Start(string folder, CancellationToken cancellation, JsonObject? capabilities = null, JsonObject? options = null, string? program = null) {
+        var process = Process.Start(new ProcessStartInfo(program ?? Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["--lsp"]) {
             WorkingDirectory = folder,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,

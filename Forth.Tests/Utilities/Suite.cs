@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Xunit.Sdk;
 using Xunit.v3;
@@ -87,6 +88,21 @@ public abstract partial class Suite {
         }
 
         return Directory.CreateDirectory(workspace).FullName;
+    }
+
+    public static string Versioned(string folder, string version) {
+        var copy = Directory.CreateDirectory(Path.Combine(folder, $"ians-forth-{version}")).FullName;
+        var host = OperatingSystem.IsWindows() ? "ians-forth.exe" : "ians-forth";
+        var config = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ians-forth.runtimeconfig.json")))!;
+
+        foreach (var name in (string[])[host, "ians-forth.dll", "ians-forth.deps.json"]) {
+            File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(copy, name));
+        }
+
+        config["runtimeOptions"]!["configProperties"]!["IansForth.Release"] = version;
+        File.WriteAllText(Path.Combine(copy, "ians-forth.runtimeconfig.json"), config.ToJsonString());
+
+        return Path.Combine(copy, host);
     }
 
     private void Run(string runner, string[] apart) {

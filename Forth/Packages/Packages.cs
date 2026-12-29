@@ -148,8 +148,8 @@ internal static partial class Packages {
             throw new Interruption(error);
         }
 
-        if (project.Needs is { } needs && state.Version is { } version && version < needs) {
-            throw new Interruption(new Error(Errors.NewerVersion, $"{name} needs Ian's Forth {needs} or newer, and this is {version}."));
+        if (Project.Refusal(name, project.Needs, state.Version) is string refused) {
+            throw new Interruption(new Error(Errors.NewerVersion, refused));
         }
 
         return new(name, root, project.Dependencies.ToDictionary(dependency => dependency.Name), project.Main);
@@ -469,8 +469,8 @@ internal static partial class Packages {
             }
         }
 
-        if (Newer(project.Needs, running) is string version) {
-            return $"This project needs Ian's Forth {project.Needs} or newer, and this is {version}.";
+        if (Project.Refusal(user ? "Your packages folder" : Root, project.Needs, running) is string refused) {
+            return refused;
         }
 
         var locked = ReadLock(Path.Combine(folder, LockFile));
@@ -538,8 +538,8 @@ internal static partial class Packages {
             }
 
             foreach (var choice in chosen.Values) {
-                if (Newer(choice.Needs, running) is string current) {
-                    return $"{choice.Name} {choice.Tag} needs Ian's Forth {choice.Needs} or newer, and this is {current}.";
+                if (Project.Refusal($"{choice.Name} {choice.Tag}", choice.Needs, running) is string needs) {
+                    return needs;
                 }
             }
 
@@ -622,9 +622,6 @@ internal static partial class Packages {
         : Release.Parse(dependency.Tag, tagged: true) is null
             ? $"{dependency.Tag} isn't a tag such as v1.2.0."
             : null;
-
-    private static string? Newer(Release? needs, Release? running) =>
-        needs is { } version && running is { } current && current < version ? current.ToString() : null;
 
     private static bool Local(string url) =>
         !url.StartsWith('-') && !url.StartsWith("https://", StringComparison.Ordinal) && !url.StartsWith("ssh://", StringComparison.Ordinal) && !Remote().IsMatch(url) && !Protocol().IsMatch(url);
@@ -754,13 +751,17 @@ internal static partial class Packages {
         File.WriteAllText(path, text.ToString());
     }
 
-    public static List<Locked> Verify(string folder, bool user, List<string> problems, Action<string> report) {
+    public static List<Locked> Verify(string folder, bool user, List<string> problems, Action<string> report, Release? running) {
         List<Locked> packages = [];
         var (project, unreadable) = Read(folder);
 
         if (project is null) {
             problems.Add(unreadable!);
             return packages;
+        }
+
+        if (Project.Refusal(user ? "Your packages folder" : Root, project.Needs, running) is string refused) {
+            problems.Add(refused);
         }
 
         var root = Path.Combine(folder, Folder);
@@ -806,6 +807,10 @@ internal static partial class Packages {
             }
 
             var before = problems.Count;
+
+            if (Project.Refusal($"{entry.Name} {entry.Tag}", package.Needs, running) is string needs) {
+                problems.Add(needs);
+            }
 
             foreach (var dependency in package.Dependencies) {
                 if (!Locks(dependency)) {
