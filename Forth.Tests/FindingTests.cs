@@ -273,6 +273,48 @@ public partial class FindingTests {
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task ReadsAProjectsPackagesWithoutRunningThem() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(ReadsAProjectsPackagesWithoutRunningThem));
+        var station = Path.Combine(workspace, "station");
+        var repository = Path.Combine(workspace, "repos", "gauges");
+        string[] marks = [Path.Combine(station, "ran.txt"), Path.Combine(station, "packages", "gauges", "ran.txt")];
+
+        Directory.CreateDirectory(station);
+        Directory.CreateDirectory(repository);
+        await File.WriteAllTextAsync(Path.Combine(station, "project.fth"), "DEPENDS gauges ../repos/gauges v1.0.0\n", cancellation);
+        await File.WriteAllTextAsync(Path.Combine(station, "uses.fth"), "REQUIRE gauges\n", cancellation);
+        await File.WriteAllTextAsync(Path.Combine(repository, "project.fth"), "", cancellation);
+        await File.WriteAllTextAsync(
+            Path.Combine(repository, "gauges.fth"),
+            """
+            : MARK-RAN ( -- )  S" ran.txt" W/O CREATE-FILE THROW CLOSE-FILE THROW ;
+            MARK-RAN
+            S" echo ran > ran.txt" SYSTEM
+
+            : RAINFALL ( mm -- in )  10 * 254 / ;
+            \G Turns millimetres of rain into inches.
+
+            """,
+            cancellation
+        );
+        Git(repository, "init", "-q");
+        Git(repository, "add", "-A");
+        Git(repository, "commit", "-q", "-m", "v1.0.0");
+        Git(repository, "tag", "v1.0.0");
+
+        Assert.Equal(0, (await Run(station, "--get")).Status);
+        Assert.Equal((0, "RAINFALL ( mm -- in )\n\nTurns millimetres of rain into inches.\n\nRAINFALL is in the gauges package, so REQUIRE gauges first.\n", ""), await Run(station, "--help", "RAINFALL"));
+        Assert.Equal((0, "MARK-RAN ( -- )\nRAINFALL ( mm -- in )\n", ""), await Run(station, "--words", "gauges"));
+        Assert.StartsWith("RAINFALL ( mm -- in )  Turns millimetres of rain into inches. (in the gauges package)\n", (await Run(station, "--search", "rain")).Output);
+        Assert.Equal(5, (int)Record(await Run(station, "--json", "--help", "RAINFALL"))["line"]!);
+        Assert.All(marks, mark => Assert.False(File.Exists(mark), mark));
+
+        Assert.Equal(0, (await Run(station, "uses.fth")).Status);
+        Assert.True(File.Exists(marks[0]));
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task WritesAPackagesReferenceAsMarkdown() {
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(nameof(WritesAPackagesReferenceAsMarkdown));

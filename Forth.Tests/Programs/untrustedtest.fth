@@ -1173,6 +1173,129 @@ ANSWERER CLOSE-SERVER  HTTP-ANSWERER JOIN
 HEARD-METHOD $FREE  HEARD-PATH $FREE  HEARD-HEADERS $FREE  HEARD-BODY $FREE  REPLY $FREE  REPLY-NAME $FREE
 ASK-PATH $FREE  GOT-BODY $FREE  LOAD-NAME $FREE  CUT-NAME $FREE  CUT-METHOD $FREE  HTTP-INPUT >SEEDS $FREE
 
+TESTING WebSocket frames from a server in a task: the corpus in untrusted/websocket/, the limits, every prefix and fuzzing
+
+0 CREATE-SERVER VALUE FRAMER
+FRAMER SERVER-PORT CONSTANT FRAMER-PORT
+CREATE FRAMER-SPARE 4096 CHARS ALLOT
+CREATE FRAMES-PIECE 4096 CHARS ALLOT
+VARIABLE FRAMER-ACCEPT
+VARIABLE FRAMER-NAME
+VARIABLE FRAMES-HEARD
+VARIABLE FRAMES-PATH
+VARIABLE FRAMES-CUT-NAME
+VARIABLE FRAMES-LOAD-NAME
+
+: FRAMER-BYTES ( addr u -- addr2 u2 )
+    S" websocket/" FRAMER-NAME $!  FRAMER-NAME $+!  FRAMER-NAME $@ UNTRUSTED R/O BIN OPEN-FILE THROW  DUP SLURP-FID  ROT CLOSE-FILE THROW ;
+: FRAMER-SENT ( addr u fileid -- )  >R  OVER SWAP R> SAY  FREE THROW ;
+: FRAMER-UPGRADED ( fileid -- )
+    {: fid :}
+    HEARD-HEADERS $@ S" Sec-WebSocket-Key: " SEARCH DROP  19 /STRING  2DUP 10 SCAN NIP -
+    S" 258EAFA5-E914-47DA-95CA-C5AB0DC85B11" S" %s%s" FORMAT SHA1 >BASE64 FRAMER-ACCEPT $!
+    FRAMER-ACCEPT $@ S\" HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n" FORMAT fid SAY ;
+: FRAMER-DRAINED ( fileid -- )  BEGIN  FRAMER-SPARE 4096 2 PICK READ-FILE THROW  0=  UNTIL  DROP ;
+: FRAMER-CUT ( addr u fileid -- )
+    {: rest rests fid :}
+    rest rests [CHAR] / SCAN {: name names :}
+    rest rests names - NUMBER-OF {: cut :}
+    name names DUP IF  1 /STRING  THEN  FRAMER-BYTES  OVER SWAP cut MIN fid SAY  FREE THROW ;
+: FRAMER-ANSWER ( fileid -- )
+    {: fid :}
+    fid FRAMER-UPGRADED
+    S" /corpus/" SERVED? IF  FRAMER-BYTES fid FRAMER-SENT  fid FRAMER-DRAINED EXIT  THEN  2DROP
+    S" /whole/" SERVED? IF  FRAMER-BYTES fid FRAMER-SENT EXIT  THEN  2DROP
+    S" /cut/" SERVED? IF  fid FRAMER-CUT EXIT  THEN  2DROP
+    S" /fuzz" SERVED? IF  2DROP  CASE-BYTES CASE-LENGTH @ fid SAY EXIT  THEN  2DROP ;
+: FRAMER-ONE ( fileid -- )  DUP HEARD-ASK FRAMER-ANSWER ;
+: FRAMER-GUARDED ( fileid -- )  ['] FRAMER-ONE CATCH IF  DROP  THEN ;
+: FRAMER-SERVING ( -- )  FRAMER ['] FRAMER-GUARDED SERVE-ON ;
+TASK FRAMER-TASK  FRAMER-TASK CONSTRUCT
+' FRAMER-SERVING FRAMER-TASK START-TASK
+
+: FRAMES-URL ( addr u -- addr2 u2 )  FRAMER-PORT -ROT S" ws://localhost:%d%s" FORMAT ;
+: FRAMES-READ ( fileid -- )
+    {: chat :}
+    BEGIN  FRAMES-PIECE 4096 chat READ-FILE THROW  DUP  WHILE
+        FRAMES-PIECE SWAP FRAMES-HEARD $+!
+        chat MESSAGE-END? IF  S" |" FRAMES-HEARD $+!  THEN
+    REPEAT  DROP ;
+: FRAMES-OPENED ( addr u -- )  S" " FRAMES-HEARD $!  FRAMES-URL OPEN-WEBSOCKET  DUP CLOSE-LATER DROP  FRAMES-READ ;
+CREATE FRAMES-INPUT  ' FRAMES-OPENED , FALSE , 0 , -70 , 0 ,
+: FRAMES-GOT ( addr u -- n )
+    FRAMES-INPUT ACTIVE !  5000 ['] TRY-INPUT ['] TIMEOUT-EXECUTE CATCH
+    DUP IF  >R 2DROP 2DROP R>  DUP ERROR$ WHY $!  THEN ;
+: FRAMES-ASKED ( addr1 u1 addr2 u2 -- n )  FRAMES-PATH $!  FRAMES-PATH $+!  FRAMES-PATH $@ FRAMES-GOT ;
+: FRAMES-CORPUS ( addr u -- n )  S" /corpus/" FRAMES-ASKED ;
+: FRAMES-WHOLE ( addr u -- n )  S" /whole/" FRAMES-ASKED ;
+: FRAMES$ ( -- addr u )  FRAMES-HEARD $@ ;
+
+T{ S" valid/text.ws" FRAMES-CORPUS  FRAMES$ S" Hello|" STR= -> 0 TRUE }T
+T{ S" valid/binary.ws" FRAMES-CORPUS  FRAMES$ S\" \x00\x01\xFE\xFF|" STR= -> 0 TRUE }T
+T{ S" valid/fragments.ws" FRAMES-CORPUS  FRAMES$ S" one two three|" STR= -> 0 TRUE }T
+T{ S" valid/ping-between.ws" FRAMES-CORPUS  FRAMES$ S" one two|" STR= -> 0 TRUE }T
+T{ S" valid/pong.ws" FRAMES-CORPUS  FRAMES$ S" ok|" STR= -> 0 TRUE }T
+T{ S" valid/empty-message.ws" FRAMES-CORPUS  FRAMES$ S" after|" STR= -> 0 TRUE }T
+T{ S" valid/length-16.ws" FRAMES-CORPUS  FRAMES$ NIP -> 0 131 }T
+T{ S" valid/length-64.ws" FRAMES-CORPUS  FRAMES$ S" hello|" STR= -> 0 TRUE }T
+T{ S" valid/close-reason.ws" FRAMES-CORPUS  FRAMES$ S" hi|" STR= -> 0 TRUE }T
+T{ S" valid/close-empty.ws" FRAMES-CORPUS  FRAMES$ S" hi|" STR= -> 0 TRUE }T
+T{ S" valid/many.ws" FRAMES-CORPUS  FRAMES$ S" a|bb|ccc|" STR= -> 0 TRUE }T
+T{ S" valid/no-close.ws" FRAMES-WHOLE  FRAMES$ S" bye|" STR= -> 0 TRUE }T
+
+T{ S" limits/control-125.ws" FRAMES-CORPUS  FRAMES$ S" ok|" STR= -> 0 TRUE }T
+T{ S" limits/control-126.ws" FRAMES-WHOLE  S" control frame of at most 125 bytes." SAID? -> -70 TRUE }T
+
+T{ S" malformed/masked.ws" FRAMES-WHOLE  S" frame without reserved bits or a mask." SAID? -> -70 TRUE }T
+T{ S" malformed/reserved-bits.ws" FRAMES-WHOLE  S" frame without reserved bits or a mask." SAID? -> -70 TRUE }T
+T{ S" malformed/negative-length.ws" FRAMES-WHOLE  S" frame without reserved bits or a mask." SAID? -> -70 TRUE }T
+T{ S" malformed/unknown-opcode.ws" FRAMES-WHOLE  S" frame with a known opcode, not 3." SAID? -> -70 TRUE }T
+T{ S" malformed/unknown-control.ws" FRAMES-WHOLE  S" control frame of at most 125 bytes." SAID? -> -70 TRUE }T
+T{ S" malformed/fragmented-ping.ws" FRAMES-WHOLE  S" control frame of at most 125 bytes." SAID? -> -70 TRUE }T
+T{ S" malformed/continuation-first.ws" FRAMES-WHOLE  S" message's frames in order." SAID? -> -70 TRUE }T
+T{ S" malformed/new-message-inside.ws" FRAMES-WHOLE  S" message's frames in order." SAID?  FRAMES$ S" one" STR= -> -70 TRUE TRUE }T
+T{ S" malformed/cut-header.ws" FRAMES-WHOLE  S" frame, but the connection ended." SAID? -> -70 TRUE }T
+T{ S" malformed/cut-length.ws" FRAMES-WHOLE  S" frame, but the connection ended." SAID? -> -70 TRUE }T
+T{ S" malformed/cut-payload.ws" FRAMES-WHOLE  S" frame, but the connection ended." SAID?  FRAMES$ S" Hel" STR= -> -70 TRUE TRUE }T
+T{ S" malformed/cut-ping.ws" FRAMES-WHOLE  S" frame, but the connection ended." SAID? -> -70 TRUE }T
+T{ S" malformed/unfinished-message.ws" FRAMES-WHOLE  S" frame, but the connection ended." SAID?  FRAMES$ S" one" STR= -> -70 TRUE TRUE }T
+T{ S" malformed/close-one-byte.ws" FRAMES-WHOLE  S" close frame with a 2-byte code, but it has 1 byte." SAID? -> -70 TRUE }T
+
+: FRAMES-LENGTH ( addr u -- u2 )
+    S" websocket/" FRAMES-LOAD-NAME $!  FRAMES-LOAD-NAME $+!
+    FRAMES-LOAD-NAME $@ UNTRUSTED R/O BIN OPEN-FILE THROW  DUP FILE-SIZE THROW D>S  SWAP CLOSE-FILE THROW ;
+: FRAMES-CUT-ONE ( n -- )
+    DUP FRAMES-CUT-NAME $@ S" /cut/%d/%s" FORMAT FRAMES-PATH $!  FRAMES-PATH $@ FRAMES-GOT  {: at got :}
+    got 0=  got -70 = OR  got -75 = OR IF  EXIT  THEN
+    PROBLEM  ." cut to " at .  ." bytes, " FRAMES-CUT-NAME $@ TYPE  ."  gave " got . WHY $@ TYPE CR ;
+: FRAMES-PREFIXES ( addr u -- n )  2DUP FRAMES-CUT-NAME $!  0 PROBLEMS !  FRAMES-LENGTH 0 ?DO  I FRAMES-CUT-ONE  LOOP  PROBLEMS @ ;
+
+T{ S" valid/text.ws" FRAMES-PREFIXES -> 0 }T
+T{ S" valid/binary.ws" FRAMES-PREFIXES -> 0 }T
+T{ S" valid/fragments.ws" FRAMES-PREFIXES -> 0 }T
+T{ S" valid/ping-between.ws" FRAMES-PREFIXES -> 0 }T
+T{ S" valid/pong.ws" FRAMES-PREFIXES -> 0 }T
+T{ S" valid/empty-message.ws" FRAMES-PREFIXES -> 0 }T
+T{ S" valid/length-16.ws" FRAMES-PREFIXES -> 0 }T
+T{ S" valid/length-64.ws" FRAMES-PREFIXES -> 0 }T
+T{ S" valid/close-reason.ws" FRAMES-PREFIXES -> 0 }T
+T{ S" valid/close-empty.ws" FRAMES-PREFIXES -> 0 }T
+T{ S" valid/many.ws" FRAMES-PREFIXES -> 0 }T
+T{ S" valid/no-close.ws" FRAMES-PREFIXES -> 0 }T
+T{ S" limits/control-125.ws" FRAMES-PREFIXES -> 0 }T
+
+: FRAMES-CASE ( addr u -- )  2DROP S" /fuzz" FRAMES-OPENED ;
+CREATE FRAMES-FUZZ-INPUT  ' FRAMES-CASE , FALSE , 0 , -70 , -75 , 0 ,
+: FRAMES-ROUNDS-RUN ( -- )  FUZZ-SEED SEED!  FUZZ-ROUNDS 3 * 20 / 0 ?DO  I ROUNDS-RUN !  FUZZ-ROUND  LOOP ;
+: FRAMES-FUZZ ( -- n )
+    S" websocket/valid/text.ws websocket/valid/binary.ws websocket/valid/fragments.ws websocket/valid/ping-between.ws websocket/valid/pong.ws websocket/valid/empty-message.ws websocket/valid/length-16.ws websocket/valid/length-64.ws websocket/valid/close-reason.ws websocket/valid/many.ws websocket/valid/no-close.ws websocket/limits/control-125.ws" FRAMES-FUZZ-INPUT >SEEDS $!
+    FRAMES-FUZZ-INPUT ['] FRAMES-ROUNDS-RUN FUZZ-WITH ;
+T{ FRAMES-FUZZ -> 0 }T
+
+FRAMER CLOSE-SERVER  FRAMER-TASK JOIN
+HEARD-METHOD $FREE  HEARD-PATH $FREE  HEARD-HEADERS $FREE  HEARD-BODY $FREE  FRAMER-ACCEPT $FREE  FRAMER-NAME $FREE
+FRAMES-HEARD $FREE  FRAMES-PATH $FREE  FRAMES-CUT-NAME $FREE  FRAMES-LOAD-NAME $FREE  FRAMES-FUZZ-INPUT >SEEDS $FREE
+
 TESTING HTTP-SERVE against untrusted requests: the corpus in untrusted/requests/, the limits, every prefix, fuzzing, a crowd, cancelling and leaks
 
 : PLATFORM$ ( -- addr u )  S" PLATFORM" ENVIRONMENT? DROP ;

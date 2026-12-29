@@ -4,6 +4,8 @@ Why Forth? Forth is a very distinct language, with strong capabilities in areas 
 
 One limit comes first. An interpreter runs with its host's authority, so the Forth in it can read and write files, run programs and use the network just as the host can, and Ian's Forth has no sandbox to stop it. It's for scripts you'd trust as you trust your own code, not for code from people you don't, as [Design Principles](Design.md#code-runs-with-your-authority) explains.
 
+The API can change, too. Embedding is still experimental. A minor release can change the types and members that this guide uses. Its release notes then say what to write instead. The language and the command line keep what they have until a major version, as [Compatibility](Design.md#compatibility) explains.
+
 By the end, our host will load its rules from a file and say where any mistake in them is, give the rules words written in C#, run them after every reading, carry on when a rule fails or never finishes, and wait for a slow service without holding everything up. The [weather alerts](https://github.com/IanWold/Forth/tree/main/Examples/alerts) in Examples are the same host grown into a complete program, with tests. You'll need the [.NET 11 SDK](https://dotnet.microsoft.com/download) and git.
 
 ## Adding Ian's Forth to a project

@@ -347,3 +347,5 @@ Exit status 0
 ```
 
 The branch that's taken is indented, as an `IF`'s would be, and so is a branch that another run could take, such as one for another platform or one that tests a variable, since the formatter reads the flag of an `[IF]` as `--check` does. The fields of a structure and the words of an interface are indented too, but the words between `PACKAGE` and `END-PACKAGE`, or `C-LIBRARY` and `END-C-LIBRARY`, aren't, since they're usually most of a file.
+
+From version 1.0, the layout holds within a major version, as [Compatibility](Design.md#compatibility) says. A file that `--format --check` passes keeps passing after a minor release. A package's CI doesn't start failing when a new release comes out. The one exception is a fix for a layout that breaks code. The release notes say when there is one.
