@@ -19,6 +19,7 @@ internal class Analysis(string main, State state) {
     public List<Symbol> Symbols { get; } = [];
     public Dictionary<Word, Symbol> Defined { get; } = new(ReferenceEqualityComparer.Instance);
     public bool Guessing { get; set; }
+    public bool Unsure { get; set; }
     public int Tick { get; set; }
     public CancellationToken Cancellation { get; init; }
     public string[] Roots { get; init; } = [];

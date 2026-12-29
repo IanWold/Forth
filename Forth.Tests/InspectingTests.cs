@@ -71,13 +71,15 @@ public class InspectingTests {
             S" no-such-gauges-library" ADD-LIB
             C-FUNCTION GAUGE-READ gauge_read n -- r
             C-FUNCTION GAUGE-COUNT gauge_count -- n
+            C-VALUE GAUGE-LEVEL gauge_level -- n
             END-C-LIBRARY
             : READING ( -- r )  3 GAUGE-READ ;
             : TOTAL ( -- n )  GAUGE-COUNT GAUGE-COUNT ;
+            : LEVEL ( -- n )  GAUGE-LEVEL ;
 
             """);
 
-        Assert.Equal((0, "gauges.fth:7:1: warning: TOTAL says ( -- n ) but leaves 2 items. [stack-comment]\n"), await Check(workspace, "gauges.fth"));
+        Assert.Equal((0, "gauges.fth:8:1: warning: TOTAL says ( -- n ) but leaves 2 items. [stack-comment]\n"), await Check(workspace, "gauges.fth"));
 
         await using var server = await LanguageClient.Start(workspace, TestContext.Current.CancellationToken);
 
@@ -295,6 +297,252 @@ public class InspectingTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task LaterCodeLeavesAnErrorDefinite() {
+        var workspace = Suite.CreateWorkspace(nameof(LaterCodeLeavesAnErrorDefinite));
+
+        await Write(workspace, "typo.fth", """
+            : TOTAL ( n n -- n )  AD-D ;
+
+            """);
+        await Reports(workspace, ["typo.fth"], 1, "typo.fth:1:23: error: AD-D: Unable to recognize word. [-13]");
+
+        await Write(workspace, "typo.fth", """
+            : TOTAL ( n n -- n )  AD-D ;
+            S" 2 3 +" EVALUATE .
+
+            """);
+        await Reports(workspace, ["typo.fth"], 1, "typo.fth:1:23: error: AD-D: Unable to recognize word. [-13]");
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task WordsAfterDynamicCodeAreNotes() {
+        var workspace = Suite.CreateWorkspace(nameof(WordsAfterDynamicCodeAreNotes));
+
+        await Write(workspace, "made.fth", """
+            S" : MADE ( -- n )  5 ;" EVALUATE
+            MADE DROP
+
+            """);
+        await Write(workspace, "mixed.fth", """
+            : TOTAL ( n n -- n )  AD-D ;
+            EXIT
+            S" : MADE ( -- n )  5 ;" EVALUATE
+            MADE DROP
+            EXIT
+
+            """);
+
+        await Reports(workspace, ["made.fth"], 0, "made.fth:2:1: note: MADE: Unable to recognize word. [-13]");
+        await Reports(
+            workspace,
+            ["mixed.fth"],
+            1,
+            "mixed.fth:1:23: error: AD-D: Unable to recognize word. [-13]",
+            "mixed.fth:2:1: error: EXIT: Only valid inside a definition. [-14]",
+            "mixed.fth:4:1: note: MADE: Unable to recognize word. [-13]",
+            "mixed.fth:5:1: note: EXIT: Only valid inside a definition. [-14]"
+        );
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task CodeThatRunsLaterCounts() {
+        var workspace = Suite.CreateWorkspace(nameof(CodeThatRunsLaterCounts));
+
+        await Write(workspace, "ticked.fth", """
+            : TRIED ( addr u -- )  ['] EVALUATE CATCH THROW ;
+            : MAKE ( -- )  S" : MADE ( -- n )  5 ;" TRIED ;
+            : TOTAL ( n n -- n )  AD-D ;
+            ' MAKE CONSTANT MAKER
+            MAKER EXECUTE
+            MADE DROP
+
+            """);
+        await Write(workspace, "deferred.fth", """
+            DEFER ACTION
+            : MAKE ( -- )  S" : MADE ( -- n )  5 ;" EVALUATE ;
+            ' MAKE IS ACTION
+            ACTION
+            MADE DROP
+
+            """);
+        await Write(workspace, "nameless.fth", """
+            :NONAME ( -- )  S" : MADE ( -- n )  5 ;" EVALUATE ; EXECUTE
+            MADE DROP
+
+            """);
+        await Write(workspace, "blocks.fth", """
+            : TOTAL ( n n -- n )  AD-D ;
+            1 LOAD
+            LOADED DROP
+
+            """);
+        await Write(workspace, "parsed.fth", """
+            : TOTAL ( n n -- n )  AD-D ;
+            CHAR | PARSE rain| 2DROP
+
+            """);
+
+        await Reports(
+            workspace,
+            ["ticked.fth"],
+            1,
+            "ticked.fth:3:23: error: AD-D: Unable to recognize word. [-13]",
+            "ticked.fth:6:1: note: MADE: Unable to recognize word. [-13]"
+        );
+        await Reports(workspace, ["deferred.fth"], 0, "deferred.fth:5:1: note: MADE: Unable to recognize word. [-13]");
+        await Reports(workspace, ["nameless.fth"], 0, "nameless.fth:2:1: note: MADE: Unable to recognize word. [-13]");
+        await Reports(
+            workspace,
+            ["blocks.fth"],
+            1,
+            "blocks.fth:1:23: error: AD-D: Unable to recognize word. [-13]",
+            "blocks.fth:3:1: note: LOADED: Unable to recognize word. [-13]"
+        );
+        await Reports(
+            workspace,
+            ["parsed.fth"],
+            1,
+            "parsed.fth:1:23: error: AD-D: Unable to recognize word. [-13]",
+            "parsed.fth:2:14: note: rain|: Unable to recognize word. [-13]"
+        );
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task IncludedFilesAreCheckedInOrder() {
+        var workspace = Suite.CreateWorkspace(nameof(IncludedFilesAreCheckedInOrder));
+
+        await Write(workspace, "main.fth", """
+            INCLUDE parts/sums.fth
+            : AVERAGE ( n n -- n )  TOTL 2 / ;
+            MADE DROP
+
+            """);
+        await Write(workspace, "parts/sums.fth", """
+            : TOTAL ( n n -- n )  AD-D ;
+            INCLUDE maker.fth
+            : DOUBLE ( n -- n )  DUP MADE + ;
+
+            """);
+        await Write(workspace, "parts/maker.fth", """
+            : SQUARE ( n -- n )  DUP MULTIPLY ;
+            S" : MADE ( -- n )  5 ;" EVALUATE
+
+            """);
+
+        await Reports(
+            workspace,
+            ["main.fth"],
+            1,
+            "main.fth:2:25: note: TOTL: Unable to recognize word. [-13]",
+            "main.fth:3:1: note: MADE: Unable to recognize word. [-13]",
+            "parts/sums.fth:1:23: error: AD-D: Unable to recognize word. [-13]",
+            "parts/sums.fth:3:26: note: MADE: Unable to recognize word. [-13]",
+            "parts/maker.fth:1:26: error: MULTIPLY: Unable to recognize word. [-13]"
+        );
+        await Reports(
+            workspace,
+            ["parts/sums.fth"],
+            1,
+            "parts/sums.fth:1:23: error: AD-D: Unable to recognize word. [-13]",
+            "parts/sums.fth:3:26: note: MADE: Unable to recognize word. [-13]",
+            "parts/maker.fth:1:26: error: MULTIPLY: Unable to recognize word. [-13]"
+        );
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task UnrelatedFilesLeaveAnErrorDefinite() {
+        var workspace = Suite.CreateWorkspace(nameof(UnrelatedFilesLeaveAnErrorDefinite));
+
+        await Write(workspace, "typo.fth", """
+            : TOTAL ( n n -- n )  AD-D ;
+
+            """);
+        await Write(workspace, "made.fth", """
+            S" : MADE ( -- n )  5 ;" EVALUATE
+            MADE DROP
+
+            """);
+        await Write(workspace, "app.fth", """
+            INCLUDE typo.fth
+            S" 2 3 +" EVALUATE .
+
+            """);
+
+        await Reports(
+            workspace,
+            ["made.fth", "typo.fth"],
+            1,
+            "made.fth:2:1: note: MADE: Unable to recognize word. [-13]",
+            "typo.fth:1:23: error: AD-D: Unable to recognize word. [-13]"
+        );
+        await Reports(workspace, ["app.fth"], 1, "typo.fth:1:23: error: AD-D: Unable to recognize word. [-13]");
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task BranchesAreCheckedInOrder() {
+        var workspace = Suite.CreateWorkspace(nameof(BranchesAreCheckedInOrder));
+
+        await Write(workspace, "first.fth", """
+            VARIABLE FAST?
+            FAST? @ [IF]
+                S" : MADE ( -- n )  5 ;" EVALUATE
+                MADE DROP
+            [ELSE]
+                MADE DROP
+            [THEN]
+            MADE DROP
+
+            """);
+        await Write(workspace, "second.fth", """
+            VARIABLE FAST?
+            FAST? @ [IF]
+                MADE DROP
+            [ELSE]
+                S" : MADE ( -- n )  5 ;" EVALUATE
+            [THEN]
+            MADE DROP
+
+            """);
+        await Write(workspace, "skipped.fth", """
+            0 [IF]
+                S" : MADE ( -- n )  5 ;" EVALUATE
+            [THEN]
+            MADE DROP
+
+            """);
+        await Write(workspace, "open.fth", """
+            VARIABLE FAST?
+            FAST? @ [IF]
+                S" : MADE ( -- n )  5 ;" EVALUATE
+            [ELSE]
+
+            """);
+        await Write(workspace, "after.fth", """
+            INCLUDE open.fth
+            MADE DROP
+
+            """);
+
+        await Reports(
+            workspace,
+            ["first.fth"],
+            1,
+            "first.fth:4:5: note: MADE: Unable to recognize word. [-13]",
+            "first.fth:6:5: error: MADE: Unable to recognize word. [-13]",
+            "first.fth:8:1: note: MADE: Unable to recognize word. [-13]"
+        );
+        await Reports(
+            workspace,
+            ["second.fth"],
+            1,
+            "second.fth:3:5: error: MADE: Unable to recognize word. [-13]",
+            "second.fth:7:1: note: MADE: Unable to recognize word. [-13]"
+        );
+        await Reports(workspace, ["skipped.fth"], 1, "skipped.fth:4:1: error: MADE: Unable to recognize word. [-13]");
+        await Reports(workspace, ["after.fth"], 0, "after.fth:2:1: note: MADE: Unable to recognize word. [-13]");
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task EveryPlatformsBranchIsChecked() {
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(nameof(EveryPlatformsBranchIsChecked));
@@ -445,7 +693,49 @@ public class InspectingTests {
     private static Task<(int Status, string Errors)> Check(string folder, string file) =>
         Run(folder, "--check", file);
 
+    private static async Task Reports(string folder, string[] files, int status, params string[] expected) {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.Equal((status, string.Concat(expected.Select(line => $"{line}\n"))), await Run(folder, ["--check", .. files]));
+
+        var (code, output, _) = await Launch(folder, ["--json", "--check", .. files]);
+
+        Assert.Equal(status, code);
+        Assert.Equal(
+            expected,
+            JsonNode.Parse(output)!["diagnostics"]!.AsArray().Select(diagnostic => $"{diagnostic!["file"]}:{diagnostic["line"]}:{diagnostic["column"]}: {diagnostic["severity"]}: {diagnostic["message"]} [{diagnostic["code"]}]")
+        );
+
+        await using var server = await LanguageClient.Start(folder, cancellation);
+
+        foreach (var file in files) {
+            var diagnostics = await server.Open(file);
+
+            Assert.Equal(
+                expected.Where(line => line.StartsWith($"{file}:", StringComparison.Ordinal)).Order(StringComparer.Ordinal),
+                diagnostics.Select(diagnostic => {
+                    var start = diagnostic!["range"]!["start"]!;
+                    var kind = (int)diagnostic["severity"]! switch {
+                        1 => "error",
+                        2 => "warning",
+                        _ => "note",
+                    };
+
+                    return $"{file}:{(int)start["line"]! + 1}:{(int)start["character"]! + 1}: {kind}: {diagnostic["message"]} [{diagnostic["code"]}]";
+                }).Order(StringComparer.Ordinal)
+            );
+        }
+
+        Assert.Equal(0, await server.Exit());
+    }
+
     private static async Task<(int Status, string Errors)> Run(string folder, params string[] arguments) {
+        var (status, _, errors) = await Launch(folder, arguments);
+
+        return (status, errors);
+    }
+
+    private static async Task<(int Status, string Output, string Errors)> Launch(string folder, string[] arguments) {
         var cancellation = TestContext.Current.CancellationToken;
         using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), arguments) {
             WorkingDirectory = folder,
@@ -458,8 +748,7 @@ public class InspectingTests {
 
         forth.StandardInput.Close();
         await forth.WaitForExitAsync(cancellation);
-        await output;
 
-        return (forth.ExitCode, await errors);
+        return (forth.ExitCode, await output, await errors);
     }
 }

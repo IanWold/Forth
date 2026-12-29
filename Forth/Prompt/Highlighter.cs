@@ -227,7 +227,7 @@ internal static partial class Highlighter {
         }
 
         var effect = Effect(word).AsSpan();
-        effect = effect[..(effect.IndexOf("--") is >= 0 and var dashes ? dashes : effect.Length)];
+        effect = effect[..(effect.IndexOf(" --") is >= 0 and var dashes ? dashes : effect.Length)];
 
         if (!effect.Contains('"')) {
             return [];

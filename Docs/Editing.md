@@ -134,7 +134,7 @@ config = { iansForth = { markNonStandardWords = true } }
 
 ## Checking programs in CI
 
-`ians-forth --check` reports what the server would, for the files you name and the files they include, without running anything, as [Checking a program without running it](Tools.md#checking-a-program-without-running-it) shows. In CI, what matters is that it exits with status 1 if one of the problems is an error, so it can stop a job, while warnings are printed but don't fail it. Save this as `station.fth`:
+`ians-forth --check` reports what the server would, for the files you name and the files they include, without running anything, as [Checking a program without running it](Tools.md#checking-a-program-without-running-it) shows. In CI, what matters is that it exits with status 1 if one of the problems is an error, so it can stop a job, while warnings and notes are printed but don't fail it. Save this as `station.fth`:
 
 ```forth station.fth
 : CELSIUS ( f -- c )  32 - 5 9 */ ;
