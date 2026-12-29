@@ -315,6 +315,38 @@ public class InspectingTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task WordsThatBuildControlStructuresNeedADefinition() {
+        var workspace = Suite.CreateWorkspace(nameof(WordsThatBuildControlStructuresNeedADefinition));
+
+        await Write(workspace, "outside.fth", """
+            0 CS-PICK
+            0 CS-ROLL
+            CS-DROP
+            S" x" (LOCAL)
+
+            """);
+        await Write(workspace, "inside.fth", """
+            : ?AGAIN ( flag -- )  0 CS-PICK POSTPONE UNTIL ; IMMEDIATE
+            : OTHERWISE ( -- )  POSTPONE AHEAD 1 CS-ROLL POSTPONE THEN ; IMMEDIATE
+            : END-REPEAT ( -- )  CS-DROP ; IMMEDIATE
+            : LOCAL ( "name" -- )  PARSE-NAME (LOCAL) 0 0 (LOCAL) ; IMMEDIATE
+            : ONCE ( flag -- )  IF [ 0 CS-PICK ] THEN [ CS-DROP ] ;
+
+            """);
+
+        await Reports(
+            workspace,
+            ["outside.fth"],
+            1,
+            "outside.fth:1:3: error: CS-PICK: Only valid inside a definition. [-14]",
+            "outside.fth:2:3: error: CS-ROLL: Only valid inside a definition. [-14]",
+            "outside.fth:3:1: error: CS-DROP: Only valid inside a definition. [-14]",
+            "outside.fth:4:7: error: (LOCAL): Only valid inside a definition. [-14]"
+        );
+        await Reports(workspace, ["inside.fth"], 0);
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task WordsAfterDynamicCodeAreNotes() {
         var workspace = Suite.CreateWorkspace(nameof(WordsAfterDynamicCodeAreNotes));
 

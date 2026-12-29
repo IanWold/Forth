@@ -1500,7 +1500,7 @@ internal static partial class Words {
                 state.Compiler.Control.Add(state.Compiler.Control[^(int)(n + 1)]);
 
                 return Result.Ok;
-            }),
+            }) with { CompileOnly = true },
 
         ["CS-ROLL", """
             ( u -- )
@@ -1536,7 +1536,7 @@ internal static partial class Words {
                 state.Compiler.Control.Add(entry);
 
                 return Result.Ok;
-            }),
+            }) with { CompileOnly = true },
 
         ["CS-DROP", """
             ( -- )
@@ -1571,7 +1571,7 @@ internal static partial class Words {
                 state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
 
                 return Result.Ok;
-            }),
+            }) { CompileOnly = true },
 
         // Locals
         ["{:", """
@@ -1703,7 +1703,7 @@ internal static partial class Words {
                 pending.Clear();
 
                 return Result.Ok;
-            }),
+            }) with { CompileOnly = true },
 
         // Exceptions
         ["CATCH", """

@@ -43,11 +43,17 @@ A word's record is what its help says, in parts:
 - `package`: the package that `REQUIRE` loads to define it, or null for a built-in word.
 - `effect`: its stack effect, or null when it has no stack comment.
 - `checked`: what the stack-effect checker found: `agreed`, `disagreed`, `unchecked` when it couldn't count the items, or `uncommented`. It's `contract` for a built-in word, whose stack effect is part of what it is rather than a comment to compare with code, `skipped` for a word that isn't a colon definition, such as a variable, and null when its package couldn't be read.
+- `immediate`: true for a word that runs while a definition is being compiled, as IF does, rather than being compiled into it.
+- `compileOnly`: true for a word that works only inside a definition, as IF does, and throws exception -14 outside one.
+- `lifetime`: how long what the word leaves lasts and who releases it, or null when its help says nothing about that. Its `kind` is `caller` for something that's yours to release, and then `release` names the word that releases it, such as `FREE` or `CLOSE-FILE`. The other kinds are `owner`, `short-lived`, `literal`, `view`, `lent`, `registered` and `permanent`, with `release` null, as [Who owns what](Design.md#who-owns-what) explains.
+- `waits`: true for a word that can wait, giving other tasks a turn, as KEY and READ-FILE do.
 - `help`: its help, as `--help` prints it.
 - `examples`: the examples in its help.
 - `seeAlso`: the names after "See also:".
 - `reference`: its address in the [reference](https://ian.wold.guru/Forth/reference.html), or null for a package of the project's.
 - `file` and `line`: where its package defines it, or null for a built-in word.
+
+A word from a package has null for `immediate`, `compileOnly`, `lifetime` and `waits`, since a package says those only in its help.
 
 ## Sets
 

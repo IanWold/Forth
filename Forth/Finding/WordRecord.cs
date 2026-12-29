@@ -36,6 +36,12 @@ internal record WordRecord(Word Word, string Name, string WordList, string Set, 
         ["package"] = Package,
         ["effect"] = Effect,
         ["checked"] = Checked,
+        ["immediate"] = Package is null ? Word.Immediate : null,
+        ["compileOnly"] = Package is null ? Word.CompileOnly : null,
+        ["lifetime"] = Package is null && Word.Lifetime is { } lifetime
+            ? new OrderedDictionary<string, object?> { ["kind"] = Kind(lifetime.Kind), ["release"] = lifetime.Release }
+            : null,
+        ["waits"] = Package is null ? Word.Waiting is not null : null,
         ["help"] = Help,
         ["examples"] = Examples.Cast<object?>().ToList(),
         ["seeAlso"] = SeeAlso.Cast<object?>().ToList(),
@@ -50,5 +56,16 @@ internal record WordRecord(Word Word, string Name, string WordList, string Set, 
         VerdictKind.Unchecked => "unchecked",
         VerdictKind.Uncommented => "uncommented",
         _ => "skipped",
+    };
+
+    private static string Kind(LifetimeKind kind) => kind switch {
+        LifetimeKind.Caller => "caller",
+        LifetimeKind.Owner => "owner",
+        LifetimeKind.ShortLived => "short-lived",
+        LifetimeKind.Literal => "literal",
+        LifetimeKind.View => "view",
+        LifetimeKind.Lent => "lent",
+        LifetimeKind.Registered => "registered",
+        _ => "permanent",
     };
 }
