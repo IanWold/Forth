@@ -27,6 +27,12 @@ The message is the one that `ERROR$` gives for the code, unless the word that th
 .  \ .: Requires 1 value on the stack.
 ```
 
+A word that leaves an ior, such as `OPEN-FILE`, keeps its reason too. `THROW` with the ior gives that reason in place of the code's message:
+
+```forth
+S" missing.txt" R/O OPEN-FILE THROW  \ File not found: missing.txt
+```
+
 A warning isn't an exception, and nothing catches it. It's printed with `warning:` in place of `error:`, and a name in brackets in place of the code, such as `[stack-comment]` for a definition whose code disagrees with its stack comment, and the program carries on.
 
 ## Catching an exception
@@ -289,7 +295,7 @@ A word that works on one kind of word was given another, and the message says wh
 Blocks are numbered from 1, so 0 and negative numbers aren't blocks:
 
 ```forth
-0 BLOCK  \ BLOCK: Invalid block number.
+0 BLOCK  \ BLOCK: Requires a block number from 1 to 2147483647, not 0.
 ```
 
 `BLOCK`, `BUFFER`, `LIST`, `LOAD` and `THRU` throw it, and `UPDATE` throws it with `Requires a current block buffer.` before any block has been read.
@@ -303,7 +309,7 @@ Ian's Forth never throws -36. `REPOSITION-FILE` leaves the ior -73 instead.
 A word that throws rather than leaving an ior couldn't read or write a file, or was given a file id that isn't open or can't do what it asked:
 
 ```forth
-999 INCLUDE-FILE  \ INCLUDE-FILE: Invalid file.
+999 INCLUDE-FILE  \ INCLUDE-FILE: Requires an open file id, not file id 999.
 ```
 
 `SLURP-FILE`, `SPIT-FILE`, `EACH-LINE` and the other words that read or write a whole file throw it with the system's reason, as in `Unable to read the file:`, and `REQUIRE` throws it for a package whose files don't match `project.lock`. Messages such as `Requires a file that can be read.` mean a file id opened the wrong way, such as with `W/O` for reading.

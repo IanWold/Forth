@@ -34,7 +34,23 @@ Throwing the ior straight away keeps what went wrong, too. The word that left it
 ' .FIRST-RECIPE CATCH ERROR$ TYPE  \ File not found: no-such-recipes.txt
 ```
 
-That lasts as a caught error does, until the definition ends or starts a `CATCH`, so a word that passes the ior to another word to throw gets only the message that goes with the number.
+That lasts as a caught error does, until the definition ends or starts a `CATCH`. A definition that ends with the ior on top of the stack passes it to its caller. A word of your own that opens a file then fails the way `OPEN-FILE` does:
+
+```forth
+: OPEN-RECIPES ( -- fileid ior )  S" no-such-recipes.txt" R/O OPEN-FILE ;
+: .RECIPES ( -- )  OPEN-RECIPES THROW  CLOSE-FILE THROW ;
+' .RECIPES CATCH ERROR$ TYPE  \ File not found: no-such-recipes.txt
+```
+
+`IOR$` gives an ior a reason of your own. The word's callers then throw it the same way:
+
+```forth
+: OPEN-RECIPE ( n -- fileid ior )
+    DUP 1 10 WITHIN IF  S" recipe-%d.txt" FORMAT R/O OPEN-FILE EXIT  THEN
+    S" Requires a recipe from 1 to 9, not %d." FORMAT  0 -24 2SWAP IOR$ ;
+: .TWELFTH ( -- )  12 OPEN-RECIPE THROW  CLOSE-FILE THROW ;
+' .TWELFTH CATCH ERROR$ TYPE  \ Requires a recipe from 1 to 9, not 12.
+```
 
 ## Errors of your own
 

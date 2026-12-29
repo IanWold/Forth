@@ -8,7 +8,15 @@
 
 : SCOPED ( i*x fileid xt -- j*x )  SWAP DUP CLOSE-LATER DROP SWAP EXECUTE ;
 
-: OPENED-EXECUTE ( i*x fileid ior xt -- j*x )  SWAP THROW  ['] SCOPED SCOPE-EXECUTE ;
+: OPENED-EXECUTE ( i*x fileid xt -- j*x )  ['] SCOPED SCOPE-EXECUTE ;
+
+: NAMED ( fileid -- addr u )
+    DUP STDIN = IF  DROP S" STDIN" EXIT  THEN
+    DUP STDOUT = IF  DROP S" STDOUT" EXIT  THEN
+    DUP STDERR = IF  DROP S" STDERR" EXIT  THEN
+    S" file id %d" FORMAT ;
+
+: REFUSED ( fileid n addr u -- 0 n )  2>R SWAP NAMED 2R> FORMAT IOR$  0 SWAP ;
 
 : GATHER ( x1 ... xn n -- a-addr )
     DUP 0< IF  -24 S" Requires a count of at least 0." THROW$  THEN
@@ -19,16 +27,16 @@
 
 : GATHERED ( a-addr1 u -- a-addr2 )  2 + CELLS + ;
 
-: EVERY? ( a-addr interface -- flag )
+: MISFIT ( a-addr interface -- fileid true | false )
     {: ids kind :}
     ids @ 0 ?DO
-        ids I GATHERED @ kind IMPLEMENTS? 0= IF  FALSE UNLOOP EXIT  THEN
+        ids I GATHERED @  DUP kind IMPLEMENTS? 0= IF  TRUE UNLOOP EXIT  THEN  DROP
     LOOP
-    TRUE ;
+    FALSE ;
 
-: GATHERED-OPEN ( a-addr interface xt -- fileid ior )
-    >R  OVER SWAP EVERY? IF  R> EXECUTE 0 EXIT  THEN
-    RDROP  FREE DROP  0 -269 ;
+: GATHERED-OPEN ( a-addr interface xt addr u -- fileid ior )
+    2>R >R  OVER SWAP MISFIT IF  RDROP  SWAP FREE DROP  -269 2R> REFUSED EXIT  THEN
+    R> 2R> 2DROP EXECUTE 0 ;
 
 BEGIN-IMPLEMENTATION LIMITED
     READER IMPLEMENTATION
@@ -40,7 +48,7 @@ BEGIN-IMPLEMENTATION LIMITED
 END-IMPLEMENTATION
 
 : OPEN-LIMIT ( fileid1 u -- fileid2 ior )
-    OVER READER IMPLEMENTS? 0= IF  2DROP 0 -269 EXIT  THEN
+    OVER READER IMPLEMENTS? 0= IF  DROP -269 S" Requires a value of READER, not %s." REFUSED EXIT  THEN
     2 CELLS-ALLOCATED  TUCK CELL+ !  TUCK !  LIMITED 0 ;
 \G Leaves a file id, fileid2, that reads what fileid1 reads and ends after u characters, as Go's io.LimitReader does.
 \G
@@ -58,7 +66,7 @@ END-IMPLEMENTATION
 \G
 \G See also: OPEN-LIMIT-EXECUTE, OPEN-SLICE, READ-EXACTLY, COPY-EXACTLY, OPEN-CONCAT
 
-: OPEN-LIMIT-EXECUTE ( i*x fileid1 u xt -- j*x )  >R OPEN-LIMIT R> OPENED-EXECUTE ;
+: OPEN-LIMIT-EXECUTE ( i*x fileid1 u xt -- j*x )  >R OPEN-LIMIT THROW R> OPENED-EXECUTE ;
 \G Makes a file id that ends after u characters of fileid1, as OPEN-LIMIT does, runs the word with the execution token xt with the new file id on top of the stack, and closes the new file id when xt ends, whether it returns or throws.
 \G The word takes ( i*x fileid2 -- j*x ).
 \G
@@ -79,7 +87,7 @@ END-IMPLEMENTATION
     - u SMALLER
     slice CELL+ @ slice 3 CELLS + @ +  0  slice @ REPOSITION-FILE ?DUP IF  NIP 0 SWAP EXIT  THEN
     addr SWAP slice @ READ-FILE ?DUP IF  EXIT  THEN
-    DUP 0= IF  -39 EXIT  THEN
+    DUP 0= IF  -39 S" Requires the rest of the slice, but the file has become shorter." IOR$ EXIT  THEN
     DUP slice 3 CELLS + +!  0 ;
 
 BEGIN-IMPLEMENTATION SLICED
@@ -88,17 +96,18 @@ BEGIN-IMPLEMENTATION SLICED
     CLOSER IMPLEMENTATION
     : READ-FILE ( addr u fileid -- u2 ior )  SLICE-READ ;
     : FILE-POSITION ( fileid -- ud ior )  3 CELLS + @ 0 0 ;
-    : REPOSITION-FILE ( ud fileid -- ior )  SWAP IF  2DROP -73 EXIT  THEN  3 CELLS + !  0 ;
+    : REPOSITION-FILE ( ud fileid -- ior )  SWAP IF  2DROP -73 S" Requires a position that fits in a cell." IOR$ EXIT  THEN  3 CELLS + !  0 ;
     : FILE-SIZE ( fileid -- ud ior )  2 CELLS + @ 0 0 ;
-    : RESIZE-FILE ( ud fileid -- ior )  DROP 2DROP -74 ;
+    : RESIZE-FILE ( ud fileid -- ior )  DROP 2DROP -74 S" Requires a file id that writes, but a slice only reads." IOR$ ;
     : CLOSE-FILE ( fileid -- ior )  FREE ;
 END-IMPLEMENTATION
 
 : OPEN-SLICE ( fileid1 u1 u2 -- fileid2 ior )
     {: file start length :}
-    file READER IMPLEMENTS?  file SEEKER IMPLEMENTS?  AND 0= IF  0 -269 EXIT  THEN
+    file READER IMPLEMENTS?  file SEEKER IMPLEMENTS?  AND 0= IF  file -269 S" Requires a value of READER and SEEKER, not %s." REFUSED EXIT  THEN
     file FILE-SIZE ?DUP IF  NIP NIP 0 SWAP EXIT  THEN
-    IF  DROP -1  THEN  start length + U< IF  0 -39 EXIT  THEN
+    IF  DROP -1  THEN
+    DUP start length + U< IF  length start ROT S" Requires %d characters from position %d, but the file has %d." FORMAT  -39 -ROT IOR$  0 SWAP EXIT  THEN  DROP
     4 CELLS-ALLOCATED  file OVER !  start OVER CELL+ !  length OVER 2 CELLS + !  0 OVER 3 CELLS + !
     SLICED 0 ;
 \G Leaves a file id, fileid2, that reads the u2 characters of fileid1 from position u1, as Go's io.SectionReader does.
@@ -120,7 +129,7 @@ END-IMPLEMENTATION
 \G
 \G See also: OPEN-SLICE-EXECUTE, OPEN-LIMIT, REPOSITION-FILE, SEEKER
 
-: OPEN-SLICE-EXECUTE ( i*x fileid1 u1 u2 xt -- j*x )  >R OPEN-SLICE R> OPENED-EXECUTE ;
+: OPEN-SLICE-EXECUTE ( i*x fileid1 u1 u2 xt -- j*x )  >R OPEN-SLICE THROW R> OPENED-EXECUTE ;
 \G Makes a file id that reads the u2 characters of fileid1 from u1, as OPEN-SLICE does, runs the word with the execution token xt with the new file id on top of the stack, and closes the new file id when xt ends, whether it returns or throws.
 \G The word takes ( i*x fileid2 -- j*x ).
 \G
@@ -151,7 +160,7 @@ BEGIN-IMPLEMENTATION CONCATENATED
     : CLOSE-FILE ( fileid -- ior )  FREE ;
 END-IMPLEMENTATION
 
-: OPEN-CONCAT ( fileid1 ... fileidn n -- fileid ior )  GATHER READER ['] CONCATENATED GATHERED-OPEN ;
+: OPEN-CONCAT ( fileid1 ... fileidn n -- fileid ior )  GATHER READER ['] CONCATENATED S" Requires values of READER, not %s." GATHERED-OPEN ;
 \G Leaves a file id that reads the n file ids in turn, fileid1 first, each to its end, as Go's io.MultiReader does.
 \G
 \G     S" Hello, " S>FILE VALUE GREETING  S" world" S>FILE VALUE NAME
@@ -170,7 +179,7 @@ END-IMPLEMENTATION
 \G
 \G See also: OPEN-CONCAT-EXECUTE, OPEN-FANOUT, OPEN-GUNZIP, READ-EXACTLY
 
-: OPEN-CONCAT-EXECUTE ( i*x fileid1 ... fileidn n xt -- j*x )  >R OPEN-CONCAT R> OPENED-EXECUTE ;
+: OPEN-CONCAT-EXECUTE ( i*x fileid1 ... fileidn n xt -- j*x )  >R OPEN-CONCAT THROW R> OPENED-EXECUTE ;
 \G Makes a file id that reads the n file ids in turn, as OPEN-CONCAT does, runs the word with the execution token xt with the new file id on top of the stack, and closes the new file id when xt ends, whether it returns or throws.
 \G The word takes ( i*x fileid -- j*x ).
 \G
@@ -196,7 +205,8 @@ BEGIN-IMPLEMENTATION TEED
 END-IMPLEMENTATION
 
 : OPEN-TEE ( fileid1 fileid2 -- fileid3 ior )
-    OVER READER IMPLEMENTS?  OVER WRITER IMPLEMENTS?  AND 0= IF  2DROP 0 -269 EXIT  THEN
+    OVER READER IMPLEMENTS? 0= IF  DROP -269 S" Requires a value of READER as fileid1, not %s." REFUSED EXIT  THEN
+    DUP WRITER IMPLEMENTS? 0= IF  NIP -269 S" Requires a value of WRITER as fileid2, not %s." REFUSED EXIT  THEN
     2 CELLS-ALLOCATED  TUCK CELL+ !  TUCK !  TEED 0 ;
 \G Leaves a file id, fileid3, that reads what fileid1 reads and writes each part it reads to fileid2, as Go's io.TeeReader does.
 \G So a program can keep a copy of what it reads, or hash it with OPEN-HASH, as it goes:
@@ -218,7 +228,7 @@ END-IMPLEMENTATION
 \G
 \G See also: OPEN-TEE-EXECUTE, OPEN-FANOUT, OPEN-HASH, OPEN-COUNTING, COPY-FID
 
-: OPEN-TEE-EXECUTE ( i*x fileid1 fileid2 xt -- j*x )  >R OPEN-TEE R> OPENED-EXECUTE ;
+: OPEN-TEE-EXECUTE ( i*x fileid1 fileid2 xt -- j*x )  >R OPEN-TEE THROW R> OPENED-EXECUTE ;
 \G Makes a file id that reads fileid1 and writes what it reads to fileid2, as OPEN-TEE does, runs the word with the execution token xt with the new file id on top of the stack, and closes the new file id when xt ends, whether it returns or throws.
 \G The word takes ( i*x fileid3 -- j*x ).
 \G
@@ -257,7 +267,7 @@ BEGIN-IMPLEMENTATION FANNED
     : CLOSE-FILE ( fileid -- ior )  FREE ;
 END-IMPLEMENTATION
 
-: OPEN-FANOUT ( fileid1 ... fileidn n -- fileid ior )  GATHER WRITER ['] FANNED GATHERED-OPEN ;
+: OPEN-FANOUT ( fileid1 ... fileidn n -- fileid ior )  GATHER WRITER ['] FANNED S" Requires values of WRITER, not %s." GATHERED-OPEN ;
 \G Leaves a file id that writes what's written to it to each of the n file ids, fileid1 first, as Go's io.MultiWriter does, and as the Unix tee command does with its files.
 \G
 \G     ' SHA1 OPEN-HASH VALUE HASHER
@@ -276,7 +286,7 @@ END-IMPLEMENTATION
 \G
 \G See also: OPEN-FANOUT-EXECUTE, OPEN-TEE, OPEN-CONCAT, OUTFILE-EXECUTE
 
-: OPEN-FANOUT-EXECUTE ( i*x fileid1 ... fileidn n xt -- j*x )  >R OPEN-FANOUT R> OPENED-EXECUTE ;
+: OPEN-FANOUT-EXECUTE ( i*x fileid1 ... fileidn n xt -- j*x )  >R OPEN-FANOUT THROW R> OPENED-EXECUTE ;
 \G Makes a file id that writes to each of the n file ids, as OPEN-FANOUT does, runs the word with the execution token xt with the new file id on top of the stack, and closes the new file id when xt ends, whether it returns or throws.
 \G The word takes ( i*x fileid -- j*x ).
 \G
@@ -325,7 +335,7 @@ BEGIN-IMPLEMENTATION COUNTING-BOTH
 END-IMPLEMENTATION
 
 : OPEN-COUNTING ( fileid1 a-addr -- fileid2 ior )
-    OVER READER IMPLEMENTS?  2 PICK WRITER IMPLEMENTS?  2DUP OR 0= IF  2DROP 2DROP 0 -269 EXIT  THEN
+    OVER READER IMPLEMENTS?  2 PICK WRITER IMPLEMENTS?  2DUP OR 0= IF  2DROP DROP -269 S" Requires a value of READER or WRITER, not %s." REFUSED EXIT  THEN
     2>R  2 CELLS-ALLOCATED  TUCK CELL+ !  TUCK !  2R>
     IF  IF  COUNTING-BOTH  ELSE  COUNTING-WRITER  THEN  ELSE  DROP COUNTING-READER  THEN
     0 ;
@@ -349,7 +359,7 @@ END-IMPLEMENTATION
 \G
 \G See also: OPEN-COUNTING-EXECUTE, OPEN-TEE, OPEN-LIMIT
 
-: OPEN-COUNTING-EXECUTE ( i*x fileid1 a-addr xt -- j*x )  >R OPEN-COUNTING R> OPENED-EXECUTE ;
+: OPEN-COUNTING-EXECUTE ( i*x fileid1 a-addr xt -- j*x )  >R OPEN-COUNTING THROW R> OPENED-EXECUTE ;
 \G Makes a file id that counts what passes through fileid1 into the cell at a-addr, as OPEN-COUNTING does, runs the word with the execution token xt with the new file id on top of the stack, and closes the new file id when xt ends, whether it returns or throws.
 \G The word takes ( i*x fileid2 -- j*x ).
 \G
@@ -389,8 +399,8 @@ BEGIN-IMPLEMENTATION BUFFERED
 END-IMPLEMENTATION
 
 : OPEN-BUFFERED ( fileid1 -- fileid2 ior )
-    DUP WRITER IMPLEMENTS? 0= IF  DROP 0 -269 EXIT  THEN
-    DUP SEEKER IMPLEMENTS? IF  DROP 0 -21 EXIT  THEN
+    DUP WRITER IMPLEMENTS? 0= IF  -269 S" Requires a value of WRITER, not %s." REFUSED EXIT  THEN
+    DUP SEEKER IMPLEMENTS? IF  -21 S" Requires a file id that isn't a SEEKER, not %s." REFUSED EXIT  THEN
     CHUNK CHARS 2 CELLS + ALLOCATE THROW  TUCK !  0 OVER CELL+ !  BUFFERED 0 ;
 \G Leaves a file id, fileid2, that holds what's written to it until it has 4096 characters, and then writes them to fileid1 in one write.
 \G A socket or a program's pipe sends each write as it comes, so a program that writes many short strings, as . and TYPE do through OUTFILE-EXECUTE, makes a system call for each, and through OPEN-BUFFERED it makes one for each 4096 characters:
@@ -412,7 +422,7 @@ END-IMPLEMENTATION
 \G
 \G See also: OPEN-BUFFERED-EXECUTE, FLUSH-FILE, OUTFILE-EXECUTE, OPEN-PROGRAM
 
-: OPEN-BUFFERED-EXECUTE ( i*x fileid1 xt -- j*x )  >R OPEN-BUFFERED R> OPENED-EXECUTE ;
+: OPEN-BUFFERED-EXECUTE ( i*x fileid1 xt -- j*x )  >R OPEN-BUFFERED THROW R> OPENED-EXECUTE ;
 \G Makes a file id that holds what's written to it and writes it to fileid1 in blocks, as OPEN-BUFFERED does, runs the word with the execution token xt with the new file id on top of the stack, and closes the new file id when xt ends, whether it returns or throws, which writes what it still holds.
 \G The word takes ( i*x fileid2 -- j*x ).
 \G
@@ -431,7 +441,7 @@ END-IMPLEMENTATION
     {: from into wanted room :}  0
     BEGIN  DUP wanted U<  WHILE
         room  wanted 2 PICK -  CHUNK SMALLER  from READ-FILE  ?DUP IF  NIP EXIT  THEN
-        ?DUP 0= IF  -39 EXIT  THEN
+        ?DUP 0= IF  wanted OVER S" Requires %d characters, but the file ended after %d." FORMAT  -39 -ROT IOR$ EXIT  THEN
         room OVER into WRITE-FILE  ?DUP IF  NIP EXIT  THEN
         +
     REPEAT
@@ -486,7 +496,7 @@ END-IMPLEMENTATION
 : PIPE-READ ( addr u a-addr -- u2 ior )
     {: addr u pipe :}
     BEGIN  pipe PIPE-COUNT @ 0=  WHILE
-        pipe PIPE-READER-CLOSED @ IF  0 -37 EXIT  THEN
+        pipe PIPE-READER-CLOSED @ IF  0 -37 S" Requires the MEMORY-PIPE's reading end, but it's closed." IOR$ EXIT  THEN
         pipe PIPE-WRITER-CLOSED @ IF  0 0 EXIT  THEN
         pipe PIPE-READING pipe PIPE-READABLE AWAIT
     REPEAT
@@ -497,7 +507,7 @@ END-IMPLEMENTATION
 : PIPE-WRITE ( addr u a-addr -- ior )
     {: pipe :}
     BEGIN  DUP  WHILE
-        pipe PIPE-READER-CLOSED @ IF  2DROP -76 EXIT  THEN
+        pipe PIPE-READER-CLOSED @ IF  2DROP -76 S" Requires the MEMORY-PIPE's reading end, but it's closed." IOR$ EXIT  THEN
         pipe PIPE-COUNT @ pipe PIPE-SIZE @ = IF
             pipe PIPE-WRITING pipe PIPE-WRITABLE AWAIT
         ELSE

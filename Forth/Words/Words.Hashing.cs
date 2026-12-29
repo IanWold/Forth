@@ -352,8 +352,10 @@ internal static partial class Words {
                     return Errors.Underflow(1);
                 }
 
-                if (!state.TryGetFile(stateStack.Pop(), out var file)) {
-                    return new Error(Errors.FileError, "Invalid file.");
+                var id = stateStack.Pop();
+
+                if (!state.TryGetFile(id, out var file)) {
+                    return state.Unopened(Errors.FileError, id);
                 }
 
                 if (file is not HashFid hash) {
@@ -389,8 +391,10 @@ internal static partial class Words {
                     return Errors.Underflow(1);
                 }
 
-                if (!state.TryGetFile(stateStack.Pop(), out var file)) {
-                    return new Error(Errors.FileError, "Invalid file.");
+                var id = stateStack.Pop();
+
+                if (!state.TryGetFile(id, out var file)) {
+                    return state.Unopened(Errors.FileError, id);
                 }
 
                 if (file is not HashFid hash) {

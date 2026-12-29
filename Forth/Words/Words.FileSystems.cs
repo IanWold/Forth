@@ -355,12 +355,12 @@ internal static partial class Words {
                 var name = ReadText(state, address, length).ToString();
 
                 if (!state.TryGetSystem(value, out var system)) {
-                    stateStack.Push(0, Errors.InvalidHandle);
+                    stateStack.Push(0, state.Ior(Errors.InvalidHandle, $"Requires a value of FILE-SYSTEM, not {value}."));
                     return Result.Ok;
                 }
 
                 if ((method & ~Binary) != ReadOnly) {
-                    stateStack.Push(0, -69);
+                    stateStack.Push(0, state.Ior(-69, $"Requires R/O, not {method}."));
                     return Result.Ok;
                 }
 
@@ -374,7 +374,7 @@ internal static partial class Words {
                     return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InsufficientMemoryException) {
-                    stateStack.Push(0, Failed(state, -69, exception));
+                    stateStack.Push(0, state.Ior(Explained(system, -69, exception, $"open {name}", name)));
                 }
 
                 return Result.Ok;
@@ -448,12 +448,12 @@ internal static partial class Words {
                 long ior;
 
                 if (!state.TryGetSystem(value, out var system)) {
-                    stateStack.Push(Errors.InvalidHandle);
+                    stateStack.Push(state.Ior(Errors.InvalidHandle, $"Requires a value of FILE-SYSTEM, not {value}."));
                     return Result.Ok;
                 }
 
                 try {
-                    ior = Listed(system, name, system.List, out names);
+                    ior = Listed(system, name, system.List, out names) is { } error ? state.Ior(error) : 0;
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
@@ -511,13 +511,18 @@ internal static partial class Words {
                 var name = ReadText(state, address, length).ToString();
 
                 if (!state.TryGetSystem(value, out var system)) {
-                    stateStack.Push(0, Errors.InvalidHandle);
+                    stateStack.Push(0, state.Ior(Errors.InvalidHandle, $"Requires a value of FILE-SYSTEM, not {value}."));
                     return Result.Ok;
                 }
 
                 try {
                     var kind = system.Status(name);
-                    stateStack.Push(Flag(kind == PathKind.Folder), kind == PathKind.None ? -67 : 0);
+                    stateStack.Push(
+                        Flag(kind == PathKind.Folder),
+                        kind == PathKind.None
+                            ? state.Ior(Errors.NotFound(-67, "File or folder", name))
+                            : 0
+                    );
                 }
                 catch (Refusal refusal) {
                     stateStack.Push(0, state.Ior(refusal.Error));
@@ -526,7 +531,7 @@ internal static partial class Words {
                     return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
-                    stateStack.Push(0, Failed(state, -67, exception));
+                    stateStack.Push(0, state.Ior(Errors.Unable(-67, $"find {name}", exception)));
                 }
 
                 return Result.Ok;
@@ -562,24 +567,24 @@ internal static partial class Words {
             Interface.FileSystem,
     };
 
-    private static long Listed<T>(FileSystem system, string folder, Func<string, T> read, out T? listed) where T : class {
+    private static Error? Listed<T>(FileSystem system, string folder, Func<string, T> read, out T? listed) where T : class {
         listed = null;
 
         try {
             listed = read(folder);
-            return 0;
+            return null;
         }
         catch (Refusal refusal) {
-            return refusal.Error.Code;
+            return refusal.Error;
         }
         catch (Exception exception) when (exception is (IOException and not Interruption) or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
-            return system.Unlisted(folder);
+            return system.Unlisted(folder, exception);
         }
     }
 
     private static Result Writing(State state, long id, Func<Fid, FileSystem> make) {
         if (!state.TryGetFile(id, out var file)) {
-            return new Error(Errors.FileError, "Invalid file.");
+            return state.Unopened(Errors.FileError, id);
         }
 
         if (id is >= State.StandardInput and <= State.StandardError) {
@@ -597,7 +602,7 @@ internal static partial class Words {
 
     private static Result Archive(State state, long id, string kind, Func<Fid, FileSystem> read) {
         if (!state.TryGetFile(id, out var file)) {
-            return new Error(Errors.FileError, "Invalid file.");
+            return state.Unopened(Errors.FileError, id);
         }
 
         if (!file.CanRead || !file.CanSeek) {

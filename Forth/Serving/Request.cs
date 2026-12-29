@@ -128,7 +128,7 @@ internal class Request(Connection connection, string method, string target, stri
         }
 
         if (!state.Memory.TryAllocate(Math.Max(length, 1), out address)) {
-            return Errors.Thrown(-59);
+            return Errors.NoBlocks();
         }
 
         state.Memory.Store(address, made);

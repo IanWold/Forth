@@ -50,10 +50,11 @@ S" notes" ' .PATH EACH-PATH THROW  \ notes/2026 notes/2026/first.txt notes/2026/
 
 Where `GLOB` treats a folder it can't read as empty and says nothing, `EACH-PATH` gives the word that folder with ior -306, and your word decides whether to carry on. It leaves `SKIP-DIR` to skip what's in a folder, such as a `.git` folder, `SKIP-ALL` to stop early, and any other number to stop with that number as `EACH-PATH`'s ior, so the `THROW` above reports the word's own failure as well as one reading `notes` itself.
 
-A folder that isn't there at all is the one failure that doesn't reach the word. `EACH-PATH` leaves -263 without running it, the ior that `OPEN-DIR` leaves for a missing folder, which `THROW` reports as "OPEN-DIR failed.", while `GLOB` matches nothing:
+A folder that isn't there at all is the one failure that doesn't reach the word. `EACH-PATH` leaves -263 without running it, as `OPEN-DIR` does for a missing folder. `GLOB` matches nothing instead. `THROW` says which folder wasn't there:
 
 ```forth
 S" notes/2025" ' .PATH EACH-PATH .  \ -263
+S" notes/2025" ' .PATH EACH-PATH THROW  \ Folder not found: notes/2025
 ```
 
 The kind is `PATH-FILE`, `PATH-DIR` or `PATH-LINK`, so when you want only files, compare it with `PATH-FILE`. `EACH-PATH` doesn't follow links, so a link comes to the word as `PATH-LINK`, whether it leads to a file, a folder or nowhere. Links are also where the file words and other programs can disagree about a path. The file words read a path as `PATH-CLEAN` leaves it, from the text alone, while a program that `RUN` starts gets the path as it is, and the system follows a link before the `..` after it. `REAL-PATH` asks the system, so a path that goes both to the file words and to a program names the same place for both once it has been through `REAL-PATH`:

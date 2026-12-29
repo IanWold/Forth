@@ -151,12 +151,12 @@ internal static partial class Words {
         ] =
             Take((state, id) => {
                 if (!state.TryGetFile(id, out var file)) {
-                    state.Stack.Push(0, Errors.FileError);
+                    state.Stack.Push(0, state.Ior(state.Unopened(Errors.FileError, id)));
                     return Result.Ok;
                 }
 
                 if (!file.CanRead) {
-                    state.Stack.Push(0, Errors.InvalidHandle);
+                    state.Stack.Push(0, state.Ior(Errors.Unreadable(Errors.InvalidHandle, id, file)));
                     return Result.Ok;
                 }
 
@@ -220,17 +220,17 @@ internal static partial class Words {
         ] =
             Take((state, id) => {
                 if (!state.TryGetFile(id, out var file)) {
-                    state.Stack.Push(0, Errors.FileError);
+                    state.Stack.Push(0, state.Ior(state.Unopened(Errors.FileError, id)));
                     return Result.Ok;
                 }
 
                 if (id is >= State.StandardInput and <= State.StandardError) {
-                    state.Stack.Push(0, Errors.Unsupported);
+                    state.Stack.Push(0, state.Ior(Errors.Unsupported, $"Requires a file id other than STDIN, STDOUT or STDERR, not {Errors.Fid(id)}."));
                     return Result.Ok;
                 }
 
                 if (!file.CanWrite) {
-                    state.Stack.Push(0, Errors.InvalidHandle);
+                    state.Stack.Push(0, state.Ior(Errors.Unwritable(Errors.InvalidHandle, id, file)));
                     return Result.Ok;
                 }
 
@@ -545,7 +545,7 @@ internal static partial class Words {
                 var id = stateStack.Pop();
 
                 if (!state.TryGetFile(id, out var file)) {
-                    return new Error(Errors.FileError, "Invalid file.");
+                    return state.Unopened(Errors.FileError, id);
                 }
 
                 if (id is >= State.StandardInput and <= State.StandardError) {
@@ -609,7 +609,7 @@ internal static partial class Words {
         }
 
         if (!state.Memory.TryHand(bytes.Length, out var address)) {
-            return Errors.Thrown(-59);
+            return Errors.Unallocated(bytes.Length);
         }
 
         var cells = state.Memory.Span(address, bytes.Length);

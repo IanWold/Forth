@@ -559,7 +559,7 @@ internal static partial class Words {
 
     private static Result ReadingXml(State state, long id, Func<XmlSource, Result> read) {
         if (!state.TryGetFile(id, out var file)) {
-            return new Error(Errors.FileError, "Invalid file.");
+            return state.Unopened(Errors.FileError, id);
         }
 
         try {

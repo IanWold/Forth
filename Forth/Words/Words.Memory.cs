@@ -530,7 +530,7 @@ internal static partial class Words {
             Take((state, size) => {
                 var allocated = state.Memory.TryHand(size, out var address);
 
-                state.Stack.Push(address, allocated ? 0 : -59);
+                state.Stack.Push(address, allocated ? 0 : state.Ior(Errors.Unallocated(size)));
 
                 return Result.Ok;
             }),
@@ -546,7 +546,9 @@ internal static partial class Words {
 
             Don't use the memory after that.
             Its address never becomes valid again, even once ALLOCATE has handed out more memory, so a word that uses it throws -9 rather than reading someone else's data.
-            FREE gives -60 for memory that was already given back, and for memory that Ian's Forth owns, such as PAD or a string that S" leaves, instead of giving it back.
+            FREE gives -60 for memory that was already given back.
+            It gives -60 for data space too, such as PAD.
+            It gives -60 for memory from another word as well, such as the string that N>S leaves.
 
                 SCORES FREE .  \ -60
 
@@ -559,7 +561,7 @@ internal static partial class Words {
         ] =
             Take((state, address) => {
                 if (!state.Memory.IsHanded(address) || state.Scheduler.Busy(address)) {
-                    state.Stack.Push(-60);
+                    state.Stack.Push(state.Ior(Unhanded(state, -60, address)));
                     return Result.Ok;
                 }
 
@@ -587,7 +589,7 @@ internal static partial class Words {
                     return stopped;
                 }
 
-                state.Stack.Push(freed ? ior : -60);
+                state.Stack.Push(freed ? ior : state.Ior(Unhanded(state, -60, address)));
 
                 return Result.Ok;
             }),
@@ -624,7 +626,14 @@ internal static partial class Words {
                     stateStack.Push(address, 0);
                 }
                 else {
-                    stateStack.Push(address, -61);
+                    stateStack.Push(
+                        address,
+                        state.Ior(
+                            size is < 0 or > Memory.Limit
+                            ? new Error(-61, Errors.Unallocated(size).Reason)
+                            : Unhanded(state, -61, address)
+                        )
+                    );
                 }
 
                 return Result.Ok;
@@ -657,7 +666,7 @@ internal static partial class Words {
                 }
 
                 if (!state.Memory.TryHand(length, out var copy)) {
-                    return Errors.Thrown(-59);
+                    return Errors.Unallocated(length);
                 }
 
                 state.Memory.Span(address, length).CopyTo(state.Memory.Span(copy, length));
@@ -1027,6 +1036,24 @@ internal static partial class Words {
         given.RemoveAt(index);
 
         return taken;
+    }
+
+    private static Error Unhanded(State state, long code, long address) {
+        var memory = state.Memory;
+
+        return state.Scheduler.Busy(address)
+            ? new Error(code, "Requires a task that has finished, but this one is still running.")
+            : memory.IsHanded(address) && memory.IsHandle(address)
+                ? new Error(code, "Requires memory from ALLOCATE, not a handle from a word such as TABLE.")
+                : memory.WasFreed(address)
+                    ? new Error(code, "Requires memory from ALLOCATE, but this was given back already.")
+                    : memory.IsInsideHanded(address)
+                        ? new Error(code, "Requires the address that ALLOCATE left, not one inside its memory.")
+                        : memory.IsBlock(address) || memory.IsInside(address)
+                            ? new Error(code, "Requires memory from ALLOCATE, not memory from another word.")
+                            : address >= 0 && address < memory.Cells.Length
+                                ? new Error(code, "Requires memory from ALLOCATE, not data space.")
+                                : new Error(code, $"Requires memory from ALLOCATE, not {address}.");
     }
 
     private static Error Unregistered(State state, long reg) {

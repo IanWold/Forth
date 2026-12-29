@@ -284,7 +284,7 @@ internal static partial class Words {
         ] =
             new(state => {
                 if (!state.Memory.TryHand(8, out var vector)) {
-                    return Errors.Thrown(-59);
+                    return Errors.NoBlocks();
                 }
 
                 state.Stack.Push(vector);
@@ -642,7 +642,7 @@ internal static partial class Words {
                 }
 
                 if (!memory.TryAllocate(Math.Max(8, 1 + walk.Length), out var mapped)) {
-                    return Errors.Thrown(-59);
+                    return Errors.Unallocated(Math.Max(8, 1 + walk.Length));
                 }
 
                 for (var index = 0L; index < walk.Length; index++) {
@@ -712,7 +712,7 @@ internal static partial class Words {
                 }
 
                 if (!memory.TryAllocate(Math.Max(8, 1 + walk.Length), out var kept)) {
-                    return Errors.Thrown(-59);
+                    return Errors.Unallocated(Math.Max(8, 1 + walk.Length));
                 }
 
                 var count = 0L;
@@ -1024,7 +1024,7 @@ internal static partial class Words {
                                     table.Set(key, vector);
                                 }
                                 else {
-                                    result = Errors.Thrown(-59);
+                                    result = Errors.NoBlocks();
                                 }
                             }
 

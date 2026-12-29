@@ -35,8 +35,12 @@ internal abstract class FileSystem {
         return entries;
     }
 
-    public long Unlisted(string folder) =>
-        Kind(folder) == PathKind.Folder ? Errors.UnreadableFolder : Errors.OpenDirFailed;
+    public Error Unlisted(string folder, Exception exception) =>
+        Kind(folder) switch {
+            PathKind.Folder => Errors.Unable(Errors.UnreadableFolder, $"read the folder {folder}", exception),
+            PathKind.File => new Error(Errors.OpenDirFailed, $"Requires a folder, but {folder} is a file."),
+            _ => Errors.NotFound(Errors.OpenDirFailed, "Folder", folder),
+        };
 
     public virtual Stream Create(string path, FileMode mode, FileAccess access) =>
         throw Unwritable();
@@ -104,13 +108,13 @@ internal abstract class FileSystem {
     }
 
     public virtual long Modified(string path) =>
-        throw new NotSupportedException();
+        throw new NotSupportedException("Requires a file system that keeps times, such as DISK or a MEMORY-SYSTEM.");
 
     public virtual long Mode(string path) =>
-        throw new NotSupportedException();
+        throw new NotSupportedException("Requires a file system that keeps permissions, such as DISK or a MEMORY-SYSTEM.");
 
     public virtual void SetMode(string path, long mode) =>
-        throw new NotSupportedException();
+        throw new NotSupportedException("Requires a file system that keeps permissions, such as DISK or a MEMORY-SYSTEM.");
 
     public PathKind Kind(string path) {
         try {

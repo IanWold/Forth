@@ -1838,10 +1838,17 @@ internal static partial class Words {
                 ' .NOTES CATCH ERROR$ TYPE  \ File not found: no-such-notes.txt
 
             It lasts as a caught error does, until the definition that used the word finishes or starts a CATCH, or until another word in it leaves the same ior.
+            A definition that finishes with the ior on top of the stack passes its reason to its caller:
+
+                : OPEN-NOTES ( -- fileid ior )  S" no-such-notes.txt" R/O OPEN-FILE ;
+                : .FIRST-NOTE ( -- )  OPEN-NOTES THROW  CLOSE-FILE THROW ;
+                ' .FIRST-NOTE CATCH ERROR$ TYPE  \ File not found: no-such-notes.txt
+
+            IOR$ gives an ior a reason of the program's own.
 
             If there's no CATCH, it clears the stack, prints a message and goes back to the prompt, or stops the program if it was run from a file.
 
-            See also: CATCH, THROW$, EXCEPTION, ABORT, ABORT"
+            See also: CATCH, THROW$, IOR$, EXCEPTION, ABORT, ABORT"
             """
         ] =
             Take((state, code) => code switch {
@@ -1877,7 +1884,7 @@ internal static partial class Words {
 
             THROW$ isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: THROW, ERROR$, ERROR-LOCATION, CATCH, EXCEPTION
+            See also: THROW, IOR$, ERROR$, ERROR-LOCATION, CATCH, EXCEPTION
             """
         ] =
             new(state => {
@@ -1898,6 +1905,49 @@ internal static partial class Words {
                 };
             }),
 
+        ["IOR$", """
+            ( n addr u -- n )
+
+            Leaves the ior n with the string as its reason.
+            THROW with n then gives that reason.
+            It leaves 0 if n is 0.
+
+                : OPEN-STATION ( addr u -- fileid ior )
+                    2DUP FILE-EXISTS? IF  R/O OPEN-FILE EXIT  THEN
+                    2DROP 0 -38 S" Requires a station that has readings." IOR$ ;
+                : .READINGS ( -- )  S" porch.txt" OPEN-STATION THROW  CLOSE-FILE THROW ;
+                ' .READINGS CATCH ERROR$ TYPE  \ Requires a station that has readings.
+
+            It's for a word that leaves an ior, as OPEN-FILE does.
+            Its callers can then throw an error that says what went wrong.
+            The string can be made as the program runs, such as with FORMAT.
+            The reason lasts as OPEN-FILE's does.
+            A definition that finishes with n on top of the stack passes it to its caller.
+            An empty string leaves n with the message that goes with the number.
+
+            IOR$ is Ian's Forth's own word.
+            It isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: THROW, THROW$, ERROR$, CATCH
+            """
+        ] =
+            new(state => {
+                if (state.Stack.Count < 3) {
+                    return Errors.Underflow(3);
+                }
+
+                if (!TryPopRegion(state, out var address, out var length)) {
+                    return Errors.Range();
+                }
+
+                var text = ReadText(state, address, length).ToString();
+                var code = state.Stack.Pop();
+
+                state.Stack.Push(code == 0 ? 0 : state.Ior(text.Length == 0 ? Thrown(state, code) : new Error(code, text)));
+
+                return Result.Ok;
+            }),
+
         ["ERROR$", """
             ( n -- addr u )
 
@@ -1910,6 +1960,10 @@ internal static partial class Words {
             If the program reworded the error with THROW$, the new text is in front, and if a package's word threw it, the package's name is.
             Unlike THROW and THROW$, which throw an error again only in the definition that caught it, ERROR$ finds it wherever this task caught it.
 
+            For the ior of a word such as OPEN-FILE, it leaves the reason wherever THROW would find it:
+
+                S" no-such-notes.txt" R/O OPEN-FILE NIP ERROR$ TYPE  \ File not found: no-such-notes.txt
+
             If this task hasn't caught an error with that number, it leaves the message that goes with the number, as THROW would print it, and it leaves an empty string for 0:
 
                 -10 ERROR$ TYPE  \ Division by zero.
@@ -1920,7 +1974,16 @@ internal static partial class Words {
             """,
             Lifetime.ShortLived()
         ] =
-            Take((state, code) => PushText(state, code == 0 ? "" : Caught(state, code) is { } caught ? caught.Error.Reason : Thrown(state, code).Text)),
+            Take((state, code) => PushText(
+                state,
+                code == 0
+                    ? ""
+                    : state.Reason(code) is { } reason
+                        ? reason.Reason
+                        : Caught(state, code) is { } caught
+                            ? caught.Error.Reason
+                            : Thrown(state, code).Text
+            )),
 
         ["ERROR-LOCATION", """
             ( n -- addr u )

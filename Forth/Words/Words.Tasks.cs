@@ -250,7 +250,7 @@ internal static partial class Words {
         ] =
             Resolving((state, word) => {
                 if (!state.Memory.TryHand(State.UserSize, out var address)) {
-                    return Errors.Thrown(-59);
+                    return Errors.NoBlocks();
                 }
 
                 if (word.Name.Length > 0) {

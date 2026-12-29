@@ -447,8 +447,10 @@ internal static partial class Words {
                     return Errors.Underflow(1);
                 }
 
-                if (!state.TryGetFile(state.Stack.Pop(), out var file)) {
-                    return new Error(Errors.FileError, "Invalid file.");
+                var id = state.Stack.Pop();
+
+                if (!state.TryGetFile(id, out var file)) {
+                    return state.Unopened(Errors.FileError, id);
                 }
 
                 if (new JsonStream(state, file).Next(out var value, out var found) is Error error) {
@@ -508,7 +510,7 @@ internal static partial class Words {
                 }
 
                 if (!state.TryGetFile(id, out var file)) {
-                    return new Error(Errors.FileError, "Invalid file.");
+                    return state.Unopened(Errors.FileError, id);
                 }
 
                 return new JsonStream(state, file).Each(visit);
@@ -572,7 +574,7 @@ internal static partial class Words {
                 }
 
                 if (!state.TryGetFile(id, out var file)) {
-                    return new Error(Errors.FileError, "Invalid file.");
+                    return state.Unopened(Errors.FileError, id);
                 }
 
                 return new JsonStream(state, file).Items(ReadText(state, address, length).ToString(), visit);
@@ -1086,13 +1088,16 @@ internal static partial class Words {
                         return interruption.Error;
                     }
                     catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) {
-                        ior = Failed(state, -75, exception);
+                        ior = state.Ior(Transfer(-75, id, file, writes: true, exception));
                     }
                     finally {
                         if (cells is not null) {
                             ArrayPool<long>.Shared.Return(cells);
                         }
                     }
+                }
+                else {
+                    ior = state.Ior(state.Unopened(-75, id));
                 }
 
                 if (ior == 0 && buffer != 0) {

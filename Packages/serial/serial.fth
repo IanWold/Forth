@@ -69,10 +69,10 @@ WINDOWS [IF]
         2DUP S" \\" STRING-PREFIX? 0= IF  S" \\.\%s" FORMAT  THEN
         $C0000000 0 3 0 CREATEFILE ;
 
-    : RECEIVED ( addr u port -- u2 ior true | false )
+    : RECEIVED ( addr u port -- u2 n true | false )
         {: addr length port :}
         port @  port BUFFERED  length ROOM MIN  READFILE
-        0= IF  DROP 0 -70 TRUE EXIT  THEN
+        0= IF  DROP 0 ERRNO TRUE EXIT  THEN
         DUP 0= IF  DROP FALSE EXIT  THEN
         DUP port BUFFERED addr ROT NATIVE>  0 TRUE ;
 
@@ -90,7 +90,7 @@ WINDOWS [IF]
         {: port :}
         BEGIN  DUP  WHILE
             2DUP port @ -ROT DUP WRITEFILE
-            0= IF  DROP 2DROP -75 EXIT  THEN
+            0= IF  DROP 2DROP -75 ERRNO REASON S" Unable to write to the serial port: %s." FORMAT IOR$ EXIT  THEN
             DUP 0= IF  10 MS  THEN
             /STRING
         REPEAT
@@ -181,13 +181,13 @@ WINDOWS [IF]
 
     : OPENED ( addr u -- n )  OPEN-FLAGS OPEN-PATH ;
 
-    : RECEIVED ( addr u port -- u2 ior true | false )
+    : RECEIVED ( addr u port -- u2 n true | false )
         {: addr length port :}
         port @  port BUFFERED  length ROOM MIN  READ-FD
         DUP 0< 0= IF  DUP port BUFFERED addr ROT NATIVE>  0 TRUE EXIT  THEN
         DROP ERRNO
         DUP EAGAIN = OVER EINTR = OR IF  DROP FALSE EXIT  THEN
-        EIO = IF  0 0  ELSE  0 -70  THEN  TRUE ;
+        DUP EIO = IF  DROP 0 0  ELSE  0 SWAP  THEN  TRUE ;
 
     : AWAIT ( port u1 u2 -- )
         {: port at events :}
@@ -202,7 +202,8 @@ WINDOWS [IF]
     : ADVANCED ( addr1 u1 port n -- addr2 u2 ior )
         DUP 0> IF  NIP /STRING 0 EXIT  THEN
         0< IF
-            ERRNO DUP EAGAIN = SWAP EINTR = OR 0= IF  DROP -75 EXIT  THEN
+            ERRNO DUP EAGAIN = OVER EINTR = OR 0= IF  NIP REASON S" Unable to write to the serial port: %s." FORMAT  -75 -ROT IOR$ EXIT  THEN
+            DROP
         THEN
         8 4 AWAIT 0 ;
 
@@ -263,7 +264,8 @@ WINDOWS [IF]
 : READ-PORT ( addr u port -- u2 ior )
     {: addr length port :}
     length 0= IF  0 0 EXIT  THEN
-    BEGIN  addr length port RECEIVED 0=  WHILE  port AWAIT-INPUT  REPEAT ;
+    BEGIN  addr length port RECEIVED 0=  WHILE  port AWAIT-INPUT  REPEAT
+    DUP IF  REASON S" Unable to read the serial port: %s." FORMAT  -70 -ROT IOR$  THEN ;
 
 : CLOSE-PORT ( port -- ior )  DUP @ SHUT  DUP CELL+ @ NATIVE-FREE DROP  FREE ;
 

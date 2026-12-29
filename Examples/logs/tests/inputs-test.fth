@@ -41,7 +41,7 @@ MEMORY-SYSTEM VALUE DAMAGED
 DAMAGED ' DAMAGE FILE-SYSTEM-EXECUTE
 : REPORT-DAMAGED ( -- )  [: S" access.log" OPEN-LOG 0 FALSE 5 STDOUT REPORT ;] SCOPE-EXECUTE ;
 T{ DAMAGED ' REPORT-DAMAGED ' FILE-SYSTEM-EXECUTE CATCH NIP NIP -> -39 }T
-T{ -39 ERROR$ S" Unable to read line 2: Unexpected end of file." STR= -> TRUE }T
+T{ -39 ERROR$ S" Unable to read line 2: Requires the rest of the compressed data, but it ends at byte 64." STR= -> TRUE }T
 
 TESTING the sample
 

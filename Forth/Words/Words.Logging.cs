@@ -249,7 +249,7 @@ internal static partial class Words {
                 var id = stateStack.Pop();
 
                 if (!state.TryGetFile(id, out var file)) {
-                    return new Error(Errors.FileError, "Invalid file.");
+                    return state.Unopened(Errors.FileError, id);
                 }
 
                 if (!file.CanWrite) {

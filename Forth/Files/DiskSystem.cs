@@ -210,8 +210,12 @@ internal class DiskSystem(State state) : FileSystem {
     public override void SetMode(string path, long mode) {
         Refuse();
 
-        if (mode is < 0 or > 0xFFF || !Path.Exists(path)) {
-            throw new IOException();
+        if (mode is < 0 or > 0xFFF) {
+            throw new IOException($"Requires permissions from 0 to 7777 in octal, not {mode}.");
+        }
+
+        if (!Path.Exists(path)) {
+            throw new FileNotFoundException();
         }
 
         if (OperatingSystem.IsWindows()) {

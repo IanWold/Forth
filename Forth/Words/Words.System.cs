@@ -549,7 +549,7 @@ internal static partial class Words {
                 }
 
                 if ((method & ~(Binary | PipedErrors)) is not (ReadOnly or WriteOnly)) {
-                    stateStack.Push(0, -69);
+                    stateStack.Push(0, state.Ior(-69, $"Requires R/O or W/O, not {method}."));
                     return Result.Ok;
                 }
 
@@ -605,7 +605,14 @@ internal static partial class Words {
                         state.Stack.Push(pipe.Status, 0);
                     }
                     else {
-                        state.Stack.Push(0, -62);
+                        state.Stack.Push(
+                            0,
+                            state.Ior(
+                                file is null
+                                ? state.Unopened(-62, id)
+                                : new Error(-62, $"Requires a pipe from OPEN-PIPE or OPEN-PROGRAM, not {Errors.Fid(id)}.")
+                            )
+                        );
                     }
                 }
                 catch (Interruption interruption) {
@@ -757,12 +764,12 @@ internal static partial class Words {
                         return error;
                     }
 
-                    stateStack.Push(0, Errors.StartFailed);
+                    stateStack.Push(0, state.Ior(error));
                     return Result.Ok;
                 }
 
                 if ((method & ~(Binary | PipedErrors)) is not (ReadOnly or WriteOnly or ReadWrite)) {
-                    stateStack.Push(0, -69);
+                    stateStack.Push(0, state.Ior(-69, $"Requires R/O, W/O or R/W, not {method}."));
                     return Result.Ok;
                 }
 
@@ -812,7 +819,13 @@ internal static partial class Words {
         ] =
             Take((state, id) => {
                 if (!state.TryGetFile(id, out var file) || file is not PipeFid pipe) {
-                    state.Stack.Push(-62);
+                    state.Stack.Push(
+                        state.Ior(
+                            file is null
+                            ? state.Unopened(-62, id)
+                            : new Error(-62, $"Requires a program's file id from OPEN-PROGRAM, not {Errors.Fid(id)}.")
+                        )
+                    );
                     return Result.Ok;
                 }
 
@@ -820,8 +833,14 @@ internal static partial class Words {
                     pipe.CloseInput();
                     state.Stack.Push(0);
                 }
-                catch (IOException) {
-                    state.Stack.Push(-62);
+                catch (IOException exception) {
+                    state.Stack.Push(
+                        state.Ior(
+                            exception is Refusal refusal
+                            ? refusal.Error
+                            : Errors.Unable(-62, $"close the input of {Errors.Fid(id)}", exception)
+                        )
+                    );
                 }
 
                 return Result.Ok;
@@ -911,7 +930,13 @@ internal static partial class Words {
         ] =
             Take((state, id) => {
                 if (!state.TryGetFile(id, out var file) || file is not PipeFid pipe) {
-                    state.Stack.Push(-62);
+                    state.Stack.Push(
+                        state.Ior(
+                            file is null
+                            ? state.Unopened(-62, id)
+                            : new Error(-62, $"Requires a program's file id from OPEN-PROGRAM or OPEN-PIPE, not {Errors.Fid(id)}.")
+                        )
+                    );
                     return Result.Ok;
                 }
 
@@ -1151,7 +1176,7 @@ internal static partial class Words {
                 }
 
                 if (!state.TryGetFile(id, out var file)) {
-                    return new Error(Errors.FileError, "Invalid file.");
+                    return state.Unopened(Errors.FileError, id);
                 }
 
                 if (!file.CanWrite) {
@@ -1441,8 +1466,8 @@ internal static partial class Words {
         start.RedirectStandardInput = writing;
         start.RedirectStandardError = (method & PipedErrors) != 0;
 
-        if (Launch(state, start, name, out var process) is Error) {
-            state.Stack.Push(0, start.WorkingDirectory.Length > 0 ? Errors.StartFailed : failure);
+        if (Launch(state, start, name, out var process) is Error launched) {
+            state.Stack.Push(0, state.Ior(new Error(start.WorkingDirectory.Length > 0 ? Errors.StartFailed : failure, launched.Text)));
             return Result.Ok;
         }
 

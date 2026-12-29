@@ -292,6 +292,49 @@ internal static class Errors {
     public static Error Inspecting() =>
         new(Unsupported, "Not done while inspecting a program, since inspecting never runs it.");
 
+    public static Error NoBlocks() =>
+        new(AllocateFailed, "Requires a free block of memory, but every block is in use.");
+
+    public static Error Unallocated(long size) =>
+        size is < 0 or > Memory.Limit
+        ? new(AllocateFailed, $"Requires a size from 0 to {Memory.Limit} cells, not {size}.")
+        : NoBlocks();
+
+    public static Error NotFound(long code, string what, string name) =>
+        new(code, $"{what} not found: {name}");
+
+    public static Error Unable(long code, string doing, Exception exception) =>
+        new(code, Own(exception) ? exception.Message : $"Unable to {doing}: {Sentence(exception.Message)}");
+
+    public static bool Own(Exception exception) =>
+        exception.Message.StartsWith("Requires ", StringComparison.Ordinal);
+
+    public static string Sentence(string text) =>
+        text.EndsWith('.') ? text : $"{text}.";
+
+    public static string Fid(long id) => id switch {
+        State.StandardInput => "STDIN",
+        State.StandardOutput => "STDOUT",
+        State.StandardError => "STDERR",
+        _ => $"file id {id}",
+    };
+
+    public static Error Unreadable(long code, long id, Fid file) =>
+        new(
+            code,
+            file.CanWrite
+            ? $"Requires a file id that reads, but {Fid(id)} only writes."
+            : $"Requires a file id that reads, not {Fid(id)}."
+        );
+
+    public static Error Unwritable(long code, long id, Fid file) =>
+        new(
+            code,
+            file.CanRead
+            ? $"Requires a file id that writes, but {Fid(id)} only reads."
+            : $"Requires a file id that writes, not {Fid(id)}."
+        );
+
     private static string Requires(int count, string where) =>
         count == 1 ? $"Requires 1 value on {where}." : $"Requires {count} values on {where}.";
 }

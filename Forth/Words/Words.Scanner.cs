@@ -33,7 +33,7 @@ internal static partial class Words {
                 var memory = state.Memory;
 
                 if (!memory.TryAllocate(length, out var scanner)) {
-                    return Errors.Thrown(-59);
+                    return Errors.Unallocated(length);
                 }
 
                 memory.Span(address, length).CopyTo(memory.Span(scanner, length));

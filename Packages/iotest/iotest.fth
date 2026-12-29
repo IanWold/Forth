@@ -9,7 +9,7 @@ PACKAGE IOTEST-PARTS
 
 : WRAPPED ( fileid x1 x2 xt1 xt2 xt3 -- fileid2 ior )
     {: file one two reads writes both :}
-    file SIDES ?DUP 0= IF  0 -269 EXIT  THEN
+    file SIDES ?DUP 0= IF  0 -269 file S" Requires a value of READER or WRITER, not %d." FORMAT IOR$ EXIT  THEN
     3 CELLS ALLOCATE THROW  file OVER !  one OVER CELL+ !  two OVER 2 CELLS + !
     SWAP CASE
         1 OF  reads  ENDOF

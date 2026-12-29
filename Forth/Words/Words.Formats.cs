@@ -108,7 +108,7 @@ internal static partial class Words {
                 }
 
                 if (!state.TryGetFile(id, out var file)) {
-                    return new Error(Errors.FileError, "Invalid file.");
+                    return state.Unopened(Errors.FileError, id);
                 }
 
                 return EachRow(state, file, (buffer, ends, _) => {
@@ -331,8 +331,16 @@ internal static partial class Words {
                     row[used++] = '\n';
 
                     if (state.TryGetFile(id, out var file)) {
-                        file.Write(row.AsSpan(0, used));
-                        ior = 0;
+                        try {
+                            file.Write(row.AsSpan(0, used));
+                            ior = 0;
+                        }
+                        catch (Exception exception) when (exception is not Interruption && exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) {
+                            ior = state.Ior(Transfer(-75, id, file, writes: true, exception));
+                        }
+                    }
+                    else {
+                        ior = state.Ior(state.Unopened(-75, id));
                     }
                 }
                 catch (Refusal refusal) {
@@ -342,7 +350,7 @@ internal static partial class Words {
                     return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) {
-                    ior = Failed(state, -75, exception);
+                    ior = state.Ior(Errors.Unable(-75, $"write to {Errors.Fid(id)}", exception));
                 }
                 finally {
                     ArrayPool<long>.Shared.Return(row);
@@ -1744,7 +1752,7 @@ internal static partial class Words {
                             }
 
                             if (!memory.TryResize(buffer, capacity = Math.Min(capacity * 2, Memory.Limit))) {
-                                return Numbered(Errors.Thrown(-59), row);
+                                return Numbered(Errors.NoBlocks(), row);
                             }
                         }
 

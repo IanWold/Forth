@@ -172,7 +172,7 @@ internal static partial class Words {
                 var first = state.Stack.Pop();
             
                 if (!Blocks.IsValid(first) || !Blocks.IsValid(last)) {
-                    return Errors.Thrown(Errors.InvalidBlock);
+                    return Blocks.Invalid(Blocks.IsValid(first) ? last : first);
                 }
 
                 for (var number = first; number <= last; number++) {

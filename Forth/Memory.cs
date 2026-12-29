@@ -159,6 +159,27 @@ internal class Memory(int reserved) {
     public bool IsHanded(long address) =>
         TryGetBlock(address, out _) && handed[Slot(address)];
 
+    public bool IsBlock(long address) =>
+        TryGetBlock(address, out _);
+
+    public bool WasFreed(long address) {
+        var slot = Slot(address);
+
+        return slot > 0 && slot < used && address < places[slot].Start;
+    }
+
+    public bool IsInside(long address) {
+        var slot = Slot(address);
+
+        return slot > 0 && slot < used && places[slot].Segment is not null && address > places[slot].Start && address < places[slot].End;
+    }
+
+    public bool IsInsideHanded(long address) =>
+        IsInside(address) && handed[Slot(address)];
+
+    public bool IsHandle(long address) =>
+        handles.ContainsKey(address);
+
     public long Attach(object handle) {
         var address = Allocate(0);
         handles[address] = handle;

@@ -65,7 +65,7 @@ internal static partial class Words {
                     return Errors.Inspecting();
                 }
 
-                state.Stack.Push(Attempt(state, () => WorkingFolder.Set(name), Errors.SetDirFailed));
+                state.Stack.Push(Attempt(state, () => WorkingFolder.Set(name), Errors.SetDirFailed, $"enter {name}", name, PathKind.Folder));
                 return Result.Ok;
             }),
 
@@ -99,7 +99,7 @@ internal static partial class Words {
                 long ior;
 
                 try {
-                    ior = Listed(system, name, system.List, out names);
+                    ior = Listed(system, name, system.List, out names) is { } error ? state.Ior(error) : 0;
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
@@ -167,7 +167,7 @@ internal static partial class Words {
                 }
 
                 if (!state.TryGetFolder(id, out var entries)) {
-                    stateStack.Push(0, 0, Errors.ReadDirFailed);
+                    stateStack.Push(0, 0, state.Ior(state.UnopenedFolder(Errors.ReadDirFailed, id)));
                 }
                 else if (!entries.TryPeek(out var name)) {
                     stateStack.Push(0, 0, 0);
@@ -177,7 +177,7 @@ internal static partial class Words {
                     stateStack.Push(length, -1, 0);
                 }
                 else {
-                    stateStack.Push(length, -1, Errors.ReadDirFailed);
+                    stateStack.Push(length, -1, state.Ior(Errors.ReadDirFailed, $"Requires room for {name.EnumerateRunes().Count()} characters, not {capacity}."));
                 }
 
                 return Result.Ok;
@@ -198,7 +198,7 @@ internal static partial class Words {
             See also: OPEN-DIR, READ-DIR
             """
         ] =
-            Take((state, id) => state.Stack.Push(state.CloseFolder(id) ? 0 : Errors.CloseDirFailed)),
+            Take((state, id) => state.Stack.Push(state.CloseFolder(id) ? 0 : state.Ior(state.UnopenedFolder(Errors.CloseDirFailed, id)))),
 
         ["MAKE-DIR", """
             ( addr u -- ior )
@@ -220,7 +220,7 @@ internal static partial class Words {
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(Attempt(state, () => state.FileSystem.MakeFolder(name), Errors.MakeDirFailed));
+                state.Stack.Push(Attempt(state, () => MakeFolder(state, name), Errors.MakeDirFailed, $"make {name}", name, PathKind.Folder));
                 return Result.Ok;
             }),
 
@@ -245,7 +245,7 @@ internal static partial class Words {
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(Attempt(state, () => state.FileSystem.DeleteFolder(name, recursive: false), Errors.DeleteDirFailed));
+                state.Stack.Push(Attempt(state, () => DeleteFolder(state, name), Errors.DeleteDirFailed, $"delete {name}", name, PathKind.Folder));
 
                 return Result.Ok;
             }),
@@ -274,7 +274,7 @@ internal static partial class Words {
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(Attempt(state, () => state.FileSystem.DeleteFolder(name, recursive: true), Errors.DeleteTreeFailed));
+                state.Stack.Push(Attempt(state, () => state.FileSystem.DeleteFolder(name, recursive: true), Errors.DeleteTreeFailed, $"delete {name}", name, PathKind.Folder));
 
                 return Result.Ok;
             }),
@@ -478,7 +478,7 @@ internal static partial class Words {
                 long ior;
 
                 try {
-                    ior = Listed(system, prefix.Length == 0 ? "." : prefix, system.Entries, out entries);
+                    ior = Listed(system, prefix.Length == 0 ? "." : prefix, system.Entries, out entries) is { } error ? state.Ior(error) : 0;
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
@@ -508,10 +508,12 @@ internal static partial class Words {
                         var path = folder.Length == 0 ? entry.Name : IsSeparator(folder[^1]) ? folder + entry.Name : $"{folder}/{entry.Name}";
                         var error = entry.Error;
                         IReadOnlyList<PathEntry>? inside = null;
+                        Error? reason = null;
 
                         if (entry.Kind == PathKind.Folder) {
                             try {
-                                error = Listed(system, path, system.Entries, out inside);
+                                reason = Listed(system, path, system.Entries, out inside);
+                                error = reason?.Code ?? 0;
                             }
                             catch (Interruption interruption) {
                                 return interruption.Error;
@@ -521,8 +523,18 @@ internal static partial class Words {
                         stateStack.Push(buffer, memory.Store(buffer, path));
                         stateStack.Push(entry.Kind switch { PathKind.Folder => PathDir, PathKind.Link => PathLink, _ => PathFile }, error);
 
-                        if (visit.Call(state) is not Ok and var result) {
-                            return result;
+                        if (reason is not null) {
+                            state.Given(reason);
+                        }
+
+                        var visited = visit.Call(state);
+
+                        if (state.CaughtDepth > state.Depth) {
+                            state.Forget(state.Depth + 1);
+                        }
+
+                        if (visited is not Ok) {
+                            return visited;
                         }
 
                         if (stateStack.Count < 1) {
@@ -928,7 +940,7 @@ internal static partial class Words {
                 var real = state.Bundle?.EmbeddedFile(path) is not null || state.Bundle?.EmbeddedFolder(path) is not null ? Path.GetFullPath(path) : Resolve(path);
 
                 if (real is null) {
-                    state.Stack.Push(0, 0, -67);
+                    state.Stack.Push(0, 0, state.Ior(Errors.NotFound(-67, "File or folder", path)));
                     return Result.Ok;
                 }
 
@@ -1319,6 +1331,33 @@ internal static partial class Words {
     private const long PathLink = 3;
     private const long SkipDir = 4;
     private const long SkipAll = 5;
+
+    private static void MakeFolder(State state, string name) {
+        try {
+            state.FileSystem.MakeFolder(name);
+        }
+        catch (IOException exception) when (exception is not (FileNotFoundException or DirectoryNotFoundException or Interruption) && !Errors.Own(exception) && state.FileSystem.Kind(name) == PathKind.File) {
+            throw new IOException($"Requires a folder, but {name} is a file.");
+        }
+    }
+
+    private static void DeleteFolder(State state, string name) {
+        try {
+            state.FileSystem.DeleteFolder(name, recursive: false);
+        }
+        catch (IOException exception) when (exception is not (FileNotFoundException or DirectoryNotFoundException or Interruption) && !Errors.Own(exception) && Filled(state.FileSystem, name)) {
+            throw new IOException($"Requires an empty folder, but {name} has files or folders in it.");
+        }
+    }
+
+    private static bool Filled(FileSystem system, string name) {
+        try {
+            return system.List(name).Count > 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+            return false;
+        }
+    }
 
     private static bool IsSeparator(long code) =>
         code == '/' || code == '\\' && OperatingSystem.IsWindows();

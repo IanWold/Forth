@@ -663,6 +663,66 @@ internal class State {
         return error.Code;
     }
 
+    public long Ior(long code, string text) =>
+        Ior(new Error(code, text));
+
+    public void Given(Error error) {
+        Job.Caught.Add((error, Depth + 1, true));
+        CaughtDepth = Depth + 1;
+    }
+
+    public Error? Reason(long code) {
+        var caught = Job.Caught;
+
+        for (var i = caught.Count - 1; i >= 0 && caught[i].Depth == Depth; i--) {
+            if (caught[i] is { Left: true } entry && entry.Error.Code == code) {
+                return entry.Error;
+            }
+        }
+
+        return null;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public void Returned(int depth) {
+        var caught = Job.Caught;
+        Error? kept = null;
+
+        if (Stack.Count > 0 && Stack.Peek() is not 0 and var code) {
+            for (var i = caught.Count - 1; i >= 0 && caught[i].Depth >= depth; i--) {
+                if (caught[i] is { Left: true } entry && entry.Depth == depth && entry.Error.Code == code) {
+                    kept = entry.Error;
+                    break;
+                }
+            }
+        }
+
+        Forget(depth);
+
+        if (kept is not null) {
+            Ior(kept);
+        }
+    }
+
+    public bool Closed(long id) =>
+        id > StandardError && id < nextFile && !files.ContainsKey(id) && !folders.ContainsKey(id) || Memory.WasFreed(id);
+
+    public Error Unopened(long code, long id) =>
+        new(
+            code,
+            Closed(id)
+            ? $"Requires an open file id, but {Errors.Fid(id)} is closed."
+            : $"Requires an open file id, not {Errors.Fid(id)}."
+        );
+
+    public Error UnopenedFolder(long code, long id) =>
+        new(
+            code,
+            Closed(id)
+            ? $"Requires an open folder id, but folder id {id} is closed."
+            : $"Requires an open folder id, not folder id {id}."
+        );
+
     public void Caught(Error error, int depth) {
         Forget(depth);
         Job.Caught.Add((error, depth, false));
@@ -733,7 +793,7 @@ internal class State {
         var size = Math.Min(text.Length, Memory.Limit);
 
         if (!(literal ? TryLendLiteral(size, out address) : TryLend(size, out address))) {
-            return Errors.Thrown(-59);
+            return Errors.NoBlocks();
         }
 
         length = Memory.Store(address, text);
@@ -753,7 +813,7 @@ internal class State {
         }
 
         if (!TryLend(codes.Length, out address)) {
-            return Errors.Thrown(-59);
+            return Errors.NoBlocks();
         }
 
         codes.CopyTo(Memory.Span(address, codes.Length));
@@ -773,7 +833,7 @@ internal class State {
         }
 
         if (!TryLend(bytes.Length, out address)) {
-            return Errors.Thrown(-59);
+            return Errors.NoBlocks();
         }
 
         var cells = Memory.Span(address, bytes.Length);

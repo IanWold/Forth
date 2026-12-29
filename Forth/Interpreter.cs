@@ -831,8 +831,12 @@ internal partial class Interpreter : IDebugger {
     }
 
     public static Result RunFile(State state, long id, string path, bool bundled = false, Func<State, Result>? interpret = null, FileSystem? system = null) {
-        if (!state.TryGetFile(id, out var opened) || opened.Beneath is not StreamFid file) {
-            return new Error(Errors.FileError, "Invalid file.");
+        if (!state.TryGetFile(id, out var opened)) {
+            return state.Unopened(Errors.FileError, id);
+        }
+
+        if (opened.Beneath is not StreamFid file) {
+            return new Error(Errors.FileError, $"Requires a file id of a file on the disk, not {Errors.Fid(id)}.");
         }
 
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack()) {

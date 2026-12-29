@@ -62,7 +62,7 @@ internal static partial class Words {
 
                         if (!memory.TryAllocate(Math.Max(textLength, 1), out copy)) {
                             job.MatchCopy = null;
-                            return Errors.Thrown(-59);
+                            return Errors.NoBlocks();
                         }
 
                         job.MatchCopy = copy;
@@ -175,7 +175,7 @@ internal static partial class Words {
                 var outer = job.MatchCopy;
 
                 if (!memory.TryAllocate(Math.Max(textLength, 1), out var copy)) {
-                    return Errors.Thrown(-59);
+                    return Errors.NoBlocks();
                 }
 
                 memory.Span(text, textLength).CopyTo(memory.Span(copy, textLength));
