@@ -66,8 +66,8 @@ Open a new terminal and run `ians-forth` to get the prompt. [Get Started](GetSta
 
 ## Where to Start
 
-* [**Forth's Model**](https://ian.wold.guru/Forth/tutorial.html) tutorial introduces Forth from the ground up.
-* [**Ian's Forth for Forth Programmers**](https://ian.wold.guru/Forth/next/extensions.html) covers all the extra goodies in Ian's Forth.
-* [**Writing a Package**](https://ian.wold.guru/Forth/writepackage.html) introduces the package system: creating, testing, and consuming packages.
-* [**Idiomatic Ian's Forth**](https://ian.wold.guru/Forth/guides.html#idiomatic-ians-forth) thoroughly covers best practices to write clear, concise Forth.
-* [**The Reference**](https://ian.wold.guru/Forth/next/reference.html) explains every word in the language, standard library, and packages.
+* [**Forth's Model**](Tutorial.md) tutorial introduces Forth from the ground up.
+* [**Ian's Forth for Forth Programmers**](Extensions.md) covers all the extra goodies in Ian's Forth.
+* [**Writing a Package**](WritePackage.md) introduces the package system: creating, testing, and consuming packages.
+* [**Idiomatic Ian's Forth**](Guides.md#idiomatic-ians-forth) thoroughly covers best practices to write clear, concise Forth.
+* [**The Reference**](reference.html) explains every word in the language, standard library, and packages.
