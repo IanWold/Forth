@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Forth;
 
 internal class Reader(Func<string, string[]?> open) {
@@ -25,6 +27,10 @@ internal class Reader(Func<string, string[]?> open) {
 
             analysis.Diagnostics.Add(new(file, line - 1, start, End(lines, line - 1, start), Severity.Warning, message, name));
         };
+
+        if (package is null && project is not null && Refused(state, Path.Combine(project, Project.FileName)) is { } refused) {
+            analysis.Diagnostics.Add(refused);
+        }
 
         if (open(full) is { } text) {
             try {
@@ -61,6 +67,19 @@ internal class Reader(Func<string, string[]?> open) {
 
     public string[]? Lines(string path) =>
         open(path);
+
+    private Diagnostic? Refused(State state, string path) {
+        if (open(path) is not { } lines) {
+            return null;
+        }
+
+        var (manifest, _) = Project.Read(state, new MemoryStream(Encoding.UTF8.GetBytes(string.Join('\n', lines))), path, Path.GetDirectoryName(path)!);
+        var (line, column) = (manifest.NeedsAt.Line - 1, manifest.NeedsAt.Column - 1);
+
+        return Project.Refusal(Project.FileName, manifest.Needs, state.Version) is string refusal
+            ? new(path, line, column, End(lines, line, column), Severity.Error, $"IANS-FORTH: {refusal}", Errors.NewerVersion.ToString())
+            : null;
+    }
 
     public bool Enter(string path) =>
         reading.Add(path);

@@ -63,7 +63,7 @@ internal class LanguageServer(Stream input, Stream output) {
             var analysis = new Reader(Disk).Read(file);
             var order = analysis.Documents.Keys.ToList();
 
-            foreach (var diagnostic in analysis.Diagnostics.Where(diagnostic => analysis.Documents[diagnostic.File].Package is null).OrderBy(diagnostic => order.IndexOf(diagnostic.File)).ThenBy(diagnostic => diagnostic.Line).ThenBy(diagnostic => diagnostic.Start)) {
+            foreach (var diagnostic in analysis.Diagnostics.Where(diagnostic => !analysis.Documents.TryGetValue(diagnostic.File, out var document) || document.Package is null).OrderBy(diagnostic => order.IndexOf(diagnostic.File)).ThenBy(diagnostic => diagnostic.Line).ThenBy(diagnostic => diagnostic.Start)) {
                 var place = $"{Words.Shown(diagnostic.File)}:{diagnostic.Line + 1}:{diagnostic.Start + 1}";
                 var (kind, role) = diagnostic.Severity switch {
                     Severity.Error => ("error", Role.Error),

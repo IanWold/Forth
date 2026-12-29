@@ -44,7 +44,7 @@ internal static partial class Words {
             See also: PROJECT, IANS-FORTH, MAIN, REQUIRE
             """
         ] =
-            Describing(3, "a name, a URL and a tag", (project, parts) => {
+            Describing(3, "a name, a URL and a tag", (project, parts, _) => {
                 var (name, url, tag) = (parts[0], parts[1], parts[2]);
 
                 if (!Project.IsName(name)) {
@@ -79,7 +79,7 @@ internal static partial class Words {
             See also: OUTPUT, EMBED, PROJECT, DEPENDS
             """
         ] =
-            Describing(1, "a file name", (project, parts) => {
+            Describing(1, "a file name", (project, parts, _) => {
                 project.Main = parts[0];
                 return null;
             }),
@@ -100,7 +100,7 @@ internal static partial class Words {
             See also: MAIN, PROJECT
             """
         ] =
-            Describing(1, "a name", (project, parts) => {
+            Describing(1, "a name", (project, parts, _) => {
                 project.Output = parts[0];
                 return null;
             }),
@@ -127,7 +127,7 @@ internal static partial class Words {
             See also: PROGRAM-PATH, PACKAGE-PATH, MAIN, GLOB, PROJECT
             """
         ] =
-            Describing(1, "a pattern", (project, parts) => {
+            Describing(1, "a pattern", (project, parts, _) => {
                 project.Embeds.Add(parts[0]);
                 return null;
             }),
@@ -139,7 +139,10 @@ internal static partial class Words {
 
                 IANS-FORTH 0.9.0
 
-            REQUIRE throws exception -277 when it loads a package that needs a newer version than the one running, and ians-forth --get stops.
+            ians-forth --get, --get --check and --build stop when the project or one of its packages needs a newer version than the one running.
+            REQUIRE throws exception -277 before it runs a package that needs a newer version.
+            ians-forth --check reports a project that needs a newer version at its IANS-FORTH line.
+            Running a file, as ians-forth main.fth does, checks only the packages that it loads, and not the project's own IANS-FORTH.
             ians-forth --version prints the version that's running, and one built without a version counts as newer than every release.
             It throws exception -24 if the version isn't one such as 0.9.0.
 
@@ -148,13 +151,15 @@ internal static partial class Words {
             See also: PROJECT, DEPENDS, REQUIRE
             """
         ] =
-            Describing(1, "a version", (project, parts) => {
+            Describing(1, "a version", (project, parts, at) => {
                 project.Needs = Release.Parse(parts[0], tagged: parts[0].StartsWith('v'));
+                project.NeedsAt = at;
+
                 return project.Needs is null ? $"{parts[0]} isn't a version such as 0.9.0." : null;
             }),
     };
 
-    private static Word Describing(int count, string needs, Func<Project, string[], string?> describe) => new(state => {
+    private static Word Describing(int count, string needs, Func<Project, string[], (int Line, int Column), string?> describe) => new(state => {
         var parts = new string[count];
 
         for (var i = 0; i < count; i++) {
@@ -167,6 +172,8 @@ internal static partial class Words {
             parts[i] = token.ToString();
         }
 
-        return describe(state.Project ??= new Project(WorkingFolder.Current ?? ""), parts) is string problem ? Errors.Argument(problem) : Result.Ok;
+        var at = state.Reading() is ({ } file, var column) ? (file.Line, column) : default;
+
+        return describe(state.Project ??= new Project(WorkingFolder.Current ?? ""), parts, at) is string problem ? Errors.Argument(problem) : Result.Ok;
     });
 }

@@ -321,7 +321,7 @@ static int Build(string[] arguments, Output output) {
 
     try {
         List<string> problems = [];
-        var packages = home is null ? [] : Packages.Verify(home, user, problems, _ => { });
+        var packages = home is null ? [] : Packages.Verify(home, user, problems, _ => { }, Release.Current);
 
         if (problems.Count == 0 && Bundle.Write(executable, file, target, home, packages, patterns) is string refusal) {
             problems.Add(refusal);
@@ -370,7 +370,7 @@ static int Check(Output output) {
 
     List<string> problems = [];
 
-    Packages.Verify(folder, project is null, problems, output.WriteLine);
+    Packages.Verify(folder, project is null, problems, output.WriteLine, Release.Current);
 
     foreach (var problem in problems) {
         ReportError(output, problem);

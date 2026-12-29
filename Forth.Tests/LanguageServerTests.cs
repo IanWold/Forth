@@ -346,6 +346,27 @@ public partial class LanguageServerTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task ReportsTheVersionAProjectNeeds() {
+        static string[] Needs(JsonArray diagnostics) =>
+            [.. diagnostics.Where(diagnostic => diagnostic!["code"]!.ToString() == "-277").Select(diagnostic => $"{diagnostic!["range"]!["start"]!["line"]}:{diagnostic["range"]!["start"]!["character"]}-{diagnostic["range"]!["end"]!["character"]}: {diagnostic["severity"]}: {diagnostic["message"]}")];
+
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(LanguageServerTests), nameof(ReportsTheVersionAProjectNeeds)));
+
+        await File.WriteAllTextAsync(Path.Combine(workspace, "project.fth"), "MAIN main.fth\nIANS-FORTH 1.0.0\n", cancellation);
+        await File.WriteAllTextAsync(Path.Combine(workspace, "main.fth"), "42 . CR\n", cancellation);
+        await using var server = await LanguageClient.Start(workspace, cancellation, program: Suite.Versioned(workspace, "1.0.0"));
+
+        Assert.Empty(Needs(await server.Open("project.fth")));
+        Assert.Equal(
+            ["2:2-12: 1: IANS-FORTH: project.fth needs Ian's Forth 1.1.0 or newer, and this is 1.0.0."],
+            Needs(await server.Change("project.fth", "MAIN main.fth\n\\ Needs the words that 1.1.0 adds\n  IANS-FORTH 1.1.0\n"))
+        );
+        Assert.Empty(await server.Open("main.fth"));
+        Assert.Equal(0, await server.Exit());
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task DropsAMessageTooBigToRead() {
         await using var server = await LanguageClient.Start(Folder, TestContext.Current.CancellationToken);
 

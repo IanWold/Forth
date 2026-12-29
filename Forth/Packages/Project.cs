@@ -12,8 +12,14 @@ internal class Project(string folder) {
     public string? Main { get; set; }
     public string? Output { get; set; }
     public Release? Needs { get; set; }
+    public (int Line, int Column) NeedsAt { get; set; }
     public List<Dependency> Dependencies { get; } = [];
     public List<string> Embeds { get; } = [];
+
+    public static string? Refusal(string who, Release? needs, Release? running) =>
+        needs is { } version && running is { } current && current < version
+            ? $"{who} needs Ian's Forth {version} or newer, and this is {current}."
+            : null;
 
     public static bool IsName(ReadOnlySpan<char> name) {
         if (name.IsEmpty || name[0] == '-') {

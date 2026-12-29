@@ -1,4 +1,4 @@
-A project is a folder with a project file, `project.fth`, which says which packages a program uses, which program `--build` makes from it, and which version of Ian's Forth it needs. This page has the exact rules: what a project file can say, what `project.lock` records, where `REQUIRE` looks for a package, how `--get` chooses versions, what a package compiles against, and what a built program carries. The [packages guide](Packages.md) shows them at work, and the [package tutorial](WritePackage.md) writes a package and uses it.
+A project is a folder with a project file, `project.fth`, which says which packages a program uses, which program `--build` makes from it, and which version of Ian's Forth it needs. This page has the exact rules: what a project file can say, what `project.lock` records, where `REQUIRE` looks for a package, how `--get` chooses versions, which commands check the version of Ian's Forth, what a package compiles against, and what a built program carries. The [packages guide](Packages.md) shows them at work, and the [package tutorial](WritePackage.md) writes a package and uses it.
 
 ## The project file
 
@@ -13,7 +13,7 @@ IANS-FORTH 0.12.0
 DEPENDS markdown https://github.com/someone/markdown-forth v1.2.0
 ```
 
-`DEPENDS` names a package that the program uses, the git repository it comes from, and the tag of the version to use, and a project file has one for each package. `MAIN` names the file that starts the program, relative to the project file, and `OUTPUT` names the command that `--build` makes from it, which is otherwise named after `MAIN`'s file without `.fth`. `EMBED` names data files for `--build` to put inside the command, with a pattern like `GLOB`'s, relative to `MAIN`'s folder, and a project file can have as many as it needs. `IANS-FORTH` names the oldest version of Ian's Forth that the program works with, and `--get` stops on an older one.
+`DEPENDS` names a package that the program uses, the git repository it comes from, and the tag of the version to use, and a project file has one for each package. `MAIN` names the file that starts the program, relative to the project file, and `OUTPUT` names the command that `--build` makes from it, which is otherwise named after `MAIN`'s file without `.fth`. `EMBED` names data files for `--build` to put inside the command, with a pattern like `GLOB`'s, relative to `MAIN`'s folder, and a project file can have as many as it needs. `IANS-FORTH` names the oldest version of Ian's Forth that the program works with. [The version of Ian's Forth](#the-version-of-ians-forth) says which commands check it.
 
 Each word's help has the details, and `ians-forth --words 'project files'` lists them. They're in the `PROJECT` word list, which with the comment words is all that the search order has while the file is read, and `ALSO PROJECT` adds it to the search order at the prompt. The project's folder is the one that holds `project.fth`, and its `packages` folder and `project.lock` go beside it.
 
@@ -52,9 +52,9 @@ Each package goes in a folder of `packages` named for its repository: the host a
 
 `--get NAME URL TAG` does the same with one more package, and then adds its `DEPENDS` line to the project file, or changes the one that's there for that name. It stops before fetching anything if the name isn't a package's name or the tag isn't a version such as `v1.2.0`. Outside a project, it adds the line to your own packages folder's project file.
 
-`--get` stops, and changes nothing, when it can't fetch a package, when a tag gives a different commit or different files from the ones `project.lock` has for it, when two packages need versions that can't both work, when two repositories would go in the same folder, or when a package's `IANS-FORTH` asks for a newer Ian's Forth than the one running.
+`--get` stops, and changes nothing, when it can't fetch a package, when a tag gives a different commit or different files from the ones `project.lock` has for it, when two packages need versions that can't both work, when two repositories would go in the same folder, or when the project or one of its packages needs a newer Ian's Forth than the one running.
 
-`ians-forth --get --check` checks the `packages` folder against `project.lock`, without git or the network, and prints `Checked`, the name, the tag and the repository for each package that matches. It lists each problem instead, and stops with exit status 1, when a package is missing or its files have changed, when `project.lock` doesn't have a version that a project file asks for, or when `packages` has a folder that `project.lock` doesn't name. It can't tell whether a tag has moved since, which only `--get` can, with the network.
+`ians-forth --get --check` checks the `packages` folder against `project.lock`, without git or the network, and prints `Checked`, the name, the tag and the repository for each package that matches. It lists each problem instead, and stops with exit status 1, when a package is missing or its files have changed, when `project.lock` doesn't have a version that a project file asks for, when `packages` has a folder that `project.lock` doesn't name, or when the project or one of its packages needs a newer Ian's Forth. It can't tell whether a tag has moved since, which only `--get` can, with the network.
 
 ## Versions
 
@@ -69,6 +69,20 @@ A tag can be moved to another commit after it's been published. When a tag gives
 The repository can be an `https://` or `ssh://` URL, an ssh address such as `git@github.com:someone/markdown-forth`, or a folder on your computer, relative to the project file. A folder has to be the top of a repository, since git fetches a whole repository, so a package kept inside a bigger repository needs one of its own, and `--get` says so when it's given a folder inside one. A package from a folder on your computer goes in a folder of `packages` with the same name as its own, as in `packages/hello`, and `--get` stops if two repositories would go in the same folder. `--get` fetches only the tag, with git, leaves out submodules, and never runs the package's code. It reads each package's project file with only the project words available, so that can't run any code either.
 
 Only a package that came from a folder on your computer can name the packages it uses by folders on your computer, and a repository whose name starts with `-` is refused, so that git can't take it for an option.
+
+## The version of Ian's Forth
+
+`IANS-FORTH` in a project file names the oldest version of Ian's Forth that the program works with, and in a package's project file, the oldest that the package works with. `ians-forth --version` prints the version that's running. A build without a version, such as one from `dotnet build`, counts as newer than every release, so no `IANS-FORTH` line stops it.
+
+`--get`, `--get --check` and `--build` work on a whole project, so they check what the project and each of its packages needs. `--get` stops before it fetches anything when the project needs a newer Ian's Forth. When a package does, `--get` stops before it changes `packages` or `project.lock`, since it only learns what a package needs once it has fetched it. `--get --check` lists either one as a problem. `--build` stops before it writes the program, so a program that's already there stays as it was. The message names the version needed, the version running, and the project file or the package:
+
+```text
+text v1.0.0 needs Ian's Forth 0.14.0 or newer, and this is 0.13.0.
+```
+
+`REQUIRE` checks a package's `IANS-FORTH` before it runs any of the package's code, and throws -277 when the package needs a newer version. `--check` reports that at the program's `REQUIRE`, and reports the project's own `IANS-FORTH` at its line in `project.fth`. Either way, it goes on to report everything else it finds.
+
+Running a file, as `ians-forth main.fth` does, doesn't check the project's own `IANS-FORTH`, even when the file is the one that `MAIN` names. Nor do `-e`, `--test` or the prompt. Only the packages that a program loads are checked, as `REQUIRE` loads them.
 
 ## A package's files
 

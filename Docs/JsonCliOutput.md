@@ -27,7 +27,7 @@ Between them, each command gives its own members:
 - `--help`: `options`, with the `usage` and what it `does` for each line that `ians-forth --help` prints.
 - `--version`: `sets` and `options`.
 - `--portability FILE...`: `files`, with the files it read, `words`, with a record for each use of a word from outside the standard, in the order that the text lists them, and `complete`, which is false when some of the program can't be followed without running it, so there may be more.
-- `--check FILE...`: nothing more, since what it finds is the `diagnostics`.
+- `--check FILE...`: nothing more, since what it finds is the `diagnostics`. A project that needs a newer Ian's Forth gives one with code -277 at the `IANS-FORTH` line of `project.fth`, even when `project.fth` isn't one of the files.
 - `FILE`, `-e CODE` or `-n CODE`: `output`, with what the program printed.
 - `--test FILE...`: `tests`, `totals`, `leaks`, `coverage` and `output`.
 

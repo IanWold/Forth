@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json.Nodes;
 
 namespace Forth.Tests;
 
@@ -603,6 +604,81 @@ public class PackageTests {
 
         static Result Include(string path, string version) =>
             new Interpreter(new Output(TextWriter.Null), new Input(TextReader.Null), version: version).Include(path);
+    }
+
+    [Fact(Timeout = 120_000)]
+    public async Task ProjectsGetTheIansForthTheyNeed() {
+        static string[] Diagnosed((int Status, string Output, string Errors) run) =>
+            [.. JsonNode.Parse(run.Output)!["diagnostics"]!.AsArray().Select(diagnostic => $"{diagnostic!["file"]}:{diagnostic["line"]}:{diagnostic["column"]}: {diagnostic["severity"]}: {diagnostic["message"]} [{diagnostic["code"]}]")];
+
+        var cancellation = TestContext.Current.CancellationToken;
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(ProjectsGetTheIansForthTheyNeed)));
+        var running = Suite.Versioned(workspace, "1.0.0");
+        var executable = OperatingSystem.IsWindows() ? ".exe" : "";
+        var root = "project.fth needs Ian's Forth 1.1.0 or newer, and this is 1.0.0.";
+        var manifest = $"project.fth:2:1: error: IANS-FORTH: {root} [-277]";
+        var typo = "typo.fth:1:1: error: NOPE: Unable to recognize word. [-13]";
+        var text = "text v1.0.0 needs Ian's Forth 1.1.0 or newer, and this is 1.0.0.";
+        var required = $"{Path.Combine("packages", "greet", "greet.fth")}:1:1: error: REQUIRE: text needs Ian's Forth 1.1.0 or newer, and this is 1.0.0. [-277]";
+
+        foreach (var (needs, line) in ((string, string)[])[("omitted", ""), ("older", "IANS-FORTH 0.9.0\n"), ("equal", "IANS-FORTH 1.0.0\n"), ("newer", "IANS-FORTH 1.1.0\n")]) {
+            var folder = Path.Combine(workspace, needs);
+            var refused = needs == "newer";
+            var status = refused ? 1 : 0;
+            var got = "Got greet v1.0.0\nGot text v1.0.0\n";
+
+            await Publish(folder, "text", "v1.0.0", ".( text loaded) CR\n: TEXT ( -- )  .\" text\" CR ;", cancellation, line);
+            await Publish(folder, "greet", "v1.0.0", "REQUIRE text\n: GREET ( -- )  .\" greet \" TEXT ;", cancellation, "DEPENDS text ../text v1.0.0\n");
+            await Write(folder, [
+                ("root/project.fth", $"MAIN hi.fth\n{line}"),
+                ("root/hi.fth", "42 . CR\n"),
+                ("root/typo.fth", "NOPE\n"),
+                ($"root/hi{executable}", "old"),
+                ("app/project.fth", "MAIN main.fth\nDEPENDS greet ../repos/greet v1.0.0\n"),
+                ("app/main.fth", "REQUIRE greet\nGREET\n"),
+                ($"app/main{executable}", "old"),
+            ], cancellation);
+
+            var problem = refused ? $"{root}\n" : "";
+
+            Assert.Equal((status, "", problem), await Run(folder, "root", ["--get"], program: running));
+            Assert.Equal(!refused, File.Exists(Path.Combine(folder, "root/project.lock")));
+            Assert.Equal((status, "", problem), await Run(folder, "root", ["--get", "--check"], program: running));
+            Assert.Equal((status, "", problem), await Run(folder, "root", ["--build"], program: running));
+            Assert.Equal((status, "", problem), await Run(folder, "root", ["--build", "hi.fth", "-o", $"other{executable}"], program: running));
+            Assert.Equal(refused, await File.ReadAllTextAsync(Path.Combine(folder, $"root/hi{executable}"), cancellation) == "old");
+            Assert.Equal(!refused, File.Exists(Path.Combine(folder, $"root/other{executable}")));
+            Assert.Equal((0, "42 \n", ""), await Run(folder, "root", ["hi.fth"], program: running));
+            Assert.Equal((1, "", refused ? $"{manifest}\n{typo}\n" : $"{typo}\n"), await Run(folder, "root", ["--check", "hi.fth", "typo.fth"], program: running));
+            Assert.Equal(refused ? [manifest] : (string[])[], Diagnosed(await Run(folder, "root", ["--json", "--check", "hi.fth"], program: running)));
+
+            problem = refused ? $"{text}\n" : "";
+
+            Assert.Equal(refused ? (1, "", problem) : (0, got, ""), await Run(folder, "app", ["--get"], program: running));
+            Assert.Equal(!refused, File.Exists(Path.Combine(folder, "app/project.lock")));
+            Assert.Equal(!refused, Directory.Exists(Path.Combine(folder, "app/packages")));
+
+            if (refused) {
+                Assert.Equal((0, got, ""), await Run(folder, "app", "--get"));
+
+                var locked = await File.ReadAllTextAsync(Path.Combine(folder, "app/project.lock"), cancellation);
+
+                Assert.Equal((1, "", problem), await Run(folder, "app", ["--get"], program: running));
+                Assert.Equal(locked, await File.ReadAllTextAsync(Path.Combine(folder, "app/project.lock"), cancellation));
+            }
+
+            Assert.Equal((status, $"Checked greet v1.0.0 from ../repos/greet\n{(refused ? "" : "Checked text v1.0.0 from ../repos/text\n")}", problem), await Run(folder, "app", ["--get", "--check"], program: running));
+            Assert.Equal((status, "", problem), await Run(folder, "app", ["--build"], program: running));
+            Assert.Equal(refused, await File.ReadAllTextAsync(Path.Combine(folder, $"app/main{executable}"), cancellation) == "old");
+            Assert.Equal(
+                refused
+                    ? (1, "", $"{required}\n  included from main.fth:1:1\n")
+                    : (0, "text loaded\ngreet text\n", ""),
+                await Run(folder, "app", ["main.fth"], program: running)
+            );
+            Assert.Equal(refused ? [required] : (string[])[], Diagnosed(await Run(folder, "app", ["--json", "main.fth"], program: running)));
+        }
     }
 
     [Fact(Timeout = 60_000)]
