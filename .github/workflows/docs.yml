@@ -69,6 +69,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+    - uses: actions4gh/setup-gh@v1
     - name: Deploy
       id: deployment
       env:
