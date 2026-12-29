@@ -9,6 +9,7 @@ internal class Definition(Word word, bool named, List<Word> code, List<int> posi
     private int origin;
     private int first = Body.Unmapped;
     private int column;
+    private Branch? exit;
 
     public Word Word { get; } = word;
     public bool Named { get; } = named;
@@ -17,7 +18,7 @@ internal class Definition(Word word, bool named, List<Word> code, List<int> posi
     public List<int> Positions { get; } = positions;
     public Word Owner => Enclosing?.Owner ?? Word;
     public Word[] Compiled { get; private set; } = [];
-    public Branch Exit { get; } = new(Jump.Always, "EXIT");
+    public Branch Exit => exit ??= new(Jump.Always, "EXIT");
     public StringBuilder Text { get; } = text;
     public bool UsesLocals { get; private set; }
     public bool UsesLoops { get; set; }
@@ -100,7 +101,7 @@ internal class Definition(Word word, bool named, List<Word> code, List<int> posi
     }
 
     public Body Seal(int end, string? package) {
-        Exit.Target = Code.Count;
+        exit?.Target = Code.Count;
         Compiled = [.. Code];
         return new Body(Compiled, [.. Positions], end, Owner, Origin) { Package = package, Library = Library };
     }

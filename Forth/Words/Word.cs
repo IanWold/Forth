@@ -3,6 +3,8 @@ global using Instruction = System.Func<Forth.State, Forth.Result>;
 namespace Forth;
 
 internal record Word(Instruction Action, bool Immediate = false) {
+    private Notes? notes;
+
     public Instruction Action { get; set; } = Action;
     public bool Immediate { get; set; } = Immediate;
     public string Name { get; set; } = "";
@@ -14,8 +16,14 @@ internal record Word(Instruction Action, bool Immediate = false) {
     public int Line { get; set; }
     public Effect? Effect { get; set; }
     public Verdict? Verdict { get; set; }
-    public Lifetime? Lifetime { get; set; }
-    public Waiting? Waiting { get; set; }
+    public Lifetime? Lifetime {
+        get => notes?.Lifetime;
+        set => notes = value is null && Waiting is null ? null : new(value, Waiting);
+    }
+    public Waiting? Waiting {
+        get => notes?.Waiting;
+        set => notes = value is null && Lifetime is null ? null : new(Lifetime, value);
+    }
     public bool Documented { get; set; }
     public bool Private { get; set; }
 
