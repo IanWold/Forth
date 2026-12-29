@@ -882,7 +882,10 @@ Embedding Ian's Forth in a .NET program is still experimental.
 Its API, in the Forth.Embedding namespace, can change in a minor release.
 The release notes then say what to write instead.
 
-A program or package says which version it needs with IANS-FORTH in its project file, and REQUIRE stops with an error when the running Ian's Forth is older.
+A program or package says which version it needs with IANS-FORTH in its project file.
+`--get`, `--get --check` and `--build` stop when the project or any of its packages needs a newer Ian's Forth than the one running.
+REQUIRE stops before it runs a package that does.
+Running a file checks only the packages it loads.
 IANS-FORTH names only the oldest release a program works with.
 So a later major release can still break it.
 Before 1.0, a later minor release can too.
@@ -908,3 +911,4 @@ Before a word or a facility goes in, it should answer these questions:
 These are the places where Ian's Forth doesn't follow these principles yet:
 - Some words that [Layers](#layers) says could be written in Forth are still C#: Options, Logging, Templates, the random words other than RND and FRANDOM, and Collections' REVERSE, BINARY-SEARCH, INSERT-NTH, REMOVE-NTH and heap words. Moving one to Forth won't change anything that a program sees.
 - A callback that MARKER or the end of its interpreter gave back keeps its slot only until every slot of its kind is in use. After that, a C function that still holds the callback runs whichever callback took its slot instead. There are 16 slots for each kind of result, or 4 for some kinds on Windows, as [Limits](Language.md#limits) says.
+- A task that loads one file of a package, such as `units/extras.fth`, while another task loads the package itself can show the package's words before that load finishes. If the load then fails, the file's words go with the package's. Requiring the file again doesn't bring them back.

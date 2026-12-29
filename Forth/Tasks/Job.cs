@@ -66,6 +66,7 @@ internal class Job(long address, string name) {
     public Seal[]? Seals { get; set; }
     public string? PackageFolder { get; set; }
     public Scope? Scope { get; set; }
+    public Attempt? Attempt { get; set; }
     public TaskState Outcome { get; set; } = TaskState.Made;
     public Error? Failure { get; set; }
     public bool Reported { get; set; }
@@ -109,6 +110,7 @@ internal class Job(long address, string name) {
         Seals = null;
         PackageFolder = null;
         Scope = null;
+        Attempt = null;
         Wait = Wait.None;
         Ready = null;
         Pending = null;

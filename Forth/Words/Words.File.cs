@@ -1055,11 +1055,15 @@ internal static partial class Words {
             It looks for packages too, as REQUIRE does.
             It throws exception -38 if it can't find the file.
 
+            If the file throws an exception, REQUIRED throws it too, and runs the file again the next time it's asked for.
+            The words the file defined before the exception stay defined.
+            A package that fails is different: none of its words join the search order, and its next load starts over with a new word list.
+
             Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk, but packages still come from the disk.
 
             See also: REQUIRE, INCLUDED
             """,
-            Waiting.When("If another task is still loading the same file or package, it waits until that's done, so it's loaded once and both tasks have its words.")
+            Waiting.When("If another task is still loading the same file or package, it waits until that's done, so it's loaded once and both tasks have its words.\nIf that load fails, it throws the same exception.")
         ] =
             Text(Require),
 
@@ -1094,13 +1098,17 @@ internal static partial class Words {
 
             It throws exception -38 if it can't find the file or the package, -37 if a package's files don't match project.lock, -277 if a package needs a newer version of Ian's Forth, and -22 if a package leaves anything on the stack.
 
+            If the file throws an exception, REQUIRE throws it too, and runs the file again the next time it's asked for.
+            The words the file defined before the exception stay defined.
+            A package that fails is different: none of its words join the search order, and its next load starts over with a new word list.
+
             Under FILE-SYSTEM-EXECUTE, it looks for the file in that file system instead of the disk, but packages still come from the disk.
 
             Gforth also calls it NEEDS, and SwiftForth's REQUIRES includes a file from a list of folders that it searches.
 
             See also: REQUIRED, INCLUDE, DEPENDS, PACKAGE, PACKAGE-PATH
             """,
-            Waiting.When("If another task is still loading the same file or package, it waits until that's done, so it's loaded once and both tasks have its words.")
+            Waiting.When("If another task is still loading the same file or package, it waits until that's done, so it's loaded once and both tasks have its words.\nIf that load fails, it throws the same exception.")
         ] =
             new(state => {
                 var path = state.Tokens.Next().ToString();
@@ -1786,24 +1794,30 @@ internal static partial class Words {
     };
 
     private static Result Require(State state, string path) {
+        Location? location;
+
         try {
-            if (Interpreter.Resolve(state, path, true) is { } found) {
-                var key = Interpreter.Key(found.Path, found.Bundled, found.FileSystem);
-
-                if (Interpreter.Await(state, key) is Error error) {
-                    return error;
-                }
-
-                if (state.Included.Contains(key)) {
-                    return found.Package is null ? Result.Ok : Packages.Use(state, found);
-                }
-            }
+            location = Interpreter.Resolve(state, path, true);
         }
         catch (Interruption interruption) {
             return interruption.Error;
         }
 
-        return Interpreter.Include(state, path, true);
+        if (location is not { } found) {
+            return Interpreter.Missing(path, true);
+        }
+
+        var key = Interpreter.Key(found.Path, found.Bundled, found.FileSystem);
+
+        if (Interpreter.Await(state, key, require: true) is not Ok and var waited) {
+            return waited;
+        }
+
+        if (state.Included.Contains(key) || state.Loading.TryGetValue(key, out var loading) && loading.Job == state.Job) {
+            return found.Package is null ? Result.Ok : Packages.Use(state, found);
+        }
+
+        return Interpreter.Include(state, found, path, key);
     }
 
     private static Word Replacing(Word release) => new(state => {

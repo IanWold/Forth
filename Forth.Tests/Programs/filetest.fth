@@ -83,6 +83,11 @@ BEFORE-MARKED
 T{ [DEFINED] MARKED -> FALSE }T
 T{ REQUIRE marked.fth MARKED -> 5 }T
 T{ 1 REQUIRE increment.fth -> 1 }T
+T{ S\" MARKER -ROLLED\n: ROLLED ( -- n )  9 ;\n" S" rolled.fth" SAVE -> }T
+T{ REQUIRE rolled.fth ROLLED -> 9 }T
+-ROLLED
+T{ [DEFINED] ROLLED -> FALSE }T
+T{ REQUIRE rolled.fth ROLLED -> 9 }T
 
 TESTING ERRORS IN INCLUDED FILES
 
@@ -93,6 +98,18 @@ T{ S" REQUIRE missing.fth" THROWN -> -38 }T
 T{ S\" ( never closed" S" comment.fth" SAVE -> }T
 T{ S" INCLUDE comment.fth" THROWN -> -39 }T
 T{ SOURCE-ID 0> -> TRUE }T
+
+TESTING REQUIRED RUNS A FILE AGAIN AFTER IT FAILS
+
+VARIABLE AGAIN-RUNS
+
+T{ S\" -100 THROW\n" S" failing.fth" SAVE -> }T
+T{ S" failing.fth" ' REQUIRED CATCH NIP NIP -> -100 }T
+T{ S" failing.fth" ' REQUIRED CATCH NIP NIP -> -100 }T
+T{ S\" REQUIRE again.fth\n1 AGAIN-RUNS +!\nAGAIN-RUNS @ 1 = [IF] -100 THROW [THEN]\n" S" again.fth" SAVE -> }T
+T{ S" again.fth" ' REQUIRED CATCH NIP NIP AGAIN-RUNS @ -> -100 1 }T
+T{ REQUIRE again.fth AGAIN-RUNS @ -> 2 }T
+T{ REQUIRE again.fth AGAIN-RUNS @ -> 2 }T
 
 TESTING BINARY FILES
 
