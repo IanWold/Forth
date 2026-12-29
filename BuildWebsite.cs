@@ -438,14 +438,13 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                         <li><a {% if page == "getstarted" %}aria-current="page" {% elsif page == "install" %}aria-current="true" {% endif %}href="getstarted.html">Get Started</a></li>
                         <li><a {% if page == "guides" %}aria-current="page" {% elsif guide %}aria-current="true" {% endif %}href="guides.html">Guides</a></li>
                         <li><a {% if page == "reference" %}aria-current="page" {% elsif page contains "reference" or tool %}aria-current="true" {% endif %}href="reference.html">Reference</a></li>
-                        <li><a href="https://github.com/IanWold/Forth">GitHub</a></li>
                     </ul>
                 </nav>
             </header>
             <main class="container">{{ content }}</main>
             <footer>
                 <div class="container">
-                    <p>Ian's Forth is released under the <a href="https://github.com/IanWold/Forth/blob/main/LICENSE">MIT License</a>.</p>
+                    <p>Ian's Forth and this website is hosted on <a href="https://github.com/IanWold/Forth'>GitHub</a>: <a href="https://github.com/IanWold/Forth/releases">Releases</a> • <a href="https://github.com/IanWold/Forth?tab=contributing-ov-file#contributing">Contributing</a> • <a href="https://github.com/IanWold/Forth?tab=security-ov-file#security">Security</a> • <a href="https://github.com/IanWold/Forth/blob/main/LICENSE">MIT License</a>.</p>
                 </div>
             </footer>
             <script>
