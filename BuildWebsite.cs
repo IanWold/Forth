@@ -400,12 +400,12 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                         a { display: block; color: #606c76; line-height: 6rem; white-space: nowrap; }
                         a:hover, a[aria-current] { color: #88bc20; }
                     }
-                    header .search { flex-grow: 1; align-self: center;
+                    header .search { flex-grow: 1; align-self: center; position: relative;
                         @media (max-width: 40rem) { flex-basis: 100%; max-width: none; }
                         input { margin: 0; }
                         input:focus { border-color: #88bc20; }
                         input:focus-visible { outline: auto; }
-                        ol { position: absolute; z-index: 2; top: 100%; left: 0; width: min(48rem, calc(100vw - 4rem)); max-height: 70vh; overflow-y: auto; margin: 0.4rem 0 0; list-style: none; background: white; border: 0.1rem solid #d1d1d1; border-radius: 0.4rem; }
+                        ol { position: absolute; z-index: 2; left: 0; width: auto; max-height: 70vh; overflow-y: auto; margin: -3px 0 0; list-style: none; background: white; border: 0 0.1rem 0.1rem solid #d1d1d1; border-radius: 0 0 0.4rem 0.4rem; }
                         li { margin: 0; padding: 0.8rem 1.2rem; }
                         li:has(a) { padding: 0; }
                         a { display: block; padding: 0.8rem 1.2rem; color: #606c76; line-height: 1.5; white-space: normal; }
