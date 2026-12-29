@@ -74,3 +74,9 @@ A program that runs with `--json` prints into `output` rather than onto standard
 - `seed`: for a `FOR-ALL` that failed, the seed to set with `SEED!` for the input that failed to come first, and for one that passed, the seed it started with, as text, since it can be larger than some JSON readers allow for a number.
 
 `totals` has the counts of tests `passed` and `failed`, as the text form's last line does. `leaks` has a record for each file of tests that left memory allocated or files open, with its `file`, the `memory` and `files` it left, and the `places` that made them, each with a `file`, `line`, `word` and `task`. `coverage` is null without `--cover`, and with it has how many `definitions` there were, how many `ran`, and the ones that were `missed`, each with its `file`, `line` and `name`. `output` is what the files of tests printed, as it is for a program.
+
+## Compatibility
+
+From version 1.0, these documents come under the promise in [Design Principles](Design.md#compatibility). A program that reads one keeps working within a major version. A release can add a member to a document or to a record. A new command can give a new document. It doesn't remove a member, rename one or change what one means. `format` stays 1 within a major version. A program should skip the members it doesn't know rather than treat them as an error.
+
+A member that holds one of a few names, such as `severity`, `kind`, `layer`, `group` or `result`, can gain a name in a later release. A program should do something sensible with a name it doesn't know, such as showing a new kind of trace record as text. The text that's written for people, such as `message` and `help`, can change in any release. A program that checks for an error compares its `code`. The MCP server's tools give the same documents. The same holds for them.

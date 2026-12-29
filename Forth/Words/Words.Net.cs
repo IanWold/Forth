@@ -348,6 +348,7 @@ internal static partial class Words {
             On a socket from OPEN-UDP-SOCKET or CREATE-UDP-SERVER, it sends the string as one datagram.
             The connection can also be a file id made in Forth, a value of WRITER, and then it runs the value's WRITE-FILE and FLUSH-FILE.
             It throws exception -37 if it can't send, as when the connection has broken.
+            Part of the string may have gone by then, as it may for WRITE-FILE.
 
             WRITE-SOCKET is in Gforth's unix/socket.fs, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 

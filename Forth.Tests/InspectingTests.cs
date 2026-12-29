@@ -138,6 +138,39 @@ public class InspectingTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task ThePortabilityReportNeverRunsTheProgram() {
+        var workspace = Suite.CreateWorkspace(nameof(ThePortabilityReportNeverRunsTheProgram));
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+
+        listener.Start();
+
+        await Write(workspace, "top.fth", Marks + $$"""
+            MARK-RAN
+            S" echo ran > ran.txt" SYSTEM
+            ALSO NET
+            S" localhost" {{((IPEndPoint)listener.LocalEndpoint).Port}} OPEN-SOCKET CONSTANT CALLER
+            PREVIOUS
+
+            """);
+
+        foreach (var (name, text) in Hazards) {
+            await Write(workspace, name, text);
+        }
+
+        foreach (var name in Hazards.Select(hazard => hazard.Name).Append("top.fth")) {
+            Assert.Equal((0, ""), await Run(workspace, "--portability", name));
+            Assert.False(File.Exists(Path.Combine(workspace, Ran)), name);
+        }
+
+        Assert.Equal((0, ""), await Run(workspace, ["--portability", .. Hazards.Select(hazard => hazard.Name), "top.fth"]));
+        Assert.False(File.Exists(Path.Combine(workspace, Ran)));
+        Assert.False(listener.Pending());
+
+        Assert.Equal(0, (await Run(workspace, "evaluated.fth")).Status);
+        Assert.True(File.Exists(Path.Combine(workspace, Ran)));
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task IncludesStayInTheProject() {
         var workspace = Suite.CreateWorkspace(nameof(IncludesStayInTheProject));
 

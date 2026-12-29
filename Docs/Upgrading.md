@@ -1,12 +1,14 @@
-Before version 1.0, a release can change a word in a way that breaks programs. [Design Principles](Design.md#compatibility) allows that when the change makes the language more consistent. This page lists those changes by release, newest first. Each one shows the old code with the error it gives now, and then the code to write instead.
+From 1.0, only a major release breaks programs. Before 1.0, a minor release can break them when that makes the language more consistent. A patch release only fixes things. [Design Principles](Design.md#compatibility) says what counts as a break. This page lists those changes by release, newest first. Each one shows the old code with the error it gives now, and then the code to write instead.
 
 Error codes, exit statuses and the members of `--json`'s documents stay the same from one release to the next. The text of a message can change in any release. A program or a test that checks for an error should compare its code.
 
-## Upgrading to the next release
+## Upgrading to 0.12.2
+
+0.12.2 was a patch release, but it broke programs. A patch release doesn't do that any more.
 
 ### Random numbers
 
-CHOOSE is now RANDOM, and the old RANDOM is now RND, as in Gforth. `x TO SEED` is now `x SEED!`, and no word reads the seed any more. These are the old words, with the errors they give now:
+The old RANDOM is now RND, as in Gforth. CHOOSE is now RANDOM. So `6 CHOOSE` is now `6 RANDOM`. The new RANDOM takes its limit from the stack. `42 TO SEED` is now `42 SEED!`. Setup code and tests that repeat a run from the same seed need that change too. No word reads the seed any more. These are the old words, with the errors they give now:
 
 ```forth
 6 CHOOSE .  \ CHOOSE: Unable to recognize word.
@@ -22,7 +24,7 @@ These are the new ones:
 RND 1 AND .  \ 1
 ```
 
-An old RANDOM fails only when the stack is empty. When a number is on the stack, RANDOM takes it as its limit. Search a program for RANDOM, rather than wait for an error. If the definition has a stack comment, the checker warns about it:
+Search a program for every RANDOM, rather than wait for an error. An old RANDOM fails only when the stack is empty. When a number is already on the stack, RANDOM silently takes it as its limit. If the definition has a stack comment, the checker warns about it:
 
 ```forth
 : D6 ( -- n )  RANDOM 6 MOD 1+ ;

@@ -729,7 +729,13 @@ internal static partial class Words {
 
             A file, a string from S>FILE or a file in a file system has all its data already, so READ-FILE reads all u1 characters unless it reaches the end.
             A socket, a pipe, a serial port or standard input leaves what has arrived, which can be fewer, and the next read leaves more, so use READ-EXACTLY to wait for all u1.
-            In a file opened without BIN, bytes that aren't UTF-8 read as U+FFFD, the replacement character.
+            In a file opened with BIN, a socket, a serial port or a pipe, each character is a byte.
+            Then u1 and u2 count bytes.
+            In a file opened without BIN, they count characters.
+            Bytes that aren't UTF-8 read as U+FFFD, the replacement character.
+            A layer that fails leaves its own ior in place of -70.
+            UTF8 STRICT leaves -273 for bytes that aren't UTF-8.
+            OPEN-GUNZIP leaves -39 for gzip data that ends partway.
 
             It's the selector of READER, so it also reads a file id made in Forth, and then leaves what one READ-FILE of the value left.
 
@@ -752,7 +758,11 @@ internal static partial class Words {
                 LETTERS CLOSE-FILE THROW
 
             It's how a program reads a message whose length comes before it from a socket, a pipe or a serial port, where READ-FILE leaves what has arrived.
-            If Ctrl+C, TIMEOUT-EXECUTE or KILL stops it while it waits, what it had read stays in the file for the next read.
+            In a file opened with BIN, a socket, a serial port or a pipe, u1 and u2 count bytes.
+            Through OPEN-TEXT or in a file opened without BIN, they count characters.
+            When it can't read, u2 is 0.
+            A layer that fails leaves its own ior in place of -70, as it does for READ-FILE.
+            If it fails, or Ctrl+C, TIMEOUT-EXECUTE or KILL stops it while it waits, what it had read stays in the file for the next read.
 
             READ-EXACTLY isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -829,7 +839,11 @@ internal static partial class Words {
                 EXAMPLE CLOSE-FILE THROW
 
             A line ends at a line feed, a carriage return, or both, and READ-LINE doesn't wait for a line feed after a carriage return, so a device that ends its lines with a carriage return is answered at once.
-            If Ctrl+C, TIMEOUT-EXECUTE or KILL stops it while it waits, the part of the line it had read stays in the file for the next read.
+            In a file opened with BIN, a socket, a serial port or a pipe, each character is a byte.
+            In a file opened without BIN, bytes that aren't UTF-8 read as U+FFFD, the replacement character.
+            When it can't read, u2 and the flag are 0.
+            A layer that fails leaves its own ior in place of -71, as it does for READ-FILE.
+            If it fails, or Ctrl+C, TIMEOUT-EXECUTE or KILL stops it while it waits, the part of the line it had read stays in the file for the next read.
             In other Forths, the memory might need room for two more characters than u1.
 
             See also: READ-FILE, EACH-LINE, OPEN-FILE, WRITE-LINE
@@ -902,7 +916,11 @@ internal static partial class Words {
                 EXAMPLE CLOSE-FILE THROW
 
             Use WRITE-LINE instead to end the line after the string.
+            In a file opened without BIN, it writes the string as UTF-8.
             In a file opened with BIN, a socket, a serial port or a pipe, each character is a byte, and one above 255 throws exception -12 before anything is written, so put OPEN-TEXT over it to write UTF-8 text.
+            It writes the whole string or leaves an ior.
+            After an ior, part of the string may have gone, as when a socket's other end closes partway through.
+            A layer that fails leaves its own ior in place of -75.
 
             It's a selector of WRITER, so it also writes to a file id made in Forth.
 
@@ -923,7 +941,10 @@ internal static partial class Words {
                 EXAMPLE CLOSE-FILE THROW
 
             It writes the string and the line feed together, so a socket sends them as one.
+            In a file opened without BIN, it writes the line as UTF-8.
             In a file opened with BIN, a socket, a serial port or a pipe, each character is a byte, and one above 255 throws exception -12 before anything is written, so put OPEN-TEXT over it to write UTF-8 text.
+            It writes the whole line or leaves an ior.
+            After an ior, part of the line may have gone, as it may for WRITE-FILE.
 
             See also: WRITE-FILE, CREATE-FILE, READ-LINE, OPEN-TEXT
             """,
@@ -1218,6 +1239,8 @@ internal static partial class Words {
             When you run ians-forth count.fth < notes.txt, and count.fth uses COUNT-LINES ., it prints how many lines notes.txt has.
 
             Copy it with SAVE-MEM if you need it for longer.
+            It reads text from a file opened without BIN, as SLURP-FID does.
+            From a socket, a pipe, a serial port or a file opened with BIN, it reads bytes.
             It doesn't wait for a line feed after a carriage return, as READ-LINE doesn't.
             A line can be as long as a string can, so use EACH-LINE-UP-TO for a file that might have lines too long to keep.
 

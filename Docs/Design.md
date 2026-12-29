@@ -2,7 +2,8 @@ Ian's Forth is a modern, general-purpose Forth for everyday programming.
 This page sets out the principles that decide what goes into it and how its words behave, so that whether and how something is added doesn't depend on the day.
 It's written for two readers: a programmer deciding whether Ian's Forth suits their work, and whoever adds a word to it.
 How to write a program in Ian's Forth, rather than what goes into it, is the subject of the guides that start with [Laying Out Source](Layout.md).
-Most of it describes how Ian's Forth already works, and the last section lists the places where it doesn't yet.
+Most of it describes how Ian's Forth already works.
+The last section, [Known limits](#known-limits), lists the places where it doesn't yet.
 
 ## What it's for
 
@@ -689,8 +690,12 @@ What isn't trusted is data from outside, such as files, sockets, web pages and a
 The words that read it limit how much a document can make them do, and they're tested with random and damaged input.
 
 Inspecting a program isn't running it, and an incomplete answer is better than one that runs your code.
-Tools read a program without running any of it: the editor's language server, `ians-forth --check`, the formatter, the site's highlighter, `ians-forth --get`, and the MCP server's tools other than `run_tests` and `run_code`.
-To learn what a program declares, the language server and `--check` run some of Ian's Forth's own words: the declaring words, such as CONSTANT, VARIABLE, CREATE, BEGIN-STRUCTURE, VOCABULARY and C-FUNCTION, and the stack, arithmetic, comparison and string words that work out the numbers they're given.
+Tools read a program without running any of it: the editor's language server, `ians-forth --check`, `ians-forth --portability`, the formatter, the site's highlighter, `ians-forth --get`, and the MCP server's tools other than `run_tests` and `run_code`.
+`--help`, `--search` and `--words` read a project's packages in the same way.
+They find a package's words without loading it.
+To learn what a program declares, the language server, `--check`, `--portability` and the reading of packages run some of Ian's Forth's own words.
+They run the declaring words, such as CONSTANT, VARIABLE, CREATE, BEGIN-STRUCTURE, VOCABULARY and C-FUNCTION.
+They also run the stack, arithmetic, comparison and string words that work out the numbers they're given.
 They decide by which word it is, never by its name or its source, so a word of your own named CONSTANT, or a synonym for one, gains nothing.
 Your definitions, your immediate words, DOES> actions, deferred words, callbacks and C functions never run, and C-FUNCTION records a function's name and types without looking for it.
 What only running would tell, such as a constant made from one of your words, they show as unknown rather than guess.
@@ -800,6 +805,10 @@ A word that can run long within its limits, such as B**MOD on big numbers, stops
 Each format has a corpus in Forth.Tests/Programs/untrusted, of valid files, malformed ones and ones at the limits, and untrustedtest.fth checks the code and the place each one gives.
 HTTP answers are in its http folder, which a task in untrustedtest.fth serves byte for byte, along with the answers at each limit, which it makes as it goes, so the corpus checks libcurl and WinHTTP alike on every platform that CI runs.
 HTTP requests are in its requests folder, which untrustedtest.fth sends to HTTP-SERVE whole, split in two at every byte and cut short at every byte, along with the requests at each limit, and damaged copies of the valid ones may get only 400, 413, 431, 501 and 505 besides the answers that valid requests get.
+WebSocket frames are in its websocket folder.
+A task in untrustedtest.fth sends them to OPEN-WEBSOCKET once it has agreed to open the WebSocket.
+A read of a damaged copy may leave only ior -70 or -75.
+It leaves -75 when the server has gone before the answer to a ping could be sent.
 It also cuts every valid file short at every length, and runs thousands of damaged copies of them, and only the format's own codes may come back, with nothing left allocated or open.
 A reader that streams gets the same damaged copies a few characters at a time, and has to give the code that the format's whole-string reader gives, with -39 for input that ends early where that reader can't tell, and each one reads a stream that never ends until TIMEOUT-EXECUTE stops it, and one that never ends and is slow until KILL ends its task.
 FUZZ_SEED and FUZZ_ROUNDS change how it damages them, and an input that the run catches doing something else is kept in the format's found folder once it's fixed.
@@ -840,15 +849,45 @@ Every change is measured for size and speed, and nothing is optimized without a 
 
 ## Compatibility
 
-Before version 1.0, a change that breaks programs is allowed when it makes the language more consistent.
-The release notes list each one, with what to write instead.
-[Upgrading](Upgrading.md) gathers them by release.
+From version 1.0, Ian's Forth follows [semantic versioning](https://semver.org).
+Within a major version, a release adds and fixes things.
+A program that works keeps working.
+Before 1.0, only a minor release, such as 0.12.0, may break programs.
+It may do so only when that makes the language more consistent.
+A patch release, such as 0.12.3, only fixes things.
+[Upgrading](Upgrading.md) gathers those changes by release, with what to write instead.
 
-From 1.0, the core language and the standard library follow [semantic versioning](https://semver.org).
-A word's name, stack effect and meaning hold within a major version.
-A word on its way out warns for one minor version before it goes.
+The promise covers the core language, the standard library and the official packages.
+A word's name, word list, stack effect and meaning hold within a major version.
+So do the error codes it throws and who owns what it leaves.
+So does whether it's immediate or works only in a definition.
+A change of meaning under the same name and stack effect is a break too.
+Upgrading lists it like any other.
+A word stays until a major version takes it away.
+The release notes of an earlier release say first that it's going.
+
+It covers the command line too.
+Its options and exit statuses hold within a major version.
+So do the documents that `--json` writes, as [JSON output of the command line](JsonCliOutput.md#compatibility) explains.
+The formatter's layout holds as well.
+A file that `--format --check` passes keeps passing.
+The one exception is a release that fixes a layout that breaks code, as [The formatter](Layout.md#the-formatter) says.
+
+Text that's written for people can change in any release.
+That includes an error's message, a word's help, and what the prompt and the tools print without `--json`.
+A program or a test that checks for an error compares its code, not its message.
+
+Embedding Ian's Forth in a .NET program is still experimental.
+Its API, in the Forth.Embedding namespace, can change in a minor release.
+The release notes then say what to write instead.
 
 A program or package says which version it needs with IANS-FORTH in its project file, and REQUIRE stops with an error when the running Ian's Forth is older.
+IANS-FORTH names only the oldest release a program works with.
+So a later major release can still break it.
+Before 1.0, a later minor release can too.
+Packages are held to the same rule, since `ians-forth --get` relies on it.
+When two packages ask for different versions of a third, `--get` uses the newer one.
+It stops when the two differ in their major version, or in their minor version while the major version is 0.
 
 ## Adding a word
 
@@ -863,8 +902,8 @@ Before a word or a facility goes in, it should answer these questions:
 - What are its help, its guide and its tests?
 - What's an example of it working with another facility?
 
-## Where Ian's Forth doesn't follow these yet
+## Known limits
 
-These principles are how Ian's Forth will work by version 1.0, and the work towards it shortens this list:
-- Most of the words that could be written in Forth are still C#, and every word set is in the binary whatever its layer.
-- A callback that MARKER or the end of its interpreter gave back keeps its slot only until every slot of its kind is in use, so a C function that still holds one after that runs whichever callback took the slot instead.
+These are the places where Ian's Forth doesn't follow these principles yet:
+- Some words that [Layers](#layers) says could be written in Forth are still C#: Options, Logging, Templates, the random words other than RND and FRANDOM, and Collections' REVERSE, BINARY-SEARCH, INSERT-NTH, REMOVE-NTH and heap words. Moving one to Forth won't change anything that a program sees.
+- A callback that MARKER or the end of its interpreter gave back keeps its slot only until every slot of its kind is in use. After that, a C function that still holds the callback runs whichever callback took its slot instead. There are 16 slots for each kind of result, or 4 for some kinds on Windows, as [Limits](Language.md#limits) says.
