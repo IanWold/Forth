@@ -214,7 +214,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 var painted = mark.Role is Role.Plain or Role.Unknown ? WebUtility.HtmlEncode(text) : Span(text, mark.Role);
 
                 if (name is not null && links.ContainsKey(name)) {
-                    painted = $"<a href=\"{Address(name)}\">{painted}</a>";
+                    painted = $"<a href=\"{Address(name)}\" tabindex=\"-1\">{painted}</a>";
                 }
                 else if (mark.Role is Role.Plain or Role.Unknown) {
                     continue;
@@ -370,7 +370,8 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 <style>
                     html { scroll-padding-top: 7rem; }
                     body { display: flex; flex-direction: column; min-height: 100dvh; }
-                    main { flex-grow: 1; }
+                    main { flex-grow: 1; overflow-wrap: anywhere; }
+                    code { white-space: normal; }
                     code, pre, samp { font-family: "Fira Code", monospace; font-variant-ligatures: contextual; font-feature-settings: "calt" 1; }
                     pre { background: #303030; color: #f8f8f2; border: none;
                         code { background: none; }
@@ -387,6 +388,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     pre { position: relative; }
                     pre .copy { position: absolute; top: 0.5rem; right: 0.5rem; height: auto; margin: 0; padding: 0 1rem; border: none; border-radius: 0.3rem; background: #4a4a4a; color: #ddd; font-size: 1.2rem; font-weight: normal; line-height: 2.4rem; letter-spacing: normal; text-transform: none; user-select: none; opacity: 0; }
                     pre:hover .copy, pre .copy:focus-visible { opacity: 1; }
+                    pre .copy:focus-visible { outline: auto; }
                     pre .copy:hover { background: #5a5a5a; color: white; }
                     @media (hover: none) { pre .copy { opacity: 1; } }
                     header { position: sticky; top: 0; z-index: 1; margin-bottom: 3rem; border-bottom: 0.1rem solid whitesmoke; background: white; }
@@ -402,6 +404,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                         @media (max-width: 40rem) { flex-basis: 100%; max-width: none; }
                         input { margin: 0; }
                         input:focus { border-color: #88bc20; }
+                        input:focus-visible { outline: auto; }
                         ol { position: absolute; z-index: 2; top: 100%; left: 0; width: min(48rem, calc(100vw - 4rem)); max-height: 70vh; overflow-y: auto; margin: 0.4rem 0 0; list-style: none; background: white; border: 0.1rem solid #d1d1d1; border-radius: 0.4rem; }
                         li { margin: 0; padding: 0.8rem 1.2rem; }
                         li:has(a) { padding: 0; }
@@ -425,7 +428,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             {% if unreleased %}<p class="unreleased">These pages are for main, which has changes that no release has yet. <a href="https://ian.wold.guru/Forth/">The latest release's pages</a> describe what the install commands install.</p>{% endif %}
             <header>
                 <nav class="container">
-                    <a href="index.html"><img src="./logo.svg" height="18" style="margin-bottom: -3px">&nbsp;&nbsp;Ian's Forth</a>
+                    <a href="index.html"><img src="./logo.svg" alt="" height="18" style="margin-bottom: -3px">&nbsp;&nbsp;Ian's Forth</a>
                     <div class="search">
                         <input type="search" aria-label="Search the words and pages" placeholder="Search" autocomplete="off" autocapitalize="none" spellcheck="false">
                         <ol hidden></ol>

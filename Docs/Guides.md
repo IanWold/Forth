@@ -251,3 +251,7 @@ A checklist for reviewing a program or a package, with a link to the guide that 
 ### [Design Principles](Design.md)
 
 What Ian's Forth is for and what it isn't, how its words are shaped, named and fail, and what a version number promises.
+
+### [Upgrading](Upgrading.md)
+
+The changes in each release that break programs, with the code to write instead.

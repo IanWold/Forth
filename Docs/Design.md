@@ -842,6 +842,7 @@ Every change is measured for size and speed, and nothing is optimized without a 
 
 Before version 1.0, a change that breaks programs is allowed when it makes the language more consistent.
 The release notes list each one, with what to write instead.
+[Upgrading](Upgrading.md) gathers them by release.
 
 From 1.0, the core language and the standard library follow [semantic versioning](https://semver.org).
 A word's name, stack effect and meaning hold within a major version.
