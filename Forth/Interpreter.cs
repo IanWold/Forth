@@ -10,6 +10,8 @@ internal partial class Interpreter : IDebugger {
     public const string Continuation = "... ";
     public const string Margin = "    ";
 
+    private const string Withdrawn = "";
+
     private static readonly Word?[] Literals = new Word?[256];
 
     private readonly State state;
@@ -743,91 +745,147 @@ internal partial class Interpreter : IDebugger {
         }
     }
 
-    public static Result Include(State state, string path) =>
-        Include(state, path, false);
-
-    public static Result Include(State state, string path, bool packages) {
+    public static Result Include(State state, string path) {
         Location? location;
 
         try {
-            location = Resolve(state, path, packages);
+            location = Resolve(state, path, false);
         }
         catch (Interruption interruption) {
             return interruption.Error;
         }
 
         if (location is not { } found) {
-            return new Error(Errors.MissingFile, packages && Packages.IsPackage(path) ? $"Package not found: {path}" : $"File not found: {path}");
+            return Missing(path, false);
         }
 
-        if (found.FileSystem is { } system) {
-            try {
-                var opened = Open(state, system, found.Path);
+        var key = Key(found.Path, found.Bundled, found.FileSystem);
 
-                return found.Package is null
-                    ? IncludeFile(state, opened, found.Path, system: system)
-                    : Packages.Load(state, found, () => IncludeFile(state, opened, found.Path, system: system));
-            }
-            catch (Interruption interruption) {
-                return interruption.Error;
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
-                return new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}");
-            }
-        }
-
-        Stream stream;
-        try {
-            stream = found.Bundled ? state.Bundle!.Open(found.Path) : new FileStream(found.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
-            return new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}");
-        }
-
-        var id = state.OpenFile(Fid.Of(stream, binary: false, found.Path));
-
-        return found.Package is null
-            ? IncludeFile(state, id, found.Path, found.Bundled)
-            : Packages.Load(state, found, () => IncludeFile(state, id, found.Path, found.Bundled));
+        return Await(state, key) is Error error ? error : Include(state, found, path, key);
     }
 
-    public static Result IncludeFile(State state, long id, string path, bool bundled = false, FileSystem? system = null) {
-        var key = Key(path, bundled, system);
+    public static Error Missing(string path, bool packages) =>
+        new(Errors.MissingFile, packages && Packages.IsPackage(path) ? $"Package not found: {path}" : $"File not found: {path}");
+
+    public static Result Include(State state, Location found, string path, string key) =>
+        Load(state, key, found.Package is not null, () => {
+            if (found.FileSystem is { } system) {
+                try {
+                    var opened = Open(state, system, found.Path);
+
+                    return found.Package is null
+                        ? RunFile(state, opened, found.Path, system: system)
+                        : Packages.Load(state, found, () => RunFile(state, opened, found.Path, system: system));
+                }
+                catch (Interruption interruption) {
+                    return interruption.Error;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+                    return new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}");
+                }
+            }
+
+            Stream stream;
+
+            try {
+                stream = found.Bundled ? state.Bundle!.Open(found.Path) : new FileStream(found.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+                return new Error(Errors.FileError, $"Unable to read {path}: {exception.Message}");
+            }
+
+            var id = state.OpenFile(Fid.Of(stream, binary: false, found.Path));
+
+            state.Loaded.Add(key);
+
+            return found.Package is null
+                ? RunFile(state, id, found.Path, found.Bundled)
+                : Packages.Load(state, found, () => RunFile(state, id, found.Path, found.Bundled));
+        });
+
+    public static Result IncludeFile(State state, long id, string path) {
+        var key = Key(path, false);
 
         if (Await(state, key) is Error error) {
             state.CloseFile(id);
             return error;
         }
 
-        var loading = state.Loading.TryAdd(key, state.Job);
+        state.Loaded.Add(key);
 
-        if (system is null) {
-            state.Loaded.Add(key);
+        return Load(state, key, false, () => RunFile(state, id, path));
+    }
+
+    private static Result Load(State state, string key, bool package, Func<Result> run) {
+        var job = state.Job;
+        var attempt = new Attempt(job);
+        var outer = job.Attempt;
+        var owned = !state.Loading.TryGetValue(key, out var held) || held.Job != job;
+        var finished = false;
+        var result = Result.Ok;
+
+        if (owned) {
+            state.Loading[key] = attempt;
         }
 
-        if (!state.Included.Contains(key)) {
-            state.Included.Add(key);
+        if (package) {
+            job.Attempt = attempt;
         }
 
         try {
-            return RunFile(state, id, path, bundled, system: system);
+            result = run();
+            finished = true;
+
+            if (result is Ok && !state.Included.Contains(key)) {
+                state.Included.Add(key);
+
+                if (!package) {
+                    outer?.Recorded.Add(key);
+                }
+            }
+
+            return result;
         }
         finally {
-            if (loading) {
-                state.Loading.Remove(key);
+            job.Attempt = outer;
+
+            if (package && (!finished || result is not Ok)) {
+                foreach (var recorded in attempt.Recorded) {
+                    if (state.Included.IndexOf(recorded) is >= 0 and var at) {
+                        state.Included[at] = Withdrawn;
+                    }
+                }
+            }
+
+            if (owned) {
+                attempt.Outcome = finished ? result : new Error(Errors.Unsupported, $"Internal error while loading {Words.Shown(key)}.");
+                attempt.Done = true;
+
+                if (state.Loading.TryGetValue(key, out var current) && current == attempt) {
+                    state.Loading.Remove(key);
+                }
             }
         }
     }
 
-    public static Result Await(State state, string key) {
+    public static Result Await(State state, string key, bool require = false) {
         var me = state.Job;
 
         state.Memory.Leaks?.Waited();
 
-        return Busy() ? state.Scheduler.Await(() => !Busy(), $"waits for {Words.Shown(key)} to load") : Result.Ok;
+        while (state.Loading.TryGetValue(key, out var attempt) && attempt.Job != me && attempt.Job.Running && !attempt.Done) {
+            var result = state.Scheduler.Await(() => attempt.Done || !attempt.Job.Running, $"waits for {Words.Shown(key)} to load");
 
-        bool Busy() =>
-            state.Loading.TryGetValue(key, out var loader) && loader != me && loader.Running;
+            if (result is not Ok) {
+                return result;
+            }
+
+            if (require && attempt.Done && attempt.Outcome is not Ok) {
+                return attempt.Outcome;
+            }
+        }
+
+        return Result.Ok;
     }
 
     public static Result RunFile(State state, long id, string path, bool bundled = false, Func<State, Result>? interpret = null, FileSystem? system = null) {

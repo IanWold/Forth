@@ -298,7 +298,9 @@ internal static partial class Packages {
         var root = found.Package!;
         var package = state.PackageScopes[root];
         var name = package.Name!;
+        var known = state.PackageLists.TryGetValue(root, out var earlier) && state.WordLists.Contains(earlier);
         var list = List(state, found, root, name);
+        var start = list.History.Count;
         var order = state.Order.ToArray();
         var current = state.Compiler.Current;
         var radix = state.Memory[State.Base];
@@ -324,6 +326,7 @@ internal static partial class Packages {
         job.Scope = package;
 
         Result result;
+        var failed = false;
 
         try {
             result = include();
@@ -336,11 +339,21 @@ internal static partial class Packages {
                 Forth.FirstParty.Document(name, list);
             }
 
-            if (state.WordLists.IndexOf(list) is >= 0 and var index && index < state.BuiltInLists) {
+            if (result is Ok && state.WordLists.IndexOf(list) is >= 0 and var index && index < state.BuiltInLists) {
                 state.PackageWords[root] = [.. sealing[index].Added];
             }
+
+            failed = result is not Ok;
         }
         finally {
+            if (failed) {
+                list.Truncate(start);
+
+                if (!known && state.PackageLists.TryGetValue(root, out var made) && made == list) {
+                    state.PackageLists.Remove(root);
+                }
+            }
+
             if (seals is not null) {
                 for (var i = 0; i < seals.Length; i++) {
                     seals[i].Absorb(sealing[i]);

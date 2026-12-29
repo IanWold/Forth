@@ -1172,6 +1172,198 @@ public class PackageTests {
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task FailedLoadsStayUnpublished() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(FailedLoadsStayUnpublished)));
+
+        await Install(workspace, [
+            ("app/packages/probe/probe.fth", ": PARTIAL ( -- n )  7 ;\n99\n"),
+            ("app/packages/unfinished/unfinished.fth", "PACKAGE UNFINISHED-PARTS\n: HELPER ( -- n )  6 ;\nPUBLIC\n: EXPORTED ( -- n )  HELPER 1+ ;\n"),
+            ("app/packages/consumer/project.fth", "DEPENDS unfinished ../unfinished v1.0.0\n"),
+            ("app/packages/consumer/consumer.fth", """
+                : LOAD-UNFINISHED ( -- )  S" unfinished" REQUIRED ;
+                ' LOAD-UNFINISHED CATCH CONSTANT CONSUMER-CODE
+                [DEFINED] EXPORTED CONSTANT CONSUMER-SAW
+
+                """),
+            ("app/main.fth", """
+                : LOAD-PROBE ( -- )  S" probe" REQUIRED ;
+                ' LOAD-PROBE CATCH . CR
+                ' LOAD-PROBE CATCH . CR
+                [DEFINED] PARTIAL . CR
+                REQUIRE consumer
+                CONSUMER-CODE . CONSUMER-SAW . CR
+                ' LOAD-UNFINISHED CATCH . [DEFINED] EXPORTED . [DEFINED] HELPER . CR
+
+                """),
+        ], cancellation);
+
+        Assert.Equal((0, "-22 \n-22 \n0 \n-22 0 \n-22 0 0 \n", ""), await Run(workspace, "app", "main.fth"));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task TasksWaitingOnALoadShareItsOutcome() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(TasksWaitingOnALoadShareItsOutcome)));
+        var tasks = """
+            TASK LOADER  LOADER CONSTRUCT
+            TASK FIRST  FIRST CONSTRUCT
+            TASK SECOND  SECOND CONSTRUCT
+            CREATE LOADED  2 CELLS ALLOT
+            CREATE FIRST-SAW  2 CELLS ALLOT
+            CREATE SECOND-SAW  2 CELLS ALLOT
+            : WAITING? ( a-addr -- flag )  TASK-STATE TASK-WAITING = ;
+            : SETTLE ( a-addr -- )  BEGIN PAUSE DUP WAITING? UNTIL DROP ;
+            : SHOW ( a-addr -- )  DUP @ . CELL+ @ . ;
+            : SHARE ( -- )
+                LOADED 1 ['] ATTEMPT LOADER START-TASK-WITH  LOADER SETTLE
+                FIRST-SAW 1 ['] ATTEMPT FIRST START-TASK-WITH  SECOND-SAW 1 ['] ATTEMPT SECOND START-TASK-WITH
+                FIRST SETTLE  SECOND SETTLE  LOADER AWAKEN
+                LOADER JOIN  FIRST JOIN  SECOND JOIN ;
+
+            """;
+
+        await Install(workspace, [
+            ("app/packages/stalled/stalled.fth", ": HALFWAY ( -- n )  7 ;\nSTOP\n-100 THROW\n"),
+            ("app/packages/steady/steady.fth", ".( steady loads) CR\n: STEADY ( -- n )  3 ;\nSTOP\n"),
+            ("app/failing.fth", $"""
+                : LOAD-STALLED ( -- )  S" stalled" REQUIRED ;
+                : ATTEMPT ( a-addr -- )  ['] LOAD-STALLED CATCH OVER !  S" [DEFINED] HALFWAY" EVALUATE SWAP CELL+ ! ;
+                {tasks}
+                SHARE
+                LOADED SHOW  FIRST-SAW SHOW  SECOND-SAW SHOW  [DEFINED] HALFWAY . CR
+
+                """),
+            ("app/steady.fth", $"""
+                : LOAD-STEADY ( -- )  S" steady" REQUIRED ;
+                : ATTEMPT ( a-addr -- )  ['] LOAD-STEADY CATCH OVER !  S" STEADY" EVALUATE SWAP CELL+ ! ;
+                {tasks}
+                SHARE
+                LOADED SHOW  FIRST-SAW SHOW  SECOND-SAW SHOW  CR
+                REQUIRE steady  REQUIRE steady  STEADY . CR
+
+                """),
+        ], cancellation);
+
+        Assert.Equal((0, "-100 0 -100 0 -100 0 0 \n", ""), await Run(workspace, "app", "failing.fth"));
+        Assert.Equal((0, "steady loads\n0 3 0 3 0 3 \n3 \n", ""), await Run(workspace, "app", "steady.fth"));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task FailedPackagesKeepTheirDependencies() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(FailedPackagesKeepTheirDependencies)));
+
+        await Install(workspace, [
+            ("app/packages/gauge/gauge.fth", ".( gauge loads) CR\n: GAUGE-READING ( -- n )  21 ;\n"),
+            ("app/packages/station/project.fth", "DEPENDS gauge ../gauge v1.0.0\n"),
+            ("app/packages/station/parts.fth", ".( station parts load) CR\n: STATION-PART ( -- n )  2 ;\n"),
+            ("app/packages/station/station.fth", """
+                REQUIRE gauge
+                REQUIRE parts.fth
+                : STATION-READING ( -- n )  GAUGE-READING STATION-PART * ;
+                S" ready.flag" FILE-STATUS NIP [IF]  -100 THROW  [THEN]
+
+                """),
+            ("app/main.fth", """
+                : LOAD-STATION ( -- )  S" station" REQUIRED ;
+                ' LOAD-STATION CATCH . [DEFINED] STATION-READING . CR
+                REQUIRE gauge  GAUGE-READING . CR
+                S" ready.flag" W/O CREATE-FILE THROW CLOSE-FILE THROW
+                ' LOAD-STATION CATCH . STATION-READING . CR
+                REQUIRE station  STATION-READING . CR
+
+                """),
+        ], cancellation);
+
+        Assert.Equal((0, "gauge loads\nstation parts load\n-100 0 \n21 \nstation parts load\n0 42 \n42 \n", ""), await Run(workspace, "app", "main.fth"));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task StoppedLoadsLeaveNothingBehind() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(StoppedLoadsLeaveNothingBehind)));
+
+        await Install(workspace, [
+            ("app/packages/lagging/lagging.fth", """
+                REQUIRE lagging.fth
+                : GO? ( -- flag )  S" go.flag" FILE-STATUS NIP 0= ;
+                : WAIT-FOR-GO ( -- )  BEGIN GO? 0= WHILE 10 MS REPEAT ;
+                WAIT-FOR-GO
+                : LAGGING ( -- n )  11 ;
+
+                """),
+            ("app/main.fth", """
+                TASK LOADER  LOADER CONSTRUCT
+                TASK FIRST  FIRST CONSTRUCT
+                VARIABLE LOADED  VARIABLE FIRST-SAW
+                : LOAD-LAGGING ( -- )  S" lagging" REQUIRED ;
+                : SOON ( -- )  50 ['] LOAD-LAGGING TIMEOUT-EXECUTE ;
+                : ATTEMPT ( a-addr -- )  ['] LOAD-LAGGING CATCH SWAP ! ;
+                : WAITING? ( a-addr -- flag )  TASK-STATE TASK-WAITING = ;
+                : SETTLE ( a-addr -- )  BEGIN PAUSE DUP WAITING? UNTIL DROP ;
+                ' SOON CATCH . CR
+                LOADED 1 ' ATTEMPT LOADER START-TASK-WITH  LOADER SETTLE
+                FIRST-SAW 1 ' ATTEMPT FIRST START-TASK-WITH  FIRST SETTLE
+                LOADER KILL  FIRST JOIN
+                LOADED @ . FIRST-SAW @ . CR
+                S" go.flag" W/O CREATE-FILE THROW CLOSE-FILE THROW
+                ' LOAD-LAGGING CATCH . LAGGING . CR
+
+                """),
+        ], cancellation);
+
+        Assert.Equal((0, "-292 \n-299 -299 \n0 11 \n", ""), await Run(workspace, "app", "main.fth"));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task MarkersKeepStepWithAFailedLoad() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(MarkersKeepStepWithAFailedLoad)));
+
+        await Install(workspace, [
+            ("app/packages/brittle/parts.fth", ": BRITTLE-PART ( -- n )  1 ;\n"),
+            ("app/packages/brittle/brittle.fth", "REQUIRE parts.fth\nSTOP\n-100 THROW\n"),
+            ("app/later.fth", ".( later loads) CR\n: LATER ( -- n )  5 ;\n"),
+            ("app/main.fth", """
+                TASK LOADER  LOADER CONSTRUCT
+                VARIABLE LOADED
+                : LOAD-BRITTLE ( -- )  S" brittle" REQUIRED ;
+                : ATTEMPT ( a-addr -- )  ['] LOAD-BRITTLE CATCH SWAP ! ;
+                : WAITING? ( a-addr -- flag )  TASK-STATE TASK-WAITING = ;
+                : SETTLE ( a-addr -- )  BEGIN PAUSE DUP WAITING? UNTIL DROP ;
+                LOADED 1 ' ATTEMPT LOADER START-TASK-WITH  LOADER SETTLE
+                MARKER UNDO
+                REQUIRE later.fth
+                LOADER AWAKEN  LOADER JOIN
+                LOADED @ . CR
+                UNDO
+                [DEFINED] LATER . CR
+                REQUIRE later.fth
+                LATER . CR
+
+                """),
+        ], cancellation);
+
+        Assert.Equal((0, "later loads\n-100 \n0 \nlater loads\n5 \n", ""), await Run(workspace, "app", "main.fth"));
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task TemplateIsReadyToUse() {
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(TemplateIsReadyToUse)));
