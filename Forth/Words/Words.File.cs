@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.CompilerServices;
 
 namespace Forth;
 
@@ -2159,6 +2160,38 @@ internal static partial class Words {
         static Error Numbered(Error error, long number) =>
             error with { Text = $"Unable to read line {number}: {error.Text}" };
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static long Fill(Fid file, StreamFid? bytes, Memory memory, long line, ref long capacity, long limit, ref long code, out bool cut) {
+            var room = capacity;
+            var next = code;
+            var length = 0L;
+            var over = false;
+
+            for (; next is >= 0 and not ('\n' or '\r'); next = bytes is not null && bytes.Ascii(out var ascii) ? ascii : file.Read()) {
+                if (length == limit) {
+                    over = true;
+                    continue;
+                }
+
+                if (length == room && !memory.TryResize(line, room = Math.Min(room * 2, limit))) {
+                    capacity = room;
+                    cut = over;
+                    return -1;
+                }
+
+                memory[line + length++] = next;
+
+                if (bytes is null) {
+                    length += file.Line(memory.Span(line + length, (int)(room - length)));
+                }
+            }
+
+            capacity = room;
+            code = next;
+            cut = over;
+            return length;
+        }
+
         var stack = state.Stack;
         var memory = state.Memory;
         var capacity = Math.Clamp(limit, 1, 256);
@@ -2171,24 +2204,10 @@ internal static partial class Words {
             var code = file.Read();
 
             while (code >= 0) {
-                var length = 0L;
-                var cut = false;
+                var length = Fill(file, bytes, memory, line, ref capacity, limit, ref code, out var cut);
 
-                for (; code is >= 0 and not ('\n' or '\r'); code = bytes is not null && bytes.Ascii(out var ascii) ? ascii : file.Read()) {
-                    if (length == limit) {
-                        cut = true;
-                        continue;
-                    }
-
-                    if (length == capacity && !memory.TryResize(line, capacity = Math.Min(capacity * 2, limit))) {
-                        return Numbered(capacity > Memory.Limit ? Errors.TooLong() : Errors.NoBlocks(), number);
-                    }
-
-                    memory[line + length++] = code;
-
-                    if (bytes is null) {
-                        length += file.Line(memory.Span(line + length, (int)(capacity - length)));
-                    }
+                if (length < 0) {
+                    return Numbered(capacity > Memory.Limit ? Errors.TooLong() : Errors.NoBlocks(), number);
                 }
 
                 if (code == '\r') {

@@ -262,7 +262,7 @@ try {
                 cells.AddRange(["", "", ""]);
             }
             else {
-                cells.AddRange([Number(result.Times.Min()), result.Once ? "" : Number(Median(result.Times)), result.Peak is { } peak ? Number(peak) : ""]);
+                cells.AddRange([Time(result.Times.Min()), result.Once ? "" : Time(Median(result.Times)), result.Peak is { } peak ? Number(peak) : ""]);
             }
         }
 
@@ -464,6 +464,9 @@ static double Median(List<double> times) {
 
 static string Number(double value) =>
     value.ToString("N1", CultureInfo.InvariantCulture);
+
+static string Time(double milliseconds) =>
+    milliseconds.ToString(milliseconds < 10 ? "N2" : "N1", CultureInfo.InvariantCulture);
 
 static string Change(Result result, Result baseline) =>
     result.Times.Count == 0 || baseline.Times.Count == 0

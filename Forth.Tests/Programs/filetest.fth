@@ -257,6 +257,26 @@ T{ S" x" SOURCE-FILE STRING-FILE -1 ' SECOND-LINE ' EACH-LINE-UP-TO CATCH NIP NI
 T{ S\" ok\nmuch too long\n" SOURCE-FILE STRING-FILE 4 ' CUT-LINE ' EACH-LINE-UP-TO CATCH NIP NIP NIP STRING-FILE CLOSE-FILE -> 97 0 }T
 T{ 97 ERROR$ S" Unable to read line" SEARCH NIP NIP -> FALSE }T
 
+CREATE XS 700 CHARS ALLOT  XS 700 CHAR x FILL
+VARIABLE LONG$
+: +XS ( u -- )  XS SWAP LONG$ $+!  S\" \n" LONG$ $+! ;
+: SEE-LINE ( addr u flag -- )  IF S" cut " KEPT$ $+! THEN  DUP N>S KEPT$ $+!  XS OVER STR= 0= IF S"  not x" KEPT$ $+! THEN  S" |" KEPT$ $+! ;
+: SEE-WHOLE ( addr u -- )  FALSE SEE-LINE ;
+VARIABLE KEPT-LIMIT
+: UP-TO ( fileid -- )  KEPT-LIMIT @ ['] SEE-LINE EACH-LINE-UP-TO ;
+: WHOLE ( fileid -- )  ['] SEE-WHOLE EACH-LINE ;
+: SEEN-IN-STRING ( xt -- addr u )  >R  S" " KEPT$ $!  LONG$ $@ SOURCE-FILE STRING-FILE R> EXECUTE  STRING-FILE CLOSE-FILE THROW  KEPT$ $@ ;
+: SEEN-ON-DISK ( xt -- addr u )  >R  LONG$ $@ S" long.txt" SAVE  S" " KEPT$ $!  S" long.txt" R/O OPEN-FILE THROW  DUP R> EXECUTE  CLOSE-FILE THROW  KEPT$ $@ ;
+: SEEN-BOTH ( addr u xt -- flag1 flag2 )  >R  2DUP R@ SEEN-IN-STRING STR=  -ROT R> SEEN-ON-DISK STR= ;
+: SEES ( addr u n -- flag1 flag2 )  KEPT-LIMIT !  ['] UP-TO SEEN-BOTH ;
+: SEES-WHOLE ( addr u -- flag1 flag2 )  ['] WHOLE SEEN-BOTH ;
+T{ S" " LONG$ $!  5 +XS 6 +XS 4 +XS  S" 5|cut 5|4|" 5 SEES -> TRUE TRUE }T
+T{ S" " LONG$ $!  255 +XS 256 +XS 257 +XS 3 +XS  S" 255|256|cut 256|3|" 256 SEES -> TRUE TRUE }T
+T{ S" " LONG$ $!  256 +XS 257 +XS 299 +XS 300 +XS 301 +XS 600 +XS 3 +XS  S" 256|257|299|300|cut 300|cut 300|3|" 300 SEES -> TRUE TRUE }T
+T{ S" " LONG$ $!  600 +XS 3 +XS 513 +XS  S" 600|3|513|" 1000 SEES -> TRUE TRUE }T
+T{ S" " LONG$ $!  600 +XS 3 +XS  S" 600|3|" SEES-WHOLE -> TRUE TRUE }T
+T{ S" long.txt" DELETE-FILE -> 0 }T
+
 : GARBLED-LINES ( -- fileid )  S" 6f6b0a6f6b0a636166e90a" HEX> S>FILE UTF8 STRICT OPEN-TEXT THROW ;
 T{ GARBLED-LINES ' 2DROP ' EACH-LINE CATCH NIP NIP -> -273 }T
 T{ -273 ERROR$ S" Unable to read line 3: Requires UTF-8 under UTF8 STRICT, not a malformed character." STR= -> TRUE }T
