@@ -1,6 +1,6 @@
 This page is for you if you already know Forth. It skips the stack and goes straight to what's different here: the choices Ian's Forth makes where the standard leaves one open, the tools it comes with, where its extra words come from and which of them are worth learning first, how to bring a program over from Gforth, and what Ian's Forth isn't. Each part links to the guide that goes further, and `HELP` explains any word at the prompt.
 
-Underneath, Ian's Forth is a Forth 2012 system, with the Core word set and all twelve of the optional ones, and the standard's own test suite runs against it on every commit. An extension never changes what a standard word does, so a standard program runs unchanged. What Ian's Forth adds is for everyday programs: files and folders, other programs, data formats, the network, a database, tasks, and a C interface.
+Underneath, Ian's Forth is a Forth 2012 system, with the Core word set and all twelve of the optional ones, and the standard's own test suite runs against it on every commit. An extension never changes what a standard word does, so a standard program runs unchanged unless it counts on another answer to one of the choices below. What Ian's Forth adds is for everyday programs: files and folders, other programs, data formats, the network, a database, tasks, and a C interface.
 
 ## The system's choices
 

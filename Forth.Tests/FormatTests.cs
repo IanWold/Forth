@@ -17,9 +17,11 @@ public class FormatTests {
 
     [Fact(Timeout = 60_000)]
     public void FormattedCLibraryTestsPass() {
-        var (status, output, errors) = Formatted.Run(Formatted.Root, ["--test", Path.Combine("Forth.Tests/Programs", FormattedRunner.Apart)], TestContext.Current.CancellationToken);
+        var file = Path.Combine("Forth.Tests/Programs", FormattedRunner.Apart);
+        var (status, output, errors) = Formatted.Run(Formatted.Root, ["--test", file], TestContext.Current.CancellationToken);
 
         Assert.True(status == 0, output + errors);
+        Assert.Empty(Suite.FindFailures(Path.Combine(Formatted.Root, file), Result.Ok, output + errors));
     }
 
     [Fact(Timeout = 60_000)]
