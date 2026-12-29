@@ -404,7 +404,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                         @media (max-width: 40rem) { flex-basis: 100%; max-width: none; }
                         input { margin: 0; }
                         input:focus { border-color: #88bc20; }
-                        ol { position: absolute; z-index: 2; left: 0; width: auto; max-height: 70vh; overflow-y: auto; margin: -3px 0 0; list-style: none; background: white; border: 0.1rem solid #d1d1d1; border-top: 0; border-radius: 0 0 0.4rem 0.4rem; }
+                        ol { position: absolute; z-index: 2; left: 0; width: auto; max-height: 70vh; overflow-y: auto; margin: -3px 0 0; list-style: none; background: white; border: 0.1rem solid #88bc20; border-top: 0; border-radius: 0 0 0.4rem 0.4rem; }
                         li { margin: 0; padding: 0.8rem 1.2rem; }
                         li:has(a) { padding: 0; }
                         a { display: block; padding: 0.8rem 1.2rem; color: #606c76; line-height: 1.5; white-space: normal; }
