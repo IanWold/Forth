@@ -23,6 +23,8 @@ ALSO NET
 8080 ' HELLO HTTP-SERVE
 ```
 
+Save this as `hello.fth`, run `ians-forth hello.fth`, and visit `http://localhost:8080/Ian` to see `Hello, Ian!`.
+
 ## Getting Started
 
 **On Linux or macOS:**
