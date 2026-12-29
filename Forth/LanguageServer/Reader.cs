@@ -50,6 +50,7 @@ internal class Reader(Func<string, string[]?> open) {
             catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) {
             }
             catch (Exception exception) when (exception is not (OutOfMemoryException or OperationCanceledException)) {
+                analysis.Complete = false;
                 analysis.Diagnostics.Add(new(full, 0, 0, 0, Severity.Error, $"Internal error: {exception.Message}", Errors.Unsupported.ToString()));
             }
         }

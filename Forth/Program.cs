@@ -68,6 +68,9 @@ switch (args) {
     case ["--mcp"]:
         return McpServer.Serve();
 
+    case ["--check", "--strict", ..]:
+        return Ended(LanguageServer.Check(args[2..], json ? output : null, strict: true), output);
+
     case ["--check", ..]:
         return Ended(LanguageServer.Check(args[1..], json ? output : null), output);
 

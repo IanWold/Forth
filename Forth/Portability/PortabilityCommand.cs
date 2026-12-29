@@ -41,7 +41,7 @@ internal static class PortabilityCommand {
 
             read.Add(file);
 
-            guessing |= analysis.Guessing;
+            guessing |= analysis.Guessing || !analysis.Complete;
             
             order.AddRange(analysis.Documents.Keys.Except(order));
             found.AddRange(Portability.Find(analysis).Where(finding => places.Add($"{finding.File}:{finding.Line}:{finding.Start}")));

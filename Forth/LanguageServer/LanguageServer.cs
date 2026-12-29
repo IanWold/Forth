@@ -29,39 +29,59 @@ internal class LanguageServer(Stream input, Stream output) {
         return new LanguageServer(input, output).Run();
     }
 
-    public static int Check(string[] files, Output? json = null) {
+    public static int Check(string[] files, Output? json = null, bool strict = false) {
         var report = json is null ? null : new JsonReport();
-        var status = Check(files, report);
+        var status = Check(files, report, strict);
 
         report?.Write(json!);
 
         return status;
     }
 
-    private static int Check(string[] files, JsonReport? report) {
+    private static int Check(string[] files, JsonReport? report, bool strict) {
         if (files.Length == 0) {
-            Fail("Usage: ians-forth --check FILE...");
+            Fail("Usage: ians-forth --check FILE..., or ians-forth --check --strict FILE...");
             return 2;
         }
 
         HashSet<string> seen = [];
         var failed = false;
+        var complete = true;
 
         foreach (var file in files) {
             if (!WorkingFolder.TryFull(file, out _)) {
                 Fail($"Unable to read {file}: {WorkingFolder.Deleted}", file);
                 failed = true;
+                complete = false;
                 continue;
             }
 
             if (!File.Exists(file)) {
                 Fail($"File not found: {file}", file);
                 failed = true;
+                complete = false;
                 continue;
             }
 
             var analysis = new Reader(Disk).Read(file);
             var order = analysis.Documents.Keys.ToList();
+
+            if (!analysis.Documents.ContainsKey(analysis.Main)) {
+                Fail($"Unable to read {file}", file);
+                failed = true;
+                complete = false;
+                continue;
+            }
+
+            complete &= analysis.Complete;
+
+            if (strict) {
+                for (var i = 0; i < analysis.Diagnostics.Count; i++) {
+                    if (analysis.Diagnostics[i] is { Code: "stopped" or "outside-folder" or "too-deep" } unread) {
+                        analysis.Diagnostics[i] = unread with { Severity = Severity.Error };
+                    }
+                }
+            }
 
             foreach (var diagnostic in analysis.Diagnostics.Where(diagnostic => !analysis.Documents.TryGetValue(diagnostic.File, out var document) || document.Package is null).OrderBy(diagnostic => order.IndexOf(diagnostic.File)).ThenBy(diagnostic => diagnostic.Line).ThenBy(diagnostic => diagnostic.Start)) {
                 var place = $"{Words.Shown(diagnostic.File)}:{diagnostic.Line + 1}:{diagnostic.Start + 1}";
@@ -87,7 +107,9 @@ internal class LanguageServer(Stream input, Stream output) {
             }
         }
 
-        return failed ? 1 : 0;
+        report?["complete"] = complete;
+
+        return failed || strict && !complete ? 1 : 0;
 
         void Fail(string message, string? file = null) {
             if (report is not null) {

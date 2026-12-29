@@ -1,0 +1,3 @@
+\ Command line: ians-forth --check --strict --json check-notes.fth
+\ Output: {"format":1,"release":null,"complete":false,"diagnostics":[{"code":"outside-folder","severity":"error","file":"check-notes.fth","line":5,"column":1,"message":"INCLUDE: Not read, since ../tester.fth is outside the folder of check-notes.fth.","trace":[]},{"code":"stack-comment","severity":"warning","file":"check-notes.fth","line":9,"column":1,"message":"HALF says ( n -- n ) but leaves 2 items.","trace":[]},{"code":-13,"severity":"note","file":"check-notes.fth","line":12,"column":4,"message":"KILOMETRE: Unable to recognize word.","trace":[]}]}
+\ Exit code: 1

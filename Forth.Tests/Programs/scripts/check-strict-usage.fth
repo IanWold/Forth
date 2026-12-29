@@ -1,0 +1,3 @@
+\ Command line: ians-forth --check --strict
+\ Error: Usage: ians-forth --check FILE..., or ians-forth --check --strict FILE...
+\ Exit code: 2
