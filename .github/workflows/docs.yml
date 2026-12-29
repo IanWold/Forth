@@ -7,6 +7,7 @@ on:
     - "BuildWebsite.cs"
     - "Docs/**"
     - "Forth/**"
+    - "Packages/**"
     - ".github/workflows/docs.yml"
   release:
     types: [ published ]
@@ -22,6 +23,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact_id }}
     steps:
     - name: Find the latest release
       id: latest
@@ -51,6 +54,7 @@ jobs:
     - name: Put main's site under next
       run: mv main/WebsiteOutput release/WebsiteOutput/next
     - name: Upload site
+      id: upload
       uses: actions/upload-pages-artifact@v5
       with:
         path: release/WebsiteOutput
@@ -67,4 +71,31 @@ jobs:
     steps:
     - name: Deploy
       id: deployment
-      uses: actions/deploy-pages@v5
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ARTIFACT: ${{ needs.build.outputs.artifact }}
+        BUILD: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+      run: |
+        oidc="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r .value)"
+        echo "::add-mask::$oidc"
+        gh api --method POST "repos/$GITHUB_REPOSITORY/pages/deployments" -F artifact_id="$ARTIFACT" -f pages_build_version="$BUILD" -f oidc_token="$oidc" > "$RUNNER_TEMP/deployment.json"
+        id="$(jq -r .id "$RUNNER_TEMP/deployment.json")"
+        echo "page_url=$(jq -r .page_url "$RUNNER_TEMP/deployment.json")" >> "$GITHUB_OUTPUT"
+        echo "Created deployment $id for $BUILD"
+        for try in $(seq 120); do
+          status="$(gh api "repos/$GITHUB_REPOSITORY/pages/deployments/$id" --jq .status || echo unknown)"
+          echo "$status"
+          case "$status" in
+            succeed)
+              exit 0
+              ;;
+            deployment_failed | deployment_content_failed | deployment_cancelled | deployment_lost)
+              echo "::error::The deployment ended with $status"
+              exit 1
+              ;;
+          esac
+          sleep 5
+        done
+        gh api --method POST "repos/$GITHUB_REPOSITORY/pages/deployments/$id/cancel" || true
+        echo "::error::The deployment didn't finish within 10 minutes, so it was cancelled"
+        exit 1

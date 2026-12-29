@@ -1,5 +1,5 @@
 <section class="container" style="text-align: center; padding-block: 10rem">
-    <h1><img src="./logo.svg" width="42" style="margin-bottom: -5px;"> Ian's Forth</h1>
+    <h1><img src="./logo.svg" alt="" width="42" style="margin-bottom: -5px;"> Ian's Forth</h1>
     <p>
         A modern, general-purpose Forth for everyday programming
         <br/>

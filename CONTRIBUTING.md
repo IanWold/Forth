@@ -132,7 +132,7 @@ A word is done when its contract, its help, its examples and its tests agree.
 
 The docs are prose with small, tested examples, rather than lists of words, since the reference lists every word and a guide shows what you can do with them.
 
-The docs for a change go in the same pull request as the change: its help, and the guide that shows it.
+The docs for a change go in the same pull request as the change: its help, the guide that shows it, and, if it breaks programs, its old and new code in [Upgrading](Docs/Upgrading.md).
 
 A guide gets one task done for someone who knows the basics. Start with the smallest example that does it, and show what goes wrong as well, with the message that Ian's Forth prints. A tutorial teaches a word or two at a time, with something to try after each, and [Implementing the Game Snake](Docs/Snake.md) is a good one to copy. A word's exact contract goes in its help, and its first sentence should make sense on its own, since `--search` shows only that sentence.
 

@@ -1,0 +1,115 @@
+Before version 1.0, a release can change a word in a way that breaks programs. [Design Principles](Design.md#compatibility) allows that when the change makes the language more consistent. This page lists those changes by release, newest first. Each one shows the old code with the error it gives now, and then the code to write instead.
+
+Error codes, exit statuses and the members of `--json`'s documents stay the same from one release to the next. The text of a message can change in any release. A program or a test that checks for an error should compare its code.
+
+## Upgrading to the next release
+
+### Random numbers
+
+CHOOSE is now RANDOM, and the old RANDOM is now RND, as in Gforth. `x TO SEED` is now `x SEED!`, and no word reads the seed any more. These are the old words, with the errors they give now:
+
+```forth
+6 CHOOSE .  \ CHOOSE: Unable to recognize word.
+RANDOM 100 MOD .  \ RANDOM: Requires 1 value on the stack.
+42 TO SEED  \ TO: Unable to recognize SEED.
+```
+
+These are the new ones:
+
+```forth
+42 SEED!
+6 RANDOM 1+ .  \ 5
+RND 1 AND .  \ 1
+```
+
+An old RANDOM fails only when the stack is empty. When a number is on the stack, RANDOM takes it as its limit. Search a program for RANDOM, rather than wait for an error. If the definition has a stack comment, the checker warns about it:
+
+```forth
+: D6 ( -- n )  RANDOM 6 MOD 1+ ;
+\ Warning: D6 says ( -- n ) but takes 1 item and leaves 1.
+```
+
+### The stack, flags and colors
+
+CLEAR is now CLEARSTACK, as in Gforth. NOT is gone, and `0=` does what it did. RESET-STYLE is gone too, and DEFAULT-COLOR does what it did.
+
+```forth
+1 2 3 CLEAR  \ CLEAR: Unable to recognize word.
+5 NOT .  \ NOT: Unable to recognize word.
+RESET-STYLE  \ RESET-STYLE: Unable to recognize word.
+```
+
+```forth
+1 2 3 CLEARSTACK DEPTH .  \ 0
+5 0= .  \ 0
+DEFAULT-COLOR
+```
+
+### Floating point
+
+The floating-point words without an F at the start are gone. Use the word that each one was another name for. SQRT is FSQRT, and POW is F**. The others are SIN, COS, TAN, ASIN, ACOS, ATAN, ATAN2, SINH, COSH, TANH, ROUND, TRUNC, EXP and LN. Each of those takes an F at the start, as FSIN does.
+
+```forth
+2E SQRT F.  \ SQRT: Unable to recognize word.
+2E FSQRT F.  \ 1.4142135623731
+2E 3E F** F.  \ 8.
+```
+
+### Definitions
+
+IMMEDIATE straight after `:NONAME` used to make the word before it immediate. It now throws exception -260, since a word without a name is never found while compiling:
+
+```forth
+: HELLO ( -- )  ." Hello" ;
+:NONAME ( -- )  ." Bye" ; IMMEDIATE  \ IMMEDIATE: Requires a definition with a name.
+```
+
+Put IMMEDIATE straight after the named definition that it's for:
+
+```forth
+: SHOUT ( -- )  ." Hey" ; IMMEDIATE
+```
+
+### Tools
+
+`ians-forth --portability` lists the words that Gforth has too, such as `-ROT` and RANDOM, under "Gforth has them too:". They used to be under "Ian's Forth's own:". With `--json`, their group is `gforth`, where it was `ians-forth`. The report no longer has notes such as "(the standard's FSQRT)", since those other names are gone.
+
+```forth dice.fth
+: ROLL-DIE ( -- n )  6 RANDOM 1+ ;
+```
+
+```console
+$ ians-forth --portability dice.fth
+Words in dice.fth that aren't part of the Forth 2012 standard:
+
+Gforth has them too:
+  RANDOM  dice.fth:1:24
+
+Behavior that the standard leaves to each system, such as the size of a cell, isn't in this report: https://ian.wold.guru/Forth/portability.html#differences-that-catch-code-out
+```
+
+An error in code that [`-n`](Scripting.md#code-on-the-command-line) runs now gives its place the way an error in a file does. With `--json`, the place is in `file`, `line` and `column`, and the `message` no longer starts with it. For an error on line 3 of standard input, the message was `stdin:3: /: Division by zero.`, and the other three were null. Now the message is `/: Division by zero.`, and the place is `stdin`, 3 and 1. Without `--json`, the error reads `stdin:3:1: error: /: Division by zero. [-10]`. [JSON Output of the Command Line](JsonCliOutput.md) has the rest.
+
+## Upgrading to 0.12.0
+
+### Renamed words
+
+This section has only the words that 0.12.0 renamed. Words that run an xt for each item start with EACH-, and words whose main result is a flag end in `?`. JSON-EACH is now EACH-JSON, and it takes the path before the JSON:
+
+```forth
+ALSO JSON
+S\" {\"langs\":[\"en\",\"fr\"]}" S>JSON VALUE DOC
+: .PATH ( addr u -- )  TYPE SPACE ;
+DOC S" langs" ' .PATH JSON-EACH  \ JSON-EACH: Unable to recognize word.
+S" langs" DOC ' .PATH EACH-JSON  \ langs[0] langs[1]
+PREVIOUS
+```
+
+The other renamed words keep their stack effects. ZIP-FILES is EACH-ZIP-FILE, TAR-FILES is EACH-TAR-FILE, FILENAME-MATCH is FILENAME-MATCH?, and DIGEST= is DIGEST?. SERIAL-PORTS is EACH-SERIAL-PORT. It's in the serial package, and needs `REQUIRE serial` first. LOG is gone, since FLOG is the standard's name for it.
+
+```forth
+S" notes.txt" S" *.txt" FILENAME-MATCH .  \ FILENAME-MATCH: Unable to recognize word.
+S" notes.txt" S" *.txt" FILENAME-MATCH? .  \ -1
+1000E LOG F.  \ LOG: Unable to recognize word.
+1000E FLOG F.  \ 3.
+```
