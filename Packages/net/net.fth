@@ -378,7 +378,7 @@ PRIVATE
     record FILLED @ more + 1+  DUP record CAPACITY @ > IF
         record CAPACITY @ 2* MAX ROOM MAX
         record RECEIVED @ OVER C-REALLOC
-        DUP 0= IF  -59 THROW  THEN
+        DUP 0= IF  -59 S" Unable to allocate native memory." THROW$  THEN
         record RECEIVED !  record CAPACITY !  EXIT
     THEN
     DROP ;
@@ -843,7 +843,7 @@ WINDOWS [IF]
         record SENDS? IF
             record PAYLOAD @ record #PAYLOAD @ ENCODED {: body bodies :}
             bodies IF
-                0 bodies C-REALLOC  DUP 0= IF  -59 THROW  THEN  record RECEIVED !
+                0 bodies C-REALLOC  DUP 0= IF  -59 S" Unable to allocate native memory." THROW$  THEN  record RECEIVED !
                 body record RECEIVED @ bodies >NATIVE
             THEN
             bodies
@@ -1008,10 +1008,10 @@ WINDOWS [IF]
     : STREAM-READ ( addr u n record -- u2 ior )
         NIP {: addr length record :}
         length 0= IF  0 0 EXIT  THEN
-        record HANDLE @ WIN-AVAILABLE  0= IF  DROP 0 -70 EXIT  THEN
-        ?DUP 0= IF  0  record CUT-SHORT? -70 AND  EXIT  THEN
+        record HANDLE @ WIN-AVAILABLE  0= IF  DROP 0 -70 S" Unable to read the answer from the server." IOR$ EXIT  THEN
+        ?DUP 0= IF  0  record CUT-SHORT? -70 AND  S" Requires the whole answer, but the connection ended early." IOR$  EXIT  THEN
         {: available :}
-        record HANDLE @ record RECEIVED @ length available MIN ROOM MIN WIN-READ  0= IF  DROP 0 -70 EXIT  THEN
+        record HANDLE @ record RECEIVED @ length available MIN ROOM MIN WIN-READ  0= IF  DROP 0 -70 S" Unable to read the answer from the server." IOR$ EXIT  THEN
         {: count :}
         record RECEIVED @ addr count NATIVE>
         count record CONSUMED +!
@@ -1116,7 +1116,7 @@ WINDOWS [IF]
 
     : GROWN-IN ( secure -- )
         {: secure :}
-        secure INCOMING @  secure INCOMING-ROOM @ 2*  C-REALLOC  DUP 0= IF  -59 THROW  THEN
+        secure INCOMING @  secure INCOMING-ROOM @ 2*  C-REALLOC  DUP 0= IF  -59 S" Unable to allocate native memory." THROW$  THEN
         secure INCOMING !  secure INCOMING-ROOM @ 2* secure INCOMING-ROOM ! ;
 
     : GATHERED-IN ( n secure -- u ior )
@@ -1221,7 +1221,7 @@ WINDOWS [IF]
         CONNECT-LIMIT DUE secure HANDSHAKE-DUE !
         host hosts port OPEN-SOCKET secure CARRIER !
         BLOCK-SIZE NATIVE-ALLOCATE THROW  DUP secure BLOCK !  BLOCK-SIZE NATIVE-ZERO
-        0 ROOM C-REALLOC  DUP 0= IF  -59 THROW  THEN  secure INCOMING !  ROOM secure INCOMING-ROOM !
+        0 ROOM C-REALLOC  DUP 0= IF  -59 S" Unable to allocate native memory." THROW$  THEN  secure INCOMING !  ROOM secure INCOMING-ROOM !
         STAGE CHARS ALLOCATE THROW secure STAGING !
         CONTEXT-FLAGS secure WANTED !
         secure CREDENTIALS-ACQUIRED
@@ -1263,9 +1263,9 @@ WINDOWS [IF]
             secure #INCOMING @ IF  secure DECRYPTED  ELSE  INCOMPLETE-MESSAGE  THEN {: status :}
             status INCOMPLETE-MESSAGE = IF
                 due REMAINING secure GATHERED-IN  ?DUP IF  NIP 0 SWAP EXIT  THEN
-                0= IF  0 -70 EXIT  THEN
+                0= IF  0 -70 S" Requires the server to close TLS first, but the connection ended." IOR$ EXIT  THEN
             ELSE
-                status 0<>  status CONTEXT-EXPIRED <> AND  status RENEGOTIATE <> AND IF  0 -70 EXIT  THEN
+                status 0<>  status CONTEXT-EXPIRED <> AND  status RENEGOTIATE <> AND IF  0 -70 S" Unable to decrypt what the server sent." IOR$ EXIT  THEN
                 secure TAKEN-PLAIN
                 status CONTEXT-EXPIRED = IF  TRUE secure ENDED !  THEN
                 status RENEGOTIATE = IF  FALSE secure NEGOTIATED  THEN
@@ -1287,7 +1287,7 @@ WINDOWS [IF]
         trailer KIND-TRAILER out header + count +  2 AT-INPUTS secure AT SLOT  SLOT!
         0 KIND-EMPTY 0  3 AT-INPUTS secure AT SLOT  SLOT!
         AT-INPUTS secure AT 4 AT-INPUT secure AT LISTED-SLOTS
-        AT-CONTEXT secure AT 0 AT-INPUT secure AT 0 ENCRYPT IF  -75 EXIT  THEN
+        AT-CONTEXT secure AT 0 AT-INPUT secure AT 0 ENCRYPT IF  -75 S" Unable to encrypt what's written to the connection." IOR$ EXIT  THEN
         out
         0 AT-INPUTS secure AT SLOT NATIVE-L@  1 AT-INPUTS secure AT SLOT NATIVE-L@ +  2 AT-INPUTS secure AT SLOT NATIVE-L@ +
         NATIVE>BYTES secure CARRIER @ WRITE-FILE ;
@@ -1423,7 +1423,7 @@ WINDOWS [IF]
 
     : SHARED ( -- a )
         SHARING @ ?DUP IF  EXIT  THEN
-        SHARE-INIT DUP 0= IF  -59 THROW  THEN
+        SHARE-INIT DUP 0= IF  -59 S" Unable to start curl." THROW$  THEN
         DUP 1 2 SHARE-SET DROP
         DUP SHARING ! ;
 
@@ -1512,7 +1512,7 @@ WINDOWS [IF]
 
     : READABLE-URL ( record -- )
         {: record :}
-        URL-INIT DUP 0= IF  -59 THROW  THEN  {: parser :}
+        URL-INIT DUP 0= IF  -59 S" Unable to start curl." THROW$  THEN  {: parser :}
         parser 0 record HOP-URL @ record #HOP-URL @ 0 URL-SET
         parser URL-CLEANUP
         IF  -275 record TARGET @ record #TARGET @ S" Requires a URL that libcurl can read, not %s." FORMAT THROW$  THEN ;
@@ -1523,7 +1523,7 @@ WINDOWS [IF]
         record SPLIT-URL 2DROP
         STARTED-CURL
         record READABLE-URL
-        EASY-INIT DUP 0= IF  -59 THROW  THEN
+        EASY-INIT DUP 0= IF  -59 S" Unable to start curl." THROW$  THEN
         DUP record HANDLE !  {: easy :}
         256 NATIVE-ALLOCATE THROW  DUP record SCRATCH !  0 OVER NATIVE-C!
         easy OPT-ERRORBUFFER ROT SET-POINTER DROP
@@ -1568,7 +1568,7 @@ WINDOWS [IF]
 
     : CONNECTED ( record -- multi )
         DUP CONNECTION @ ?DUP IF  NIP EXIT  THEN
-        MULTI-INIT DUP 0= IF  -59 THROW  THEN
+        MULTI-INIT DUP 0= IF  -59 S" Unable to start curl." THROW$  THEN
         TUCK SWAP CONNECTION ! ;
 
     : TRANSFERRED ( record -- n )
@@ -1642,7 +1642,7 @@ WINDOWS [IF]
             due OVERDUE? IF  0 -292 EXIT  THEN
             due SLICE record STEPPED
         REPEAT
-        record PENDING 0= IF  0  record RESULT @ IF  -70  ELSE  0  THEN  EXIT  THEN
+        record PENDING 0= IF  0  record RESULT @ IF  -70 S" Unable to read the answer from the server." IOR$  ELSE  0  THEN  EXIT  THEN
         record PENDING length MIN {: count :}
         record RECEIVED @ record CONSUMED @ +  addr  count NATIVE>
         count record CONSUMED +!
@@ -1697,7 +1697,7 @@ WINDOWS [IF]
             due OVERDUE? IF  0 -292 EXIT  THEN
             1 due SLICE secure WAITED
         REPEAT
-        IF  DROP 0 -70 EXIT  THEN
+        IF  DROP 0 -70 S" Unable to read the TLS connection." IOR$ EXIT  THEN
         {: count :}
         secure BUFFER-OF @ addr count NATIVE>
         count 0 ;
@@ -1709,7 +1709,7 @@ WINDOWS [IF]
             DUP CURL-AGAIN = IF
                 2DROP 4 50 secure WAITED
             ELSE
-                IF  DROP 2DROP -75 EXIT  THEN
+                IF  DROP 2DROP -75 S" Unable to write to the TLS connection." IOR$ EXIT  THEN
                 /STRING
             THEN
         REPEAT
@@ -1746,7 +1746,7 @@ WINDOWS [IF]
         256 NATIVE-ALLOCATE THROW  DUP secure ERRORS-OF !  0 SWAP NATIVE-C!
         ROOM NATIVE-ALLOCATE THROW secure BUFFER-OF !
         8 NATIVE-ALLOCATE THROW secure POLLING !
-        EASY-INIT DUP 0= IF  -59 THROW  THEN  DUP secure CURL-OF !  {: easy :}
+        EASY-INIT DUP 0= IF  -59 S" Unable to start curl." THROW$  THEN  DUP secure CURL-OF !  {: easy :}
         easy OPT-ERRORBUFFER secure ERRORS-OF @ SET-POINTER DROP
         easy OPT-URL host hosts port SECURE-URL SET-TEXT DROP
         easy OPT-NOSIGNAL 1 SET-NUMBER DROP
@@ -1755,7 +1755,7 @@ WINDOWS [IF]
         easy OPT-SSL-ENABLE-ALPN 0 SET-NUMBER DROP
         easy OPT-PROXY S" " SET-TEXT DROP
         easy TRUSTED
-        MULTI-INIT DUP 0= IF  -59 THROW  THEN  DUP secure MULTI-OF !  {: multi :}
+        MULTI-INIT DUP 0= IF  -59 S" Unable to start curl." THROW$  THEN  DUP secure MULTI-OF !  {: multi :}
         multi easy MULTI-ADD DROP
         BEGIN
             multi MULTI-PERFORM DROP
@@ -2261,7 +2261,7 @@ END-INTERFACE MESSAGES
     ws CONTROL-OP @ 9 = IF  ws CONTROL ws #CONTROL @ 10 ws FRAME-SENT EXIT  THEN
     ws CONTROL-OP @ 8 = IF
         TRUE ws CLOSING !
-        ws #CONTROL @ 1 = IF  -70 EXIT  THEN
+        ws #CONTROL @ 1 = IF  -70 S" Requires a WebSocket close frame with a 2-byte code, but it has 1 byte." IOR$ EXIT  THEN
         ws CLOSE-SENT @ IF  0 EXIT  THEN
         TRUE ws CLOSE-SENT !
         ws CONTROL ws #CONTROL @ 2 MIN 8 ws FRAME-SENT DROP
@@ -2287,14 +2287,14 @@ END-INTERFACE MESSAGES
     first $0F AND {: opcode :}
     first $80 AND 0<> {: fin :}
     0 ws #HELD !
-    first $70 AND  second $80 AND OR  length 0< OR IF  -70 EXIT  THEN
+    first $70 AND  second $80 AND OR  length 0< OR IF  -70 S" Requires a WebSocket frame without reserved bits or a mask." IOR$ EXIT  THEN
     opcode 8 AND IF
-        fin 0=  length 125 > OR  opcode 10 > OR IF  -70 EXIT  THEN
+        fin 0=  length 125 > OR  opcode 10 > OR IF  -70 S" Requires a whole WebSocket control frame of at most 125 bytes." IOR$ EXIT  THEN
         opcode ws CONTROL-OP !  length ws LEFT !  0 ws #CONTROL !  2 ws PHASE !
         0 EXIT
     THEN
-    opcode 2 > IF  -70 EXIT  THEN
-    opcode 0= ws OPENED-MESSAGE @ <> IF  -70 EXIT  THEN
+    opcode 2 > IF  -70 opcode S" Requires a WebSocket frame with a known opcode, not %d." FORMAT IOR$ EXIT  THEN
+    opcode 0= ws OPENED-MESSAGE @ <> IF  -70 S" Requires a WebSocket message's frames in order." IOR$ EXIT  THEN
     fin 0= ws OPENED-MESSAGE !
     fin ws FINAL !
     length ws LEFT !
@@ -2308,7 +2308,7 @@ END-INTERFACE MESSAGES
     ?DUP IF  NIP EXIT  THEN
     0= IF
         ws #HELD @ 0=  ws OPENED-MESSAGE @ 0= AND IF  TRUE ws CLOSING !  0 EXIT  THEN
-        -70 EXIT
+        -70 S" Requires the rest of the WebSocket frame, but the connection ended." IOR$ EXIT
     THEN
     ws #HELD @ ws HEAD-NEEDED = IF  ws PARSED EXIT  THEN
     0 ;
@@ -2319,7 +2319,7 @@ END-INTERFACE MESSAGES
     ws CONTROL ws #CONTROL @ CHARS +  ws LEFT @  due REMAINING ws CARRIED @ READ-WITHIN
     OVER ws #CONTROL +!  OVER NEGATE ws LEFT +!
     ?DUP IF  NIP EXIT  THEN
-    0= IF  -70 EXIT  THEN
+    0= IF  -70 S" Requires the rest of the WebSocket frame, but the connection ended." IOR$ EXIT  THEN
     0 ;
 
 : STEPPED-FRAME ( deadline ws -- ior )
@@ -2338,7 +2338,7 @@ END-INTERFACE MESSAGES
             addr  length ws LEFT @ MIN  due REMAINING ws CARRIED @ READ-WITHIN
             OVER NEGATE ws LEFT +!
             ?DUP IF  NIP 0 SWAP EXIT  THEN
-            DUP 0= IF  DROP 0 -70 EXIT  THEN
+            DUP 0= IF  DROP 0 -70 S" Requires the rest of the WebSocket frame, but the connection ended." IOR$ EXIT  THEN
             0 EXIT
         THEN
         due ws STEPPED-FRAME ?DUP IF  0 SWAP EXIT  THEN
@@ -2356,7 +2356,7 @@ END-INTERFACE MESSAGES
 : WS-WRITE ( addr u ws -- ior )
     {: from count ws :}
     count 0= IF  0 EXIT  THEN
-    ws CLOSE-SENT @ IF  -75 EXIT  THEN
+    ws CLOSE-SENT @ IF  -75 S" Requires an open WebSocket, but its close has been sent." IOR$ EXIT  THEN
     from count  ws BINARY @ IF  2  ELSE  1  THEN  ws FRAME-SENT ;
 
 : WS-CLOSED ( ws -- ior )

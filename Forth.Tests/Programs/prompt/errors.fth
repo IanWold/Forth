@@ -32,7 +32,7 @@ DECIMAL
 100000000 ALLOT                     \ Error: ALLOT: Not enough memory.
 -100000000 ALLOT                    \ Error: ALLOT: Cannot release more memory than was allotted.
 0 EXECUTE                           \ Error: EXECUTE: Invalid execution token.
-0 BLOCK                             \ Error: BLOCK: Invalid block number.
+0 BLOCK                             \ Error: BLOCK: Requires a block number from 1 to 2147483647, not 0.
 UPDATE                              \ Error: UPDATE: Requires a current block buffer.
 
 ' NONSENSE                          \ Error: ': Unable to recognize NONSENSE.

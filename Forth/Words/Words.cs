@@ -150,7 +150,7 @@ internal static partial class Words {
         }
 
         if (--state.Depth < state.CaughtDepth) {
-            state.Forget(state.Depth + 1);
+            state.Returned(state.Depth + 1);
         }
 
         return Result.Ok;
@@ -940,7 +940,7 @@ internal static partial class Words {
         }
 
         if (!state.Memory.TryHand(length, out var address)) {
-            return Errors.Thrown(-59);
+            return Errors.Unallocated(length);
         }
 
         state.Memory.Store(address, text);

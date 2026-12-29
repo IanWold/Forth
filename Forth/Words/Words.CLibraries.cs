@@ -768,13 +768,13 @@ internal static partial class Words {
         ] =
             Take((state, size) => {
                 if (size < 0) {
-                    state.Stack.Push(0, -59);
+                    state.Stack.Push(0, state.Ior(-59, $"Requires a size of at least 0 bytes, not {size}."));
                     return Result.Ok;
                 }
 
                 var address = Native.Allocate(size);
 
-                state.Stack.Push(address, address == 0 ? -59 : 0);
+                state.Stack.Push(address, address == 0 ? state.Ior(-59, $"Unable to allocate {size} bytes of native memory.") : 0);
                 return Result.Ok;
             }),
         ["NATIVE-ALLOCATE-EXECUTE", """

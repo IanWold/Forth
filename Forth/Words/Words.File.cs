@@ -208,7 +208,7 @@ internal static partial class Words {
         ] =
             Take((state, id) => {
                 try {
-                    state.Stack.Push(state.CloseFile(id) ? 0 : -62);
+                    state.Stack.Push(state.CloseFile(id) ? 0 : state.Ior(state.Unopened(-62, id)));
                 }
                 catch (Refusal refusal) {
                     state.Stack.Push(state.Ior(refusal.Error));
@@ -236,7 +236,7 @@ internal static partial class Words {
             """
         ] =
             Text((state, name) => {
-                state.Stack.Push(Attempt(state, () => state.FileSystem.Delete(name), -64));
+                state.Stack.Push(Attempt(state, () => state.FileSystem.Delete(name), -64, $"delete {name}", name));
 
                 return Result.Ok;
             }),
@@ -262,7 +262,7 @@ internal static partial class Words {
                 var source = ReadText(state, from, fromLength).ToString();
                 var target = ReadText(state, to, toLength).ToString();
 
-                state.Stack.Push(Attempt(state, () => state.FileSystem.Rename(source, target), -72));
+                state.Stack.Push(Attempt(state, () => Rename(state, source, target), -72, $"rename {source} to {target}", source));
 
                 return Result.Ok;
             }),
@@ -295,7 +295,7 @@ internal static partial class Words {
                 var source = ReadText(state, from, fromLength).ToString();
                 var target = ReadText(state, to, toLength).ToString();
 
-                state.Stack.Push(Attempt(state, () => state.FileSystem.Replace(source, target), Errors.ReplaceFileFailed));
+                state.Stack.Push(Attempt(state, () => state.FileSystem.Replace(source, target), Errors.ReplaceFileFailed, $"replace {target} with {source}", source));
 
                 return Result.Ok;
             }),
@@ -354,7 +354,7 @@ internal static partial class Words {
         ] =
             Text((state, name) => {
                 try {
-                    state.Stack.Push(0, state.FileSystem.Status(name) == PathKind.None ? -67 : 0);
+                    state.Stack.Push(0, state.FileSystem.Status(name) == PathKind.None ? state.Ior(Errors.NotFound(-67, "File or folder", name)) : 0);
                 }
                 catch (Refusal refusal) {
                     state.Stack.Push(0, state.Ior(refusal.Error));
@@ -363,7 +363,7 @@ internal static partial class Words {
                     return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
-                    state.Stack.Push(0, Failed(state, -67, exception));
+                    state.Stack.Push(0, state.Ior(Errors.Unable(-67, $"find {name}", exception)));
                 }
 
                 return Result.Ok;
@@ -433,7 +433,7 @@ internal static partial class Words {
                     return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
-                    state.Stack.Push(Failed(state, Errors.CopyFileFailed, exception));
+                    state.Stack.Push(state.Ior(Explained(state.FileSystem, Errors.CopyFileFailed, exception, $"copy {source} to {target}", source)));
                 }
 
                 return Result.Ok;
@@ -461,11 +461,13 @@ internal static partial class Words {
             Text((state, name) => {
                 try {
                     state.Stack.Push(state.FileSystem.Modified(name), 0);
-                    return Result.Ok;
                 }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
-
-                state.Stack.Push(0, Errors.FileModifiedFailed);
+                catch (Interruption interruption) when (interruption is not Refusal) {
+                    return interruption.Error;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+                    state.Stack.Push(0, state.Ior(Explained(state.FileSystem, Errors.FileModifiedFailed, exception, $"find when {name} changed", name, PathKind.None)));
+                }
 
                 return Result.Ok;
             }),
@@ -496,11 +498,13 @@ internal static partial class Words {
             Text((state, name) => {
                 try {
                     state.Stack.Push(state.FileSystem.Mode(name), 0);
-                    return Result.Ok;
                 }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
-
-                state.Stack.Push(0, Errors.FileModeFailed);
+                catch (Interruption interruption) when (interruption is not Refusal) {
+                    return interruption.Error;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+                    state.Stack.Push(0, state.Ior(Explained(state.FileSystem, Errors.FileModeFailed, exception, $"find the permissions of {name}", name, PathKind.None)));
+                }
 
                 return Result.Ok;
             }),
@@ -544,7 +548,7 @@ internal static partial class Words {
 
                 var name = ReadText(state, address, length).ToString();
 
-                stateStack.Push(Attempt(state, () => state.FileSystem.SetMode(name, mode), Errors.SetFileModeFailed));
+                stateStack.Push(Attempt(state, () => state.FileSystem.SetMode(name, mode), Errors.SetFileModeFailed, $"change the permissions of {name}", name, PathKind.None));
 
                 return Result.Ok;
             }),
@@ -566,7 +570,7 @@ internal static partial class Words {
             See also: REPOSITION-FILE, FILE-SIZE, SEEKER
             """
         ] =
-            WithFile(-65, (state, file) => PushDoubleCell(state.Stack, (UInt128)file.Position), 2),
+            WithFile(-65, "find the position in", "a position", (state, file) => PushDoubleCell(state.Stack, (UInt128)file.Position), 2),
 
         ["FILE-SIZE", """
             ( fileid -- ud ior )
@@ -585,7 +589,7 @@ internal static partial class Words {
             See also: RESIZE-FILE, FILE-POSITION, SEEKER
             """
         ] =
-            WithFile(-66, (state, file) => PushDoubleCell(state.Stack, (UInt128)file.Length), 2),
+            WithFile(-66, "find the size of", "a size", (state, file) => PushDoubleCell(state.Stack, (UInt128)file.Length), 2),
 
         ["FLUSH-FILE", """
             ( fileid -- ior )
@@ -606,7 +610,7 @@ internal static partial class Words {
             See also: CLOSE-FILE, WRITE-FILE, WRITER, SYNC-FILE
             """
         ] =
-            WithFile(-68, (_, file) => file.Flush(), 0),
+            WithFile(-68, "flush", null, (_, file) => file.Flush(), 0),
 
         ["SYNC-FILE", """
             ( fileid -- ior )
@@ -633,7 +637,7 @@ internal static partial class Words {
         ] =
             Take((state, id) => {
                 if (!state.TryGetFile(id, out var file)) {
-                    state.Stack.Push(-68);
+                    state.Stack.Push(state.Ior(state.Unopened(-68, id)));
                     return Result.Ok;
                 }
 
@@ -659,7 +663,7 @@ internal static partial class Words {
                     return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException or UnauthorizedAccessException) {
-                    state.Stack.Push(Failed(state, -68, exception));
+                    state.Stack.Push(state.Ior(Errors.Unable(-68, $"save {Errors.Fid(id)}", exception)));
                 }
 
                 return Result.Ok;
@@ -685,7 +689,7 @@ internal static partial class Words {
             See also: FILE-POSITION, FILE-SIZE, SEEKER
             """
         ] =
-            Positioning(-73, (file, position) => file.Position = position),
+            Positioning(-73, "position", (file, position) => file.Position = position),
 
         ["RESIZE-FILE", """
             ( ud fileid -- ior )
@@ -707,7 +711,7 @@ internal static partial class Words {
             See also: FILE-SIZE, REPOSITION-FILE, SEEKER
             """
         ] =
-            Positioning(-74, (file, size) => file.Resize(size)),
+            Positioning(-74, "size", (file, size) => file.Resize(size)),
 
         ["READ-FILE", """
             ( addr u1 fileid -- u2 ior )
@@ -732,7 +736,7 @@ internal static partial class Words {
             """,
             Waiting.When("When fileid is a socket, a pipe or a serial port, it waits until something arrives.")
         ] =
-            Transferring(-70, (state, file, address, length) => state.Stack.Push(Receive(state, file, address, length, exact: false)), 1),
+            Transferring(-70, false, (state, file, address, length) => state.Stack.Push(Receive(state, file, address, length, exact: false)), 1),
 
         ["READ-EXACTLY", """
             ( addr u1 fileid -- u2 ior )
@@ -767,7 +771,7 @@ internal static partial class Words {
                 }
 
                 if (!state.TryGetFile(id, out var file)) {
-                    stateStack.Push(0, -70);
+                    stateStack.Push(0, state.Ior(state.Unopened(-70, id)));
                     return Result.Ok;
                 }
 
@@ -776,7 +780,12 @@ internal static partial class Words {
                 try {
                     var count = Receive(state, file, address, length, exact: true);
 
-                    stateStack.Push(count, count < length ? Errors.EndOfFile : 0);
+                    stateStack.Push(
+                        count,
+                        count < length
+                            ? state.Ior(new Error(Errors.EndOfFile, $"Requires {length} characters, but the file ended after {count}."))
+                            : 0
+                    );
                 }
                 catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) {
                     file.Rewind();
@@ -785,7 +794,7 @@ internal static partial class Words {
                         return ((Interruption)exception).Error;
                     }
 
-                    stateStack.Push(0, exception is Refusal refusal ? state.Ior(refusal.Error) : Failed(state, -70, exception));
+                    stateStack.Push(0, state.Ior(exception is Refusal refusal ? refusal.Error : Transfer(-70, id, file, writes: false, exception)));
                 }
                 finally {
                     file.Unmark();
@@ -828,6 +837,7 @@ internal static partial class Words {
         ] =
             Transferring(
                 -71,
+                false,
                 (state, file, address, length) => {
                     file.Mark();
 
@@ -899,7 +909,7 @@ internal static partial class Words {
             """,
             Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
         ] =
-            Transferring(-75, (state, file, address, length) => file.Write(state.Memory.Span(address, length)), 0),
+            Transferring(-75, true, (state, file, address, length) => file.Write(state.Memory.Span(address, length)), 0),
 
         ["WRITE-LINE", """
             ( addr u fileid -- ior )
@@ -920,6 +930,7 @@ internal static partial class Words {
         ] =
             Transferring(
                 -76,
+                true,
                 (state, file, address, length) => {
                     var line = ArrayPool<long>.Shared.Rent(length + 1);
 
@@ -954,7 +965,9 @@ internal static partial class Words {
             Take((state, id) =>
                 state.TryGetFile(id, out var file) && file.Beneath is StreamFid { Path: string path }
                     ? Interpreter.IncludeFile(state, id, path)
-                    : new Error(Errors.FileError, "Invalid file.")),
+                    : file is null
+                        ? state.Unopened(Errors.FileError, id)
+                        : new Error(Errors.FileError, $"Requires a file id of a file on the disk, not {Errors.Fid(id)}.")),
 
         ["INCLUDED", """
             ( i*x addr u -- j*x )
@@ -1159,7 +1172,7 @@ internal static partial class Words {
         ] =
             Take((state, id) => {
                 if (!state.TryGetFile(id, out var file)) {
-                    return new Error(Errors.FileError, "Invalid file.");
+                    return state.Unopened(Errors.FileError, id);
                 }
 
                 try {
@@ -1235,7 +1248,7 @@ internal static partial class Words {
                 }
 
                 if (!state.TryGetFile(id, out var file)) {
-                    return new Error(Errors.FileError, "Invalid file.");
+                    return state.Unopened(Errors.FileError, id);
                 }
 
                 return Lines(state, file, visit, long.MaxValue);
@@ -1282,7 +1295,7 @@ internal static partial class Words {
                 }
 
                 if (!state.TryGetFile(id, out var file)) {
-                    return new Error(Errors.FileError, "Invalid file.");
+                    return state.Unopened(Errors.FileError, id);
                 }
 
                 return Lines(state, file, visit, limit);
@@ -1446,7 +1459,7 @@ internal static partial class Words {
                 var source = stateStack.Pop();
 
                 if (!state.TryGetFile(source, out var from) || !state.TryGetFile(target, out var to)) {
-                    stateStack.Push(Errors.CopyFidFailed);
+                    stateStack.Push(state.Ior(state.Unopened(Errors.CopyFidFailed, state.TryGetFile(source, out _) ? target : source)));
                     return Result.Ok;
                 }
 
@@ -1483,7 +1496,17 @@ internal static partial class Words {
                     return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) {
-                    stateStack.Push(Failed(state, Errors.CopyFidFailed, exception));
+                    stateStack.Push(
+                        state.Ior(
+                            Errors.Own(exception)
+                            ? new Error(Errors.CopyFidFailed, exception.Message)
+                            : !from.CanRead
+                                ? Errors.Unreadable(Errors.CopyFidFailed, source, from)
+                                : !to.CanWrite
+                                    ? Errors.Unwritable(Errors.CopyFidFailed, target, to)
+                                    : Errors.Unable(Errors.CopyFidFailed, $"copy {Errors.Fid(source)} to {Errors.Fid(target)}", exception)
+                        )
+                    );
                 }
 
                 return Result.Ok;
@@ -1530,13 +1553,13 @@ internal static partial class Words {
                 }
 
                 if (!state.TryGetFile(id, out var file)) {
-                    stateStack.Push(0, Errors.FileError);
+                    stateStack.Push(0, state.Ior(state.Unopened(Errors.FileError, id)));
                 }
                 else if (id is >= State.StandardInput and <= State.StandardError) {
-                    stateStack.Push(0, Errors.Unsupported);
+                    stateStack.Push(0, state.Ior(new Error(Errors.Unsupported, $"Requires a file id other than STDIN, STDOUT or STDERR, not {Errors.Fid(id)}.")));
                 }
                 else if (!file.CanRead && !file.CanWrite) {
-                    stateStack.Push(0, Errors.InvalidHandle);
+                    stateStack.Push(0, state.Ior(new Error(Errors.InvalidHandle, $"Requires a file id that reads or writes, not {Errors.Fid(id)}.")));
                 }
                 else {
                     stateStack.Push(state.OpenFile(new TextFid(file is TextFid text ? text.Inner : file, (encoding & Strict) != 0, owns: false)), 0);
@@ -1633,7 +1656,7 @@ internal static partial class Words {
         ] =
             Take((state, id) => {
                 if (!state.TryGetFile(id, out var file)) {
-                    return new Error(Errors.FileError, "Invalid file.");
+                    return state.Unopened(Errors.FileError, id);
                 }
 
                 state.Stack.Push(ReferenceEquals(file.Beneath, file) ? id : state.View(id, file.Beneath));
@@ -1854,21 +1877,22 @@ internal static partial class Words {
             stateStack.Push(0, state.Ior(new Error(failure, $"File not found: {name}")));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
-            stateStack.Push(0, state.Ior(new Error(failure, $"Unable to {(mode == FileMode.Open ? "open" : "create")} {name}: {Sentence(exception.Message)}")));
+            stateStack.Push(0, state.Ior(Errors.Unable(failure, $"{(mode == FileMode.Open ? "open" : "create")} {name}", exception)));
         }
 
         return Result.Ok;
     });
 
     [Inline]
-    private static Word WithFile(long failure, Action<State, Fid> action, int results) => new(state => {
+    private static Word WithFile(long failure, string doing, string? needs, Action<State, Fid> action, int results) => new(state => {
         if (state.Stack.Count < 1) {
             return Errors.Underflow(1);
         }
 
-        var ior = failure;
+        var id = state.Stack.Pop();
+        long ior;
 
-        if (state.TryGetFile(state.Stack.Pop(), out var file)) {
+        if (state.TryGetFile(id, out var file)) {
             try {
                 action(state, file);
                 state.Stack.Push(0);
@@ -1880,9 +1904,15 @@ internal static partial class Words {
             catch (Interruption interruption) {
                 return interruption.Error;
             }
-            catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException) {
-                ior = Failed(state, failure, exception);
+            catch (NotSupportedException exception) when (needs is not null && !Errors.Own(exception)) {
+                ior = state.Ior(new Error(failure, $"Requires a file id with {needs}, but {Errors.Fid(id)} has none."));
             }
+            catch (Exception exception) when (exception is IOException or NotSupportedException or ObjectDisposedException) {
+                ior = state.Ior(Errors.Unable(failure, $"{doing} {Errors.Fid(id)}", exception));
+            }
+        }
+        else {
+            ior = state.Ior(state.Unopened(failure, id));
         }
 
         for (var i = 0; i < results; i++) {
@@ -1894,7 +1924,7 @@ internal static partial class Words {
     });
 
     [Inline]
-    private static Word Positioning(long failure, Action<Fid, long> action) => new(state => {
+    private static Word Positioning(long failure, string what, Action<Fid, long> action) => new(state => {
         var stateStack = state.Stack;
         if (stateStack.Count < 3) {
             return Errors.Underflow(3);
@@ -1904,8 +1934,13 @@ internal static partial class Words {
         var high = stateStack.Pop();
         var position = DoubleCell(stateStack.Pop(), high);
 
-        if (!state.TryGetFile(id, out var file) || position > long.MaxValue) {
-            stateStack.Push(failure);
+        if (!state.TryGetFile(id, out var file)) {
+            stateStack.Push(state.Ior(state.Unopened(failure, id)));
+            return Result.Ok;
+        }
+
+        if (position > long.MaxValue) {
+            stateStack.Push(state.Ior(new Error(failure, $"Requires a {what} from 0 to {long.MaxValue}, not {(Int128)position}.")));
             return Result.Ok;
         }
 
@@ -1920,14 +1955,24 @@ internal static partial class Words {
             return interruption.Error;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or ObjectDisposedException) {
-            stateStack.Push(Failed(state, failure, exception));
+            stateStack.Push(
+                state.Ior(
+                    Errors.Own(exception)
+                    ? new Error(failure, exception.Message)
+                    : what == "size" && !file.CanWrite
+                        ? Errors.Unwritable(failure, id, file)
+                        : exception is NotSupportedException
+                            ? new Error(failure, $"Requires a file id with a {what}, but {Errors.Fid(id)} has none.")
+                            : Errors.Unable(failure, $"set the {what} of {Errors.Fid(id)}", exception)
+                )
+            );
         }
 
         return Result.Ok;
     });
 
     [Inline]
-    private static Word Transferring(long failure, Action<State, Fid, long, int> transfer, int results) => new(state => {
+    private static Word Transferring(long failure, bool writes, Action<State, Fid, long, int> transfer, int results) => new(state => {
         var stateStack = state.Stack;
         if (stateStack.Count < 3) {
             return Errors.Underflow(3);
@@ -1938,7 +1983,7 @@ internal static partial class Words {
             return Errors.Range();
         }
 
-        var ior = failure;
+        long ior;
 
         if (state.TryGetFile(id, out var file)) {
             var depth = stateStack.Count;
@@ -1954,12 +1999,15 @@ internal static partial class Words {
                 return interruption.Error;
             }
             catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) {
-                ior = Failed(state, failure, exception);
+                ior = state.Ior(Transfer(failure, id, file, writes, exception));
             }
 
             while (stateStack.Count > depth) {
                 stateStack.Pop();
             }
+        }
+        else {
+            ior = state.Ior(state.Unopened(failure, id));
         }
 
         for (var i = 0; i < results; i++) {
@@ -1970,28 +2018,52 @@ internal static partial class Words {
         return Result.Ok;
     });
 
-    private static long Attempt(State state, Action action, long failure) {
+    private static Error Transfer(long failure, long id, Fid file, bool writes, Exception exception) =>
+        Errors.Own(exception)
+        ? new Error(failure, exception.Message)
+        : writes && !file.CanWrite
+            ? Errors.Unwritable(failure, id, file)
+            : !writes && !file.CanRead
+                ? Errors.Unreadable(failure, id, file)
+                : Errors.Unable(failure, $"{(writes ? "write to" : "read")} {Errors.Fid(id)}", exception);
+
+    private static long Attempt(State state, Action action, long failure, string doing, string name, PathKind kind = PathKind.File) {
         try {
             action();
             return 0;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
-            return Failed(state, failure, exception);
+            return state.Ior(Explained(state.FileSystem, failure, exception, doing, name, kind));
         }
     }
 
-    private static long Failed(State state, long code, Exception exception) =>
-        state.Ior(exception is Refusal refusal ? refusal.Error : new Error(code, $"{Errors.Thrown(code).Text.TrimEnd('.')}: {Sentence(exception.Message)}"));
+    private static Error Explained(FileSystem system, long failure, Exception exception, string doing, string name, PathKind kind = PathKind.File) =>
+        exception is Refusal refusal
+        ? refusal.Error
+        : exception is FileNotFoundException or DirectoryNotFoundException
+            ? system.Kind(name) switch {
+                PathKind.None => Errors.NotFound(failure, kind == PathKind.Folder ? "Folder" : "File", name),
+                PathKind.Folder when kind == PathKind.File => new Error(failure, $"Requires a file, but {name} is a folder."),
+                PathKind.File when kind == PathKind.Folder => new Error(failure, $"Requires a folder, but {name} is a file."),
+                _ => Errors.Unable(failure, doing, exception),
+            }
+            : Errors.Unable(failure, doing, exception);
 
-    private static string Sentence(string text) =>
-        text.EndsWith('.') ? text : $"{text}.";
+    private static void Rename(State state, string source, string target) {
+        try {
+            state.FileSystem.Rename(source, target);
+        }
+        catch (IOException exception) when (exception is not (FileNotFoundException or DirectoryNotFoundException or Interruption) && !Errors.Own(exception) && state.FileSystem.Kind(target) != PathKind.None) {
+            throw new IOException($"Requires a new name, but there's already {target}.");
+        }
+    }
 
     private static Result Reading(State state, string name, Func<Fid, Result> read) {
         try {
             var id = state.FileSystem.Open(name, binary: false);
 
             try {
-                return state.TryGetFile(id, out var file) ? read(file) : new Error(Errors.FileError, "Invalid file.");
+                return state.TryGetFile(id, out var file) ? read(file) : state.Unopened(Errors.FileError, id);
             }
             finally {
                 state.CloseFile(id);
@@ -2038,7 +2110,7 @@ internal static partial class Words {
 
         Result Done() {
             if (!state.Memory.TryHand(count, out var address)) {
-                return Errors.Thrown(-59);
+                return Errors.Unallocated(count);
             }
 
             codes.AsSpan(0, count).CopyTo(state.Memory.Span(address, count));
@@ -2109,7 +2181,7 @@ internal static partial class Words {
                     }
 
                     if (length == capacity && !memory.TryResize(line, capacity = Math.Min(capacity * 2, limit))) {
-                        return Numbered(capacity > Memory.Limit ? Errors.TooLong() : Errors.Thrown(-59), number);
+                        return Numbered(capacity > Memory.Limit ? Errors.TooLong() : Errors.NoBlocks(), number);
                     }
 
                     memory[line + length++] = code;

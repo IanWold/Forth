@@ -386,7 +386,7 @@ T{ ' MEASURED CATCH -24 ERROR$ S" Requires a percentage from 0 to 100, not 100.5
 T{ ' NO-BIRD CATCH ' NO-NUMBER CATCH -24 ERROR$ S" Invalid numeric argument." STR= -> -24 -24 TRUE }T
 T{ ' EXECUTES-THROW CATCH -24 ERROR$ S" Requires a bird's name." STR= -> -24 TRUE }T
 
-TESTING THROW with the ior of a word that failed in the definition, and THROW$ without it
+TESTING THROW with the ior of a word that failed in the definition or in one it called, and THROW$ without it
 
 : OPENS ( -- )  S" no-such-bird.txt" R/O OPEN-FILE THROW  DROP ;
 : OPENS-REWORDED ( -- )  S" no-such-bird.txt" R/O OPEN-FILE  S" Unable to open the list." THROW$  DROP ;
@@ -406,16 +406,242 @@ MEMORY-SYSTEM VALUE BIRD-FILES
 
 T{ ' OPENS CATCH -69 ERROR$ S" File not found: no-such-bird.txt" STR= -> -69 TRUE }T
 T{ ' OPENS-REWORDED CATCH -69 ERROR$ S" Unable to open the list." STR= -> -69 TRUE }T
-T{ ' OPENS-ELSEWHERE CATCH -69 ERROR$ S" OPEN-FILE failed." STR= -> -69 TRUE }T
+T{ ' OPENS-ELSEWHERE CATCH -69 ERROR$ S" File not found: no-such-bird.txt" STR= -> -69 TRUE }T
 T{ ' OPENS-THEN-CATCHES CATCH -69 ERROR$ S" OPEN-FILE failed." STR= -> -69 TRUE }T
 T{ ' OPENS-TWICE CATCH -69 ERROR$ S" File not found: no-such-nest.txt" STR= -> -69 TRUE }T
 T{ ' CAUGHT-THEN-OPENS CATCH -24 ERROR$ S" Requires a bird's name." STR= -> -24 TRUE }T
 T{ ' OPENS-THEN-CAUGHT CATCH -24 ERROR$ S" Invalid numeric argument." STR= -> -24 TRUE }T
 T{ ' MISSES-THEN-REWORDS CATCH -69 ERROR$ S" Unable to find the birds: File not found: no-such-bird.txt" STR= -> -69 TRUE }T
 T{ ' READS-BADLY CATCH -273 ERROR$ S" Requires UTF-8 under UTF8 STRICT, not a malformed character." STR= -> -273 TRUE }T
-T{ ' READS-CLOSED CATCH -70 ERROR$ S" READ-FILE failed." STR= -> -70 TRUE }T
-T{ BIRD-FILES ' DELETES ' FILE-SYSTEM-EXECUTE CATCH NIP NIP -64 ERROR$ S" DELETE-FILE failed: " STRING-PREFIX? -> -64 TRUE }T
+T{ ' READS-CLOSED CATCH -70 ERROR$ S" Requires an open file id, but file id " STRING-PREFIX? -> -70 TRUE }T
+T{ BIRD-FILES ' DELETES ' FILE-SYSTEM-EXECUTE CATCH NIP NIP -64 ERROR$ S" File not found: no-such-bird.txt" STR= -> -64 TRUE }T
 T{ BIRD-FILES FREE -> 0 }T
+
+TESTING the reasons that iors keep, for THROW and ERROR$
+
+MEMORY-SYSTEM VALUE NESTS
+: STOCK ( -- )  S" Robin" S" robin.txt" SPIT-FILE  S" eggs" MAKE-DIR THROW  S" Blue" S" eggs/blue.txt" SPIT-FILE ;
+NESTS ' STOCK FILE-SYSTEM-EXECUTE
+: IN-NESTS ( xt -- n )  NESTS SWAP ['] FILE-SYSTEM-EXECUTE CATCH  DUP IF  NIP NIP  THEN ;
+: SAYS? ( n addr u -- n flag )  2>R DUP ERROR$ 2R> STR= ;
+: BEGINS? ( n addr u -- n flag )  2>R DUP ERROR$ 2R> STRING-PREFIX? ;
+: CLOSED-FILE ( -- fileid )  S" x" S>FILE DUP CLOSE-FILE THROW ;
+: WRITER-ONLY ( -- fileid )  S" robin.txt" W/O OPEN-FILE THROW ;
+: READER-ONLY ( -- fileid )  S" robin.txt" R/O OPEN-FILE THROW ;
+
+: DELETES-MISSING ( -- )  S" no-such-nest.txt" DELETE-FILE THROW ;
+: DELETES-FOLDER ( -- )  S" eggs" DELETE-FILE THROW ;
+: RENAMES-MISSING ( -- )  S" no-such-nest.txt" S" new.txt" RENAME-FILE THROW ;
+: RENAMES-ONTO ( -- )  S" robin.txt" S" eggs" RENAME-FILE THROW ;
+: REPLACES-MISSING ( -- )  S" no-such-nest.txt" S" robin.txt" REPLACE-FILE THROW ;
+: STATUS-MISSING ( -- )  S" no-such-nest.txt" FILE-STATUS NIP THROW ;
+: COPIES-MISSING ( -- )  S" no-such-nest.txt" S" copy.txt" COPY-FILE THROW ;
+: MODIFIED-MISSING ( -- )  S" no-such-nest.txt" FILE-MODIFIED NIP THROW ;
+: MODE-MISSING ( -- )  S" no-such-nest.txt" FILE-MODE NIP THROW ;
+: SETS-MODE-MISSING ( -- )  420 S" no-such-nest.txt" SET-FILE-MODE THROW ;
+: SETS-MODE-TOO-BIG ( -- )  99999 S" robin.txt" SET-FILE-MODE THROW ;
+: OPENS-DIR-MISSING ( -- )  S" no-such-nest" OPEN-DIR NIP THROW ;
+: OPENS-DIR-FILE ( -- )  S" robin.txt" OPEN-DIR NIP THROW ;
+: MAKES-DIR-ON-FILE ( -- )  S" robin.txt" MAKE-DIR THROW ;
+: DELETES-DIR-MISSING ( -- )  S" no-such-nest" DELETE-DIR THROW ;
+: DELETES-DIR-FULL ( -- )  S" eggs" DELETE-DIR THROW ;
+: DELETES-DIR-FILE ( -- )  S" robin.txt" DELETE-DIR THROW ;
+: DELETES-TREE-MISSING ( -- )  S" no-such-nest" DELETE-TREE THROW ;
+: VISITS ( addr u kind ior -- n )  NIP NIP NIP ;
+: WALKS-MISSING ( -- )  S" no-such-nest" ['] VISITS EACH-PATH THROW ;
+: WRITES-READER ( -- )  S" x" READER-ONLY WRITE-FILE THROW ;
+: READS-WRITER ( -- )  PAD 1 WRITER-ONLY READ-FILE NIP THROW ;
+: RESIZES-READER ( -- )  0. READER-ONLY RESIZE-FILE THROW ;
+: WRITES-ROW-READER ( -- )  S" a" 1 READER-ONLY WRITE-ROW THROW ;
+: COPIES-INTO-READER ( -- )  S" x" S>FILE READER-ONLY COPY-FID THROW ;
+
+T{ ' DELETES-MISSING IN-NESTS S" File not found: no-such-nest.txt" SAYS? -> -64 TRUE }T
+T{ ' DELETES-FOLDER IN-NESTS S" Requires a file, but eggs is a folder." SAYS? -> -64 TRUE }T
+T{ ' RENAMES-MISSING IN-NESTS S" File not found: no-such-nest.txt" SAYS? -> -72 TRUE }T
+T{ ' RENAMES-ONTO IN-NESTS S" Requires a new name, but there's already eggs." SAYS? -> -72 TRUE }T
+T{ ' REPLACES-MISSING IN-NESTS S" File not found: no-such-nest.txt" SAYS? -> -307 TRUE }T
+T{ ' STATUS-MISSING IN-NESTS S" File or folder not found: no-such-nest.txt" SAYS? -> -67 TRUE }T
+T{ ' COPIES-MISSING IN-NESTS S" File not found: no-such-nest.txt" SAYS? -> -283 TRUE }T
+T{ ' MODIFIED-MISSING IN-NESTS S" File not found: no-such-nest.txt" SAYS? -> -285 TRUE }T
+T{ ' MODE-MISSING IN-NESTS S" File not found: no-such-nest.txt" SAYS? -> -286 TRUE }T
+T{ ' SETS-MODE-MISSING IN-NESTS S" File not found: no-such-nest.txt" SAYS? -> -287 TRUE }T
+T{ ' SETS-MODE-TOO-BIG IN-NESTS S" Requires permissions from 0 to 7777 in octal, not 99999." SAYS? -> -287 TRUE }T
+T{ ' OPENS-DIR-MISSING IN-NESTS S" Folder not found: no-such-nest" SAYS? -> -263 TRUE }T
+T{ ' OPENS-DIR-FILE IN-NESTS S" Requires a folder, but robin.txt is a file." SAYS? -> -263 TRUE }T
+T{ ' MAKES-DIR-ON-FILE IN-NESTS S" Requires a folder, but robin.txt is a file." SAYS? -> -266 TRUE }T
+T{ ' DELETES-DIR-MISSING IN-NESTS S" Folder not found: no-such-nest" SAYS? -> -267 TRUE }T
+T{ ' DELETES-DIR-FULL IN-NESTS S" Requires an empty folder, but eggs has files or folders in it." SAYS? -> -267 TRUE }T
+T{ ' DELETES-DIR-FILE IN-NESTS S" Requires a folder, but robin.txt is a file." SAYS? -> -267 TRUE }T
+T{ ' DELETES-TREE-MISSING IN-NESTS S" Folder not found: no-such-nest" SAYS? -> -284 TRUE }T
+T{ ' WALKS-MISSING IN-NESTS S" Folder not found: no-such-nest" SAYS? -> -263 TRUE }T
+T{ ' WRITES-READER IN-NESTS S" Requires a file id that writes, but file id " BEGINS? -> -75 TRUE }T
+T{ ' READS-WRITER IN-NESTS S" Requires a file id that reads, but file id " BEGINS? -> -70 TRUE }T
+T{ ' RESIZES-READER IN-NESTS S" Requires a file id that writes, but file id " BEGINS? -> -74 TRUE }T
+T{ ' WRITES-ROW-READER IN-NESTS S" Requires a file id that writes, but file id " BEGINS? -> -75 TRUE }T
+T{ ' COPIES-INTO-READER IN-NESTS S" Requires a file id that writes, but file id " BEGINS? -> -290 TRUE }T
+
+: CLOSES-TWICE ( -- )  CLOSED-FILE CLOSE-FILE THROW ;
+: CLOSES-UNOPENED ( -- )  99999999 CLOSE-FILE THROW ;
+: POSITION-UNOPENED ( -- )  99999999 FILE-POSITION NIP NIP THROW ;
+: POSITION-OF-STDIN ( -- )  STDIN FILE-POSITION NIP NIP THROW ;
+: SIZE-OF-STDIN ( -- )  STDIN FILE-SIZE NIP NIP THROW ;
+: FLUSHES-UNOPENED ( -- )  99999999 FLUSH-FILE THROW ;
+: SYNCS-UNOPENED ( -- )  99999999 SYNC-FILE THROW ;
+: REPOSITIONS-NEGATIVE ( -- )  -1 S>D  S" x" S>FILE REPOSITION-FILE THROW ;
+: REPOSITIONS-STDIN ( -- )  0. STDIN REPOSITION-FILE THROW ;
+: READS-UNOPENED ( -- )  PAD 1 99999999 READ-FILE NIP THROW ;
+: READS-STDOUT ( -- )  PAD 1 STDOUT READ-LINE NIP NIP THROW ;
+: READS-TOO-FAR ( -- )  PAD 10 S" abc" S>FILE READ-EXACTLY NIP THROW ;
+: WRITES-STDIN ( -- )  S" x" STDIN WRITE-LINE THROW ;
+: COPIES-UNOPENED ( -- )  S" x" S>FILE 99999999 COPY-FID THROW ;
+: INCLUDES-UNOPENED ( -- )  99999999 INCLUDE-FILE ;
+: TEXT-OVER-STDIN ( -- )  STDIN UTF8 OPEN-TEXT NIP THROW ;
+: TEXT-OVER-UNOPENED ( -- )  99999999 UTF8 OPEN-TEXT NIP THROW ;
+: GUNZIPS-STDOUT ( -- )  STDOUT OPEN-GUNZIP NIP THROW ;
+: GZIPS-STDOUT ( -- )  STDOUT OPEN-GZIP NIP THROW ;
+: GZIPS-UNOPENED ( -- )  99999999 OPEN-GZIP NIP THROW ;
+: SLURPS-UNOPENED ( -- addr u )  99999999 SLURP-FID ;
+: READS-DIR-UNOPENED ( -- )  PAD 80 99999999 READ-DIR NIP NIP THROW ;
+: CLOSES-DIR-UNOPENED ( -- )  99999999 CLOSE-DIR THROW ;
+: SETS-DIR-MISSING ( -- )  S" no-such-nest" SET-DIR THROW ;
+: REAL-PATH-MISSING ( -- )  S" no-such-nest.txt" REAL-PATH NIP NIP THROW ;
+: FS-OPENS-NOTHING ( -- )  S" robin.txt" R/O 99999999 FS-OPEN NIP THROW ;
+: FS-OPENS-WRITING ( -- )  S" robin.txt" W/O NESTS FS-OPEN NIP THROW ;
+: FS-OPENS-MISSING ( -- )  S" no-such-nest.txt" R/O NESTS FS-OPEN NIP THROW ;
+: FS-STATUS-MISSING ( -- )  S" no-such-nest.txt" NESTS FS-STATUS NIP THROW ;
+: FS-DIR-MISSING ( -- )  S" no-such-nest" NESTS ['] 2DROP FS-DIR THROW ;
+
+T{ ' CLOSES-TWICE CATCH S" Requires an open file id, but file id " BEGINS? -> -62 TRUE }T
+T{ ' CLOSES-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -62 TRUE }T
+T{ ' POSITION-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -65 TRUE }T
+T{ ' POSITION-OF-STDIN CATCH S" Requires a file id with a position, but STDIN has none." SAYS? -> -65 TRUE }T
+T{ ' SIZE-OF-STDIN CATCH S" Requires a file id with a size, but STDIN has none." SAYS? -> -66 TRUE }T
+T{ ' FLUSHES-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -68 TRUE }T
+T{ ' SYNCS-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -68 TRUE }T
+T{ ' REPOSITIONS-NEGATIVE CATCH S" Requires a position from 0 to 9223372036854775807, not -1." SAYS? -> -73 TRUE }T
+T{ ' REPOSITIONS-STDIN CATCH S" Requires a file id with a position, but STDIN has none." SAYS? -> -73 TRUE }T
+T{ ' READS-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -70 TRUE }T
+T{ ' READS-STDOUT CATCH S" Requires a file id that reads, but STDOUT only writes." SAYS? -> -71 TRUE }T
+T{ ' READS-TOO-FAR CATCH S" Requires 10 characters, but the file ended after 3." SAYS? -> -39 TRUE }T
+T{ ' WRITES-STDIN CATCH S" Requires a file id that writes, but STDIN only reads." SAYS? -> -76 TRUE }T
+T{ ' COPIES-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -290 TRUE }T
+T{ ' INCLUDES-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -37 TRUE }T
+T{ ' TEXT-OVER-STDIN CATCH S" Requires a file id other than STDIN, STDOUT or STDERR, not STDIN." SAYS? -> -21 TRUE }T
+T{ ' TEXT-OVER-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -37 TRUE }T
+T{ ' GUNZIPS-STDOUT CATCH S" Requires a file id that reads, but STDOUT only writes." SAYS? -> -269 TRUE }T
+T{ ' GZIPS-STDOUT CATCH S" Requires a file id other than STDIN, STDOUT or STDERR, not STDOUT." SAYS? -> -21 TRUE }T
+T{ ' GZIPS-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -37 TRUE }T
+T{ ' SLURPS-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -37 TRUE }T
+T{ ' READS-DIR-UNOPENED CATCH S" Requires an open folder id, not folder id 99999999." SAYS? -> -264 TRUE }T
+T{ ' CLOSES-DIR-UNOPENED CATCH S" Requires an open folder id, not folder id 99999999." SAYS? -> -265 TRUE }T
+T{ ' SETS-DIR-MISSING CATCH S" Folder not found: no-such-nest" SAYS? -> -262 TRUE }T
+T{ ' REAL-PATH-MISSING CATCH S" File or folder not found: no-such-nest.txt" SAYS? -> -67 TRUE }T
+T{ ' FS-OPENS-NOTHING CATCH S" Requires a value of FILE-SYSTEM, not 99999999." SAYS? -> -269 TRUE }T
+T{ ' FS-OPENS-WRITING CATCH S" Requires R/O, not " BEGINS? -> -69 TRUE }T
+T{ ' FS-OPENS-MISSING CATCH S" File not found: no-such-nest.txt" SAYS? -> -69 TRUE }T
+T{ ' FS-STATUS-MISSING CATCH S" File or folder not found: no-such-nest.txt" SAYS? -> -67 TRUE }T
+T{ ' FS-DIR-MISSING CATCH S" Folder not found: no-such-nest" SAYS? -> -263 TRUE }T
+
+: PIPES-BADLY ( -- )  S" true" 99 OPEN-PIPE NIP THROW ;
+: STARTS-NOTHING ( -- )  S" no-such-nest-program" 1 R/O OPEN-PROGRAM NIP THROW ;
+: STARTS-BADLY ( -- )  S" true" 1 99 OPEN-PROGRAM NIP THROW ;
+: CLOSES-PIPE-OF-FILE ( -- )  S" x" S>FILE CLOSE-PIPE NIP THROW ;
+: CLOSES-INPUT-OF-FILE ( -- )  S" x" S>FILE CLOSE-INPUT THROW ;
+: STOPS-FILE ( -- )  S" x" S>FILE STOP-PROGRAM THROW ;
+: ALLOCATES-TOO-MUCH ( -- )  -1 ALLOCATE NIP THROW ;
+: FREES-PAD ( -- )  PAD FREE THROW ;
+: FREES-STRING ( -- )  42 N>S DROP FREE THROW ;
+: FREES-INSIDE-STRING ( -- )  42 N>S DROP 1+ FREE THROW ;
+: FREES-TWICE ( -- )  10 ALLOCATE THROW  DUP FREE THROW  FREE THROW ;
+: FREES-INSIDE ( -- )  10 ALLOCATE THROW >R  R@ 1+ FREE  R> FREE THROW  THROW ;
+: FREES-LATER-PAD ( -- )  PAD FREE-LATER DROP ;
+: SCOPES-FREE ( -- )  ['] FREES-LATER-PAD SCOPE-EXECUTE ;
+: RESIZES-PAD ( -- )  PAD 10 RESIZE NIP THROW ;
+: RESIZES-STRING ( -- )  42 N>S DROP 10 RESIZE NIP THROW ;
+: RESIZES-NEGATIVE ( -- )  10 ALLOCATE THROW >R  R@ -1 RESIZE NIP  R> FREE THROW  THROW ;
+: NATIVE-NEGATIVE ( -- )  -1 NATIVE-ALLOCATE NIP THROW ;
+: BLOCK-ZERO ( -- )  0 BLOCK DROP ;
+ALSO NET
+: CLOSES-SOCKET-UNOPENED ( -- )  99999999 CLOSE-SOCKET ;
+: READS-WITHIN-FILE ( -- )  PAD 1 100 S" x" S>FILE READ-WITHIN NIP THROW ;
+PREVIOUS
+
+T{ ' PIPES-BADLY CATCH S" Requires R/O or W/O, not 99." SAYS? -> -69 TRUE }T
+T{ ' STARTS-NOTHING CATCH S" Unable to find no-such-nest-program in the folders that PATH names." SAYS? -> -291 TRUE }T
+T{ ' STARTS-BADLY CATCH S" Requires R/O, W/O or R/W, not 99." SAYS? -> -69 TRUE }T
+T{ ' CLOSES-PIPE-OF-FILE CATCH S" Requires a pipe from OPEN-PIPE or OPEN-PROGRAM, not file id " BEGINS? -> -62 TRUE }T
+T{ ' CLOSES-INPUT-OF-FILE CATCH S" Requires a program's file id from OPEN-PROGRAM, not file id " BEGINS? -> -62 TRUE }T
+T{ ' STOPS-FILE CATCH S" Requires a program's file id from OPEN-PROGRAM or OPEN-PIPE, not file id " BEGINS? -> -62 TRUE }T
+T{ ' ALLOCATES-TOO-MUCH CATCH S" Requires a size from 0 to 16777216 cells, not -1." SAYS? -> -59 TRUE }T
+T{ ' FREES-PAD CATCH S" Requires memory from ALLOCATE, not data space." SAYS? -> -60 TRUE }T
+T{ ' FREES-STRING CATCH S" Requires memory from ALLOCATE, not memory from another word." SAYS? -> -60 TRUE }T
+T{ ' FREES-INSIDE-STRING CATCH S" Requires memory from ALLOCATE, not memory from another word." SAYS? -> -60 TRUE }T
+T{ ' FREES-TWICE CATCH S" Requires memory from ALLOCATE, but this was given back already." SAYS? -> -60 TRUE }T
+T{ ' FREES-INSIDE CATCH S" Requires the address that ALLOCATE left, not one inside its memory." SAYS? -> -60 TRUE }T
+T{ ' SCOPES-FREE CATCH S" Requires memory from ALLOCATE, not data space." SAYS? -> -60 TRUE }T
+T{ ' RESIZES-PAD CATCH S" Requires memory from ALLOCATE, not data space." SAYS? -> -61 TRUE }T
+T{ ' RESIZES-STRING CATCH S" Requires memory from ALLOCATE, not memory from another word." SAYS? -> -61 TRUE }T
+T{ ' RESIZES-NEGATIVE CATCH S" Requires a size from 0 to 16777216 cells, not -1." SAYS? -> -61 TRUE }T
+T{ ' NATIVE-NEGATIVE CATCH S" Requires a size of at least 0 bytes, not -1." SAYS? -> -59 TRUE }T
+T{ ' BLOCK-ZERO CATCH S" Requires a block number from 1 to 2147483647, not 0." SAYS? -> -35 TRUE }T
+T{ ' CLOSES-SOCKET-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -62 TRUE }T
+T{ ' READS-WITHIN-FILE CATCH S" Requires a value of TIMED-READER, not file id " BEGINS? -> -269 TRUE }T
+
+: LIMITS-WRITER ( -- )  STDOUT 5 OPEN-LIMIT NIP THROW ;
+: LIMITS-WRITER-IN-SCOPE ( -- )  STDOUT 5 ['] DROP OPEN-LIMIT-EXECUTE ;
+: SLICES-STDIN ( -- )  STDIN 0 3 OPEN-SLICE NIP THROW ;
+: SLICES-TOO-FAR ( -- )  S" abc" S>FILE 2 10 OPEN-SLICE NIP THROW ;
+: JOINS-WRITER ( -- )  STDIN STDOUT 2 OPEN-CONCAT NIP THROW ;
+: TEES-BADLY ( -- )  STDIN STDIN OPEN-TEE NIP THROW ;
+: FANS-TO-READER ( -- )  STDOUT STDIN 2 OPEN-FANOUT NIP THROW ;
+: COUNTS-NOTHING ( -- )  99999999 PAD OPEN-COUNTING NIP THROW ;
+: BUFFERS-READER ( -- )  STDIN OPEN-BUFFERED NIP THROW ;
+: BUFFERS-FILE ( -- )  S" robin.txt" R/W OPEN-FILE THROW OPEN-BUFFERED NIP THROW ;
+: COPIES-SHORT ( -- )  S" abc" S>FILE  S" copy.txt" W/O CREATE-FILE THROW  10 COPY-EXACTLY NIP THROW ;
+: PIPES-TO-NOBODY ( -- )  16 MEMORY-PIPE SWAP CLOSE-FILE THROW  S" hi" ROT WRITE-FILE THROW ;
+: BASE64-TO-READER ( -- )  STDIN OPEN-BASE64 NIP THROW ;
+: HEX-TO-READER ( -- )  STDIN OPEN-HEX NIP THROW ;
+: DAMAGED-GZIP ( -- fileid )  S" Robins and wrens" GZIP 12 - S>FILE OPEN-GUNZIP THROW ;
+: READS-TWICE ( fileid -- )  >R  PAD 80 R@ READ-FILE THROW DROP  PAD 80 R> READ-FILE NIP THROW ;
+: READS-DAMAGED ( -- )  DAMAGED-GZIP READS-TWICE ;
+: READS-DAMAGED-JOINED ( -- )  DAMAGED-GZIP 1 OPEN-CONCAT THROW READS-TWICE ;
+: READS-DAMAGED-JOINED-AGAIN ( -- )  DAMAGED-GZIP 1 OPEN-CONCAT THROW  1 OPEN-CONCAT THROW READS-TWICE ;
+
+T{ ' LIMITS-WRITER CATCH S" Requires a value of READER, not STDOUT." SAYS? -> -269 TRUE }T
+T{ ' LIMITS-WRITER-IN-SCOPE CATCH S" Requires a value of READER, not STDOUT." SAYS? -> -269 TRUE }T
+T{ ' SLICES-STDIN CATCH S" Requires a value of READER and SEEKER, not STDIN." SAYS? -> -269 TRUE }T
+T{ ' SLICES-TOO-FAR CATCH S" Requires 10 characters from position 2, but the file has 3." SAYS? -> -39 TRUE }T
+T{ ' JOINS-WRITER CATCH S" Requires values of READER, not STDOUT." SAYS? -> -269 TRUE }T
+T{ ' TEES-BADLY CATCH S" Requires a value of WRITER as fileid2, not STDIN." SAYS? -> -269 TRUE }T
+T{ ' FANS-TO-READER CATCH S" Requires values of WRITER, not STDIN." SAYS? -> -269 TRUE }T
+T{ ' COUNTS-NOTHING CATCH S" Requires a value of READER or WRITER, not file id 99999999." SAYS? -> -269 TRUE }T
+T{ ' BUFFERS-READER CATCH S" Requires a value of WRITER, not STDIN." SAYS? -> -269 TRUE }T
+T{ ' BUFFERS-FILE IN-NESTS S" Requires a file id that isn't a SEEKER, not file id " BEGINS? -> -21 TRUE }T
+T{ ' COPIES-SHORT IN-NESTS S" Requires 10 characters, but the file ended after 3." SAYS? -> -39 TRUE }T
+T{ ' PIPES-TO-NOBODY CATCH S" Requires the MEMORY-PIPE's reading end, but it's closed." SAYS? -> -76 TRUE }T
+T{ ' BASE64-TO-READER CATCH S" Requires a value of WRITER, not STDIN." SAYS? -> -269 TRUE }T
+T{ ' HEX-TO-READER CATCH S" Requires a value of WRITER, not STDIN." SAYS? -> -269 TRUE }T
+T{ ' READS-DAMAGED CATCH S" Requires the rest of the compressed data, but it ends at byte " BEGINS? -> -39 TRUE }T
+T{ ' READS-DAMAGED-JOINED CATCH S" Requires the rest of the compressed data, but it ends at byte " BEGINS? -> -39 TRUE }T
+T{ ' READS-DAMAGED-JOINED-AGAIN CATCH S" Requires the rest of the compressed data, but it ends at byte " BEGINS? -> -39 TRUE }T
+
+: OPEN-NEST ( -- fileid ior )  S" no-such-nest.txt" R/O OPEN-FILE ;
+: OPEN-NEST-AGAIN ( -- fileid ior )  OPEN-NEST ;
+: OPENS-TWO-DOWN ( -- )  OPEN-NEST-AGAIN THROW DROP ;
+: OPEN-NEST-THEN-COUNT ( -- ior n )  OPEN-NEST NIP 1 ;
+: OPENS-UNDER-A-COUNT ( -- )  OPEN-NEST-THEN-COUNT DROP THROW ;
+: OPEN-SPOT ( n -- fileid ior )  S" Requires a spot from 1 to 9, not %d." FORMAT  0 -24 2SWAP IOR$ ;
+: OPENS-SPOT ( -- )  12 OPEN-SPOT THROW DROP ;
+: OPEN-QUIET ( -- fileid ior )  0 0 S" Never seen." IOR$ ;
+: OPEN-PLAIN ( -- fileid ior )  0 -38 S" " IOR$ ;
+: LEFT-REASON ( -- addr u )  OPEN-NEST NIP ERROR$ ;
+
+T{ ' OPENS-TWO-DOWN CATCH S" File not found: no-such-nest.txt" SAYS? -> -69 TRUE }T
+T{ ' OPENS-UNDER-A-COUNT CATCH S" OPEN-FILE failed." SAYS? -> -69 TRUE }T
+T{ ' OPENS-SPOT CATCH S" Requires a spot from 1 to 9, not 12." SAYS? -> -24 TRUE }T
+T{ OPEN-QUIET -> 0 0 }T
+T{ OPEN-PLAIN NIP ERROR$ S" Non-existent file." STR= -> TRUE }T
+T{ LEFT-REASON S" File not found: no-such-nest.txt" STR= -> TRUE }T
 
 TASK SPOTTER  SPOTTER CONSTRUCT
 TASK RINGER  RINGER CONSTRUCT

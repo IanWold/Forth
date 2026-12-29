@@ -122,6 +122,9 @@ A built-in word that runs an xt it's given, such as EXECUTE, SCOPE-EXECUTE or EA
 A definition that takes an xt is still a step, as every definition is.
 THROW$ throws a message made as the program runs, and given the number of the error just caught, it puts what the program was doing in front and keeps the reason.
 ERROR$ and ERROR-LOCATION give a caught error's message and place, to log or show.
+An ior keeps its reason as an error keeps its message.
+A definition that finishes with the ior on top of the stack passes the reason to its caller.
+IOR$ gives an ior a reason of the program's own.
 An error a task passes on through JOIN keeps the task's trace, and an error in a package's words starts with the package's name and leaves out its private words, so it reads like a built-in word's.
 
 ## How a program takes its settings

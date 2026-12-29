@@ -38,11 +38,11 @@ KEPT $FREE
 
 The words that might make a short-lived string are the ones whose help says they leave one, the ones that run another word or read text as Forth, such as `EXECUTE`, `EVALUATE` and `EACH-LINE`, and any definition that uses one of these. So if your word calls one of your own definitions before it's done with a short-lived string, copy the string first. Ian's Forth often keeps a short-lived string for longer than that, but a program can't count on it: `ians-forth --test` gives each one back as soon as its time is up, so a test that uses one too late fails with -9, as the [testing guide](Testing.md#strings-used-too-late) shows.
 
-Each task has short-lived strings of its own, so another task that runs while yours waits can't change them, and a wait doesn't end one. `FREE` knows a short-lived string from one that's yours, and gives -60 rather than give it back, which `THROW` reports as "FREE failed.":
+Each task has short-lived strings of its own, so another task that runs while yours waits can't change them, and a wait doesn't end one. `FREE` knows a short-lived string from one that's yours. It gives -60 rather than give it back, and `THROW` says why:
 
 ```forth
 42 N>S DROP FREE .  \ -60
-42 N>S DROP FREE THROW  \ FREE failed.
+42 N>S DROP FREE THROW  \ Requires memory from ALLOCATE, not memory from another word.
 ```
 
 The strings that `S"` and `S\"` leave outside a definition have places of their own, and last until your task has read eight more of them, so a few typed at the prompt can be used together. One inside a definition lasts as long as the definition does.

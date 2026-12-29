@@ -82,7 +82,12 @@ internal class Stepper(State state) {
         var result = Walk(body, entry, level, indent);
 
         if (--state.Depth < state.CaughtDepth) {
-            state.Forget(state.Depth + 1);
+            if (result is Ok) {
+                state.Returned(state.Depth + 1);
+            }
+            else {
+                state.Forget(state.Depth + 1);
+            }
         }
 
         state.LocalBase = frame;

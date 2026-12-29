@@ -106,6 +106,8 @@ internal record Selector : Word {
             return Errors.FloatsUnderflow(effect.FloatsTaken);
         }
 
+        var value = state.Stack[Position];
+
         for (var i = 0; i < effect.Takes; i++) {
             state.Stack.Pop();
         }
@@ -122,7 +124,7 @@ internal record Selector : Word {
             state.Floats.Push(0);
         }
 
-        state.Stack.Push(Errors.InvalidHandle);
+        state.Stack.Push(state.Ior(Errors.InvalidHandle, $"Requires a value of {Interface.Name}, not {value}."));
 
         return Result.Ok;
     }

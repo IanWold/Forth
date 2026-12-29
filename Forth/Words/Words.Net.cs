@@ -228,7 +228,7 @@ internal static partial class Words {
                 ? new Error(Errors.InvalidHandle, "Requires a server from CREATE-SERVER or CREATE-UDP-SERVER.")
                 : state.CloseFile(id)
                     ? Result.Ok
-                    : Errors.Thrown(-62)
+                    : new Error(-62, $"Unable to close the server {id}.")
             ),
 
         ["SERVER-PORT", """
@@ -294,7 +294,7 @@ internal static partial class Words {
         ] =
             Take((state, id) => {
                 try {
-                    return state.CloseFile(id) ? Result.Ok : Errors.Thrown(-62);
+                    return state.CloseFile(id) ? Result.Ok : state.Unopened(-62, id);
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
@@ -368,7 +368,7 @@ internal static partial class Words {
                 }
 
                 if (!state.TryGetFile(id, out var file)) {
-                    return new Error(Errors.FileError, "Invalid file.");
+                    return state.Unopened(Errors.FileError, id);
                 }
 
                 try {
@@ -711,7 +711,7 @@ internal static partial class Words {
                 var file = ReadText(state, path, pathLength).ToString();
 
                 if (request.Parts.Find(part => part.Name == name) is not { } part) {
-                    state.Stack.Push(Errors.MissingFile);
+                    state.Stack.Push(state.Ior(Errors.MissingFile, $"Requires a field named {name} in the form, but it has none."));
                     return Result.Ok;
                 }
 
@@ -721,11 +721,14 @@ internal static partial class Words {
                     stream.Write(request.Body, part.Start, part.Length);
                     state.Stack.Push(0);
                 }
+                catch (Refusal refusal) {
+                    state.Stack.Push(state.Ior(refusal.Error));
+                }
                 catch (Interruption interruption) {
                     return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
-                    state.Stack.Push(Errors.FileError);
+                    state.Stack.Push(state.Ior(Errors.Unable(Errors.FileError, $"write {file}", exception)));
                 }
 
                 return Result.Ok;
@@ -1403,7 +1406,14 @@ internal static partial class Words {
                 }
 
                 if (!state.TryGetFile(id, out var file) || !file.CanWait) {
-                    stateStack.Push(0, Errors.InvalidHandle);
+                    stateStack.Push(
+                        0,
+                        state.Ior(
+                            file is null
+                            ? state.Unopened(Errors.InvalidHandle, id)
+                            : new Error(Errors.InvalidHandle, $"Requires a value of TIMED-READER, not {Errors.Fid(id)}.")
+                        )
+                    );
                     return Result.Ok;
                 }
 
@@ -1415,13 +1425,13 @@ internal static partial class Words {
                     stateStack.Push(0, Errors.TimeLimit);
                 }
                 catch (Refusal refusal) {
-                    stateStack.Push(0, refusal.Error.Code);
+                    stateStack.Push(0, state.Ior(refusal.Error));
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
                 }
                 catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException or ObjectDisposedException) {
-                    stateStack.Push(0, -70);
+                    stateStack.Push(0, state.Ior(Errors.Unable(-70, $"read {Errors.Fid(id)}", exception)));
                 }
                 finally {
                     Patient(file, null);
@@ -1697,7 +1707,7 @@ internal static partial class Words {
 
                 if (!serving.Memory.TryAllocate(State.UserSize, out var address)) {
                     socket.Dispose();
-                    return Errors.Thrown(-59);
+                    return Errors.NoBlocks();
                 }
 
                 var connection = new Connection(socket);
@@ -1759,8 +1769,12 @@ internal static partial class Words {
             return new Error(Errors.InvalidHandle, "Requires a server from CREATE-UDP-SERVER.");
         }
 
-        if (!state.TryGetFile(id, out var file) || !file.CanRead) {
-            return new Error(Errors.FileError, "Invalid file.");
+        if (!state.TryGetFile(id, out var file)) {
+            return state.Unopened(Errors.FileError, id);
+        }
+
+        if (!file.CanRead) {
+            return Errors.Unreadable(Errors.FileError, id, file);
         }
 
         var timeout = state.Job.SocketTimeout;

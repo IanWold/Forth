@@ -54,7 +54,7 @@ internal class Instance(Implementation implementation, long value, long opened) 
                 stack.Pop();
             }
 
-            throw new Refusal(Errors.Thrown(ior));
+            throw new Refusal(state.Reason(ior) ?? Errors.Thrown(ior));
         }
     }
 }

@@ -1315,7 +1315,7 @@ internal static partial class Words {
 
         if (buffer == 0) {
             if (!memory.TryAllocate(Math.Max(needed, 16), out buffer)) {
-                return Errors.Thrown(-59);
+                return Errors.Unallocated(Math.Max(needed, 16));
             }
 
             memory[variable] = buffer;

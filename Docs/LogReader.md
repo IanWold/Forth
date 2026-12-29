@@ -629,7 +629,7 @@ MEMORY-SYSTEM VALUE DAMAGED
     S\" 2026-12-14T00:01:00Z 192.0.2.4 GET / 200 1187 2ms\n" S" access.log" SPIT-FILE ;
 DAMAGED ' DAMAGE FILE-SYSTEM-EXECUTE
 T{ S" access.log" 5 DAMAGED ' REPORTED ' FILE-SYSTEM-EXECUTE CATCH NIP NIP NIP NIP NIP -> -39 }T
-T{ -39 ERROR$ S" Unable to read line 1: Unexpected end of file." STR= -> TRUE }T
+T{ -39 ERROR$ S" Unable to read line 1: Requires the rest of the compressed data, but it ends at byte 64." STR= -> TRUE }T
 
 ROTATION FREE THROW  FEW FREE THROW  NOTHING FREE THROW  LONG FREE THROW  DAMAGED FREE THROW
 PRINTED $FREE

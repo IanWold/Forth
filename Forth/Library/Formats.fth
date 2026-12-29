@@ -6,7 +6,15 @@
 
 : SCOPED ( i*x fileid xt -- j*x )  SWAP DUP CLOSE-LATER DROP SWAP EXECUTE ;
 
-: OPENED-EXECUTE ( i*x fileid ior xt -- j*x )  SWAP THROW  ['] SCOPED SCOPE-EXECUTE ;
+: OPENED-EXECUTE ( i*x fileid xt -- j*x )  ['] SCOPED SCOPE-EXECUTE ;
+
+: NAMED ( fileid -- addr u )
+    DUP STDIN = IF  DROP S" STDIN" EXIT  THEN
+    DUP STDOUT = IF  DROP S" STDOUT" EXIT  THEN
+    DUP STDERR = IF  DROP S" STDERR" EXIT  THEN
+    S" file id %d" FORMAT ;
+
+: REFUSED ( fileid n addr u -- 0 n )  2>R SWAP NAMED 2R> FORMAT IOR$  0 SWAP ;
 
 : CHECK-BYTES ( addr u -- )  ADLER32 DROP ;
 
@@ -46,7 +54,7 @@ BEGIN-IMPLEMENTATION BASE64-WRITER
 END-IMPLEMENTATION
 
 : OPEN-BASE64 ( fileid1 -- fileid2 ior )
-    DUP WRITER IMPLEMENTS? 0= IF  DROP 0 -269 EXIT  THEN
+    DUP WRITER IMPLEMENTS? 0= IF  -269 S" Requires a value of WRITER, not %s." REFUSED EXIT  THEN
     PIECE 4 + CELLS ALLOCATE THROW  TUCK !  0 OVER CELL+ !  BASE64-WRITER 0 ;
 \G Leaves a file id, fileid2, that writes what's written to it to fileid1 in base64, as >BASE64 writes a string, so a big file goes into an email, a JSON document or a web page without holding all of it in memory.
 \G CLOSE-FILE on fileid2 writes the last characters, with the = that base64 can end with, so close it before fileid1:
@@ -73,7 +81,7 @@ END-IMPLEMENTATION
 \G
 \G See also: OPEN-BASE64-EXECUTE, >BASE64, OPEN-HEX, COPY-FID
 
-: OPEN-BASE64-EXECUTE ( i*x fileid1 xt -- j*x )  >R OPEN-BASE64 R> OPENED-EXECUTE ;
+: OPEN-BASE64-EXECUTE ( i*x fileid1 xt -- j*x )  >R OPEN-BASE64 THROW R> OPENED-EXECUTE ;
 \G Makes a file id that writes what's written to it to fileid1 in base64, as OPEN-BASE64 does, runs the word with the execution token xt with the new file id on top of the stack, and closes the new file id when xt ends, whether it returns or throws, which writes the last characters.
 \G The word takes ( i*x fileid2 -- j*x ).
 \G
@@ -98,7 +106,7 @@ BEGIN-IMPLEMENTATION HEX-WRITER
 END-IMPLEMENTATION
 
 : OPEN-HEX ( fileid1 -- fileid2 ior )
-    DUP WRITER IMPLEMENTS? 0= IF  DROP 0 -269 EXIT  THEN
+    DUP WRITER IMPLEMENTS? 0= IF  -269 S" Requires a value of WRITER, not %s." REFUSED EXIT  THEN
     1 CELLS ALLOCATE THROW  TUCK !  HEX-WRITER 0 ;
 \G Leaves a file id, fileid2, that writes each byte written to it to fileid1 as two hexadecimal digits, in lowercase, as >HEX writes a string, so a dump of a big file doesn't hold all of it in memory.
 \G
@@ -117,7 +125,7 @@ END-IMPLEMENTATION
 \G
 \G See also: OPEN-HEX-EXECUTE, >HEX, OPEN-BASE64, OPEN-HASH
 
-: OPEN-HEX-EXECUTE ( i*x fileid1 xt -- j*x )  >R OPEN-HEX R> OPENED-EXECUTE ;
+: OPEN-HEX-EXECUTE ( i*x fileid1 xt -- j*x )  >R OPEN-HEX THROW R> OPENED-EXECUTE ;
 \G Makes a file id that writes each byte written to it to fileid1 as two hexadecimal digits, as OPEN-HEX does, runs the word with the execution token xt with the new file id on top of the stack, and closes the new file id when xt ends, whether it returns or throws.
 \G The word takes ( i*x fileid2 -- j*x ).
 \G

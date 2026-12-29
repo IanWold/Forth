@@ -22,6 +22,9 @@ internal class Blocks(Memory memory, string? path) {
     public static bool IsValid(long number) =>
         number is >= 1 and <= int.MaxValue;
 
+    public static Error Invalid(long number) =>
+        new(Errors.InvalidBlock, $"Requires a block number from 1 to {int.MaxValue}, not {number}.");
+
     public bool TryFind(long number, out long address) {
         var index = Array.IndexOf(numbers, number);
         address = index < 0 ? 0 : Address(index);
@@ -32,7 +35,7 @@ internal class Blocks(Memory memory, string? path) {
         address = 0;
 
         if (!IsValid(number)) {
-            return Errors.Thrown(Errors.InvalidBlock);
+            return Invalid(number);
         }
 
         var index = Array.IndexOf(numbers, number);
