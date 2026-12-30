@@ -14,6 +14,7 @@ internal static partial class Words {
             A project file is a file called project.fth, in the folder that holds a program and its packages folder.
             It says which packages the program uses and where ians-forth --get finds them, which program ians-forth --build makes and which files it puts inside, and which version of Ian's Forth the program needs.
             Ian's Forth reads it with only the PROJECT word list and the comment words, \ and (, in the search order, so it can't run any other code.
+            ians-forth --check project.fth checks a project file by the same rules, without running anything or fetching any package.
 
             It throws exception -50 if the search order is empty.
 
@@ -37,32 +38,15 @@ internal static partial class Words {
             The tag is a version, such as v1.2.0 or v2.0.0-beta.1.
 
             When packages need different versions of another package, --get uses the newest version that any of them asks for, and stops if they ask for different major versions, or for different minor versions before 1.0.
-            It throws exception -24 if the name or the tag isn't one of those.
+            A project file has one DEPENDS line for each package.
+            It throws exception -24 if the name or the tag isn't one of those, or if another DEPENDS line has the same name.
 
             DEPENDS isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: PROJECT, IANS-FORTH, MAIN, REQUIRE
             """
         ] =
-            Describing(3, "a name, a URL and a tag", (project, parts, _) => {
-                var (name, url, tag) = (parts[0], parts[1], parts[2]);
-
-                if (!Project.IsName(name)) {
-                    return $"{name} isn't a package name, which has only lowercase letters, digits and hyphens.";
-                }
-
-                if (Release.Parse(tag, tagged: true) is null) {
-                    return $"{tag} isn't a tag such as v1.2.0.";
-                }
-
-                if (project.Dependencies.Exists(dependency => dependency.Name == name)) {
-                    return $"{name} is already named.";
-                }
-
-                project.Dependencies.Add(new(name, url, tag));
-
-                return null;
-            }),
+            Project.Directive("DEPENDS"),
 
         ["MAIN", """
             ( "file" -- )
@@ -73,16 +57,14 @@ internal static partial class Words {
 
             The file's name is relative to the folder that holds project.fth.
             In a package's project file, it names the file that REQUIRE loads for the package, which is otherwise the package's name followed by .fth.
+            It throws exception -24 if the project file already has a MAIN line.
 
             MAIN isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: OUTPUT, EMBED, PROJECT, DEPENDS
             """
         ] =
-            Describing(1, "a file name", (project, parts, _) => {
-                project.Main = parts[0];
-                return null;
-            }),
+            Project.Directive("MAIN"),
 
         ["OUTPUT", """
             ( "name" -- )
@@ -94,16 +76,14 @@ internal static partial class Words {
             The name is relative to the folder that holds project.fth.
             Without OUTPUT, the program is named after MAIN's file, without .fth.
             On Windows, --build puts .exe on the end of the name if it isn't there already, so OUTPUT server makes server.exe.
+            It throws exception -24 if the project file already has an OUTPUT line.
 
             OUTPUT isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: MAIN, PROJECT
             """
         ] =
-            Describing(1, "a name", (project, parts, _) => {
-                project.Output = parts[0];
-                return null;
-            }),
+            Project.Directive("OUTPUT"),
 
         ["EMBED", """
             ( "pattern" -- )
@@ -127,10 +107,7 @@ internal static partial class Words {
             See also: PROGRAM-PATH, PACKAGE-PATH, MAIN, GLOB, PROJECT
             """
         ] =
-            Describing(1, "a pattern", (project, parts, _) => {
-                project.Embeds.Add(parts[0]);
-                return null;
-            }),
+            Project.Directive("EMBED"),
 
         ["IANS-FORTH", """
             ( "version" -- )
@@ -144,36 +121,13 @@ internal static partial class Words {
             ians-forth --check reports a project that needs a newer version at its IANS-FORTH line.
             Running a file, as ians-forth main.fth does, checks only the packages that it loads, and not the project's own IANS-FORTH.
             ians-forth --version prints the version that's running, and one built without a version counts as newer than every release.
-            It throws exception -24 if the version isn't one such as 0.9.0.
+            It throws exception -24 if the version isn't one such as 0.9.0, or if the project file already has an IANS-FORTH line.
 
             IANS-FORTH isn't part of the Forth 2012 standard, so other Forths may not have it.
 
             See also: PROJECT, DEPENDS, REQUIRE
             """
         ] =
-            Describing(1, "a version", (project, parts, at) => {
-                project.Needs = Release.Parse(parts[0], tagged: parts[0].StartsWith('v'));
-                project.NeedsAt = at;
-
-                return project.Needs is null ? $"{parts[0]} isn't a version such as 0.9.0." : null;
-            }),
+            Project.Directive("IANS-FORTH"),
     };
-
-    private static Word Describing(int count, string needs, Func<Project, string[], (int Line, int Column), string?> describe) => new(state => {
-        var parts = new string[count];
-
-        for (var i = 0; i < count; i++) {
-            var token = state.Tokens.Next();
-
-            if (token.IsEmpty) {
-                return Errors.Argument($"Requires {needs}.");
-            }
-
-            parts[i] = token.ToString();
-        }
-
-        var at = state.Reading() is ({ } file, var column) ? (file.Line, column) : default;
-
-        return describe(state.Project ??= new Project(WorkingFolder.Current ?? ""), parts, at) is string problem ? Errors.Argument(problem) : Result.Ok;
-    });
 }

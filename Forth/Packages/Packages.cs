@@ -187,7 +187,7 @@ internal static partial class Packages {
             try {
                 dependencies = Names(state, new FileStream(project, FileMode.Open, FileAccess.Read, FileShare.ReadWrite), project, folder!, bundled: false);
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+            catch (Exception exception) when (exception is (IOException and not Interruption) or UnauthorizedAccessException) {
                 throw new Interruption(new Error(Errors.FileError, $"Unable to read {project}: {exception.Message}"));
             }
         }
