@@ -266,6 +266,7 @@ internal static partial class Words {
                 C-CALLBACK INT-CALLBACK int -- int
                 :NONAME ( n -- n*2 )  2* ; INT-CALLBACK CONSTANT DOUBLER
                 21 DOUBLER CALL-INT .  \ 42
+                DOUBLER FREE-CALLBACK
 
             It doesn't need a C-LIBRARY, unless it uses a type of handle.
             It throws exception -9 for a pointer that no function can be at, such as one below 65,536, but any other bad pointer crashes.
@@ -448,23 +449,34 @@ internal static partial class Words {
                 : BY-SIZE ( a1 a2 -- n )  SWAP NATIVE-L@ L>S SWAP NATIVE-L@ L>S - ;
                 12 NATIVE-ALLOCATE THROW CONSTANT NUMBERS
                 3 NUMBERS NATIVE-L!  1 NUMBERS 4 + NATIVE-L!  2 NUMBERS 8 + NATIVE-L!
-                NUMBERS 3 4 ' BY-SIZE COMPARISON QSORT
+                ' BY-SIZE COMPARISON CONSTANT SORTER
+                NUMBERS 3 4 SORTER QSORT  SORTER FREE-CALLBACK
                 NUMBERS NATIVE-L@ . NUMBERS 4 + NATIVE-L@ . NUMBERS 8 + NATIVE-L@ .  \ 1 2 3
 
-            The pointers come from a pool compiled into Ian's Forth, with 16 for each kind of result, or 4 for some on Windows.
+            The pointers come from a pool compiled into Ian's Forth.
+            The whole process has 16 for each kind of result, or 4 for some on Windows.
             Making one for the same xt again gives the same pointer, so a word can make one each time it runs, and running out throws exception -296.
-            MARKER gives back the ones made since it, and an interpreter gives back all of its own when it ends, as it does after each file that --test runs.
+            MARKER retires the ones made since it.
+            An interpreter retires all of its own when it ends.
+            Each file that --test runs has an interpreter of its own.
+            C can still call a retired one.
+            Its pointer never goes to another callback.
+            Once C has let go of one, FREE-CALLBACK frees its slot for another callback.
             Callbacks can't take out-parameters, b or 0, or give back s or ws.
 
             The xt runs in the task whose call into C is on the same thread.
             A THROW out of it can't pass through C, so the callback puts the stacks back as CATCH does and gives back 0, or the value that ON-THROW declared, and the THROW happens when the C function that called it returns to Forth.
             If C calls it again before then, the xt runs again, and the first THROW is the one that happens.
-            A callback on a thread that isn't in a call from Ian's Forth to C, such as a library's own thread, or one that MARKER gave back for a word that's still defined, ends the program with a message, since C is waiting for a value and Forth can't run there.
-            One whose word MARKER forgot, or whose interpreter has ended, gives back 0, or ON-THROW's value, and throws exception -305 when the C function returns, as a THROW out of it would.
+            A callback has to come during its own interpreter's call to C, on the thread that made the call.
+            Anywhere else, such as on a library's own thread or during another interpreter's call, it ends the program with a message.
+            Forth can't run there to give C the value it's waiting for.
+            A retired one gives back 0, or ON-THROW's value.
+            The C function that called it then throws exception -305 when it returns.
+            One that FREE-CALLBACK freed does the same until another callback takes its slot.
 
             C-CALLBACK is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
-            See also: C-FUNCTION, C-FUNPTR, ON-THROW, MARKER
+            See also: C-FUNCTION, C-FUNPTR, ON-THROW, FREE-CALLBACK, MARKER
             """
         ] =
             Defining((state, name) => {
@@ -545,8 +557,10 @@ internal static partial class Words {
                 -1 ON-THROW
                 VARIABLE VISITS
                 : VISIT ( addr u a n -- n )  2DROP 2DROP  1 VISITS +!  100 THROW ;
-                : WALK-HERE ( -- n )  S" ." ['] VISIT VISITOR 4 WALK ;
+                ' VISIT VISITOR CONSTANT VISITING
+                : WALK-HERE ( -- n )  S" ." VISITING 4 WALK ;
                 ' WALK-HERE CATCH . VISITS ?  \ 100 1
+                VISITING FREE-CALLBACK
 
             A THROW can't pass through C, so the callback gives back x instead, and the THROW happens when the C function that called it returns to Forth.
             Without ON-THROW it gives back 0, which ftw takes to mean go on, so VISIT would run for every file in the folder and the walk would only stop at the end.
@@ -571,6 +585,51 @@ internal static partial class Words {
 
                 signature.Thrown = signature.Result.Narrow(value);
                 return Result.Ok;
+            }),
+
+        ["FREE-CALLBACK", """
+            ( a -- )
+
+            Frees a callback from a word that C-CALLBACK defined.
+            Its slot can then go to another callback.
+            Here SORTER is made twice, and freed twice once qsort is done with it:
+
+                C-LIBRARY sorting
+                C-FUNCTION QSORT qsort a n n func -- void
+                END-C-LIBRARY
+                C-CALLBACK COMPARISON a a -- int
+                : BY-SIZE ( a1 a2 -- n )  SWAP NATIVE-L@ L>S SWAP NATIVE-L@ L>S - ;
+                12 NATIVE-ALLOCATE THROW CONSTANT NUMBERS
+                3 NUMBERS NATIVE-L!  1 NUMBERS 4 + NATIVE-L!  2 NUMBERS 8 + NATIVE-L!
+                ' BY-SIZE COMPARISON CONSTANT SORTER
+                ' BY-SIZE COMPARISON SORTER = .  \ -1
+                NUMBERS 3 4 SORTER QSORT
+                SORTER FREE-CALLBACK  SORTER FREE-CALLBACK
+                NUMBERS NATIVE-L@ .  \ 1
+
+            Many libraries keep a callback for longer than qsort does.
+            SQLite keeps a progress handler until its database is closed.
+            Making a callback again for the same xt gives the same pointer.
+            Each time needs a FREE-CALLBACK of its own.
+            The slot is free once they all have one.
+            Freeing one that C still holds is like freeing memory that's still in use.
+            C may then run whichever callback takes the slot.
+            MARKER and the end of an interpreter retire the callbacks that weren't freed.
+            A retired callback's slot is never used again.
+
+            It throws exception -9 for an address that isn't a callback that this interpreter made and still has.
+
+            FREE-CALLBACK isn't part of the Forth 2012 standard, so other Forths may not have it.
+
+            See also: C-CALLBACK, MARKER, NATIVE-FREE
+            """
+        ] =
+            Take((state, address) => {
+                if (state.Inspecting) {
+                    return Errors.Inspecting();
+                }
+
+                return Callbacks.Free(state, address) is { } error ? error : Result.Ok;
             }),
 
         ["BLOCKING", """

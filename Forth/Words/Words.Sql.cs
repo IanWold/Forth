@@ -718,6 +718,7 @@ internal static partial class Words {
                 S" SELECT celsius FROM readings" WEATHER PREPARE VALUE TEMPERATURES
                 : ADD ( F: r1 -- r2 )  0 TEMPERATURES COLUMNF@ F+ ;
                 0e TEMPERATURES ' ADD EACH-RESULT F.  \ 21.5
+                NAMES FINALIZE  TEMPERATURES FINALIZE  WEATHER CLOSE-DB
 
             It resets the statement even when the word throws, so a statement that stops partway doesn't keep the database open for reading.
             It works with any driver, since it uses STEP and RESET-SQL.

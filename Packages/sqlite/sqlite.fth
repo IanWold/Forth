@@ -96,6 +96,8 @@ BEGIN-STRUCTURE CONNECTION
     FIELD: HANDLE
     FIELD: GATE
     FIELD: NEWEST
+    FIELD: PROGRESSING
+    FIELD: WAITING
 END-STRUCTURE
 
 BEGIN-STRUCTURE QUERY
@@ -338,7 +340,9 @@ BEGIN-IMPLEMENTATION SQLITE-CONNECTION
     : CLOSE-DB ( record -- )
         DUP WAIT-GATE
         BEGIN  DUP NEWEST @ ?DUP WHILE  DUP QUERY-VALUE @ FREE DROP  DISCARDED  REPEAT
-        DUP HANDLE @ CLOSE DROP  FREE DROP ;
+        DUP HANDLE @ CLOSE DROP
+        DUP PROGRESSING @ FREE-CALLBACK  DUP WAITING @ FREE-CALLBACK
+        FREE DROP ;
     : LAST-ROWID ( record -- n )  DUP WAIT-GATE  HANDLE @ ROWID ;
     : CHANGES ( record -- n )  DUP WAIT-GATE  HANDLE @ CHANGES-RAW ;
 END-IMPLEMENTATION
@@ -360,8 +364,8 @@ PUBLIC
     CONNECTION ALLOCATE ?DUP IF  NIP pointer CLOSE DROP THROW  THEN
     DUP CONNECTION ERASE {: record :}
     pointer record HANDLE !
-    pointer PROGRESS-STEPS ['] PROGRESSED PROGRESS-CALLBACK ON-PROGRESS
-    pointer ['] WAITED BUSY-CALLBACK ON-BUSY DROP
+    pointer PROGRESS-STEPS ['] PROGRESSED PROGRESS-CALLBACK DUP record PROGRESSING ! ON-PROGRESS
+    pointer ['] WAITED BUSY-CALLBACK DUP record WAITING ! ON-BUSY DROP
     record SQLITE-CONNECTION DUP record CONNECTION-VALUE ! ;
 \G Opens the SQLite database in the file named in the string, and leaves db, which stands for the connection to it, for the words in the SQL word list.
 \G OPEN-DB with the driver named sqlite does the same, so a program that uses OPEN-DB can move to another database by changing a name:

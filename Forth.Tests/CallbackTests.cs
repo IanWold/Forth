@@ -6,12 +6,12 @@ namespace Forth.Tests;
 
 public class CallbackTests {
     private const int MoreThanAPool = 40;
-    private const string Hello = ": HELLO ( -- )  .\" Hello\" ;  ' HELLO CT-VOID-CALLBACK CT-CALL-VOID";
+    private const string Hello = ": HELLO ( -- )  .\" Hello\" ;  ' HELLO CT-VOID-CALLBACK DUP CT-CALL-VOID FREE-CALLBACK";
 
     private static readonly string Library = Path.Combine(Suite.Root, "Forth.Tests/Programs/clibrary.fth");
 
     [Fact(Timeout = 60_000)]
-    public void DisposedHostsGiveBackTheirCallbacks() {
+    public void DisposedHostsThatFreeTheirCallbacksLeaveTheirSlots() {
         var stop = TestContext.Current.CancellationToken;
 
         for (var i = 0; i < MoreThanAPool; i++) {
@@ -27,7 +27,7 @@ public class CallbackTests {
         var path = Path.Combine(Suite.Root, "Forth.Tests/Programs/clibtest.fth");
         var output = new StringWriter();
 
-        Environment.CurrentDirectory = Suite.CreateWorkspace(Path.Combine(nameof(CallbackTests), nameof(DisposedHostsGiveBackTheirCallbacks)));
+        Environment.CurrentDirectory = Suite.CreateWorkspace(Path.Combine(nameof(CallbackTests), nameof(DisposedHostsThatFreeTheirCallbacksLeaveTheirSlots)));
 
         try {
             using var tests = new Host(new InterpreterOptions { Output = output, Errors = output });
@@ -41,13 +41,13 @@ public class CallbackTests {
     }
 
     [Fact(Timeout = 60_000)]
-    public void EachFileThatTestRunsGivesBackItsCallbacks() {
+    public void EachFileThatTestRunsCanFreeItsCallbacks() {
         var cancellation = TestContext.Current.CancellationToken;
-        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(CallbackTests), nameof(EachFileThatTestRunsGivesBackItsCallbacks)));
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(CallbackTests), nameof(EachFileThatTestRunsCanFreeItsCallbacks)));
         var files = Enumerable.Range(1, 20).Select(i => $"greeting-{i}.fth").ToArray();
 
         foreach (var file in files) {
-            File.WriteAllText(Path.Combine(workspace, file), $"S\" {Library}\" INCLUDED\n: HELLO ( -- )  .\" Hello\" CR ;\nT{{ ' HELLO CT-VOID-CALLBACK CT-CALL-VOID -> }}T\n");
+            File.WriteAllText(Path.Combine(workspace, file), $"S\" {Library}\" INCLUDED\n: HELLO ( -- )  .\" Hello\" CR ;\nT{{ ' HELLO CT-VOID-CALLBACK DUP CT-CALL-VOID FREE-CALLBACK -> }}T\n");
         }
 
         var (status, output, errors) = Formatted.Run(workspace, ["--test", .. files], cancellation);
@@ -78,6 +78,24 @@ public class CallbackTests {
     }
 
     [Fact(Timeout = 30_000)]
+    public void FreeingAnotherInterpretersCallbackThrows() {
+        var stop = TestContext.Current.CancellationToken;
+        var printed = new StringWriter();
+        using var maker = new Host(new InterpreterOptions { Output = printed, Errors = printed });
+        using var other = new Host(new InterpreterOptions { Output = printed, Errors = printed });
+
+        Assert.Null(maker.Include(Library, stop));
+        Assert.Null(other.Include(Library, stop));
+        Assert.Null(maker.Evaluate(": HELLO ( -- )  .\" Hello\" ;  ' HELLO CT-VOID-CALLBACK CT-KEEP", stop));
+
+        var error = other.Evaluate("CT-KEPT FREE-CALLBACK", stop);
+
+        Assert.Equal(ErrorCodes.InvalidAddress, error?.Code);
+        Assert.Equal("FREE-CALLBACK: Requires a callback that this interpreter made, not one from another interpreter.", error?.Message);
+        Assert.Null(maker.Evaluate("CT-KEPT FREE-CALLBACK", stop));
+    }
+
+    [Fact(Timeout = 30_000)]
     public void DisposedInterpreterWithACallbackIsCollected() {
         var disposed = Disposed(TestContext.Current.CancellationToken);
 
@@ -93,7 +111,7 @@ public class CallbackTests {
             var host = new Host(new InterpreterOptions { Output = TextWriter.Null, Errors = TextWriter.Null });
 
             Assert.Null(host.Include(Library, stop));
-            Assert.Null(host.Evaluate(Hello, stop));
+            Assert.Null(host.Evaluate(": HELLO ( -- )  .\" Hello\" ;  ' HELLO CT-VOID-CALLBACK CT-CALL-VOID", stop));
             host.Dispose();
 
             return new WeakReference(host);
