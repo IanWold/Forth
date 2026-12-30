@@ -63,7 +63,7 @@ internal static class Bootstrap {
             return "Has an unclosed definition.";
         }
 
-        if (state.Stack.Count + state.ReturnStack.Count + state.Floats.Count + state.Bigs.Count + state.Loops.Count > 0) {
+        if (Depths.Of(state) != default) {
             return "Leaves items on a stack.";
         }
 

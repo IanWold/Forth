@@ -1091,12 +1091,20 @@ internal static partial class Words {
             The first time it loads a package, it checks the package's files against the hash in project.lock.
 
             A package compiles against the built-in words, so nothing the program defined before REQUIRE changes what its code means.
-            While it loads, FORTH has only the words Ian's Forth starts with, BASE is decimal, the stack is empty, and no interface or implementation is open, and all of those go back to how they were afterwards.
+            While it loads, FORTH has only the words Ian's Forth starts with.
+            BASE is decimal and PRECISION is 15.
+            The package has data, floating-point and big-integer stacks of its own.
+            They start empty.
+            It starts interpreting.
+            No interface, implementation or C library is open.
+            All of those go back to how they were afterwards, even when the package fails.
+            The return stack, the loops and the locals stay the caller's.
+            A definition that uses REQUIRED in a loop still has its loop index and its locals afterwards.
             Its words go in a word list named for the package, which REQUIRE adds to the search order just after FORTH, so the program's own words come first.
             Each task has its own search order, so this is the running task's, and a task that was already running when another loaded the package REQUIREs it too, which adds the word list without loading the package again.
             It warns about each word of the package's that has the same name as a word in another word list in the search order, since one of them hides the other.
 
-            It throws exception -38 if it can't find the file or the package, -37 if a package's files don't match project.lock, -277 if a package needs a newer version of Ian's Forth, and -22 if a package leaves anything on the stack.
+            It throws exception -38 if it can't find the file or the package, -37 if a package's files don't match project.lock, -277 if a package needs a newer version of Ian's Forth, and -22 if a package leaves anything on its stacks, changes the depth of the return stack, or ends inside a definition.
 
             If the file throws an exception, REQUIRE throws it too, and runs the file again the next time it's asked for.
             The words the file defined before the exception stay defined.

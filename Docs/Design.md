@@ -490,6 +490,8 @@ A new feature's state goes on the task when two tasks could each be partway thro
 Otherwise it belongs to the interpreter, in its feature's subsystem if it has one.
 A package's state for each task is in user variables, and CATCH-RESTORES has CATCH put one back when a word fails partway, as the net package has it drop the HTTP headers that a failed word added, and as CATCH drops log fields.
 In the code, a task's state is on its Job, in Forth/Tasks/Job.cs, and State.Job is the task that's running, so switching tasks changes that one reference rather than copying the state across.
+A package load holds state of its own while the package's files run: new data, floating-point and big-integer stacks, its own search order and compilation word list, and BASE and PRECISION.
+Forth/State.md says who owns each field of State and Job, and which operations set it and put it back.
 The stacks, loops and locals, which nearly every word uses, are the exception: they stay on State and are swapped when tasks switch.
 
 A program that a task starts gets the process's working directory and environment, with the task's PROGRAM-DIR-EXECUTE folders and PROGRAM-ENV-EXECUTE variables over them, the innermost last.
@@ -608,6 +610,9 @@ A scope's releases run with the deadline lifted, so one that loops, waits or cal
 
 The same Ian's Forth, project file, lock file and package contents give the same definitions, whatever the program did before it loaded them.
 A package compiles against the built-in words and the packages it requires, not against what the program has defined, even when other tasks define words while it loads, and its words go in a word list of its own, so a clash between two packages is a warning rather than a quiet change of meaning.
+A package loads in surroundings of its own, with BASE decimal, a PRECISION of 15 and empty stacks.
+Those go back to the program's when the load ends, even when it fails.
+The only change that a package makes to the program's search order is its own word list.
 
 A name means a package only through the project file that uses it, so a program can REQUIRE only what its project file names, and a package only what its own names, while INCLUDE always means a file, as the standard has it.
 A package's identity is its repository's URL, so two packages can each give the same short name to a different one.

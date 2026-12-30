@@ -1364,6 +1364,160 @@ public class PackageTests {
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task PackagesStartWithStacksOfTheirOwn() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagesStartWithStacksOfTheirOwn)));
+
+        await Install(workspace, [
+            ("app/packages/depth/depth.fth", "FDEPTH CONSTANT INITIAL\n"),
+            ("app/packages/leaky/leaky.fth", ": LEAKY-WORD ( -- ) ;\n2E\n"),
+            ("app/plain.fth", "FDEPTH CONSTANT PLAIN-SAW\n2E\n"),
+            ("app/required.fth", "FDEPTH CONSTANT REQUIRED-SAW\n3E\n"),
+            ("app/main.fth", """
+                42E REQUIRE depth  INITIAL . FDEPTH . F. CR
+                : LOAD-LEAKY ( -- )  S" leaky" REQUIRED ;
+                42E ' LOAD-LEAKY CATCH . FDEPTH . F. [DEFINED] LEAKY-WORD . CR
+                42E INCLUDE plain.fth  PLAIN-SAW . FDEPTH . F. F. CR
+                42E REQUIRE required.fth  REQUIRED-SAW . FDEPTH . F. F. CR
+                42E REQUIRE leaky
+
+                """),
+        ], cancellation);
+
+        Assert.Equal(
+            (
+                1,
+                "0 1 42. \n-22 1 42. 0 \n1 2 2. 42. \n1 2 3. 42. \n",
+                "main.fth:6:5: error: REQUIRE: leaky left 1 item on the floating-point stack, but a package has to leave it empty. [-22]\n"
+            ),
+            await Run(workspace, "app", "main.fth")
+        );
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task PackagesLeaveTheirCallersStacksAlone() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagesLeaveTheirCallersStacksAlone)));
+        var meddle = """
+            : MEDDLE
+                DEPTH 2 >= IF  SWAP  THEN
+                FDEPTH 2 >= IF  FSWAP  THEN
+                BDEPTH 2 >= IF  BSWAP  THEN ;
+            MEDDLE
+
+            """;
+
+        await Install(workspace, [
+            ("app/packages/meddler/meddler.fth", $"{meddle}: MEDDLED ( -- n )  1 ;\n"),
+            ("app/packages/thrower/thrower.fth", $"{meddle}-100 THROW\n"),
+            ("app/packages/spiller/spiller.fth", $"{meddle}9 >BIG\n"),
+            ("app/packages/inner/inner.fth", meddle),
+            ("app/packages/nester/project.fth", "DEPENDS inner ../inner v1.0.0\n"),
+            ("app/packages/nester/nester.fth", """
+                10 30  10E 40E  10 >BIG 50 >BIG
+                REQUIRE inner
+                - CONSTANT NESTED-CELLS  F- F>S CONSTANT NESTED-FLOATS  B- BIG> CONSTANT NESTED-BIGS
+
+                """),
+            ("app/packages/pauser/pauser.fth", """
+                100 300  100E 400E  100 >BIG 500 >BIG
+                PAUSE PAUSE
+                DEPTH FDEPTH + BDEPTH + CONSTANT PAUSED-DEPTH
+                - CONSTANT PAUSED-CELLS  F- F>S CONSTANT PAUSED-FLOATS  B- BIG> CONSTANT PAUSED-BIGS
+
+                """),
+            ("app/main.fth", """
+                : SENTINELS ( -- n1 n2 ) ( F: -- r1 r2 ) ( B: -- b1 b2 )  1 2  3E 4E  5 >BIG 6 >BIG ;
+                : .SENTINELS ( n1 n2 -- ) ( F: r1 r2 -- ) ( B: b1 b2 -- )  DEPTH . FDEPTH . BDEPTH .  B. B.  F. F.  . . ;
+                : LOAD-THROWER ( -- )  S" thrower" REQUIRED ;
+                : LOAD-SPILLER ( -- )  S" spiller" REQUIRED ;
+                TASK OTHER  OTHER CONSTRUCT
+                : MEDDLING ( -- )  7 8  7E 8E  7 >BIG 9 >BIG  PAUSE  - . F- F. B- B. ;
+                SENTINELS REQUIRE meddler  MEDDLED . .SENTINELS CR
+                SENTINELS ' LOAD-THROWER CATCH . .SENTINELS CR
+                SENTINELS ' LOAD-SPILLER CATCH . .SENTINELS CR
+                SENTINELS REQUIRE nester  NESTED-CELLS . NESTED-FLOATS . NESTED-BIGS . .SENTINELS CR
+                ' MEDDLING OTHER START-TASK
+                SENTINELS REQUIRE pauser  OTHER JOIN  PAUSED-DEPTH . PAUSED-CELLS . PAUSED-FLOATS . PAUSED-BIGS . .SENTINELS CR
+
+                """),
+        ], cancellation);
+
+        Assert.Equal(
+            (
+                0,
+                "1 2 2 2 6 5 4. 3. 2 1 \n-100 2 2 2 6 5 4. 3. 2 1 \n-22 2 2 2 6 5 4. 3. 2 1 \n-20 -30 -40 2 2 2 6 5 4. 3. 2 1 \n-1 -1. -2 6 -200 -300 -400 2 2 2 6 5 4. 3. 2 1 \n",
+                ""
+            ),
+            await Run(workspace, "app", "main.fth")
+        );
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task PackagesChangeSettingsOnlyForThemselves() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagesChangeSettingsOnlyForThemselves)));
+
+        await Install(workspace, [
+            ("app/packages/counter/counter.fth", ": TALLY ( n -- n )  {: n :}  0  n 0 DO  I +  LOOP ;\n7 >R  4 TALLY CONSTANT COUNTED  R> DROP\n"),
+            ("app/packages/hoarder/hoarder.fth", "5 >R\n"),
+            ("app/packages/setter/setter.fth", """
+                BASE @ CONSTANT SETTER-BASE  PRECISION CONSTANT SETTER-PRECISION
+                HEX  3 SET-PRECISION
+                C-LIBRARY setter-lib
+                : LAST-SET ( -- n )  10 ;
+
+                """),
+            ("app/packages/unclosed/unclosed.fth", ": HALF ( n -- n )  2/\n"),
+            ("app/packages/depth/depth.fth", "FDEPTH CONSTANT INITIAL\n"),
+            ("app/main.fth", """
+                : LOOPED ( n -- )
+                    {: start :}
+                    3 0 DO
+                        I 1 = IF  start 10 * >R  S" counter" REQUIRED  R> .  THEN
+                        I start + .
+                    LOOP
+                    start . ;
+                5 LOOPED COUNTED . CR
+                : LOAD-HOARDER ( -- n )  9 >R  S" hoarder" REQUIRED  R> ;
+                ' LOAD-HOARDER CATCH . DEPTH . CR
+                2 BASE !  111 SET-PRECISION
+                : MINE ( -- n )  1 ;
+                REQUIRE setter
+                IMMEDIATE
+                BASE @ DECIMAL . PRECISION . SETTER-BASE . SETTER-PRECISION . LAST-SET . CR
+                : USES ( -- )  MINE ;
+                .S DROP ' END-C-LIBRARY CATCH . CR
+                : LOAD-UNCLOSED ( -- )  S" unclosed" REQUIRED ;
+                ' LOAD-UNCLOSED CATCH . 1 2 + . CR
+                : COMPILING-LOAD ( -- )  S" depth" REQUIRED ; IMMEDIATE
+                : LOADS-WHILE-COMPILING ( -- n )  COMPILING-LOAD 2 ;
+                LOADS-WHILE-COMPILING . INITIAL . CR
+                REQUIRE unclosed
+
+                """),
+        ], cancellation);
+
+        Assert.Equal(
+            (
+                1,
+                "5 50 6 7 5 6 \n-22 0 \n2 7 10 15 16 \n<1> 1 -22 \n-22 3 \n2 0 \n",
+                "packages/unclosed/unclosed.fth:1:1: error: Unclosed definition of HALF. [-22]\n  included from main.fth:23:1\n"
+            ),
+            await Run(workspace, "app", "main.fth")
+        );
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task TemplateIsReadyToUse() {
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(TemplateIsReadyToUse)));

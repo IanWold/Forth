@@ -213,7 +213,7 @@ A control structure isn't closed, or is closed without being opened:
 : SHOW ( -- )  THEN ;  \ THEN: THEN without IF.
 ```
 
-`;` throws it for an `IF` without a `THEN`, a `BEGIN` without its `UNTIL` or `REPEAT`, or a `DO` without its `LOOP`, as `;: Unclosed IF.` Words that end something throw it without their start, such as `END-INTERFACE` without `INTERFACE` and `}T` without `T{`, and `{:` throws it without its `:}` on the same line. `REQUIRE` throws it for a package that leaves anything on the stack, which usually means a `PACKAGE` without its `END-PACKAGE`. Laying the definition out with `ians-forth --format` indents each structure, so the one that isn't closed shows.
+`;` throws it for an `IF` without a `THEN`, a `BEGIN` without its `UNTIL` or `REPEAT`, or a `DO` without its `LOOP`, as `;: Unclosed IF.` Words that end something throw it without their start, such as `END-INTERFACE` without `INTERFACE` and `}T` without `T{`, and `{:` throws it without its `:}` on the same line. `REQUIRE` throws it for a package that leaves anything on one of its stacks, which usually means a `PACKAGE` without its `END-PACKAGE`. It throws it for a package that ends inside a definition too. Laying the definition out with `ians-forth --format` indents each structure, so the one that isn't closed shows.
 
 ### -23 Address alignment exception
 
