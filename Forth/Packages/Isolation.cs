@@ -24,7 +24,8 @@ internal class Isolation : IDisposable {
     private readonly Stack<long> stack;
     private readonly Stack<double> floats;
     private readonly Stack<BigInteger> bigs;
-    private readonly Depths depths;
+    private readonly Stack<long> returns;
+    private readonly LoopStack loops;
     private readonly int localBase;
     private readonly int localTop;
     private readonly string? folder;
@@ -54,7 +55,8 @@ internal class Isolation : IDisposable {
         stack = state.Stack;
         floats = state.Floats;
         bigs = state.Bigs;
-        depths = Depths.Of(state);
+        returns = state.ReturnStack;
+        loops = state.Loops;
         localBase = state.LocalBase;
         localTop = state.LocalTop;
         folder = job.PackageFolder;
@@ -81,6 +83,8 @@ internal class Isolation : IDisposable {
         state.Stack = new();
         state.Floats = new();
         state.Bigs = new();
+        state.ReturnStack = new();
+        state.Loops = new();
         job.PackageFolder = packageFolder;
         job.Scope = package;
     }
@@ -93,14 +97,12 @@ internal class Isolation : IDisposable {
             return open.Unclosed() with { Included = [] };
         }
 
-        if (Depths.Of(state).Since(depths with { Data = 0, Floats = 0, Bigs = 0 }) is not var (change, stack)) {
+        if (Depths.Of(state).Since(default) is not var (change, stack)) {
             return Result.Ok;
         }
 
-        var items = Math.Abs(change) == 1 ? "item" : "items";
-        var message = change < 0
-            ? $"{name} took {-change} {items} from the {stack}, but a package has to leave it as it found it."
-            : $"{name} left {change} {items} on the {stack}, but a package has to leave it {(stack == "return stack" ? "as it found it" : "empty")}.";
+        var items = change == 1 ? "item" : "items";
+        var message = $"{name} left {change} {items} on the {stack}, but a package has to leave it {(stack == "return stack" ? "as it found it" : "empty")}.";
 
         return new Error(
             Errors.ControlMismatch,
@@ -142,8 +144,8 @@ internal class Isolation : IDisposable {
         state.Stack = stack;
         state.Floats = floats;
         state.Bigs = bigs;
-        state.ReturnStack.Resize(Math.Min(state.ReturnStack.Count, depths.Returns));
-        state.Loops.Count = Math.Min(state.Loops.Count, depths.Loops);
+        state.ReturnStack = returns;
+        state.Loops = loops;
         state.LocalBase = localBase;
         state.LocalTop = localTop;
         job.PackageFolder = folder;

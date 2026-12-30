@@ -1518,6 +1518,113 @@ public class PackageTests {
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task PackagesHaveReturnStacksOfTheirOwn() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagesHaveReturnStacksOfTheirOwn)));
+
+        await Install(workspace, [
+            ("app/packages/muck/muck.fth", "R> DROP  77 >R\n"),
+            ("app/packages/peek/peek.fth", "R@ CONSTANT CALLER\n"),
+            ("app/packages/keeper/keeper.fth", ": TWICE ( n -- n )  >R R@ R> + ;\n3 >R  R@ TWICE CONSTANT KEPT  R> DROP\n"),
+            ("app/packages/leaver/leaver.fth", ": LEAVER-WORD ( -- ) ;\n5 >R\n"),
+            ("app/packages/inner/inner.fth", "' R@ CATCH CONSTANT INNER-SAW  8 >R  R> CONSTANT INNER-KEPT\n"),
+            ("app/packages/outer/project.fth", "DEPENDS inner ../inner v1.0.0\n"),
+            ("app/packages/outer/outer.fth", "1 >R  2 >R  REQUIRE inner  R> R> - CONSTANT OUTER-KEPT\n: NESTED ( -- n1 n2 )  INNER-SAW INNER-KEPT ;\n"),
+            ("app/swap.fth", ": TEST-SWAP ( -- n )  42 >R  S\" muck\" REQUIRED  R> ;\nTEST-SWAP .\n"),
+            ("app/main.fth", """
+                : LOAD-MUCK ( -- )  S" muck" REQUIRED ;
+                : LOAD-PEEK ( -- )  S" peek" REQUIRED ;
+                : LOAD-LEAVER ( -- )  S" leaver" REQUIRED ;
+                : GUARDED ( xt -- n1 n2 )  42 >R  CATCH  R> ;
+                ' LOAD-MUCK GUARDED . . CR
+                ' LOAD-PEEK GUARDED . . [DEFINED] CALLER . CR
+                ' LOAD-LEAVER GUARDED . . [DEFINED] LEAVER-WORD . CR
+                : LOAD-KEEPER ( -- n )  42 >R  S" keeper" REQUIRED  R> ;
+                LOAD-KEEPER . KEPT . CR
+                : LOAD-OUTER ( -- n )  42 >R  S" outer" REQUIRED  R> ;
+                LOAD-OUTER . OUTER-KEPT . NESTED . . CR
+                REQUIRE leaver
+
+                """),
+        ], cancellation);
+
+        Assert.Equal(
+            (1, "", "packages/muck/muck.fth:1:1: error: R>: Requires 1 value on the return stack. [-6]\n  included from swap.fth:2:1\n"),
+            await Run(workspace, "app", "swap.fth")
+        );
+        Assert.Equal(
+            (
+                1,
+                "42 -6 \n42 -6 0 \n42 -22 0 \n42 6 \n42 1 8 -6 \n",
+                "main.fth:12:1: error: REQUIRE: leaver left 1 item on the return stack, but a package has to leave it as it found it. [-22]\n"
+            ),
+            await Run(workspace, "app", "main.fth")
+        );
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task PackagesStayOutOfTheirCallersLoops() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagesStayOutOfTheirCallersLoops)));
+
+        await Install(workspace, [
+            ("app/packages/looker/looker.fth", ": LOOK ( -- n )  1 0 DO  UNLOOP I EXIT  LOOP 0 ;\nLOOK CONSTANT LOOKED\n"),
+            ("app/packages/bumper/bumper.fth", ": BUMP ( -- )  1 0 DO  UNLOOP UNLOOP  99 98 DO  EXIT  LOOP  LOOP ;\nBUMP\n"),
+            ("app/packages/spinner/spinner.fth", """
+                : SPIN ( n1 n2 -- n3 )  {: a b :}  0  3 0 DO  2 0 DO  I J + +  LOOP  LOOP  a b - + ;
+                11 >R  30 >R  7 5 SPIN CONSTANT SPUN  R> R> - CONSTANT SPUN-RETURNS
+
+                """),
+            ("app/packages/pauser/pauser.fth", """
+                100 >R  300 >R
+                : COUNTING ( -- n )  0  3 0 DO  I +  PAUSE  LOOP ;
+                COUNTING CONSTANT PAUSED-COUNT  R> R> - CONSTANT PAUSED-RETURNS
+
+                """),
+            ("app/main.fth", """
+                : LOAD-LOOKER ( -- )  S" looker" REQUIRED ;
+                : LOAD-BUMPER ( -- )  S" bumper" REQUIRED ;
+                : LOAD-SPINNER ( -- )  S" spinner" REQUIRED ;
+                : WALK ( n1 n2 xt -- )
+                    {: a b xt :}
+                    2 0 DO
+                        3 0 DO
+                            J 1 = I 1 = AND IF
+                                10 >R  20 >R  xt CATCH .  R> . R> .  a . b .
+                            THEN
+                            J 10 * I + .
+                        LOOP
+                    LOOP CR ;
+                5 7 ' LOAD-LOOKER WALK
+                5 7 ' LOAD-BUMPER WALK
+                5 7 ' LOAD-SPINNER WALK
+                SPUN . SPUN-RETURNS . CR
+                TASK OTHER  OTHER CONSTRUCT
+                : MEDDLING ( -- )  7 >R  8 >R  3 0 DO  I >R  PAUSE  R> DROP  LOOP  R> R> - . ;
+                : LOAD-PAUSER ( -- n )  1 >R  5 >R  S" pauser" REQUIRED  R> R> - ;
+                ' MEDDLING OTHER START-TASK
+                LOAD-PAUSER  OTHER JOIN  . PAUSED-COUNT . PAUSED-RETURNS . CR
+
+                """),
+        ], cancellation);
+
+        Assert.Equal(
+            (
+                0,
+                "0 1 2 10 -26 20 10 5 7 11 12 \n0 1 2 10 -26 20 10 5 7 11 12 \n0 1 2 10 0 20 10 5 7 11 12 \n11 19 \n1 4 3 200 \n",
+                ""
+            ),
+            await Run(workspace, "app", "main.fth")
+        );
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task TemplateIsReadyToUse() {
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(TemplateIsReadyToUse)));
