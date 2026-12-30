@@ -26,6 +26,19 @@ jobs:
     - name: Build docs
       run: dotnet run BuildWebsite.cs
 
+  upgrades:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 11.0.x
+    - name: Build
+      run: dotnet build Forth
+    - name: Compare with the latest release
+      run: dotnet run CompareReleases.cs -- latest Forth/bin/Debug/net11.0/ians-forth
+
   vscode:
     runs-on: ubuntu-latest
     defaults:

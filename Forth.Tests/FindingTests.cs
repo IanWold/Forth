@@ -50,7 +50,7 @@ public partial class FindingTests {
         var turtle = await File.ReadAllLinesAsync(Path.Combine(Suite.Root, "Packages/turtle/turtle.fth"), TestContext.Current.CancellationToken);
 
         Assert.Equal(
-            """{"name":"DUP","wordList":"FORTH","set":"Stack","layer":"core-language","origin":"standard","package":null,"effect":"( x -- x x )","checked":"contract",""",
+            """{"name":"DUP","wordList":"FORTH","set":"Stack","layer":"core-language","origin":"standard","package":null,"effect":"( x -- x x )","checked":"contract","immediate":false,"compileOnly":false,"lifetime":null,"waits":false,""",
             dup.ToJsonString()[..dup.ToJsonString().IndexOf("\"help\"", StringComparison.Ordinal)]
         );
         Assert.Equal(["5 DUP .S  \\ <2> 5 5"], dup["examples"]!.AsArray().Select(example => (string)example!).Take(1));
@@ -68,6 +68,21 @@ public partial class FindingTests {
         Assert.Equal(("standard", "Output"), ((string)xemit["origin"]!, (string)xemit["set"]!));
         Assert.Equal("ians-forth", (string)Record(await Run(workspace, "--json", "--help", "FIND-NAME"))["origin"]!);
         Assert.Equal(("JSON", "standard-library"), ((string)jsonNull["wordList"]!, (string)jsonNull["layer"]!));
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task SaysHowEachWordCompilesWaitsAndLeavesThings() {
+        var workspace = Suite.CreateWorkspace(nameof(SaysHowEachWordCompilesWaitsAndLeavesThings));
+        var condition = Record(await Run(workspace, "--json", "--help", "IF"));
+        var allocate = Record(await Run(workspace, "--json", "--help", "ALLOCATE"));
+        var key = Record(await Run(workspace, "--json", "--help", "KEY"));
+        var forward = Record(await Run(workspace, "--json", "--help", "FORWARD"));
+
+        Assert.Equal((true, true, false), ((bool)condition["immediate"]!, (bool)condition["compileOnly"]!, (bool)condition["waits"]!));
+        Assert.Null(condition["lifetime"]);
+        Assert.Equal("""{"kind":"caller","release":"FREE"}""", allocate["lifetime"]!.ToJsonString());
+        Assert.Equal((false, false, true), ((bool)key["immediate"]!, (bool)key["compileOnly"]!, (bool)key["waits"]!));
+        Assert.All(["immediate", "compileOnly", "lifetime", "waits"], name => Assert.Null(forward[name]));
     }
 
     [Fact(Timeout = 120_000)]

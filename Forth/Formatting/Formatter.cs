@@ -155,7 +155,7 @@ internal class Formatter {
 
         var name = word.Name.ToUpperInvariant();
 
-        if (word.CompileOnly && !compiling) {
+        if (word.CompileOnly && !compiling && (word.Immediate || definition < 0)) {
             Leave(line, line, $"{word.Name} is only valid inside a definition", line);
             return default;
         }

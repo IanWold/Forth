@@ -208,7 +208,7 @@ internal class Pass {
             return;
         }
 
-        if (builtIn && word.CompileOnly) {
+        if (builtIn && word.CompileOnly && (word.Immediate || draft is null)) {
             Report(line, mark.Start, mark.End, $"{token}: Only valid inside a definition.", Errors.CompileOnly);
             Clear();
             return;
