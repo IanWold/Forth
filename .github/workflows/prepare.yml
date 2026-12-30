@@ -1,0 +1,178 @@
+name: Prepare release
+
+run-name: ${{ inputs.dry-run && 'Check' || 'Prepare' }} release ${{ inputs.version }} at ${{ inputs.commit }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to release, such as 0.13.0
+        required: true
+        type: string
+      commit:
+        description: The commit to build and release, as a SHA or a branch
+        required: true
+        default: main
+        type: string
+      dry-run:
+        description: Only check the version, without making a draft release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      commit: ${{ steps.release.outputs.commit }}
+      baseline: ${{ steps.baseline.outputs.baseline }}
+    steps:
+    - name: Read the version and the commit
+      id: release
+      env:
+        GH_TOKEN: ${{ github.token }}
+        VERSION: ${{ inputs.version }}
+        COMMIT: ${{ inputs.commit }}
+      run: |
+        VERSION="${VERSION#v}"
+        if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+          echo "::error::'$VERSION' isn't a version like 1.2.3 or 1.2.3-rc.1"
+          exit 1
+        fi
+        if [[ ! "$COMMIT" =~ ^[0-9A-Za-z._/-]+$ ]] || ! sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT" --jq .sha)"; then
+          echo "::error::$GITHUB_REPOSITORY has no commit '$COMMIT'"
+          exit 1
+        fi
+        echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+        echo "commit=$sha" >> "$GITHUB_OUTPUT"
+    - name: Find the release before it
+      id: baseline
+      env:
+        GH_TOKEN: ${{ github.token }}
+        VERSION: ${{ steps.release.outputs.version }}
+        COMMIT: ${{ steps.release.outputs.commit }}
+      run: |
+        if ! releases="$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName')"; then
+          echo "::error::Couldn't list the releases of $GITHUB_REPOSITORY"
+          exit 1
+        fi
+        baseline="$(printf '%s\n' "$releases" | awk -v version="$VERSION" '/^[0-9]+\.[0-9]+\.[0-9]+$/ && $0 != version' | sort -V | tail -1)"
+        if [ -z "$baseline" ]; then
+          echo "::error::There's no release before $VERSION to compare it with"
+          exit 1
+        fi
+        core="${VERSION%%-*}"
+        if [ "$core" = "$baseline" ] || [ "$(printf '%s\n' "$baseline" "$core" | sort -V | tail -1)" != "$core" ]; then
+          echo "::error::$VERSION isn't newer than $baseline, the newest release"
+          exit 1
+        fi
+        printf '%s is built from %s.\n\n' "$VERSION" "$COMMIT" >> "$GITHUB_STEP_SUMMARY"
+        echo "baseline=$baseline" >> "$GITHUB_OUTPUT"
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ steps.release.outputs.commit }}
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 11.0.x
+    - name: Build
+      env:
+        VERSION: ${{ steps.release.outputs.version }}
+      run: |
+        dotnet build Forth -p:Version="$VERSION"
+        dotnet build CompareReleases.cs
+    - name: Write the inventories
+      env:
+        VERSION: ${{ steps.release.outputs.version }}
+        BASELINE: ${{ steps.baseline.outputs.baseline }}
+      run: |
+        mkdir -p release-check
+        if ! dotnet run CompareReleases.cs -- --inventory "$BASELINE" > "release-check/$BASELINE.txt"; then
+          echo "::error::Couldn't write the inventory of $BASELINE"
+          exit 1
+        fi
+        if ! dotnet run CompareReleases.cs -- --inventory Forth/bin/Debug/net11.0/ians-forth > "release-check/$VERSION.txt"; then
+          echo "::error::Couldn't write the inventory of $VERSION"
+          exit 1
+        fi
+    - name: Compare them
+      env:
+        VERSION: ${{ steps.release.outputs.version }}
+        BASELINE: ${{ steps.baseline.outputs.baseline }}
+      run: |
+        status=0
+        GITHUB_STEP_SUMMARY="$PWD/release-check/report.md" dotnet run CompareReleases.cs -- "release-check/$BASELINE.txt" "release-check/$VERSION.txt" --release "$VERSION" || status=$?
+        if [ -f release-check/report.md ]; then
+          cat release-check/report.md >> "$GITHUB_STEP_SUMMARY"
+        fi
+        case "$status" in
+          0) ;;
+          1)
+            echo "::error::$VERSION fails the comparison with $BASELINE"
+            exit 1
+            ;;
+          *)
+            echo "::error::The comparison of $VERSION with $BASELINE didn't finish"
+            exit 1
+            ;;
+        esac
+    - name: Keep the report
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: release-check
+        path: release-check
+        if-no-files-found: ignore
+
+  draft:
+    needs: check
+    if: ${{ !inputs.dry-run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.check.outputs.version }}
+      COMMIT: ${{ needs.check.outputs.commit }}
+      BASELINE: ${{ needs.check.outputs.baseline }}
+    steps:
+    - name: Check that the version is free
+      run: |
+        if ! releases="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq '.[].tagName')"; then
+          echo "::error::Couldn't list the releases of $GITHUB_REPOSITORY"
+          exit 1
+        fi
+        if printf '%s\n' "$releases" | grep -qxF "$VERSION"; then
+          echo "::error::$VERSION has a release or a draft already. Delete it to prepare $VERSION again"
+          exit 1
+        fi
+        if ! tag="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$VERSION" --jq '.[] | select(.ref == "refs/tags/" + env.VERSION) | .ref')"; then
+          echo "::error::Couldn't look for a tag $VERSION"
+          exit 1
+        fi
+        if [ -n "$tag" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$VERSION" --jq .sha)" != "$COMMIT" ]; then
+          echo "::error::The tag $VERSION is on another commit. Delete the tag to release $COMMIT as $VERSION"
+          exit 1
+        fi
+    - name: Mark the commit as passed
+      run: gh api --method POST --silent "repos/$GITHUB_REPOSITORY/statuses/$COMMIT" -f state=success -f context="Prepare release $VERSION" -f description="Passed the comparison with $BASELINE" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+    - name: Download the report
+      uses: actions/download-artifact@v8
+      with:
+        name: release-check
+        path: release-check
+    - name: Make the draft release
+      run: |
+        prerelease=()
+        if [[ "$VERSION" == *-* ]]; then
+          prerelease=(--prerelease)
+        fi
+        if ! url="$(gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --draft --target "$COMMIT" --title "v$VERSION" --notes-file release-check/report.md "${prerelease[@]}")"; then
+          echo "::error::GitHub didn't make the draft of $VERSION at $COMMIT"
+          exit 1
+        fi
+        echo "[The draft of $VERSION]($url) is ready for its notes." >> "$GITHUB_STEP_SUMMARY"
