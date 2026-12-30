@@ -110,14 +110,14 @@ internal class State {
     }
 
     public Stack<long> Stack { get; set; } = new();
-    public Stack<long> ReturnStack { get; private set; } = new();
+    public Stack<long> ReturnStack { get; set; } = new();
     public Stack<double> Floats { get; set; } = new();
     public Stack<BigInteger> Bigs { get; set; } = new();
     public Memory Memory { get; } = new(Reserved);
     public Tokenizer Tokens => text.Tokens;
     public Blocks Blocks { get; }
     public List<Source> Sources => text.Sources;
-    public LoopStack Loops { get; private set; } = new();
+    public LoopStack Loops { get; set; } = new();
     public long[] Locals { get; private set; } = new long[64];
     public int Depth { get; set; }
     public int CaughtDepth { get; private set; }
