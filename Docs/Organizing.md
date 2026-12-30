@@ -28,7 +28,7 @@ $ ians-forth table.fth
    5  10  15  20  25
 ```
 
-Ian's Forth runs a file as if you'd typed it at the prompt, and stops at the end, as [Get Started](GetStarted.md#a-program-in-a-file) showed. One difference is that a comment in parentheses can run over several lines in a file, while at the prompt it ends with the line.
+Ian's Forth runs a file as if you'd typed it at the prompt, and stops at the end, as the [Install](Install.md#a-program-in-a-file) page showed. One difference is that a comment in parentheses can run over several lines in a file, while at the prompt it ends with the line.
 
 ## Files and the prompt together
 

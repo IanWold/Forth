@@ -60,7 +60,7 @@ Forth.Generators is a source generator. A helper marked `[Inline]` has its body 
 
 ### Help
 
-A word's help is the key of its dictionary entry, and it's used by HELP, `ians-forth --help` and the site's reference. A word in Forth/Library has its help in its Forth instead, as the next section says. Its first line is the word's stack effect, which the checker uses, so it's a contract rather than a comment. Then come a description, examples indented four spaces, and a `See also:` line that names related words. DUP's help, in Forth/Words/Words.Stack.cs, is a good one to copy:
+A word's help is the key of its dictionary entry, and it's used by HELP, `ians-forth --help` and the site's word reference. A word in Forth/Library has its help in its Forth instead, as the next section says. Its first line is the word's stack effect, which the checker uses, so it's a contract rather than a comment. Then come a description, examples indented four spaces, and a `See also:` line that names related words. DUP's help, in Forth/Words/Words.Stack.cs, is a good one to copy:
 
 ```
 ( x -- x x )
@@ -101,7 +101,7 @@ A library loads each time the interpreter starts, before the program does anythi
 
 ### Packages that come with Ian's Forth
 
-Each folder in [Packages](Packages) is a package that comes with Ian's Forth, and [turtle.fth](Packages/turtle/turtle.fth) is a good one to copy. The binary carries the folder as it is, and `REQUIRE` loads it by the folder's name, with no `DEPENDS` line, under the same rules as anyone's package, so it uses nothing that someone else's package couldn't. Its main file has the folder's name and starts with two lines, a heading up to a colon, which names the package's page in the reference, and an `\ Exports:` line:
+Each folder in [Packages](Packages) is a package that comes with Ian's Forth, and [turtle.fth](Packages/turtle/turtle.fth) is a good one to copy. The binary carries the folder as it is, and `REQUIRE` loads it by the folder's name, with no `DEPENDS` line, under the same rules as anyone's package, so it uses nothing that someone else's package couldn't. Its main file has the folder's name and starts with two lines, a heading up to a colon, which names the package's page in the word reference, and an `\ Exports:` line:
 
 ```
 \ Turtle graphics: a turtle carries a pen around a page and draws wherever it goes, as in Logo.
@@ -130,7 +130,7 @@ A word is done when its contract, its help, its examples and its tests agree.
 
 ### Docs
 
-The docs are prose with small, tested examples, rather than lists of words, since the reference lists every word and a guide shows what you can do with them.
+The docs are prose with small, tested examples, rather than lists of words, since the word reference lists every word and a guide shows what you can do with them.
 
 The docs for a change go in the same pull request as the change: its help, the guide that shows it, and, if it breaks programs, its old and new code in [Upgrading](Docs/Upgrading.md), under an "Upgrading to the next release" section that you start above the newest release's section if there isn't one.
 
@@ -140,4 +140,4 @@ A page's examples run as one session, from top to bottom, so a block can use the
 
 Write Markdown a paragraph to a line, without wrapping it at a column, and link to other pages by file name, as in `[Tasks](Tasks.md)`.
 
-A page's title in the browser comes from its file name, so WeatherStation.md is "Weather Station". Give a new page a line in Docs/Guides.md, so that readers can find it.
+A page's title in the browser comes from its file name, so WeatherStation.md is "Weather Station". Give a new page a line in Docs/Learn.md or Docs/Docs.md, so that readers can find it.

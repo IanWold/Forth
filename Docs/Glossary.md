@@ -106,7 +106,7 @@ A list that definitions go into, which the search order searches, rather than a 
 
 ## Word set
 
-One of the groups that the [reference](https://ian.wold.guru/Forth/reference.html) lists words in, such as Stack or Files, rather than a module. Each is in a layer: the core language, the standard library, or a package that comes with Ian's Forth.
+One of the groups that the [word reference](https://ian.wold.guru/Forth/reference.html) lists words in, such as Stack or Files, rather than a module. Each is in a layer: the core language, the standard library, or a package that comes with Ian's Forth.
 
 ## xt
 

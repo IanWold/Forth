@@ -50,7 +50,7 @@ A word's record is what its help says, in parts:
 - `help`: its help, as `--help` prints it.
 - `examples`: the examples in its help.
 - `seeAlso`: the names after "See also:".
-- `reference`: its address in the [reference](https://ian.wold.guru/Forth/reference.html), or null for a package of the project's.
+- `reference`: its address in the [word reference](https://ian.wold.guru/Forth/reference.html), or null for a package of the project's.
 - `file` and `line`: where its package defines it, or null for a built-in word.
 
 A word from a package has null for `immediate`, `compileOnly`, `lifetime` and `waits`, since a package says those only in its help.

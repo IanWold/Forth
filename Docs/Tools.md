@@ -110,7 +110,7 @@ If a file changes while the program is still running, Ian's Forth stops it and s
 
 With `--json`, `--version`, `--help`, `--search`, `--words`, `--portability`, `--check` and `--test` print one JSON document on one line in place of their text, for a script or a coding agent to read, and so does a program run from a file or with `-e` or `-n`, as in `ians-forth --json report.fth`. [JSON output of the command line](JsonCliOutput.md) describes each document, member by member, and a coding agent can have the same documents from `ians-forth --mcp`, as [The commands as MCP tools](CodingAgents.md#the-commands-as-mcp-tools) sets up.
 
-With `--markdown`, `--help WORD` and `--words SET` print Markdown instead, laid out as the [reference](https://ian.wold.guru/Forth/reference.html)'s pages are, with a heading for each word and its stack effect, a line that says where the word comes from, and its examples as Forth code:
+With `--markdown`, `--help WORD` and `--words SET` print Markdown instead, laid out as the [word reference](https://ian.wold.guru/Forth/reference.html)'s pages are, with a heading for each word and its stack effect, a line that says where the word comes from, and its examples as Forth code:
 
 ```console
 $ ians-forth --help ABS --markdown | head -n 5
@@ -121,7 +121,7 @@ From the Core word set of the Forth 2012 standard.
 Leaves the absolute value of a number, which is the number without its sign.
 ```
 
-A word named in See also links to its place in the reference, or is left as code when it belongs to a package that the reference doesn't have. Standard output has only the Markdown on it, and with any other command, `--markdown` says what it works with and leaves with exit status 2. It can't be used with `--json`. It's how a package gets a reference of its own: in the package's folder, `ians-forth --words NAME --markdown > REFERENCE.md` writes a page of its public words and their help, as the [package tutorial](WritePackage.md#the-rest-of-the-template) does.
+A word named in See also links to its place in the word reference, or is left as code when it belongs to a package that the word reference doesn't have. Standard output has only the Markdown on it, and with any other command, `--markdown` says what it works with and leaves with exit status 2. It can't be used with `--json`. It's how a package gets a reference of its own: in the package's folder, `ians-forth --words NAME --markdown > REFERENCE.md` writes a page of its public words and their help, as the [package tutorial](WritePackage.md#the-rest-of-the-template) does.
 
 ## Editors, coding agents and .NET
 

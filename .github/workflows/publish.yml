@@ -201,9 +201,9 @@ jobs:
           echo "::error::ians-forth --version printed '$printed' rather than 'Ian's Forth $VERSION'"
           exit 1
         fi
-    - name: Run Get Started's program
+    - name: Run the Install page's program
       run: |
-        tr -d '\r' < Docs/GetStarted.md > page.md
+        tr -d '\r' < Docs/Install.md > page.md
         file="$(sed -n 's/^\$ ians-forth \([^ ]*\.fth\)$/\1/p' page.md | head -1)"
         awk -v name="$file" 'on && $0 == "```" { on = 0; kept = body } on { body = body $0 "\n" } $0 == "```forth " name { body = ""; on = 1 } END { printf "%s", kept }' page.md > "$file"
         awk -v command="\$ ians-forth $file" 'on && $0 == "```" { exit } on { print } $0 == command { on = 1 }' page.md > expected

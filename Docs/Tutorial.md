@@ -1,10 +1,10 @@
 This is the first part of Learning Forth, a tutorial in nine parts for someone who programs in another language and hasn't used Forth. Forth works differently from most languages, so the first two parts are about how it works, the next five are about writing it well, the eighth builds a whole program, and the last says where to go from there. Each part is meant for one sitting, and ends with an exercise or two, with a solution you can open once you've tried.
 
-This part is about the model itself: a program is words that run in order, they pass values to each other on a stack, every word lives in the dictionary, and a stack effect says what a word does to the stack. It starts where [Get Started](GetStarted.md) leaves off, so install Ian's Forth and try the first session there before this.
+This part is about the model itself: a program is words that run in order, they pass values to each other on a stack, every word lives in the dictionary, and a stack effect says what a word does to the stack. It starts where the [Install](Install.md) page leaves off, so install Ian's Forth and try the first session there before this.
 
 ## The prompt
 
-Most of the examples in Learning Forth run at the prompt, which `ians-forth` starts when there's nothing after it. Get Started typed a sum there, and the prompt printed the answer under it, lined up with what was typed, and then showed what was left on the stack:
+Most of the examples in Learning Forth run at the prompt, which `ians-forth` starts when there's nothing after it. You typed a sum there on the Install page, and the prompt printed the answer under it, lined up with what was typed, and then showed what was left on the stack:
 
 ```prompt
 ||> 2 3 + .
@@ -172,7 +172,7 @@ Tab finishes the name of a word that you've started typing. When more than one w
 
 Press Tab again, or use the arrow keys, to pick one, and then carry on typing. Typing more narrows the menu down, and Escape puts back what you'd typed.
 
-`WORDS` prints the name of every word you can use, and the [reference](https://ian.wold.guru/Forth/reference.html) has all of their explanations.
+`WORDS` prints the name of every word you can use, and the [word reference](https://ian.wold.guru/Forth/reference.html) has all of their explanations.
 
 ## Defining words
 

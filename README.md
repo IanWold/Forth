@@ -6,7 +6,7 @@
 
 A modern, general-purpose [Forth](https://en.wikipedia.org/wiki/Forth_(programming_language)) for everyday programming
 
-[Install](https://github.com/IanWold/Forth/releases) • [Guides](Docs/Guides.md) • [Reference](https://ian.wold.guru/Forth/reference.html)
+[Install](https://github.com/IanWold/Forth/releases) • [Learn](Docs/Learn.md) • [Docs](Docs/Docs.md)
 
 </div>
 
@@ -41,10 +41,10 @@ irm https://github.com/IanWold/Forth/releases/latest/download/install.ps1 | iex
 
 Once installed, `ians-forth` starts the prompt and `ians-forth my-program.fth` runs a program. From here, visit:
 
-* [**Getting Started**](https://ian.wold.guru/Forth/getstarted.html) fully walks through installation and running Ian's Forth for the first time.
+* [**Install**](Docs/Install.md) fully walks through installation and running Ian's Forth for the first time.
 * [**Forth's Model**](https://ian.wold.guru/Forth/tutorial.html) tutorial introduces Forth from the ground up.
 * [**Writing a Package**](https://ian.wold.guru/Forth/writepackage.html) introduces the package system: creating, testing, and consuming packages.
-* [**Idiomatic Ian's Forth**](https://ian.wold.guru/Forth/guides.html#idiomatic-ians-forth) thoroughly covers best practices to write clear, concise Forth.
+* [**Idiomatic Ian's Forth**](Docs/Learn.md#idiomatic-ians-forth) thoroughly covers best practices to write clear, concise Forth.
 
 ## Principles
 

@@ -31,7 +31,7 @@ var identifier = new Regex(@"\bid=""(?<id>[^""]*)""");
 var external = new Regex(@"^(?:[a-z][a-z0-9+.-]*:|//)", RegexOptions.IgnoreCase);
 var version = new Regex(@"(?<=^\$ ians-forth --version\n)Ian's Forth .*$", RegexOptions.Multiline);
 var inline = new Regex(@"<pre\b[\s\S]*?</pre>|<a\b[\s\S]*?</a>|<code>(?<name>[^<]*)</code>");
-var titled = new Regex(@"^#+ \[(?<title>[^\]]+)\]\((?<page>\w+)\.md\)", RegexOptions.Multiline);
+var titled = new Regex(@"^\s*(?:\*|\d+\.) \[\*\*(?<title>[^\]]+)\*\*\]\((?<page>\w+)\.md\)", RegexOptions.Multiline);
 var section = new Regex(@"<h(?<level>[1-6]) id=""(?<id>[^""]*)"">(?<text>.*?)</h\k<level>>");
 var only = new Regex(@"^<a href=""(?<target>[^""]*)"">[^<]*</a>$");
 var quoted = new Regex(@"`([^`]*)`");
@@ -80,7 +80,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             .ToDictionary(entry => entry.Name, entry => entry.Page);
 
         project.AddOutput(new MetalsharpFile("", "./reference.html", new() {
-            ["title"] = "Reference",
+            ["title"] = "Word Reference",
             ["template"] = "reference",
             ["layers"] = sets
                 .GroupBy(set => set.Layer)
@@ -231,7 +231,8 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             $"<span class=\"{role.ToString().ToLowerInvariant()}\">{WebUtility.HtmlEncode(text)}</span>";
     })
     .Use(project => {
-        var titles = titled.Matches(File.ReadAllText("Docs/Guides.md"))
+        var titles = ((string[])["Docs/Learn.md", "Docs/Docs.md"])
+            .SelectMany(path => titled.Matches(File.ReadAllText(path)))
             .ToDictionary(match => match.Groups["page"].Value.ToLowerInvariant(), match => match.Groups["title"].Value);
 
         var written = project.InputFiles.Where(file => file.Extension == ".md").Select(file => file.Name).ToHashSet();
@@ -249,7 +250,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     ? page.Groups["target"].Value
                     : $"{file.Name}.html#{match.Groups["id"].Value}",
             ]))
-            .Concat(sets.Select(set => (string[])[set.Heading, "Reference", $"{set.Page}.html"]));
+            .Concat(sets.Select(set => (string[])[set.Heading, "Word Reference", $"{set.Page}.html"]));
 
         project.AddOutput(new MetalsharpFile(
             $$"""
@@ -332,14 +333,18 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
         ));
     })
     .Use(project => {
-        var guides = link.Matches(File.ReadAllText("Docs/Guides.md"))
-            .Select(match => match.Groups[1].Value.ToLowerInvariant())
-            .ToHashSet();
+        HashSet<string> Linked(string path) =>
+            link.Matches(File.ReadAllText(path))
+                .Select(match => match.Groups[1].Value.ToLowerInvariant())
+                .ToHashSet();
+
+        var learn = Linked("Docs/Learn.md");
+        var docs = Linked("Docs/Docs.md");
 
         foreach (var file in project.OutputFiles.Where(file => file.FilePath.EndsWith(".html"))) {
             file.Metadata["page"] = file.Name;
-            file.Metadata["guide"] = guides.Contains(file.Name);
-            file.Metadata["tool"] = ((string[])["language", "errors", "commandline", "jsonclioutput", "projects", "platforms", "conformance", "glossary"]).Contains(file.Name);
+            file.Metadata["learn"] = learn.Contains(file.Name);
+            file.Metadata["docs"] = docs.Contains(file.Name);
 
             if (release is null) {
                 file.Metadata["unreleased"] = true;
@@ -435,9 +440,9 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                         <ol hidden></ol>
                     </div>
                     <ul>
-                        <li><a {% if page == "getstarted" %}aria-current="page" {% elsif page == "install" %}aria-current="true" {% endif %}href="getstarted.html">Get Started</a></li>
-                        <li><a {% if page == "guides" %}aria-current="page" {% elsif guide %}aria-current="true" {% endif %}href="guides.html">Guides</a></li>
-                        <li><a {% if page == "reference" %}aria-current="page" {% elsif page contains "reference" or tool %}aria-current="true" {% endif %}href="reference.html">Reference</a></li>
+                        <li><a {% if page == "install" %}aria-current="page" {% endif %}href="install.html">Install</a></li>
+                        <li><a {% if page == "learn" %}aria-current="page" {% elsif learn %}aria-current="true" {% endif %}href="learn.html">Learn</a></li>
+                        <li><a {% if page == "docs" %}aria-current="page" {% elsif page contains "reference" or docs %}aria-current="true" {% endif %}href="docs.html">Docs</a></li>
                     </ul>
                 </nav>
             </header>
@@ -490,41 +495,6 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 {% endfor %}
             </section>
             {% endfor %}
-            <section class="layer">
-                <h2 id="the-language-and-tools">The language and tools</h2>
-                <section class="set">
-                    <h3><a href="language.html">The Language</a></h3>
-                    <p>How text is read and compiled, numbers, strings, memory, the stacks, word lists, control structures, locals, exceptions, the notation of stack effects, and the limits.</p>
-                </section>
-                <section class="set">
-                    <h3><a href="errors.html">Errors</a></h3>
-                    <p>Every exception, with the message it prints, what causes it, and what to do about it.</p>
-                </section>
-                <section class="set">
-                    <h3><a href="commandline.html">The Command Line</a></h3>
-                    <p>Every option of <code>ians-forth</code>, its exit statuses, and the environment variables it reads.</p>
-                </section>
-                <section class="set">
-                    <h3><a href="jsonclioutput.html">JSON Output of the Command Line</a></h3>
-                    <p>The documents that <code>--json</code> prints, member by member.</p>
-                </section>
-                <section class="set">
-                    <h3><a href="projects.html">Projects and Packages</a></h3>
-                    <p>Project files, <code>project.lock</code>, where <code>REQUIRE</code> looks, how <code>--get</code> chooses versions, and what a built program carries.</p>
-                </section>
-                <section class="set">
-                    <h3><a href="platforms.html">Platforms</a></h3>
-                    <p>What a release needs, and what differs between Linux, macOS and Windows.</p>
-                </section>
-                <section class="set">
-                    <h3><a href="conformance.html">Standard Conformance</a></h3>
-                    <p>Every choice that the Forth 2012 standard leaves to each system, and what Ian's Forth does.</p>
-                </section>
-                <section class="set">
-                    <h3><a href="glossary.html">Glossary</a></h3>
-                    <p>The terms these pages use, and what other languages call them.</p>
-                </section>
-            </section>
 
             <script>
                 function forward() {

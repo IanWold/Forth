@@ -656,7 +656,7 @@ An HTTP request can't be made as asked: its URL isn't right, its method isn't le
 
 ### -277 Requires a newer Ian's Forth
 
-A package or a project needs a newer version of Ian's Forth than the one running it, as its `IANS-FORTH` line says, and the message names both, as in `hello needs Ian's Forth 0.14.0 or newer, and this is 0.12.0.` Install a newer release, as [Get Started](GetStarted.md) shows.
+A package or a project needs a newer version of Ian's Forth than the one running it, as its `IANS-FORTH` line says, and the message names both, as in `hello needs Ian's Forth 0.14.0 or newer, and this is 0.12.0.` Install a newer release, as the [Install](Install.md) page shows.
 
 ### -278 Unknown time zone
 

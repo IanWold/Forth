@@ -38,7 +38,7 @@ Suppose you'd like the server to say good morning. At the prompt, try the part o
 S" Ada" S" Good morning, %s!" FORMAT TYPE  \ Good morning, Ada!
 ```
 
-Type `HELP FORMAT` for more examples. The same examples appear in the [Reference](reference.html), and the test suite runs them. [Building a Web App](WebApp.md) takes this a step further. You'll add pages to a running server and try each one without restarting it.
+Type `HELP FORMAT` for more examples. The same examples appear in the [Word Reference](reference.html), and the test suite runs them. [Building a Web App](WebApp.md) takes this a step further. You'll add pages to a running server and try each one without restarting it.
 
 ### Write two programs that share a package
 
@@ -62,12 +62,12 @@ curl -fsSL https://github.com/IanWold/Forth/releases/latest/download/install.sh 
 irm https://github.com/IanWold/Forth/releases/latest/download/install.ps1 | iex
 ```
 
-Open a new terminal and run `ians-forth` to get the prompt. [Get Started](GetStarted.md) walks you through your first session. For a specific version or a manual installation, see [Installing Ian's Forth](Install.md).
+Open a new terminal and run `ians-forth` to get the prompt. The [Install](Install.md) page walks you through your first session. For a specific version or a manual installation, see [Other ways to install](Install.md#other-ways-to-install).
 
 ## Where to Start
 
 * [**Forth's Model**](Tutorial.md) tutorial introduces Forth from the ground up.
 * [**Ian's Forth for Forth Programmers**](Extensions.md) covers all the extra goodies in Ian's Forth.
 * [**Writing a Package**](WritePackage.md) introduces the package system: creating, testing, and consuming packages.
-* [**Idiomatic Ian's Forth**](Guides.md#idiomatic-ians-forth) thoroughly covers best practices to write clear, concise Forth.
-* [**The Reference**](reference.html) explains every word in the language, standard library, and packages.
+* [**Idiomatic Ian's Forth**](Learn.md#idiomatic-ians-forth) thoroughly covers best practices to write clear, concise Forth.
+* [**The Word Reference**](reference.html) explains every word in the language, standard library, and packages.

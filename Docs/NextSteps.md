@@ -14,13 +14,13 @@ When what you need is in a C library already, such as a database engine or a lib
 
 ## The guides
 
-The [Guides](Guides.md) page lists the rest. Its other tutorials each build a whole program, as [the eighth part](WeatherSummary.md) did, but bigger: a snake game, a parser, a web app, a package, a weather station that reads its sensors on a schedule, a network service, and a log reader. Its topics each cover an area, such as scripting, text and data, memory, networking or the terminal. [Testing](Testing.md) and [Finding Bugs](Debugging.md) go further with the tools that the eighth and the first parts started on.
+The [Learn](Learn.md) page lists the rest. Its other tutorials each build a whole program, as [the eighth part](WeatherSummary.md) did, but bigger: a snake game, a parser, a web app, a package, a weather station that reads its sensors on a schedule, a network service, and a log reader. Its topics each cover an area, such as scripting, text and data, memory, networking or the terminal. [Testing](Testing.md) and [Finding Bugs](Debugging.md) go further with the tools that the eighth and the first parts started on.
 
 Idiomatic Ian's Forth, on the same page, is nine pages on writing programs that read like other Ian's Forth programs. It carries on from [the third part](Definitions.md), and starts with [Laying Out Source](Layout.md).
 
 ## Outside Ian's Forth
 
-`HELP` and `--search` find any word, and the [reference](https://ian.wold.guru/Forth/reference.html) has them all. For more about Forth itself, [Starting FORTH](https://www.forth.com/starting-forth/) by Leo Brodie is a classic introduction to the language, and the [Forth 2012 standard](https://forth-standard.org/standard/index), which Ian's Forth follows, has the exact rules of every standard word. If you know another Forth, [Ian's Forth for Forth Programmers](Extensions.md) says what's different here, and how to bring a program over from Gforth. For a program that has to run on other Forths too, [Standard Forth and Ian's Forth](Portability.md) says how to keep it portable.
+`HELP` and `--search` find any word, and the [word reference](https://ian.wold.guru/Forth/reference.html) has them all. For more about Forth itself, [Starting FORTH](https://www.forth.com/starting-forth/) by Leo Brodie is a classic introduction to the language, and the [Forth 2012 standard](https://forth-standard.org/standard/index), which Ian's Forth follows, has the exact rules of every standard word. If you know another Forth, [Ian's Forth for Forth Programmers](Extensions.md) says what's different here, and how to bring a program over from Gforth. For a program that has to run on other Forths too, [Standard Forth and Ian's Forth](Portability.md) says how to keep it portable.
 
 ## Exercises
 
@@ -69,4 +69,4 @@ Behavior that the standard leaves to each system, such as the size of a cell, is
 
 </details>
 
-That's the end of Learning Forth. The [Guides](Guides.md) page is the place to go from here.
+That's the end of Learning Forth. The [Learn](Learn.md) page is the place to go from here.

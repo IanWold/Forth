@@ -118,7 +118,7 @@ $ ians-forth --help dup | grep -c standard
 0
 ```
 
-On the [reference](https://ian.wold.guru/Forth/reference.html), each word's entry says under its stack effect where it comes from, such as the Core word set of the standard, or Ian's Forth. For a whole program, `ians-forth --portability` lists every word it uses from outside the standard, without running it.
+On the [word reference](https://ian.wold.guru/Forth/reference.html), each word's entry says under its stack effect where it comes from, such as the Core word set of the standard, or Ian's Forth. For a whole program, `ians-forth --portability` lists every word it uses from outside the standard, without running it.
 
 Most of the time, you can use Ian's Forth's words freely, since that's what they're there for, and the rest of Learning Forth does. It matters when code has to run on another Forth, such as a library that people using Gforth might want. The standard also leaves some choices to each system, such as the size of a cell, which Ian's Forth makes 64 bits, and whether names ignore case, which they do here. [Standard Forth and Ian's Forth](Portability.md) is about keeping the portable part of a program apart, [Standard Conformance](Conformance.md) lists every choice, and [Ian's Forth for Forth Programmers](Extensions.md) goes through what Ian's Forth adds and does differently, for someone who knows another Forth.
 
