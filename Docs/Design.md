@@ -735,7 +735,7 @@ The second fence in the tools isn't one, since they never run your code in the f
 
 Each release has a file named SHA256SUMS that lists the SHA-256 checksum of every other file in it, and the install scripts check what they download against it before installing anything.
 A checksum shows that a download is whole but not who built it, so GitHub also attests where each release's files, and the binaries inside its archives, were built, and `gh attestation verify` shows the commit and the workflow.
-The [install page](Install.md) shows how to check both, and [SECURITY.md](https://github.com/IanWold/Forth/blob/main/SECURITY.md) says how to report a problem privately and which releases get fixes.
+The [install page](Install.md#check-a-download) shows how to check both, and [SECURITY.md](https://github.com/IanWold/Forth/blob/main/SECURITY.md) says how to report a problem privately and which releases get fixes.
 
 ## Interpreters in a .NET program
 
@@ -859,7 +859,7 @@ So far .NET has them only on Arm64, for SHA-1 and SHA-256, which use them whenev
 
 ## Everything explains itself
 
-Every word has help, with examples that the tests run, and HELP, `ians-forth --help` and the [reference](https://ian.wold.guru/Forth/reference.html) show the same text.
+Every word has help, with examples that the tests run, and HELP, `ians-forth --help` and the [word reference](https://ian.wold.guru/Forth/reference.html) show the same text.
 An error says what went wrong and what to do about it, and warnings catch likely mistakes.
 Every feature has a guide whose examples run too.
 How the guides, the tutorials and the help are written, so that they keep doing this, is in the Docs section of [CONTRIBUTING.md](https://github.com/IanWold/Forth/blob/main/CONTRIBUTING.md#docs).

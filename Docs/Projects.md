@@ -148,7 +148,7 @@ HELP SHOUT
 \ Its stack comment agrees with its code.
 ```
 
-Write it as Ian's Forth's own help is written, with one sentence to a line, examples indented four spaces, and a line that starts with `See also:` for related words. In a project, `--help` and `--words` know the words of the project's packages before anything loads them, and say which package to `REQUIRE`. In a package's own folder, with `MAIN` in its project file, `ians-forth --words NAME --markdown` writes a page of its words laid out like the reference, as [The rest of the template](WritePackage.md#the-rest-of-the-template) shows.
+Write it as Ian's Forth's own help is written, with one sentence to a line, examples indented four spaces, and a line that starts with `See also:` for related words. In a project, `--help` and `--words` know the words of the project's packages before anything loads them, and say which package to `REQUIRE`. In a package's own folder, with `MAIN` in its project file, `ians-forth --words NAME --markdown` writes a page of its words laid out like the word reference, as [The rest of the template](WritePackage.md#the-rest-of-the-template) shows.
 
 ## What a built program carries
 

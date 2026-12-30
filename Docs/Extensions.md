@@ -27,7 +27,7 @@ Ian's Forth comes with the tools you'd expect of a modern language, all in the o
 <0>
 ```
 
-`HELP` explains any word. For a built-in word, that's its stack effect, what it does, examples that the tests run, and related words, and for one of yours, it's the source and whether the stack comment agrees with the code. `ians-forth --help` prints the same help, and the [reference](https://ian.wold.guru/Forth/reference.html) is made from it.
+`HELP` explains any word. For a built-in word, that's its stack effect, what it does, examples that the tests run, and related words, and for one of yours, it's the source and whether the stack comment agrees with the code. `ians-forth --help` prints the same help, and the [word reference](https://ian.wold.guru/Forth/reference.html) is made from it.
 
 That check of a stack comment happens all the time. As a definition compiles, Ian's Forth works out what it leaves, and warns when that disagrees with its comment, which usually means something is missing:
 

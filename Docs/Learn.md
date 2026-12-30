@@ -2,15 +2,6 @@
 
 Each tutorial builds something a step at a time. The first nine are the parts of Learning Forth, for someone who programs in another language and hasn't used Forth, and are best read in order, a part at a sitting. The one after them is a way in for someone who already knows Forth, and the rest each build a whole program.
 
-* [**Forth's Model**](Tutorial.md): Starts where Get Started leaves off, with words that run in order, the stack, stack effects, getting help, the dictionary and reading an error. Start here if you program but haven't used Forth.
-* [**Values and Memory**](Values.md): What an item on the stack can stand for, variables, constants and values, memory of your own, numbers with fractions on a stack of their own, and text as an address and a length.
-* [**Definitions That Read Well**](Definitions.md): Turns a word that works but is hard to follow into small words with good names, stack comments that Ian's Forth checks, locals where they help, and a short stack.
-* [**Control Flow and xts**](ControlFlow.md): Decisions, counted loops and loops that test, passing words to other words as execution tokens, and quotations.
-* [**Interpreting and Compiling**](Compiling.md): What `:` does, immediate words, words that define words, word lists, and telling the standard words from Ian's Forth's own.
-* [**Organizing a Program**](Organizing.md): Programs in files, loading one file from another with `INCLUDE` and `REQUIRE`, keeping a file's helpers to itself, projects, and packages.
-* [**Catching Errors and Closing What You Open**](CatchingErrors.md): Throwing and catching exceptions, errors of your own, flags and iors, who owns what a word leaves, and scopes, which give it back however a word ends.
-* [**A Real Program**](WeatherSummary.md): Builds a command that summarizes a CSV file of weather readings, with options, messages for a file it can't read, tests, and `--build`.
-* [**Where to Go Next**](NextSteps.md): Interfaces, tasks, calling C, the rest of the guides, and Forth outside Ian's Forth.
 * [**Ian's Forth for Forth Programmers**](Extensions.md): For someone who knows Forth already: the choices Ian's Forth makes where the standard leaves one open, its tools, the extensions worth learning first, and a program brought over from Gforth.
 * [**Implementing the Game Snake**](Snake.md): Builds a snake game that you steer with the arrow keys, and shows how to draw on the screen, print in color, and read keys as they're pressed.
 * [**Writing a Parser**](Parser.md): Writes a calculator for expressions such as `2 + 3 * (4 - 1)`, reading them a token at a time with a scanner, and turning a grammar into Forth words that call each other.
@@ -19,6 +10,34 @@ Each tutorial builds something a step at a time. The first nine are the parts of
 * [**Building a Weather Station**](WeatherStation.md): Builds a program that reads the humidity from a few stations on a schedule, logs each reading, keeps them in gzipped files a day to a file, and stops in order when it's asked to, with tasks, a ticker and signals, and a simulated station so it runs without a board.
 * [**Writing a Network Service**](ReadingsService.md): Builds a service that answers questions about the weather station's readings over TCP, in text from templates or in JSON, with a task for each connection and limits on what a client can make it do.
 * [**Analyzing Logs**](LogReader.md): Builds a program that reads a web server's rotated and gzipped access logs as one stream, a line at a time, and reports on the requests in them, in text or in CSV.
+
+## Learning Forth
+
+A series starting from fundamentals to teach Forth programming and working with Ian's Forth.
+
+1. [**Forth's Model**](Tutorial.md): Starts where the Install page leaves off, with words that run in order, the stack, stack effects, getting help, the dictionary and reading an error. Start here if you program but haven't used Forth.
+2. [**Values and Memory**](Values.md): What an item on the stack can stand for, variables, constants and values, memory of your own, numbers with fractions on a stack of their own, and text as an address and a length.
+3. [**Definitions That Read Well**](Definitions.md): Turns a word that works but is hard to follow into small words with good names, stack comments that Ian's Forth checks, locals where they help, and a short stack.
+4. [**Control Flow and xts**](ControlFlow.md): Decisions, counted loops and loops that test, passing words to other words as execution tokens, and quotations.
+5. [**Interpreting and Compiling**](Compiling.md): What `:` does, immediate words, words that define words, word lists, and telling the standard words from Ian's Forth's own.
+6. [**Organizing a Program**](Organizing.md): Programs in files, loading one file from another with `INCLUDE` and `REQUIRE`, keeping a file's helpers to itself, projects, and packages.
+7. [**Catching Errors and Closing What You Open**](CatchingErrors.md): Throwing and catching exceptions, errors of your own, flags and iors, who owns what a word leaves, and scopes, which give it back however a word ends.
+8. [**A Real Program**](WeatherSummary.md): Builds a command that summarizes a CSV file of weather readings, with options, messages for a file it can't read, tests, and `--build`.
+9. [**Where to Go Next**](NextSteps.md): Interfaces, tasks, calling C, the rest of the guides, and Forth outside Ian's Forth.
+
+## Idiomatic Ian's Forth
+
+How to write a program that reads like other Ian's Forth programs, in nine pages that are best read in order.
+
+1. [**Laying Out Source**](Layout.md): Where to break a definition into lines, indenting control structures, stack comments, comments that say why, the order of definitions, names, the files of a project, and having `--format` lay out a file for you.
+2. [**Small Words**](Factoring.md): Words that do one thing, the order of a word's inputs, and what to do when the stack gets crowded: a helper word, a local, or a variable.
+3. [**Word Lists and Packages**](WordLists.md): Where a program's words go, names that the built-in words have, what a package makes public, warnings that one word hides another, and word lists of a program's own.
+4. [**Choosing an Abstraction**](Abstraction.md): When a word is enough, and when to reach for a quotation, a deferred word, an interface, a defining word, or code that runs while compiling.
+5. [**Errors and Resources**](Failure.md): How a word fails, errors of your own, catching an error and rewording it, failing partway without leaving things half done, and who gives back what was opened.
+6. [**Concurrent Programs**](Concurrency.md): What tasks are for, groups and channels, a task's own memory, long computations, cancelling and deadlines, and testing words that wait.
+7. [**The Shape of a Program**](Programs.md): Keeping what a program computes apart from its input and output, and how a command-line tool, a data tool, a service for a device and a network service are each laid out.
+8. [**Standard Forth and Ian's Forth**](Portability.md): Telling the standard words from Ian's Forth's own, keeping the portable part of a program apart, filling a gap on another Forth, and the differences that catch code out.
+9. [**Reviewing a Program**](Review.md): A checklist for reviewing a program or a package, with a link to the guide that says why for each item.
 
 ## Topics
 
@@ -57,22 +76,3 @@ Each area starts with how that part of Ian's Forth works, and then has a guide f
     * [**Editing Ian's Forth**](Editing.md): Setting up VS Code, Neovim and Helix with Ian's Forth's language server, for colors, help on hover, completion, warnings as you type and formatting, and checking programs and their layout in CI with `--check` and `--format --check`.
     * [**Programming with Coding Agents**](CodingAgents.md): Writing Ian's Forth with a coding agent: finding out what's installed, the MCP server, looking words up rather than guessing, a loop of small definitions, the checker and tests, the mistakes agents make, and where to run the code they write.
     * [**Embedding in .NET**](Embedding.md): Running Ian's Forth inside a program written in C#: making an interpreter, running Forth from a string or a file and reading its errors, words written in C#, handing Forth's words to C#, cancelling and waiting, tasks and threads, and disposing of an interpreter.
-
-## Idiomatic Ian's Forth
-
-How to write a program that reads like other Ian's Forth programs, in nine pages that are best read in order.
-
-1. [**Laying Out Source**](Layout.md): Where to break a definition into lines, indenting control structures, stack comments, comments that say why, the order of definitions, names, the files of a project, and having `--format` lay out a file for you.
-2. [**Small Words**](Factoring.md): Words that do one thing, the order of a word's inputs, and what to do when the stack gets crowded: a helper word, a local, or a variable.
-3. [**Word Lists and Packages**](WordLists.md): Where a program's words go, names that the built-in words have, what a package makes public, warnings that one word hides another, and word lists of a program's own.
-4. [**Choosing an Abstraction**](Abstraction.md): When a word is enough, and when to reach for a quotation, a deferred word, an interface, a defining word, or code that runs while compiling.
-5. [**Errors and Resources**](Failure.md): How a word fails, errors of your own, catching an error and rewording it, failing partway without leaving things half done, and who gives back what was opened.
-6. [**Concurrent Programs**](Concurrency.md): What tasks are for, groups and channels, a task's own memory, long computations, cancelling and deadlines, and testing words that wait.
-7. [**The Shape of a Program**](Programs.md): Keeping what a program computes apart from its input and output, and how a command-line tool, a data tool, a service for a device and a network service are each laid out.
-8. [**Standard Forth and Ian's Forth**](Portability.md): Telling the standard words from Ian's Forth's own, keeping the portable part of a program apart, filling a gap on another Forth, and the differences that catch code out.
-9. [**Reviewing a Program**](Review.md): A checklist for reviewing a program or a package, with a link to the guide that says why for each item.
-
-## About Ian's Forth
-
-* [**Design Principles**](Design.md): What Ian's Forth is for and what it isn't, how its words are shaped, named and fail, and what a version number promises.
-* [**Upgrading**](Upgrading.md): The changes in each release that break programs, with the code to write instead.

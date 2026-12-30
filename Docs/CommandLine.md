@@ -151,7 +151,7 @@ With `--get`, it checks the packages instead, as `--get` says, and with `--forma
 
 ### `--markdown`
 
-`--markdown`, with `--help WORD` or `--words SET`, prints Markdown in place of the text, laid out as the reference's pages are, which is how a package makes a reference of its own. With any other command, or with `--json`, it says what it works with and leaves with exit status 2. [Output for other programs](Tools.md#output-for-other-programs) shows it.
+`--markdown`, with `--help WORD` or `--words SET`, prints Markdown in place of the text, laid out as the word reference's pages are, which is how a package makes a reference of its own. With any other command, or with `--json`, it says what it works with and leaves with exit status 2. [Output for other programs](Tools.md#output-for-other-programs) shows it.
 
 ## Exit statuses
 
