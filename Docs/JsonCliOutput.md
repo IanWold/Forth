@@ -27,7 +27,7 @@ Between them, each command gives its own members:
 - `--help`: `options`, with the `usage` and what it `does` for each line that `ians-forth --help` prints.
 - `--version`: `sets` and `options`.
 - `--portability FILE...`: `files`, with the files it read, `words`, with a record for each use of a word from outside the standard, in the order that the text lists them, and `complete`, which is false when some of the program can't be followed without running it, so there may be more.
-- `--check FILE...`: nothing more, since what it finds is the `diagnostics`. A project that needs a newer Ian's Forth gives one with code -277 at the `IANS-FORTH` line of `project.fth`, even when `project.fth` isn't one of the files.
+- `--check FILE...`: `complete`. It's false when the check missed some of the source, in one of four ways. The check stops when it takes too long. It skips a file outside the folders it reads. It also skips a file that's more than 64 includes deep. It can fail to find or read a file or package too. A note for a word that the check can't be sure of leaves `complete` true. `--strict` leaves `complete` as it is. It only makes the diagnostics for what the check missed into errors. `--portability`'s `complete` is false in more cases. It's false whenever this one is. It's also false for any code that can't be followed without running it, such as code that `EVALUATE` runs. The rest of what `--check` finds is in `diagnostics`. A project that needs a newer Ian's Forth gives one with code -277 at the `IANS-FORTH` line of `project.fth`, even when `project.fth` isn't one of the files.
 - `FILE`, `-e CODE` or `-n CODE`: `output`, with what the program printed.
 - `--test FILE...`: `tests`, `totals`, `leaks`, `coverage` and `output`.
 

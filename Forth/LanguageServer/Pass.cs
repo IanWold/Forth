@@ -130,6 +130,7 @@ internal class Pass {
             Finish();
         }
         catch (OperationCanceledException) when (!analysis.Cancellation.IsCancellationRequested) {
+            analysis.Complete = false;
             Report(Math.Min(line, Math.Max(0, lines.Length - 1)), 0, 0, "Not checked from here on, since checking the program took too long.", Severity.Information, "stopped");
             throw;
         }
@@ -1040,11 +1041,13 @@ internal class Pass {
         });
 
         if (problem is Error error) {
+            analysis.Complete = false;
             Report(line, start, end, $"{word}: {error.Text}", error.Code);
             return;
         }
 
         if (found is not { } location) {
+            analysis.Complete = false;
             Report(line, start, end, $"{word}: {(require && Packages.IsPackage(name) ? "Package" : "File")} not found: {name}", Errors.MissingFile);
             return;
         }
@@ -1061,12 +1064,14 @@ internal class Pass {
         }
 
         if (!embedded && !analysis.Reads(location.Path)) {
+            analysis.Complete = false;
             Report(line, start, end, $"{word}: Not read, since {name} is outside {analysis.Area}.", Severity.Warning, "outside-folder");
             Guess();
             return;
         }
 
         if (analysis.Depth >= Analysis.Deepest) {
+            analysis.Complete = false;
             Report(line, start, end, $"{word}: Not read, since files include each other more than {Analysis.Deepest} deep.", Severity.Warning, "too-deep");
             Guess();
             return;
@@ -1085,6 +1090,7 @@ internal class Pass {
         var file = embedded ? location.Path : key;
 
         if ((embedded ? FirstParty.Text(location.Path)?.ReplaceLineEndings("\n").Split('\n') : reader.Lines(key)) is not { } text) {
+            analysis.Complete = false;
             Report(line, start, end, $"{word}: Unable to read {name}", Errors.FileError);
             return;
         }

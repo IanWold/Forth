@@ -88,6 +88,8 @@ Exit status 1
 
 `CALIBRATED` is a note, since the `EVALUATE` before it might have defined it. Nothing before `INCHS` could have defined it, so it stays an error. The order is the one the program would run in, so code in an included file counts from the line that includes it. Notes and warnings don't change the exit status, so `INCHS` alone makes it 1.
 
+A check can also miss part of a program. It stops with a note when checking takes too long. A file outside the folders that it reads gives a warning and isn't read. So does a file that's more than 64 includes deep. `ians-forth --check --strict` makes each of these an error. That suits a CI job that has to know the whole program was checked. A file or package that the check can't find or read is an error with or without `--strict`. With `--json`, the document's `complete` is false whenever the check missed some of the source. [JSON output of the command line](JsonCliOutput.md) describes it.
+
 Editors get the same from `ians-forth --lsp`, a language server that talks to an editor over standard input and output. As you type, it gives the same errors and warnings, colors words as the prompt does, shows a word's help or stack comment when you hover over it, completes the words in scope, and goes to a definition or finds every use of a word. [Editing Ian's Forth](Editing.md) sets it up in VS Code, Neovim and Helix.
 
 ## Watching a program as you write it

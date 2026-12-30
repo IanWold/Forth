@@ -50,10 +50,10 @@ internal static class McpTools {
         new(
             "check_files",
             "Check files",
-            "Reports the errors and warnings in Forth files without running them, as ians-forth --json --check FILE... does: unknown words, unclosed definitions and structures, and stack comments that disagree with their code, each with its file, line and column. It reads only the files in the project's folder, or outside a project, in the file's own folder, and runs none of their code.",
+            "Reports the errors and warnings in Forth files without running them, as ians-forth --json --check FILE... does: unknown words, unclosed definitions and structures, and stack comments that disagree with their code, each with its file, line and column. It reads only the files in the project's folder, or outside a project, in the file's own folder, and runs none of their code. When it couldn't read all of the source, complete is false. Then there may be more to find.",
             Runs: false,
             Input(["files"], ("files", Texts("The files to check."))),
-            Document(),
+            Document(("complete", Member("boolean", "Whether the check read all of the source. It's false when the check stopped early or skipped a file. It's also false when the check couldn't find or read a file or package."))),
             arguments => ["--check", .. Strings(arguments["files"])]
         ),
         new(

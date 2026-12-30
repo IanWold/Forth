@@ -266,6 +266,70 @@ public class InspectingTests {
         Assert.Matches(@"^main\.fth:1:1: note: Not checked from here on, since checking the program took too long\. \[stopped\]\nlong\.fth:\d+:1: note: Not checked from here on, since checking the program took too long\. \[stopped\]\n$", (await Check(workspace, "main.fth")).Errors);
     }
 
+    [Fact(Timeout = 60_000)]
+    public async Task ChecksSayWhetherTheyReadAllTheSource() {
+        var workspace = Suite.CreateWorkspace(nameof(ChecksSayWhetherTheyReadAllTheSource));
+        var app = Path.Combine(workspace, "app");
+
+        await Write(workspace, "app/project.fth", """
+            DEPENDS greet ../repos/greet v1.0.0
+
+            """
+        );
+        await Write(workspace, "app/clean.fth", """
+            : DOUBLE ( n -- n )  2 * ;
+
+            """
+        );
+        await Write(workspace, "app/made.fth", """
+            S" : MADE ( -- n )  5 ;" EVALUATE
+            MADE DROP
+
+            """
+        );
+        await Write(workspace, "app/deep.fth", $": DEEP ( -- )  {string.Concat(Enumerable.Repeat("[: ", 2_000))}{string.Concat(Enumerable.Repeat(";] DROP ", 2_000))};\n");
+        await Write(workspace, "app/outside.fth", """
+            INCLUDE ../shared/units.fth
+            KILOMETRES DROP
+
+            """
+        );
+        await Write(workspace, "shared/units.fth", """
+            : KILOMETRES ( -- n )  1000 ;
+
+            """
+        );
+
+        for (var i = 0; i < 70; i++) {
+            await Write(workspace, $"app/chain/chain{i}.fth", $"INCLUDE chain{i + 1}.fth\n");
+        }
+
+        await Write(workspace, "app/missing.fth", """
+            INCLUDE calibration.fth
+
+            """
+        );
+        await Write(workspace, "app/unfetched.fth", """
+            REQUIRE greet
+
+            """
+        );
+
+        using (var big = File.Create(Path.Combine(app, "big.fth"))) {
+            big.SetLength(64 * 1024 * 1024 + 1);
+        }
+
+        await Completes(app, ["clean.fth"], true, 0, 0);
+        await Completes(app, ["made.fth", "clean.fth"], true, 0, 0);
+        await Completes(app, ["deep.fth"], false, 0, 1);
+        await Completes(app, ["outside.fth"], false, 0, 1);
+        await Completes(app, ["chain/chain0.fth"], false, 0, 1);
+        await Completes(app, ["missing.fth"], false, 1, 1);
+        await Completes(app, ["unfetched.fth"], false, 1, 1);
+        await Completes(app, ["clean.fth", "nowhere.fth"], false, 1, 1);
+        await Completes(app, ["big.fth"], false, 1, 1);
+    }
+
     [Fact(Timeout = 30_000)]
     public async Task MetaprogrammingIsLeftUnknown() {
         var workspace = Suite.CreateWorkspace(nameof(MetaprogrammingIsLeftUnknown));
@@ -729,13 +793,65 @@ public class InspectingTests {
         Assert.Equal(0, await server.Exit());
     }
 
+    private static async Task Completes(string folder, string[] files, bool complete, int status, int strict) {
+        static bool Unread(JsonNode? diagnostic) =>
+            diagnostic!["code"]?.ToString() is "stopped" or "outside-folder" or "too-deep";
+
+        var (code, output, _) = await Launch(folder, ["--json", "--check", .. files]);
+        var document = JsonNode.Parse(output)!;
+
+        Assert.Equal((status, complete), (code, (bool)document["complete"]!));
+        Assert.Equal(["format", "release", "complete", "diagnostics"], document.AsObject().Select(member => member.Key));
+        Assert.Equal(!complete && status == 0, document["diagnostics"]!.AsArray().Any(Unread));
+        Assert.True(JsonNode.DeepEquals(document, await CheckFiles(folder, files)), string.Join(' ', files));
+
+        var (strictCode, strictOutput, _) = await Launch(folder, ["--json", "--check", "--strict", .. files]);
+        var strictDocument = JsonNode.Parse(strictOutput)!;
+
+        Assert.Equal((strict, complete), (strictCode, (bool)strictDocument["complete"]!));
+        Assert.Equal(
+            document["diagnostics"]!.AsArray().Select(diagnostic => Unread(diagnostic) ? "error" : (string)diagnostic!["severity"]!),
+            strictDocument["diagnostics"]!.AsArray().Select(diagnostic => (string)diagnostic!["severity"]!)
+        );
+
+        var (textCode, text) = await Run(folder, ["--check", "--strict", .. files]);
+
+        Assert.Equal(strict, textCode);
+        Assert.Equal(
+            strictDocument["diagnostics"]!.AsArray().Where(Unread).Select(diagnostic => $"{diagnostic!["file"]}:{diagnostic["line"]}:{diagnostic["column"]}: error: {diagnostic["message"]} [{diagnostic["code"]}]"),
+            text.Split('\n').Where(line => line.EndsWith("[stopped]", StringComparison.Ordinal) || line.EndsWith("[outside-folder]", StringComparison.Ordinal) || line.EndsWith("[too-deep]", StringComparison.Ordinal))
+        );
+    }
+
+    private static async Task<JsonNode?> CheckFiles(string folder, string[] files) {
+        var call = new JsonObject {
+            ["jsonrpc"] = "2.0",
+            ["id"] = 1,
+            ["method"] = "tools/call",
+            ["params"] = new JsonObject {
+                ["name"] = "check_files",
+                ["arguments"] = new JsonObject { ["files"] = new JsonArray([.. files.Select(file => JsonValue.Create(file))]) },
+                ["_meta"] = new JsonObject {
+                    ["io.modelcontextprotocol/protocolVersion"] = "2026-07-28",
+                    ["io.modelcontextprotocol/clientCapabilities"] = new JsonObject(),
+                },
+            },
+        };
+        var (status, output, _) = await Launch(folder, ["--mcp"], call.ToJsonString());
+        var result = JsonNode.Parse(output)!["result"]!;
+
+        Assert.Equal((0, false), (status, (bool)result["isError"]!));
+
+        return result["structuredContent"];
+    }
+
     private static async Task<(int Status, string Errors)> Run(string folder, params string[] arguments) {
         var (status, _, errors) = await Launch(folder, arguments);
 
         return (status, errors);
     }
 
-    private static async Task<(int Status, string Output, string Errors)> Launch(string folder, string[] arguments) {
+    private static async Task<(int Status, string Output, string Errors)> Launch(string folder, string[] arguments, string input = "") {
         var cancellation = TestContext.Current.CancellationToken;
         using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), arguments) {
             WorkingDirectory = folder,
@@ -745,6 +861,10 @@ public class InspectingTests {
         })!;
         var output = forth.StandardOutput.ReadToEndAsync(cancellation);
         var errors = forth.StandardError.ReadToEndAsync(cancellation);
+
+        if (input.Length > 0) {
+            await forth.StandardInput.WriteLineAsync(input.AsMemory(), cancellation);
+        }
 
         forth.StandardInput.Close();
         await forth.WaitForExitAsync(cancellation);

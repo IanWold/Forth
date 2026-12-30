@@ -20,6 +20,7 @@ internal static class Usage {
         ("ians-forth --get --check", "Check packages against project.lock, without git or the network"),
         ("ians-forth --get NAME URL TAG", "Get a package, for this project or for scripts outside one"),
         ("ians-forth --check FILE...", "Report unknown words, unclosed structures and warnings, without running anything"),
+        ("ians-forth --check --strict FILE...", "Check, and fail if the check stops early or skips a file"),
         ("ians-forth --portability FILE...", "List the words that programs use from outside the Forth 2012 standard, without running anything"),
         ("ians-forth --format FILE...", "Lay out files and folders of Forth by Ian's Forth's conventions, changing only spaces and blank lines"),
         ("ians-forth --format", "Lay out every Forth file in the folder that project.fth is in"),
@@ -39,7 +40,7 @@ internal static class Usage {
         Lines.SelectMany(line => line.Command.Split(' ')).Where(word => word.StartsWith("--", StringComparison.Ordinal)).Distinct();
 
     public static string Text =>
-        $"Usage:\n{string.Join('\n', Lines.Select(line => $"  {line.Command,-36}{line.Does}"))}";
+        $"Usage:\n{string.Join('\n', Lines.Select(line => $"  {line.Command,-37}{line.Does}"))}";
 
     public static List<object?> Json() =>
         [.. Lines.Select(line => (object?)new OrderedDictionary<string, object?> { ["usage"] = line.Command, ["does"] = line.Does })];
