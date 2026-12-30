@@ -175,7 +175,11 @@ public class Interpreter : IDisposable {
     /// <summary>
     /// From any thread, ends the program: it ends the running call, which returns exception -28, then cancels the tasks as KILL does and waits for them.
     /// Tasks still running after half of <see cref="InterpreterOptions.DisposeTimeout"/> end without their CATCHes running.
-    /// Then it runs the main task's releases, such as FREE-LATER's, closes every file the program opened, and gives back its C callbacks, so a C function that calls one later throws exception -305 in whichever interpreter called that function.
+    /// Then it runs the main task's releases, such as FREE-LATER's, and closes every file the program opened.
+    /// It also retires the program's C callbacks.
+    /// A C function that calls one later throws exception -305 in whichever interpreter called that function.
+    /// The slot of a retired callback is never used again.
+    /// So a host that makes many interpreters needs their programs to free their callbacks with FREE-CALLBACK.
     /// It returns within the timeout, and a task inside a C# word or a C function that doesn't return ends when that returns.
     /// </summary>
     public void Dispose() {

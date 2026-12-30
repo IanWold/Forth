@@ -732,7 +732,7 @@ None of the libraries that `ADD-LIB` named has the function that `C-FUNCTION`, `
 
 ### -296 No callbacks left
 
-The callbacks that `C-CALLBACK` makes come from a pool compiled into Ian's Forth, with 16 for each kind of result, or 4 for some on Windows, and this one's are all in use, as in `No callbacks left for COMPARISON.` Making one for the same xt again gives the same callback, so make one for each word rather than one each time, and a `MARKER` gives back the ones made since it.
+The callbacks that `C-CALLBACK` makes come from a pool compiled into Ian's Forth, with 16 for each kind of result, or 4 for some on Windows, and this one's are all in use, as in `No callbacks left for COMPARISON.` Making one for the same xt again gives the same callback. So make one for each word rather than one each time. `MARKER` and the end of an interpreter retire their callbacks. A retired one's slot is never used again. Once C has let go of a callback, free it with `FREE-CALLBACK`. Its slot can then go to another.
 
 ### -297 Library loaded twice
 

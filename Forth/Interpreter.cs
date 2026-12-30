@@ -138,7 +138,7 @@ internal partial class Interpreter : IDebugger {
         var ended = Guard(() => Words.EndTask(state, result));
 
         if (!state.Scheduler.HasTasks) {
-            Callbacks.GiveBack(state);
+            Callbacks.Retire(state);
         }
 
         state.ReportWarnings();

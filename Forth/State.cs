@@ -1148,7 +1148,7 @@ internal class State {
         Included.Count,
         Interfaces.Count,
         Implementations.Count,
-        Native.Callbacks.Count,
+        Native.Made,
         tokenWords.Count);
 
     public HashSet<Word> MadeSince(Snapshot snapshot) {
@@ -1270,11 +1270,7 @@ internal class State {
 
         Implementations.RemoveRange(snapshot.Implementations, Implementations.Count - snapshot.Implementations);
 
-        for (var i = snapshot.Callbacks; i < Native.Callbacks.Count; i++) {
-            Native.Callbacks[i].Removed = true;
-        }
-
-        Native.Callbacks.RemoveRange(snapshot.Callbacks, Native.Callbacks.Count - snapshot.Callbacks);
+        Callbacks.Remove(this, snapshot.Callbacks);
         Interfaces.RemoveRange(snapshot.Interfaces, Interfaces.Count - snapshot.Interfaces);
 
         foreach (var remaining in Interfaces) {

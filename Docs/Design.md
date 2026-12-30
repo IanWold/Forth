@@ -254,6 +254,19 @@ COMPILE, of a forgotten xt throws when it compiles, rather than leaving a defini
 MARKER puts a word that throws in place of each word it forgets, so neither EXECUTE nor a compiled call checks anything, and a program that never forgets a word pays nothing for the rule.
 It cancels a task that's still running a word it forgets, as it cancels the tasks it forgets, before it gives back the word's data space.
 
+Ian's Forth never gives a C callback's address to another callback while C might still hold it.
+MARKER and the end of an interpreter retire the callbacks they give back.
+A C function can still call a retired callback.
+The callback gives back 0, or ON-THROW's value.
+The call into C then throws -305.
+The slot isn't used again.
+Only FREE-CALLBACK frees a slot for another callback.
+A program uses it to say that C has let go.
+Each time a program made the pointer needs its own FREE-CALLBACK.
+Ian's Forth can't tell when C lets go.
+So freeing a callback that C still holds is like freeing memory that's still in use.
+C may then run whichever callback takes the slot.
+
 `ians-forth --test` lists the memory and files each test file left allocated or open, with the word that made each, as `--cover` lists the definitions that didn't run.
 The guide to [memory and resources](Memory.md) shows all of this at work.
 
@@ -771,10 +784,18 @@ Dispose is the hard stop.
 From any thread, it ends the running call, which returns -28 with the message "The interpreter was disposed.", and cancels the program's tasks as KILL does, so their cleanup runs.
 A task still running after half of InterpreterOptions.DisposeTimeout ends without its CATCHes running.
 Then Dispose runs the main task's releases, such as what FREE-LATER registered, and closes every file the program opened.
-It gives back the program's C callbacks too, as the end of a program does in ians-forth, and a C function that calls one of them later gets 0 back and throws -305 in whichever interpreter called it, as it does for a callback whose word MARKER forgot.
+It retires the program's C callbacks too, as the end of a program does in ians-forth.
+A C function that calls one of them later gets 0 back.
+Then the call into C throws -305 in whichever interpreter made it.
+A retired callback's slot is never used again.
+So a host that makes interpreters for as long as it runs needs their programs to free their callbacks with FREE-CALLBACK.
+The packages free theirs.
 It returns within DisposeTimeout, five seconds unless the host sets another, and a task inside a C# word or a C function ends when that returns.
 After Dispose, every call throws ObjectDisposedException.
-An interpreter has no finalizer, and each task is a thread, so one that's dropped without Dispose keeps the threads of its paused tasks and the slots of its C callbacks, and a host disposes every interpreter it makes.
+An interpreter has no finalizer.
+Each task is a thread.
+An interpreter that's dropped without Dispose keeps the threads of its paused tasks.
+So a host disposes every interpreter it makes.
 BYE ends the program from any task: the call that ran it returns null, ExitStatus holds its status, and the interpreter takes no more calls.
 
 Values cross between C# and Forth as copies, and each says how long it lasts, by the rules of [Who owns what](#who-owns-what).
@@ -915,5 +936,4 @@ Before a word or a facility goes in, it should answer these questions:
 
 These are the places where Ian's Forth doesn't follow these principles yet:
 - Some words that [Layers](#layers) says could be written in Forth are still C#: Options, Logging, Templates, the random words other than RND and FRANDOM, and Collections' REVERSE, BINARY-SEARCH, INSERT-NTH, REMOVE-NTH and heap words. Moving one to Forth won't change anything that a program sees.
-- A callback that MARKER or the end of its interpreter gave back keeps its slot only until every slot of its kind is in use. After that, a C function that still holds the callback runs whichever callback took its slot instead. There are 16 slots for each kind of result, or 4 for some kinds on Windows, as [Limits](Language.md#limits) says.
 - A task that loads one file of a package, such as `units/extras.fth`, while another task loads the package itself can show the package's words before that load finishes. If the load then fails, the file's words go with the package's. Requiring the file again doesn't bring them back.

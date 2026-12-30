@@ -30,6 +30,55 @@ OUTPUT station
 
 `ians-forth --check project.fth` reports every second line in a project file at once.
 
+### Callbacks
+
+MARKER and the end of a program used to give back their C callbacks. Once every slot of a kind was in use, a new callback took the slot of one that was given back. A C function that still held the old pointer then ran the new callback. Now MARKER and the end of a program retire their callbacks. A C function can still call a retired one. The callback gives back 0, or ON-THROW's value. Then the call into C throws -305. The slot is never used again. So a program can run out when it repeats a MARKER. Here each round sorts two numbers with `qsort` and then forgets what it made. The 17th round has no callback left:
+
+```forth rounds.fth
+C-LIBRARY sorting
+C-FUNCTION QSORT qsort a u u func -- void
+END-C-LIBRARY
+C-CALLBACK COMPARISON a a -- int
+: BY-SIZE ( a1 a2 -- n )  SWAP NATIVE-L@ L>S  SWAP NATIVE-L@ L>S  - ;
+: SORT-TWO ( -- )
+    8 NATIVE-ALLOCATE THROW {: numbers :}
+    2 numbers NATIVE-L!  1 numbers 4 + NATIVE-L!
+    numbers 2 4 ['] BY-SIZE COMPARISON QSORT
+    numbers NATIVE-FREE THROW ;
+: ROUNDS ( n -- )  0 DO  S" MARKER ROUND  SORT-TWO  ROUND" EVALUATE  LOOP ;
+20 ROUNDS  .( Done.) CR
+```
+
+```console
+$ ians-forth rounds.fth
+rounds.fth:12:4: error: COMPARISON: No callbacks left for COMPARISON. [-296]
+  at SORT-TWO (rounds.fth:9:29)
+  at EVALUATE (built in)
+  at ROUNDS (rounds.fth:11:60)
+```
+
+The same goes for each file that `ians-forth --test` runs, each run of `--watch`, and each interpreter that a .NET program makes. The callbacks that it made and didn't free stay retired for the rest of the process. Free each callback with FREE-CALLBACK once C has let go of it. `qsort` lets go when it returns. A library that keeps one lets go when you close what holds it. SQLite keeps its progress handler until you close the database. Each time you made the pointer needs its own FREE-CALLBACK. The sqlite package frees its callbacks when you close the database. The net package frees its callback when a request ends.
+
+```forth rounds.fth
+C-LIBRARY sorting
+C-FUNCTION QSORT qsort a u u func -- void
+END-C-LIBRARY
+C-CALLBACK COMPARISON a a -- int
+: BY-SIZE ( a1 a2 -- n )  SWAP NATIVE-L@ L>S  SWAP NATIVE-L@ L>S  - ;
+: SORT-TWO ( -- )
+    ['] BY-SIZE COMPARISON  8 NATIVE-ALLOCATE THROW {: sorter numbers :}
+    2 numbers NATIVE-L!  1 numbers 4 + NATIVE-L!
+    numbers 2 4 sorter QSORT  sorter FREE-CALLBACK
+    numbers NATIVE-FREE THROW ;
+: ROUNDS ( n -- )  0 DO  S" MARKER ROUND  SORT-TWO  ROUND" EVALUATE  LOOP ;
+20 ROUNDS  .( Done.) CR
+```
+
+```console
+$ ians-forth rounds.fth
+Done.
+```
+
 ## Upgrading to 0.12.2
 
 0.12.2 was a patch release, but it broke programs. A patch release doesn't do that any more.

@@ -224,7 +224,7 @@ These are the limits of the language itself:
 - A task has 255 cells for user variables.
 - The stacks and the search order grow as memory allows, and calls nest tens of thousands deep.
 - A big integer has up to 16,777,215 bits, and a vector up to 16,777,215 items.
-- `C-CALLBACK` has 16 callbacks for each kind of result, or 4 for some on Windows.
+- `C-CALLBACK` has 16 callbacks for each kind of result in a process, or 4 for some on Windows. A slot is used again only after `FREE-CALLBACK`.
 
 The standard library treats data from outside the program as possibly malformed, so each format has limits too, as [Data from outside can be wrong](Design.md#data-from-outside-can-be-wrong) explains. Each is in the help of the words it applies to:
 

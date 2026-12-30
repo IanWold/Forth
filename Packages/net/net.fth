@@ -75,6 +75,7 @@ BEGIN-STRUCTURE TRANSFER
     FIELD: SESSION-HANDLE
     FIELD: SENT-BYTES
     FIELD: FETCHING
+    FIELD: RECEIVING
 END-STRUCTURE
 
 1 CELLS +USER ADDED
@@ -1533,7 +1534,7 @@ WINDOWS [IF]
         easy TRUSTED
         record RAW @ 0= IF  easy OPT-ACCEPT-ENCODING S" " SET-TEXT DROP  THEN
         HTTP-COOKIES IF  easy COOKIED  THEN
-        ['] RECEIVED-PART RECEIVER {: receiver :}
+        ['] RECEIVED-PART RECEIVER DUP record RECEIVING !  {: receiver :}
         easy OPT-WRITEFUNCTION receiver SET-POINTER DROP
         easy OPT-WRITEDATA record AS-BODY SET-POINTER DROP
         easy OPT-HEADERFUNCTION receiver SET-POINTER DROP
@@ -1552,7 +1553,7 @@ WINDOWS [IF]
         THEN
         record LIMITS?  S" HEAD" record VERB? 0= AND IF  easy OPT-MAXFILESIZE record BODY-MOST SET-SIZE DROP  THEN
         record SOURCE @ IF
-            ['] RECEIVED-PART RECEIVER record STREAMED-BODY
+            record RECEIVING @ record STREAMED-BODY
         ELSE
             S" HEAD" record VERB? IF
                 easy OPT-NOBODY 1 SET-NUMBER DROP
@@ -1652,6 +1653,7 @@ WINDOWS [IF]
         {: record :}
         record CONNECTION @ ?DUP IF  DUP record HANDLE @ MULTI-REMOVE DROP  MULTI-CLEANUP DROP  THEN
         record HANDLE @ ?DUP IF  EASY-CLEANUP  THEN
+        record RECEIVING @ ?DUP IF  FREE-CALLBACK  THEN
         record LISTED @ ?DUP IF  LIST-FREE  THEN
         record SCRATCH @ ?DUP IF  NATIVE-FREE DROP  THEN ;
 

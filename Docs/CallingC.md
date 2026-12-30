@@ -175,18 +175,23 @@ C-CALLBACK COMPARISON a a -- int
 : .INTS ( a n -- )  0 ?DO  DUP I 4 * + NATIVE-L@ .  LOOP  DROP ;
 ```
 
-`qsort` takes the array, how many items it has, how big each is, and the function. `SORT-THREE` fills an array of three in the memory that `NATIVE-ALLOCATE-EXECUTE` gives it, and sorts them:
+`qsort` takes the array, how many items it has, how big each is, and the function. `SORT-THREE` fills an array of three in the memory that `NATIVE-ALLOCATE-EXECUTE` gives it, and sorts them. `qsort` is done with the callback when it returns. So `SORT-THREE` then frees it with `FREE-CALLBACK`:
 
 ```forth
 : SORT-THREE ( a -- )
-    30 OVER NATIVE-L!  10 OVER 4 + NATIVE-L!  20 OVER 8 + NATIVE-L!
-    DUP 3 4 ['] BY-SIZE COMPARISON QSORT  3 .INTS ;
+    ['] BY-SIZE COMPARISON {: numbers sorter :}
+    30 numbers NATIVE-L!  10 numbers 4 + NATIVE-L!  20 numbers 8 + NATIVE-L!
+    numbers 3 4 sorter QSORT  sorter FREE-CALLBACK  numbers 3 .INTS ;
 12 ' SORT-THREE NATIVE-ALLOCATE-EXECUTE  \ 10 20 30
 ```
 
-The function pointers come from a pool that's compiled into Ian's Forth, so there are only so many. Making one for the same xt again gives the same pointer, so a word can make one each time it runs, and `MARKER` gives back the ones made since it. An interpreter gives back all of its own when its program ends, too, so one process can run program after program without running out: `ians-forth --test` runs each file in an interpreter of its own, and a [.NET program](Embedding.md) can make and dispose of as many interpreters as it likes.
+The function pointers come from a pool that's compiled into Ian's Forth. It has 16 for each kind of result. Making one for the same xt again gives the same pointer. So a word can make one each time it runs. Ian's Forth never gives that pointer to another callback while C might still call it. `MARKER` retires the callbacks made since it. An interpreter retires all of its own when its program ends. C can still call a retired callback. It gives C 0, as one whose word was forgotten does. The call into C then throws -305. The slot is never used again. A program that runs out gets -296.
 
-A `THROW` out of the xt can't pass through C, so the callback puts the stacks back as `CATCH` does and gives back 0, and the `THROW` happens when the C function returns to Forth, which is also how a callback whose word `MARKER` has forgotten throws -305. A library that kept a callback from a program that has ended gets the same -305 if it calls it while a later program is calling into C. A callback has to come from the thread that called into C, which is where Forth is waiting. Some libraries call their callbacks from threads of their own, and Forth can't run there, so that ends the program with a message. Those libraries usually have other ways in, as audio libraries have blocking reads and writes beside the callback they run on their audio thread.
+Once a library has let go of a callback, `FREE-CALLBACK` frees its slot for another. A library that keeps one lets go when you close what holds it. SQLite keeps its progress handler until you close the database. Each time you made the pointer needs its own `FREE-CALLBACK`. Freeing one that C still holds is like freeing memory that's still in use. C may then run whichever callback takes the slot.
+
+The packages that come with Ian's Forth free theirs. So one process can run program after program if the programs free theirs too. `ians-forth --test` runs each file in an interpreter of its own. A [.NET program](Embedding.md) can make and dispose of as many interpreters as it likes.
+
+A `THROW` out of the xt can't pass through C. Instead the callback puts the stacks back as `CATCH` does and gives back 0. The `THROW` happens when the C function returns to Forth. A callback that `MARKER` retired throws its -305 the same way. A library that kept a callback from a program that has ended gets the same -305 if it calls it while a later program is calling into C. A callback has to come from the thread that called into C, which is where Forth is waiting. Some libraries call their callbacks from threads of their own, and Forth can't run there, so that ends the program with a message. Those libraries usually have other ways in, as audio libraries have blocking reads and writes beside the callback they run on their audio thread.
 
 Many libraries take a value that a callback gives back as a request to stop, and it isn't always 0, so `ON-THROW` after `C-CALLBACK` sets the value that the callback gives back when its word throws. `ftw`, on Linux and macOS, walks a folder, calling a function for each file, and stops as soon as the function gives back anything but 0:
 
@@ -198,8 +203,10 @@ C-CALLBACK VISITOR s a int -- int
 -1 ON-THROW
 VARIABLE VISITS
 : VISIT ( addr u a n -- n )  2DROP 2DROP  1 VISITS +!  100 THROW ;
-: WALK-HERE ( -- n )  S" ." ['] VISIT VISITOR 4 WALK ;
+' VISIT VISITOR CONSTANT VISITING
+: WALK-HERE ( -- n )  S" ." VISITING 4 WALK ;
 ' WALK-HERE CATCH .  VISITS ?  \ 100 1
+VISITING FREE-CALLBACK
 ```
 
 Without `ON-THROW`, `VISIT` would give back 0, which tells `ftw` to go on, so it would run for every file in the folder before the `THROW` happened. The value differs from library to library: libcurl's read callback gives back `CURL_READFUNC_ABORT`, which is `$10000000`, so that a failed read stops an upload rather than ending it as though the file were done. If C calls the callback again before it returns, the word runs again, and the first `THROW` is the one that happens.

@@ -3,7 +3,7 @@ namespace Forth;
 internal static unsafe partial class Callbacks {
     private static readonly Lock Gate = new();
     private static readonly Callback?[]?[] Pools = new Callback?[]?[32];
-    private static readonly (string Message, TextWriter? Output, long Thrown)?[]?[] Ended = new (string, TextWriter?, long)?[]?[32];
+    private static readonly Vacated?[]?[] Vacancies = new Vacated?[]?[32];
 
     public static int PoolSize(int shape) =>
         Platform.Abi == Abi.Windows64 && shape >= 2 ? SmallPool : Pool;
@@ -11,35 +11,86 @@ internal static unsafe partial class Callbacks {
     public static nint Make(Callback callback) {
         var signature = callback.Signature;
         var shape = signature.CallbackShape;
+        var state = callback.State;
 
         lock (Gate) {
             var pool = Pools[shape] ??= new Callback?[PoolSize(shape)];
-            var ended = Ended[shape] ??= new (string, TextWriter?, long)?[pool.Length];
-            var index = Array.FindIndex(pool, made => made is { Removed: false } && ReferenceEquals(made.State, callback.State) && ReferenceEquals(made.Signature, signature) && ReferenceEquals(made.Word, callback.Word));
+            var vacancies = Vacancies[shape] ??= new Vacated?[pool.Length];
 
-            if (index < 0) {
-                index = Vacant(pool, ended);
-
-                if (index < 0) {
-                    return 0;
-                }
-
-                pool[index] = callback;
-                ended[index] = null;
-                callback.State.Native.Callbacks.Add(callback);
+            if (Array.Find(pool, made => made is { Removed: false } && ReferenceEquals(made.State, state) && ReferenceEquals(made.Signature, signature) && ReferenceEquals(made.Word, callback.Word)) is { } same) {
+                same.Made++;
+                return same.Address;
             }
 
-            return Platform.Abi switch {
+            var index = Vacant(pool, vacancies);
+
+            if (index < 0) {
+                return 0;
+            }
+
+            callback.Address = Platform.Abi switch {
                 Abi.SystemV => SystemVEntry(shape, index),
                 Abi.Windows64 => Windows64Entry(shape, index),
                 Abi.X86 => Thunks.X86(shape, index, signature.CallStdcall ? signature.StackBytes : 0),
                 _ => Arm64Entry(shape, index),
             };
+            callback.Shape = shape;
+            callback.Index = index;
+            callback.Number = state.Native.Made++;
+            callback.Made = 1;
+
+            pool[index] = callback;
+            vacancies[index] = null;
+            state.Native.Callbacks.Add(callback);
+
+            return callback.Address;
         }
     }
 
-    public static void GiveBack(State state) {
-        var output = state.Output.IsStandard ? state.Output.Writer : null;
+    public static Error? Free(State state, long address) {
+        var output = Writer(state);
+
+        lock (Gate) {
+            if (state.Native.Callbacks.Find(made => made.Address == address) is not { } callback) {
+                return Unfreed(state, address);
+            }
+
+            if (--callback.Made > 0) {
+                return null;
+            }
+
+            Pools[callback.Shape]![callback.Index] = null;
+            Vacancies[callback.Shape]![callback.Index] = new(callback.Address, $"A C function called a callback that {callback.Name} made for {Label(callback)} after FREE-CALLBACK freed it.", output, callback.Signature.Thrown, Reusable: true);
+            
+            state.Native.Callbacks.RemoveAll(made => ReferenceEquals(made, callback));
+
+            return null;
+        }
+    }
+
+    public static void Remove(State state, int since) {
+        var output = Writer(state);
+
+        lock (Gate) {
+            foreach (var callback in state.Native.Callbacks) {
+                if (callback.Number < since) {
+                    continue;
+                }
+
+                callback.Removed = true;
+
+                if (!callback.Forgotten) {
+                    Pools[callback.Shape]![callback.Index] = null;
+                    Vacancies[callback.Shape]![callback.Index] = new(callback.Address, GivenBack(callback), output, callback.Signature.Thrown, Reusable: false);
+                }
+            }
+
+            state.Native.Callbacks.RemoveAll(callback => callback.Number >= since);
+        }
+    }
+
+    public static void Retire(State state) {
+        var output = Writer(state);
 
         lock (Gate) {
             for (var shape = 0; shape < Pools.Length; shape++) {
@@ -49,29 +100,63 @@ internal static unsafe partial class Callbacks {
 
                 for (var index = 0; index < pool.Length; index++) {
                     if (pool[index] is { } callback && ReferenceEquals(callback.State, state)) {
-                        Ended[shape]![index] = ($"A C function called a callback that {callback.Name} made for {Label(callback)} in an interpreter that has ended.", output, callback.Signature.Thrown);
+                        Vacancies[shape]![index] = new(callback.Address, $"A C function called a callback that {callback.Name} made for {Label(callback)} in an interpreter that has ended.", output, callback.Signature.Thrown, Reusable: false);
                         pool[index] = null;
                     }
                 }
             }
+
+            state.Native.Callbacks.Clear();
         }
     }
 
-    private static int Vacant(Callback?[] pool, (string, TextWriter?, long)?[] ended) {
+    private static Error Unfreed(State state, long address) {
+        foreach (var pool in Pools) {
+            if (pool?.FirstOrDefault(made => made?.Address == address) is not { } other) {
+                continue;
+            }
+
+            return ReferenceEquals(other.State, state)
+                ? new Error(Errors.InvalidAddress, "Requires a callback from C-CALLBACK, but this one was given back already.")
+                : new Error(Errors.InvalidAddress, "Requires a callback that this interpreter made, not one from another interpreter.");
+        }
+
+        foreach (var vacancies in Vacancies) {
+            if (vacancies?.FirstOrDefault(vacated => vacated?.Address == address) is { } vacated) {
+                return vacated.Reusable
+                    ? new Error(Errors.InvalidAddress, "Requires a callback from C-CALLBACK, but this one was freed already.")
+                    : new Error(Errors.InvalidAddress, "Requires a callback from C-CALLBACK, but this one was given back already.");
+            }
+        }
+
+        return new Error(Errors.InvalidAddress, $"Requires a callback from C-CALLBACK, not {address}.");
+    }
+
+    private static int Vacant(Callback?[] pool, Vacated?[] vacancies) {
         var freed = -1;
 
         for (var index = 0; index < pool.Length; index++) {
-            if (pool[index] is null && ended[index] is null) {
+            if (pool[index] is not null) {
+                continue;
+            }
+
+            if (vacancies[index] is null) {
                 return index;
             }
 
-            if (freed < 0 && pool[index] is null or { Removed: true }) {
+            if (freed < 0 && vacancies[index] is { Reusable: true }) {
                 freed = index;
             }
         }
 
         return freed;
     }
+
+    private static TextWriter? Writer(State state) =>
+        state.Output.IsStandard ? state.Output.Writer : null;
+
+    private static string GivenBack(Callback callback) =>
+        $"A C function called a callback that {callback.Name} made for {Label(callback)}, which MARKER gave back.";
 
     private static long Enter(int shape, int index, long* ints, double* floats, long* stack) {
         if (Find(shape, index, out var thrown) is not { } callback) {
@@ -135,38 +220,38 @@ internal static unsafe partial class Callbacks {
             return callback;
         }
 
-        (string Message, TextWriter? Output, long Thrown)? ended;
+        Vacated? vacated;
 
         lock (Gate) {
             if (Pools[shape]?[index] is { } made) {
                 return made;
             }
 
-            ended = Ended[shape]?[index];
+            vacated = Vacancies[shape]?[index];
         }
 
-        if (ended is not { } given) {
+        if (vacated is null) {
             return Fail<Callback>("A C function called a callback that Ian's Forth never made.");
         }
 
         if (CallContext.Current is not { } context) {
-            given.Output?.Flush();
-            return Fail<Callback>(given.Message);
+            vacated.Output?.Flush();
+            return Fail<Callback>(vacated.Message);
         }
 
-        context.Error ??= new Error(Errors.Forgotten, given.Message);
-        thrown = given.Thrown;
+        context.Error ??= new Error(Errors.Forgotten, vacated.Message);
+        thrown = vacated.Thrown;
 
         return null;
     }
 
     private static CallContext Check(Callback callback) {
-        if (callback.Removed && !callback.Forgotten) {
-            return Fail<CallContext>($"A C function called a callback that {callback.Name} made for {Label(callback)}, which MARKER removed.", callback.State);
+        if (CallContext.Current is not { } context) {
+            return Fail<CallContext>($"A C function called a callback that {callback.Name} made for {Label(callback)} on a thread that isn't in a call from Ian's Forth to C, so it can't run.", callback.State);
         }
 
-        if (CallContext.Current is not { } context || !ReferenceEquals(context.State, callback.State)) {
-            return Fail<CallContext>($"A C function called a callback that {callback.Name} made for {Label(callback)} on a thread that isn't in a call from Ian's Forth to C, so it can't run.", callback.State);
+        if (!ReferenceEquals(context.State, callback.State)) {
+            return Fail<CallContext>($"A C function called a callback that {callback.Name} made for {Label(callback)} during another interpreter's call to C, so it can't run.", callback.State);
         }
 
         return context;
@@ -204,6 +289,10 @@ internal static unsafe partial class Callbacks {
             state.LocalTop = top;
 
             return signature.Thrown;
+        }
+
+        if (callback.Removed && !callback.Forgotten) {
+            return Failed(new Error(Errors.Forgotten, GivenBack(callback)));
         }
 
         try {
