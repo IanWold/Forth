@@ -8,7 +8,28 @@ permissions:
   contents: read
 
 jobs:
+  prepared:
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: read
+    steps:
+    - name: Check that Prepare release passed the tag's commit
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ github.event.release.tag_name }}
+      run: |
+        export VERSION="${TAG#v}"
+        if ! passed="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/statuses?per_page=100" --jq 'first(.[] | select(.context == "Prepare release " + env.VERSION)) | .state + " " + .creator.login')"; then
+          echo "::error::Couldn't read the statuses of $GITHUB_SHA"
+          exit 1
+        fi
+        if [ "$passed" != "success github-actions[bot]" ]; then
+          echo "::error::No Prepare release run passed $GITHUB_SHA as $VERSION. Run Prepare release for $VERSION at this commit and publish its draft"
+          exit 1
+        fi
+
   version:
+    needs: prepared
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
