@@ -301,76 +301,42 @@ internal static partial class Packages {
         var known = state.PackageLists.TryGetValue(root, out var earlier) && state.WordLists.Contains(earlier);
         var list = List(state, found, root, name);
         var start = list.History.Count;
-        var order = state.Order.ToArray();
-        var current = state.Compiler.Current;
-        var radix = state.Memory[State.Base];
-        var stack = state.Stack;
-        var (declaring, implementing) = (state.Compiler.Declaring, state.Compiler.Implementing);
-        var job = state.Job;
-        var folder = job.PackageFolder;
-        var scope = job.Scope;
-        var seals = job.Seals;
+        var folder = found.FileSystem is not null
+            ? null
+            : found.Bundled
+                ? Path.Combine(state.Bundle!.Executable, root)
+                : root;
+        var result = Result.Ok;
 
-        Seal[] sealing = [.. state.WordLists.Take(state.BuiltInLists).Select(builtIn => new Seal(builtIn.History.Count))];
+        using (var isolation = new Isolation(state, list, package, folder)) {
+            var failed = true;
 
-        job.Seals = sealing;
-        state.Seal(sealing);
-        state.SetOrder([list, state.Forth]);
+            try {
+                result = include();
 
-        state.Compiler.Current = list;
-        state.Memory[State.Base] = 10;
-        state.Stack = new();
-        state.Compiler.Declaring = null;
-        state.Compiler.Implementing = null;
-        job.PackageFolder = found.FileSystem is not null ? null : found.Bundled ? Path.Combine(state.Bundle!.Executable, root) : root;
-        job.Scope = package;
+                if (result is Ok && !state.Inspecting) {
+                    result = isolation.Check(name);
+                }
 
-        Result result;
-        var failed = false;
+                if (result is Ok && found.FileSystem == state.FirstParty) {
+                    Forth.FirstParty.Document(name, list);
+                }
 
-        try {
-            result = include();
+                if (result is Ok && state.WordLists.IndexOf(list) is >= 0 and var index && index < state.BuiltInLists) {
+                    state.PackageWords[root] = [.. isolation.Added(index)];
+                }
 
-            if (result is Ok && state.Stack.Count is > 0 and var left) {
-                result = new Error(Errors.ControlMismatch, $"{name} left {left} {(left == 1 ? "item" : "items")} on the stack, but a package has to leave it empty. Check that each PACKAGE has its END-PACKAGE.");
+                failed = result is not Ok;
             }
+            finally {
+                if (failed) {
+                    list.Truncate(start);
 
-            if (result is Ok && found.FileSystem == state.FirstParty) {
-                Forth.FirstParty.Document(name, list);
-            }
-
-            if (result is Ok && state.WordLists.IndexOf(list) is >= 0 and var index && index < state.BuiltInLists) {
-                state.PackageWords[root] = [.. sealing[index].Added];
-            }
-
-            failed = result is not Ok;
-        }
-        finally {
-            if (failed) {
-                list.Truncate(start);
-
-                if (!known && state.PackageLists.TryGetValue(root, out var made) && made == list) {
-                    state.PackageLists.Remove(root);
+                    if (!known && state.PackageLists.TryGetValue(root, out var made) && made == list) {
+                        state.PackageLists.Remove(root);
+                    }
                 }
             }
-
-            if (seals is not null) {
-                for (var i = 0; i < seals.Length; i++) {
-                    seals[i].Absorb(sealing[i]);
-                }
-            }
-
-            job.Seals = seals;
-            state.Seal(seals);
-            state.SetOrder(order.Where(state.WordLists.Contains));
-
-            state.Compiler.Current = state.WordLists.Contains(current) ? current : state.Forth;
-            state.Memory[State.Base] = radix;
-            state.Stack = stack;
-            state.Compiler.Declaring = declaring;
-            state.Compiler.Implementing = implementing;
-            job.PackageFolder = folder;
-            job.Scope = scope;
         }
 
         return result is Ok ? Use(state, found) : result;

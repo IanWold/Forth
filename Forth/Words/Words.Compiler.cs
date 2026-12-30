@@ -1718,6 +1718,7 @@ internal static partial class Words {
 
             If there's an error, the stack goes back to the size it was before the word ran.
             The items on it might have changed, so you'll usually want to DROP the ones that the word was going to use.
+            The floating-point and big-integer stacks go back to their sizes as well.
             CATCH-RESTORES makes it put back a user variable too.
 
             Errors in Forth's own words have negative numbers, and your program can make its own with THROW.
@@ -1730,6 +1731,7 @@ internal static partial class Words {
             Running((state, word) => {
                 var depth = state.Stack.Count;
                 var floats = state.Floats.Count;
+                var bigs = state.Bigs.Count;
                 var returns = state.ReturnStack.Count;
                 var loops = state.Loops.Count;
                 var frame = state.LocalBase;
@@ -1781,6 +1783,7 @@ internal static partial class Words {
 
                 state.Stack.Resize(depth);
                 state.Floats.Resize(floats);
+                state.Bigs.Resize(bigs);
                 state.ReturnStack.Resize(returns);
 
                 state.Loops.Count = loops;

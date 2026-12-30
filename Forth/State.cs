@@ -35,6 +35,7 @@ internal class State {
     public const int UserSize = 256;
     public const int Reserved = UserArea + UserSize;
     public const int ShallowDepth = 1000;
+    public const int StartPrecision = 15;
     public const int StandardInput = 1;
     public const int StandardOutput = 2;
     public const int StandardError = 3;
@@ -110,8 +111,8 @@ internal class State {
 
     public Stack<long> Stack { get; set; } = new();
     public Stack<long> ReturnStack { get; private set; } = new();
-    public Stack<double> Floats { get; private set; } = new();
-    public Stack<BigInteger> Bigs { get; private set; } = new();
+    public Stack<double> Floats { get; set; } = new();
+    public Stack<BigInteger> Bigs { get; set; } = new();
     public Memory Memory { get; } = new(Reserved);
     public Tokenizer Tokens => text.Tokens;
     public Blocks Blocks { get; }
@@ -127,7 +128,7 @@ internal class State {
     public IReadOnlyList<WordList> Order => text.Order;
     public Output Output { get; }
     public Input Input { get; }
-    public int Precision { get; set; } = 15;
+    public int Precision { get; set; } = StartPrecision;
     public bool ExactFloats { get; set; } = true;
     public long UuidTime { get; set; }
     public int UuidCounter { get; set; }
