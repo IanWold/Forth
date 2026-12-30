@@ -15,7 +15,34 @@ DEPENDS markdown https://github.com/someone/markdown-forth v1.2.0
 
 `DEPENDS` names a package that the program uses, the git repository it comes from, and the tag of the version to use, and a project file has one for each package. `MAIN` names the file that starts the program, relative to the project file, and `OUTPUT` names the command that `--build` makes from it, which is otherwise named after `MAIN`'s file without `.fth`. `EMBED` names data files for `--build` to put inside the command, with a pattern like `GLOB`'s, relative to `MAIN`'s folder, and a project file can have as many as it needs. `IANS-FORTH` names the oldest version of Ian's Forth that the program works with. [The version of Ian's Forth](#the-version-of-ians-forth) says which commands check it.
 
+`MAIN`, `OUTPUT` and `IANS-FORTH` can each appear only once in a project file. `DEPENDS` can appear once for each package, and `EMBED` as often as you need. A line that breaks one of these rules throws -24. So does a word that's missing an argument, or one whose argument isn't allowed, such as a tag that isn't a version. The message gives the line and column of the argument at fault, or of the word itself for a missing argument or a second line.
+
 Each word's help has the details, and `ians-forth --words 'project files'` lists them. They're in the `PROJECT` word list, which with the comment words is all that the search order has while the file is read, and `ALSO PROJECT` adds it to the search order at the prompt. The project's folder is the one that holds `project.fth`, and its `packages` folder and `project.lock` go beside it.
+
+## Checking a project file
+
+`ians-forth --check project.fth` reads a project file by the same rules, without running anything or fetching any package. `--get`, `--build` and `REQUIRE` stop at the first mistake in a project file, but `--check` reports every one, each at its place:
+
+```forth checked/project.fth
+\ Records the readings from a weather station
+MAIN station.fth
+IANS-FORTH 0.12
+DEPENDS charts https://github.com/someone/charts-forth v1.0.0
+```
+
+```console
+$ cd checked
+$ ians-forth --check project.fth; echo "Exit status $?"
+project.fth:2:6: warning: MAIN: File not found: station.fth [missing-input]
+project.fth:3:12: error: IANS-FORTH: 0.12 isn't a version such as 0.9.0. [-24]
+project.fth:4:9: warning: DEPENDS: project.fth asks for charts v1.0.0 from https://github.com/someone/charts-forth, but project.lock doesn't have it, so run ians-forth --get. [lockfile]
+Exit status 1
+$ cd ..
+```
+
+The version is the only error here. The warnings are about what the project file names rather than about the file itself. A `missing-input` warning means that a file `MAIN` names isn't there, that a pattern `EMBED` names matches no files, or that a folder `DEPENDS` gets a package from doesn't exist. A `lockfile` warning means that `project.lock` or the `packages` folder doesn't match a `DEPENDS` line, and it says what to run. In a fresh copy of a project whose `packages` folder wasn't committed, each `DEPENDS` line gets one that says to run `ians-forth --get`. Warnings leave the exit status at 0, so only a mistake in the file itself stops a CI job.
+
+`--check *.fth` in a project's folder checks the project file along with the program. An editor gets the same from the language server as you type, with completion and help for each of the project words.
 
 ## project.lock
 
@@ -80,7 +107,7 @@ Only a package that came from a folder on your computer can name the packages it
 text v1.0.0 needs Ian's Forth 0.14.0 or newer, and this is 0.13.0.
 ```
 
-`REQUIRE` checks a package's `IANS-FORTH` before it runs any of the package's code, and throws -277 when the package needs a newer version. `--check` reports that at the program's `REQUIRE`, and reports the project's own `IANS-FORTH` at its line in `project.fth`. Either way, it goes on to report everything else it finds.
+`REQUIRE` checks a package's `IANS-FORTH` before it runs any of the package's code, and throws -277 when the package needs a newer version. `--check` reports that at the program's own `REQUIRE`, even when the package is one that another package loads. It reports the project's own `IANS-FORTH` at its line in `project.fth`, even after a mistake earlier in the file. Either way, it goes on to report everything else it finds.
 
 Running a file, as `ians-forth main.fth` does, doesn't check the project's own `IANS-FORTH`, even when the file is the one that `MAIN` names. Nor do `-e`, `--test` or the prompt. Only the packages that a program loads are checked, as `REQUIRE` loads them.
 

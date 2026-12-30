@@ -34,7 +34,10 @@ internal class Reader(Func<string, string[]?> open) {
 
         if (open(full) is { } text) {
             try {
-                if (package is null) {
+                if (package is null && Manifest.Names(full)) {
+                    new Manifest(analysis, full, text).Run();
+                }
+                else if (package is null) {
                     new Pass(this, analysis, full, text, null).Run();
                 }
                 else {
@@ -66,7 +69,7 @@ internal class Reader(Func<string, string[]?> open) {
             return null;
         }
 
-        var (manifest, _) = Project.Read(state, new MemoryStream(Encoding.UTF8.GetBytes(string.Join('\n', lines))), path, Path.GetDirectoryName(path)!);
+        var (manifest, _) = Project.Read(state, new MemoryStream(Encoding.UTF8.GetBytes(string.Join('\n', lines))), path, Path.GetDirectoryName(path)!, problem: _ => { });
         var (line, column) = (manifest.NeedsAt.Line - 1, manifest.NeedsAt.Column - 1);
 
         return Project.Refusal(Project.FileName, manifest.Needs, state.Version) is string refusal

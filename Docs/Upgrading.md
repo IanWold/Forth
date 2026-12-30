@@ -2,6 +2,34 @@ From 1.0, only a major release breaks programs. Before 1.0, a minor release can 
 
 Error codes, exit statuses and the members of `--json`'s documents stay the same from one release to the next. The text of a message can change in any release. A program or a test that checks for an error should compare its code.
 
+## Upgrading to the next release
+
+### Project files
+
+A project file can have only one `MAIN`, one `OUTPUT` and one `IANS-FORTH`. A second one used to replace the first without a message. Now it throws -24 when `--get`, `--build` or `REQUIRE` reads the file. Here the program was renamed, but its old `MAIN` line stayed in:
+
+```forth renamed/project.fth
+MAIN station.fth
+OUTPUT station
+MAIN logger.fth
+```
+
+```console
+$ cd renamed
+$ ians-forth --build
+project.fth:3:1: error: MAIN: Line 1 already has MAIN. [-24]
+$ cd ..
+```
+
+Keep the line you mean and delete the other:
+
+```forth renamed/project.fth
+MAIN logger.fth
+OUTPUT station
+```
+
+`ians-forth --check project.fth` reports every second line in a project file at once.
+
 ## Upgrading to 0.12.2
 
 0.12.2 was a patch release, but it broke programs. A patch release doesn't do that any more.

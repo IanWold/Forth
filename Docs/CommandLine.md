@@ -105,6 +105,8 @@ On Windows, give OUT a name that ends in `.exe`. On macOS, `--build` signs the c
 
 `--check FILE...` reads programs and reports what's wrong with them without running any of them: every unknown word, every control structure or comment that isn't closed, and the warnings that running would give, such as a stack comment that doesn't match its code. It follows `INCLUDE`, `REQUIRE` and the project's packages. When the project needs a newer Ian's Forth than the one running, it reports that at the `IANS-FORTH` line of `project.fth`, and goes on. It leaves with exit status 1 if it found an error, or couldn't read a file, so it can stop a CI job. [Checking a program without running it](Tools.md#checking-a-program-without-running-it) shows its output.
 
+Given `project.fth`, it checks the project file by its own rules. It also warns about the files and packages that the file names but that aren't in place yet. [Checking a project file](Projects.md#checking-a-project-file) has the details.
+
 With `--get`, it checks the packages instead, as `--get` says, and with `--format`, it reports what the formatter would change, as `--format` says.
 
 ### `--strict`

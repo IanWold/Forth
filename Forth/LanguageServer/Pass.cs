@@ -1042,7 +1042,7 @@ internal class Pass {
 
         if (problem is Error error) {
             analysis.Complete = false;
-            Report(line, start, end, $"{word}: {error.Text}", error.Code);
+            Report(line, start, end, $"{word}: {(error.Place is { } place ? $"{place}: {error.Headline}" : error.Text)}", error.Code);
             return;
         }
 
@@ -1098,6 +1098,7 @@ internal class Pass {
         var saved = floor;
         var package = owner ?? document.Package;
         var doubts = analysis.Doubts.ToArray();
+        var reported = analysis.Diagnostics.Count;
 
         analysis.Depth++;
 
@@ -1124,8 +1125,33 @@ internal class Pass {
             analysis.Depth--;
         }
 
+        if (owner is not null && document.Package is null) {
+            Refused(reported, word, start, end);
+        }
+
         floor = Math.Min(saved, state.Stack.Count);
         Sync();
+    }
+
+    private void Refused(int reported, string word, int start, int end) {
+        var code = Errors.NewerVersion.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        List<string> refusals = [];
+
+        for (var i = reported; i < analysis.Diagnostics.Count; i++) {
+            var diagnostic = analysis.Diagnostics[i];
+
+            if (diagnostic.Code == code && analysis.Documents.TryGetValue(diagnostic.File, out var inner) && inner.Package is not null) {
+                var refusal = diagnostic.Message[(diagnostic.Message.IndexOf(": ", StringComparison.Ordinal) + 2)..];
+
+                if (!refusals.Contains(refusal)) {
+                    refusals.Add(refusal);
+                }
+            }
+        }
+
+        foreach (var refusal in refusals) {
+            Report(line, start, end, $"{word}: {refusal}", Errors.NewerVersion);
+        }
     }
 
     private void Finish() {
