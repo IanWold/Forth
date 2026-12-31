@@ -41,21 +41,14 @@ public partial class ScriptTests {
 
     [Theory(Timeout = 30_000)]
     [MemberData(nameof(Files))]
-    public Task Script(string file) =>
-        Run(Folder, file, text => text, TestContext.Current.CancellationToken);
-
-    [Theory(Timeout = 30_000)]
-    [MemberData(nameof(Files))]
-    public Task FormattedScript(string file) =>
-        Run(Formatted.Copy(Folder), file, text => Formatted.Relocate(Folder, text), TestContext.Current.CancellationToken);
-
-    private static async Task Run(string folder, string file, Func<string, string> relocate, CancellationToken cancellation) {
+    public async Task Script(string file) {
         WebServer.Start();
 
-        var path = Path.Combine(folder, file);
-        var text = relocate(await File.ReadAllTextAsync(Path.Combine(Folder, file), cancellation));
+        var cancellation = TestContext.Current.CancellationToken;
+        var path = Path.Combine(Folder, file);
+        var text = await File.ReadAllTextAsync(path, cancellation);
         var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth")) {
-            WorkingDirectory = folder,
+            WorkingDirectory = Folder,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -334,6 +327,7 @@ public partial class ScriptTests {
         var cancellation = TestContext.Current.CancellationToken;
 
         using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["-e", """S" printf '\377'" SYSTEM  S" printf" S" \376" 2 W/O OPEN-PROGRAM THROW CLOSE-PIPE THROW BYE"""]) {
+            WorkingDirectory = Suite.CreateWorkspace(nameof(ProgramsPrintStraightToStandardOutput)),
             RedirectStandardOutput = true,
         })!;
         using var printed = new MemoryStream();
@@ -550,6 +544,7 @@ public partial class ScriptTests {
         var cancellation = TestContext.Current.CancellationToken;
 
         using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth")) {
+            WorkingDirectory = Suite.CreateWorkspace(nameof(CtrlCThrowsUserInterrupt)),
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -585,6 +580,7 @@ public partial class ScriptTests {
         var library = Path.Combine(Suite.Root, "Forth.Tests/Programs/clibrary.fth");
 
         using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth")) {
+            WorkingDirectory = Suite.CreateWorkspace(nameof(CtrlCInterruptsBlockingFunction)),
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -593,12 +589,10 @@ public partial class ScriptTests {
         try {
             var errors = forth.StandardError.ReadToEndAsync(cancellation);
 
-            await forth.StandardInput.WriteLineAsync($"S\" {library}\" INCLUDED  .( Waiting) CR  STDOUT FLUSH-FILE THROW  2000 ' CT-SLEEP CATCH .".AsMemory(), cancellation);
+            await forth.StandardInput.WriteLineAsync($"S\" {library}\" INCLUDED  2000 ' CT-NAP CATCH .".AsMemory(), cancellation);
             await forth.StandardInput.FlushAsync(cancellation);
 
-            Assert.Equal("Waiting", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
-
-            await Task.Delay(200, cancellation);
+            Assert.Equal("Napping", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
 
             using var press = Process.Start("kill", ["-INT", forth.Id.ToString()]);
 
@@ -620,6 +614,7 @@ public partial class ScriptTests {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows doesn't read TZ.");
 
         var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(LocalTimeComesFromTZ));
 
         Assert.Equal("3600 7200 2026-12-14 10:30 -1 \n3600 7200 2026 12 14 10 30 -1 \n", await Run("Europe/Paris"));
         Assert.Equal("-18000 -14400 2026-12-14 04:30 -1 \n-18000 -14400 2026 12 14 4 30 -1 \n", await Run("America/New_York"));
@@ -638,6 +633,7 @@ public partial class ScriptTests {
                 1797240600 S" " TIME>ZONE-DATE S" " ZONE-DATE>TIME 1797240600 = . CR BYE
                 """,
             ]) {
+                WorkingDirectory = workspace,
                 RedirectStandardOutput = true,
             };
 

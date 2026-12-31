@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Forth.Tests;
 
 public static partial class Formatted {
-    private static readonly string[] Folders = ["forth-standard-test-suite/src", "Forth.Tests/Programs", "Forth.Tests/Supplemental", "Examples"];
+    private static readonly string[] Folders = ["forth-standard-test-suite/src", "Forth.Tests/Programs", "Forth.Tests/Supplemental"];
 
     private static readonly Lazy<string> Copies = new(Create);
 

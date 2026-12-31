@@ -5,7 +5,7 @@ using System.Text;
 namespace Forth.Tests;
 
 public static class ClosedPipe {
-    public static async Task<(string? Line, int Signal, int Status)> Run(string program, string[] arguments, TimeSpan limit) {
+    public static async Task<(string? Line, int Signal, int Status)> Run(string program, string[] arguments, TimeSpan limit, CancellationToken cancellation) {
         var ends = new int[2];
 
         if (Pipe(ends, 0x80000) != 0) {
@@ -42,7 +42,7 @@ public static class ClosedPipe {
             return status;
         });
 
-        if (await Task.WhenAny(waiting, Task.Delay(limit)) != waiting) {
+        if (await Task.WhenAny(waiting, Task.Delay(limit, cancellation)) != waiting) {
             _ = Kill(process, 9);
             await waiting;
             throw new TimeoutException($"{program} didn't end once its output was closed.");

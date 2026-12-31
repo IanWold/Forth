@@ -18,21 +18,22 @@ public partial class FindingTests {
 
     [Fact(Timeout = 60_000)]
     public async Task ExplainsAWordAlikeEverywhere() {
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(nameof(ExplainsAWordAlikeEverywhere));
         string[] names = ["DUP", "S\"", ">R", "KEY", "SLURP-FILE", "JSON-NULL", "XEMIT", "FMEAN"];
         var lines = (string[])["ALSO JSON", ": SAMPLE", .. names.Select(name => name == "S\"" ? "  S\" rain\" 2DROP" : $"  {name}"), ";"];
 
-        await File.WriteAllLinesAsync(Path.Combine(workspace, "sample.fth"), lines, TestContext.Current.CancellationToken);
-        await using var server = await LanguageClient.Start(workspace, TestContext.Current.CancellationToken);
+        await File.WriteAllLinesAsync(Path.Combine(workspace, "sample.fth"), lines, cancellation);
+        await using var server = await LanguageClient.Start(workspace, cancellation);
         await server.Open("sample.fth");
 
         foreach (var name in names) {
-            var record = Record(await Run(workspace, "--json", "--help", name));
+            var record = Record(await Run(workspace, ["--json", "--help", name], cancellation));
             var help = (string)record["help"]!;
             var hover = (string)(await server.Ask("textDocument/hover", "sample.fth", Array.IndexOf(lines, lines.First(line => line.StartsWith($"  {name}", StringComparison.Ordinal))), 2))!["contents"]!["value"]!;
 
-            Assert.Equal((0, help + "\n", ""), await Run(workspace, "--help", name));
-            Assert.Equal((0, help + "\n", ""), await Run(workspace, "-e", $"HELP {name}"));
+            Assert.Equal((0, help + "\n", ""), await Run(workspace, ["--help", name], cancellation));
+            Assert.Equal((0, help + "\n", ""), await Run(workspace, ["-e", $"HELP {name}"], cancellation));
             Assert.Equal(
                 $"```forth\n{record["name"]} {record["effect"]}\n```\n\n{help.Split('\n', 2)[1].Trim('\n')}\n\n[{record["set"]} reference]({record["reference"]})\n",
                 string.Join('\n', hover.Split('\n').Select(line => line.StartsWith("    ", StringComparison.Ordinal) ? line : Escaped().Replace(line, "$1")))
@@ -44,10 +45,11 @@ public partial class FindingTests {
 
     [Fact(Timeout = 30_000)]
     public async Task DescribesWhereEachWordComesFrom() {
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(nameof(DescribesWhereEachWordComesFrom));
-        var dup = Record(await Run(workspace, "--json", "--help", "dup"));
-        var forward = Record(await Run(workspace, "--help", "FORWARD", "--json"));
-        var turtle = await File.ReadAllLinesAsync(Path.Combine(Suite.Root, "Packages/turtle/turtle.fth"), TestContext.Current.CancellationToken);
+        var dup = Record(await Run(workspace, ["--json", "--help", "dup"], cancellation));
+        var forward = Record(await Run(workspace, ["--help", "FORWARD", "--json"], cancellation));
+        var turtle = await File.ReadAllLinesAsync(Path.Combine(Suite.Root, "Packages/turtle/turtle.fth"), cancellation);
 
         Assert.Equal(
             """{"name":"DUP","wordList":"FORTH","set":"Stack","layer":"core-language","origin":"standard","package":null,"effect":"( x -- x x )","checked":"contract","immediate":false,"compileOnly":false,"lifetime":null,"waits":false,""",
@@ -62,37 +64,45 @@ public partial class FindingTests {
         Assert.Equal(("turtle/turtle.fth", Array.FindIndex(turtle, line => line.StartsWith(": FORWARD ", StringComparison.Ordinal)) + 1), ((string)forward["file"]!, (int)forward["line"]!));
         Assert.EndsWith("FORWARD is in the turtle package, so REQUIRE turtle first.\n\nSee also: BACK, RIGHT, LEFT, PEN-UP, DRAW, TURTLE", (string)forward["help"]!);
 
-        var xemit = Record(await Run(workspace, "--json", "--help", "XEMIT"));
-        var jsonNull = Record(await Run(workspace, "--json", "--help", "JSON-NULL"));
+        var xemit = Record(await Run(workspace, ["--json", "--help", "XEMIT"], cancellation));
+        var jsonNull = Record(await Run(workspace, ["--json", "--help", "JSON-NULL"], cancellation));
 
         Assert.Equal(("standard", "Output"), ((string)xemit["origin"]!, (string)xemit["set"]!));
-        Assert.Equal("ians-forth", (string)Record(await Run(workspace, "--json", "--help", "FIND-NAME"))["origin"]!);
+        Assert.Equal("ians-forth", (string)Record(await Run(workspace, ["--json", "--help", "FIND-NAME"], cancellation))["origin"]!);
         Assert.Equal(("JSON", "standard-library"), ((string)jsonNull["wordList"]!, (string)jsonNull["layer"]!));
     }
 
     [Fact(Timeout = 30_000)]
     public async Task SaysHowEachWordCompilesWaitsAndLeavesThings() {
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(nameof(SaysHowEachWordCompilesWaitsAndLeavesThings));
-        var condition = Record(await Run(workspace, "--json", "--help", "IF"));
-        var allocate = Record(await Run(workspace, "--json", "--help", "ALLOCATE"));
-        var key = Record(await Run(workspace, "--json", "--help", "KEY"));
-        var forward = Record(await Run(workspace, "--json", "--help", "FORWARD"));
+        var condition = Record(await Run(workspace, ["--json", "--help", "IF"], cancellation));
+        var allocate = Record(await Run(workspace, ["--json", "--help", "ALLOCATE"], cancellation));
+        var key = Record(await Run(workspace, ["--json", "--help", "KEY"], cancellation));
+        var forward = Record(await Run(workspace, ["--json", "--help", "FORWARD"], cancellation));
 
         Assert.Equal((true, true, false), ((bool)condition["immediate"]!, (bool)condition["compileOnly"]!, (bool)condition["waits"]!));
         Assert.Null(condition["lifetime"]);
         Assert.Equal("""{"kind":"caller","release":"FREE"}""", allocate["lifetime"]!.ToJsonString());
         Assert.Equal((false, false, true), ((bool)key["immediate"]!, (bool)key["compileOnly"]!, (bool)key["waits"]!));
         Assert.All(["immediate", "compileOnly", "lifetime", "waits"], name => Assert.Null(forward[name]));
+
+        (string Name, string Kind)[] others = [("$@", "owner"), (">HEX", "short-lived"), ("S\"", "literal"), ("/STRING", "view"), ("ALLOCATE-EXECUTE", "lent"), ("FREE-LATER", "registered"), ("ARG", "permanent")];
+
+        foreach (var (name, kind) in others) {
+            Assert.Equal($$"""{"kind":"{{kind}}","release":null}""", Record(await Run(workspace, ["--json", "--help", name], cancellation))["lifetime"]!.ToJsonString());
+        }
     }
 
     [Fact(Timeout = 120_000)]
     public async Task SaysWhereEveryEntryComesFrom() {
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(nameof(SaysWhereEveryEntryComesFrom));
-        var sets = JsonNode.Parse((await Run(workspace, "--json", "--words")).Output)!["sets"]!.AsArray();
+        var sets = JsonNode.Parse((await Run(workspace, ["--json", "--words"], cancellation)).Output)!["sets"]!.AsArray();
         Dictionary<string, string> origins = [];
 
         foreach (var set in sets) {
-            var (status, page, errors) = await Run(workspace, "--words", (string)set!["name"]!, "--markdown");
+            var (status, page, errors) = await Run(workspace, ["--words", (string)set!["name"]!, "--markdown"], cancellation);
 
             Assert.Equal((0, ""), (status, errors));
 
@@ -143,10 +153,11 @@ public partial class FindingTests {
     [InlineData(1, "--portability", "weather.fth", "--json")]
     [InlineData(2, "--check", "--json")]
     public async Task PrintsOneDocument(int status, params string[] arguments) {
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(nameof(PrintsOneDocument));
-        var (exit, output, errors) = await Run(workspace, arguments);
+        var (exit, output, errors) = await Run(workspace, arguments, cancellation);
         var document = JsonNode.Parse(output)!.AsObject();
-        var version = (await Run(workspace, "--version")).Output.Trim();
+        var version = (await Run(workspace, ["--version"], cancellation)).Output.Trim();
 
         Assert.Equal((status, ""), (exit, errors));
         Assert.Single(output.TrimEnd('\n').Split('\n'));
@@ -159,10 +170,11 @@ public partial class FindingTests {
 
     [Fact(Timeout = 30_000)]
     public async Task SuggestsNamesForAnUnknownOne() {
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(nameof(SuggestsNamesForAnUnknownOne));
-        var number = JsonNode.Parse((await Run(workspace, "--json", "--help", "NUMBER")).Output)!;
-        var search = JsonNode.Parse((await Run(workspace, "--json", "--search", "NEEDS")).Output)!;
-        var set = JsonNode.Parse((await Run(workspace, "--json", "--words", "randm numbers")).Output)!;
+        var number = JsonNode.Parse((await Run(workspace, ["--json", "--help", "NUMBER"], cancellation)).Output)!;
+        var search = JsonNode.Parse((await Run(workspace, ["--json", "--search", "NEEDS"], cancellation)).Output)!;
+        var set = JsonNode.Parse((await Run(workspace, ["--json", "--words", "randm numbers"], cancellation)).Output)!;
 
         Assert.Empty(number["words"]!.AsArray());
         Assert.Equal([">NUMBER"], number["suggestions"]!.AsArray().Select(word => (string)word!["name"]!));
@@ -179,10 +191,11 @@ public partial class FindingTests {
 
     [Fact(Timeout = 30_000)]
     public async Task ListsTheSetsInTheirLayers() {
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(nameof(ListsTheSetsInTheirLayers));
-        var sets = JsonNode.Parse((await Run(workspace, "--json", "--words")).Output)!["sets"]!.AsArray();
-        var (status, text, errors) = await Run(workspace, "--words");
-        var design = await File.ReadAllTextAsync(Path.Combine(Suite.Root, "Docs/Design.md"), TestContext.Current.CancellationToken);
+        var sets = JsonNode.Parse((await Run(workspace, ["--json", "--words"], cancellation)).Output)!["sets"]!.AsArray();
+        var (status, text, errors) = await Run(workspace, ["--words"], cancellation);
+        var design = await File.ReadAllTextAsync(Path.Combine(Suite.Root, "Docs/Design.md"), cancellation);
         var start = design.IndexOf("\n## Layers\n", StringComparison.Ordinal);
         var section = design[start..design.IndexOf("\n## ", start + 1, StringComparison.Ordinal)].Split('\n');
 
@@ -197,7 +210,7 @@ public partial class FindingTests {
                 rest = item.Replace(rest, "", 1);
             }
 
-            Assert.True(Regex.IsMatch(rest, @"^(, | and )*\.$"), $"Design.md's Layers section lists more in {layer}: {rest}");
+            Assert.True(MyRegex.IsMatch(rest), $"Design.md's Layers section lists more in {layer}: {rest}");
         }
 
         Lists("**core language**", ": ", "core-language");
@@ -213,19 +226,20 @@ public partial class FindingTests {
             Assert.Matches($@"^    {Regex.Escape(label)}  +{(int)set["count"]!} words$", text.Split('\n').Single(line => line.StartsWith($"    {label}  ", StringComparison.Ordinal)));
         }
 
-        var random = JsonNode.Parse((await Run(workspace, "--json", "--words", "RANDOM NUMBERS")).Output)!;
+        var random = JsonNode.Parse((await Run(workspace, ["--json", "--words", "RANDOM NUMBERS"], cancellation)).Output)!;
 
         Assert.Equal(
             random["words"]!.AsArray().Select(word => $"{word!["name"]} {word["effect"]}"),
-            (await Run(workspace, "--words", "random-numbers")).Output.TrimEnd('\n').Split('\n')
+            (await Run(workspace, ["--words", "random-numbers"], cancellation)).Output.TrimEnd('\n').Split('\n')
         );
     }
 
     [Fact(Timeout = 30_000)]
     public async Task UsageListsTheOptionsItsDocumentDoes() {
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(nameof(UsageListsTheOptionsItsDocumentDoes));
-        var options = JsonNode.Parse((await Run(workspace, "--json", "--help")).Output)!["options"]!.AsArray();
-        var usage = (await Run(workspace, "--help")).Output.TrimEnd('\n').Split('\n');
+        var options = JsonNode.Parse((await Run(workspace, ["--json", "--help"], cancellation)).Output)!["options"]!.AsArray();
+        var usage = (await Run(workspace, ["--help"], cancellation)).Output.TrimEnd('\n').Split('\n');
 
         Assert.Equal("Usage:", usage[0]);
         Assert.Equal(
@@ -256,6 +270,10 @@ public partial class FindingTests {
 
             VARIABLE READINGS
 
+            : STEADY ( n -- )  DUP ;
+            : SETTLED ( x*i i -- )  0 ?DO  DROP  LOOP ;
+            : CALM  0 ;
+
             """,
             cancellation
         );
@@ -265,26 +283,30 @@ public partial class FindingTests {
         Git(repository, "tag", "v1.0.0");
 
         const string Unread = "project.fth asks for gauges v1.0.0 from ../repos/gauges, but project.lock doesn't have it, so run ians-forth --get.";
-        var unfetched = await Run(station, "--words");
+        var unfetched = await Run(station, ["--words"], cancellation);
 
         Assert.Equal((0, ""), (unfetched.Status, unfetched.Errors));
         Assert.Matches($@"\nPackages in this project\n    gauges +{Regex.Escape(Unread)}\n$", unfetched.Output);
-        Assert.Equal((1, "", $"Warning: the gauges package's words weren't read, since {Unread[0..1].ToLowerInvariant()}{Unread[1..]}\nUnable to recognize RAINFALL.\nTry ians-forth --search 'RAINFALL', which looks through the help as well as the names.\n"), await Run(station, "--help", "RAINFALL"));
-        Assert.Equal((1, "", $"{Unread}\n"), await Run(station, "--words", "gauges"));
+        Assert.Equal((1, "", $"Warning: the gauges package's words weren't read, since {Unread[0..1].ToLowerInvariant()}{Unread[1..]}\nUnable to recognize RAINFALL.\nTry ians-forth --search 'RAINFALL', which looks through the help as well as the names.\n"), await Run(station, ["--help", "RAINFALL"], cancellation));
+        Assert.Equal((1, "", $"{Unread}\n"), await Run(station, ["--words", "gauges"], cancellation));
 
-        Assert.Equal(0, (await Run(station, "--get")).Status);
+        Assert.Equal(0, (await Run(station, ["--get"], cancellation)).Status);
 
-        var rainfall = Record(await Run(station, "--json", "--help", "rainfall"));
-        var readings = Record(await Run(station, "--json", "--help", "READINGS"));
+        var rainfall = Record(await Run(station, ["--json", "--help", "rainfall"], cancellation));
+        var readings = Record(await Run(station, ["--json", "--help", "READINGS"], cancellation));
 
-        Assert.Equal((0, "RAINFALL ( mm -- in )\n\nTurns millimetres of rain into inches.\n\nRAINFALL is in the gauges package, so REQUIRE gauges first.\n", ""), await Run(station, "--help", "RAINFALL"));
+        Assert.Equal((0, "RAINFALL ( mm -- in )\n\nTurns millimetres of rain into inches.\n\nRAINFALL is in the gauges package, so REQUIRE gauges first.\n", ""), await Run(station, ["--help", "RAINFALL"], cancellation));
         Assert.Equal(("gauges", "package", "package", "agreed", "packages/gauges/gauges.fth", 1), ((string)rainfall["wordList"]!, (string)rainfall["layer"]!, (string)rainfall["origin"]!, (string)rainfall["checked"]!, (string)rainfall["file"]!, (int)rainfall["line"]!));
         Assert.Null(rainfall["reference"]);
         Assert.Equal((null, "skipped", 6), ((string?)readings["effect"], (string)readings["checked"]!, (int)readings["line"]!));
-        Assert.Equal((0, "RAINFALL ( mm -- in )\nGUST ( n1 n2 -- n3 )\nREADINGS\n", ""), await Run(station, "--words", "gauges"));
-        Assert.StartsWith("RAINFALL ( mm -- in )  Turns millimetres of rain into inches. (in the gauges package)\n", (await Run(station, "--search", "rain")).Output);
-        Assert.Equal((1, "", "Unable to recognize GUSTS.\nDid you mean GUST (in the gauges package)?\n"), await Run(station, "--help", "GUSTS"));
-        Assert.Equal((1, "", "Unable to recognize RAINFALL.\nTry ians-forth --search 'RAINFALL', which looks through the help as well as the names.\n"), await Run(workspace, "--help", "RAINFALL"));
+        Assert.Equal((0, "RAINFALL ( mm -- in )\nGUST ( n1 n2 -- n3 )\nREADINGS\nSTEADY ( n -- )\nSETTLED ( x*i i -- )\nCALM\n", ""), await Run(station, ["--words", "gauges"], cancellation));
+        Assert.Equal(
+            [("RAINFALL", "agreed"), ("GUST", "agreed"), ("READINGS", "skipped"), ("STEADY", "disagreed"), ("SETTLED", "unchecked"), ("CALM", "uncommented")],
+            JsonNode.Parse((await Run(station, ["--json", "--words", "gauges"], cancellation)).Output)!["words"]!.AsArray().Select(word => ((string)word!["name"]!, (string)word["checked"]!))
+        );
+        Assert.StartsWith("RAINFALL ( mm -- in )  Turns millimetres of rain into inches. (in the gauges package)\n", (await Run(station, ["--search", "rain"], cancellation)).Output);
+        Assert.Equal((1, "", "Unable to recognize GUSTS.\nDid you mean GUST (in the gauges package)?\n"), await Run(station, ["--help", "GUSTS"], cancellation));
+        Assert.Equal((1, "", "Unable to recognize RAINFALL.\nTry ians-forth --search 'RAINFALL', which looks through the help as well as the names.\n"), await Run(workspace, ["--help", "RAINFALL"], cancellation));
     }
 
     [Fact(Timeout = 60_000)]
@@ -318,14 +340,14 @@ public partial class FindingTests {
         Git(repository, "commit", "-q", "-m", "v1.0.0");
         Git(repository, "tag", "v1.0.0");
 
-        Assert.Equal(0, (await Run(station, "--get")).Status);
-        Assert.Equal((0, "RAINFALL ( mm -- in )\n\nTurns millimetres of rain into inches.\n\nRAINFALL is in the gauges package, so REQUIRE gauges first.\n", ""), await Run(station, "--help", "RAINFALL"));
-        Assert.Equal((0, "MARK-RAN ( -- )\nRAINFALL ( mm -- in )\n", ""), await Run(station, "--words", "gauges"));
-        Assert.StartsWith("RAINFALL ( mm -- in )  Turns millimetres of rain into inches. (in the gauges package)\n", (await Run(station, "--search", "rain")).Output);
-        Assert.Equal(5, (int)Record(await Run(station, "--json", "--help", "RAINFALL"))["line"]!);
+        Assert.Equal(0, (await Run(station, ["--get"], cancellation)).Status);
+        Assert.Equal((0, "RAINFALL ( mm -- in )\n\nTurns millimetres of rain into inches.\n\nRAINFALL is in the gauges package, so REQUIRE gauges first.\n", ""), await Run(station, ["--help", "RAINFALL"], cancellation));
+        Assert.Equal((0, "MARK-RAN ( -- )\nRAINFALL ( mm -- in )\n", ""), await Run(station, ["--words", "gauges"], cancellation));
+        Assert.StartsWith("RAINFALL ( mm -- in )  Turns millimetres of rain into inches. (in the gauges package)\n", (await Run(station, ["--search", "rain"], cancellation)).Output);
+        Assert.Equal(5, (int)Record(await Run(station, ["--json", "--help", "RAINFALL"], cancellation))["line"]!);
         Assert.All(marks, mark => Assert.False(File.Exists(mark), mark));
 
-        Assert.Equal(0, (await Run(station, "uses.fth")).Status);
+        Assert.Equal(0, (await Run(station, ["uses.fth"], cancellation)).Status);
         Assert.True(File.Exists(marks[0]));
     }
 
@@ -429,24 +451,24 @@ public partial class FindingTests {
 
             """;
 
-        Assert.Equal((0, Page, ""), await Run(repository, "--words", "tides", "--markdown"));
-        Assert.Equal((0, "LUNAR-DAY\nTIDES-A-DAY ( -- n )\nHIGH-WATER ( -- a-addr )\nTIDAL-RANGE ( high low -- cm )\nNEXT-HIGH ( minutes1 -- minutes2 )\n", ""), await Run(repository, "--words", "TIDES"));
-        Assert.DoesNotContain("tides", (await Run(repository, "--words")).Output, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(1, (await Run(repository, "--help", "TIDAL-RANGE")).Status);
+        Assert.Equal((0, Page, ""), await Run(repository, ["--words", "tides", "--markdown"], cancellation));
+        Assert.Equal((0, "LUNAR-DAY\nTIDES-A-DAY ( -- n )\nHIGH-WATER ( -- a-addr )\nTIDAL-RANGE ( high low -- cm )\nNEXT-HIGH ( minutes1 -- minutes2 )\n", ""), await Run(repository, ["--words", "TIDES"], cancellation));
+        Assert.DoesNotContain("tides", (await Run(repository, ["--words"], cancellation)).Output, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(1, (await Run(repository, ["--help", "TIDAL-RANGE"], cancellation)).Status);
 
         var entry = Page[Page.IndexOf("## `TIDAL-RANGE", StringComparison.Ordinal)..Page.IndexOf("See also: `NEXT-HIGH`", StringComparison.Ordinal)];
 
-        Assert.Equal(0, (await Run(station, "--get")).Status);
-        Assert.Equal((0, Page, ""), await Run(station, "--markdown", "--words", "tides"));
+        Assert.Equal(0, (await Run(station, ["--get"], cancellation)).Status);
+        Assert.Equal((0, Page, ""), await Run(station, ["--markdown", "--words", "tides"], cancellation));
         Assert.Equal(
             (0, $"{entry}See also: `NEXT-HIGH`, `HALF-DAY`, [`ABS`](https://ian.wold.guru/Forth/reference.html#ABS)\n", ""),
-            await Run(station, "--help", "TIDAL-RANGE", "--markdown")
+            await Run(station, ["--help", "TIDAL-RANGE", "--markdown"], cancellation)
         );
 
-        Assert.Equal((1, "", "Unable to recognize the word set lunar.\nians-forth --words lists the word sets.\n"), await Run(repository, "--words", "lunar", "--markdown"));
-        Assert.Equal((2, "", "--markdown works with --help WORD and --words SET.\n"), await Run(repository, "--search", "tide", "--markdown"));
-        Assert.Equal((2, "", "--markdown works with --help WORD and --words SET.\n"), await Run(repository, "--words", "--markdown"));
-        Assert.Equal((2, "", "Use --json or --markdown, not both.\n"), await Run(repository, "--json", "--words", "tides", "--markdown"));
+        Assert.Equal((1, "", "Unable to recognize the word set lunar.\nians-forth --words lists the word sets.\n"), await Run(repository, ["--words", "lunar", "--markdown"], cancellation));
+        Assert.Equal((2, "", "--markdown works with --help WORD and --words SET.\n"), await Run(repository, ["--search", "tide", "--markdown"], cancellation));
+        Assert.Equal((2, "", "--markdown works with --help WORD and --words SET.\n"), await Run(repository, ["--words", "--markdown"], cancellation));
+        Assert.Equal((2, "", "Use --json or --markdown, not both.\n"), await Run(repository, ["--json", "--words", "tides", "--markdown"], cancellation));
     }
 
     [Fact(Timeout = 120_000)]
@@ -485,7 +507,7 @@ public partial class FindingTests {
         Assert.True(site.ExitCode == 0, await built + await failed);
 
         var pages = Directory.GetFiles(Path.Combine(workspace, "WebsiteOutput"), "reference-*.md");
-        var sets = JsonNode.Parse((await Run(workspace, "--json", "--words")).Output)!["sets"]!.AsArray();
+        var sets = JsonNode.Parse((await Run(workspace, ["--json", "--words"], cancellation)).Output)!["sets"]!.AsArray();
 
         Assert.Equal(sets.Count, pages.Length);
 
@@ -493,7 +515,7 @@ public partial class FindingTests {
             var text = await File.ReadAllTextAsync(page, cancellation);
             var linked = SiteLink().Replace(text, link => $"[`{link.Groups["name"].Value}`](https://ian.wold.guru/Forth/reference.html#{Uri.EscapeDataString(link.Groups["name"].Value)})");
 
-            Assert.Equal((0, linked, ""), await Run(workspace, "--words", text.Split('\n', 2)[0]["# ".Length..], "--markdown"));
+            Assert.Equal((0, linked, ""), await Run(workspace, ["--words", text.Split('\n', 2)[0]["# ".Length..], "--markdown"], cancellation));
         }
     }
 
@@ -503,8 +525,7 @@ public partial class FindingTests {
         return JsonNode.Parse(run.Output)!["words"]!.AsArray().Single()!;
     }
 
-    private static async Task<(int Status, string Output, string Errors)> Run(string folder, params string[] arguments) {
-        var cancellation = TestContext.Current.CancellationToken;
+    private static async Task<(int Status, string Output, string Errors)> Run(string folder, string[] arguments, CancellationToken cancellation) {
         var start = new ProcessStartInfo(Program) {
             WorkingDirectory = folder,
             RedirectStandardInput = true,
@@ -547,4 +568,7 @@ public partial class FindingTests {
         git.WaitForExit();
         Assert.True(git.ExitCode == 0, errors.Result);
     }
+
+    [GeneratedRegex(@"^(, | and )*\.$")]
+    private static partial Regex MyRegex { get; }
 }

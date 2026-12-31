@@ -2,8 +2,9 @@ using System.Net.Sockets;
 
 namespace Forth.Tests;
 
+[Collection(Suite.Shared)]
 public class ReplTests {
-    private readonly StringWriter printed = new();
+    private readonly Transcript printed = new();
 
     private Interpreter Start(ITerminal? terminal = null) =>
         new(new Output(printed), new Input(TextReader.Null), terminal: terminal);
@@ -13,10 +14,10 @@ public class ReplTests {
         return interpreter;
     }
 
-    private static async Task<Error> Interrupted(Interpreter interpreter, string line) {
-        var running = Task.Run(() => interpreter.Interpret(line), TestContext.Current.CancellationToken);
+    private async Task<Error> Interrupted(Interpreter interpreter, string line) {
+        var running = Task.Run(() => interpreter.Interpret($".( Waiting)  {line}"), TestContext.Current.CancellationToken);
 
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        await printed.Shows("Waiting");
         Assert.True(interpreter.Interrupt());
 
         return Assert.IsType<Error>((await running.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).Value);
@@ -24,10 +25,10 @@ public class ReplTests {
 
     [Fact]
     public async Task InterruptStopsALoop() {
-        var interpreter = Run(Start(), ": SPIN BEGIN AGAIN ;");
+        var interpreter = Run(Start(), ": SPIN ( -- )  .\" Spinning\"  BEGIN AGAIN ;");
         var running = Task.Run(() => interpreter.Interpret("5 SPIN"), TestContext.Current.CancellationToken);
 
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        await printed.Shows("Spinning");
         Assert.True(interpreter.Interrupt());
 
         var result = await running.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -41,10 +42,10 @@ public class ReplTests {
 
     [Fact]
     public async Task InterruptCanBeCaught() {
-        var interpreter = Run(Start(), ": FOREVER [: 0 0 DO LOOP ;] CATCH ;");
+        var interpreter = Run(Start(), ": FOREVER [: .\" Looping\"  0 0 DO LOOP ;] CATCH ;");
         var running = Task.Run(() => interpreter.Interpret("FOREVER"), TestContext.Current.CancellationToken);
 
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        await printed.Shows("Looping");
         interpreter.Interrupt();
 
         Assert.IsType<Ok>((await running.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).Value);
@@ -227,9 +228,9 @@ public class ReplTests {
     [Fact]
     public async Task InterruptStopsTheCommandBeforeATask() {
         var interpreter = Run(Start(), "TASK RUNAWAY  RUNAWAY CONSTRUCT  : SPIN BEGIN AGAIN ;  ' SPIN RUNAWAY START-TASK");
-        var running = Task.Run(() => interpreter.Interpret("5 1000 MS"), TestContext.Current.CancellationToken);
+        var running = Task.Run(() => interpreter.Interpret("5 .( Waiting)  1000 MS"), TestContext.Current.CancellationToken);
 
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        await printed.Shows("Waiting");
         Assert.True(interpreter.Interrupt());
 
         var error = Assert.IsType<Error>((await running.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).Value);
@@ -320,7 +321,7 @@ public class ReplTests {
 
         var reading = Task.Run(interpreter.ReadLine, TestContext.Current.CancellationToken);
 
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        await screen.Shows("||>");
         Assert.True(interpreter.Interrupt());
 
         Assert.Equal("", await reading.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
@@ -337,7 +338,7 @@ public class ReplTests {
 
         var reading = Task.Run(interpreter.ReadLine, TestContext.Current.CancellationToken);
 
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        await screen.Shows("DUP");
         Assert.True(interpreter.Interrupt());
 
         Assert.Equal("", await reading.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));

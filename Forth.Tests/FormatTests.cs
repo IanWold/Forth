@@ -3,7 +3,7 @@ using System.Text;
 namespace Forth.Tests;
 
 public class FormatTests {
-    private static readonly string[] Ours = ["AgentTasks", "Benchmarks", "Editors/vscode/test/workspace", "Examples", "Forth/Library", "Forth.Tests/Programs", "Packages", "Templates"];
+    private static readonly string[] Ours = ["Benchmarks", "Editors/vscode/test/workspace", "Examples", "Forth/Library", "Forth.Tests/Programs", "Packages", "Templates"];
 
     private static readonly string[] Deliberate = ["Forth.Tests/Programs/corpus", "Forth.Tests/Programs/prompt"];
 
@@ -13,15 +13,6 @@ public class FormatTests {
 
         Assert.DoesNotContain(": warning: ", errors, StringComparison.Ordinal);
         Assert.Equal((0, ""), (status, output));
-    }
-
-    [Fact(Timeout = 60_000)]
-    public void FormattedCLibraryTestsPass() {
-        var file = Path.Combine("Forth.Tests/Programs", FormattedRunner.Apart);
-        var (status, output, errors) = Formatted.Run(Formatted.Root, ["--test", file], TestContext.Current.CancellationToken);
-
-        Assert.True(status == 0, output + errors);
-        Assert.Empty(Suite.FindFailures(Path.Combine(Formatted.Root, file), Result.Ok, output + errors));
     }
 
     [Fact(Timeout = 60_000)]

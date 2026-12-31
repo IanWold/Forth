@@ -6,20 +6,25 @@ namespace Forth.Tests;
 public class ProjectFileTests {
     private const string LockAdvice = "but project.lock doesn't have it, so run ians-forth --get.";
 
+    public static TheoryData<string> Projects =>
+        [.. Directory.GetDirectories(Path.Combine(Suite.Root, "Examples"))
+            .Where(folder => File.Exists(Path.Combine(folder, "project.fth")))
+            .Select(folder => $"Examples/{Path.GetFileName(folder)}")
+            .Append("Templates/package")
+            .Order()
+        ];
+
     [Theory(Timeout = 60_000)]
-    [InlineData("Examples/logs")]
-    [InlineData("Examples/readings")]
-    [InlineData("Examples/service")]
-    [InlineData("Examples/weather")]
-    [InlineData("Templates/package")]
+    [MemberData(nameof(Projects))]
     public async Task ExampleProjectsPassTheirCheck(string root) {
+        var cancellation = TestContext.Current.CancellationToken;
         var folder = Path.Combine(Suite.Root, root);
         string[] files = [.. Directory.GetFiles(folder, "*.fth").Select(file => Path.GetFileName(file)).Order(StringComparer.Ordinal)];
 
         Assert.Contains("project.fth", files);
 
-        await Reports(folder, ["project.fth"], 0, []);
-        await Reports(folder, files, 0, []);
+        await Reports(folder, ["project.fth"], 0, [], cancellation);
+        await Reports(folder, files, 0, [], cancellation);
     }
 
     [Fact(Timeout = 60_000)]
@@ -70,19 +75,19 @@ public class ProjectFileTests {
             "project.fth:18:1: error: :: Only project words can be used here. [-13]",
             "project.fth:18:16: error: .\": Only project words can be used here. [-13]",
             "project.fth:19:1: error: 2: Only project words can be used here. [-13]",
-        ]);
+        ], cancellation);
 
-        Assert.Equal((1, "", "project.fth:2:1: error: MAIN: Requires a file name. [-24]\n"), await Run(folder, ["--build"]));
+        Assert.Equal((1, "", "project.fth:2:1: error: MAIN: Requires a file name. [-24]\n"), await Run(folder, ["--build"], cancellation));
 
         await Write(folder, [("project.fth", "MAIN dashboard.fth\nMAIN show.fth\n")], cancellation);
-        Assert.Equal((1, "", "project.fth:2:1: error: MAIN: Line 1 already has MAIN. [-24]\n"), await Run(folder, ["--build"]));
+        Assert.Equal((1, "", "project.fth:2:1: error: MAIN: Line 1 already has MAIN. [-24]\n"), await Run(folder, ["--build"], cancellation));
 
         await Write(folder, [("project.fth", "MAIN dashboard.fth\nDEPENDS Charts https://github.com/someone/charts-forth v1.0.0\n")], cancellation);
-        Assert.Equal((1, "", "project.fth:2:9: error: DEPENDS: Charts isn't a package name, which has only lowercase letters, digits and hyphens. [-24]\n"), await Run(folder, ["--build"]));
+        Assert.Equal((1, "", "project.fth:2:9: error: DEPENDS: Charts isn't a package name, which has only lowercase letters, digits and hyphens. [-24]\n"), await Run(folder, ["--build"], cancellation));
 
         await Write(folder, [("project.fth", "MAIN dashboard.fth\nOUTPUT board\nEMBED pages/*.html\nEMBED pages/*.css\n")], cancellation);
-        await Reports(folder, ["project.fth", "dashboard.fth"], 0, []);
-        Assert.Equal((0, "", ""), await Run(folder, ["--build"]));
+        await Reports(folder, ["project.fth", "dashboard.fth"], 0, [], cancellation);
+        Assert.Equal((0, "", ""), await Run(folder, ["--build"], cancellation));
         Assert.True(File.Exists(Path.Combine(folder, OperatingSystem.IsWindows() ? "board.exe" : "board")));
     }
 
@@ -108,23 +113,23 @@ public class ProjectFileTests {
             "project.fth:2:7: warning: EMBED: No files match pages/*.html. [missing-input]",
             $"project.fth:3:9: warning: DEPENDS: project.fth asks for charts v1.0.0 from ../repos/charts, {LockAdvice} [lockfile]",
             $"project.fth:4:9: warning: DEPENDS: project.fth asks for gauges v0.3.0 from ../repos/gauges, {LockAdvice} [lockfile]",
-        ]);
+        ], cancellation);
 
         await Write(folder, [("dashboard.fth", "REQUIRE charts\nREQUIRE gauges\n12 NEEDLE BARS CR\n"), ("pages/index.html", "<p>Sunny</p>\n")], cancellation);
-        Assert.Equal((0, "Got charts v1.0.0\nGot gauges v0.3.0\n", ""), await Run(folder, ["--get"]));
-        await Reports(folder, ["project.fth", "dashboard.fth"], 0, []);
+        Assert.Equal((0, "Got charts v1.0.0\nGot gauges v0.3.0\n", ""), await Run(folder, ["--get"], cancellation));
+        await Reports(folder, ["project.fth", "dashboard.fth"], 0, [], cancellation);
 
         Directory.Delete(Path.Combine(folder, "packages/gauges"), recursive: true);
-        await Reports(folder, ["project.fth"], 0, ["project.fth:4:9: warning: DEPENDS: Package not found: gauges. project.lock has it, but packages/gauges isn't there, so run ians-forth --get. [lockfile]"]);
+        await Reports(folder, ["project.fth"], 0, ["project.fth:4:9: warning: DEPENDS: Package not found: gauges. project.lock has it, but packages/gauges isn't there, so run ians-forth --get. [lockfile]"], cancellation);
 
-        Assert.Equal((0, "Got charts v1.0.0\nGot gauges v0.3.0\n", ""), await Run(folder, ["--get"]));
+        Assert.Equal((0, "Got charts v1.0.0\nGot gauges v0.3.0\n", ""), await Run(folder, ["--get"], cancellation));
         await File.AppendAllTextAsync(Path.Combine(folder, "packages/charts/charts.fth"), ": MORE ( -- ) ;\n", cancellation);
-        await Reports(folder, ["project.fth"], 0, ["project.fth:3:9: warning: DEPENDS: The files in packages/charts don't match project.lock: something changed them after --get fetched charts v1.0.0. Run ians-forth --get to put them back. [lockfile]"]);
+        await Reports(folder, ["project.fth"], 0, ["project.fth:3:9: warning: DEPENDS: The files in packages/charts don't match project.lock: something changed them after --get fetched charts v1.0.0. Run ians-forth --get to put them back. [lockfile]"], cancellation);
 
-        Assert.Equal((0, "Got charts v1.0.0\nGot gauges v0.3.0\n", ""), await Run(folder, ["--get"]));
+        Assert.Equal((0, "Got charts v1.0.0\nGot gauges v0.3.0\n", ""), await Run(folder, ["--get"], cancellation));
         Directory.Move(Path.Combine(workspace, "repos/gauges"), Path.Combine(workspace, "repos/old-gauges"));
-        await Reports(folder, ["project.fth"], 0, ["project.fth:4:16: warning: DEPENDS: Folder not found: ../repos/gauges [missing-input]"]);
-        Assert.Equal((0, "##########\n", ""), await Run(folder, ["dashboard.fth"]));
+        await Reports(folder, ["project.fth"], 0, ["project.fth:4:16: warning: DEPENDS: Folder not found: ../repos/gauges [missing-input]"], cancellation);
+        Assert.Equal((0, "##########\n", ""), await Run(folder, ["dashboard.fth"], cancellation));
 
         await using var server = await LanguageClient.Start(folder, cancellation);
 
@@ -175,8 +180,8 @@ public class ProjectFileTests {
             "project.fth:1:1: error: MAIN: Requires a file name. [-24]",
             "project.fth:2:1: error: 42: Only project words can be used here. [-13]",
             refusal,
-        ], running);
-        await Reports(folder, ["hi.fth"], 1, [refusal], running);
+        ], cancellation, running);
+        await Reports(folder, ["hi.fth"], 1, [refusal], cancellation, running);
     }
 
     [Fact(Timeout = 120_000)]
@@ -190,9 +195,9 @@ public class ProjectFileTests {
         await Tag(Path.Combine(workspace, "repos/greet"), "v1.0.0", [("greet.fth", "REQUIRE text\n: GREET ( -- )  .\" greet \" TEXT ;\n"), ("project.fth", "DEPENDS text ../text v1.0.0\n")], cancellation);
         await Write(folder, [("project.fth", "MAIN main.fth\nDEPENDS greet ../repos/greet v1.0.0\n"), ("main.fth", "REQUIRE greet\nGREET\n")], cancellation);
 
-        Assert.Equal((0, "Got greet v1.0.0\nGot text v1.0.0\n", ""), await Run(folder, ["--get"]));
-        await Reports(folder, ["main.fth"], 0, []);
-        await Reports(folder, ["project.fth", "main.fth"], 1, ["main.fth:1:1: error: REQUIRE: text needs Ian's Forth 1.1.0 or newer, and this is 1.0.0. [-277]"], running, complete: false);
+        Assert.Equal((0, "Got greet v1.0.0\nGot text v1.0.0\n", ""), await Run(folder, ["--get"], cancellation));
+        await Reports(folder, ["main.fth"], 0, [], cancellation);
+        await Reports(folder, ["project.fth", "main.fth"], 1, ["main.fth:1:1: error: REQUIRE: text needs Ian's Forth 1.1.0 or newer, and this is 1.0.0. [-277]"], cancellation, running, complete: false);
     }
 
     [Fact(Timeout = 120_000)]
@@ -212,11 +217,11 @@ public class ProjectFileTests {
             ("convert.fth", "REQUIRE units\n2 LEAGUES .\n"),
         ], cancellation);
 
-        Assert.Equal((0, "Got gauges v1.0.0\nGot station v1.0.0\nGot units v1.0.0\n", ""), await Run(folder, ["--get"]));
-        Assert.Equal((1, "", $"{Path.Combine("packages", "gauges", "gauges.fth")}:1:1: error: REQUIRE: File not found: calibration.fth [-38]\n  included from main.fth:1:1\n"), await Run(folder, ["main.fth"]));
-        await Reports(folder, ["main.fth"], 1, [$"main.fth:1:1: error: {missing}"], complete: false);
-        await Reports(folder, ["relay.fth"], 1, [$"relay.fth:1:1: error: {missing}"], complete: false);
-        await Reports(folder, ["convert.fth"], 0, []);
+        Assert.Equal((0, "Got gauges v1.0.0\nGot station v1.0.0\nGot units v1.0.0\n", ""), await Run(folder, ["--get"], cancellation));
+        Assert.Equal((1, "", $"{Path.Combine("packages", "gauges", "gauges.fth")}:1:1: error: REQUIRE: File not found: calibration.fth [-38]\n  included from main.fth:1:1\n"), await Run(folder, ["main.fth"], cancellation));
+        await Reports(folder, ["main.fth"], 1, [$"main.fth:1:1: error: {missing}"], cancellation, complete: false);
+        await Reports(folder, ["relay.fth"], 1, [$"relay.fth:1:1: error: {missing}"], cancellation, complete: false);
+        await Reports(folder, ["convert.fth"], 0, [], cancellation);
     }
 
     [Fact(Timeout = 60_000)]
@@ -230,11 +235,11 @@ public class ProjectFileTests {
         await Tag(Path.Combine(workspace, "repos/almanac"), "v1.0.0", [("almanac.fth", "INCLUDE ../../../shared/moons.fth\n: PHASE ( -- n )  MOON ;\n")], cancellation);
         await Write(folder, [("project.fth", "MAIN calendar.fth\nDEPENDS almanac ../repos/almanac v1.0.0\n"), ("calendar.fth", "REQUIRE almanac\nPHASE . CR\n")], cancellation);
 
-        Assert.Equal((0, "Got almanac v1.0.0\n", ""), await Run(folder, ["--get"]));
-        Assert.Equal((0, "4 \n", ""), await Run(folder, ["calendar.fth"]));
-        await Reports(folder, ["calendar.fth"], 0, [], complete: false);
-        Assert.Equal((1, "", $"{unread}\n"), await Run(folder, ["--check", "--strict", "calendar.fth"]));
-        Assert.Equal([unread], Listed(JsonNode.Parse((await Run(folder, ["--json", "--check", "--strict", "calendar.fth"])).Output)!));
+        Assert.Equal((0, "Got almanac v1.0.0\n", ""), await Run(folder, ["--get"], cancellation));
+        Assert.Equal((0, "4 \n", ""), await Run(folder, ["calendar.fth"], cancellation));
+        await Reports(folder, ["calendar.fth"], 0, [], cancellation, complete: false);
+        Assert.Equal((1, "", $"{unread}\n"), await Run(folder, ["--check", "--strict", "calendar.fth"], cancellation));
+        Assert.Equal([unread], Listed(JsonNode.Parse((await Run(folder, ["--json", "--check", "--strict", "calendar.fth"], cancellation)).Output)!));
     }
 
     [Fact(Timeout = 120_000)]
@@ -253,11 +258,11 @@ public class ProjectFileTests {
             ("dial.fth", "REQUIRE dials\n9 POINTER .\n"),
         ], cancellation);
 
-        Assert.Equal((0, "Got charts v1.0.0\nGot dials v1.0.0\n", ""), await Run(folder, ["--get"]));
-        await Reports(folder, ["plot.fth"], 1, [$"plot.fth:1:1: error: {typo}"]);
-        await Reports(folder, ["late.fth"], 1, [$"late.fth:2:1: error: {typo}"]);
-        await Reports(folder, ["dial.fth"], 1, [$"dial.fth:1:1: error: REQUIRE: Package dials could not load: {Path.Combine("packages", "dials", "dials.fth")}:1:1: Unclosed definition of POINTER. [-22]"]);
-        Assert.Equal((0, "", ""), await Run(folder, ["--format", "--check", "dial.fth"]));
+        Assert.Equal((0, "Got charts v1.0.0\nGot dials v1.0.0\n", ""), await Run(folder, ["--get"], cancellation));
+        await Reports(folder, ["plot.fth"], 1, [$"plot.fth:1:1: error: {typo}"], cancellation);
+        await Reports(folder, ["late.fth"], 1, [$"late.fth:2:1: error: {typo}"], cancellation);
+        await Reports(folder, ["dial.fth"], 1, [$"dial.fth:1:1: error: REQUIRE: Package dials could not load: {Path.Combine("packages", "dials", "dials.fth")}:1:1: Unclosed definition of POINTER. [-22]"], cancellation);
+        Assert.Equal((0, "", ""), await Run(folder, ["--format", "--check", "dial.fth"], cancellation));
     }
 
     [Fact(Timeout = 60_000)]
@@ -267,17 +272,16 @@ public class ProjectFileTests {
 
         await Write(folder, [("project.fth", "MAIN main.fth\nMAIN other.fth\n"), ("main.fth", "REQUIRE charts\n")], cancellation);
 
-        Assert.Equal((1, "", "project.fth:2:1: error: MAIN: Line 1 already has MAIN. [-24]\n  included from main.fth:1:1\n"), await Run(folder, ["main.fth"]));
-        await Reports(folder, ["main.fth"], 1, ["main.fth:1:1: error: REQUIRE: project.fth:2:1: MAIN: Line 1 already has MAIN. [-24]"], complete: false);
+        Assert.Equal((1, "", "project.fth:2:1: error: MAIN: Line 1 already has MAIN. [-24]\n  included from main.fth:1:1\n"), await Run(folder, ["main.fth"], cancellation));
+        await Reports(folder, ["main.fth"], 1, ["main.fth:1:1: error: REQUIRE: project.fth:2:1: MAIN: Line 1 already has MAIN. [-24]"], cancellation, complete: false);
     }
 
-    private static async Task Reports(string folder, string[] files, int status, string[] expected, string? program = null, bool complete = true) {
-        var cancellation = TestContext.Current.CancellationToken;
-        var (code, output, errors) = await Run(folder, ["--json", "--check", .. files], program);
+    private static async Task Reports(string folder, string[] files, int status, string[] expected, CancellationToken cancellation, string? program = null, bool complete = true) {
+        var (code, output, errors) = await Run(folder, ["--json", "--check", .. files], cancellation, program);
         var document = JsonNode.Parse(output)!;
-        var strict = await Run(folder, ["--check", "--strict", .. files], program);
+        var strict = await Run(folder, ["--check", "--strict", .. files], cancellation, program);
 
-        Assert.Equal((status, string.Concat(expected.Select(line => $"{line}\n"))), await Shown(folder, files, program));
+        Assert.Equal((status, string.Concat(expected.Select(line => $"{line}\n"))), await Shown(folder, files, program, cancellation));
         Assert.Equal((status, "", complete), (code, errors, (bool)document["complete"]!));
         Assert.Equal(complete ? status : 1, strict.Status);
         Assert.True(code == 0 || document["diagnostics"]!.AsArray().Count > 0, "The check failed without a diagnostic.");
@@ -296,8 +300,8 @@ public class ProjectFileTests {
     private static IEnumerable<string> Listed(JsonNode document) =>
         document["diagnostics"]!.AsArray().Select(diagnostic => $"{diagnostic!["file"]}:{diagnostic["line"]}:{diagnostic["column"]}: {diagnostic["severity"]}: {diagnostic["message"]} [{diagnostic["code"]}]");
 
-    private static async Task<(int Status, string Errors)> Shown(string folder, string[] files, string? program) {
-        var (status, _, errors) = await Run(folder, ["--check", .. files], program);
+    private static async Task<(int Status, string Errors)> Shown(string folder, string[] files, string? program, CancellationToken cancellation) {
+        var (status, _, errors) = await Run(folder, ["--check", .. files], cancellation, program);
 
         return (status, errors);
     }
@@ -360,8 +364,7 @@ public class ProjectFileTests {
         Assert.True(git.ExitCode == 0, errors.Result);
     }
 
-    private static async Task<(int Status, string Output, string Errors)> Run(string folder, string[] arguments, string? program = null) {
-        var cancellation = TestContext.Current.CancellationToken;
+    private static async Task<(int Status, string Output, string Errors)> Run(string folder, string[] arguments, CancellationToken cancellation, string? program = null) {
         var start = new ProcessStartInfo(program ?? Path.Combine(AppContext.BaseDirectory, "ians-forth")) {
             WorkingDirectory = folder,
             RedirectStandardInput = true,

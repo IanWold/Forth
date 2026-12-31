@@ -72,6 +72,15 @@ T{ S" hello" TYPE S" hello" PRINTS -> TRUE }T
 T{ S" " TYPE S" " PRINTS -> TRUE }T
 T{ CR S\" \n" PRINTS -> TRUE }T
 
+TESTING FRESH-LINE
+
+VARIABLE FRESH$
+: FRESH-LINES ( -- )  FRESH-LINE ." One" FRESH-LINE FRESH-LINE ." Two" CR FRESH-LINE ;
+: FRESH-LINES-TO ( -- fileid )  S" " FRESH$ $!  FRESH$ $>FILE  ['] FRESH-LINES OVER OUTFILE-EXECUTE ;
+T{ ." One" FRESH-LINE FRESH-LINE ." Two" S\" One\nTwo" PRINTS -> TRUE }T
+T{ CR FRESH-LINE ." One" CR S\" \nOne\n" PRINTS -> TRUE }T
+T{ ." Mid" FRESH-LINES-TO CLOSE-FILE  FRESH$ $@ S\" One\nTwo\n" STR=  S" Mid" PRINTS  FRESH$ $FREE -> 0 TRUE TRUE }T
+
 TESTING ." .(
 
 : GREET ( -- )  ." Hello, world" ;
@@ -91,7 +100,7 @@ T{ SEVEN ? S" 7 " PRINTS -> TRUE }T
 TESTING ~~
 
 : CHECKED ( -- )  ~~ ;
-T{ 1 2 CHECKED S\" outputtest.fth:93: <2> 1 2\n" MENTIONS -> 1 2 TRUE }T
+T{ 1 2 CHECKED S\" outputtest.fth:102: <2> 1 2\n" MENTIONS -> 1 2 TRUE }T
 T{ 1 2 ~~ S\" : <2> 1 2\n" MENTIONS -> 1 2 TRUE }T
 T{ 255 HEX ~~ DECIMAL S\" : <1> FF\n" MENTIONS -> 255 TRUE }T
 T{ 3 1.5E ~~ S\" : <1> 3 F: <1> 1.5\n" MENTIONS -> 3 TRUE 1.5E }T

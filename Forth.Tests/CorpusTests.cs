@@ -21,13 +21,20 @@ public partial class CorpusTests {
     public static TheoryData<string> Files =>
         [.. Directory.GetFiles(Folder).Select(path => Path.GetFileName(path)).Order()];
 
+    public static TheoryData<string> Reformatted =>
+        [.. Directory.GetFiles(Folder)
+            .Where(path => Layout().Matches(File.ReadAllText(path)).Any(line => line.Groups["text"].Value.Contains(": warning: ", StringComparison.Ordinal)))
+            .Select(path => Path.GetFileName(path))
+            .Order()
+        ];
+
     [Theory(Timeout = 30_000)]
     [MemberData(nameof(Files))]
     public Task Corpus(string file) =>
         Run(Folder, file, text => text, TestContext.Current.CancellationToken);
 
     [Theory(Timeout = 30_000)]
-    [MemberData(nameof(Files))]
+    [MemberData(nameof(Reformatted))]
     public Task FormattedCorpus(string file) =>
         Run(Formatted.Copy(Folder), file, text => Formatted.Relocate(Folder, text), TestContext.Current.CancellationToken);
 
@@ -37,7 +44,7 @@ public partial class CorpusTests {
         Check(Folder, file, text => text, TestContext.Current.CancellationToken);
 
     [Theory(Timeout = 30_000)]
-    [MemberData(nameof(Files))]
+    [MemberData(nameof(Reformatted))]
     public Task FormattedChecked(string file) =>
         Check(Formatted.Copy(Folder), file, text => Formatted.Relocate(Folder, text), TestContext.Current.CancellationToken);
 

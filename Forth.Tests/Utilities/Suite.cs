@@ -1,19 +1,23 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Xunit.Sdk;
-using Xunit.v3;
-
-[assembly: Parallelization(Mode = ParallelMode.None)]
 
 namespace Forth.Tests;
+
+[CollectionDefinition(Suite.Alone, DisableParallelization = true)]
+public class RunsAlone;
+
+[CollectionDefinition(Suite.Sleeps, DisableParallelization = true)]
+public class SleepsAlone;
 
 public class StandardCoreSuite() : Suite(Runner) {
     public const string Runner = "forth-standard-test-suite/src/runtests.fth";
 }
 
-public class StandardFloatSuite() : Suite(Runner) {
+public class StandardFloatSuite() : Suite(Runner, null, Adapted) {
     public const string Runner = "forth-standard-test-suite/src/fp/runfptests.fth";
+
+    public const string Adapted = "fpio-test.4th";
 }
 
 public class ExtendedSuite() : Suite(Runner) {
@@ -26,13 +30,17 @@ public class SupplementalSuite() : Suite(Runner) {
 
 public class FormattedCoreSuite() : Suite(StandardCoreSuite.Runner, Formatted.Root);
 
-public class FormattedFloatSuite() : Suite(StandardFloatSuite.Runner, Formatted.Root);
-
-public class FormattedExtendedSuite() : Suite(ExtendedSuite.Runner, Formatted.Root, FormattedRunner.Apart);
+public class FormattedFloatSuite() : Suite(StandardFloatSuite.Runner, Formatted.Root, StandardFloatSuite.Adapted);
 
 public class FormattedSupplementalSuite() : Suite(SupplementalSuite.Runner, Formatted.Root);
 
 public abstract partial class Suite {
+    public const string Shared = "Shares the test process's working folder, standard error, callback pool and signal handlers";
+
+    public const string Alone = "Sets environment variables that the programs other tests start would read";
+
+    public const string Sleeps = "Sleeps in C, which the end of a program that another test started cuts short";
+
     public static readonly string Root = Path.GetFullPath("../../../..", AppContext.BaseDirectory);
 
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);

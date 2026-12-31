@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace Forth.Tests;
 
+[Collection(Suite.Shared)]
 public partial class DocsTests {
     private static readonly string Folder = Path.Combine(Suite.Root, "Docs");
 
@@ -21,15 +22,22 @@ public partial class DocsTests {
         ": AVERAGE ( t1 t2 -- t )\n  + 2 / ;",
     ];
 
+    public const string SleepsInC = "CallingC.md";
+
     public static TheoryData<string> Pages =>
         [.. Directory.GetFiles(Folder, "*.md").Select(path => Path.GetFileName(path)).Order()];
 
+    public static TheoryData<string> Awake =>
+        [.. Directory.GetFiles(Folder, "*.md").Select(path => Path.GetFileName(path)).Where(page => page != SleepsInC).Order()];
+
     [Theory(Timeout = 60_000)]
-    [MemberData(nameof(Pages))]
-    public async Task Examples(string page) {
+    [MemberData(nameof(Awake))]
+    public Task Examples(string page) =>
+        Check(page, TestContext.Current.CancellationToken);
+
+    internal static async Task Check(string page, CancellationToken cancellation) {
         WebServer.Start();
 
-        var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(Path.Combine(nameof(DocsTests), Path.GetFileNameWithoutExtension(page)));
         var previous = Environment.CurrentDirectory;
         var folder = workspace;

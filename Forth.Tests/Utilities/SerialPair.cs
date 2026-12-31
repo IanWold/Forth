@@ -22,14 +22,14 @@ public class SerialPair : IDisposable {
     public SerialPair() {
         for (var i = 0; i < 2; i++) {
             var name = new byte[128];
-            terminals[i] = OpenTerminal(2 | 0x100);
+            terminals[i] = OpenTerminal(2 | 0x100 | 0x80000);
 
             if (terminals[i] < 0 || Grant(terminals[i]) != 0 || Unlock(terminals[i]) != 0 || NameOf(terminals[i], name, name.Length) != 0) {
                 throw new IOException($"Unable to make a pseudo-terminal: {Marshal.GetPInvokeErrorMessage(Marshal.GetLastSystemError())}");
             }
 
             names[i] = Encoding.ASCII.GetString(name, 0, Array.IndexOf(name, (byte)0));
-            holders[i] = Open(names[i], 2 | 0x100);
+            holders[i] = Open(names[i], 2 | 0x100 | 0x80000);
 
             if (holders[i] < 0) {
                 throw new IOException($"Unable to open {names[i]}: {Marshal.GetPInvokeErrorMessage(Marshal.GetLastSystemError())}");

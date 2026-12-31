@@ -4,6 +4,7 @@ using Host = Forth.Embedding.Interpreter;
 
 namespace Forth.Tests;
 
+[Collection(Suite.Shared)]
 public class CallbackTests {
     private const int MoreThanAPool = 40;
     private const string Hello = ": HELLO ( -- )  .\" Hello\" ;  ' HELLO CT-VOID-CALLBACK DUP CT-CALL-VOID FREE-CALLBACK";
@@ -23,21 +24,21 @@ public class CallbackTests {
             Assert.Equal("Hello", printed.ToString());
         }
 
-        var previous = Environment.CurrentDirectory;
-        var path = Path.Combine(Suite.Root, "Forth.Tests/Programs/clibtest.fth");
         var output = new StringWriter();
+        using var last = new Host(new InterpreterOptions { Output = output, Errors = output });
 
-        Environment.CurrentDirectory = Suite.CreateWorkspace(Path.Combine(nameof(CallbackTests), nameof(DisposedHostsThatFreeTheirCallbacksLeaveTheirSlots)));
-
-        try {
-            using var tests = new Host(new InterpreterOptions { Output = output, Errors = output });
-
-            Assert.Null(tests.Include(path, stop));
-            Assert.Empty(Suite.FindFailures(path, Result.Ok, output.ToString()));
-        }
-        finally {
-            Environment.CurrentDirectory = previous;
-        }
+        Assert.Null(last.Include(Library, stop));
+        Assert.Null(last.Evaluate("""
+            : HELLO ( -- )  ." Hello" ;
+            : WORLD ( -- )  ." , world" ;
+            : BANG ( -- )  ." !" ;
+            ' HELLO CT-VOID-CALLBACK  ' WORLD CT-VOID-CALLBACK  ' BANG CT-VOID-CALLBACK
+            2 PICK CT-CALL-VOID  OVER CT-CALL-VOID  DUP CT-CALL-VOID
+            FREE-CALLBACK FREE-CALLBACK FREE-CALLBACK
+            """,
+            stop
+        ));
+        Assert.Equal("Hello, world!", output.ToString());
     }
 
     [Fact(Timeout = 60_000)]

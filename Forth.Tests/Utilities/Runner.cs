@@ -1,20 +1,17 @@
 namespace Forth.Tests;
 
+[Collection(Suite.Alone)]
 public class Runner(
     StandardCoreSuite core,
     StandardFloatSuite floats,
     ExtendedSuite extended,
     SupplementalSuite supplemental
 ) : IClassFixture<StandardCoreSuite>, IClassFixture<StandardFloatSuite>, IClassFixture<ExtendedSuite>, IClassFixture<SupplementalSuite> {
-    public const string Adapted = "fpio-test.4th";
-
-    public const string ReadsBytes = "It reads the bits of each number a byte at a time, and an address here holds a whole cell, so Supplemental runs its tests on a copy that reads cells.";
-
     public static TheoryData<string> CoreFiles =>
         [.. Suite.Files(StandardCoreSuite.Runner)];
 
     public static TheoryData<string> FloatFiles =>
-        [.. Suite.Files(StandardFloatSuite.Runner)];
+        [.. Suite.Files(StandardFloatSuite.Runner).Except([StandardFloatSuite.Adapted])];
 
     public static TheoryData<string> ExtendedFiles =>
         [.. Suite.Files(ExtendedSuite.Runner)];
@@ -29,10 +26,8 @@ public class Runner(
 
     [Theory]
     [MemberData(nameof(FloatFiles))]
-    public void Float(string file) {
-        Assert.SkipWhen(file == Adapted, ReadsBytes);
+    public void Float(string file) =>
         floats.Check(file);
-    }
 
     [Theory]
     [MemberData(nameof(ExtendedFiles))]

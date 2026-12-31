@@ -1,8 +1,11 @@
 namespace Forth.Tests;
 
+[Collection(Suite.Shared)]
 public class SerialTests {
-    private static Interpreter Start(SerialPair pair) =>
-        Run(new(new Output(new StringWriter()), new Input(TextReader.Null)), $"""
+    private readonly Transcript printed = new();
+
+    private Interpreter Start(SerialPair pair) =>
+        Run(new(new Output(printed), new Input(TextReader.Null)), $"""
             REQUIRE serial
             S" {pair.First}" 9600 OPEN-SERIAL VALUE NEAR
             S" {pair.Second}" 9600 OPEN-SERIAL VALUE FAR
@@ -14,10 +17,10 @@ public class SerialTests {
         return interpreter;
     }
 
-    private static async Task<Error> Interrupted(Interpreter interpreter, string line) {
-        var running = Task.Run(() => interpreter.Interpret(line), TestContext.Current.CancellationToken);
+    private async Task<Error> Interrupted(Interpreter interpreter, string line) {
+        var running = Task.Run(() => interpreter.Interpret($".( Waiting)  {line}"), TestContext.Current.CancellationToken);
 
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        await printed.Shows("Waiting");
         Assert.True(interpreter.Interrupt());
 
         return Assert.IsType<Error>((await running.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).Value);

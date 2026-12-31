@@ -18,8 +18,13 @@ public partial class PromptTests {
     
     private static readonly string Folder = Path.Combine(Suite.Root, "Forth.Tests/Programs/prompt");
 
+    private const string BlankLinesAreKeys = "debugger.fth";
+
     public static TheoryData<string> Files =>
         [.. Directory.GetFiles(Folder).Select(path => Path.GetFileName(path)).Order()];
+
+    public static TheoryData<string> Formattable =>
+        [.. Directory.GetFiles(Folder).Select(path => Path.GetFileName(path)).Where(file => file != BlankLinesAreKeys).Order()];
 
     [Theory(Timeout = 30_000)]
     [MemberData(nameof(Files))]
@@ -27,12 +32,9 @@ public partial class PromptTests {
         Run(Folder, file, text => text, TestContext.Current.CancellationToken);
 
     [Theory(Timeout = 30_000)]
-    [MemberData(nameof(Files))]
-    public Task FormattedPrompt(string file) {
-        Assert.SkipWhen(file == "debugger.fth", "Its blank lines are keys pressed in the debugger, which formatting would remove.");
-
-        return Run(Formatted.Copy(Folder), file, text => Formatted.Relocate(Folder, text), TestContext.Current.CancellationToken);
-    }
+    [MemberData(nameof(Formattable))]
+    public Task FormattedPrompt(string file) =>
+        Run(Formatted.Copy(Folder), file, text => Formatted.Relocate(Folder, text), TestContext.Current.CancellationToken);
 
     private static async Task Run(string folder, string file, Func<string, string> relocate, CancellationToken cancellation) {
         var path = Path.Combine(folder, file);

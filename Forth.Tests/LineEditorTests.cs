@@ -1,5 +1,6 @@
 namespace Forth.Tests;
 
+[Collection(Suite.Shared)]
 public class LineEditorTests {
     private static Interpreter Start(Screen screen, string code = "") {
         var interpreter = new Interpreter(new Output(screen.Writer), new Input(TextReader.Null), terminal: screen);
