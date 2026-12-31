@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net.Sockets;
+using System.Text;
 
 namespace Forth.Tests;
 
@@ -11,6 +12,8 @@ public class SignalTests {
 
         """;
 
+    private static readonly string Library = Path.Combine(Suite.Root, "Forth.Tests/Programs/lib", Platform.Rid, Platform.LibraryFile("ctest"));
+
     private static string Forth =>
         Path.Combine(AppContext.BaseDirectory, "ians-forth");
 
@@ -21,9 +24,10 @@ public class SignalTests {
     public async Task ASignalEndsAScriptInOrder(string signal, int code) {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = await Workspace($"{nameof(ASignalEndsAScriptInOrder)}-{signal}", ("wait.fth", $"{Waiting}60000 MS\n.( Never) CR\n"));
 
-        Assert.Equal((code, "Released\n", ""), await Signalled(Start(workspace, Forth, "wait.fth"), signal));
+        Assert.Equal((code, "Released\n", ""), await Signalled(Start(workspace, Forth, "wait.fth"), [signal], cancellation));
     }
 
     [Theory(Timeout = 30_000)]
@@ -32,6 +36,8 @@ public class SignalTests {
     public async Task ASignalFinishesTheLayersLeftOpen(string signal, int code) {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
+
         const string unfinished = """
             S" readings.txt.gz" W/O BIN CREATE-FILE THROW OPEN-GZIP THROW VALUE READINGS
             S" 2026-12-25 ws-07 19.5" READINGS WRITE-LINE THROW
@@ -39,13 +45,13 @@ public class SignalTests {
             """;
         var workspace = await Workspace($"{nameof(ASignalFinishesTheLayersLeftOpen)}-{signal}", ("wait.fth", $"{unfinished}{Waiting}60000 MS\n"));
 
-        Assert.Equal((code, "Released\n", ""), await Signalled(Start(workspace, Forth, "wait.fth"), signal));
+        Assert.Equal((code, "Released\n", ""), await Signalled(Start(workspace, Forth, "wait.fth"), [signal], cancellation));
 
         using var reader = Start(workspace, Forth, "-e", """S" readings.txt.gz" R/O BIN OPEN-FILE THROW OPEN-GUNZIP THROW STDOUT COPY-FID THROW BYE""");
-        var errors = reader.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
-        var printed = await reader.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var errors = reader.StandardError.ReadToEndAsync(cancellation);
+        var printed = await reader.StandardOutput.ReadToEndAsync(cancellation);
 
-        await reader.WaitForExitAsync(TestContext.Current.CancellationToken);
+        await reader.WaitForExitAsync(cancellation);
 
         Assert.Equal(("2026-12-25 ws-07 19.5\n", "", 0), (printed, await errors, reader.ExitCode));
     }
@@ -58,17 +64,19 @@ public class SignalTests {
     public async Task ASignalEndsEachWayOfRunningInOrder(string option, string argument) {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = await Workspace($"{nameof(ASignalEndsEachWayOfRunningInOrder)}{option}", ("wait.fth", $"{Waiting}60000 MS\n.( Never) CR\n"));
 
-        Assert.Equal((143, "Released\n", ""), await Signalled(Start(workspace, Forth, option, argument), "TERM"));
+        Assert.Equal((143, "Released\n", ""), await Signalled(Start(workspace, Forth, option, argument), ["TERM"], cancellation));
     }
 
     [Fact(Timeout = 30_000)]
     public async Task ASignalEndsAProfiledProgramAndShowsTheProfile() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = await Workspace(nameof(ASignalEndsAProfiledProgramAndShowsTheProfile), ("wait.fth", $"{Waiting}60000 MS\n.( Never) CR\n"));
-        var (code, output, errors) = await Signalled(Start(workspace, Forth, "--profile", "wait.fth"), "TERM");
+        var (code, output, errors) = await Signalled(Start(workspace, Forth, "--profile", "wait.fth"), ["TERM"], cancellation);
 
         Assert.Equal((143, "Released\n"), (code, output));
         Assert.StartsWith("Calls  Working  Waiting  Word\n", errors);
@@ -85,7 +93,7 @@ public class SignalTests {
         await forth.StandardInput.WriteLineAsync("first".AsMemory(), cancellation);
         await forth.StandardInput.FlushAsync(cancellation);
 
-        Assert.Equal((143, "Released\n", ""), await Signalled(forth, "TERM"));
+        Assert.Equal((143, "Released\n", ""), await Signalled(forth, ["TERM"], cancellation));
     }
 
     [Theory(Timeout = 30_000)]
@@ -134,7 +142,7 @@ public class SignalTests {
             File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(workspace, name));
         }
 
-        Assert.Equal((143, "Released\n", ""), await Signalled(Start(workspace, Path.Combine(workspace, "wait")), "TERM"));
+        Assert.Equal((143, "Released\n", ""), await Signalled(Start(workspace, Path.Combine(workspace, "wait")), ["TERM"], cancellation));
     }
 
     [Fact(Timeout = 30_000)]
@@ -148,7 +156,7 @@ public class SignalTests {
         await forth.StandardInput.WriteLineAsync(Waiting.ReplaceLineEndings(" ").AsMemory(), cancellation);
         await forth.StandardInput.FlushAsync(cancellation);
 
-        var (code, output, errors) = await Signalled(forth, "TERM");
+        var (code, output, errors) = await Signalled(forth, ["TERM"], cancellation);
 
         Assert.Equal((143, ""), (code, errors));
         Assert.Contains("Released", output);
@@ -158,6 +166,7 @@ public class SignalTests {
     public async Task ASecondSignalBeforeTheFirstLandsEndsAtOnce() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
         var library = Path.Combine(Suite.Root, "Forth.Tests/Programs/lib", Platform.Rid, Platform.LibraryFile("ctest"));
         var workspace = await Workspace(nameof(ASecondSignalBeforeTheFirstLandsEndsAtOnce), ("stuck.fth", $"""
             C-LIBRARY stuck
@@ -171,7 +180,7 @@ public class SignalTests {
         Directory.CreateDirectory(Path.Combine(workspace, "lib", Platform.Rid));
         File.Copy(library, Path.Combine(workspace, "lib", Platform.Rid, Platform.LibraryFile("ctest")));
 
-        Assert.Equal((143, "", ""), await Signalled(Start(workspace, Forth, "stuck.fth"), "TERM", "TERM"));
+        Assert.Equal((143, "", ""), await Signalled(Start(workspace, Forth, "stuck.fth"), ["TERM", "TERM"], cancellation));
     }
 
     [Theory(Timeout = 30_000)]
@@ -184,19 +193,20 @@ public class SignalTests {
     public async Task ASignalStopsACFunctionThatReturnsEarly(string blocking, bool task, string signal, int code) {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
         var ticking = task ? "TASK TICKING  TICKING CONSTRUCT  :NONAME ( -- )  BEGIN PAUSE AGAIN ; TICKING START-TASK\n" : "";
         var workspace = await Workspace($"{nameof(ASignalStopsACFunctionThatReturnsEarly)}-{blocking}{task}{signal}", ("nap.fth", $"""
             C-LIBRARY napping
-            C-FUNCTION NAP usleep uint -- int
+            S" {Library}" ADD-LIB
+            C-FUNCTION NAP announce_usleep uint -- int
             {blocking}
             END-C-LIBRARY
-            {ticking}0 NAP DROP
-            {Waiting}10000000 NAP DROP
+            {ticking}{Waiting}10000000 NAP DROP
             .( Never) CR
             """
         ));
 
-        Assert.Equal((code, "Released\n", ""), await Signalled(Start(workspace, Forth, "nap.fth"), TimeSpan.FromMilliseconds(300), signal));
+        Assert.Equal((code, "Napping\nReleased\n", ""), await Signalled(Start(workspace, Forth, "nap.fth"), ["Napping", signal], cancellation));
     }
 
     [Theory(Timeout = 30_000)]
@@ -212,13 +222,12 @@ public class SignalTests {
         try {
             var errors = forth.StandardError.ReadToEndAsync(cancellation);
 
-            await forth.StandardInput.WriteLineAsync($"C-LIBRARY napping  C-FUNCTION NAP usleep uint -- int  {blocking}  END-C-LIBRARY  0 NAP DROP  .( Waiting) CR  STDOUT FLUSH-FILE THROW  10000000 ' NAP CATCH .".AsMemory(), cancellation);
+            await forth.StandardInput.WriteLineAsync($"C-LIBRARY napping  S\" {Library}\" ADD-LIB  C-FUNCTION NAP announce_usleep uint -- int  {blocking}  END-C-LIBRARY  10000000 ' NAP CATCH .".AsMemory(), cancellation);
             await forth.StandardInput.FlushAsync(cancellation);
 
-            Assert.Equal("Waiting", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
+            Assert.Equal("Napping", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
 
-            await Task.Delay(300, cancellation);
-            await Send(forth, "INT");
+            await Send(forth, "INT", cancellation);
             await forth.StandardInput.WriteLineAsync("BYE".AsMemory(), cancellation);
             forth.StandardInput.Close();
             await forth.WaitForExitAsync(cancellation).WaitAsync(TimeSpan.FromSeconds(5), cancellation);
@@ -248,7 +257,7 @@ public class SignalTests {
             Assert.Equal("Waiting", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
 
             await Task.Delay(300, cancellation);
-            await Send(forth, "INT");
+            await Send(forth, "INT", cancellation);
             await forth.StandardInput.WriteLineAsync("""CR S" SELECT 6 * 7" WEATHER PREPARE DUP STEP DROP 0 OVER COLUMN@ . FINALIZE  ENDLESS FINALIZE  WEATHER CLOSE-DB""".AsMemory(), cancellation);
             await forth.StandardInput.WriteLineAsync("BYE".AsMemory(), cancellation);
             forth.StandardInput.Close();
@@ -269,6 +278,7 @@ public class SignalTests {
     public async Task OtherTasksRunUntilABlockingFunctionThatASignalStoppedReturns() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
         var library = Path.Combine(Suite.Root, "Forth.Tests/Programs/lib", Platform.Rid, Platform.LibraryFile("ctest"));
         var workspace = await Workspace(nameof(OtherTasksRunUntilABlockingFunctionThatASignalStoppedReturns), ("held.fth", $"""
             C-LIBRARY held
@@ -285,13 +295,14 @@ public class SignalTests {
         Directory.CreateDirectory(Path.Combine(workspace, "lib", Platform.Rid));
         File.Copy(library, Path.Combine(workspace, "lib", Platform.Rid, Platform.LibraryFile("ctest")));
 
-        Assert.Equal((130, "Ran\nReleased\n", ""), await Signalled(Start(workspace, Forth, "held.fth"), "INT"));
+        Assert.Equal((130, "Ran\nReleased\n", ""), await Signalled(Start(workspace, Forth, "held.fth"), ["INT"], cancellation));
     }
 
     [Fact(Timeout = 30_000)]
     public async Task ASignalStopsACFunctionAsItReturns() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
         var library = Path.Combine(Suite.Root, "Forth.Tests/Programs/lib", Platform.Rid, Platform.LibraryFile("ctest"));
         var workspace = await Workspace(nameof(ASignalStopsACFunctionAsItReturns), ("held.fth", $"""
             C-LIBRARY held
@@ -306,7 +317,7 @@ public class SignalTests {
         Directory.CreateDirectory(Path.Combine(workspace, "lib", Platform.Rid));
         File.Copy(library, Path.Combine(workspace, "lib", Platform.Rid, Platform.LibraryFile("ctest")));
 
-        Assert.Equal((130, "Released\n", ""), await Signalled(Start(workspace, Forth, "held.fth"), "INT"));
+        Assert.Equal((130, "Released\n", ""), await Signalled(Start(workspace, Forth, "held.fth"), ["INT"], cancellation));
     }
 
     [Theory(Timeout = 30_000)]
@@ -315,6 +326,7 @@ public class SignalTests {
     public async Task ASignalStopsACFunctionAtAStopPointInItsCallback(string blocking) {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
         var library = Path.Combine(Suite.Root, "Forth.Tests/Programs/lib", Platform.Rid, Platform.LibraryFile("ctest"));
         var workspace = await Workspace($"{nameof(ASignalStopsACFunctionAtAStopPointInItsCallback)}{blocking}", ("steps.fth", $"""
             C-LIBRARY steps
@@ -333,13 +345,14 @@ public class SignalTests {
         Directory.CreateDirectory(Path.Combine(workspace, "lib", Platform.Rid));
         File.Copy(library, Path.Combine(workspace, "lib", Platform.Rid, Platform.LibraryFile("ctest")));
 
-        Assert.Equal((130, "Released\n", ""), await Signalled(Start(workspace, Forth, "steps.fth"), "INT"));
+        Assert.Equal((130, "Released\n", ""), await Signalled(Start(workspace, Forth, "steps.fth"), ["INT"], cancellation));
     }
 
     [Fact(Timeout = 30_000)]
     public async Task ABlockingFunctionIsntCalledAfterASignalLands() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = await Workspace(nameof(ABlockingFunctionIsntCalledAfterASignalLands), ("sorting.fth", $"""
             C-LIBRARY napping
             C-FUNCTION NAP usleep uint -- int
@@ -349,20 +362,24 @@ public class SignalTests {
             2000000 CONSTANT SORTED
             SORTED CELLS ALLOCATE THROW CONSTANT NUMBERS
             : MIX ( -- )  SORTED 0 DO  I 7919 * 1000003 MOD  NUMBERS I CELLS + !  LOOP ;
-            : SORT-AND-NAP ( -- )  NUMBERS SORTED ['] < SORT  60000000 NAP DROP ;
+            DEFER EARLIER?
+            : FIRST-EARLIER? ( n1 n2 -- flag )  ['] < IS EARLIER?  ." Sorting" CR  STDOUT FLUSH-FILE THROW  < ;
+            ' FIRST-EARLIER? IS EARLIER?
+            : SORT-AND-NAP ( -- )  NUMBERS SORTED ['] EARLIER? SORT  60000000 NAP DROP ;
             MIX
             {Waiting}SORT-AND-NAP
             .( Never) CR
             """
         ));
 
-        Assert.Equal((130, "Released\n", ""), await Signalled(Start(workspace, Forth, "sorting.fth"), TimeSpan.FromMilliseconds(300), "INT"));
+        Assert.Equal((130, "Sorting\nReleased\n", ""), await Signalled(Start(workspace, Forth, "sorting.fth"), ["Sorting", "INT"], cancellation));
     }
 
     [Fact(Timeout = 30_000)]
     public async Task ASecondSignalDuringCleanupEndsAtOnce() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = await Workspace(nameof(ASecondSignalDuringCleanupEndsAtOnce), ("slow.fth", $"""
             : SLOW ( x -- )  DROP ." Slow release" CR  STDOUT FLUSH-FILE THROW  60000 MS ;
             : QUICK ( x -- )  DROP ." Quick release" CR ;
@@ -372,13 +389,14 @@ public class SignalTests {
             """
         ));
 
-        Assert.Equal((143, "Released\nSlow release\n", ""), await Signalled(Start(workspace, Forth, "slow.fth"), "TERM", "TERM"));
+        Assert.Equal((143, "Released\nSlow release\n", ""), await Signalled(Start(workspace, Forth, "slow.fth"), ["TERM", "Slow release", "TERM"], cancellation));
     }
 
     [Fact(Timeout = 30_000)]
     public async Task ASignalThatIsCaughtLeavesTheNextOneToStopInOrder() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = await Workspace(nameof(ASignalThatIsCaughtLeavesTheNextOneToStopInOrder), ("caught.fth", $"""
             : NAP ( -- )  60000 MS ;
             {Waiting}' NAP CATCH . CR
@@ -386,13 +404,14 @@ public class SignalTests {
             """
         ));
 
-        Assert.Equal((143, "-28 \nReleased\n", ""), await Signalled(Start(workspace, Forth, "caught.fth"), "TERM", "TERM"));
+        Assert.Equal((143, "-28 \nReleased\n", ""), await Signalled(Start(workspace, Forth, "caught.fth"), ["TERM", "-28", "TERM"], cancellation));
     }
 
     [Fact(Timeout = 30_000)]
     public async Task SignalsComeDownTheChannelOfSignals() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = await Workspace(nameof(SignalsComeDownTheChannelOfSignals), ("listen.fth", $"""
             : SHUT-DOWN ( signals -- )  RECEIVE DROP  ." Stopping after signal " . CR ;
             {Waiting}' SHUT-DOWN SIGNALS-EXECUTE
@@ -400,25 +419,27 @@ public class SignalTests {
             """
         ));
 
-        Assert.Equal((0, "Stopping after signal 15 \nStopped\nReleased\n", ""), await Signalled(Start(workspace, Forth, "listen.fth"), "TERM"));
+        Assert.Equal((0, "Stopping after signal 15 \nStopped\nReleased\n", ""), await Signalled(Start(workspace, Forth, "listen.fth"), ["TERM"], cancellation));
     }
 
     [Fact(Timeout = 30_000)]
     public async Task ASignalWhileTheChannelIsFullEndsAtOnce() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = await Workspace(nameof(ASignalWhileTheChannelIsFullEndsAtOnce), ("full.fth", $"SIGNALS VALUE UNHEARD\n{Waiting}60000 MS\n.( Never) CR\n"));
 
-        Assert.Equal((130, "", ""), await Signalled(Start(workspace, Forth, "full.fth"), "TERM", "INT"));
+        Assert.Equal((130, "", ""), await Signalled(Start(workspace, Forth, "full.fth"), ["TERM", "INT"], cancellation));
     }
 
     [Fact(Timeout = 30_000)]
     public async Task AnIgnoredSignalStaysIgnored() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = await Workspace(nameof(AnIgnoredSignalStaysIgnored), ("wait.fth", $"{Waiting}60000 MS\n.( Never) CR\n"));
 
-        Assert.Equal((143, "Released\n", ""), await Signalled(Start(workspace, "sh", "-c", $"trap '' HUP; exec '{Forth}' wait.fth"), "HUP", "TERM"));
+        Assert.Equal((143, "Released\n", ""), await Signalled(Start(workspace, "sh", "-c", $"trap '' HUP; exec '{Forth}' wait.fth"), ["HUP", "TERM"], cancellation));
     }
 
     [Theory(Timeout = 30_000)]
@@ -427,6 +448,7 @@ public class SignalTests {
     public async Task ASignalStopsAWordReadingEndlessInput(string word, string reading) {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = await Workspace(
             $"{nameof(ASignalStopsAWordReadingEndlessInput)}-{word}",
             ("members.fth", """
@@ -446,7 +468,7 @@ public class SignalTests {
             )
         );
 
-        Assert.Equal((143, "Released\n", ""), await Signalled(Start(workspace, Forth, "endless.fth"), TimeSpan.FromMilliseconds(100), "TERM"));
+        Assert.Equal((143, "Released\n", ""), await Signalled(Start(workspace, Forth, "endless.fth"), ["TERM"], cancellation));
     }
 
     [Theory(Timeout = 30_000)]
@@ -455,6 +477,7 @@ public class SignalTests {
     public async Task ASignalStopsATaskReadingInputThatIsAlwaysReady(string signal, int code) {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Sends signals with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = await Workspace($"{nameof(ASignalStopsATaskReadingInputThatIsAlwaysReady)}-{signal}", ("ready.fth", $"""
             : DRAIN ( fileid -- )  BEGIN  PAD 1 2 PICK READ-FILE THROW  0=  UNTIL  DROP ;
             S" yes" R/O BIN OPEN-PIPE THROW VALUE READY
@@ -466,7 +489,7 @@ public class SignalTests {
             """
         ));
 
-        Assert.Equal((code, "Released\n", ""), await Signalled(Start(workspace, Forth, "ready.fth"), TimeSpan.FromMilliseconds(100), signal));
+        Assert.Equal((code, "Released\n", ""), await Signalled(Start(workspace, Forth, "ready.fth"), [signal], cancellation));
     }
 
     [Theory(Timeout = 30_000)]
@@ -494,7 +517,9 @@ public class SignalTests {
     public async Task AClosedOutputEndsAsKilledBySigpipe(string code) {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "Reads the wait status with Linux's pipe2.");
 
-        Assert.Equal(("y", 13), await ClosedPipe.Run(Forth, ["-e", code], TimeSpan.FromSeconds(10)) is var (line, signal, _) ? (line, signal) : default);
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.Equal(("y", 13), await ClosedPipe.Run(Forth, ["-e", code], TimeSpan.FromSeconds(10), cancellation) is var (line, signal, _) ? (line, signal) : default);
     }
 
     [Fact(Timeout = 30_000)]
@@ -530,7 +555,7 @@ public class SignalTests {
 
             Assert.Equal("Holding", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
 
-            await Send(forth, "TERM");
+            await Send(forth, "TERM", cancellation);
             await forth.WaitForExitAsync(cancellation).WaitAsync(TimeSpan.FromSeconds(10), cancellation);
 
             Assert.Equal((143, "Request released\nReleased\n", ""), (forth.ExitCode, await forth.StandardOutput.ReadToEndAsync(cancellation), await errors));
@@ -562,30 +587,45 @@ public class SignalTests {
             RedirectStandardError = true,
         })!;
 
-    private static Task<(int Code, string Output, string Errors)> Signalled(Process forth, params string[] signals) =>
-        Signalled(forth, TimeSpan.Zero, signals);
+    private static async Task<(int Code, string Output, string Errors)> Signalled(Process forth, string[] steps, CancellationToken cancellation) {
+        var heard = new StringBuilder();
 
-    private static async Task<(int Code, string Output, string Errors)> Signalled(Process forth, TimeSpan settle, params string[] signals) {
-        var cancellation = TestContext.Current.CancellationToken;
+        async Task Hear(string expected) {
+            string? line;
+
+            do {
+                line = await forth.StandardOutput.ReadLineAsync(cancellation);
+
+                Assert.NotNull(line);
+                heard.Append(line).Append('\n');
+            }
+            while (line.Trim() != expected);
+        }
 
         try {
             var errors = forth.StandardError.ReadToEndAsync(cancellation);
 
             Assert.Equal("Waiting", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
 
-            await Task.Delay(settle, cancellation);
+            for (var i = 0; i < steps.Length - 1; i++) {
+                if (steps[i] is not ("HUP" or "INT" or "TERM")) {
+                    await Hear(steps[i]);
+                    continue;
+                }
 
-            foreach (var signal in signals[..^1]) {
-                await Send(forth, signal);
-                await Task.Delay(300, cancellation);
+                await Send(forth, steps[i], cancellation);
 
-                Assert.False(forth.HasExited, $"The program ended after SIG{signal}.");
+                if (steps[i + 1] is "HUP" or "INT" or "TERM") {
+                    await Task.Delay(300, cancellation);
+                }
+
+                Assert.False(forth.HasExited, $"The program ended after SIG{steps[i]}.");
             }
 
-            await Send(forth, signals[^1]);
+            await Send(forth, steps[^1], cancellation);
             await forth.WaitForExitAsync(cancellation).WaitAsync(TimeSpan.FromSeconds(10), cancellation);
 
-            return (forth.ExitCode, await forth.StandardOutput.ReadToEndAsync(cancellation), await errors);
+            return (forth.ExitCode, heard + await forth.StandardOutput.ReadToEndAsync(cancellation), await errors);
         }
         finally {
             forth.Kill();
@@ -593,9 +633,9 @@ public class SignalTests {
         }
     }
 
-    private static async Task Send(Process process, string signal) {
+    private static async Task Send(Process process, string signal, CancellationToken cancellation) {
         using var kill = Process.Start("kill", [$"-{signal}", process.Id.ToString()])!;
 
-        await kill.WaitForExitAsync(TestContext.Current.CancellationToken);
+        await kill.WaitForExitAsync(cancellation);
     }
 }

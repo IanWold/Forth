@@ -32,7 +32,7 @@ public class McpTests {
     public async Task EachToolGivesWhatItsCommandGives(string tool, string arguments, string[] command) {
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = await Garden($"{nameof(EachToolGivesWhatItsCommandGives)}-{tool}-{string.Concat(string.Concat(command).Where(char.IsLetterOrDigit))}");
-        var replies = await Converse(workspace, Call(1, tool, JsonNode.Parse(arguments)!.AsObject()));
+        var replies = await Converse(workspace, [Call(1, tool, JsonNode.Parse(arguments)!.AsObject())], cancellation);
 
         using var forth = Process.Start(new ProcessStartInfo(Forth, ["--json", .. command]) {
             WorkingDirectory = workspace,
@@ -56,13 +56,17 @@ public class McpTests {
 
     [Fact(Timeout = 30_000)]
     public async Task ClientsOfEitherVersionGetTheSameTools() {
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace($"{nameof(McpTests)}-{nameof(ClientsOfEitherVersionGetTheSameTools)}");
         var replies = await Converse(
             workspace,
-            Request(1, "tools/list", new JsonObject { ["_meta"] = Meta() }),
-            Request(2, "initialize", new JsonObject { ["protocolVersion"] = "2025-11-25", ["capabilities"] = new JsonObject(), ["clientInfo"] = new JsonObject { ["name"] = "editor", ["version"] = "1.0" } }),
-            """{"jsonrpc":"2.0","method":"notifications/initialized"}""",
-            Request(3, "tools/list", null)
+            [
+                Request(1, "tools/list", new JsonObject { ["_meta"] = Meta() }),
+                Request(2, "initialize", new JsonObject { ["protocolVersion"] = "2025-11-25", ["capabilities"] = new JsonObject(), ["clientInfo"] = new JsonObject { ["name"] = "editor", ["version"] = "1.0" } }),
+                """{"jsonrpc":"2.0","method":"notifications/initialized"}""",
+                Request(3, "tools/list", null),
+            ],
+            cancellation
         );
         var modern = replies[0]!["result"]!.AsObject();
         var legacy = replies[2]!["result"]!.AsObject();
@@ -82,14 +86,14 @@ public class McpTests {
         using var server = Start(Suite.CreateWorkspace($"{nameof(McpTests)}-{nameof(ACancelledCallGetsNoReplyAndItsProgramStops)}"));
 
         try {
-            await Send(server, Call(1, "run_code", new JsonObject { ["code"] = Spin }));
+            await Send(server, Call(1, "run_code", new JsonObject { ["code"] = Spin }), cancellation);
 
             Assert.Equal("started", await server.StandardError.ReadLineAsync(cancellation));
 
-            await Send(server, Call(2, "run_code", new JsonObject { ["code"] = "2 ." }));
-            await Send(server, """{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":2,"reason":"No longer needed"}}""");
-            await Send(server, """{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1,"reason":"No longer needed"}}""");
-            await Send(server, Call(3, "run_code", new JsonObject { ["code"] = "3 ." }));
+            await Send(server, Call(2, "run_code", new JsonObject { ["code"] = "2 ." }), cancellation);
+            await Send(server, """{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":2,"reason":"No longer needed"}}""", cancellation);
+            await Send(server, """{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1,"reason":"No longer needed"}}""", cancellation);
+            await Send(server, Call(3, "run_code", new JsonObject { ["code"] = "3 ." }), cancellation);
 
             var reply = JsonNode.Parse((await server.StandardOutput.ReadLineAsync(cancellation))!)!;
 
@@ -120,7 +124,7 @@ public class McpTests {
         using var server = Start(Suite.CreateWorkspace($"{nameof(McpTests)}-{nameof(ASignalStopsTheRunningProgramToo)}-{signal}"));
 
         try {
-            await Send(server, Call(1, "run_code", new JsonObject { ["code"] = Spin }));
+            await Send(server, Call(1, "run_code", new JsonObject { ["code"] = Spin }), cancellation);
 
             Assert.Equal("started", await server.StandardError.ReadLineAsync(cancellation));
 
@@ -144,8 +148,9 @@ public class McpTests {
     public async Task AProgramThatEndsWithoutItsDocumentIsAnError() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Ends the program with kill.");
 
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace($"{nameof(McpTests)}-{nameof(AProgramThatEndsWithoutItsDocumentIsAnError)}");
-        var replies = await Converse(workspace, Call(1, "run_code", new JsonObject { ["code"] = """S" kill -9 $PPID" SYSTEM""" }));
+        var replies = await Converse(workspace, [Call(1, "run_code", new JsonObject { ["code"] = """S" kill -9 $PPID" SYSTEM""" })], cancellation);
         var result = Assert.Single(replies)!["result"]!;
 
         Assert.True((bool)result["isError"]!);
@@ -157,19 +162,24 @@ public class McpTests {
 
     [Fact(Timeout = 30_000)]
     public async Task AnOverlongLineIsRefusedAndTheNextOneAnswered() {
+        var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace($"{nameof(McpTests)}-{nameof(AnOverlongLineIsRefusedAndTheNextOneAnswered)}");
-        var replies = await Converse(workspace, async server => {
-            var padding = new string('x', 1024 * 1024);
+        var replies = await Converse(
+            workspace,
+            async server => {
+                var padding = new string('x', 1024 * 1024);
 
-            await server.StandardInput.WriteAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":{\"padding\":\"");
+                await server.StandardInput.WriteAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":{\"padding\":\"".AsMemory(), cancellation);
 
-            for (var megabyte = 0; megabyte <= 64; megabyte++) {
-                await server.StandardInput.WriteAsync(padding);
-            }
+                for (var megabyte = 0; megabyte <= 64; megabyte++) {
+                    await server.StandardInput.WriteAsync(padding.AsMemory(), cancellation);
+                }
 
-            await Send(server, "\"}}");
-            await Send(server, Request(2, "ping", null));
-        });
+                await Send(server, "\"}}", cancellation);
+                await Send(server, Request(2, "ping", null), cancellation);
+            },
+            cancellation
+        );
 
         Assert.Equal(
             [
@@ -214,15 +224,18 @@ public class McpTests {
         return workspace;
     }
 
-    private static Task<List<JsonNode?>> Converse(string workspace, params string[] messages) =>
-        Converse(workspace, async server => {
-            foreach (var message in messages) {
-                await Send(server, message);
-            }
-        });
+    private static Task<List<JsonNode?>> Converse(string workspace, string[] messages, CancellationToken cancellation) =>
+        Converse(
+            workspace,
+            async server => {
+                foreach (var message in messages) {
+                    await Send(server, message, cancellation);
+                }
+            },
+            cancellation
+        );
 
-    private static async Task<List<JsonNode?>> Converse(string workspace, Func<Process, Task> talk) {
-        var cancellation = TestContext.Current.CancellationToken;
+    private static async Task<List<JsonNode?>> Converse(string workspace, Func<Process, Task> talk, CancellationToken cancellation) {
         using var server = Start(workspace);
 
         try {
@@ -253,9 +266,9 @@ public class McpTests {
             StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
         })!;
 
-    private static async Task Send(Process server, string message) {
-        await server.StandardInput.WriteAsync($"{message}\n".AsMemory(), TestContext.Current.CancellationToken);
-        await server.StandardInput.FlushAsync(TestContext.Current.CancellationToken);
+    private static async Task Send(Process server, string message, CancellationToken cancellation) {
+        await server.StandardInput.WriteAsync($"{message}\n".AsMemory(), cancellation);
+        await server.StandardInput.FlushAsync(cancellation);
     }
 
     private static string Call(int id, string tool, JsonObject arguments) =>

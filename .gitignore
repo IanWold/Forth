@@ -94,7 +94,6 @@ StyleCopReport.xml
 *.tmp_proj
 *_wpftmp.csproj
 *.log
-!AgentTasks/**/*.log
 *.tlog
 *.vspscc
 *.vssscc
@@ -208,7 +207,6 @@ PublishScripts/
 !Forth.Tests/Programs/packages/*
 !Forth/Packages/*
 !/Packages/*
-!AgentTasks/**/packages/*
 !Examples/*/packages/*
 # Uncomment if necessary however generally it will be regenerated when needed
 #!**/[Pp]ackages/repositories.config
@@ -408,6 +406,14 @@ FodyWeavers.xsd
 *.sln.iml
 # Test libraries built from Forth.Tests/Programs/clib
 Forth.Tests/Programs/lib/
+
+/rows.csv
+Forth.Tests/Programs/lines.txt
+Forth.Tests/Programs/piped.bin
+Forth.Tests/Programs/piped.txt
+Forth.Tests/Programs/program.txt
+Forth.Tests/Programs/rows.csv
+Forth.Tests/Programs/slurp.txt
 
 work/
 .claude/worktrees/

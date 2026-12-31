@@ -18,7 +18,13 @@ public partial class Screen(int width = 40, int height = 24) : ITerminal {
 
     public string[] Lines => [.. rows.Select(row => row.ToString().TrimEnd())];
 
-    public string Printed => printed.ToString();
+    public string Printed {
+        get {
+            lock (printed) {
+                return printed.ToString();
+            }
+        }
+    }
 
     public TextWriter Writer => new Forwarder(this);
 
@@ -36,8 +42,16 @@ public partial class Screen(int width = 40, int height = 24) : ITerminal {
     public ConsoleKeyInfo ReadKey() =>
         keys.TryDequeue(out var next) ? next.Key : throw new InvalidOperationException("Ran out of keys.");
 
+    public async Task Shows(string expected) {
+        while (!Printed.Contains(expected)) {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+    }
+
     public void Write(string text) {
-        printed.Append(text);
+        lock (printed) {
+            printed.Append(text);
+        }
 
         for (var i = 0; i < text.Length; i++) {
             switch (text[i]) {

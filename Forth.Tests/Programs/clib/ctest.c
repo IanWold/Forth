@@ -15,6 +15,7 @@
 #include <errno.h>
 #include <pthread.h>
 #include <time.h>
+#include <unistd.h>
 #define EXPORT __attribute__((visibility("default")))
 #define STDCALL
 #endif
@@ -270,6 +271,13 @@ EXPORT void call_on_thread(void (*f)(void)) {
 
 EXPORT void sleep_ms(int32_t ms) { Sleep((DWORD)ms); }
 
+EXPORT int32_t announce_usleep(uint32_t microseconds) {
+    fputs("Napping\n", stdout);
+    fflush(stdout);
+    Sleep((DWORD)(microseconds / 1000));
+    return 0;
+}
+
 EXPORT int32_t fail_after(int32_t ms, int32_t code) {
     Sleep((DWORD)ms);
     SetLastError((DWORD)code);
@@ -295,12 +303,24 @@ EXPORT void sleep_ms(int32_t ms) {
     }
 }
 
+EXPORT int32_t announce_usleep(uint32_t microseconds) {
+    fputs("Napping\n", stdout);
+    fflush(stdout);
+    return usleep(microseconds);
+}
+
 EXPORT int32_t fail_after(int32_t ms, int32_t code) {
     sleep_ms(ms);
     errno = code;
     return -1;
 }
 #endif
+
+EXPORT void announce_sleep_ms(int32_t ms) {
+    fputs("Napping\n", stdout);
+    fflush(stdout);
+    sleep_ms(ms);
+}
 
 static int32_t gathered;
 static int32_t missed;

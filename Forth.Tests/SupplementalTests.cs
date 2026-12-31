@@ -1,11 +1,12 @@
 namespace Forth.Tests;
 
+[Collection(Suite.Shared)]
 public class SupplementalTests {
     private static readonly string Folder = Path.GetDirectoryName(SupplementalSuite.Runner)!;
 
-    private static readonly string Original = Path.Combine(Suite.Root, Path.GetDirectoryName(StandardFloatSuite.Runner)!, Runner.Adapted);
+    private static readonly string Original = Path.Combine(Suite.Root, Path.GetDirectoryName(StandardFloatSuite.Runner)!, StandardFloatSuite.Adapted);
 
-    private static readonly string Copy = Path.Combine(Suite.Root, Folder, Runner.Adapted);
+    private static readonly string Copy = Path.Combine(Suite.Root, Folder, StandardFloatSuite.Adapted);
 
     [Fact]
     public void CopyKeepsTheOriginalNumbersAndPatterns() {
@@ -30,7 +31,7 @@ public class SupplementalTests {
                 "INCORRECT RESULT: hex_t{  r4 L@  ->  3f800001 }t",
                 "INCORRECT RESULT: hex_t{  r8 2L@ -> 3ff00000 00000002 }t",
             ],
-            failures[Runner.Adapted].Split(Environment.NewLine)
+            failures[StandardFloatSuite.Adapted].Split(Environment.NewLine)
         );
     }
 
@@ -38,7 +39,7 @@ public class SupplementalTests {
     public void StoppingBeforeTheEndFails() {
         var failures = Assess(nameof(StoppingBeforeTheEndFails), text => text.Replace("BASE !", "BYE BASE !"));
 
-        Assert.Equal("Stopped before the end of the file.", failures[Runner.Adapted]);
+        Assert.Equal("Stopped before the end of the file.", failures[StandardFloatSuite.Adapted]);
     }
 
     private static string[] Code(string path) =>
@@ -65,7 +66,7 @@ public class SupplementalTests {
             var copy = new FileInfo(Path.Combine(root, Folder, file));
 
             copy.Directory!.Create();
-            File.WriteAllText(copy.FullName, file == Runner.Adapted ? change(text) : text);
+            File.WriteAllText(copy.FullName, file == StandardFloatSuite.Adapted ? change(text) : text);
         }
 
         return Suite.Assess(Path.Combine(root, SupplementalSuite.Runner), Path.Combine(nameof(SupplementalTests), test, "run"));

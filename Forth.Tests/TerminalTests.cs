@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace Forth.Tests;
 
+[Collection(Suite.Alone)]
 public class TerminalTests {
     private const string Script = "/usr/bin/script";
 
@@ -387,18 +388,19 @@ public class TerminalTests {
     }
 
     [Fact(Timeout = 30_000)]
-    public async Task CtrlCAtThePromptStopsACFunctionThatReturnsEarly() {
+    public async Task TypingCtrlCAtThePromptStopsACFunctionThatReturnsEarly() {
         Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
 
         var cancellation = TestContext.Current.CancellationToken;
+        var library = Path.Combine(Suite.Root, "Forth.Tests/Programs/lib", Platform.Rid, Platform.LibraryFile("ctest"));
         using var session = InTerminal("");
 
         try {
-            await session.StandardInput.WriteAsync("""
+            await session.StandardInput.WriteAsync($"""
                 C-LIBRARY naps
-                C-FUNCTION NAP usleep uint -- int
+                S" {library}" ADD-LIB
+                C-FUNCTION NAP announce_usleep uint -- int
                 END-C-LIBRARY
-                0 NAP DROP
                 : NAPPED ( -- )  ." Res" ." ting"  10000000 NAP DROP  ." carried" ."  on" ;  NAPPED
 
                 """
@@ -408,11 +410,10 @@ public class TerminalTests {
             var seen = new StringBuilder();
             var buffer = new char[256];
 
-            while (!seen.ToString().Contains("Resting") && await session.StandardOutput.ReadAsync(buffer, cancellation) is > 0 and var count) {
+            while (!seen.ToString().Contains("RestingNapping") && await session.StandardOutput.ReadAsync(buffer, cancellation) is > 0 and var count) {
                 seen.Append(buffer, 0, count);
             }
 
-            await Task.Delay(300, cancellation);
             await session.StandardInput.WriteAsync("\x03");
             await session.StandardInput.FlushAsync(cancellation);
             await session.StandardInput.WriteAsync("BYE\n");
@@ -443,6 +444,23 @@ public class TerminalTests {
             Assert.StartsWith("-1 ┤", lines[9]);
             Assert.Equal(41, lines[..10].Max(line => line.Length));
             Assert.All(lines[10..], line => Assert.Equal("⡇", line));
+        }
+        finally {
+            session.Kill(entireProcessTree: true);
+        }
+    }
+
+    [Theory(Timeout = 30_000)]
+    [InlineData("stty cols 50 rows 12; ", "0 DRAWING-SIZE . . 12 DRAWING-SIZE . . 100 DRAWING-SIZE . .", "10 49 10 37 10 4")]
+    [InlineData("stty cols 3 rows 1; ", "0 DRAWING-SIZE . .", "2 4")]
+    public async Task DrawingsFillTheTerminalBesideTheirLabels(string setup, string code, string sizes) {
+        Assert.SkipUnless(File.Exists(Script), "Requires script from util-linux.");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        using var session = InTerminal($"-e '{code} BYE'", setup);
+
+        try {
+            Assert.Equal(sizes, (await session.StandardOutput.ReadToEndAsync(cancellation)).Trim());
         }
         finally {
             session.Kill(entireProcessTree: true);

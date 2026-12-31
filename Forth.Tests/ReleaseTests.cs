@@ -11,14 +11,16 @@ public class ReleaseTests {
 
     [Fact(Timeout = 300_000)]
     public async Task RefusesWhat0122BrokeInAPatchRelease() {
-        var expected = await File.ReadAllTextAsync(Path.Combine(Releases, "0.12.2.md"), TestContext.Current.CancellationToken);
+        var cancellation = TestContext.Current.CancellationToken;
+        var expected = await File.ReadAllTextAsync(Path.Combine(Releases, "0.12.2.md"), cancellation);
 
-        Assert.Equal((1, expected.ReplaceLineEndings("\n"), ""), await Script(Earlier, Later, "--release", "0.12.2"));
+        Assert.Equal((1, expected.ReplaceLineEndings("\n"), ""), await Script([Earlier, Later, "--release", "0.12.2"], cancellation));
     }
 
     [Fact(Timeout = 300_000)]
     public async Task AllowsTheSameChangesInAMinorRelease() {
-        var (status, report, errors) = await Script(Earlier, Later, "--release", "0.13.0");
+        var cancellation = TestContext.Current.CancellationToken;
+        var (status, report, errors) = await Script([Earlier, Later, "--release", "0.13.0"], cancellation);
 
         Assert.Equal((0, ""), (status, errors));
         Assert.Contains("- `RANDOM` was `( -- u )` and is now `( u1 -- u2 )`, which Upgrading covers under Random numbers.\n", report, StringComparison.Ordinal);
@@ -37,7 +39,7 @@ public class ReleaseTests {
 
         await File.WriteAllTextAsync(upgrading, guide.Remove(start, end - start), cancellation);
 
-        var (status, report, errors) = await Script(Earlier, Later, "--release", "0.13.0", "--upgrading", upgrading);
+        var (status, report, errors) = await Script([Earlier, Later, "--release", "0.13.0", "--upgrading", upgrading], cancellation);
 
         Assert.Equal((1, ""), (status, errors));
         Assert.Contains("- `CHOOSE`, with no entry in Upgrading.\n", report, StringComparison.Ordinal);
@@ -74,7 +76,7 @@ public class ReleaseTests {
 
             """;
 
-        Assert.Equal((0, expected.ReplaceLineEndings("\n"), ""), await Script(Later, reworded, "--release", "0.12.3"));
+        Assert.Equal((0, expected.ReplaceLineEndings("\n"), ""), await Script([Later, reworded, "--release", "0.12.3"], cancellation));
     }
 
     [Fact(Timeout = 300_000)]
@@ -103,20 +105,20 @@ public class ReleaseTests {
 
             """;
 
-        Assert.Equal((1, expected.ReplaceLineEndings("\n"), ""), await Script(Later, extended, "--release", "0.12.3"));
+        Assert.Equal((1, expected.ReplaceLineEndings("\n"), ""), await Script([Later, extended, "--release", "0.12.3"], cancellation));
 
-        var (status, report, errors) = await Script(Later, extended, "--release", "0.13.0");
+        var (status, report, errors) = await Script([Later, extended, "--release", "0.13.0"], cancellation);
 
         Assert.Equal((0, ""), (status, errors));
         Assert.EndsWith("\n0.13.0 can carry these changes, since it's a minor release after 0.12.2.\n", report, StringComparison.Ordinal);
-        Assert.EndsWith("\nThese changes make the next release 0.13.0 at least.\n", (await Script(Later, extended)).Output, StringComparison.Ordinal);
+        Assert.EndsWith("\nThese changes make the next release 0.13.0 at least.\n", (await Script([Later, extended], cancellation)).Output, StringComparison.Ordinal);
     }
 
     [Fact(Timeout = 300_000)]
     public async Task ReadsWhatABuildPromises() {
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(nameof(ReadsWhatABuildPromises));
-        var (status, inventory, errors) = await Script("--inventory", Path.Combine(AppContext.BaseDirectory, "ians-forth"));
+        var (status, inventory, errors) = await Script(["--inventory", Path.Combine(AppContext.BaseDirectory, "ians-forth")], cancellation);
         var saved = Path.Combine(workspace, "build.txt");
 
         Assert.Equal(0, status);
@@ -134,7 +136,7 @@ public class ReleaseTests {
 
         await File.WriteAllTextAsync(saved, inventory, cancellation);
 
-        var (compared, report, problems) = await Script(Later, saved);
+        var (compared, report, problems) = await Script([Later, saved], cancellation);
 
         Assert.Equal((0, ""), (compared, problems));
         Assert.StartsWith("## Changes since 0.12.2\n\nComparing this build with 0.12.2.\n", report, StringComparison.Ordinal);
@@ -142,8 +144,7 @@ public class ReleaseTests {
         Assert.Contains("\n- `words[].lifetime.release` in `--help`'s document.\n", report, StringComparison.Ordinal);
     }
 
-    private static async Task<(int Status, string Output, string Errors)> Script(params string[] arguments) {
-        var cancellation = TestContext.Current.CancellationToken;
+    private static async Task<(int Status, string Output, string Errors)> Script(string[] arguments, CancellationToken cancellation) {
         var start = new ProcessStartInfo("dotnet", ["run", "CompareReleases.cs", "--", .. arguments]) {
             WorkingDirectory = Suite.Root,
             RedirectStandardOutput = true,

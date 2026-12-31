@@ -1,6 +1,6 @@
 # Supplemental tests
 
-One file from the standard's test suite can't pass here as it is, so this folder has a copy adapted to Ian's Forth. `dotnet test` reports the original as skipped and says why. It runs the copy as `Supplemental`, in the ordinary suite and in the formatted one.
+One file from the standard's test suite can't pass here as it is, so this folder has a copy adapted to Ian's Forth. `dotnet test` leaves the original out of the standard's floating-point tests. It runs the copy as `Supplemental`, in the ordinary suite and in the formatted one.
 
 ## fpio-test.4th
 

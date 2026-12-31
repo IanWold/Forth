@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace Forth.Tests;
 
+[Collection(Suite.Shared)]
 public partial class HelpTests : IDisposable {
     [GeneratedRegex(@"^    (?!\\ )(?<code>.*?)(  \\ (?<output>.*))?(\n    \\ (?<output>.*))*$", RegexOptions.Multiline)]
     internal static partial Regex Example();
