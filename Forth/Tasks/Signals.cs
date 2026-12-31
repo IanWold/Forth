@@ -10,7 +10,6 @@ internal static unsafe partial class Signals {
 
     private static readonly TimeSpan Landing = TimeSpan.FromMilliseconds(100);
     private static readonly List<PosixSignalRegistration> registrations = [];
-    private static readonly ManualResetEventSlim ended = new();
     private static readonly object landed = new();
     private static volatile Scheduler? listener;
     private static volatile bool prompt;
@@ -53,9 +52,6 @@ internal static unsafe partial class Signals {
 
     public static void Listen(Interpreter? interpreter) =>
         listener = interpreter?.State.Scheduler;
-
-    public static void End() =>
-        ended.Set();
 
     public static int Stop(int number) {
         stopped = number;
@@ -114,7 +110,7 @@ internal static unsafe partial class Signals {
         Count();
 
         if (context.Cancel && OperatingSystem.IsWindows() && context.Signal == PosixSignal.SIGHUP) {
-            ended.Wait(TimeSpan.FromSeconds(10));
+            Thread.Sleep(TimeSpan.FromSeconds(10));
         }
     }
 

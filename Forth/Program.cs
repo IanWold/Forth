@@ -236,7 +236,6 @@ static int Ended(int status, Output output) {
         status = Signals.Lost();
     }
 
-    Signals.End();
     Signals.Raise();
 
     return status;
