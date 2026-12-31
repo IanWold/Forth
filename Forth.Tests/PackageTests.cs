@@ -1364,6 +1364,286 @@ public class PackageTests {
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task TasksTakeTurnsWithAPackage() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(TasksTakeTurnsWithAPackage)));
+
+        await Install(workspace, [
+            ("app/packages/units/units.fth", ": HALFWAY ( -- n )  7 ;\nSTOP\nS\" ready.flag\" FILE-STATUS NIP [IF]  -100 THROW  [THEN]\n"),
+            ("app/packages/units/extras.fth", ": EXTRA ( -- n )  8 ;\n"),
+            ("app/packages/gauges/gauges.fth", ": HALFWAY ( -- n )  7 ;\nREQUIRE extras.fth\nSTOP\n-100 THROW\n"),
+            ("app/packages/gauges/extras.fth", ": EXTRA ( -- n )  8 ;\n"),
+            ("app/packages/north/north.fth", ".( north starts) CR\nSTOP\n: NORTH ( -- n )  1 ;\n"),
+            ("app/packages/south/south.fth", ".( south starts) CR\nSTOP\n: SOUTH ( -- n )  2 ;\n"),
+            ("app/settle.fth", """
+                : SETTLED? ( a-addr -- flag )  TASK-STATE DUP TASK-WAITING =  SWAP TASK-ENDED =  OR ;
+                : SETTLE ( a-addr -- )  BEGIN PAUSE DUP SETTLED? UNTIL DROP ;
+
+                """),
+            ("app/watch.fth", """
+                INCLUDE settle.fth
+                TASK LOADER  LOADER CONSTRUCT
+                TASK WANTER  WANTER CONSTRUCT
+                VARIABLE LOADED  VARIABLE WANTED  VARIABLE SAW-HALFWAY  VARIABLE SAW-EXTRA
+                : RUN-LOADER ( -- )  ['] LOAD-PACKAGE CATCH LOADED ! ;
+                : RUN-WANTER ( -- )  ['] LOAD-EXTRAS CATCH WANTED !  S" [DEFINED] HALFWAY SAW-HALFWAY !  [DEFINED] EXTRA SAW-EXTRA !" EVALUATE ;
+                : JOIN-BOTH ( -- )  LOADER JOIN  WANTER JOIN ;
+                : WATCH ( -- )  10000 ['] JOIN-BOTH TIMEOUT-EXECUTE ;
+                : WATCHED ( -- )  ['] WATCH CATCH DUP . CR  IF  LOADER KILL  WANTER KILL  THEN ;
+                ' RUN-LOADER LOADER START-TASK  LOADER SETTLE
+                ' RUN-WANTER WANTER START-TASK  WANTER SETTLE
+                WANTER TASK-STATE TASK-WAITING = . CR
+                LOADER WAKE  WATCHED
+                LOADED @ . WANTED @ . SAW-HALFWAY @ . SAW-EXTRA @ . CR
+
+                """),
+            ("app/failing.fth", """
+                : LOAD-PACKAGE ( -- )  S" units" REQUIRED ;
+                : LOAD-EXTRAS ( -- )  S" units/extras.fth" REQUIRED ;
+                : WAKE ( a-addr -- )  AWAKEN ;
+                INCLUDE watch.fth
+                REQUIRE units/extras.fth  [DEFINED] HALFWAY . EXTRA . CR
+
+                """),
+            ("app/helper.fth", """
+                : LOAD-PACKAGE ( -- )  S" gauges" REQUIRED ;
+                : LOAD-EXTRAS ( -- )  S" gauges/extras.fth" REQUIRED ;
+                : WAKE ( a-addr -- )  AWAKEN ;
+                INCLUDE watch.fth
+                REQUIRE gauges/extras.fth  [DEFINED] HALFWAY . EXTRA . CR
+
+                """),
+            ("app/cancelled.fth", """
+                : LOAD-PACKAGE ( -- )  S" units" REQUIRED ;
+                : LOAD-EXTRAS ( -- )  S" units/extras.fth" REQUIRED ;
+                : WAKE ( a-addr -- )  KILL ;
+                INCLUDE watch.fth
+                REQUIRE units/extras.fth  [DEFINED] HALFWAY . EXTRA . CR
+
+                """),
+            ("app/sideways.fth", """
+                INCLUDE settle.fth
+                TASK NORTHERN  NORTHERN CONSTRUCT
+                TASK SOUTHERN  SOUTHERN CONSTRUCT
+                VARIABLE NORTH-CODE  VARIABLE SOUTH-CODE
+                : LOAD-NORTH ( -- )  S" north" REQUIRED ;
+                : LOAD-SOUTH ( -- )  S" south" REQUIRED ;
+                : RUN-NORTH ( -- )  ['] LOAD-NORTH CATCH NORTH-CODE ! ;
+                : RUN-SOUTH ( -- )  ['] LOAD-SOUTH CATCH SOUTH-CODE ! ;
+                : JOIN-BOTH ( -- )  NORTHERN JOIN  SOUTHERN JOIN ;
+                ' RUN-NORTH NORTHERN START-TASK  NORTHERN SETTLE
+                ' RUN-SOUTH SOUTHERN START-TASK  SOUTHERN SETTLE
+                .( both started) CR
+                NORTHERN AWAKEN  SOUTHERN AWAKEN  10000 ' JOIN-BOTH TIMEOUT-EXECUTE
+                NORTH-CODE @ . SOUTH-CODE @ . CR
+                REQUIRE north  REQUIRE south  NORTH SOUTH + . CR
+
+                """),
+        ], cancellation);
+
+        Assert.Equal((0, "-1 \n0 \n-100 0 0 -1 \n0 8 \n", ""), await Run(workspace, "app", "failing.fth"));
+        Assert.Equal((0, "-1 \n0 \n-100 0 0 -1 \n0 8 \n", ""), await Run(workspace, "app", "helper.fth"));
+        Assert.Equal((0, "-1 \n0 \n-299 0 0 -1 \n0 8 \n", ""), await Run(workspace, "app", "cancelled.fth"));
+        Assert.Equal((0, "north starts\nsouth starts\nboth started\n0 0 \n3 \n", ""), await Run(workspace, "app", "sideways.fth"));
+
+        await File.WriteAllTextAsync(Path.Combine(workspace, "app", "ready.flag"), "", cancellation);
+
+        Assert.Equal((0, "-1 \n0 \n0 0 -1 -1 \n-1 8 \n", ""), await Run(workspace, "app", "failing.fth"));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task PackagesThatNeedEachOther() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(PackagesThatNeedEachOther)));
+
+        await Install(workspace, [
+            ("app/packages/clock/project.fth", "DEPENDS calendar ../calendar v1.0.0\n"),
+            ("app/packages/clock/clock.fth", "REQUIRE calendar\n: TICKS ( -- n )  60 ;\nS\" ready.flag\" FILE-STATUS NIP [IF]  -100 THROW  [THEN]\n"),
+            ("app/packages/clock/zones.fth", ": ZONES ( -- n )  24 ;\n"),
+            ("app/packages/calendar/project.fth", "DEPENDS clock ../clock v1.0.0\n"),
+            ("app/packages/calendar/calendar.fth", "REQUIRE clock/zones.fth\n: DAYS ( -- n )  7 ;\n"),
+            ("app/packages/left/project.fth", "DEPENDS right ../right v1.0.0\n"),
+            ("app/packages/left/left.fth", """
+                S" left.flag" FILE-STATUS NIP 0= [IF]  STOP  [THEN]
+                REQUIRE right
+                : LEFT ( -- n )  MORE RIGHT + ;
+                S" left-fails.flag" FILE-STATUS NIP 0= [IF]  -100 THROW  [THEN]
+
+                """),
+            ("app/packages/left/more.fth", ": MORE ( -- n )  3 ;\n"),
+            ("app/packages/right/project.fth", "DEPENDS left ../left v1.0.0\n"),
+            ("app/packages/right/right.fth", "S\" right.flag\" FILE-STATUS NIP 0= [IF]  STOP  [THEN]\nREQUIRE left/more.fth\n: RIGHT ( -- n )  MORE 1+ ;\n"),
+            ("app/packages/ping/project.fth", "DEPENDS pong ../pong v1.0.0\n"),
+            ("app/packages/ping/ping.fth", "STOP\nREQUIRE pong\n: PING ( -- n )  1 ;\n"),
+            ("app/packages/pong/project.fth", "DEPENDS ping ../ping v1.0.0\n"),
+            ("app/packages/pong/pong.fth", "REQUIRE ping\n: PONG ( -- n )  PING 1+ ;\n"),
+            ("app/one.fth", """
+                : LOAD-CLOCK ( -- )  S" clock" REQUIRED ;
+                ' LOAD-CLOCK CATCH . [DEFINED] TICKS . CR
+                REQUIRE clock/zones.fth  ZONES . CR
+                S" ready.flag" W/O CREATE-FILE THROW CLOSE-FILE THROW
+                REQUIRE clock  TICKS . CR
+
+                """),
+            ("app/pair.fth", """
+                : SETTLED? ( a-addr -- flag )  TASK-STATE DUP TASK-WAITING =  SWAP TASK-ENDED =  OR ;
+                : SETTLE ( a-addr -- )  BEGIN PAUSE DUP SETTLED? UNTIL DROP ;
+                : FLAG ( c-addr u -- )  W/O CREATE-FILE THROW CLOSE-FILE THROW ;
+                TASK FIRST  FIRST CONSTRUCT
+                TASK SECOND  SECOND CONSTRUCT
+                VARIABLE FIRST-CODE  VARIABLE SECOND-CODE
+                : RUN-FIRST ( -- )  ['] LOAD-FIRST CATCH FIRST-CODE ! ;
+                : RUN-SECOND ( -- )  ['] LOAD-SECOND CATCH SECOND-CODE ! ;
+                : JOIN-BOTH ( -- )  FIRST JOIN  SECOND JOIN ;
+                : WATCH ( -- )  10000 ['] JOIN-BOTH TIMEOUT-EXECUTE  FIRST-CODE @ . SECOND-CODE @ . CR ;
+
+                """),
+            ("app/left-first.fth", """
+                : LOAD-FIRST ( -- )  S" left" REQUIRED ;
+                : LOAD-SECOND ( -- )  S" right" REQUIRED ;
+                INCLUDE pair.fth
+                S" left.flag" FLAG
+                ' RUN-FIRST FIRST START-TASK  FIRST SETTLE
+                ' RUN-SECOND SECOND START-TASK  SECOND SETTLE
+                S" left.flag" DELETE-FILE THROW
+                FIRST AWAKEN  WATCH
+                REQUIRE left  REQUIRE right  LEFT . RIGHT . MORE . CR
+
+                """),
+            ("app/right-first.fth", """
+                : LOAD-FIRST ( -- )  S" left" REQUIRED ;
+                : LOAD-SECOND ( -- )  S" right" REQUIRED ;
+                INCLUDE pair.fth
+                S" right.flag" FLAG
+                ' RUN-SECOND SECOND START-TASK  SECOND SETTLE
+                ' RUN-FIRST FIRST START-TASK  FIRST SETTLE
+                S" right.flag" DELETE-FILE THROW
+                SECOND AWAKEN  WATCH
+                REQUIRE left  REQUIRE right  LEFT . RIGHT . MORE . CR
+
+                """),
+            ("app/left-fails.fth", """
+                : LOAD-FIRST ( -- )  S" left" REQUIRED ;
+                : LOAD-SECOND ( -- )  S" right" REQUIRED ;
+                INCLUDE pair.fth
+                S" left.flag" FLAG  S" left-fails.flag" FLAG
+                ' RUN-FIRST FIRST START-TASK  FIRST SETTLE
+                ' RUN-SECOND SECOND START-TASK  SECOND SETTLE
+                S" left.flag" DELETE-FILE THROW
+                FIRST AWAKEN  WATCH
+                S" left-fails.flag" DELETE-FILE THROW
+                REQUIRE right  RIGHT . CR
+                REQUIRE left/more.fth  MORE . CR
+                REQUIRE left  LEFT . CR
+
+                """),
+            ("app/ping-pong.fth", """
+                : LOAD-FIRST ( -- )  S" ping" REQUIRED ;
+                : LOAD-SECOND ( -- )  S" pong" REQUIRED ;
+                INCLUDE pair.fth
+                ' RUN-FIRST FIRST START-TASK  FIRST SETTLE
+                ' RUN-SECOND SECOND START-TASK  SECOND SETTLE
+                FIRST AWAKEN  WATCH
+                REQUIRE ping  REQUIRE pong  PING . PONG . CR
+
+                """),
+        ], cancellation);
+
+        Assert.Equal((0, "-100 0 \n24 \n60 \n", ""), await Run(workspace, "app", "one.fth"));
+        Assert.Equal((0, "0 0 \n7 4 3 \n", ""), await Run(workspace, "app", "left-first.fth"));
+        Assert.Equal((0, "0 0 \n7 4 3 \n", ""), await Run(workspace, "app", "right-first.fth"));
+        Assert.Equal((0, "-100 0 \n4 \n3 \n7 \n", ""), await Run(workspace, "app", "left-fails.fth"));
+        Assert.Equal((0, "0 0 \n1 2 \n", ""), await Run(workspace, "app", "ping-pong.fth"));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task TasksInACycleOfLoadsGoAhead() {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
+
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(TasksInACycleOfLoadsGoAhead)));
+
+        await Install(workspace, [
+            ("app/packages/alpha/project.fth", "DEPENDS beta ../beta v1.0.0\n"),
+            ("app/packages/alpha/alpha.fth", "S\" alpha.flag\" FILE-STATUS NIP 0= [IF]  STOP  [THEN]\nREQUIRE beta\n: ALPHA ( -- n )  BETA TAIL + ;\n"),
+            ("app/packages/alpha/tail.fth", "S\" tail.flag\" FILE-STATUS NIP 0= [IF]  STOP  [THEN]\n: TAIL ( -- n )  1 ;\n"),
+            ("app/packages/beta/project.fth", "DEPENDS gamma ../gamma v1.0.0\n"),
+            ("app/packages/beta/beta.fth", "S\" beta.flag\" FILE-STATUS NIP 0= [IF]  STOP  [THEN]\nREQUIRE gamma\n: BETA ( -- n )  GAMMA 1+ ;\n"),
+            ("app/packages/gamma/project.fth", "DEPENDS alpha ../alpha v1.0.0\n"),
+            ("app/packages/gamma/gamma.fth", "REQUIRE alpha/tail.fth\n: GAMMA ( -- n )  TAIL 1+ ;\n"),
+            ("app/packages/crew/crew.fth", """
+                TASK HELPER  HELPER CONSTRUCT
+                : FETCH-PARTS ( -- )  S" crew/parts.fth" REQUIRED ;
+                ' FETCH-PARTS HELPER START-TASK  HELPER JOIN
+                : CREW ( -- n )  PARTS 1+ ;
+
+                """),
+            ("app/packages/crew/parts.fth", ": PARTS ( -- n )  4 ;\n"),
+            ("app/packages/solo/solo.fth", """
+                TASK INNER  INNER CONSTRUCT
+                : LOAD-SOLO ( -- )  S" solo" REQUIRED ;
+                ' LOAD-SOLO INNER START-TASK  INNER JOIN
+                : SOLO ( -- n )  6 ;
+
+                """),
+            ("app/three.fth", """
+                : SETTLED? ( a-addr -- flag )  TASK-STATE DUP TASK-WAITING =  SWAP TASK-ENDED =  OR ;
+                : SETTLE ( a-addr -- )  BEGIN PAUSE DUP SETTLED? UNTIL DROP ;
+                : FLAG ( c-addr u -- )  W/O CREATE-FILE THROW CLOSE-FILE THROW ;
+                : UNFLAG ( c-addr u -- )  DELETE-FILE DROP ;
+                TASK FIRST  FIRST CONSTRUCT
+                TASK SECOND  SECOND CONSTRUCT
+                TASK THIRD  THIRD CONSTRUCT
+                VARIABLE FIRST-CODE  VARIABLE SECOND-CODE  VARIABLE THIRD-CODE
+                : LOAD-ALPHA ( -- )  S" alpha" REQUIRED ;
+                : LOAD-BETA ( -- )  S" beta" REQUIRED ;
+                : LOAD-GAMMA ( -- )  S" gamma" REQUIRED ;
+                : RUN-FIRST ( -- )  ['] LOAD-ALPHA CATCH FIRST-CODE ! ;
+                : RUN-SECOND ( -- )  ['] LOAD-BETA CATCH SECOND-CODE ! ;
+                : RUN-THIRD ( -- )  ['] LOAD-GAMMA CATCH THIRD-CODE ! ;
+                : JOIN-FIRST ( -- )  FIRST JOIN ;
+                : JOIN-ALL ( -- )  FIRST JOIN  SECOND JOIN  THIRD JOIN ;
+                : WATCH ( -- )  10000 ['] JOIN-ALL TIMEOUT-EXECUTE  FIRST-CODE @ . SECOND-CODE @ . THIRD-CODE @ . CR ;
+                : START ( -- )
+                    S" alpha.flag" FLAG  S" beta.flag" FLAG
+                    ['] RUN-FIRST FIRST START-TASK  FIRST SETTLE
+                    ['] RUN-SECOND SECOND START-TASK  SECOND SETTLE
+                    ['] RUN-THIRD THIRD START-TASK  THIRD SETTLE
+                    SECOND AWAKEN  SECOND SETTLE
+                    S" alpha.flag" UNFLAG  S" beta.flag" UNFLAG ;
+
+                """),
+            ("app/cycle.fth", """
+                INCLUDE three.fth
+                START  FIRST AWAKEN  WATCH
+                REQUIRE alpha  ALPHA . TAIL . CR
+
+                """),
+            ("app/killed.fth", """
+                INCLUDE three.fth
+                S" tail.flag" FLAG  START  FIRST AWAKEN  FIRST SETTLE  THIRD SETTLE
+                SECOND KILL  10000 ' JOIN-FIRST TIMEOUT-EXECUTE  S" tail.flag" UNFLAG  THIRD AWAKEN  WATCH
+                REQUIRE alpha/tail.fth  TAIL .  REQUIRE gamma  GAMMA .  REQUIRE beta  BETA .  REQUIRE alpha  ALPHA . CR
+
+                """),
+            ("app/crew.fth", "REQUIRE crew  CREW . CR\n"),
+            ("app/solo.fth", "REQUIRE solo  SOLO . CR\n"),
+        ], cancellation);
+
+        Assert.Equal((0, "0 0 0 \n4 1 \n", ""), await Run(workspace, "app", "cycle.fth"));
+        Assert.Equal((0, "-299 -299 -299 \n1 2 3 4 \n", ""), await Run(workspace, "app", "killed.fth"));
+        Assert.Equal((0, "5 \n", ""), await Run(workspace, "app", "crew.fth"));
+        Assert.Equal((0, "6 \n", ""), await Run(workspace, "app", "solo.fth"));
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task PackagesStartWithStacksOfTheirOwn() {
         var cancellation = TestContext.Current.CancellationToken;
 

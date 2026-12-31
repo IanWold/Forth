@@ -761,21 +761,21 @@ internal partial class Interpreter : IDebugger {
 
         var key = Key(found.Path, found.Bundled, found.FileSystem);
 
-        return Await(state, key) is Error error ? error : Include(state, found, path, key);
+        return Await(state, key, null, false, out _) is Error error ? error : Include(state, found, path, key);
     }
 
     public static Error Missing(string path, bool packages) =>
         new(Errors.MissingFile, packages && Packages.IsPackage(path) ? $"Package not found: {path}" : $"File not found: {path}");
 
-    public static Result Include(State state, Location found, string path, string key) =>
-        Load(state, key, found.Package is not null, () => {
+    public static Result Include(State state, Location found, string path, string key, Attempt? joined = null) =>
+        Load(state, key, found.Package, joined, () => {
             if (found.FileSystem is { } system) {
                 try {
                     var opened = Open(state, system, found.Path);
 
                     return found.Package is null
                         ? RunFile(state, opened, found.Path, system: system)
-                        : Packages.Load(state, found, () => RunFile(state, opened, found.Path, system: system));
+                        : Packages.Load(state, found, () => Joined(state, RunFile(state, opened, found.Path, system: system)));
                 }
                 catch (Interruption interruption) {
                     return interruption.Error;
@@ -800,27 +800,34 @@ internal partial class Interpreter : IDebugger {
 
             return found.Package is null
                 ? RunFile(state, id, found.Path, found.Bundled)
-                : Packages.Load(state, found, () => RunFile(state, id, found.Path, found.Bundled));
+                : Packages.Load(state, found, () => Joined(state, RunFile(state, id, found.Path, found.Bundled)));
         });
 
     public static Result IncludeFile(State state, long id, string path) {
         var key = Key(path, false);
 
-        if (Await(state, key) is Error error) {
+        if (Await(state, key, null, false, out _) is Error error) {
             state.CloseFile(id);
             return error;
         }
 
         state.Loaded.Add(key);
 
-        return Load(state, key, false, () => RunFile(state, id, path));
+        return Load(state, key, null, null, () => RunFile(state, id, path));
     }
 
-    private static Result Load(State state, string key, bool package, Func<Result> run) {
+    private static Result Joined(State state, Result result) =>
+        result is Ok && state.Job.Attempt?.Lead is { Done: true, Outcome: not Ok and var failed }
+            ? failed
+            : result;
+
+    private static Result Load(State state, string key, string? root, Attempt? joined, Func<Result> run) {
         var job = state.Job;
-        var attempt = new Attempt(job);
+        var lead = joined ?? Leading(state, root, job);
+        var attempt = new Attempt(job) { Lead = lead };
         var outer = job.Attempt;
         var owned = !state.Loading.TryGetValue(key, out var held) || held.Job != job;
+        var leads = root is not null && lead is null;
         var finished = false;
         var result = Result.Ok;
 
@@ -828,7 +835,11 @@ internal partial class Interpreter : IDebugger {
             state.Loading[key] = attempt;
         }
 
-        if (package) {
+        if (leads) {
+            state.PackageLoads[root!] = attempt;
+        }
+
+        if (root is not null) {
             job.Attempt = attempt;
         }
 
@@ -838,10 +849,11 @@ internal partial class Interpreter : IDebugger {
 
             if (result is Ok && !state.Included.Contains(key)) {
                 state.Included.Add(key);
+                (root is null ? outer : lead)?.Recorded.Add(key);
+            }
 
-                if (!package) {
-                    outer?.Recorded.Add(key);
-                }
+            if (result is Ok) {
+                lead?.Recorded.AddRange(attempt.Recorded);
             }
 
             return result;
@@ -849,7 +861,7 @@ internal partial class Interpreter : IDebugger {
         finally {
             job.Attempt = outer;
 
-            if (package && (!finished || result is not Ok)) {
+            if (root is not null && (!finished || result is not Ok)) {
                 foreach (var recorded in attempt.Recorded) {
                     if (state.Included.IndexOf(recorded) is >= 0 and var at) {
                         state.Included[at] = Withdrawn;
@@ -857,35 +869,103 @@ internal partial class Interpreter : IDebugger {
                 }
             }
 
-            if (owned) {
+            if (owned || leads) {
                 attempt.Outcome = finished ? result : new Error(Errors.Unsupported, $"Internal error while loading {Words.Shown(key)}.");
                 attempt.Done = true;
+            }
 
-                if (state.Loading.TryGetValue(key, out var current) && current == attempt) {
-                    state.Loading.Remove(key);
-                }
+            if (owned && state.Loading.TryGetValue(key, out var current) && current == attempt) {
+                state.Loading.Remove(key);
+            }
+
+            if (leads && state.PackageLoads.TryGetValue(root!, out var package) && package == attempt) {
+                state.PackageLoads.Remove(root!);
             }
         }
     }
 
-    public static Result Await(State state, string key, bool require = false) {
+    private static Attempt? Leading(State state, string? root, Job job) =>
+        root is not null && state.PackageLoads.TryGetValue(root, out var leading) && leading.Job == job && !leading.Done
+            ? leading
+            : null;
+
+    public static Result Await(State state, string key, string? root, bool require, out Attempt? joined) {
         var me = state.Job;
 
+        joined = null;
         state.Memory.Leaks?.Waited();
 
-        while (state.Loading.TryGetValue(key, out var attempt) && attempt.Job != me && attempt.Job.Running && !attempt.Done) {
-            var result = state.Scheduler.Await(() => attempt.Done || !attempt.Job.Running, $"waits for {Words.Shown(key)} to load");
+        while (true) {
+            var package = false;
+            var attempt = Blocking(state.Loading, key, me);
+
+            if (attempt is null && root is not null) {
+                attempt = Blocking(state.PackageLoads, root, me);
+                package = attempt is not null;
+            }
+
+            if (attempt is null) {
+                return Result.Ok;
+            }
+
+            if (Cycles(attempt, package, me)) {
+                joined = attempt;
+                return Result.Ok;
+            }
+
+            var name = package
+                ? state.PackageScopes.GetValueOrDefault(root!)?.Name ?? Words.Shown(root!)
+                : Words.Shown(key);
+
+            bool ready() =>
+                attempt.Done || !attempt.Job.Running || Cycles(attempt, package, me);
+
+            me.Awaiting = attempt;
+            me.AwaitingPackage = package;
+
+            var result = state.Scheduler.Await(ready, $"waits for {name} to load");
+
+            me.Awaiting = null;
+            me.AwaitingPackage = false;
 
             if (result is not Ok) {
                 return result;
             }
 
-            if (require && attempt.Done && attempt.Outcome is not Ok) {
+            if (require && !package && attempt.Done && attempt.Outcome is not Ok) {
                 return attempt.Outcome;
             }
         }
+    }
 
-        return Result.Ok;
+    private static Attempt? Blocking(Dictionary<string, Attempt> loads, string key, Job me) =>
+        loads.TryGetValue(key, out var attempt) && attempt.Job != me && attempt.Job.Running && !attempt.Done
+            ? attempt
+            : null;
+
+    private static bool Cycles(Attempt attempt, bool package, Job me) {
+        HashSet<Job> seen = [];
+        var others = false;
+        var job = attempt.Job;
+
+        while (seen.Add(job)) {
+            if (job == me) {
+                return package || !others;
+            }
+
+            if (job.Awaiting is { Done: false } awaited && job.Running) {
+                others |= job.AwaitingPackage;
+                job = awaited.Job;
+            }
+            else if (job.Joining is { Running: true } joining) {
+                job = joining;
+            }
+            else {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     public static Result RunFile(State state, long id, string path, bool bundled = false, Func<State, Result>? interpret = null, FileSystem? system = null) {
