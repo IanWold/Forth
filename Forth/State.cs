@@ -164,6 +164,7 @@ internal class State {
     public Dictionary<string, Word[]> PackageWords { get; } = [];
     public FirstPartySystem FirstParty => field ??= new(this);
     public Dictionary<string, Attempt> Loading { get; } = [];
+    public Dictionary<string, Attempt> PackageLoads { get; } = [];
     public int BuiltInLists { get; }
     public Dictionary<string, string> Replacements { get; } = [with(StringComparer.OrdinalIgnoreCase)];
     public Dictionary<string, object> Patterns { get; } = [with(StringComparer.Ordinal)];

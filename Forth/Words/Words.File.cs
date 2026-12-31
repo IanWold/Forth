@@ -1063,7 +1063,7 @@ internal static partial class Words {
 
             See also: REQUIRE, INCLUDED
             """,
-            Waiting.When("If another task is still loading the same file or package, it waits until that's done, so it's loaded once and both tasks have its words.\nIf that load fails, it throws the same exception.")
+            Waiting.When("If another task is still loading the same file, or any file of the same package, it waits until that's done, so it's loaded once and both tasks have its words.\nIf that load fails, it throws the same exception when it asked for the same file.\nWhen it asked for another file of the package, it loads that file itself.\nIt doesn't wait for a load that is waiting on its own task in turn.\nIt goes ahead instead, as one task would.")
         ] =
             Text(Require),
 
@@ -1116,7 +1116,7 @@ internal static partial class Words {
 
             See also: REQUIRED, INCLUDE, DEPENDS, PACKAGE, PACKAGE-PATH
             """,
-            Waiting.When("If another task is still loading the same file or package, it waits until that's done, so it's loaded once and both tasks have its words.\nIf that load fails, it throws the same exception.")
+            Waiting.When("If another task is still loading the same file, or any file of the same package, it waits until that's done, so it's loaded once and both tasks have its words.\nIf that load fails, it throws the same exception when it asked for the same file.\nWhen it asked for another file of the package, it loads that file itself.\nIt doesn't wait for a load that is waiting on its own task in turn.\nIt goes ahead instead, as one task would.")
         ] =
             new(state => {
                 var path = state.Tokens.Next().ToString();
@@ -1817,15 +1817,15 @@ internal static partial class Words {
 
         var key = Interpreter.Key(found.Path, found.Bundled, found.FileSystem);
 
-        if (Interpreter.Await(state, key, require: true) is not Ok and var waited) {
+        if (Interpreter.Await(state, key, found.Package, true, out var joined) is not Ok and var waited) {
             return waited;
         }
 
-        if (state.Included.Contains(key) || state.Loading.TryGetValue(key, out var loading) && loading.Job == state.Job) {
+        if (state.Included.Contains(key) || state.Loading.TryGetValue(key, out var loading) && (loading.Job == state.Job || loading == joined)) {
             return found.Package is null ? Result.Ok : Packages.Use(state, found);
         }
 
-        return Interpreter.Include(state, found, path, key);
+        return Interpreter.Include(state, found, path, key, joined);
     }
 
     private static Word Replacing(Word release) => new(state => {

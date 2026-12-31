@@ -523,7 +523,11 @@ HERE is one pointer, as in other Forths with tasks, so a task shouldn't PAUSE pa
 A colon definition is compiled apart from data space, so it isn't affected.
 
 A file or package loads in one task at a time.
-A task that REQUIREs or INCLUDEs one that another task is still loading waits, as GET waits for a mutex, so it loads once and both tasks see it, while different files and packages load side by side.
+A task that REQUIREs or INCLUDEs one that another task is still loading waits, as GET waits for a mutex, so it loads once and both tasks see it.
+The files of a package share its word list, so a task that REQUIREs any of them waits while another task loads any part of that package.
+A task never waits for a load that is waiting on it in turn, since neither could finish.
+It goes ahead as one task would, and what it loads becomes part of the load it would have waited for.
+Other files and packages load side by side.
 
 ## Tasks take turns
 
@@ -936,4 +940,3 @@ Before a word or a facility goes in, it should answer these questions:
 
 These are the places where Ian's Forth doesn't follow these principles yet:
 - Some words that [Layers](#layers) says could be written in Forth are still C#: Options, Logging, Templates, the random words other than RND and FRANDOM, and Collections' REVERSE, BINARY-SEARCH, INSERT-NTH, REMOVE-NTH and heap words. Moving one to Forth won't change anything that a program sees.
-- A task that loads one file of a package, such as `units/extras.fth`, while another task loads the package itself can show the package's words before that load finishes. If the load then fails, the file's words go with the package's. Requiring the file again doesn't bring them back.
