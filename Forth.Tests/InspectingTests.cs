@@ -841,6 +841,8 @@ public class InspectingTests {
         var strictDocument = JsonNode.Parse(strictOutput)!;
 
         Assert.Equal((strict, complete), (strictCode, (bool)strictDocument["complete"]!));
+        Assert.True(code == 0 || document["diagnostics"]!.AsArray().Count > 0, string.Join(' ', files));
+        Assert.True(strictCode == 0 || strictDocument["diagnostics"]!.AsArray().Count > 0, string.Join(' ', files));
         Assert.Equal(
             document["diagnostics"]!.AsArray().Select(diagnostic => Unread(diagnostic) ? "error" : (string)diagnostic!["severity"]!),
             strictDocument["diagnostics"]!.AsArray().Select(diagnostic => (string)diagnostic!["severity"]!)

@@ -59,7 +59,7 @@ internal class Formatter {
             Finish();
         }
 
-        foreach (var diagnostic in analysis.Diagnostics.Where(diagnostic => diagnostic.File == document.Path && diagnostic.Severity == Severity.Error && Structural.Contains(diagnostic.Code) && diagnostic.Line < count)) {
+        foreach (var diagnostic in analysis.Diagnostics.Where(diagnostic => diagnostic.File == document.Path && diagnostic.Severity == Severity.Error && diagnostic.Unloaded is null && Structural.Contains(diagnostic.Code) && diagnostic.Line < count)) {
             var (first, last) = definitions.FirstOrDefault(range => range.First <= diagnostic.Line && diagnostic.Line <= range.Last, (First: diagnostic.Line, Last: diagnostic.Line));
 
             Leave(first, last, $"it has an error: {diagnostic.Message.TrimEnd('.')}", first);

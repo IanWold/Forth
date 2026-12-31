@@ -49,7 +49,7 @@ UUID7 ( -- addr u )
 S>UUID? ( addr1 u1 -- addr2 u2 flag )
 ```
 
-In a project, all three know the words of the packages that `project.fth` names too, once `ians-forth --get` has fetched them. They read the packages as `--check` does, without running them, and say which packages they couldn't read and why. In a package's own folder, `--words` also takes the package's name, which is the name of the file that `MAIN` names without its `.fth`, and lists the package's public words.
+In a project, all three know the words of the packages that `project.fth` names too, once `ians-forth --get` has fetched them. They read the packages as `--check` does, without running them, and say which packages they couldn't read and why. They treat a package that can't load as one they couldn't read. In a package's own folder, `--words` also takes the package's name, which is the name of the file that `MAIN` names without its `.fth`, and lists the package's public words.
 
 ## Checking a program without running it
 
@@ -89,6 +89,8 @@ Exit status 1
 `CALIBRATED` is a note, since the `EVALUATE` before it might have defined it. Nothing before `INCHS` could have defined it, so it stays an error. The order is the one the program would run in, so code in an included file counts from the line that includes it. Notes and warnings don't change the exit status, so `INCHS` alone makes it 1.
 
 A check can also miss part of a program. It stops with a note when checking takes too long. A file outside the folders that it reads gives a warning and isn't read. So does a file that's more than 64 includes deep. `ians-forth --check --strict` makes each of these an error. That suits a CI job that has to know the whole program was checked. A file or package that the check can't find or read is an error with or without `--strict`. With `--json`, the document's `complete` is false whenever the check missed some of the source. [JSON output of the command line](JsonCliOutput.md) describes it.
+
+The check doesn't show a package's own warnings and notes. It does show an error that would stop a package from loading, since the program can't run without the package. That error appears at the program's `REQUIRE`, even for a package that another package loads. It names the package that failed. It keeps the error's code, as in `main.fth:1:1: error: REQUIRE: Package gauges could not load calibration.fth. [-38]`. Only the first error in each package appears, since running the program would stop there. With `--strict`, a file in a package that the check didn't read is an error at that `REQUIRE` too.
 
 `--check` checks a project file by its own rules, since a project file isn't a program. It reports each project word that's missing an argument, has an argument that isn't allowed, or appears more often than it can. It warns about files and packages that the project file names but that aren't in place yet. [Checking a project file](Projects.md#checking-a-project-file) shows both. In a project's folder, `--check *.fth` checks the project file along with the program.
 

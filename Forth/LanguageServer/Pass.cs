@@ -1041,14 +1041,16 @@ internal class Pass {
         });
 
         if (problem is Error error) {
+            var reason = error.Place is { } place ? $"{place}: {error.Headline}" : error.Text;
+
             analysis.Complete = false;
-            Report(line, start, end, $"{word}: {(error.Place is { } place ? $"{place}: {error.Headline}" : error.Text)}", error.Code);
+            Report(line, start, end, $"{word}: {reason}", error.Code, reason);
             return;
         }
 
         if (found is not { } location) {
             analysis.Complete = false;
-            Report(line, start, end, $"{word}: {(require && Packages.IsPackage(name) ? "Package" : "File")} not found: {name}", Errors.MissingFile);
+            Report(line, start, end, $"{word}: {(require && Packages.IsPackage(name) ? "Package" : "File")} not found: {name}", Errors.MissingFile, $"Package {document.Package} could not load {name}.");
             return;
         }
 
@@ -1091,14 +1093,15 @@ internal class Pass {
 
         if ((embedded ? FirstParty.Text(location.Path)?.ReplaceLineEndings("\n").Split('\n') : reader.Lines(key)) is not { } text) {
             analysis.Complete = false;
-            Report(line, start, end, $"{word}: Unable to read {name}", Errors.FileError);
+            Report(line, start, end, $"{word}: Unable to read {name}", Errors.FileError, $"Package {document.Package} could not read {name}.");
             return;
         }
 
         var saved = floor;
         var package = owner ?? document.Package;
         var doubts = analysis.Doubts.ToArray();
-        var reported = analysis.Diagnostics.Count;
+        var failures = analysis.Failures.Count;
+        var unsure = analysis.Unsure;
 
         analysis.Depth++;
 
@@ -1107,12 +1110,22 @@ internal class Pass {
                 new Pass(reader, analysis, file, text, package).Run();
             }
             else {
-                At(line, start, () => Packages.Load(state, location, () => {
+                analysis.Unsure = false;
+
+                var loaded = At(line, start, () => Packages.Load(state, location, () => {
                     new Pass(reader, analysis, file, text, package).Run();
                     state.Stack.Clear();
                     return Result.Ok;
                 }));
 
+                if (loaded is Error failure) {
+                    var reason = $"Package {owner}: {(failure.Place is { } place ? $"{place}: {failure.Headline}" : failure.Text)}";
+
+                    analysis.Complete = false;
+                    Report(line, start, end, $"{word}: {reason}", failure.Code, reason);
+                }
+
+                analysis.Unsure |= unsure;
                 analysis.Doubts.Clear();
                 analysis.Doubts.AddRange(doubts);
 
@@ -1126,31 +1139,24 @@ internal class Pass {
         }
 
         if (owner is not null && document.Package is null) {
-            Refused(reported, word, start, end);
+            Unloaded(failures, word, start, end);
         }
 
         floor = Math.Min(saved, state.Stack.Count);
         Sync();
     }
 
-    private void Refused(int reported, string word, int start, int end) {
-        var code = Errors.NewerVersion.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        List<string> refusals = [];
+    private void Unloaded(int from, string word, int start, int end) {
+        HashSet<string> packages = [];
+        HashSet<string> skipped = [];
+        HashSet<string> reasons = [];
 
-        for (var i = reported; i < analysis.Diagnostics.Count; i++) {
-            var diagnostic = analysis.Diagnostics[i];
+        foreach (var failure in analysis.Failures[from..]) {
+            var error = failure.Severity == Severity.Error;
 
-            if (diagnostic.Code == code && analysis.Documents.TryGetValue(diagnostic.File, out var inner) && inner.Package is not null) {
-                var refusal = diagnostic.Message[(diagnostic.Message.IndexOf(": ", StringComparison.Ordinal) + 2)..];
-
-                if (!refusals.Contains(refusal)) {
-                    refusals.Add(refusal);
-                }
+            if ((error ? packages : skipped).Add(failure.Unloaded!) && reasons.Add(failure.Message)) {
+                (error ? analysis.Diagnostics : analysis.Unread).Add(failure with { File = path, Line = line, Start = start, End = Math.Max(start, end), Message = $"{word}: {failure.Message}" });
             }
-        }
-
-        foreach (var refusal in refusals) {
-            Report(line, start, end, $"{word}: {refusal}", Errors.NewerVersion);
         }
     }
 
@@ -1194,14 +1200,25 @@ internal class Pass {
         analysis.Unsure = true;
     }
 
-    private void Report(int row, int start, int end, string message, long code) {
+    private void Report(int row, int start, int end, string message, long code, string? reason = null) {
         var severity = analysis.Unsure && code is Errors.Undefined or Errors.CompileOnly ? Severity.Hint : Severity.Error;
 
-        Report(row, start, end, message, severity, code.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Report(row, start, end, message, severity, code.ToString(System.Globalization.CultureInfo.InvariantCulture), reason);
     }
 
-    private void Report(int row, int start, int end, string message, Severity severity, string code) =>
+    private void Report(int row, int start, int end, string message, Severity severity, string code, string? reason = null) {
+        if (document.Package is { } package && (severity == Severity.Error || code is "outside-folder" or "too-deep")) {
+            var said = reason ?? (
+                severity == Severity.Error
+                    ? $"Package {package} could not load: {Words.Shown(path)}:{row + 1}:{start + 1}: {message}"
+                    : $"Package {package}: {message}"
+            );
+
+            analysis.Failures.Add(new(path, row, start, Math.Max(start, end), severity, said, code, package));
+        }
+
         analysis.Diagnostics.Add(new(path, row, start, Math.Max(start, end), severity, message, code));
+    }
 
     private void Literal(string token) {
         switch (Number.TryParse(token, state.Radix, out var integer, out var real)) {

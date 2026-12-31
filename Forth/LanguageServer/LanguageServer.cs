@@ -76,6 +76,8 @@ internal class LanguageServer(Stream input, Stream output) {
             complete &= analysis.Complete;
 
             if (strict) {
+                analysis.Diagnostics.AddRange(analysis.Unread);
+
                 for (var i = 0; i < analysis.Diagnostics.Count; i++) {
                     if (analysis.Diagnostics[i] is { Code: "stopped" or "outside-folder" or "too-deep" } unread) {
                         analysis.Diagnostics[i] = unread with { Severity = Severity.Error };

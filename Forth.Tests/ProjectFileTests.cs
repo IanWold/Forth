@@ -195,6 +195,71 @@ public class ProjectFileTests {
         await Reports(folder, ["project.fth", "main.fth"], 1, ["main.fth:1:1: error: REQUIRE: text needs Ian's Forth 1.1.0 or newer, and this is 1.0.0. [-277]"], running, complete: false);
     }
 
+    [Fact(Timeout = 120_000)]
+    public async Task APackageThatCantLoadIsReportedWhereTheProgramAsks() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(ProjectFileTests), nameof(APackageThatCantLoadIsReportedWhereTheProgramAsks)));
+        var folder = Path.Combine(workspace, "app");
+        var missing = "REQUIRE: Package gauges could not load calibration.fth. [-38]";
+
+        await Tag(Path.Combine(workspace, "repos/gauges"), "v1.0.0", [("gauges.fth", "REQUIRE calibration.fth\n: NEEDLE ( n -- n )  10 MIN ;\n")], cancellation);
+        await Tag(Path.Combine(workspace, "repos/station"), "v1.0.0", [("station.fth", "REQUIRE gauges\n: READING ( -- n )  12 NEEDLE ;\n"), ("project.fth", "DEPENDS gauges ../gauges v1.0.0\n")], cancellation);
+        await Tag(Path.Combine(workspace, "repos/units"), "v1.0.0", [("units.fth", ": KILOMETRES ( n -- n )  DUP ;\nS\" : MILES ( n -- n )  1609 * ;\" EVALUATE\n: LEAGUES ( n -- n )  MILES 3 * ;\n")], cancellation);
+        await Write(folder, [
+            ("project.fth", "MAIN main.fth\nDEPENDS gauges ../repos/gauges v1.0.0\nDEPENDS station ../repos/station v1.0.0\nDEPENDS units ../repos/units v1.0.0\n"),
+            ("main.fth", "REQUIRE gauges\n12 NEEDLE .\n"),
+            ("relay.fth", "REQUIRE station\nREADING .\n"),
+            ("convert.fth", "REQUIRE units\n2 LEAGUES .\n"),
+        ], cancellation);
+
+        Assert.Equal((0, "Got gauges v1.0.0\nGot station v1.0.0\nGot units v1.0.0\n", ""), await Run(folder, ["--get"]));
+        Assert.Equal((1, "", $"{Path.Combine("packages", "gauges", "gauges.fth")}:1:1: error: REQUIRE: File not found: calibration.fth [-38]\n  included from main.fth:1:1\n"), await Run(folder, ["main.fth"]));
+        await Reports(folder, ["main.fth"], 1, [$"main.fth:1:1: error: {missing}"], complete: false);
+        await Reports(folder, ["relay.fth"], 1, [$"relay.fth:1:1: error: {missing}"], complete: false);
+        await Reports(folder, ["convert.fth"], 0, []);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task APackageFileOutsideTheProjectFailsOnlyAStrictCheck() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(ProjectFileTests), nameof(APackageFileOutsideTheProjectFailsOnlyAStrictCheck)));
+        var folder = Path.Combine(workspace, "app");
+        var unread = "calendar.fth:1:1: error: REQUIRE: Package almanac: INCLUDE: Not read, since ../../../shared/moons.fth is outside the project's folder. [outside-folder]";
+
+        await Write(workspace, [("shared/moons.fth", ": MOON ( -- n )  4 ;\n")], cancellation);
+        await Tag(Path.Combine(workspace, "repos/almanac"), "v1.0.0", [("almanac.fth", "INCLUDE ../../../shared/moons.fth\n: PHASE ( -- n )  MOON ;\n")], cancellation);
+        await Write(folder, [("project.fth", "MAIN calendar.fth\nDEPENDS almanac ../repos/almanac v1.0.0\n"), ("calendar.fth", "REQUIRE almanac\nPHASE . CR\n")], cancellation);
+
+        Assert.Equal((0, "Got almanac v1.0.0\n", ""), await Run(folder, ["--get"]));
+        Assert.Equal((0, "4 \n", ""), await Run(folder, ["calendar.fth"]));
+        await Reports(folder, ["calendar.fth"], 0, [], complete: false);
+        Assert.Equal((1, "", $"{unread}\n"), await Run(folder, ["--check", "--strict", "calendar.fth"]));
+        Assert.Equal([unread], Listed(JsonNode.Parse((await Run(folder, ["--json", "--check", "--strict", "calendar.fth"])).Output)!));
+    }
+
+    [Fact(Timeout = 120_000)]
+    public async Task APackagesFirstErrorIsReportedWhereTheProgramAsks() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(Path.Combine(nameof(ProjectFileTests), nameof(APackagesFirstErrorIsReportedWhereTheProgramAsks)));
+        var folder = Path.Combine(workspace, "app");
+        var typo = $"REQUIRE: Package charts could not load: {Path.Combine("packages", "charts", "charts.fth")}:1:33: EMTI: Unable to recognize word. [-13]";
+
+        await Tag(Path.Combine(workspace, "repos/charts"), "v1.0.0", [("charts.fth", ": BARS ( n -- )  0 ?DO [CHAR] # EMTI LOOP ;\n: BAR ( -- )  1 BRAS ;\n")], cancellation);
+        await Tag(Path.Combine(workspace, "repos/dials"), "v1.0.0", [("dials.fth", ": POINTER ( n -- n )  2/\n")], cancellation);
+        await Write(folder, [
+            ("project.fth", "MAIN plot.fth\nDEPENDS charts ../repos/charts v1.0.0\nDEPENDS dials ../repos/dials v1.0.0\n"),
+            ("plot.fth", "REQUIRE charts\n3 BARS CR\n"),
+            ("late.fth", "S\" 2 3 + DROP\" EVALUATE\nREQUIRE charts\n"),
+            ("dial.fth", "REQUIRE dials\n9 POINTER .\n"),
+        ], cancellation);
+
+        Assert.Equal((0, "Got charts v1.0.0\nGot dials v1.0.0\n", ""), await Run(folder, ["--get"]));
+        await Reports(folder, ["plot.fth"], 1, [$"plot.fth:1:1: error: {typo}"]);
+        await Reports(folder, ["late.fth"], 1, [$"late.fth:2:1: error: {typo}"]);
+        await Reports(folder, ["dial.fth"], 1, [$"dial.fth:1:1: error: REQUIRE: Package dials could not load: {Path.Combine("packages", "dials", "dials.fth")}:1:1: Unclosed definition of POINTER. [-22]"]);
+        Assert.Equal((0, "", ""), await Run(folder, ["--format", "--check", "dial.fth"]));
+    }
+
     [Fact(Timeout = 60_000)]
     public async Task ARequireUnderABrokenProjectFileGivesItsError() {
         var cancellation = TestContext.Current.CancellationToken;
@@ -210,14 +275,14 @@ public class ProjectFileTests {
         var cancellation = TestContext.Current.CancellationToken;
         var (code, output, errors) = await Run(folder, ["--json", "--check", .. files], program);
         var document = JsonNode.Parse(output)!;
+        var strict = await Run(folder, ["--check", "--strict", .. files], program);
 
         Assert.Equal((status, string.Concat(expected.Select(line => $"{line}\n"))), await Shown(folder, files, program));
         Assert.Equal((status, "", complete), (code, errors, (bool)document["complete"]!));
-        Assert.Equal(complete ? status : 1, (await Run(folder, ["--check", "--strict", .. files], program)).Status);
-        Assert.Equal(
-            expected,
-            document["diagnostics"]!.AsArray().Select(diagnostic => $"{diagnostic!["file"]}:{diagnostic["line"]}:{diagnostic["column"]}: {diagnostic["severity"]}: {diagnostic["message"]} [{diagnostic["code"]}]")
-        );
+        Assert.Equal(complete ? status : 1, strict.Status);
+        Assert.True(code == 0 || document["diagnostics"]!.AsArray().Count > 0, "The check failed without a diagnostic.");
+        Assert.True(strict.Status == 0 || strict.Errors.Length > 0, "The strict check failed without a diagnostic.");
+        Assert.Equal(expected, Listed(document));
 
         await using var server = await LanguageClient.Start(folder, cancellation, program: program);
 
@@ -227,6 +292,9 @@ public class ProjectFileTests {
 
         Assert.Equal(0, await server.Exit());
     }
+
+    private static IEnumerable<string> Listed(JsonNode document) =>
+        document["diagnostics"]!.AsArray().Select(diagnostic => $"{diagnostic!["file"]}:{diagnostic["line"]}:{diagnostic["column"]}: {diagnostic["severity"]}: {diagnostic["message"]} [{diagnostic["code"]}]");
 
     private static async Task<(int Status, string Errors)> Shown(string folder, string[] files, string? program) {
         var (status, _, errors) = await Run(folder, ["--check", .. files], program);
