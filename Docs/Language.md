@@ -191,7 +191,7 @@ The names before `|` take their values from the stack, the last name from the to
 
 ## Exceptions
 
-`THROW` throws an exception, which is a number other than 0, and `CATCH` runs a word and leaves 0, or the exception that it threw with the stack as deep as it was before. `0 THROW` does nothing. An exception that nothing catches prints an error, and ends a program with exit status 1, or goes back to the prompt.
+`THROW` throws an exception, which is a number other than 0, and `CATCH` runs a word and leaves 0, or the exception that it threw with the stack as deep as it was before. When the word throws, the floating-point, big-integer and return stacks go back to their depths too. `0 THROW` does nothing. An exception that nothing catches prints an error, and ends a program with exit status 1, or goes back to the prompt.
 
 `ABORT` throws -1, `ABORT"` throws -2 with its message, and `QUIT` throws -56. `EXCEPTION` makes a code of a program's own, with a message, and `ERROR$` leaves any code's message. [Errors](Errors.md) lists every code and what to do about it, and [How words fail](Design.md#how-words-fail) says when a word throws and when it leaves an ior.
 

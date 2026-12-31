@@ -272,6 +272,7 @@ internal static unsafe partial class Callbacks {
         var signature = callback.Signature;
         var depth = state.Stack.Count;
         var floats = state.Floats.Count;
+        var bigs = state.Bigs.Count;
         var returns = state.ReturnStack.Count;
         var loops = state.Loops.Count;
         var frame = state.LocalBase;
@@ -282,6 +283,7 @@ internal static unsafe partial class Callbacks {
 
             state.Stack.Resize(depth);
             state.Floats.Resize(floats);
+            state.Bigs.Resize(bigs);
             state.ReturnStack.Resize(returns);
 
             state.Loops.Count = loops;

@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Numerics;
 using System.Text;
 
 namespace Forth;
@@ -44,7 +45,7 @@ internal static partial class Words {
                     return SkipTest(state);
                 }
 
-                state.Job.Trial = new Trial(state.Stack.Count, state.Floats.Count, state.Source, state.Source.Text, state.TokenStart, state.Source.Line) { Place = place, Counted = counted };
+                state.Job.Trial = new Trial(state.Stack.Count, state.Floats.Count, state.Bigs.Count, state.Source, state.Source.Text, state.TokenStart, state.Source.Line) { Place = place, Counted = counted };
 
                 return Result.Ok;
             }),
@@ -70,11 +71,14 @@ internal static partial class Words {
 
                 trial.ResultDepth = state.Stack.Count;
                 trial.FloatResultDepth = state.Floats.Count;
+                trial.BigResultDepth = state.Bigs.Count;
                 trial.Results = Above(state.Stack, trial.Depth);
                 trial.FloatResults = Above(state.Floats, trial.Floats);
+                trial.BigResults = Above(state.Bigs, trial.Bigs);
 
                 state.Stack.Resize(Math.Min(state.Stack.Count, trial.Depth));
                 state.Floats.Resize(Math.Min(state.Floats.Count, trial.Floats));
+                state.Bigs.Resize(Math.Min(state.Bigs.Count, trial.Bigs));
 
                 return Result.Ok;
             }),
@@ -91,7 +95,14 @@ internal static partial class Words {
 
             It prints INCORRECT RESULT when an item is different, and WRONG NUMBER OF RESULTS when there are more or fewer of them.
             It checks the floating-point stack in the same way, printing INCORRECT FP RESULT or WRONG NUMBER OF FP RESULTS, and SET-NEAR makes it allow small differences there.
-            When a test fails, the stack goes back to the size it was before T{.
+            It checks the big-integer stack too, printing INCORRECT BIG-INTEGER RESULT or WRONG NUMBER OF BIG-INTEGER RESULTS:
+
+                T{ BIG 2 BIG 3 B* -> BIG 6 }T
+                T{ BIG 2 BIG 3 B* BDUP -> BIG 6 }T
+                \ WRONG NUMBER OF BIG-INTEGER RESULTS: T{ BIG 2 BIG 3 B* BDUP -> BIG 6 }T
+                \ Actual: B: 6 6
+
+            When a test fails, the data, floating-point and big-integer stacks go back to the sizes they had before T{.
             It throws exception -22 if there's no T{ and -> before it.
 
             }T isn't part of the Forth 2012 standard, but the standard's own tests use it, and other Forths get it by loading ttester.fs.
@@ -112,22 +123,22 @@ internal static partial class Words {
 
                 var expected = Above(state.Stack, trial.Depth);
                 var expectedFloats = Above(state.Floats, trial.Floats);
-                var problem =
-                    state.Stack.Count != trial.ResultDepth
-                    ? "WRONG NUMBER OF RESULTS"
-                    : !expected.AsSpan().SequenceEqual(results)
-                        ? "INCORRECT RESULT"
-                        : state.Floats.Count != trial.FloatResultDepth
-                            ? "WRONG NUMBER OF FP RESULTS"
-                            : !FloatsMatch(state, expectedFloats, trial.FloatResults)
-                                ? "INCORRECT FP RESULT"
-                                : null;
+                var expectedBigs = Above(state.Bigs, trial.Bigs);
+                var problem = trial switch {
+                    _ when state.Stack.Count != trial.ResultDepth => "WRONG NUMBER OF RESULTS",
+                    _ when !expected.AsSpan().SequenceEqual(results) => "INCORRECT RESULT",
+                    _ when state.Floats.Count != trial.FloatResultDepth => "WRONG NUMBER OF FP RESULTS",
+                    _ when !FloatsMatch(state, expectedFloats, trial.FloatResults) => "INCORRECT FP RESULT",
+                    _ when state.Bigs.Count != trial.BigResultDepth => "WRONG NUMBER OF BIG-INTEGER RESULTS",
+                    _ when !expectedBigs.AsSpan().SequenceEqual(trial.BigResults) => "INCORRECT BIG-INTEGER RESULT",
+                    _ => null,
+                };
 
                 if (trial.Counted && state.Testing.Results is { } recorded) {
                     TestResult record = new(trial.Place, state.Testing.Label, "T{", problem is null ? "passed" : "failed") {
                         Problem = problem,
-                        Expected = Items(expected, expectedFloats, 10),
-                        Actual = Items(results, trial.FloatResults, 10),
+                        Expected = Items(expected, expectedFloats, expectedBigs, 10),
+                        Actual = Items(results, trial.FloatResults, trial.BigResults, 10),
                     };
 
                     recorded.Add(record);
@@ -136,12 +147,14 @@ internal static partial class Words {
                 if (problem is null) {
                     state.Stack.Resize(Math.Min(state.Stack.Count, trial.Depth));
                     state.Floats.Resize(Math.Min(state.Floats.Count, trial.Floats));
+                    state.Bigs.Resize(Math.Min(state.Bigs.Count, trial.Bigs));
 
                     return Result.Ok;
                 }
 
                 state.Stack.Resize(trial.Depth);
                 state.Floats.Resize(trial.Floats);
+                state.Bigs.Resize(trial.Bigs);
 
                 if (!trial.Counted) {
                     return Result.Ok;
@@ -154,7 +167,7 @@ internal static partial class Words {
                 var start = single ? trial.Start : source.Text.Length - source.Text.TrimStart().Length;
                 var where = ReferenceEquals(source, state.Reading()?.File) ? state.Location(column: start + 1) : state.Location();
 
-                Fail(state, problem, test, where, $"Actual: {Shown(state, results, trial.FloatResults)}");
+                Fail(state, problem, test, where, $"Actual: {Shown(state, results, trial.FloatResults, trial.BigResults)}");
 
                 return Result.Ok;
             }),
@@ -342,6 +355,8 @@ internal static partial class Words {
                 \ Put 1270680123050334796 SEED! before it to run it first.
 
             An exception in xt1 or xt2 counts as the property not holding.
+            After each run, the data, floating-point and big-integer stacks go back to the sizes they had before it.
+            When xt1 or xt2 throws, the return stack goes back too, as it does for CATCH.
             FOR-ALL counts as one test for ians-forth --test.
 
             FOR-ALL isn't part of the Forth 2012 standard, so other Forths may not have it.
@@ -384,17 +399,20 @@ internal static partial class Words {
                     var seed = state.Memory[State.Seed];
                     var depth = stack.Count;
                     var floats = state.Floats.Count;
+                    var bigs = state.Bigs.Count;
                     var returns = state.ReturnStack.Count;
                     var loops = state.Loops.Count;
                     var frame = state.LocalBase;
                     var top = state.LocalTop;
                     long[]? made = null;
                     double[] madeFloats = [];
+                    BigInteger[] madeBigs = [];
                     var result = generator.Call(state);
 
                     if (result is Ok) {
                         made = Above(stack, depth);
                         madeFloats = Above(state.Floats, floats);
+                        madeBigs = Above(state.Bigs, bigs);
                         result = property.Call(state);
                     }
 
@@ -406,6 +424,7 @@ internal static partial class Words {
 
                     stack.Resize(depth);
                     state.Floats.Resize(floats);
+                    state.Bigs.Resize(bigs);
 
                     if (result is Error) {
                         state.ReturnStack.Resize(returns);
@@ -415,13 +434,13 @@ internal static partial class Words {
                     }
 
                     if (!holds) {
-                        var with = made is null || made.Length + madeFloats.Length == 0 ? "" : $" with {Shown(state, made, madeFloats)}";
+                        var with = made is null || made.Length + madeFloats.Length + madeBigs.Length == 0 ? "" : $" with {Shown(state, made, madeFloats, madeBigs)}";
                         var what = result is Error error ? $"threw an exception{with}: {error.Message}" : $"failed{with}.";
                         var seeded = seed.ToString(CultureInfo.InvariantCulture);
 
                         TestResult record = new(place, testing.Label, "FOR-ALL", result is Error ? "threw" : "failed") {
                             Problem = $"Run {run} of {count} {what}",
-                            Actual = made is null ? null : Items(made, madeFloats, 10),
+                            Actual = made is null ? null : Items(made, madeFloats, madeBigs, 10),
                             Seed = seeded,
                         };
 
@@ -629,10 +648,10 @@ internal static partial class Words {
         return true;
     }
 
-    private static string Shown(State state, long[] cells, double[] floats) =>
-        Items(cells, floats, state.Radix > 0 ? state.Radix : 10) is { Length: > 0 } items ? items : "nothing";
+    private static string Shown(State state, long[] cells, double[] floats, BigInteger[] bigs) =>
+        Items(cells, floats, bigs, state.Radix > 0 ? state.Radix : 10) is { Length: > 0 } items ? items : "nothing";
 
-    private static string Items(long[] cells, double[] floats, int radix) {
+    private static string Items(long[] cells, double[] floats, BigInteger[] bigs, int radix) {
         var items = new StringBuilder();
 
         foreach (var cell in cells) {
@@ -644,6 +663,14 @@ internal static partial class Words {
 
             foreach (var value in floats) {
                 items.Append(' ').Append(Shortest(value));
+            }
+        }
+
+        if (bigs.Length > 0) {
+            items.Append(items.Length > 0 ? " B:" : "B:");
+
+            foreach (var value in bigs) {
+                items.Append(' ').Append(Number.Format(value, radix));
             }
         }
 
