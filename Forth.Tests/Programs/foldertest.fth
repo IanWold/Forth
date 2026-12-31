@@ -329,6 +329,26 @@ SH? [IF]  T{ S" ln -s ../kept/inside doomed/link && ln -s kept linked" SYSTEM $?
 T{ S" doomed" DELETE-TREE S" doomed" DIR-EXISTS? S" kept/inside/keep.txt" FILE-EXISTS? -> 0 FALSE TRUE }T
 T{ S" doomed" DELETE-TREE S" copyme.txt" DELETE-TREE S" copyme.txt" FILE-EXISTS? -> -284 -284 TRUE }T
 SH? [IF]  T{ S" linked" DELETE-TREE S" linked" FILE-STATUS NIP S" kept/inside/keep.txt" FILE-EXISTS? -> 0 -67 TRUE }T  [THEN]
+SH? [IF]
+    T{ S" ln -s kept to-kept && ln -s kept/inside/keep.txt to-keep.txt && ln -s nowhere to-nowhere" SYSTEM $? -> 0 }T
+    T{ S" to-kept" DELETE-FILE  S" to-keep.txt" DELETE-FILE  S" to-nowhere" DELETE-FILE -> 0 0 0 }T
+    T{ S" to-kept" DELETE-FILE  S" to-keep.txt" DELETE-FILE  S" to-nowhere" DELETE-FILE  S" kept/inside/keep.txt" FILE-EXISTS? -> -64 -64 -64 TRUE }T
+    T{ S" ln -s kept to-kept && ln -s nowhere to-nowhere" SYSTEM $? -> 0 }T
+    T{ S" to-kept" S" moved-link" RENAME-FILE  S" to-nowhere" S" moved-nowhere" RENAME-FILE  S" to-kept" FILE-STATUS NIP  S" moved-link/inside/keep.txt" FILE-EXISTS? -> 0 0 -67 TRUE }T
+    T{ S" Old" S" replaced.txt" SPIT-FILE  S" moved-link" S" replaced.txt" REPLACE-FILE  S" replaced.txt/inside/keep.txt" FILE-EXISTS?  S" moved-link" FILE-STATUS NIP -> 0 TRUE -67 }T
+    T{ S" replaced.txt" DELETE-FILE  S" moved-nowhere" DELETE-FILE  S" kept/inside/keep.txt" FILE-EXISTS? -> 0 0 TRUE }T
+[THEN]
+SH? 0= [IF]
+    T{ S" mklink /J junction kept > NUL" SYSTEM $? -> 0 }T
+    T{ S" junction" DELETE-FILE  S" junction" FILE-STATUS NIP  S" kept/inside/keep.txt" FILE-EXISTS? -> 0 -67 TRUE }T
+    T{ S" mklink /J junction kept > NUL" SYSTEM $? -> 0 }T
+    T{ S" junction" S" moved-junction" RENAME-FILE  S" junction" FILE-STATUS NIP  S" moved-junction/inside/keep.txt" FILE-EXISTS? -> 0 -67 TRUE }T
+    T{ S" moved-junction" DELETE-FILE  S" moved-junction" FILE-STATUS NIP  S" kept/inside/keep.txt" FILE-EXISTS? -> 0 -67 TRUE }T
+    T{ S" mklink /J junction kept > NUL" SYSTEM $?  S" Old" S" replaced.txt" SPIT-FILE -> 0 }T
+    T{ S" junction" S" replaced.txt" REPLACE-FILE  S" junction" FILE-STATUS NIP  S" replaced.txt/inside/keep.txt" FILE-EXISTS? -> 0 -67 TRUE }T
+    T{ S" replaced.txt" DELETE-FILE  S" kept/inside/keep.txt" FILE-EXISTS? -> 0 TRUE }T
+[THEN]
+T{ S" kept" S" moved" RENAME-FILE  S" kept" S" moved" REPLACE-FILE -> -72 -307 }T
 T{ TEMP-FILE TEMP-PATH $! TEMP-PATH $@ FILE-EXISTS? -> TRUE }T
 FILE-MODES? [IF]  T{ TEMP-PATH $@ FILE-MODE -> 384 0 }T  [THEN]
 T{ TEMP-PATH $@ SLURP-FILE SWAP FREE -> 0 0 }T
