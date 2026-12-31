@@ -39,7 +39,7 @@ internal record Error(long Code, string Text) {
 
         var error = word is null ? this : In(word);
 
-        if (error.Trace is { } last && code is not null && last.Repeats(code, index)) {
+        if (!error.Dropped && error.Trace is { } last && code is not null && last.Repeats(code, index)) {
             return error with { Trace = last with { Count = last.Count + 1 } };
         }
 
