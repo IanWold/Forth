@@ -304,9 +304,18 @@ EXPORT void sleep_ms(int32_t ms) {
     }
 }
 
-EXPORT int32_t announce_usleep(uint32_t microseconds) {
+static void *announce_nap(void *data) {
+    (void)data;
+    usleep(100000);
     fputs("Napping\n", stdout);
     fflush(stdout);
+    return NULL;
+}
+
+EXPORT int32_t announce_usleep(uint32_t microseconds) {
+    pthread_t thread;
+    pthread_create(&thread, NULL, announce_nap, NULL);
+    pthread_detach(thread);
     return usleep(microseconds);
 }
 

@@ -249,7 +249,8 @@ TESTING PATH-CLEAN FULL-PATH RELATIVE-PATH REAL-PATH
 T{ S" abc" S" abc" CLEANS  S" abc/def" S" abc/def" CLEANS  S" a/b/c" S" a/b/c" CLEANS  S" ." S" ." CLEANS -> TRUE TRUE TRUE TRUE }T
 T{ S" .." S" .." CLEANS  S" ../.." S" ../.." CLEANS  S" ../../abc" S" ../../abc" CLEANS  S" /abc" S" /abc" CLEANS  S" /" S" /" CLEANS -> TRUE TRUE TRUE TRUE TRUE }T
 T{ S" " S" ." CLEANS  S" abc/" S" abc" CLEANS  S" abc/def/" S" abc/def" CLEANS  S" ./" S" ." CLEANS  S" ../" S" .." CLEANS  S" /abc/" S" /abc" CLEANS -> TRUE TRUE TRUE TRUE TRUE TRUE }T
-T{ S" abc//def//ghi" S" abc/def/ghi" CLEANS  S" //abc" S" /abc" CLEANS  S" ///abc" S" /abc" CLEANS  S" //abc//" S" /abc" CLEANS  S" abc//" S" abc" CLEANS -> TRUE TRUE TRUE TRUE TRUE }T
+T{ S" abc//def//ghi" S" abc/def/ghi" CLEANS  S" abc//" S" abc" CLEANS -> TRUE TRUE }T
+SLASH-PATHS? [IF]  T{ S" //abc" S" /abc" CLEANS  S" ///abc" S" /abc" CLEANS  S" //abc//" S" /abc" CLEANS -> TRUE TRUE TRUE }T  [THEN]
 T{ S" abc/./def" S" abc/def" CLEANS  S" /./abc/def" S" /abc/def" CLEANS  S" abc/." S" abc" CLEANS -> TRUE TRUE TRUE }T
 T{ S" abc/def/ghi/../jkl" S" abc/def/jkl" CLEANS  S" abc/def/../ghi/../jkl" S" abc/jkl" CLEANS  S" abc/def/.." S" abc" CLEANS  S" abc/def/../.." S" ." CLEANS -> TRUE TRUE TRUE TRUE }T
 T{ S" /abc/def/../.." S" /" CLEANS  S" abc/def/../../.." S" .." CLEANS  S" /abc/def/../../.." S" /" CLEANS  S" abc/def/../../../ghi/jkl/../../../mno" S" ../../mno" CLEANS -> TRUE TRUE TRUE TRUE }T
@@ -339,6 +340,6 @@ T{ TEMP-DIR 2DUP TEMP-PATH $@ STR= ROT ROT DELETE-TREE -> FALSE 0 }T
 T{ TEMP-PATH $@ DELETE-TREE TEMP-PATH $@ DIR-EXISTS? -> 0 FALSE }T
 T{ TEMP-PATH $FREE -> }T
 
-S" blocks.blk" DELETE-FILE THROW  S" copied.txt" DELETE-FILE THROW  S" copyme.txt" DELETE-FILE THROW  S" kept" DELETE-TREE THROW  FILE-MODES? [IF]  S" mode-copy.txt" DELETE-FILE THROW  [THEN]  SH? [IF]  S" run.sh" DELETE-FILE THROW  [THEN]  S" tree" DELETE-TREE THROW
+DELETES-OPEN-FILES? [IF]  S" blocks.blk" DELETE-FILE THROW  [THEN]  S" copied.txt" DELETE-FILE THROW  S" copyme.txt" DELETE-FILE THROW  S" kept" DELETE-TREE THROW  FILE-MODES? [IF]  S" mode-copy.txt" DELETE-FILE THROW  [THEN]  SH? [IF]  S" run.sh" DELETE-FILE THROW  [THEN]  S" tree" DELETE-TREE THROW
 
 CR .( End of folder tests) CR
