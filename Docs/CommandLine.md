@@ -103,7 +103,7 @@ On Windows, give OUT a name that ends in `.exe`. On macOS, `--build` signs the c
 
 ### `--check`
 
-`--check FILE...` reads programs and reports what's wrong with them without running any of them: every unknown word, every control structure or comment that isn't closed, and the warnings that running would give, such as a stack comment that doesn't match its code. It follows `INCLUDE`, `REQUIRE` and the project's packages. When the project needs a newer Ian's Forth than the one running, it reports that at the `IANS-FORTH` line of `project.fth`, and goes on. It leaves with exit status 1 if it found an error, or couldn't read a file, so it can stop a CI job. [Checking a program without running it](Tools.md#checking-a-program-without-running-it) shows its output.
+`--check FILE...` reads programs and reports what's wrong with them without running any of them: every unknown word, every control structure or comment that isn't closed, and the warnings that running would give, such as a stack comment that doesn't match its code. It follows `INCLUDE`, `REQUIRE` and the project's packages. It reports an error that would stop a package from loading at the program's `REQUIRE`. When the project needs a newer Ian's Forth than the one running, it reports that at the `IANS-FORTH` line of `project.fth`, and goes on. It leaves with exit status 1 if it found an error, or couldn't read a file, so it can stop a CI job. [Checking a program without running it](Tools.md#checking-a-program-without-running-it) shows its output.
 
 Given `project.fth`, it checks the project file by its own rules. It also warns about the files and packages that the file names but that aren't in place yet. [Checking a project file](Projects.md#checking-a-project-file) has the details.
 
@@ -111,7 +111,7 @@ With `--get`, it checks the packages instead, as `--get` says, and with `--forma
 
 ### `--strict`
 
-`--strict`, after `--check`, makes a check fail when it couldn't read all of the source. Without it, a check that takes too long stops with a note. A file outside the folders that it reads gives a warning and isn't read. So does a file that's more than 64 includes deep. With `--strict`, each of these is an error. The check then leaves with exit status 1. A file or package that the check can't find or read is an error either way. `--strict` works only with `--check`. [Checking a program without running it](Tools.md#checking-a-program-without-running-it) says which folders it reads.
+`--strict`, after `--check`, makes a check fail when it couldn't read all of the source. Without it, a check that takes too long stops with a note. A file outside the folders that it reads gives a warning and isn't read. So does a file that's more than 64 includes deep. With `--strict`, each of these is an error. For a file in a package, the error is at the program's `REQUIRE`. The check then leaves with exit status 1. A file or package that the check can't find or read is an error either way. `--strict` works only with `--check`. [Checking a program without running it](Tools.md#checking-a-program-without-running-it) says which folders it reads.
 
 ### `--portability`
 

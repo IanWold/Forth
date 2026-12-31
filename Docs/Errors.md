@@ -324,6 +324,8 @@ INCLUDE missing.fth  \ INCLUDE: File not found: missing.fth
 
 `INCLUDE`, `INCLUDED`, `REQUIRE`, `REQUIRED`, `SLURP-FILE` and `TEMPLATE-FILE` throw it, among others. `INCLUDE` and `REQUIRE` look beside the file that's loading first, and then in the current folder, as [The input source](Language.md#the-input-source) says, and `REQUIRE` with a package's name looks in the project's packages, as [Where REQUIRE looks](Projects.md#where-require-looks) says. Words that leave an ior leave their own code instead, such as -69 from `OPEN-FILE`.
 
+`ians-forth --check` gives -38 at a program's `REQUIRE` when a package that the program loads is missing one of its own files, as in `REQUIRE: Package gauges could not load calibration.fth.` The fix belongs in the package. Use a version of it that has the file, or tell its author.
+
 ### -39 Unexpected end of file
 
 The input ended before what was being read did. `KEY`, `EKEY` and `ACCEPT` throw it with `End of input.` when standard input has ended, `(` with `Unclosed comment.` when a file ends before its `)`, and the decoders and readers when data is cut short, such as JSON, UTF-8, base64 or a quoted CSV field, with where it ends. A decoder tells data that ends early, -39, from data that's malformed, -273, so a program that reads from a socket knows to wait for more.

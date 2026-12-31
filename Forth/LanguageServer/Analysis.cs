@@ -16,6 +16,8 @@ internal class Analysis(string main, State state) {
     public State State { get; } = state;
     public Dictionary<string, Document> Documents { get; } = [];
     public List<Diagnostic> Diagnostics { get; } = [];
+    public List<Diagnostic> Failures { get; } = [];
+    public List<Diagnostic> Unread { get; } = [];
     public List<Symbol> Symbols { get; } = [];
     public Dictionary<Word, Symbol> Defined { get; } = new(ReferenceEqualityComparer.Instance);
     public bool Guessing { get; set; }
