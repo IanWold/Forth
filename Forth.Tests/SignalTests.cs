@@ -171,7 +171,7 @@ public class SignalTests {
         var workspace = await Workspace(nameof(ASecondSignalBeforeTheFirstLandsEndsAtOnce), ("stuck.fth", $"""
             C-LIBRARY stuck
             S" ctest" ADD-LIB
-            C-FUNCTION STUCK sleep_ms int -- void
+            C-FUNCTION STUCK announce_sleep_ms int -- void
             END-C-LIBRARY
             {Waiting}20000 STUCK
             .( Never) CR
@@ -180,7 +180,7 @@ public class SignalTests {
         Directory.CreateDirectory(Path.Combine(workspace, "lib", Platform.Rid));
         File.Copy(library, Path.Combine(workspace, "lib", Platform.Rid, Platform.LibraryFile("ctest")));
 
-        Assert.Equal((143, "", ""), await Signalled(Start(workspace, Forth, "stuck.fth"), ["TERM", "TERM"], cancellation));
+        Assert.Equal((143, "Napping\n", ""), await Signalled(Start(workspace, Forth, "stuck.fth"), ["Napping", "TERM", "TERM"], cancellation));
     }
 
     [Theory(Timeout = 30_000)]
@@ -246,17 +246,18 @@ public class SignalTests {
 
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = await Workspace(nameof(CtrlCAtThePromptStopsAnSQLiteQuery));
+        var sqlite = OperatingSystem.IsMacOS() ? "/usr/lib/libsqlite3.dylib" : "libsqlite3.so.0";
         using var forth = Start(workspace, Forth);
 
         try {
             var errors = forth.StandardError.ReadToEndAsync(cancellation);
 
-            await forth.StandardInput.WriteLineAsync("""REQUIRE sqlite  ALSO SQL  S" :memory:" OPEN-SQLITE VALUE WEATHER  S" WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n" WEATHER PREPARE VALUE ENDLESS  .( Waiting) CR  STDOUT FLUSH-FILE THROW  ENDLESS ' STEP CATCH .""".AsMemory(), cancellation);
+            await forth.StandardInput.WriteLineAsync($$"""C-LIBRARY announcing  S" {{Library}}" ADD-LIB  C-FUNCTION ANNOUNCE-QUERIES announce_queries s -- int  END-C-LIBRARY  S" {{sqlite}}" ANNOUNCE-QUERIES THROW  REQUIRE sqlite  ALSO SQL  S" :memory:" OPEN-SQLITE VALUE WEATHER  S" WITH RECURSIVE n(i) AS (SELECT announce() UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n" WEATHER PREPARE VALUE ENDLESS  .( Waiting) CR  STDOUT FLUSH-FILE THROW  ENDLESS ' STEP CATCH .""".AsMemory(), cancellation);
             await forth.StandardInput.FlushAsync(cancellation);
 
             Assert.Equal("Waiting", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
+            Assert.Equal("Querying", (await forth.StandardOutput.ReadLineAsync(cancellation))?.Trim());
 
-            await Task.Delay(300, cancellation);
             await Send(forth, "INT", cancellation);
             await forth.StandardInput.WriteLineAsync("""CR S" SELECT 6 * 7" WEATHER PREPARE DUP STEP DROP 0 OVER COLUMN@ . FINALIZE  ENDLESS FINALIZE  WEATHER CLOSE-DB""".AsMemory(), cancellation);
             await forth.StandardInput.WriteLineAsync("BYE".AsMemory(), cancellation);
@@ -283,7 +284,7 @@ public class SignalTests {
         var workspace = await Workspace(nameof(OtherTasksRunUntilABlockingFunctionThatASignalStoppedReturns), ("held.fth", $"""
             C-LIBRARY held
             S" ctest" ADD-LIB
-            C-FUNCTION STAY sleep_ms int -- void
+            C-FUNCTION STAY announce_sleep_ms int -- void
             BLOCKING
             END-C-LIBRARY
             TASK LATER  LATER CONSTRUCT
@@ -295,7 +296,7 @@ public class SignalTests {
         Directory.CreateDirectory(Path.Combine(workspace, "lib", Platform.Rid));
         File.Copy(library, Path.Combine(workspace, "lib", Platform.Rid, Platform.LibraryFile("ctest")));
 
-        Assert.Equal((130, "Ran\nReleased\n", ""), await Signalled(Start(workspace, Forth, "held.fth"), ["INT"], cancellation));
+        Assert.Equal((130, "Napping\nRan\nReleased\n", ""), await Signalled(Start(workspace, Forth, "held.fth"), ["Napping", "INT"], cancellation));
     }
 
     [Fact(Timeout = 30_000)]
@@ -307,7 +308,7 @@ public class SignalTests {
         var workspace = await Workspace(nameof(ASignalStopsACFunctionAsItReturns), ("held.fth", $"""
             C-LIBRARY held
             S" ctest" ADD-LIB
-            C-FUNCTION STAY sleep_ms int -- void
+            C-FUNCTION STAY announce_sleep_ms int -- void
             END-C-LIBRARY
             : STAYING ( -- )  1000 STAY  ." Never" CR ;
             {Waiting}STAYING
@@ -317,7 +318,7 @@ public class SignalTests {
         Directory.CreateDirectory(Path.Combine(workspace, "lib", Platform.Rid));
         File.Copy(library, Path.Combine(workspace, "lib", Platform.Rid, Platform.LibraryFile("ctest")));
 
-        Assert.Equal((130, "Released\n", ""), await Signalled(Start(workspace, Forth, "held.fth"), ["INT"], cancellation));
+        Assert.Equal((130, "Napping\nReleased\n", ""), await Signalled(Start(workspace, Forth, "held.fth"), ["Napping", "INT"], cancellation));
     }
 
     [Theory(Timeout = 30_000)]
@@ -336,7 +337,8 @@ public class SignalTests {
             END-C-LIBRARY
             C-CALLBACK PROGRESS -- int
             1 ON-THROW
-            : CHECK-IN ( -- n )  STOP-POINT 0 ;
+            VARIABLE CHECKED
+            : CHECK-IN ( -- n )  CHECKED @ 0= IF  TRUE CHECKED !  ." Checking" CR  STDOUT FLUSH-FILE THROW  THEN  STOP-POINT 0 ;
             {Waiting}100000 1 ' CHECK-IN PROGRESS RUN-STEPS
             .( Never) CR
             """
@@ -345,7 +347,7 @@ public class SignalTests {
         Directory.CreateDirectory(Path.Combine(workspace, "lib", Platform.Rid));
         File.Copy(library, Path.Combine(workspace, "lib", Platform.Rid, Platform.LibraryFile("ctest")));
 
-        Assert.Equal((130, "Released\n", ""), await Signalled(Start(workspace, Forth, "steps.fth"), ["INT"], cancellation));
+        Assert.Equal((130, "Checking\nReleased\n", ""), await Signalled(Start(workspace, Forth, "steps.fth"), ["Checking", "INT"], cancellation));
     }
 
     [Fact(Timeout = 30_000)]
@@ -398,13 +400,13 @@ public class SignalTests {
 
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = await Workspace(nameof(ASignalThatIsCaughtLeavesTheNextOneToStopInOrder), ("caught.fth", $"""
-            : NAP ( -- )  60000 MS ;
+            : NAP ( -- )  ." Napping" CR  STDOUT FLUSH-FILE THROW  60000 MS ;
             {Waiting}' NAP CATCH . CR
             60000 MS
             """
         ));
 
-        Assert.Equal((143, "-28 \nReleased\n", ""), await Signalled(Start(workspace, Forth, "caught.fth"), ["TERM", "-28", "TERM"], cancellation));
+        Assert.Equal((143, "Napping\n-28 \nReleased\n", ""), await Signalled(Start(workspace, Forth, "caught.fth"), ["Napping", "TERM", "-28", "TERM"], cancellation));
     }
 
     [Fact(Timeout = 30_000)]
@@ -413,13 +415,13 @@ public class SignalTests {
 
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = await Workspace(nameof(SignalsComeDownTheChannelOfSignals), ("listen.fth", $"""
-            : SHUT-DOWN ( signals -- )  RECEIVE DROP  ." Stopping after signal " . CR ;
+            : SHUT-DOWN ( signals -- )  ." Listening" CR  STDOUT FLUSH-FILE THROW  RECEIVE DROP  ." Stopping after signal " . CR ;
             {Waiting}' SHUT-DOWN SIGNALS-EXECUTE
             .( Stopped) CR
             """
         ));
 
-        Assert.Equal((0, "Stopping after signal 15 \nStopped\nReleased\n", ""), await Signalled(Start(workspace, Forth, "listen.fth"), ["TERM"], cancellation));
+        Assert.Equal((0, "Listening\nStopping after signal 15 \nStopped\nReleased\n", ""), await Signalled(Start(workspace, Forth, "listen.fth"), ["Listening", "TERM"], cancellation));
     }
 
     [Fact(Timeout = 30_000)]

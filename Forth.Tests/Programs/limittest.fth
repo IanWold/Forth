@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING LARGE MEMORY
 
 : ALL-ZERO? ( addr u -- flag )  TRUE -ROT BOUNDS ?DO I @ 0= AND LOOP ;

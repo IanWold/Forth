@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING DEFLATE INFLATE
 
 : FREED ( addr u -- )  DROP FREE THROW ;

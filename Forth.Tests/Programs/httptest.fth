@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 REQUIRE net
 ALSO NET
 

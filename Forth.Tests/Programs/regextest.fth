@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING MATCH?
 
 T{ S" order 66 shipped" S" \d+" MATCH? -> TRUE }T

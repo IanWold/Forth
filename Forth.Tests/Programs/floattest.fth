@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING F>S
 
 T{ 3.9E F>S -> 3 }T

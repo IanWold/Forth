@@ -1,4 +1,9 @@
+REQUIRE tester.fth
+
 TESTING ARGC ARG NEXT-ARG SHIFT-ARGS
+
+: USE-UP-ARGUMENTS ( -- )  BEGIN  NEXT-ARG NIP 0=  UNTIL ;
+USE-UP-ARGUMENTS
 
 T{ ARGC @ -> 1 }T
 T{ 0 ARG S" ians-forth" STR= -> TRUE }T
@@ -28,12 +33,17 @@ T{ S\" S\" x\" S\" A=B\" SETENV" THROWN S\" S\" x\" S\" \" SETENV" THROWN -> -24
 TESTING HOME-DIR CONFIG-DIR CACHE-DIR
 
 T{ S" XDG_CONFIG_HOME" GETENV SAVED-CONFIG $! S" XDG_CACHE_HOME" GETENV SAVED-CACHE $! -> }T
-T{ HOME-DIR SAVE-MEM OVER FREE-LATER DROP  S" HOME" GETENV STR= -> TRUE }T
-T{ S" /custom/config" S" XDG_CONFIG_HOME" SETENV CONFIG-DIR S" /custom/config" STR= -> TRUE }T
-T{ S" relative/config" S" XDG_CONFIG_HOME" SETENV CONFIG-DIR SAVE-MEM OVER FREE-LATER DROP  HOME-DIR S" .config" PATH-JOIN STR= -> TRUE }T
-T{ S" " S" XDG_CONFIG_HOME" SETENV CONFIG-DIR SAVE-MEM OVER FREE-LATER DROP  HOME-DIR S" .config" PATH-JOIN STR= -> TRUE }T
-T{ S" /custom/cache" S" XDG_CACHE_HOME" SETENV CACHE-DIR S" /custom/cache" STR= -> TRUE }T
-T{ S" " S" XDG_CACHE_HOME" SETENV CACHE-DIR SAVE-MEM OVER FREE-LATER DROP  HOME-DIR S" .cache" PATH-JOIN STR= -> TRUE }T
+UNIX-HOME? [IF]
+    T{ HOME-DIR SAVE-MEM OVER FREE-LATER DROP  S" HOME" GETENV STR= -> TRUE }T
+    S" PLATFORM" ENVIRONMENT? DROP S" osx-" STRING-PREFIX? CONSTANT MACOS?
+    : CONFIG-IS ( addr u -- addr2 u2 )  MACOS? IF  2DROP S" Library/Application Support"  THEN  HOME-DIR 2SWAP PATH-JOIN ;
+    : CACHE-IS ( addr u -- addr2 u2 )  MACOS? IF  2DROP S" Library/Caches"  THEN  HOME-DIR 2SWAP PATH-JOIN ;
+    T{ S" /custom/config" S" XDG_CONFIG_HOME" SETENV CONFIG-DIR SAVE-MEM OVER FREE-LATER DROP  S" /custom/config" CONFIG-IS STR= -> TRUE }T
+    T{ S" relative/config" S" XDG_CONFIG_HOME" SETENV CONFIG-DIR SAVE-MEM OVER FREE-LATER DROP  S" .config" CONFIG-IS STR= -> TRUE }T
+    T{ S" " S" XDG_CONFIG_HOME" SETENV CONFIG-DIR SAVE-MEM OVER FREE-LATER DROP  S" .config" CONFIG-IS STR= -> TRUE }T
+    T{ S" /custom/cache" S" XDG_CACHE_HOME" SETENV CACHE-DIR SAVE-MEM OVER FREE-LATER DROP  S" /custom/cache" CACHE-IS STR= -> TRUE }T
+    T{ S" " S" XDG_CACHE_HOME" SETENV CACHE-DIR SAVE-MEM OVER FREE-LATER DROP  S" .cache" CACHE-IS STR= -> TRUE }T
+[THEN]
 T{ SAVED-CONFIG $@ S" XDG_CONFIG_HOME" SETENV SAVED-CACHE $@ S" XDG_CACHE_HOME" SETENV SAVED-CONFIG $FREE SAVED-CACHE $FREE -> }T
 
 TESTING SYSTEM $?
@@ -52,75 +62,85 @@ CREATE LINE 80 CHARS ALLOT
 
 TESTING SH-GET
 
-T{ S" echo Hello" SH-GET S\" Hello\n" SAME? -> TRUE }T
-T{ S" echo Wörld 😀" SH-GET S\" Wörld 😀\n" SAME? -> TRUE }T
-T{ S" printf 'a\nb'" SH-GET S\" a\nb" SAME? -> TRUE }T
-T{ S" exit 3" SH-GET S" " SAME? $? -> TRUE 3 }T
-T{ S" echo Done" SH-GET S\" Done\n" SAME? $? -> TRUE 0 }T
-T{ S" printf '\377a'" SH-GET FIRST-CHAR -> $FFFD 2 }T
-T{ S" seq 1 100000" SH-GET SWAP FREE THROW -> 588895 }T
+SH? [IF]
+    T{ S" echo Hello" SH-GET S\" Hello\n" SAME? -> TRUE }T
+    T{ S" echo Wörld 😀" SH-GET S\" Wörld 😀\n" SAME? -> TRUE }T
+    T{ S" printf 'a\nb'" SH-GET S\" a\nb" SAME? -> TRUE }T
+    T{ S" exit 3" SH-GET S" " SAME? $? -> TRUE 3 }T
+    T{ S" echo Done" SH-GET S\" Done\n" SAME? $? -> TRUE 0 }T
+    T{ S" printf '\377a'" SH-GET FIRST-CHAR -> $FFFD 2 }T
+    T{ S" seq 1 100000" SH-GET SWAP FREE THROW -> 588895 }T
+[THEN]
 
 TESTING SH-QUOTE
 
-: ECHOED ( addr u -- addr2 u2 )  SH-QUOTE S" printf %%s %s" FORMAT SH-GET ;
+SH? [IF]
+    : ECHOED ( addr u -- addr2 u2 )  SH-QUOTE S" printf %%s %s" FORMAT SH-GET ;
 
-T{ S" plain_name-1.txt" SH-QUOTE S" plain_name-1.txt" STR= S" a@b%c+d=e:f,g./h" SH-QUOTE S" a@b%c+d=e:f,g./h" STR= -> TRUE TRUE }T
-T{ S" " SH-QUOTE S" ''" STR= S" a b" SH-QUOTE S" 'a b'" STR= S" it's" SH-QUOTE S\" 'it'\\''s'" STR= -> TRUE TRUE TRUE }T
-T{ S" é" SH-QUOTE S" 'é'" STR= S" ''" SH-QUOTE S\" ''\\'''\\'''" STR= -> TRUE TRUE }T
-T{ S\" it's $HOME; \"quoted\" & `x` \\ * \n done" ECHOED S\" it's $HOME; \"quoted\" & `x` \\ * \n done" SAME? -> TRUE }T
-T{ S" ; exit 3" ECHOED S" ; exit 3" SAME? $? -> TRUE 0 }T
-T{ S" " ECHOED S" " SAME? -> TRUE }T
+    T{ S" plain_name-1.txt" SH-QUOTE S" plain_name-1.txt" STR= S" a@b%c+d=e:f,g./h" SH-QUOTE S" a@b%c+d=e:f,g./h" STR= -> TRUE TRUE }T
+    T{ S" " SH-QUOTE S" ''" STR= S" a b" SH-QUOTE S" 'a b'" STR= S" it's" SH-QUOTE S\" 'it'\\''s'" STR= -> TRUE TRUE TRUE }T
+    T{ S" é" SH-QUOTE S" 'é'" STR= S" ''" SH-QUOTE S\" ''\\'''\\'''" STR= -> TRUE TRUE }T
+    T{ S\" it's $HOME; \"quoted\" & `x` \\ * \n done" ECHOED S\" it's $HOME; \"quoted\" & `x` \\ * \n done" SAME? -> TRUE }T
+    T{ S" ; exit 3" ECHOED S" ; exit 3" SAME? $? -> TRUE 0 }T
+    T{ S" " ECHOED S" " SAME? -> TRUE }T
+[THEN]
 
 TESTING OPEN-PIPE CLOSE-PIPE
 
-T{ S" printf 'one\ntwo\n'" R/O OPEN-PIPE SWAP TO PIPE -> 0 }T
-T{ LINE 80 PIPE READ-LINE -> 3 TRUE 0 }T
-T{ LINE 3 S" one" STR= -> TRUE }T
-T{ LINE 80 PIPE READ-LINE -> 3 TRUE 0 }T
-T{ LINE 3 S" two" STR= -> TRUE }T
-T{ LINE 80 PIPE READ-LINE -> 0 FALSE 0 }T
-T{ PIPE FILE-POSITION -> 0 0 -65 }T
-T{ PIPE FILE-SIZE -> 0 0 -66 }T
-T{ 0. PIPE REPOSITION-FILE -> -73 }T
-T{ S" text" PIPE WRITE-LINE -> -76 }T
-T{ PIPE CLOSE-PIPE -> 0 0 }T
-T{ PIPE CLOSE-PIPE -> 0 -62 }T
-T{ PIPE CLOSE-FILE -> -62 }T
+SH? [IF]
+    T{ S" printf 'one\ntwo\n'" R/O OPEN-PIPE SWAP TO PIPE -> 0 }T
+    T{ LINE 80 PIPE READ-LINE -> 3 TRUE 0 }T
+    T{ LINE 3 S" one" STR= -> TRUE }T
+    T{ LINE 80 PIPE READ-LINE -> 3 TRUE 0 }T
+    T{ LINE 3 S" two" STR= -> TRUE }T
+    T{ LINE 80 PIPE READ-LINE -> 0 FALSE 0 }T
+    T{ PIPE FILE-POSITION -> 0 0 -65 }T
+    T{ PIPE FILE-SIZE -> 0 0 -66 }T
+    T{ 0. PIPE REPOSITION-FILE -> -73 }T
+    T{ S" text" PIPE WRITE-LINE -> -76 }T
+    T{ PIPE CLOSE-PIPE -> 0 0 }T
+    T{ PIPE CLOSE-PIPE -> 0 -62 }T
+    T{ PIPE CLOSE-FILE -> -62 }T
+[THEN]
 
 T{ S" exit 5" R/O OPEN-PIPE THROW CLOSE-PIPE -> 5 0 }T
 T{ S" exit 5" R/O OPEN-PIPE THROW CLOSE-FILE -> 0 }T
-T{ S" ians-forth-no-such-command 2> /dev/null" R/O OPEN-PIPE THROW CLOSE-PIPE -> 127 0 }T
+SH? [IF]  T{ S" ians-forth-no-such-command 2> /dev/null" R/O OPEN-PIPE THROW CLOSE-PIPE -> 127 0 }T  [THEN]
 T{ S" true" R/W OPEN-PIPE -> 0 -69 }T
 T{ S" true" R/W BIN OPEN-PIPE -> 0 -69 }T
 T{ STDIN CLOSE-PIPE -> 0 -62 }T
 T{ 12345 CLOSE-PIPE -> 0 -62 }T
 
-T{ S" printf '\303\251'" R/O OPEN-PIPE SWAP TO PIPE -> 0 }T
-T{ LINE 2 PIPE READ-EXACTLY -> 2 0 }T
-T{ LINE C@ LINE CHAR+ C@ PIPE CLOSE-PIPE -> 195 169 0 0 }T
-T{ S" printf '\303\251'" R/O BIN OPEN-PIPE SWAP TO PIPE -> 0 }T
-T{ LINE 2 PIPE READ-EXACTLY -> 2 0 }T
-T{ LINE C@ LINE CHAR+ C@ PIPE CLOSE-PIPE -> 195 169 0 0 }T
-T{ S" printf '\303\251'" R/O OPEN-PIPE SWAP TO PIPE -> 0 }T
-T{ PIPE UTF8 OPEN-TEXT SWAP TO OPENED -> 0 }T
-T{ LINE 80 OPENED READ-FILE -> 1 0 }T
-T{ LINE C@ OPENED CLOSE-FILE PIPE CLOSE-PIPE -> 233 0 0 0 }T
+SH? [IF]
+    T{ S" printf '\303\251'" R/O OPEN-PIPE SWAP TO PIPE -> 0 }T
+    T{ LINE 2 PIPE READ-EXACTLY -> 2 0 }T
+    T{ LINE C@ LINE CHAR+ C@ PIPE CLOSE-PIPE -> 195 169 0 0 }T
+    T{ S" printf '\303\251'" R/O BIN OPEN-PIPE SWAP TO PIPE -> 0 }T
+    T{ LINE 2 PIPE READ-EXACTLY -> 2 0 }T
+    T{ LINE C@ LINE CHAR+ C@ PIPE CLOSE-PIPE -> 195 169 0 0 }T
+    T{ S" printf '\303\251'" R/O OPEN-PIPE SWAP TO PIPE -> 0 }T
+    T{ PIPE UTF8 OPEN-TEXT SWAP TO OPENED -> 0 }T
+    T{ LINE 80 OPENED READ-FILE -> 1 0 }T
+    T{ LINE C@ OPENED CLOSE-FILE PIPE CLOSE-PIPE -> 233 0 0 0 }T
 
-T{ S" cat > piped.txt" W/O OPEN-PIPE SWAP TO PIPE -> 0 }T
-T{ S" Wörld 😀" PIPE ' WRITE-LINE CATCH NIP NIP NIP -> -12 }T
-T{ PIPE UTF8 OPEN-TEXT SWAP TO OPENED -> 0 }T
-T{ S" Wörld 😀" OPENED WRITE-LINE -> 0 }T
-T{ LINE 80 PIPE READ-LINE -> 0 0 -71 }T
-T{ OPENED CLOSE-FILE PIPE CLOSE-PIPE -> 0 0 0 }T
-T{ S" piped.txt" SLURP-FILE S\" Wörld 😀\n" SAME? -> TRUE }T
+    T{ S" cat > piped.txt" W/O OPEN-PIPE SWAP TO PIPE -> 0 }T
+    T{ S" Wörld 😀" PIPE ' WRITE-LINE CATCH NIP NIP NIP -> -12 }T
+    T{ PIPE UTF8 OPEN-TEXT SWAP TO OPENED -> 0 }T
+    T{ S" Wörld 😀" OPENED WRITE-LINE -> 0 }T
+    T{ LINE 80 PIPE READ-LINE -> 0 0 -71 }T
+    T{ OPENED CLOSE-FILE PIPE CLOSE-PIPE -> 0 0 0 }T
+    T{ S" piped.txt" SLURP-FILE S\" Wörld 😀\n" SAME? -> TRUE }T
+[THEN]
 
 CREATE BYTE 233 ,
-T{ S" cat > piped.bin" W/O BIN OPEN-PIPE SWAP TO PIPE -> 0 }T
-T{ BYTE 1 PIPE WRITE-FILE -> 0 }T
-T{ PIPE CLOSE-PIPE -> 0 0 }T
-T{ S" piped.bin" R/O BIN OPEN-FILE SWAP TO OPENED -> 0 }T
-T{ OPENED SLURP-FID FIRST-CHAR -> 233 1 }T
-T{ OPENED CLOSE-FILE -> 0 }T
+SH? [IF]
+    T{ S" cat > piped.bin" W/O BIN OPEN-PIPE SWAP TO PIPE -> 0 }T
+    T{ BYTE 1 PIPE WRITE-FILE -> 0 }T
+    T{ PIPE CLOSE-PIPE -> 0 0 }T
+    T{ S" piped.bin" R/O BIN OPEN-FILE SWAP TO OPENED -> 0 }T
+    T{ OPENED SLURP-FID FIRST-CHAR -> 233 1 }T
+    T{ OPENED CLOSE-FILE -> 0 }T
+[THEN]
 
 T{ S" exit 2" W/O OPEN-PIPE THROW CLOSE-PIPE -> 2 0 }T
 
@@ -129,19 +149,21 @@ TESTING RUN RUN-WITH RUN-ERRORS
 200000 CHARS ALLOCATE THROW CONSTANT HUGE
 HUGE 200000 CHAR x FILL
 
-T{ S" echo" S" Hello" 2 RUN S\" Hello\n" SAME? $? -> TRUE 0 }T
-T{ S" printf" S" [%s]" S\" it's \"$HOME\" & `x`; *" 3 RUN S\" [it's \"$HOME\" & `x`; *]" SAME? -> TRUE }T
-T{ S" printf" S" [%s] [%s]" S" Wörld 😀" S" " 4 RUN S" [Wörld 😀] []" SAME? -> TRUE }T
-T{ S" printf" S" \377a" 2 RUN FIRST-CHAR -> $FFFD 2 }T
-T{ S" sh" S" -c" S" exit 3" 3 RUN S" " SAME? $? -> TRUE 3 }T
-T{ S" seq" S" 1" S" 100000" 3 RUN SWAP FREE THROW -> 588895 }T
-T{ S\" pear\napple\n" S" sort" 1 RUN-WITH S\" apple\npear\n" SAME? $? -> TRUE 0 }T
-T{ S" Wörld 😀" S" cat" 1 RUN-WITH S" Wörld 😀" SAME? -> TRUE }T
-T{ S" " S" cat" 1 RUN-WITH S" " SAME? -> TRUE }T
-T{ HUGE 200000 S" cat" 1 RUN-WITH SWAP FREE THROW -> 200000 }T
-T{ HUGE 200000 S" true" 1 RUN-WITH S" " SAME? $? -> TRUE 0 }T
-T{ S" sh" S" -c" S" echo out; echo err >&2; exit 5" 3 RUN-ERRORS S\" err\n" SAME? >R S\" out\n" SAME? R> $? -> TRUE TRUE 5 }T
-T{ S" echo" S" quiet" 2 RUN-ERRORS S" " SAME? >R S\" quiet\n" SAME? R> -> TRUE TRUE }T
+SH? [IF]
+    T{ S" echo" S" Hello" 2 RUN S\" Hello\n" SAME? $? -> TRUE 0 }T
+    T{ S" printf" S" [%s]" S\" it's \"$HOME\" & `x`; *" 3 RUN S\" [it's \"$HOME\" & `x`; *]" SAME? -> TRUE }T
+    T{ S" printf" S" [%s] [%s]" S" Wörld 😀" S" " 4 RUN S" [Wörld 😀] []" SAME? -> TRUE }T
+    T{ S" printf" S" \377a" 2 RUN FIRST-CHAR -> $FFFD 2 }T
+    T{ S" sh" S" -c" S" exit 3" 3 RUN S" " SAME? $? -> TRUE 3 }T
+    T{ S" seq" S" 1" S" 100000" 3 RUN SWAP FREE THROW -> 588895 }T
+    T{ S\" pear\napple\n" S" sort" 1 RUN-WITH S\" apple\npear\n" SAME? $? -> TRUE 0 }T
+    T{ S" Wörld 😀" S" cat" 1 RUN-WITH S" Wörld 😀" SAME? -> TRUE }T
+    T{ S" " S" cat" 1 RUN-WITH S" " SAME? -> TRUE }T
+    T{ HUGE 200000 S" cat" 1 RUN-WITH SWAP FREE THROW -> 200000 }T
+    T{ HUGE 200000 S" true" 1 RUN-WITH S" " SAME? $? -> TRUE 0 }T
+    T{ S" sh" S" -c" S" echo out; echo err >&2; exit 5" 3 RUN-ERRORS S\" err\n" SAME? >R S\" out\n" SAME? R> $? -> TRUE TRUE 5 }T
+    T{ S" echo" S" quiet" 2 RUN-ERRORS S" " SAME? >R S\" quiet\n" SAME? R> -> TRUE TRUE }T
+[THEN]
 T{ S\" S\" ians-forth-no-such-program\" 1 RUN" THROWN -> -291 }T
 T{ S\" S\" ./ians-forth-no-such-program\" 1 RUN" THROWN -> -291 }T
 T{ S\" S\" ./piped.txt\" 1 RUN" THROWN -> -291 }T
@@ -163,39 +185,41 @@ TESTING OPEN-PROGRAM CLOSE-INPUT
     0 BEGIN  LINE 80 PIPE READ-LINE THROW  WHILE  DROP 1+  REPEAT  DROP
     PIPE CLOSE-PIPE THROW ;
 
-T{ S" sort" 1 R/W OPEN-PROGRAM SWAP TO PIPE -> 0 }T
-T{ S" pear" PIPE WRITE-LINE S" apple" PIPE WRITE-LINE -> 0 0 }T
-T{ PIPE CLOSE-INPUT PIPE CLOSE-INPUT -> 0 0 }T
-T{ S" fig" PIPE WRITE-LINE -> -76 }T
-T{ LINE 80 PIPE READ-LINE LINE 5 S" apple" STR= -> 5 TRUE 0 TRUE }T
-T{ LINE 80 PIPE READ-LINE LINE 4 S" pear" STR= -> 4 TRUE 0 TRUE }T
-T{ LINE 80 PIPE READ-LINE -> 0 FALSE 0 }T
-T{ PIPE CLOSE-PIPE -> 0 0 }T
-T{ PIPE CLOSE-PIPE -> 0 -62 }T
-T{ 20000 THROUGH-CAT -> 20000 0 }T
-T{ 0 THROUGH-CAT -> 0 0 }T
+SH? [IF]
+    T{ S" sort" 1 R/W OPEN-PROGRAM SWAP TO PIPE -> 0 }T
+    T{ S" pear" PIPE WRITE-LINE S" apple" PIPE WRITE-LINE -> 0 0 }T
+    T{ PIPE CLOSE-INPUT PIPE CLOSE-INPUT -> 0 0 }T
+    T{ S" fig" PIPE WRITE-LINE -> -76 }T
+    T{ LINE 80 PIPE READ-LINE LINE 5 S" apple" STR= -> 5 TRUE 0 TRUE }T
+    T{ LINE 80 PIPE READ-LINE LINE 4 S" pear" STR= -> 4 TRUE 0 TRUE }T
+    T{ LINE 80 PIPE READ-LINE -> 0 FALSE 0 }T
+    T{ PIPE CLOSE-PIPE -> 0 0 }T
+    T{ PIPE CLOSE-PIPE -> 0 -62 }T
+    T{ 20000 THROUGH-CAT -> 20000 0 }T
+    T{ 0 THROUGH-CAT -> 0 0 }T
 
-T{ S" printf" S" one\ntwo\n" 2 R/O OPEN-PROGRAM SWAP TO PIPE -> 0 }T
-T{ LINE 80 PIPE READ-LINE -> 3 TRUE 0 }T
-T{ S" text" PIPE WRITE-LINE -> -76 }T
-T{ PIPE SLURP-FID S\" two\n" SAME? -> TRUE }T
-T{ PIPE CLOSE-FILE -> 0 }T
+    T{ S" printf" S" one\ntwo\n" 2 R/O OPEN-PROGRAM SWAP TO PIPE -> 0 }T
+    T{ LINE 80 PIPE READ-LINE -> 3 TRUE 0 }T
+    T{ S" text" PIPE WRITE-LINE -> -76 }T
+    T{ PIPE SLURP-FID S\" two\n" SAME? -> TRUE }T
+    T{ PIPE CLOSE-FILE -> 0 }T
 
-T{ S" sh" S" -c" S" cat > program.txt" 3 W/O OPEN-PROGRAM SWAP TO PIPE -> 0 }T
-T{ S" Wörld 😀" PIPE ' WRITE-LINE CATCH NIP NIP NIP -> -12 }T
-T{ S" Wörld 😀" PIPE UTF8 ' WRITE-LINE OPEN-TEXT-EXECUTE -> 0 }T
-T{ LINE 80 PIPE READ-LINE -> 0 0 -71 }T
-T{ PIPE CLOSE-PIPE -> 0 0 }T
-T{ S" program.txt" SLURP-FILE S\" Wörld 😀\n" SAME? -> TRUE }T
+    T{ S" sh" S" -c" S" cat > program.txt" 3 W/O OPEN-PROGRAM SWAP TO PIPE -> 0 }T
+    T{ S" Wörld 😀" PIPE ' WRITE-LINE CATCH NIP NIP NIP -> -12 }T
+    T{ S" Wörld 😀" PIPE UTF8 ' WRITE-LINE OPEN-TEXT-EXECUTE -> 0 }T
+    T{ LINE 80 PIPE READ-LINE -> 0 0 -71 }T
+    T{ PIPE CLOSE-PIPE -> 0 0 }T
+    T{ S" program.txt" SLURP-FILE S\" Wörld 😀\n" SAME? -> TRUE }T
 
-T{ S" cat" 1 R/W BIN OPEN-PROGRAM SWAP TO PIPE -> 0 }T
-T{ BYTE 1 PIPE WRITE-FILE PIPE CLOSE-INPUT -> 0 0 }T
-T{ LINE 80 PIPE READ-FILE LINE C@ -> 1 0 233 }T
-T{ PIPE CLOSE-PIPE -> 0 0 }T
+    T{ S" cat" 1 R/W BIN OPEN-PROGRAM SWAP TO PIPE -> 0 }T
+    T{ BYTE 1 PIPE WRITE-FILE PIPE CLOSE-INPUT -> 0 0 }T
+    T{ LINE 80 PIPE READ-FILE LINE C@ -> 1 0 233 }T
+    T{ PIPE CLOSE-PIPE -> 0 0 }T
 
-T{ S" sh" S" -c" S" exit 4" 3 R/W OPEN-PROGRAM THROW CLOSE-PIPE -> 4 0 }T
+    T{ S" sh" S" -c" S" exit 4" 3 R/W OPEN-PROGRAM THROW CLOSE-PIPE -> 4 0 }T
+[THEN]
 T{ S" ians-forth-no-such-program" 1 R/W OPEN-PROGRAM -> 0 -291 }T
-T{ S" cat" 1 3 OPEN-PROGRAM -> 0 -69 }T
+SH? [IF]  T{ S" cat" 1 3 OPEN-PROGRAM -> 0 -69 }T  [THEN]
 T{ S\" S\" \" 1 R/W OPEN-PROGRAM" THROWN -> -24 }T
 T{ S\" R/W OPEN-PROGRAM" THROWN -> -4 }T
 T{ STDOUT CLOSE-INPUT 12345 CLOSE-INPUT -> -62 -62 }T
@@ -229,10 +253,12 @@ T{ 2 3 1000 ' + TIMEOUT-EXECUTE -> 5 }T
 T{ ' SPIN 50 LIMITED -> -292 }T
 T{ ' SPIN 0 LIMITED -> -292 }T
 T{ ' NAP 50 LIMITED -> -292 }T
-T{ S" true" SYSTEM ' SLEEP-RUN 50 LIMITED $? -> -292 137 }T
-T{ S" true" SYSTEM ' SLEEP-SYSTEM 50 LIMITED $? -> -292 137 }T
-T{ S" true" SYSTEM ' SLEEP-SHELL 50 LIMITED $? -> -292 137 }T
-T{ ' SLEEP-READ 50 LIMITED PIPE CLOSE-FILE -> -292 0 }T
+SH? [IF]
+    T{ S" true" SYSTEM ' SLEEP-RUN 50 LIMITED $? -> -292 137 }T
+    T{ S" true" SYSTEM ' SLEEP-SYSTEM 50 LIMITED $? -> -292 137 }T
+    T{ S" true" SYSTEM ' SLEEP-SHELL 50 LIMITED $? -> -292 137 }T
+    T{ ' SLEEP-READ 50 LIMITED PIPE CLOSE-FILE -> -292 0 }T
+[THEN]
 T{ ' BACKTRACK 100 LIMITED -> -292 }T
 T{ ' BACKTRACK-REPLACE 100 LIMITED -> -292 }T
 T{ ' BACKTRACK-EACH 100 LIMITED -> -292 }T
@@ -290,27 +316,29 @@ VARIABLE CHILD-SAW
 : CAUGHT-IN ( addr u xt -- code )  ['] PROGRAM-DIR-EXECUTE CATCH DUP IF NIP NIP NIP THEN ;
 
 T{ S" children/inner" MAKE-DIR -> 0 }T
-T{ S\" #!/bin/sh\necho from inner\n" S" children/inner/hello.sh" SPIT-FILE -> }T
-T{ 8 BASE ! 755 DECIMAL S" children/inner/hello.sh" SET-FILE-MODE -> 0 }T
-T{ S" children" ' IN-CHILDREN? PROGRAM-DIR-EXECUTE -> TRUE }T
-T{ IN-HERE? -> TRUE }T
-T{ S" children" ' NESTED PROGRAM-DIR-EXECUTE -> TRUE }T
-T{ S" children" ' NESTED-FULL PROGRAM-DIR-EXECUTE -> TRUE }T
-T{ S" children" ' NESTED-EMPTY PROGRAM-DIR-EXECUTE -> TRUE }T
-T{ S" " ' IN-HERE? PROGRAM-DIR-EXECUTE -> TRUE }T
-T{ S" children" ' FAILING CAUGHT-IN IN-HERE? -> 99 TRUE }T
-T{ S" children/inner" ' RUN-HELLO PROGRAM-DIR-EXECUTE S\" from inner\n" SAME? -> TRUE }T
-T{ S" children" S" children" ' PWD-SHELL PROGRAM-DIR-EXECUTE NAMED? -> TRUE }T
-T{ S" children" S" children" ' PWD-PRINTED PROGRAM-DIR-EXECUTE NAMED? -> TRUE }T
-T{ S" children" S" children" ' PWD-PIPE PROGRAM-DIR-EXECUTE NAMED? -> TRUE }T
-T{ S" children" S" children" ' PWD-PROGRAM PROGRAM-DIR-EXECUTE NAMED? -> TRUE }T
-T{ S" children" S" children" ' PWD-ERRORS PROGRAM-DIR-EXECUTE NAMED? -> TRUE }T
-T{ S" children" S" children" ' PWD-WITH PROGRAM-DIR-EXECUTE NAMED? -> TRUE }T
-T{ S" children" PLACE SWAP CHARS MOVE -> }T
-T{ PLACE 8 ' MOVED PROGRAM-DIR-EXECUTE -> TRUE }T
-T{ S" children" ' STARTS-CHILD PROGRAM-DIR-EXECUTE CHILD-SAW @ -> TRUE }T
-T{ S" ln" S" -s" S" children/inner" S" linked" 4 RUN S" " SAME? -> TRUE }T
-T{ S" linked/.." ' IN-CHILDREN? PROGRAM-DIR-EXECUTE -> TRUE }T
+SH? [IF]
+    T{ S\" #!/bin/sh\necho from inner\n" S" children/inner/hello.sh" SPIT-FILE -> }T
+    T{ 8 BASE ! 755 DECIMAL S" children/inner/hello.sh" SET-FILE-MODE -> 0 }T
+    T{ S" children" ' IN-CHILDREN? PROGRAM-DIR-EXECUTE -> TRUE }T
+    T{ IN-HERE? -> TRUE }T
+    T{ S" children" ' NESTED PROGRAM-DIR-EXECUTE -> TRUE }T
+    T{ S" children" ' NESTED-FULL PROGRAM-DIR-EXECUTE -> TRUE }T
+    T{ S" children" ' NESTED-EMPTY PROGRAM-DIR-EXECUTE -> TRUE }T
+    T{ S" " ' IN-HERE? PROGRAM-DIR-EXECUTE -> TRUE }T
+    T{ S" children" ' FAILING CAUGHT-IN IN-HERE? -> 99 TRUE }T
+    T{ S" children/inner" ' RUN-HELLO PROGRAM-DIR-EXECUTE S\" from inner\n" SAME? -> TRUE }T
+    T{ S" children" S" children" ' PWD-SHELL PROGRAM-DIR-EXECUTE NAMED? -> TRUE }T
+    T{ S" children" S" children" ' PWD-PRINTED PROGRAM-DIR-EXECUTE NAMED? -> TRUE }T
+    T{ S" children" S" children" ' PWD-PIPE PROGRAM-DIR-EXECUTE NAMED? -> TRUE }T
+    T{ S" children" S" children" ' PWD-PROGRAM PROGRAM-DIR-EXECUTE NAMED? -> TRUE }T
+    T{ S" children" S" children" ' PWD-ERRORS PROGRAM-DIR-EXECUTE NAMED? -> TRUE }T
+    T{ S" children" S" children" ' PWD-WITH PROGRAM-DIR-EXECUTE NAMED? -> TRUE }T
+    T{ S" children" PLACE SWAP CHARS MOVE -> }T
+    T{ PLACE 8 ' MOVED PROGRAM-DIR-EXECUTE -> TRUE }T
+    T{ S" children" ' STARTS-CHILD PROGRAM-DIR-EXECUTE CHILD-SAW @ -> TRUE }T
+    T{ S" ln" S" -s" S" children/inner" S" linked" 4 RUN S" " SAME? -> TRUE }T
+    T{ S" linked/.." ' IN-CHILDREN? PROGRAM-DIR-EXECUTE -> TRUE }T
+[THEN]
 
 T{ S" children/missing" ' RUN-PWD CAUGHT-IN -> -291 }T
 T{ S" children/missing" ' PWD-SYSTEM CAUGHT-IN -> -291 }T
@@ -349,32 +377,34 @@ VARIABLE SECOND-SEEN
 : FIRST-RUN ( -- )  S" first" S" IANS_FORTH_CHILD" ['] SLOW-SEEN PROGRAM-ENV-EXECUTE S\" first\n" SAME? FIRST-SEEN ! ;
 : SECOND-RUN ( -- )  S" second" S" IANS_FORTH_CHILD" ['] SLOW-SEEN PROGRAM-ENV-EXECUTE S\" second\n" SAME? SECOND-SEEN ! ;
 
-T{ S" from the parent" S" IANS_FORTH_CHILD" ' CHILD-VALUE PROGRAM-ENV-EXECUTE S\" from the parent\n" SAME? -> TRUE }T
-T{ CHILD-VALUE S" " SAME? $? -> TRUE 1 }T
-T{ S" inside" S" IANS_FORTH_CHILD" ' PARENT-VALUE PROGRAM-ENV-EXECUTE -> 0 }T
-T{ S" Wörld 😀" S" IANS_FORTH_CHILD" ' CHILD-VALUE PROGRAM-ENV-EXECUTE S\" Wörld 😀\n" SAME? -> TRUE }T
-T{ S" 1" S" IANS_FORTH_ONE" ' WITH-TWO PROGRAM-ENV-EXECUTE S\" 1 2\n" SAME? -> TRUE }T
-T{ S" 1" S" IANS_FORTH_ONE" ' WITH-THREE PROGRAM-ENV-EXECUTE S\" 3\n" SAME? -> TRUE }T
-T{ S" 1" S" IANS_FORTH_ONE" ' FAILING ENV-CAUGHT  BOTH S\" \n" SAME? -> 99 TRUE }T
-T{ S" set" S" IANS_FORTH_CHILD" SETENV -> }T
-T{ S" " S" IANS_FORTH_CHILD" ' CHILD-VALUE PROGRAM-ENV-EXECUTE S" " SAME? $? -> TRUE 1 }T
-T{ CHILD-VALUE S\" set\n" SAME? -> TRUE }T
-T{ S" " S" IANS_FORTH_CHILD" SETENV -> }T
-T{ S" shell" S" IANS_FORTH_CHILD" ' CHILD-SHELL PROGRAM-ENV-EXECUTE S\" shell\n" SAME? -> TRUE }T
-T{ S" system" S" IANS_FORTH_CHILD" ' CHILD-PRINTED PROGRAM-ENV-EXECUTE S\" system\n" SAME? -> TRUE }T
-T{ S" pipe" S" IANS_FORTH_CHILD" ' CHILD-PIPE PROGRAM-ENV-EXECUTE S\" pipe\n" SAME? -> TRUE }T
-T{ S" program" S" IANS_FORTH_CHILD" ' CHILD-PROGRAM PROGRAM-ENV-EXECUTE S\" program\n" SAME? -> TRUE }T
-T{ S" both" S" IANS_FORTH_CHILD" ' IN-CHILDREN PROGRAM-ENV-EXECUTE S\" children\nboth\n" SAME? -> TRUE }T
-T{ S" value" PLACE SWAP CHARS MOVE -> }T
-T{ PLACE 5 S" IANS_FORTH_CHILD" ' OTHER-VALUE PROGRAM-ENV-EXECUTE S\" value\n" SAME? -> TRUE }T
-T{ S" inside" S" IANS_FORTH_CHILD" ' STARTS-CHILD-ENV PROGRAM-ENV-EXECUTE CHILD-SAW @ -> TRUE }T
-T{ ' FIRST-RUN FIRST-ENV START-TASK  ' SECOND-RUN SECOND-ENV START-TASK  FIRST-ENV JOIN SECOND-ENV JOIN  FIRST-SEEN @ SECOND-SEEN @ -> TRUE TRUE }T
+SH? [IF]
+    T{ S" from the parent" S" IANS_FORTH_CHILD" ' CHILD-VALUE PROGRAM-ENV-EXECUTE S\" from the parent\n" SAME? -> TRUE }T
+    T{ CHILD-VALUE S" " SAME? $? -> TRUE 1 }T
+    T{ S" inside" S" IANS_FORTH_CHILD" ' PARENT-VALUE PROGRAM-ENV-EXECUTE -> 0 }T
+    T{ S" Wörld 😀" S" IANS_FORTH_CHILD" ' CHILD-VALUE PROGRAM-ENV-EXECUTE S\" Wörld 😀\n" SAME? -> TRUE }T
+    T{ S" 1" S" IANS_FORTH_ONE" ' WITH-TWO PROGRAM-ENV-EXECUTE S\" 1 2\n" SAME? -> TRUE }T
+    T{ S" 1" S" IANS_FORTH_ONE" ' WITH-THREE PROGRAM-ENV-EXECUTE S\" 3\n" SAME? -> TRUE }T
+    T{ S" 1" S" IANS_FORTH_ONE" ' FAILING ENV-CAUGHT  BOTH S\" \n" SAME? -> 99 TRUE }T
+    T{ S" set" S" IANS_FORTH_CHILD" SETENV -> }T
+    T{ S" " S" IANS_FORTH_CHILD" ' CHILD-VALUE PROGRAM-ENV-EXECUTE S" " SAME? $? -> TRUE 1 }T
+    T{ CHILD-VALUE S\" set\n" SAME? -> TRUE }T
+    T{ S" " S" IANS_FORTH_CHILD" SETENV -> }T
+    T{ S" shell" S" IANS_FORTH_CHILD" ' CHILD-SHELL PROGRAM-ENV-EXECUTE S\" shell\n" SAME? -> TRUE }T
+    T{ S" system" S" IANS_FORTH_CHILD" ' CHILD-PRINTED PROGRAM-ENV-EXECUTE S\" system\n" SAME? -> TRUE }T
+    T{ S" pipe" S" IANS_FORTH_CHILD" ' CHILD-PIPE PROGRAM-ENV-EXECUTE S\" pipe\n" SAME? -> TRUE }T
+    T{ S" program" S" IANS_FORTH_CHILD" ' CHILD-PROGRAM PROGRAM-ENV-EXECUTE S\" program\n" SAME? -> TRUE }T
+    T{ S" both" S" IANS_FORTH_CHILD" ' IN-CHILDREN PROGRAM-ENV-EXECUTE S\" children\nboth\n" SAME? -> TRUE }T
+    T{ S" value" PLACE SWAP CHARS MOVE -> }T
+    T{ PLACE 5 S" IANS_FORTH_CHILD" ' OTHER-VALUE PROGRAM-ENV-EXECUTE S\" value\n" SAME? -> TRUE }T
+    T{ S" inside" S" IANS_FORTH_CHILD" ' STARTS-CHILD-ENV PROGRAM-ENV-EXECUTE CHILD-SAW @ -> TRUE }T
+    T{ ' FIRST-RUN FIRST-ENV START-TASK  ' SECOND-RUN SECOND-ENV START-TASK  FIRST-ENV JOIN SECOND-ENV JOIN  FIRST-SEEN @ SECOND-SEEN @ -> TRUE TRUE }T
 
-T{ S\" #!/bin/sh\necho tool\n" S" children/inner/ians-forth-tool" SPIT-FILE -> }T
-T{ 8 BASE ! 755 DECIMAL S" children/inner/ians-forth-tool" SET-FILE-MODE -> 0 }T
-T{ S" ians-forth-tool" 1 ' RUN CATCH NIP NIP NIP -> -291 }T
-T{ S" children/inner" FULL-PATH S" PATH" ' RUN-TOOL PROGRAM-ENV-EXECUTE S\" tool\n" SAME? -> TRUE }T
-T{ S" " S" PATH" ' RUN-ECHO PROGRAM-ENV-EXECUTE -> -291 }T
+    T{ S\" #!/bin/sh\necho tool\n" S" children/inner/ians-forth-tool" SPIT-FILE -> }T
+    T{ 8 BASE ! 755 DECIMAL S" children/inner/ians-forth-tool" SET-FILE-MODE -> 0 }T
+    T{ S" ians-forth-tool" 1 ' RUN CATCH NIP NIP NIP -> -291 }T
+    T{ S" children/inner" FULL-PATH S" PATH" ' RUN-TOOL PROGRAM-ENV-EXECUTE S\" tool\n" SAME? -> TRUE }T
+    T{ S" " S" PATH" ' RUN-ECHO PROGRAM-ENV-EXECUTE -> -291 }T
+[THEN]
 
 T{ S" x" S" " ' DUP ENV-CAUGHT -> -24 }T
 T{ S" x" S" A=B" ' DUP ENV-CAUGHT -> -24 }T
@@ -393,38 +423,42 @@ VARIABLE #ERROR-LINES
     0 PIPE [: 2DROP 1+ ;] EACH-LINE  ERRORS-READER JOIN  #ERROR-LINES @  PIPE CLOSE-PIPE THROW ;
 
 T{ R/O PIPE-ERRORS R/O = R/O BIN PIPE-ERRORS R/O PIPE-ERRORS BIN = -> FALSE TRUE }T
-T{ S" sh" S" -c" S" echo out; echo err >&2" 3 R/O PIPE-ERRORS OPEN-PROGRAM SWAP TO PIPE -> 0 }T
-T{ PIPE PROGRAM-ERRORS SLURP-FID S\" err\n" SAME? -> TRUE }T
-T{ PIPE SLURP-FID S\" out\n" SAME? -> TRUE }T
-T{ PIPE PROGRAM-ERRORS PIPE PROGRAM-ERRORS = -> TRUE }T
-T{ PIPE PROGRAM-ERRORS DUP CLOSE-FILE SWAP LINE 80 ROT READ-FILE -> 0 0 0 }T
-T{ PIPE PROGRAM-ERRORS TO OPENED  PIPE CLOSE-PIPE -> 0 0 }T
-T{ LINE 80 OPENED READ-FILE -> 0 -70 }T
-T{ OPENED ' PROGRAM-ERRORS CATCH NIP -> -37 }T
-T{ STDIN ' PROGRAM-ERRORS CATCH NIP -> -37 }T
-T{ S" true" R/O OPEN-PIPE THROW DUP ' PROGRAM-ERRORS CATCH NIP SWAP CLOSE-PIPE -> -37 0 0 }T
-T{ S" echo oops >&2" R/O PIPE-ERRORS OPEN-PIPE SWAP TO PIPE -> 0 }T
-T{ PIPE PROGRAM-ERRORS SLURP-FID S\" oops\n" SAME? PIPE CLOSE-PIPE -> TRUE 0 0 }T
-T{ S" true" R/W PIPE-ERRORS OPEN-PIPE -> 0 -69 }T
-T{ S" sh" S" -c" S" cat > /dev/null; echo done >&2; exit 3" 3 W/O PIPE-ERRORS OPEN-PROGRAM SWAP TO PIPE -> 0 }T
-T{ S" ignored" PIPE WRITE-LINE PIPE CLOSE-INPUT -> 0 0 }T
-T{ PIPE PROGRAM-ERRORS SLURP-FID S\" done\n" SAME? PIPE CLOSE-PIPE -> TRUE 3 0 }T
-T{ S" sh" S" -c" S" echo err >&2; echo out" 3 R/O PIPE-ERRORS OPEN-PROGRAM THROW DUP SLURP-FID S\" out\n" SAME? SWAP CLOSE-PIPE -> TRUE 0 0 }T
-T{ NOISY -> 300000 300000 0 }T
+SH? [IF]
+    T{ S" sh" S" -c" S" echo out; echo err >&2" 3 R/O PIPE-ERRORS OPEN-PROGRAM SWAP TO PIPE -> 0 }T
+    T{ PIPE PROGRAM-ERRORS SLURP-FID S\" err\n" SAME? -> TRUE }T
+    T{ PIPE SLURP-FID S\" out\n" SAME? -> TRUE }T
+    T{ PIPE PROGRAM-ERRORS PIPE PROGRAM-ERRORS = -> TRUE }T
+    T{ PIPE PROGRAM-ERRORS DUP CLOSE-FILE SWAP LINE 80 ROT READ-FILE -> 0 0 0 }T
+    T{ PIPE PROGRAM-ERRORS TO OPENED  PIPE CLOSE-PIPE -> 0 0 }T
+    T{ LINE 80 OPENED READ-FILE -> 0 -70 }T
+    T{ OPENED ' PROGRAM-ERRORS CATCH NIP -> -37 }T
+    T{ STDIN ' PROGRAM-ERRORS CATCH NIP -> -37 }T
+    T{ S" true" R/O OPEN-PIPE THROW DUP ' PROGRAM-ERRORS CATCH NIP SWAP CLOSE-PIPE -> -37 0 0 }T
+    T{ S" echo oops >&2" R/O PIPE-ERRORS OPEN-PIPE SWAP TO PIPE -> 0 }T
+    T{ PIPE PROGRAM-ERRORS SLURP-FID S\" oops\n" SAME? PIPE CLOSE-PIPE -> TRUE 0 0 }T
+    T{ S" true" R/W PIPE-ERRORS OPEN-PIPE -> 0 -69 }T
+    T{ S" sh" S" -c" S" cat > /dev/null; echo done >&2; exit 3" 3 W/O PIPE-ERRORS OPEN-PROGRAM SWAP TO PIPE -> 0 }T
+    T{ S" ignored" PIPE WRITE-LINE PIPE CLOSE-INPUT -> 0 0 }T
+    T{ PIPE PROGRAM-ERRORS SLURP-FID S\" done\n" SAME? PIPE CLOSE-PIPE -> TRUE 3 0 }T
+    T{ S" sh" S" -c" S" echo err >&2; echo out" 3 R/O PIPE-ERRORS OPEN-PROGRAM THROW DUP SLURP-FID S\" out\n" SAME? SWAP CLOSE-PIPE -> TRUE 0 0 }T
+    T{ NOISY -> 300000 300000 0 }T
+[THEN]
 
 TESTING STOP-PROGRAM
 
-T{ S" sleep" S" 60" 2 R/O OPEN-PROGRAM SWAP TO PIPE -> 0 }T
-T{ PIPE STOP-PROGRAM PIPE CLOSE-PIPE -> 0 143 0 }T
-T{ PIPE STOP-PROGRAM STDIN STOP-PROGRAM 12345 STOP-PROGRAM -> -62 -62 -62 }T
-T{ S" cat" 1 W/O OPEN-PROGRAM THROW DUP STOP-PROGRAM SWAP CLOSE-PIPE -> 0 143 0 }T
-T{ S" sh" S" -c" S" trap 'echo tidied; exit 5' TERM; echo ready; while :; do sleep 0.05; done" 3 R/O OPEN-PROGRAM SWAP TO PIPE -> 0 }T
-T{ LINE 80 PIPE READ-LINE LINE 5 S" ready" STR= -> 5 TRUE 0 TRUE }T
-T{ PIPE STOP-PROGRAM -> 0 }T
-T{ LINE 80 PIPE READ-LINE LINE 6 S" tidied" STR= -> 6 TRUE 0 TRUE }T
-T{ PIPE CLOSE-PIPE -> 5 0 }T
-T{ S" echo done" R/O OPEN-PIPE THROW TO PIPE  PIPE SLURP-FID S\" done\n" SAME? -> TRUE }T
-T{ 100 MS PIPE STOP-PROGRAM PIPE CLOSE-PIPE -> 0 0 0 }T
+SH? [IF]
+    T{ S" sleep" S" 60" 2 R/O OPEN-PROGRAM SWAP TO PIPE -> 0 }T
+    T{ PIPE STOP-PROGRAM PIPE CLOSE-PIPE -> 0 143 0 }T
+    T{ PIPE STOP-PROGRAM STDIN STOP-PROGRAM 12345 STOP-PROGRAM -> -62 -62 -62 }T
+    T{ S" cat" 1 W/O OPEN-PROGRAM THROW DUP STOP-PROGRAM SWAP CLOSE-PIPE -> 0 143 0 }T
+    T{ S" sh" S" -c" S" trap 'echo tidied; exit 5' TERM; echo ready; while :; do sleep 0.05; done" 3 R/O OPEN-PROGRAM SWAP TO PIPE -> 0 }T
+    T{ LINE 80 PIPE READ-LINE LINE 5 S" ready" STR= -> 5 TRUE 0 TRUE }T
+    T{ PIPE STOP-PROGRAM -> 0 }T
+    T{ LINE 80 PIPE READ-LINE LINE 6 S" tidied" STR= -> 6 TRUE 0 TRUE }T
+    T{ PIPE CLOSE-PIPE -> 5 0 }T
+    T{ S" echo done" R/O OPEN-PIPE THROW TO PIPE  PIPE SLURP-FID S\" done\n" SAME? -> TRUE }T
+    T{ 100 MS PIPE STOP-PROGRAM PIPE CLOSE-PIPE -> 0 0 0 }T
+[THEN]
 T{ S" STOP-PROGRAM" THROWN -> -4 }T
 
 TESTING STOPPING PROGRAMS
@@ -438,13 +472,15 @@ TESTING STOPPING PROGRAMS
 : WAITED ( -- )  S" sh" S" -c" S" sleep 0.2; exit 6" 3 R/O ['] DROP OPEN-PROGRAM-EXECUTE ;
 : TOO-LONG ( -- code )  S" head" S" -c" S" 17000000" S" /dev/zero" 4 ['] RUN CATCH >R 2DROP 2DROP 2DROP 2DROP DROP R> ;
 
-T{ S" true" SYSTEM ' SLEEPS-FAILING ELAPSED 2000 < $? -> 42 TRUE 137 }T
-T{ S" true" SYSTEM ' PIPE-FAILING ELAPSED 2000 < $? -> 42 TRUE 137 }T
-T{ ' SCOPED-FAILURE ELAPSED 2000 < -> 43 TRUE }T
-T{ ' SCOPED-RETURN ELAPSED 150 > -> 0 TRUE }T
-T{ ' WAITED ELAPSED 150 > $? -> 0 TRUE 6 }T
-T{ S" true" SYSTEM TOO-LONG $? -> -59 137 }T
-T{ S" seq" S" 1" S" 1000000" 3 RUN SWAP FREE THROW $? -> 6888896 0 }T
+SH? [IF]
+    T{ S" true" SYSTEM ' SLEEPS-FAILING ELAPSED 2000 < $? -> 42 TRUE 137 }T
+    T{ S" true" SYSTEM ' PIPE-FAILING ELAPSED 2000 < $? -> 42 TRUE 137 }T
+    T{ ' SCOPED-FAILURE ELAPSED 2000 < -> 43 TRUE }T
+    T{ ' SCOPED-RETURN ELAPSED 150 > -> 0 TRUE }T
+    T{ ' WAITED ELAPSED 150 > $? -> 0 TRUE 6 }T
+    T{ S" true" SYSTEM TOO-LONG $? -> -59 137 }T
+    T{ S" seq" S" 1" S" 1000000" 3 RUN SWAP FREE THROW $? -> 6888896 0 }T
+[THEN]
 
 TESTING SIGNALS SIGNALS-EXECUTE
 
@@ -471,12 +507,14 @@ VARIABLE ECHOES
     FALSE 100 0 DO  S" line" R@ WRITE-LINE THROW  10 MS  ECHOES $@ NIP IF DROP TRUE LEAVE THEN  LOOP
     R> CLOSE-PIPE THROW DROP ;
 
-T{ ' SORTED >STRING-EXECUTE S\" apple\npear\n" SAME? -> TRUE }T
-T{ ' THROUGH-WRITES >STRING-EXECUTE SWAP FREE THROW -> 700000 }T
-T{ ' ACCENTS >STRING-EXECUTE OVER C@ >R SWAP FREE THROW R> -> 200000 233 }T
-T{ S" " ECHOES $! ' SORTED ECHOES $>FILE DUP >R OUTFILE-EXECUTE R> CLOSE-FILE ECHOES $@ S\" apple\npear\n" STR= -> 0 TRUE }T
-T{ S" " ECHOES $! ' EARLY ECHOES $>FILE DUP >R OUTFILE-EXECUTE R> CLOSE-FILE -> TRUE 0 }T
-T{ ECHOES $FREE -> }T
+SH? [IF]
+    T{ ' SORTED >STRING-EXECUTE S\" apple\npear\n" SAME? -> TRUE }T
+    T{ ' THROUGH-WRITES >STRING-EXECUTE SWAP FREE THROW -> 700000 }T
+    T{ ' ACCENTS >STRING-EXECUTE OVER C@ >R SWAP FREE THROW R> -> 200000 233 }T
+    T{ S" " ECHOES $! ' SORTED ECHOES $>FILE DUP >R OUTFILE-EXECUTE R> CLOSE-FILE ECHOES $@ S\" apple\npear\n" STR= -> 0 TRUE }T
+    T{ S" " ECHOES $! ' EARLY ECHOES $>FILE DUP >R OUTFILE-EXECUTE R> CLOSE-FILE -> TRUE 0 }T
+    T{ ECHOES $FREE -> }T
+[THEN]
 
 TESTING SLURP-FILE SPIT-FILE SLURP-FID
 
@@ -502,7 +540,7 @@ T{ OPENED SLURP-FID S" " SAME? -> TRUE }T
 T{ OPENED CLOSE-FILE -> 0 }T
 T{ S" OPENED SLURP-FID" THROWN -> -37 }T
 T{ S" STDOUT SLURP-FID" THROWN -> -37 }T
-T{ S" printf piped" R/O OPEN-PIPE THROW DUP SLURP-FID S" piped" SAME? SWAP CLOSE-PIPE -> TRUE 0 0 }T
+SH? [IF]  T{ S" printf piped" R/O OPEN-PIPE THROW DUP SLURP-FID S" piped" SAME? SWAP CLOSE-PIPE -> TRUE 0 0 }T  [THEN]
 
 TESTING EACH-LINE
 
@@ -548,7 +586,7 @@ T{ S" lines.txt" R/O OPEN-FILE SWAP TO OPENED -> 0 }T
 T{ 0 OPENED ' LAST-LENGTH EACH-LINE -> 1000 }T
 T{ OPENED CLOSE-FILE -> 0 }T
 
-T{ 0 S" seq 1 1000" R/O OPEN-PIPE THROW DUP >R ' COUNT-LINE EACH-LINE R> CLOSE-PIPE -> 1000 0 0 }T
+SH? [IF]  T{ 0 S" seq 1 1000" R/O OPEN-PIPE THROW DUP >R ' COUNT-LINE EACH-LINE R> CLOSE-PIPE -> 1000 0 0 }T  [THEN]
 
 TESTING RND RANDOM SEED!
 
@@ -606,5 +644,7 @@ T{ UTIME DROP 1700000000000000 > -> TRUE }T
 T{ UTIME DROP 20 MS UTIME DROP SWAP - 20000 < -> FALSE }T
 T{ COUNTER COUNTER SWAP - 0< -> FALSE }T
 T{ COUNTER 20 MS COUNTER SWAP - 20 < -> FALSE }T
+
+S" children" DELETE-TREE THROW  SH? [IF]  S" linked" DELETE-FILE THROW  S" piped.bin" DELETE-FILE THROW  S" piped.txt" DELETE-FILE THROW  S" program.txt" DELETE-FILE THROW  [THEN]  S" lines.txt" DELETE-FILE THROW  S" slurp.txt" DELETE-FILE THROW
 
 CR .( End of system tests) CR

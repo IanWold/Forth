@@ -20,10 +20,6 @@ public class StandardFloatSuite() : Suite(Runner, null, Adapted) {
     public const string Adapted = "fpio-test.4th";
 }
 
-public class ExtendedSuite() : Suite(Runner) {
-    public const string Runner = "Forth.Tests/Programs/runtests.fth";
-}
-
 public class SupplementalSuite() : Suite(Runner) {
     public const string Runner = "Forth.Tests/Supplemental/runtests.fth";
 }
@@ -49,7 +45,6 @@ public abstract partial class Suite {
 
     protected Suite(string runner, string? root = null, params string[] apart) {
         WebServer.Start();
-        SerialPair.Share();
         failures = Assess(Path.Combine(root ?? Root, runner), GetType().Name, apart);
     }
 

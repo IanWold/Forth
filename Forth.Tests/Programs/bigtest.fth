@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING BIG >BIG BIG>
 
 : GOOGOL ( B: -- b )  BIG 10 100 B** ;

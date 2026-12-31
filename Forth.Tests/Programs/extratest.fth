@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING -ROT CLEARSTACK
 
 T{ 1 2 3 -ROT -> 3 1 2 }T

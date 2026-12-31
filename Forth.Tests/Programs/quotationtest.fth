@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING [: ;]
 
 : TWICE ( x xt -- x )  DUP >R EXECUTE R> EXECUTE ;

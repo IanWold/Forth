@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING LOCALS|
 
 : SWAPPED LOCALS| B A | B A ;

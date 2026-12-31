@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING streams carry bytes
 
 CREATE STREAM-BYTES 256 CHARS ALLOT

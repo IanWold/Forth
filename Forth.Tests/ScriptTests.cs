@@ -3,6 +3,7 @@ using System.Formats.Tar;
 using System.Globalization;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -281,6 +282,7 @@ public partial class ScriptTests {
     }
 
     [Fact(Timeout = 30_000)]
+    [UnsupportedOSPlatform("windows")]
     public async Task EditOpensTheEditor() {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Uses a shell script as the editor.");
 

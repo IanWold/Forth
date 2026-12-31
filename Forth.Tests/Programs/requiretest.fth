@@ -1,4 +1,4 @@
-INCLUDE tester.fth
+REQUIRE tester.fth
 
 TESTING PACKAGES IN THE PROJECT
 

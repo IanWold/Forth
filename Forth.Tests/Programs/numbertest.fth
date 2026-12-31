@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING POPCOUNT CLZ CTZ
 
 T{ 0 POPCOUNT -> 0 }T

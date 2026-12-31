@@ -26,7 +26,7 @@ public class PackageVersionTests {
         var error = Assert.IsType<Error>(Include(main, "0.9.0").Value);
 
         Assert.Equal(Errors.NewerVersion, error.Code);
-        Assert.Equal($"{Path.GetRelativePath(Environment.CurrentDirectory, main)}:1:1: error: REQUIRE: greet needs Ian's Forth 1.0.0 or newer, and this is 0.9.0. [-277]", error.Message);
+        Assert.EndsWith("main.fth:1:1: error: REQUIRE: greet needs Ian's Forth 1.0.0 or newer, and this is 0.9.0. [-277]", error.Message, StringComparison.Ordinal);
         Assert.IsType<Error>(Include(main, "1.0.0-beta.2").Value);
         Assert.IsType<Ok>(Include(main, "1.0.0").Value);
         Assert.IsType<Ok>(Include(main, "1.10.0").Value);

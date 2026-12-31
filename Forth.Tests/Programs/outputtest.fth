@@ -1,10 +1,4 @@
-S" output.txt" R/O OPEN-FILE THROW CONSTANT OUTPUT-FILE
-CREATE OUTPUT 16384 CHARS ALLOT
-
-: T{ ( -- )  OUTPUT-FILE FILE-SIZE THROW OUTPUT-FILE REPOSITION-FILE THROW T{ ;
-: PRINTED ( -- addr u )  OUTPUT DUP 16384 OUTPUT-FILE READ-FILE THROW ;
-: PRINTS ( addr u -- flag )  PRINTED STR= ;
-: MENTIONS ( addr u -- flag )  PRINTED 2SWAP SEARCH NIP NIP ;
+REQUIRE tester.fth
 
 TESTING . U. .R U.R
 
@@ -100,7 +94,7 @@ T{ SEVEN ? S" 7 " PRINTS -> TRUE }T
 TESTING ~~
 
 : CHECKED ( -- )  ~~ ;
-T{ 1 2 CHECKED S\" outputtest.fth:102: <2> 1 2\n" MENTIONS -> 1 2 TRUE }T
+T{ 1 2 CHECKED S\" outputtest.fth:96: <2> 1 2\n" MENTIONS -> 1 2 TRUE }T
 T{ 1 2 ~~ S\" : <2> 1 2\n" MENTIONS -> 1 2 TRUE }T
 T{ 255 HEX ~~ DECIMAL S\" : <1> FF\n" MENTIONS -> 255 TRUE }T
 T{ 3 1.5E ~~ S\" : <1> 3 F: <1> 1.5\n" MENTIONS -> 3 TRUE 1.5E }T

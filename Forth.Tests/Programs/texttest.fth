@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING N>S
 
 : BAD-BASE ( xt -- n )  BASE @ >R 1 BASE ! 5 SWAP CATCH NIP R> BASE ! ;

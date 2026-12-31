@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING SPARKLINE
 
 CREATE SALES  3 , 5 , 9 , 4 , 12 , 7 ,
@@ -327,3 +329,5 @@ T{ DRAW DRAW PRINTED NIP -> 32 2 * }T
 
 ERASE-DRAWING
 PREVIOUS
+
+S" picturetest.png" DELETE-FILE THROW  S" picturetest.svg" DELETE-FILE THROW

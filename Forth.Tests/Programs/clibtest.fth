@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING C-LIBRARY ADD-LIB C-FUNCTION with every type
 
 MARKER CT-FORGET
