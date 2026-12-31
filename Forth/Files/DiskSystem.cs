@@ -91,16 +91,31 @@ internal class DiskSystem(State state) : FileSystem {
     public override void Delete(string path) {
         Refuse();
 
-        if (!File.Exists(path)) {
+        if (File.Exists(path)) {
+            File.Delete(path);
+        }
+        else if (FolderLink(path)) {
+            Directory.Delete(path);
+        }
+        else {
             throw new FileNotFoundException();
         }
-
-        File.Delete(path);
     }
 
     public override void Rename(string from, string to) {
         Refuse();
-        File.Move(from, to);
+
+        if (!FolderLink(from)) {
+            File.Move(from, to);
+            return;
+        }
+
+        try {
+            Directory.Move(from, to);
+        }
+        catch (DirectoryNotFoundException missing) {
+            throw new IOException($"Could not find a part of the path '{Path.GetFullPath(to)}'.", missing);
+        }
     }
 
     public override void Replace(string from, string to) {
@@ -110,7 +125,7 @@ internal class DiskSystem(State state) : FileSystem {
             throw new UnauthorizedAccessException("Requires files outside the program, since files inside it can't be changed.");
         }
 
-        if (Directory.Exists(from)) {
+        if (Directory.Exists(from) && !FolderLink(from)) {
             throw new IOException($"Requires a file, but {from} is a folder.");
         }
 
@@ -232,4 +247,7 @@ internal class DiskSystem(State state) : FileSystem {
             throw new Refusal(Errors.Inspecting());
         }
     }
+
+    private static bool FolderLink(string path) =>
+        new DirectoryInfo(path) is { Exists: true } folder && folder.LinkTarget is not null;
 }

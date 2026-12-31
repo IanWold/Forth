@@ -428,7 +428,7 @@ static int Test(string[] arguments, bool cover, Output output, Input input, Json
         var interpreter = new Interpreter(
             running,
             input,
-            ["ians-forth", file],
+            ["ians-forth"],
             report is null ? ConsoleTerminal.TryCreate() : null,
             message => ReportError(output, message)
         ) {

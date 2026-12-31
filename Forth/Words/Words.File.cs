@@ -231,6 +231,8 @@ internal static partial class Words {
                 S" example.txt" DELETE-FILE .  \ 0
                 S" example.txt" DELETE-FILE .  \ -64
 
+            Given a link, it deletes the link rather than what it leads to, whether that's a file, a folder or nothing.
+
             Under FILE-SYSTEM-EXECUTE, it deletes the file from that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
 
             See also: CREATE-FILE, RENAME-FILE, FILE-STATUS
@@ -253,6 +255,7 @@ internal static partial class Words {
                 S" new.txt" DELETE-FILE THROW
 
             It doesn't work if there's already a file with the new name, so use REPLACE-FILE to replace one, as Gforth's RENAME-FILE does.
+            Given a link, it renames the link rather than what it leads to, whether that's a file, a folder or nothing.
 
             Under FILE-SYSTEM-EXECUTE, it renames the file in that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
 
@@ -284,6 +287,7 @@ internal static partial class Words {
             It never copies, so both names have to be on the same file system.
             A file in the system's folder for temporary files often can't replace one in your home folder for that reason, which is why REPLACE-FILE-EXECUTE writes the new file beside the old one.
             It takes the names in the same order as RENAME-FILE, which refuses to replace a file.
+            Given a link as the first string, it moves the link into place rather than what it leads to, whether that's a file, a folder or nothing.
 
             Under FILE-SYSTEM-EXECUTE, it replaces the file in that file system instead of the disk, which only works for DISK and MEMORY-SYSTEM.
 
