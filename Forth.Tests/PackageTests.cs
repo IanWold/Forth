@@ -773,8 +773,7 @@ public class PackageTests {
             files.Add(($"app/packages/{Path.GetRelativePath(fixtures, file).Replace('\\', '/')}", await File.ReadAllTextAsync(file, cancellation)));
         }
 
-        files.Add(("app/ttester.fs", await File.ReadAllTextAsync(Path.Combine(Suite.Root, "forth-standard-test-suite/src/ttester.fs"), cancellation)));
-        files.Add(("app/tester.fth", (await File.ReadAllTextAsync(Path.Combine(programs, "tester.fth"), cancellation)).Replace("../../forth-standard-test-suite/src/ttester.fs", "ttester.fs")));
+        files.Add(("app/tester.fth", await File.ReadAllTextAsync(Path.Combine(programs, "tester.fth"), cancellation)));
         files.Add(("app/requiretest.fth", await File.ReadAllTextAsync(Path.Combine(programs, "requiretest.fth"), cancellation)));
         files.Add(("app/cover-test.fth", "REQUIRE tally\n: TALLY-TWICE ( n -- n+2 )  TALLY-UP TALLY-UP ;\nT{ 1 TALLY-TWICE -> 3 }T\n"));
 

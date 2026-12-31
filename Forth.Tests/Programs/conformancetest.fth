@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 REQUIRE iotest
 ALSO NET
 

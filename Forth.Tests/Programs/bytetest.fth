@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING >BASE32 BASE32>
 
 T{ S" " >BASE32 NIP -> 0 }T

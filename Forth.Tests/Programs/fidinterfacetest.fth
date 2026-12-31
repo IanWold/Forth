@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING READER WRITER CLOSER SEEKER
 
 BEGIN-IMPLEMENTATION DRIP
@@ -336,5 +338,7 @@ T{ HELP READ-FILE S" It's the selector of READER" MENTIONS -> TRUE }T
 T{ HELP DRIP S" Makes a value of READER, WRITER and CLOSER from x" MENTIONS -> TRUE }T
 T{ HELP DRIP S" The value is yours, and stays open until you close it with CLOSE-FILE." MENTIONS -> TRUE }T
 T{ SEE DRIP S" READER IMPLEMENTATION" MENTIONS -> TRUE }T
+
+S" fidinterface.txt" DELETE-FILE THROW
 
 CR .( End of file id interface tests) CR

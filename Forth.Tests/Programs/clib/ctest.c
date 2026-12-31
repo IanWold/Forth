@@ -12,6 +12,7 @@
 #define EXPORT __declspec(dllexport)
 #define STDCALL __stdcall
 #else
+#include <dlfcn.h>
 #include <errno.h>
 #include <pthread.h>
 #include <time.h>
@@ -303,9 +304,18 @@ EXPORT void sleep_ms(int32_t ms) {
     }
 }
 
-EXPORT int32_t announce_usleep(uint32_t microseconds) {
+static void *announce_nap(void *data) {
+    (void)data;
+    usleep(100000);
     fputs("Napping\n", stdout);
     fflush(stdout);
+    return NULL;
+}
+
+EXPORT int32_t announce_usleep(uint32_t microseconds) {
+    pthread_t thread;
+    pthread_create(&thread, NULL, announce_nap, NULL);
+    pthread_detach(thread);
     return usleep(microseconds);
 }
 
@@ -313,6 +323,37 @@ EXPORT int32_t fail_after(int32_t ms, int32_t code) {
     sleep_ms(ms);
     errno = code;
     return -1;
+}
+
+static void (*result_int)(void *, int);
+static int (*create_function)(void *, const char *, int, int, void *, void (*)(void *, int, void **), void *, void *, void *);
+
+static void announce_query(void *context, int count, void **values) {
+    (void)count;
+    (void)values;
+    fputs("Querying\n", stdout);
+    fflush(stdout);
+    result_int(context, 1);
+}
+
+static int add_announce(void *db, char **message, const void *routines) {
+    (void)message;
+    (void)routines;
+    return create_function(db, "announce", 0, 1, NULL, announce_query, NULL, NULL, NULL);
+}
+
+EXPORT int32_t announce_queries(const char *library) {
+    void *sqlite = dlopen(library, RTLD_NOW);
+    int (*auto_extension)(void (*)(void)) = sqlite ? (int (*)(void (*)(void)))dlsym(sqlite, "sqlite3_auto_extension") : NULL;
+
+    result_int = sqlite ? (void (*)(void *, int))dlsym(sqlite, "sqlite3_result_int") : NULL;
+    create_function = sqlite ? (int (*)(void *, const char *, int, int, void *, void (*)(void *, int, void **), void *, void *, void *))dlsym(sqlite, "sqlite3_create_function_v2") : NULL;
+
+    if (!auto_extension || !result_int || !create_function) {
+        return -1;
+    }
+
+    return auto_extension((void (*)(void))add_announce);
 }
 #endif
 

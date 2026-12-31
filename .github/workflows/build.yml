@@ -170,8 +170,16 @@ jobs:
         if grep -qE ' left [0-9]+ (blocks? of memory allocated|files? open)' "$RUNNER_TEMP/httptest.txt"; then exit 1; fi
     - name: Test TLS sockets against github.com
       run: |
-        output/ians-forth --test Forth.Tests/Programs/tlstest.fth | tee "$RUNNER_TEMP/tlstest.txt"
-        if grep -qE ' left [0-9]+ (blocks? of memory allocated|files? open)' "$RUNNER_TEMP/tlstest.txt"; then exit 1; fi
+        for attempt in 1 2 3; do
+          status=0
+          output/ians-forth --test Forth.Tests/Programs/tlstest.fth > "$RUNNER_TEMP/tlstest.txt" || status=$?
+          cat "$RUNNER_TEMP/tlstest.txt"
+          if grep -qE ' left [0-9]+ (blocks? of memory allocated|files? open)' "$RUNNER_TEMP/tlstest.txt"; then status=1; fi
+          if [ "$status" = 0 ]; then exit 0; fi
+          echo "Attempt $attempt of 3 failed with exit status $status."
+          if [ "$attempt" != 3 ]; then sleep 10; fi
+        done
+        exit 1
     - name: Test the sqlite package against the system's SQLite
       run: output/ians-forth --test Forth.Tests/Programs/sqlitetest.fth
     - name: Leave the packages out of coverage
@@ -179,54 +187,72 @@ jobs:
         report=$(output/ians-forth --test --cover Forth.Tests/Programs/scripts/cover-packages.fth)
         echo "$report"
         grep -q "The one definition ran." <<< "$report"
-    - name: Test the hashes against published vectors
+    - name: Test the hashes against published vectors and .NET's results
       run: output/ians-forth --test Forth.Tests/Programs/vectortest.fth
-    - name: Show WinHTTP's raw headers
-      if: runner.os == 'Windows'
-      timeout-minutes: 2
-      continue-on-error: true
+    - name: Test the words that differ between systems
+      timeout-minutes: 5
       run: |
-        sed 's/NATIVE>BYTES KEPT/NATIVE>BYTES KEPT  2DUP >HEX TYPE CR/' Packages/net/net.fth > net-showing.fth
-        cat > headers.fth <<'EOF'
-        ALSO NET
-        REQUIRE ./net-showing.fth
-        0 CREATE-SERVER VALUE DOOR
-        CREATE LINE 4096 CHARS ALLOT
-        VARIABLE REPLY
-        : ANSWER ( fileid -- )
-            BEGIN  DUP LINE 4096 ROT READ-LINE THROW  WHILE  2 <  UNTIL  ELSE  DROP  THEN
-            REPLY $@ ROT WRITE-FILE THROW ;
-        : SERVING ( -- )  DOOR ['] ANSWER SERVE-ON ;
-        TASK SERVER  SERVER CONSTRUCT  ' SERVING SERVER START-TASK
-        5000 TO HTTP-TIMEOUT
-        : SHOW ( addr u -- )
-            REPLY $!  DOOR SERVER-PORT S" http://localhost:%d/" FORMAT ['] HTTP-GET CATCH
-            ?DUP IF  >R 2DROP R>  DUP ERROR$ TYPE CR  ELSE  >R DROP FREE THROW R>  THEN  . CR ;
-        .( Folded: ) CR  S\" HTTP/1.1 200 OK\r\nX-Folded: one\r\n two\r\n\tthree\r\nContent-Length: 2\r\n\r\nok" SHOW
-        .( Cut after the status line: ) CR  S\" HTTP/1.1 200 OK\r\n" SHOW
-        .( No headers: ) CR  S\" HTTP/1.1 200 OK\r\n\r\nok" SHOW
-        .( Version 1.7: ) CR  S\" HTTP/1.7 200 OK\r\nContent-Length: 2\r\n\r\nok" SHOW
-        BYE
+        root=$(pwd)
+        tests="filetest foldertest filesystemtest systemtest clocktest datetest servetest nettest"
+        for test in $tests; do
+          mkdir -p "$RUNNER_TEMP/os/$test"
+          (
+            cd "$RUNNER_TEMP/os/$test"
+            status=0
+            TEST_OUTPUT=output.txt "$root/output/ians-forth" --test "$root/Forth.Tests/Programs/$test.fth" > output.txt 2>&1 < /dev/null || status=$?
+            echo "$status" > status.txt
+          ) &
+        done
+        wait
+        failed=0
+        for test in $tests; do
+          status=$(cat "$RUNNER_TEMP/os/$test/status.txt")
+          echo "$test.fth: $(grep -E 'tests? passed' "$RUNNER_TEMP/os/$test/output.txt" | tail -1) Exit status $status."
+          if [ "$status" != 0 ]; then
+            cat "$RUNNER_TEMP/os/$test/output.txt"
+            failed=1
+          fi
+        done
+        exit "$failed"
+    - name: Test Windows' exit statuses
+      if: runner.os == 'Windows'
+      timeout-minutes: 3
+      run: |
+        clang -O1 -o "$RUNNER_TEMP/console-events.exe" Forth.Tests/Programs/clib/console-events.c -luser32
+        cat > "$RUNNER_TEMP/waiting.fth" <<'EOF'
+        : GOODBYE ( x -- )  DROP ." Released" CR ;
+        0 ' GOODBYE EXECUTE-LATER DROP
+        .( Waiting) CR  STDOUT FLUSH-FILE THROW
+        60000 MS
+        .( Never) CR
         EOF
-        timeout 20 output/ians-forth headers.fth || echo "Exit code $?, and 124 means it hung."
+        set +o pipefail
+        output/ians-forth -e ': YES ( -- )  BEGIN  ." y" CR  AGAIN ;  YES' | head -n 1 > /dev/null
+        closed=${PIPESTATUS[0]}
+        set -o pipefail
+        echo "A closed output pipe: exit status $closed."
+        failed=0
+        [ "$closed" = 141 ] || failed=1
+        for event in c break close; do
+          expected=130
+          [ "$event" = close ] && expected=143
+          status=0
+          printed=$("$RUNNER_TEMP/console-events.exe" "$event" output/ians-forth.exe "$RUNNER_TEMP/waiting.fth") || status=$?
+          echo "$printed"
+          echo "The $event event: exit status $status."
+          [ "$status" = "$expected" ] || failed=1
+          [ "$event" = close ] || grep -q Released <<< "$printed" || failed=1
+        done
+        exit "$failed"
     - name: Test the readers of untrusted input
       timeout-minutes: 3
       run: output/ians-forth --test Forth.Tests/Programs/untrustedtest.fth
-    - name: Compare the hashes with .NET's
-      env:
-        IANS_FORTH: ${{ github.workspace }}/output/ians-forth
-      run: dotnet test --project Forth.Tests --filter-class Forth.Tests.HashComparisonTests
     - name: Publish without the SHA instructions
       if: matrix.without-sha
       run: dotnet publish Forth/Forth.csproj -c Release -r ${{ matrix.platform }} -p:IlcInstructionSet=${{ matrix.without-sha }} -o output-without-sha
-    - name: Test the hashes against published vectors on the binary without the SHA instructions
+    - name: Test the hashes against published vectors and .NET's results on the binary without the SHA instructions
       if: matrix.without-sha
       run: output-without-sha/ians-forth --test Forth.Tests/Programs/vectortest.fth
-    - name: Compare the hashes with .NET's on the binary without the SHA instructions
-      if: matrix.without-sha
-      env:
-        IANS_FORTH: ${{ github.workspace }}/output-without-sha/ians-forth
-      run: dotnet test --project Forth.Tests --filter-class Forth.Tests.HashComparisonTests
     - name: Test the reference applications
       run: for app in Examples/*/project.fth; do (cd "$(dirname "$app")" && ../../output/ians-forth --test tests/*.fth) || exit 1; done
     - name: Run the reference applications as commands from another folder

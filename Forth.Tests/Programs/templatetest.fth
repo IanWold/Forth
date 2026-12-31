@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING TEMPLATE
 
 : RENDERS ( i*x xt addr u -- flag )  2>R >STRING-EXECUTE 2DUP 2R> STR= >R DROP FREE THROW R> ;

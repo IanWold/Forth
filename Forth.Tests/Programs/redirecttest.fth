@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING OUTFILE-EXECUTE >STRING-EXECUTE
 
 : CAPTURED ( addr1 u1 addr2 u2 -- flag )  2OVER STR= >R DROP FREE THROW R> ;
@@ -71,5 +73,7 @@ TESTING what still goes to the screen
 T{ ' PAINTED >STRING-EXECUTE S" red" CAPTURED -> TRUE }T
 T{ ' SHELL >STRING-EXECUTE S" from-shell" CAPTURED -> TRUE }T
 T{ ' LISTING >STRING-EXECUTE DROP 2 S\" x\n" CAPTURED -> TRUE }T
+
+S" closed.txt" DELETE-FILE THROW  S" piped.txt" DELETE-FILE THROW  S" redirected.txt" DELETE-FILE THROW
 
 CR .( End of redirect tests) CR

@@ -4,14 +4,6 @@ using System.Text;
 namespace Forth.Tests;
 
 public class SerialPair : IDisposable {
-    private static readonly Lazy<SerialPair> Shared = new(() => {
-        var pair = new SerialPair();
-        Environment.SetEnvironmentVariable("TEST_SERIAL_A", pair.First);
-        Environment.SetEnvironmentVariable("TEST_SERIAL_B", pair.Second);
-
-        return pair;
-    });
-
     private readonly int[] terminals = new int[2];
     private readonly int[] holders = new int[2];
     private readonly string[] names = new string[2];
@@ -42,12 +34,6 @@ public class SerialPair : IDisposable {
 
     public string First => names[0];
     public string Second => names[1];
-
-    public static void Share() {
-        if (OperatingSystem.IsLinux()) {
-            _ = Shared.Value;
-        }
-    }
 
     public void HangUp() {
         if (closed) {

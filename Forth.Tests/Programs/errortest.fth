@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING STACK UNDERFLOW
 
 T{ S" DROP" THROWN -> -4 }T
@@ -300,14 +302,14 @@ S" Too windy." EXCEPTION CONSTANT TOO-WINDY
 
 T{ ' GAUGE CATCH -> -24 }T
 T{ -24 ERROR$ S" Requires a wind speed." STR= -> TRUE }T
-T{ -24 ERROR-LOCATION S" WIND-ERROR (" S" errortest.fth:290:53)" PLACED? -> TRUE }T
+T{ -24 ERROR-LOCATION S" WIND-ERROR (" S" errortest.fth:292:53)" PLACED? -> TRUE }T
 T{ ' CALIBRATE CATCH -> -38 }T
 T{ -38 ERROR$ S" Unable to calibrate: File not found: no-such-gauge.json" STR= -> TRUE }T
-T{ -38 ERROR-LOCATION S" READ-GAUGE (" S" errortest.fth:292:45)" PLACED? -> TRUE }T
+T{ -38 ERROR-LOCATION S" READ-GAUGE (" S" errortest.fth:294:45)" PLACED? -> TRUE }T
 T{ ' RECALIBRATE CATCH -38 ERROR$ S" Unable to start: Unable to calibrate: File not found: no-such-gauge.json" STR= -> -38 TRUE }T
 T{ ' KEEPS-MESSAGE CATCH -38 ERROR$ S" File not found: no-such-gauge.json" STR= -> -38 TRUE }T
 T{ ' NEW-CODE CATCH 7 ERROR$ S" Gauge seven failed." STR= -> 7 TRUE }T
-T{ 7 ERROR-LOCATION S" NEW-CODE (" S" errortest.fth:296:70)" PLACED? -> TRUE }T
+T{ 7 ERROR-LOCATION S" NEW-CODE (" S" errortest.fth:298:70)" PLACED? -> TRUE }T
 T{ ' REWORDS-LATER CATCH -38 ERROR$ S" Too late: File not found: no-such-gauge.json" STR= -> -38 TRUE }T
 T{ 5 0 S" Unused" THROW$ -> 5 }T
 T{ 0 ERROR$ NIP -> 0 }T
@@ -316,7 +318,7 @@ T{ 12345 ERROR-LOCATION NIP -> 0 }T
 T{ TOO-WINDY ERROR$ S" Too windy." STR= -> TRUE }T
 T{ TOO-WINDY S" " ' THROW$ CATCH NIP NIP NIP TOO-WINDY ERROR$ S" Too windy." STR= -> TOO-WINDY TRUE }T
 T{ S\" 99 S\" Thrown outside a definition.\" THROW$" THROWN 99 ERROR$ S" Thrown outside a definition." STR= -> 99 TRUE }T
-T{ S" no-such-gauge.json" ' SLURP-FILE CATCH NIP NIP -38 ERROR-LOCATION S" " S" errortest.fth:319:40" PLACED? -> -38 TRUE }T
+T{ S" no-such-gauge.json" ' SLURP-FILE CATCH NIP NIP -38 ERROR-LOCATION S" " S" errortest.fth:321:40" PLACED? -> -38 TRUE }T
 T{ 1 -1 3 ' THROW$ CATCH NIP NIP NIP -> -9 }T
 T{ 1 ' THROW$ CATCH -> 1 -4 }T
 
@@ -324,7 +326,7 @@ TASK GAUGE-TASK  GAUGE-TASK CONSTRUCT
 
 T{ ' GAUGE GAUGE-TASK START-TASK  GAUGE-TASK ' JOIN CATCH NIP -> -24 }T
 T{ -24 ERROR$ S" Requires a wind speed." STR= -> TRUE }T
-T{ -24 ERROR-LOCATION S" WIND-ERROR (" S" errortest.fth:290:53) in task GAUGE-TASK" PLACED? -> TRUE }T
+T{ -24 ERROR-LOCATION S" WIND-ERROR (" S" errortest.fth:292:53) in task GAUGE-TASK" PLACED? -> TRUE }T
 
 TESTING THROW and THROW$ again in the definition that caught the error
 
@@ -360,28 +362,28 @@ CREATE SPANS  3 FLOATS ALLOT  1E SPANS F!  2E SPANS FLOAT+ F!  3E SPANS 2 FLOATS
 
 T{ SIGHTINGS -> TRUE TRUE TRUE }T
 T{ ' HUSHED-THEN-NAMED CATCH -24 ERROR$ S" Invalid numeric argument." STR= -> -24 TRUE }T
-T{ -24 ERROR-LOCATION S" NO-NUMBER (" S" errortest.fth:332:25)" PLACED? -> TRUE }T
+T{ -24 ERROR-LOCATION S" NO-NUMBER (" S" errortest.fth:334:25)" PLACED? -> TRUE }T
 T{ ' HUSHED-THEN-THROWN CATCH -24 ERROR$ S" Invalid numeric argument." STR= -> -24 TRUE }T
-T{ -24 ERROR-LOCATION S" HUSHED-THEN-THROWN (" S" errortest.fth:341:42)" PLACED? -> TRUE }T
+T{ -24 ERROR-LOCATION S" HUSHED-THEN-THROWN (" S" errortest.fth:343:42)" PLACED? -> TRUE }T
 T{ ' HUSHED-THEN-REWORDED CATCH -24 ERROR$ S" Requires a wingspan." STR= -> -24 TRUE }T
-T{ -24 ERROR-LOCATION S" HUSHED-THEN-REWORDED (" S" errortest.fth:342:69)" PLACED? -> TRUE }T
+T{ -24 ERROR-LOCATION S" HUSHED-THEN-REWORDED (" S" errortest.fth:344:69)" PLACED? -> TRUE }T
 T{ ' PASSES-ON CATCH -24 ERROR$ S" Requires a bird's name." STR= -> -24 TRUE }T
-T{ -24 ERROR-LOCATION S" NO-BIRD (" S" errortest.fth:331:51)" PLACED? -> TRUE }T
+T{ -24 ERROR-LOCATION S" NO-BIRD (" S" errortest.fth:333:51)" PLACED? -> TRUE }T
 T{ ' RELAYS CATCH -24 ERROR$ S" Unable to log the sighting: Requires a bird's name." STR= -> -24 TRUE }T
-T{ -24 ERROR-LOCATION S" NO-BIRD (" S" errortest.fth:331:51)" PLACED? -> TRUE }T
+T{ -24 ERROR-LOCATION S" NO-BIRD (" S" errortest.fth:333:51)" PLACED? -> TRUE }T
 T{ ' TIDIED CATCH -24 ERROR$ S" Unable to log the sighting: Requires a bird's name." STR= -> -24 TRUE }T
-T{ -24 ERROR-LOCATION S" NO-BIRD (" S" errortest.fth:331:51)" PLACED? -> TRUE }T
+T{ -24 ERROR-LOCATION S" NO-BIRD (" S" errortest.fth:333:51)" PLACED? -> TRUE }T
 T{ ' TIDIED-BADLY CATCH -24 ERROR$ S" Unable to log the sighting: Requires a bird's name." STR= -> -24 TRUE }T
-T{ -24 ERROR-LOCATION S" NO-BIRD (" S" errortest.fth:331:51)" PLACED? -> TRUE }T
+T{ -24 ERROR-LOCATION S" NO-BIRD (" S" errortest.fth:333:51)" PLACED? -> TRUE }T
 T{ ' CATCHES-AGAIN CATCH -24 ERROR$ S" Requires a wingspan." STR= -> -24 TRUE }T
-T{ -24 ERROR-LOCATION S" CATCHES-AGAIN (" S" errortest.fth:350:99)" PLACED? -> TRUE }T
+T{ -24 ERROR-LOCATION S" CATCHES-AGAIN (" S" errortest.fth:352:99)" PLACED? -> TRUE }T
 T{ ' TRIES CATCH -24 ERROR$ S" Unable to log the sighting." STR= -> -24 TRUE }T
-T{ -24 ERROR-LOCATION S" TRIES (" S" errortest.fth:352:73)" PLACED? -> TRUE }T
+T{ -24 ERROR-LOCATION S" TRIES (" S" errortest.fth:354:73)" PLACED? -> TRUE }T
 T{ ' TRIES-QUOTED CATCH -24 ERROR$ S" Unable to log the sighting." STR= -> -24 TRUE }T
-T{ -24 ERROR-LOCATION S" TRIES-QUOTED (" S" errortest.fth:353:96)" PLACED? -> TRUE }T
+T{ -24 ERROR-LOCATION S" TRIES-QUOTED (" S" errortest.fth:355:96)" PLACED? -> TRUE }T
 T{ QUOTED-CAUSE S" Requires a bird's name." STR= -> TRUE }T
 T{ 1000 RECORDS -24 ERROR$ S" Unable to record: Requires a wingspan." STR= -> TRUE }T
-T{ -24 ERROR-LOCATION S" NO-WING (" S" errortest.fth:333:48)" PLACED? -> TRUE }T
+T{ -24 ERROR-LOCATION S" NO-WING (" S" errortest.fth:335:48)" PLACED? -> TRUE }T
 T{ ' MEASURED CATCH -24 ERROR$ S" Requires a percentage from 0 to 100, not 100.5." STR= -> -24 TRUE }T
 T{ ' NO-BIRD CATCH ' NO-NUMBER CATCH -24 ERROR$ S" Invalid numeric argument." STR= -> -24 -24 TRUE }T
 T{ ' EXECUTES-THROW CATCH -24 ERROR$ S" Requires a bird's name." STR= -> -24 TRUE }T

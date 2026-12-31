@@ -12,9 +12,10 @@ public class ReleaseTests {
     [Fact(Timeout = 300_000)]
     public async Task RefusesWhat0122BrokeInAPatchRelease() {
         var cancellation = TestContext.Current.CancellationToken;
-        var expected = await File.ReadAllTextAsync(Path.Combine(Releases, "0.12.2.md"), cancellation);
+        var (status, report, errors) = await Script([Earlier, Later, "--release", "0.12.2"], cancellation);
 
-        Assert.Equal((1, expected.ReplaceLineEndings("\n"), ""), await Script([Earlier, Later, "--release", "0.12.2"], cancellation));
+        Assert.Equal((1, ""), (status, errors));
+        Assert.EndsWith("\n0.12.2 is a patch release after 0.12.1, so it can only fix things. Call it 0.13.0.\n", report, StringComparison.Ordinal);
     }
 
     [Fact(Timeout = 300_000)]

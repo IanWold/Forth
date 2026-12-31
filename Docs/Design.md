@@ -849,7 +849,7 @@ Code whose mistakes are security problems is either maintained elsewhere, by peo
 Encryption and signatures come from libsodium, through the crypto package, and HTTPS and OPEN-TLS-SOCKET use the system's TLS through the net package, over libcurl on Linux and macOS and WinHTTP and Schannel on Windows, which trust the certificates the system does.
 The WebSocket framing above them is the package's own, and its tests send it frames that break the protocol, which it refuses.
 
-The hashes, HMAC and PBKDF2 are Ian's Forth's own code, and the tests check them on every platform that Ian's Forth ships for, against NIST's and Wycheproof's published vectors, the RFCs' examples, and .NET's results for random inputs.
+The hashes, HMAC and PBKDF2 are Ian's Forth's own code, and the tests check them on every platform that Ian's Forth ships for, against NIST's and Wycheproof's published vectors, the RFCs' examples, and a file of .NET's results for random inputs, which .NET made once and a test checks again on every build.
 They stay Ian's Forth's own, as Go, Java and Zig keep theirs, for three reasons.
 They're fixed algorithms with no parsing in them, so a system library's stream of fixes rarely touches them, and the code is short, memory-safe, and takes the same time whatever the data.
 .NET's would add about a millisecond to every run that hashes, which includes every project with packages, since REQUIRE checks the lock file's hashes.

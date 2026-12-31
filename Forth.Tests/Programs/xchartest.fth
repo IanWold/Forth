@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING CHAR [CHAR] AND CHARACTER LITERALS
 
 : GRIN ( -- char )  [CHAR] 😀 ;

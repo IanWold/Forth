@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING ENVIRONMENT?
 
 : KNOWN? ( addr u -- flag )  ENVIRONMENT? DUP IF NIP THEN ;

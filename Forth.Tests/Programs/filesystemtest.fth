@@ -1,3 +1,5 @@
+REQUIRE tester.fth
+
 TESTING DISK MEMORY-SYSTEM FILE-SYSTEM IMPLEMENTS?
 
 T{ DISK FILE-SYSTEM IMPLEMENTS? MEMORY-SYSTEM FILE-SYSTEM IMPLEMENTS? -> TRUE TRUE }T
@@ -18,15 +20,19 @@ VARIABLE PLANTED
     S" Hidden" S" .hidden/secret.txt" SPIT-FILE ;
 
 T{ S" fstree" MAKE-DIR S" fstree" SET-DIR -> 0 0 }T
-T{ PLANT S" zip -qX inner.zip notes.txt" SYSTEM $? -> 0 }T
+T{ PLANT -> }T
+SH? [IF]  T{ S" zip -qX inner.zip notes.txt" SYSTEM $? -> 0 }T  [THEN]
 T{ S" .." SET-DIR -> 0 }T
-T{ S" cd fstree && zip -qrX ../fstree.zip . && tar czf ../fstree.tgz . && tar cf ../fstree.tar index.html css" SYSTEM $? -> 0 }T
+SH? [IF]  T{ S" cd fstree && zip -qrX ../fstree.zip . && tar czf ../fstree.tgz . && tar cf ../fstree.tar index.html css" SYSTEM $? -> 0 }T  [THEN]
 
 MEMORY-SYSTEM VALUE MEMORY-TREE
 0 VALUE INNER-ZIP
 : PLANT-INNER ( -- )  S" inner.zip" W/O BIN CREATE-FILE THROW  INNER-ZIP OVER COPY-FID THROW  CLOSE-FILE THROW ;
-T{ S" fstree/inner.zip" R/O BIN OPEN-FILE THROW TO INNER-ZIP -> }T
-T{ MEMORY-TREE ' PLANT FILE-SYSTEM-EXECUTE  MEMORY-TREE ' PLANT-INNER FILE-SYSTEM-EXECUTE  INNER-ZIP CLOSE-FILE -> 0 }T
+T{ MEMORY-TREE ' PLANT FILE-SYSTEM-EXECUTE -> }T
+SH? [IF]
+    T{ S" fstree/inner.zip" R/O BIN OPEN-FILE THROW TO INNER-ZIP -> }T
+    T{ MEMORY-TREE ' PLANT-INNER FILE-SYSTEM-EXECUTE  INNER-ZIP CLOSE-FILE -> 0 }T
+[THEN]
 
 0 VALUE TREE-ZIP-FILE
 0 VALUE ZIP-TREE
@@ -34,10 +40,12 @@ T{ MEMORY-TREE ' PLANT FILE-SYSTEM-EXECUTE  MEMORY-TREE ' PLANT-INNER FILE-SYSTE
 0 VALUE TGZ-TREE
 0 VALUE TREE-TAR-FILE
 0 VALUE TAR-TREE
-T{ S" fstree.zip" R/O BIN OPEN-FILE THROW TO TREE-ZIP-FILE  TREE-ZIP-FILE ZIP-SYSTEM TO ZIP-TREE -> }T
-T{ S" fstree.tgz" R/O BIN OPEN-FILE THROW TO TREE-TGZ-FILE  TREE-TGZ-FILE TAR-SYSTEM TO TGZ-TREE -> }T
-T{ S" fstree.tar" R/O OPEN-FILE THROW TO TREE-TAR-FILE  TREE-TAR-FILE TAR-SYSTEM TO TAR-TREE -> }T
-T{ ZIP-TREE FILE-SYSTEM IMPLEMENTS? TGZ-TREE FILE-SYSTEM IMPLEMENTS? TAR-TREE READER IMPLEMENTS? -> TRUE TRUE FALSE }T
+SH? [IF]
+    T{ S" fstree.zip" R/O BIN OPEN-FILE THROW TO TREE-ZIP-FILE  TREE-ZIP-FILE ZIP-SYSTEM TO ZIP-TREE -> }T
+    T{ S" fstree.tgz" R/O BIN OPEN-FILE THROW TO TREE-TGZ-FILE  TREE-TGZ-FILE TAR-SYSTEM TO TGZ-TREE -> }T
+    T{ S" fstree.tar" R/O OPEN-FILE THROW TO TREE-TAR-FILE  TREE-TAR-FILE TAR-SYSTEM TO TAR-TREE -> }T
+    T{ ZIP-TREE FILE-SYSTEM IMPLEMENTS? TGZ-TREE FILE-SYSTEM IMPLEMENTS? TAR-TREE READER IMPLEMENTS? -> TRUE TRUE FALSE }T
+[THEN]
 
 : IN-FSTREE ( addr u -- addr2 u2 )  S" fstree/%s" FORMAT ;
 
@@ -103,10 +111,12 @@ T{ ' TREE-INCLUDES ON-EXAMINED -> 111 }T
 T{ ' TREE-STATUS ON-EXAMINED -> 0 0 -67 TRUE FALSE TRUE FALSE }T
 T{ ' TREE-FOLDER ON-EXAMINED S" style.css " STR= -> TRUE }T
 T{ ' TREE-GLOB ON-EXAMINED S" notes.txt index.html page.html " STR= -> TRUE }T
-T{ ' TREE-INNER ON-EXAMINED S" notes.txt " STR= -> TRUE }T
-T{ TREE-TOP TOP-NAMES STR= -> 0 TRUE }T
+SH? [IF]
+    T{ ' TREE-INNER ON-EXAMINED S" notes.txt " STR= -> TRUE }T
+    T{ TREE-TOP TOP-NAMES STR= -> 0 TRUE }T
+[THEN]
 T{ TREE-STYLE TREE-KINDS -> TRUE TRUE 0 FALSE 0 FALSE -67 }T
-T{ ' TREE-WALK ON-EXAMINED WALKED-NAMES STR= -> 0 TRUE }T
+SH? [IF]  T{ ' TREE-WALK ON-EXAMINED WALKED-NAMES STR= -> 0 TRUE }T  [THEN]
 T{ ' TREE-WALK-ERRORS ON-EXAMINED -> -263 -263 0 }T
 T{ S" .." SET-DIR -> 0 }T
 
@@ -118,80 +128,84 @@ T{ ' TREE-INCLUDES ON-EXAMINED -> 111 }T
 T{ ' TREE-STATUS ON-EXAMINED -> 0 0 -67 TRUE FALSE TRUE FALSE }T
 T{ ' TREE-FOLDER ON-EXAMINED S" style.css " STR= -> TRUE }T
 T{ ' TREE-GLOB ON-EXAMINED S" notes.txt index.html page.html " STR= -> TRUE }T
-T{ ' TREE-INNER ON-EXAMINED S" notes.txt " STR= -> TRUE }T
-T{ TREE-TOP TOP-NAMES STR= -> 0 TRUE }T
+SH? [IF]
+    T{ ' TREE-INNER ON-EXAMINED S" notes.txt " STR= -> TRUE }T
+    T{ TREE-TOP TOP-NAMES STR= -> 0 TRUE }T
+[THEN]
 T{ TREE-STYLE TREE-KINDS -> TRUE TRUE 0 FALSE 0 FALSE -67 }T
-T{ ' TREE-WALK ON-EXAMINED WALKED-NAMES STR= -> 0 TRUE }T
+SH? [IF]  T{ ' TREE-WALK ON-EXAMINED WALKED-NAMES STR= -> 0 TRUE }T  [THEN]
 T{ ' TREE-WALK-ERRORS ON-EXAMINED -> -263 -263 0 }T
 T{ ' TREE-ESCAPES ON-EXAMINED -> FALSE FALSE -37 }T
 T{ ' TREE-DETAILS ON-EXAMINED -> 0 0 0 }T
 
-TESTING the same words on ZIP-SYSTEM
+SH? [IF]
+    TESTING the same words on ZIP-SYSTEM
 
-ZIP-TREE TO EXAMINED
-T{ ' TREE-SLURPED ON-EXAMINED ' TREE-FIRST-LINE ON-EXAMINED ' TREE-CSV ON-EXAMINED ' TREE-TEMPLATE ON-EXAMINED -> TRUE TRUE 4 TRUE }T
-T{ ' TREE-INCLUDES ON-EXAMINED -> 111 }T
-T{ ' TREE-STATUS ON-EXAMINED -> 0 0 -67 TRUE FALSE TRUE FALSE }T
-T{ ' TREE-FOLDER ON-EXAMINED S" style.css " STR= -> TRUE }T
-T{ ' TREE-GLOB ON-EXAMINED S" notes.txt index.html page.html " STR= -> TRUE }T
-T{ ' TREE-INNER ON-EXAMINED S" notes.txt " STR= -> TRUE }T
-T{ TREE-TOP TOP-NAMES STR= -> 0 TRUE }T
-T{ TREE-STYLE TREE-KINDS -> TRUE TRUE 0 FALSE 0 FALSE -67 }T
-T{ ' TREE-WALK ON-EXAMINED WALKED-NAMES STR= -> 0 TRUE }T
-T{ ' TREE-WALK-ERRORS ON-EXAMINED -> -263 -263 0 }T
-T{ ' TREE-ESCAPES ON-EXAMINED -> FALSE FALSE -37 }T
-T{ ' TREE-WRITES ON-EXAMINED -> -63 -69 -64 -72 -283 -266 -267 -284 -37 }T
-T{ ' TREE-DETAILS ON-EXAMINED -> -285 -286 -287 }T
+    ZIP-TREE TO EXAMINED
+    T{ ' TREE-SLURPED ON-EXAMINED ' TREE-FIRST-LINE ON-EXAMINED ' TREE-CSV ON-EXAMINED ' TREE-TEMPLATE ON-EXAMINED -> TRUE TRUE 4 TRUE }T
+    T{ ' TREE-INCLUDES ON-EXAMINED -> 111 }T
+    T{ ' TREE-STATUS ON-EXAMINED -> 0 0 -67 TRUE FALSE TRUE FALSE }T
+    T{ ' TREE-FOLDER ON-EXAMINED S" style.css " STR= -> TRUE }T
+    T{ ' TREE-GLOB ON-EXAMINED S" notes.txt index.html page.html " STR= -> TRUE }T
+    T{ ' TREE-INNER ON-EXAMINED S" notes.txt " STR= -> TRUE }T
+    T{ TREE-TOP TOP-NAMES STR= -> 0 TRUE }T
+    T{ TREE-STYLE TREE-KINDS -> TRUE TRUE 0 FALSE 0 FALSE -67 }T
+    T{ ' TREE-WALK ON-EXAMINED WALKED-NAMES STR= -> 0 TRUE }T
+    T{ ' TREE-WALK-ERRORS ON-EXAMINED -> -263 -263 0 }T
+    T{ ' TREE-ESCAPES ON-EXAMINED -> FALSE FALSE -37 }T
+    T{ ' TREE-WRITES ON-EXAMINED -> -63 -69 -64 -72 -283 -266 -267 -284 -37 }T
+    T{ ' TREE-DETAILS ON-EXAMINED -> -285 -286 -287 }T
 
-TESTING the same words on TAR-SYSTEM
+    TESTING the same words on TAR-SYSTEM
 
-TGZ-TREE TO EXAMINED
-T{ ' TREE-SLURPED ON-EXAMINED ' TREE-FIRST-LINE ON-EXAMINED ' TREE-CSV ON-EXAMINED ' TREE-TEMPLATE ON-EXAMINED -> TRUE TRUE 4 TRUE }T
-T{ ' TREE-INCLUDES ON-EXAMINED -> 111 }T
-T{ ' TREE-STATUS ON-EXAMINED -> 0 0 -67 TRUE FALSE TRUE FALSE }T
-T{ ' TREE-FOLDER ON-EXAMINED S" style.css " STR= -> TRUE }T
-T{ ' TREE-GLOB ON-EXAMINED S" notes.txt index.html page.html " STR= -> TRUE }T
-T{ ' TREE-INNER ON-EXAMINED S" notes.txt " STR= -> TRUE }T
-T{ TREE-TOP TOP-NAMES STR= -> 0 TRUE }T
-T{ TREE-STYLE TREE-KINDS -> TRUE TRUE 0 FALSE 0 FALSE -67 }T
-T{ ' TREE-WALK ON-EXAMINED WALKED-NAMES STR= -> 0 TRUE }T
-T{ ' TREE-WALK-ERRORS ON-EXAMINED -> -263 -263 0 }T
-T{ ' TREE-ESCAPES ON-EXAMINED -> FALSE FALSE -37 }T
-T{ ' TREE-WRITES ON-EXAMINED -> -63 -69 -64 -72 -283 -266 -267 -284 -37 }T
+    TGZ-TREE TO EXAMINED
+    T{ ' TREE-SLURPED ON-EXAMINED ' TREE-FIRST-LINE ON-EXAMINED ' TREE-CSV ON-EXAMINED ' TREE-TEMPLATE ON-EXAMINED -> TRUE TRUE 4 TRUE }T
+    T{ ' TREE-INCLUDES ON-EXAMINED -> 111 }T
+    T{ ' TREE-STATUS ON-EXAMINED -> 0 0 -67 TRUE FALSE TRUE FALSE }T
+    T{ ' TREE-FOLDER ON-EXAMINED S" style.css " STR= -> TRUE }T
+    T{ ' TREE-GLOB ON-EXAMINED S" notes.txt index.html page.html " STR= -> TRUE }T
+    T{ ' TREE-INNER ON-EXAMINED S" notes.txt " STR= -> TRUE }T
+    T{ TREE-TOP TOP-NAMES STR= -> 0 TRUE }T
+    T{ TREE-STYLE TREE-KINDS -> TRUE TRUE 0 FALSE 0 FALSE -67 }T
+    T{ ' TREE-WALK ON-EXAMINED WALKED-NAMES STR= -> 0 TRUE }T
+    T{ ' TREE-WALK-ERRORS ON-EXAMINED -> -263 -263 0 }T
+    T{ ' TREE-ESCAPES ON-EXAMINED -> FALSE FALSE -37 }T
+    T{ ' TREE-WRITES ON-EXAMINED -> -63 -69 -64 -72 -283 -266 -267 -284 -37 }T
 
-TAR-TREE TO EXAMINED
-T{ TREE-TOP S" css index.html " STR= TREE-STYLE -> 0 TRUE TRUE }T
-T{ ' TREE-WALK ON-EXAMINED S" css/ css/style.css index.html " STR= -> 0 TRUE }T
+    TAR-TREE TO EXAMINED
+    T{ TREE-TOP S" css index.html " STR= TREE-STYLE -> 0 TRUE TRUE }T
+    T{ ' TREE-WALK ON-EXAMINED S" css/ css/style.css index.html " STR= -> 0 TRUE }T
 
-TESTING ZIP-SYSTEM and TAR-SYSTEM read their files as they're read
+    TESTING ZIP-SYSTEM and TAR-SYSTEM read their files as they're read
 
-: ENTRY ( addr u -- fileid )  R/O BIN EXAMINED FS-OPEN THROW ;
-: READS? ( u fileid addr u2 -- flag )  2>R  PAD -ROT READ-FILE THROW  PAD SWAP 2R> STR= ;
-: TREE-TOGETHER ( -- flag1 flag2 flag3 flag4 )
-    S" index.html" ENTRY  S" css/style.css" ENTRY {: page style :}
-    3 page S" <h1" READS?  3 style S" bod" READS?  100 page S" >Hello</h1>" READS?  100 style S" y {}" READS?
-    page CLOSE-FILE THROW  style CLOSE-FILE THROW ;
-: TREE-SEEKS ( -- ud ior flag1 flag2 flag3 flag4 flag5 flag6 )
-    S" index.html" ENTRY {: page :}
-    page FILE-SIZE  5 page S" <h1>H" READS?
-    1 0 page REPOSITION-FILE THROW  3 page S" h1>" READS?
-    10 0 page REPOSITION-FILE THROW  100 page S" /h1>" READS?
-    20 0 page REPOSITION-FILE THROW  100 page S" " READS?
-    0 0 page REPOSITION-FILE THROW  page FILE-POSITION THROW D0=  100 page S" <h1>Hello</h1>" READS?
-    page CLOSE-FILE THROW ;
-: CLOSED-READ ( addr u xt -- ior )
-    >R  R/O BIN OPEN-FILE THROW  DUP R> EXECUTE {: archive tree :}
-    S" index.html" R/O BIN tree FS-OPEN THROW {: page :}
-    archive CLOSE-FILE THROW  PAD 100 page READ-FILE NIP
-    page CLOSE-FILE THROW  tree FREE THROW ;
+    : ENTRY ( addr u -- fileid )  R/O BIN EXAMINED FS-OPEN THROW ;
+    : READS? ( u fileid addr u2 -- flag )  2>R  PAD -ROT READ-FILE THROW  PAD SWAP 2R> STR= ;
+    : TREE-TOGETHER ( -- flag1 flag2 flag3 flag4 )
+        S" index.html" ENTRY  S" css/style.css" ENTRY {: page style :}
+        3 page S" <h1" READS?  3 style S" bod" READS?  100 page S" >Hello</h1>" READS?  100 style S" y {}" READS?
+        page CLOSE-FILE THROW  style CLOSE-FILE THROW ;
+    : TREE-SEEKS ( -- ud ior flag1 flag2 flag3 flag4 flag5 flag6 )
+        S" index.html" ENTRY {: page :}
+        page FILE-SIZE  5 page S" <h1>H" READS?
+        1 0 page REPOSITION-FILE THROW  3 page S" h1>" READS?
+        10 0 page REPOSITION-FILE THROW  100 page S" /h1>" READS?
+        20 0 page REPOSITION-FILE THROW  100 page S" " READS?
+        0 0 page REPOSITION-FILE THROW  page FILE-POSITION THROW D0=  100 page S" <h1>Hello</h1>" READS?
+        page CLOSE-FILE THROW ;
+    : CLOSED-READ ( addr u xt -- ior )
+        >R  R/O BIN OPEN-FILE THROW  DUP R> EXECUTE {: archive tree :}
+        S" index.html" R/O BIN tree FS-OPEN THROW {: page :}
+        archive CLOSE-FILE THROW  PAD 100 page READ-FILE NIP
+        page CLOSE-FILE THROW  tree FREE THROW ;
 
-ZIP-TREE TO EXAMINED
-T{ TREE-TOGETHER TREE-SEEKS -> TRUE TRUE TRUE TRUE 14 0 0 TRUE TRUE TRUE TRUE TRUE TRUE }T
-TGZ-TREE TO EXAMINED
-T{ TREE-TOGETHER TREE-SEEKS -> TRUE TRUE TRUE TRUE 14 0 0 TRUE TRUE TRUE TRUE TRUE TRUE }T
-TAR-TREE TO EXAMINED
-T{ TREE-TOGETHER TREE-SEEKS -> TRUE TRUE TRUE TRUE 14 0 0 TRUE TRUE TRUE TRUE TRUE TRUE }T
-T{ S" fstree.zip" ' ZIP-SYSTEM CLOSED-READ  S" fstree.tgz" ' TAR-SYSTEM CLOSED-READ  S" fstree.tar" ' TAR-SYSTEM CLOSED-READ -> -70 -70 -70 }T
+    ZIP-TREE TO EXAMINED
+    T{ TREE-TOGETHER TREE-SEEKS -> TRUE TRUE TRUE TRUE 14 0 0 TRUE TRUE TRUE TRUE TRUE TRUE }T
+    TGZ-TREE TO EXAMINED
+    T{ TREE-TOGETHER TREE-SEEKS -> TRUE TRUE TRUE TRUE 14 0 0 TRUE TRUE TRUE TRUE TRUE TRUE }T
+    TAR-TREE TO EXAMINED
+    T{ TREE-TOGETHER TREE-SEEKS -> TRUE TRUE TRUE TRUE 14 0 0 TRUE TRUE TRUE TRUE TRUE TRUE }T
+    T{ S" fstree.zip" ' ZIP-SYSTEM CLOSED-READ  S" fstree.tgz" ' TAR-SYSTEM CLOSED-READ  S" fstree.tar" ' TAR-SYSTEM CLOSED-READ -> -70 -70 -70 }T
+[THEN]
 
 TESTING the same words on a file system made in Forth
 
@@ -201,10 +215,12 @@ T{ ' TREE-INCLUDES ON-EXAMINED -> 111 }T
 T{ ' TREE-STATUS ON-EXAMINED -> 0 0 -67 TRUE FALSE TRUE FALSE }T
 T{ ' TREE-FOLDER ON-EXAMINED S" style.css " STR= -> TRUE }T
 T{ ' TREE-GLOB ON-EXAMINED S" notes.txt index.html page.html " STR= -> TRUE }T
-T{ ' TREE-INNER ON-EXAMINED S" notes.txt " STR= -> TRUE }T
-T{ TREE-TOP TOP-NAMES STR= -> 0 TRUE }T
+SH? [IF]
+    T{ ' TREE-INNER ON-EXAMINED S" notes.txt " STR= -> TRUE }T
+    T{ TREE-TOP TOP-NAMES STR= -> 0 TRUE }T
+[THEN]
 T{ TREE-STYLE TREE-KINDS -> TRUE TRUE 0 FALSE 0 FALSE -67 }T
-T{ ' TREE-WALK ON-EXAMINED WALKED-NAMES STR= -> 0 TRUE }T
+SH? [IF]  T{ ' TREE-WALK ON-EXAMINED WALKED-NAMES STR= -> 0 TRUE }T  [THEN]
 T{ ' TREE-WALK-ERRORS ON-EXAMINED -> -263 -263 0 }T
 T{ ' TREE-ESCAPES ON-EXAMINED -> FALSE FALSE -37 }T
 T{ ' TREE-WRITES ON-EXAMINED -> -63 -69 -64 -72 -283 -266 -267 -284 -37 }T
@@ -220,11 +236,11 @@ BEGIN-IMPLEMENTATION FLAKY-SYSTEM
     : FS-DIR ( addr u fs xt -- ior )  NIP >R  2DUP S" lib" STR= IF  2DROP RDROP -1240 EXIT  THEN  FORTH-TREE R> FS-DIR ;
 END-IMPLEMENTATION
 0 FLAKY-SYSTEM TO EXAMINED
-T{ ' TREE-WALK ON-EXAMINED S" .hidden/ .hidden/secret.txt css/ css/style.css index.html inner.zip lib(-1240)/ notes.txt(-1241) once.fth page.html people.csv " STR= -> 0 TRUE }T
+SH? [IF]  T{ ' TREE-WALK ON-EXAMINED S" .hidden/ .hidden/secret.txt css/ css/style.css index.html inner.zip lib(-1240)/ notes.txt(-1241) once.fth page.html people.csv " STR= -> 0 TRUE }T  [THEN]
 T{ S" lib" EXAMINED ' ADD-TREE-NAME FS-DIR  S" notes.txt" EXAMINED FS-STATUS -> -1240 0 -1241 }T
 : STOP-AT-ERROR ( addr u kind ior -- n )  DUP IF NIP NIP NIP EXIT THEN  ADD-WALKED ;
 : TREE-STOPS ( -- ior addr u )  S" " TREE-NAMES $!  S" ." ['] STOP-AT-ERROR EACH-PATH  TREE-LISTED ;
-T{ ' TREE-STOPS ON-EXAMINED S" .hidden/ .hidden/secret.txt css/ css/style.css index.html inner.zip " STR= -> -1240 TRUE }T
+SH? [IF]  T{ ' TREE-STOPS ON-EXAMINED S" .hidden/ .hidden/secret.txt css/ css/style.css index.html inner.zip " STR= -> -1240 TRUE }T  [THEN]
 
 MEMORY-SYSTEM TO EXAMINED
 : TWO-FOLDERS ( -- )  S" a" MAKE-DIR THROW  S" b" MAKE-DIR THROW  S" x" S" b/x.txt" SPIT-FILE ;
@@ -295,7 +311,7 @@ TESTING FILE-SYSTEM-EXECUTE nesting, exceptions and tasks
 : ON-DISK? ( -- flag )  S" fstree/notes.txt" FILE-EXISTS? ;
 : NESTED-SYSTEMS ( -- f1 f2 f3 f4 )  S" notes.txt" FILE-EXISTS?  ON-DISK?  DISK ['] ON-DISK? FILE-SYSTEM-EXECUTE  S" notes.txt" FILE-EXISTS? ;
 T{ MEMORY-TREE ' NESTED-SYSTEMS FILE-SYSTEM-EXECUTE -> TRUE FALSE TRUE TRUE }T
-T{ ZIP-TREE ' NESTED-SYSTEMS FILE-SYSTEM-EXECUTE -> TRUE FALSE TRUE TRUE }T
+SH? [IF]  T{ ZIP-TREE ' NESTED-SYSTEMS FILE-SYSTEM-EXECUTE -> TRUE FALSE TRUE TRUE }T  [THEN]
 : TREE-THROWS ( -- )  -1234 THROW ;
 T{ MEMORY-TREE ' TREE-THROWS ' FILE-SYSTEM-EXECUTE CATCH NIP NIP ON-DISK? -> -1234 TRUE }T
 
@@ -366,10 +382,15 @@ T{ S" BEGIN-IMPLEMENTATION HALF-SYSTEM FILE-SYSTEM IMPLEMENTATION : FS-STATUS ( 
 T{ S" ." 0 HALF-SYSTEM ' ADD-TREE-NAME ' FS-DIR CATCH >R 2DROP 2DROP R> -> -294 }T
 T{ S" a" 0 HALF-SYSTEM FS-STATUS -> 0 0 }T
 
+BEGIN-IMPLEMENTATION ONLY-READS
+    READER IMPLEMENTATION
+    : READ-FILE ( addr u fileid -- u2 ior )  READ-FILE ;
+END-IMPLEMENTATION
+
 : IDLE ( -- )  ;
-T{ 0 DRIP ' IDLE ' FILE-SYSTEM-EXECUTE CATCH NIP NIP -> -269 }T
+T{ 0 ONLY-READS ' IDLE ' FILE-SYSTEM-EXECUTE CATCH NIP NIP -> -269 }T
 T{ 12345 ' IDLE ' FILE-SYSTEM-EXECUTE CATCH NIP NIP -> -269 }T
-T{ S" a" R/O 0 DRIP FS-OPEN  S" a" STDIN FS-STATUS  S" ." 12345 ' ADD-TREE-NAME FS-DIR -> 0 -269 0 -269 -269 }T
+T{ S" a" R/O 0 ONLY-READS FS-OPEN  S" a" STDIN FS-STATUS  S" ." 12345 ' ADD-TREE-NAME FS-DIR -> 0 -269 0 -269 -269 }T
 T{ S" a" W/O DISK FS-OPEN  S" a" R/W BIN MEMORY-TREE FS-OPEN -> 0 -69 0 -69 }T
 
 VARIABLE KEPT-SYSTEM
@@ -393,19 +414,24 @@ T{ S" fstree/notes.txt" W/O OPEN-FILE THROW DUP ' ZIP-SYSTEM CATCH NIP SWAP CLOS
 0 VALUE CLOSING-ZIP
 0 VALUE CLOSED-TREE
 : CLOSED-SLURP ( -- n )  S" notes.txt" ['] SLURP-FILE CATCH NIP NIP ;
-T{ S" fstree.zip" R/O BIN OPEN-FILE THROW TO CLOSING-ZIP  CLOSING-ZIP ZIP-SYSTEM TO CLOSED-TREE  CLOSING-ZIP CLOSE-FILE -> 0 }T
-T{ S" notes.txt" R/O CLOSED-TREE FS-OPEN NIP  S" notes.txt" CLOSED-TREE FS-STATUS -> -69 FALSE 0 }T
-T{ S" " TREE-NAMES $!  S" css" CLOSED-TREE ' ADD-TREE-NAME FS-DIR  TREE-LISTED S" style.css " STR= -> 0 TRUE }T
-T{ CLOSED-TREE ' CLOSED-SLURP FILE-SYSTEM-EXECUTE  CLOSED-TREE FREE -> -37 0 }T
+SH? [IF]
+    T{ S" fstree.zip" R/O BIN OPEN-FILE THROW TO CLOSING-ZIP  CLOSING-ZIP ZIP-SYSTEM TO CLOSED-TREE  CLOSING-ZIP CLOSE-FILE -> 0 }T
+    T{ S" notes.txt" R/O CLOSED-TREE FS-OPEN NIP  S" notes.txt" CLOSED-TREE FS-STATUS -> -69 FALSE 0 }T
+    T{ S" " TREE-NAMES $!  S" css" CLOSED-TREE ' ADD-TREE-NAME FS-DIR  TREE-LISTED S" style.css " STR= -> 0 TRUE }T
+    T{ CLOSED-TREE ' CLOSED-SLURP FILE-SYSTEM-EXECUTE  CLOSED-TREE FREE -> -37 0 }T
+[THEN]
 
-0 VALUE UNSAFE-FILE
-0 VALUE UNSAFE-TREE
-T{ S" mkdir -p unsafe && cd unsafe && echo hi > notes.txt && echo hi > ok.txt && ln -sf ok.txt link.txt && tar cf ../unsafe.tar --transform 's,^,../,' notes.txt 2>/dev/null && tar rPf ../unsafe.tar --transform 's,^,/tmp/,' notes.txt && tar rf ../unsafe.tar link.txt ok.txt" SYSTEM $? -> 0 }T
-T{ S" unsafe.tar" R/O BIN OPEN-FILE THROW TO UNSAFE-FILE  UNSAFE-FILE TAR-SYSTEM TO UNSAFE-TREE -> }T
-T{ S" " TREE-NAMES $!  S" ." UNSAFE-TREE ' ADD-TREE-NAME FS-DIR  TREE-LISTED S" ok.txt " STR= -> 0 TRUE }T
-: UNSAFE-ENTRY ( addr u fileid -- )  DROP ADD-TREE-NAME ;
-T{ S" " TREE-NAMES $!  0 0 UNSAFE-FILE REPOSITION-FILE  UNSAFE-FILE ' UNSAFE-ENTRY EACH-TAR-ENTRY  TREE-LISTED S" ok.txt " STR= -> 0 TRUE }T
-T{ UNSAFE-TREE FREE UNSAFE-FILE CLOSE-FILE -> 0 0 }T
+SH? [IF]  S" tar --version 2>/dev/null | grep -q GNU" SYSTEM $? 0=  [ELSE]  FALSE  [THEN]  CONSTANT GNU-TAR?
+GNU-TAR? [IF]
+    0 VALUE UNSAFE-FILE
+    0 VALUE UNSAFE-TREE
+    T{ S" mkdir -p unsafe && cd unsafe && echo hi > notes.txt && echo hi > ok.txt && ln -sf ok.txt link.txt && tar cf ../unsafe.tar --transform 's,^,../,' notes.txt 2>/dev/null && tar rPf ../unsafe.tar --transform 's,^,/tmp/,' notes.txt && tar rf ../unsafe.tar link.txt ok.txt" SYSTEM $? -> 0 }T
+    T{ S" unsafe.tar" R/O BIN OPEN-FILE THROW TO UNSAFE-FILE  UNSAFE-FILE TAR-SYSTEM TO UNSAFE-TREE -> }T
+    T{ S" " TREE-NAMES $!  S" ." UNSAFE-TREE ' ADD-TREE-NAME FS-DIR  TREE-LISTED S" ok.txt " STR= -> 0 TRUE }T
+    : UNSAFE-ENTRY ( addr u fileid -- )  DROP ADD-TREE-NAME ;
+    T{ S" " TREE-NAMES $!  0 0 UNSAFE-FILE REPOSITION-FILE  UNSAFE-FILE ' UNSAFE-ENTRY EACH-TAR-ENTRY  TREE-LISTED S" ok.txt " STR= -> 0 TRUE }T
+    T{ UNSAFE-TREE FREE UNSAFE-FILE CLOSE-FILE -> 0 0 }T
+[THEN]
 
 TESTING the same words on what CREATE-ZIP-SYSTEM and CREATE-TAR-SYSTEM wrote
 
@@ -419,9 +445,11 @@ REQUIRE iotest
     S" fstree/inner.zip" R/O BIN OPEN-FILE THROW TO INNER-ZIP
     ARCHIVING ['] PLANT FILE-SYSTEM-EXECUTE  ARCHIVING ['] PLANT-INNER FILE-SYSTEM-EXECUTE
     INNER-ZIP CLOSE-FILE THROW ;
-T{ S" planted.zip" ' CREATE-ZIP-SYSTEM START-ARCHIVE  PLANT-ARCHIVE  ARCHIVING FREE  ARCHIVE-OUT CLOSE-FILE -> 0 0 }T
-T{ S" planted.tgz" ' GZIPPED-TAR-SYSTEM START-ARCHIVE  PLANT-ARCHIVE  ARCHIVING FREE  ARCHIVE-GZIP CLOSE-FILE  ARCHIVE-OUT CLOSE-FILE  0 TO ARCHIVE-GZIP -> 0 0 0 }T
-T{ S" planted.tar" ' CREATE-TAR-SYSTEM START-ARCHIVE  PLANT-ARCHIVE  ARCHIVING FREE  ARCHIVE-OUT CLOSE-FILE -> 0 0 }T
+SH? [IF]
+    T{ S" planted.zip" ' CREATE-ZIP-SYSTEM START-ARCHIVE  PLANT-ARCHIVE  ARCHIVING FREE  ARCHIVE-OUT CLOSE-FILE -> 0 0 }T
+    T{ S" planted.tgz" ' GZIPPED-TAR-SYSTEM START-ARCHIVE  PLANT-ARCHIVE  ARCHIVING FREE  ARCHIVE-GZIP CLOSE-FILE  ARCHIVE-OUT CLOSE-FILE  0 TO ARCHIVE-GZIP -> 0 0 0 }T
+    T{ S" planted.tar" ' CREATE-TAR-SYSTEM START-ARCHIVE  PLANT-ARCHIVE  ARCHIVING FREE  ARCHIVE-OUT CLOSE-FILE -> 0 0 }T
+[THEN]
 
 0 VALUE PLANTED-FILE
 0 VALUE PLANTED-TREE
@@ -431,38 +459,40 @@ T{ S" planted.tar" ' CREATE-TAR-SYSTEM START-ARCHIVE  PLANT-ARCHIVE  ARCHIVING F
 : PLANTED-ENTRIES ( -- addr u )  S" " TREE-NAMES $!  0. PLANTED-FILE REPOSITION-FILE THROW  PLANTED-FILE ['] PLANTED-ENTRY EACH-TAR-ENTRY  TREE-LISTED ;
 : ENTRY-NAMES ( -- addr u )  S" index.html css/style.css notes.txt people.csv page.html lib/hello.fth lib/greet.fth once.fth .hidden/secret.txt inner.zip " ;
 
-T{ S" planted.zip" ' ZIP-SYSTEM OPEN-PLANTED -> }T
-T{ ' TREE-SLURPED ON-EXAMINED ' TREE-FIRST-LINE ON-EXAMINED ' TREE-CSV ON-EXAMINED ' TREE-TEMPLATE ON-EXAMINED -> TRUE TRUE 4 TRUE }T
-T{ ' TREE-INCLUDES ON-EXAMINED -> 111 }T
-T{ ' TREE-STATUS ON-EXAMINED -> 0 0 -67 TRUE FALSE TRUE FALSE }T
-T{ ' TREE-FOLDER ON-EXAMINED S" style.css " STR= ' TREE-GLOB ON-EXAMINED S" notes.txt index.html page.html " STR= -> TRUE TRUE }T
-T{ ' TREE-INNER ON-EXAMINED S" notes.txt " STR= -> TRUE }T
-T{ TREE-TOP TOP-NAMES STR= TREE-STYLE TREE-KINDS -> 0 TRUE TRUE TRUE 0 FALSE 0 FALSE -67 }T
-T{ ' TREE-WALK ON-EXAMINED WALKED-NAMES STR= -> 0 TRUE }T
-T{ EXAMINED CHECK-FILE-SYSTEM CLOSE-PLANTED -> 0 0 }T
+SH? [IF]
+    T{ S" planted.zip" ' ZIP-SYSTEM OPEN-PLANTED -> }T
+    T{ ' TREE-SLURPED ON-EXAMINED ' TREE-FIRST-LINE ON-EXAMINED ' TREE-CSV ON-EXAMINED ' TREE-TEMPLATE ON-EXAMINED -> TRUE TRUE 4 TRUE }T
+    T{ ' TREE-INCLUDES ON-EXAMINED -> 111 }T
+    T{ ' TREE-STATUS ON-EXAMINED -> 0 0 -67 TRUE FALSE TRUE FALSE }T
+    T{ ' TREE-FOLDER ON-EXAMINED S" style.css " STR= ' TREE-GLOB ON-EXAMINED S" notes.txt index.html page.html " STR= -> TRUE TRUE }T
+    T{ ' TREE-INNER ON-EXAMINED S" notes.txt " STR= -> TRUE }T
+    T{ TREE-TOP TOP-NAMES STR= TREE-STYLE TREE-KINDS -> 0 TRUE TRUE TRUE 0 FALSE 0 FALSE -67 }T
+    T{ ' TREE-WALK ON-EXAMINED WALKED-NAMES STR= -> 0 TRUE }T
+    T{ EXAMINED CHECK-FILE-SYSTEM CLOSE-PLANTED -> 0 0 }T
 
-T{ S" planted.tgz" ' TAR-SYSTEM OPEN-PLANTED -> }T
-T{ ' TREE-SLURPED ON-EXAMINED ' TREE-FIRST-LINE ON-EXAMINED ' TREE-CSV ON-EXAMINED ' TREE-TEMPLATE ON-EXAMINED -> TRUE TRUE 4 TRUE }T
-T{ ' TREE-INCLUDES ON-EXAMINED -> 111 }T
-T{ ' TREE-STATUS ON-EXAMINED -> 0 0 -67 TRUE FALSE TRUE FALSE }T
-T{ ' TREE-FOLDER ON-EXAMINED S" style.css " STR= ' TREE-GLOB ON-EXAMINED S" notes.txt index.html page.html " STR= -> TRUE TRUE }T
-T{ ' TREE-INNER ON-EXAMINED S" notes.txt " STR= -> TRUE }T
-T{ TREE-TOP TOP-NAMES STR= TREE-STYLE TREE-KINDS -> 0 TRUE TRUE TRUE 0 FALSE 0 FALSE -67 }T
-T{ ' TREE-WALK ON-EXAMINED WALKED-NAMES STR= -> 0 TRUE }T
-T{ PLANTED-ENTRIES ENTRY-NAMES STR= -> TRUE }T
-T{ EXAMINED CHECK-FILE-SYSTEM CLOSE-PLANTED -> 0 0 }T
+    T{ S" planted.tgz" ' TAR-SYSTEM OPEN-PLANTED -> }T
+    T{ ' TREE-SLURPED ON-EXAMINED ' TREE-FIRST-LINE ON-EXAMINED ' TREE-CSV ON-EXAMINED ' TREE-TEMPLATE ON-EXAMINED -> TRUE TRUE 4 TRUE }T
+    T{ ' TREE-INCLUDES ON-EXAMINED -> 111 }T
+    T{ ' TREE-STATUS ON-EXAMINED -> 0 0 -67 TRUE FALSE TRUE FALSE }T
+    T{ ' TREE-FOLDER ON-EXAMINED S" style.css " STR= ' TREE-GLOB ON-EXAMINED S" notes.txt index.html page.html " STR= -> TRUE TRUE }T
+    T{ ' TREE-INNER ON-EXAMINED S" notes.txt " STR= -> TRUE }T
+    T{ TREE-TOP TOP-NAMES STR= TREE-STYLE TREE-KINDS -> 0 TRUE TRUE TRUE 0 FALSE 0 FALSE -67 }T
+    T{ ' TREE-WALK ON-EXAMINED WALKED-NAMES STR= -> 0 TRUE }T
+    T{ PLANTED-ENTRIES ENTRY-NAMES STR= -> TRUE }T
+    T{ EXAMINED CHECK-FILE-SYSTEM CLOSE-PLANTED -> 0 0 }T
 
-T{ S" planted.tar" ' TAR-SYSTEM OPEN-PLANTED -> }T
-T{ ' TREE-SLURPED ON-EXAMINED ' TREE-INCLUDES ON-EXAMINED ' TREE-INNER ON-EXAMINED S" notes.txt " STR= -> TRUE 111 TRUE }T
-T{ ' TREE-WALK ON-EXAMINED WALKED-NAMES STR= TREE-STYLE -> 0 TRUE TRUE }T
-T{ PLANTED-ENTRIES ENTRY-NAMES STR= -> TRUE }T
-T{ EXAMINED CHECK-FILE-SYSTEM CLOSE-PLANTED -> 0 0 }T
+    T{ S" planted.tar" ' TAR-SYSTEM OPEN-PLANTED -> }T
+    T{ ' TREE-SLURPED ON-EXAMINED ' TREE-INCLUDES ON-EXAMINED ' TREE-INNER ON-EXAMINED S" notes.txt " STR= -> TRUE 111 TRUE }T
+    T{ ' TREE-WALK ON-EXAMINED WALKED-NAMES STR= TREE-STYLE -> 0 TRUE TRUE }T
+    T{ PLANTED-ENTRIES ENTRY-NAMES STR= -> TRUE }T
+    T{ EXAMINED CHECK-FILE-SYSTEM CLOSE-PLANTED -> 0 0 }T
 
-T{ S" unzip -tq planted.zip > /dev/null && tar -tf planted.tar > /dev/null && gzip -t planted.tgz" SYSTEM $? -> 0 }T
-T{ S" mkdir unzipped untarred ungzipped && unzip -q planted.zip -d unzipped && tar -xf planted.tar -C untarred && tar -xzf planted.tgz -C ungzipped" SYSTEM $? -> 0 }T
-T{ S" diff -r fstree unzipped && diff -r fstree untarred && diff -r fstree ungzipped" SYSTEM $? -> 0 }T
-T{ S" unzipped" DELETE-TREE S" untarred" DELETE-TREE S" ungzipped" DELETE-TREE -> 0 0 0 }T
-T{ S" planted.zip" DELETE-FILE S" planted.tgz" DELETE-FILE S" planted.tar" DELETE-FILE -> 0 0 0 }T
+    T{ S" unzip -tq planted.zip > /dev/null && tar -tf planted.tar > /dev/null && gzip -t planted.tgz" SYSTEM $? -> 0 }T
+    T{ S" mkdir unzipped untarred ungzipped && unzip -q planted.zip -d unzipped && tar -xf planted.tar -C untarred && tar -xzf planted.tgz -C ungzipped" SYSTEM $? -> 0 }T
+    T{ S" diff -r fstree unzipped && diff -r fstree untarred && diff -r fstree ungzipped" SYSTEM $? -> 0 }T
+    T{ S" unzipped" DELETE-TREE S" untarred" DELETE-TREE S" ungzipped" DELETE-TREE -> 0 0 0 }T
+    T{ S" planted.zip" DELETE-FILE S" planted.tgz" DELETE-FILE S" planted.tar" DELETE-FILE -> 0 0 0 }T
+[THEN]
 
 TESTING CREATE-ZIP-SYSTEM and CREATE-TAR-SYSTEM write one file at a time and refuse what they can't write
 
@@ -575,20 +605,24 @@ T{ S" modes.zip" ' CREATE-ZIP-SYSTEM START-ARCHIVE  ' SET-ENTRY-MODES IN-ARCHIVE
 T{ ARCHIVING FREE ARCHIVE-OUT CLOSE-FILE -> 0 0 }T
 T{ S" modes.tar" ' CREATE-TAR-SYSTEM START-ARCHIVE  ' SET-ENTRY-MODES IN-ARCHIVE -> 0 0 0 0 0 0 0 -287 -287 -287 -287 -287 -287 -287 0 0 0 -287 0 -287 -287 }T
 T{ ARCHIVING FREE ARCHIVE-OUT CLOSE-FILE -> 0 0 }T
-T{ S" zipinfo modes.zip | awk '/^[-d][-r]/ { print $1, $NF }' > zip-modes.txt && printf '%s\n' '-rwxr-xr-x run.sh' 'drwx------ private/' '-rw------- private/key.txt' '---------- docs/readme.txt' '-rw-r--r-- sized.bin' | cmp -s - zip-modes.txt" SYSTEM $? -> 0 }T
-T{ S" tar -tvf modes.tar | awk '{ print $1, $2, $3, $6 }' > tar-modes.txt && printf '%s\n' '-rwxr-xr-x 0/0 0 run.sh' 'drwx------ 0/0 0 private/' '-rw------- 0/0 0 private/key.txt' '-rw-r--r-- 0/0 0 docs/readme.txt' '-rw------- 0/0 10 sized.bin' | cmp -s - tar-modes.txt" SYSTEM $? -> 0 }T
-T{ S" modes.zip" DELETE-FILE S" modes.tar" DELETE-FILE S" zip-modes.txt" DELETE-FILE S" tar-modes.txt" DELETE-FILE -> 0 0 0 0 }T
+SH? [IF]  T{ S" zipinfo modes.zip | awk '/^[-d][-r]/ { print $1, $NF }' > zip-modes.txt && printf '%s\n' '-rwxr-xr-x run.sh' 'drwx------ private/' '-rw------- private/key.txt' '---------- docs/readme.txt' '-rw-r--r-- sized.bin' | cmp -s - zip-modes.txt" SYSTEM $? -> 0 }T  [THEN]
+GNU-TAR? [IF]  T{ S" tar -tvf modes.tar | awk '{ print $1, $2, $3, $6 }' > tar-modes.txt && printf '%s\n' '-rwxr-xr-x 0/0 0 run.sh' 'drwx------ 0/0 0 private/' '-rw------- 0/0 0 private/key.txt' '-rw-r--r-- 0/0 0 docs/readme.txt' '-rw------- 0/0 10 sized.bin' | cmp -s - tar-modes.txt" SYSTEM $? -> 0 }T  [THEN]
+T{ S" modes.zip" DELETE-FILE S" modes.tar" DELETE-FILE -> 0 0 }T
+SH? [IF]  T{ S" zip-modes.txt" DELETE-FILE -> 0 }T  [THEN]
+GNU-TAR? [IF]  T{ S" tar-modes.txt" DELETE-FILE -> 0 }T  [THEN]
 
 : STAMP-ENTRIES ( -- )  S" stamped" MAKE-DIR THROW  S" ws-07: 21.5" S" stamped/ws-07.txt" SPIT-FILE ;
 : STAMP-ARCHIVE ( n addr u xt -- )
     START-ARCHIVE  ['] STAMP-ENTRIES ['] IN-ARCHIVE ROT SWAP FAKE-CLOCK-EXECUTE
     ARCHIVING FREE THROW  ARCHIVE-GZIP ?DUP IF  CLOSE-FILE THROW  0 TO ARCHIVE-GZIP  THEN  ARCHIVE-OUT CLOSE-FILE THROW ;
-: STAMPS-SHOWN? ( addr1 u1 addr2 u2 -- flag )  S" TZ=UTC zipinfo -T stamped.zip | awk '/^[-d]r/ { print $7 }' | uniq | grep -qx '%s' && TZ=UTC tar -tvf stamped.tar | awk '{ print $4, $5 }' | uniq | grep -qx '%s'" FORMAT SYSTEM $? 0= ;
-: STAMPED-AT ( n -- )  DUP S" stamped.zip" ['] CREATE-ZIP-SYSTEM STAMP-ARCHIVE  S" stamped.tar" ['] CREATE-TAR-SYSTEM STAMP-ARCHIVE ;
-T{ 1798235398 STAMPED-AT  S" 20261225.214958" S" 2026-12-25 21:49" STAMPS-SHOWN? -> TRUE }T
-T{ -100 STAMPED-AT  S" 19800101.000000" S" 1969-12-31 23:58" STAMPS-SHOWN? -> TRUE }T
-T{ 17179869184 STAMPED-AT  S" 21071231.235958" S" 2514-05-30 01:53" STAMPS-SHOWN? -> TRUE }T
-T{ S" stamped.zip" DELETE-FILE S" stamped.tar" DELETE-FILE -> 0 0 }T
+GNU-TAR? [IF]
+    : STAMPS-SHOWN? ( addr1 u1 addr2 u2 -- flag )  S" TZ=UTC zipinfo -T stamped.zip | awk '/^[-d]r/ { print $7 }' | uniq | grep -qx '%s' && TZ=UTC tar -tvf stamped.tar | awk '{ print $4, $5 }' | uniq | grep -qx '%s'" FORMAT SYSTEM $? 0= ;
+    : STAMPED-AT ( n -- )  DUP S" stamped.zip" ['] CREATE-ZIP-SYSTEM STAMP-ARCHIVE  S" stamped.tar" ['] CREATE-TAR-SYSTEM STAMP-ARCHIVE ;
+    T{ 1798235398 STAMPED-AT  S" 20261225.214958" S" 2026-12-25 21:49" STAMPS-SHOWN? -> TRUE }T
+    T{ -100 STAMPED-AT  S" 19800101.000000" S" 1969-12-31 23:58" STAMPS-SHOWN? -> TRUE }T
+    T{ 17179869184 STAMPED-AT  S" 21071231.235958" S" 2514-05-30 01:53" STAMPS-SHOWN? -> TRUE }T
+    T{ S" stamped.zip" DELETE-FILE S" stamped.tar" DELETE-FILE -> 0 0 }T
+[THEN]
 
 VARIABLE FIRST-ARCHIVE$
 : PLANTED-AT ( xt n -- addr u )  SWAP SINK-ARCHIVE  ['] PLANT ['] IN-ARCHIVE ROT SWAP FAKE-CLOCK-EXECUTE  END-SINK THROW THROW  ARCHIVED ;
@@ -622,19 +656,23 @@ FILL-SPILL
     S" after.txt" SLURP-FILE 2DUP S" after" STR= >R DROP FREE THROW R> ;
 T{ S" spilled.tar" ' CREATE-TAR-SYSTEM START-ARCHIVE  ' SPILL-ENTRY IN-ARCHIVE  ARCHIVING FREE ARCHIVE-OUT CLOSE-FILE -> 0 0 }T
 T{ S" spilled.tar" ' TAR-SYSTEM OPEN-PLANTED  ' SPILLED ON-EXAMINED  CLOSE-PLANTED -> 17892328 0 SPILL-CRC TRUE 0 0 }T
-T{ S" tar -tf spilled.tar | tr '\n' ' ' | grep -qx 'spilled.bin after.txt '" SYSTEM $? S" spilled.tar" DELETE-FILE -> 0 0 }T
+SH? [IF]  T{ S" tar -tf spilled.tar | tr '\n' ' ' | grep -qx 'spilled.bin after.txt '" SYSTEM $? -> 0 }T  [THEN]
+T{ S" spilled.tar" DELETE-FILE -> 0 }T
 
 : MANY-FILES ( -- )  65536 0 DO  S" "  I S" many/%d" FORMAT  SPIT-FILE  LOOP ;
 VARIABLE MANY-COUNTED
 : COUNT-MANY ( addr u -- )  2DROP  1 MANY-COUNTED +! ;
 T{ S" many.zip" ' CREATE-ZIP-SYSTEM START-ARCHIVE  ' MANY-FILES IN-ARCHIVE  ARCHIVING FREE ARCHIVE-OUT CLOSE-FILE -> 0 0 }T
 T{ 0 MANY-COUNTED !  S" many.zip" ' COUNT-MANY EACH-ZIP-FILE  MANY-COUNTED @  S" many/65535" S" many.zip" UNZIP-FILE SWAP FREE -> 65536 0 0 }T
-T{ S" unzip -tq many.zip > /dev/null" SYSTEM $? S" many.zip" DELETE-FILE -> 0 0 }T
+SH? [IF]  T{ S" unzip -tq many.zip > /dev/null" SYSTEM $? -> 0 }T  [THEN]
+T{ S" many.zip" DELETE-FILE -> 0 }T
 
 TESTING CREATE-ZIP-SYSTEM and CREATE-TAR-SYSTEM against Python's zipfile and tarfile
 
 T{ 1798235398 S" python.zip" ' CREATE-ZIP-SYSTEM STAMP-ARCHIVE  -100 S" python.tgz" ' GZIPPED-TAR-SYSTEM STAMP-ARCHIVE -> }T
-T{ S" command -v python3 > /dev/null || exit 0; python3 -I -c 'import sys, zipfile, tarfile; z = zipfile.ZipFile(sys.argv[1]); t = tarfile.open(sys.argv[2]); assert z.testzip() is None; assert z.namelist() == [m.name + chr(47) * m.isdir() for m in t.getmembers()]; assert [m.mtime for m in t.getmembers()] == [-100, -100]; assert z.read(z.namelist()[1]) == t.extractfile(t.getmembers()[1]).read()' python.zip python.tgz" SYSTEM $? -> 0 }T
+SH? [IF]
+    T{ S" command -v python3 > /dev/null || exit 0; python3 -I -c 'import sys, zipfile, tarfile; z = zipfile.ZipFile(sys.argv[1]); t = tarfile.open(sys.argv[2]); assert z.testzip() is None; assert z.namelist() == [m.name + chr(47) * m.isdir() for m in t.getmembers()]; assert [m.mtime for m in t.getmembers()] == [-100, -100]; assert z.read(z.namelist()[1]) == t.extractfile(t.getmembers()[1]).read()' python.zip python.tgz" SYSTEM $? -> 0 }T
+[THEN]
 T{ S" python.zip" DELETE-FILE S" python.tgz" DELETE-FILE -> 0 0 }T
 
 TESTING CREATE-ZIP-SYSTEM and CREATE-TAR-SYSTEM with random names
@@ -662,7 +700,12 @@ T{ HELP FOLDER-SYSTEM S" FOLDER-SYSTEM ( x -- value )" MENTIONS -> TRUE }T
 T{ SEE FOLDER-SYSTEM S" FILE-SYSTEM IMPLEMENTATION" MENTIONS -> TRUE }T
 T{ HELP FS-OPEN S" It's the selector of FILE-SYSTEM" MENTIONS -> TRUE }T
 
-T{ ZIP-TREE FREE TGZ-TREE FREE TAR-TREE FREE MEMORY-TREE FREE -> 0 0 0 0 }T
-T{ TREE-ZIP-FILE CLOSE-FILE TREE-TGZ-FILE CLOSE-FILE TREE-TAR-FILE CLOSE-FILE -> 0 0 0 }T
+T{ MEMORY-TREE FREE -> 0 }T
+SH? [IF]
+    T{ ZIP-TREE FREE TGZ-TREE FREE TAR-TREE FREE -> 0 0 0 }T
+    T{ TREE-ZIP-FILE CLOSE-FILE TREE-TGZ-FILE CLOSE-FILE TREE-TAR-FILE CLOSE-FILE -> 0 0 0 }T
+[THEN]
+
+S" fstree" DELETE-TREE THROW  SH? [IF]  S" fstree.tar" DELETE-FILE THROW  S" fstree.tgz" DELETE-FILE THROW  S" fstree.zip" DELETE-FILE THROW  [THEN]  GNU-TAR? [IF]  S" unsafe" DELETE-TREE THROW  S" unsafe.tar" DELETE-FILE THROW  [THEN]
 
 CR .( End of file system tests) CR
