@@ -155,7 +155,7 @@ What a string's address points at has to last as long as the string is used. Ins
 Make a table of how many days each month has, with `CREATE` and `,`, and a word `DAYS-IN ( month -- n )` that leaves the days in a month from 1 to 12, ignoring leap years.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 Months count from 1, but cells count from 0, so `DAYS-IN` takes 1 away first:
 
@@ -168,10 +168,12 @@ CREATE MONTHS  31 , 28 , 31 , 30 , 31 , 30 , 31 , 31 , 30 , 31 , 30 , 31 ,
 
 </details>
 
+---
+
 Write `INITIAL ( addr u -- char )`, which leaves the first character of a string, so that `S" Grace" INITIAL EMIT` prints G.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 The address is where the first character is, so the length isn't needed:
 
@@ -182,10 +184,12 @@ S" Grace" INITIAL EMIT  \ G
 
 </details>
 
+---
+
 Write `FAHRENHEIT ( F: celsius -- fahrenheit )`, which works out a temperature in Fahrenheit on the floating-point stack, so that `37.5E FAHRENHEIT F.` prints 99.5.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 ```forth
 : FAHRENHEIT ( F: celsius -- fahrenheit )  9E F* 5E F/ 32E F+ ;
@@ -193,5 +197,7 @@ Write `FAHRENHEIT ( F: celsius -- fahrenheit )`, which works out a temperature i
 ```
 
 </details>
+
+---
 
 The third part, [Definitions That Read Well](Definitions.md), is about writing words that someone else can read: small words with good names, stack comments, locals, and not juggling the stack.

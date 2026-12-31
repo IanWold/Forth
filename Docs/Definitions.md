@@ -139,7 +139,7 @@ This prints a number of seconds as hours, minutes and seconds. `S>D <# # # #> TY
 ```
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 The phrase prints, so its name starts with `.`:
 
@@ -151,6 +151,8 @@ The phrase prints, so its name starts with `.`:
 
 </details>
 
+---
+
 This word works out what each person pays when a bill is split, with a tip, but it has no stack comment. Work out what it takes and what it leaves, write one, and check it with `HELP`.
 
 ```forth
@@ -158,7 +160,7 @@ This word works out what each person pays when a bill is split, with a tip, but 
 ```
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 `100 + 100 */` adds the tip's percentage to the bill, so the bill is under the percentage, and `SWAP /` divides by the number of people, which is under the bill:
 
@@ -172,10 +174,12 @@ HELP EACH-PAYS
 
 </details>
 
+---
+
 Write `BOX-AREA ( length width height -- area )`, the area of the six sides of a box, which is twice the sum of the length times the width, the length times the height, and the width times the height.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 Each item is used twice, so locals read better than the stack:
 
@@ -187,5 +191,7 @@ Each item is used twice, so locals read better than the stack:
 ```
 
 </details>
+
+---
 
 The fourth part, [Control Flow and xts](ControlFlow.md), makes decisions and loops, and passes words to other words.

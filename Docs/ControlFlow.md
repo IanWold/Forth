@@ -170,7 +170,7 @@ A quotation suits code that's short and used in one place. Once one grows past a
 Write `FIZZBUZZ ( n -- )`, which prints the numbers from 1 to n, but prints Fizz in place of a number that 3 divides, Buzz in place of one that 5 divides, and FizzBuzz in place of one that both divide.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 A word for one number keeps the loop short, and `EXIT` saves nesting the `IF`s:
 
@@ -186,10 +186,12 @@ A word for one number keeps the loop short, and `EXIT` saves nesting the `IF`s:
 
 </details>
 
+---
+
 Write `COUNT-CHAR ( addr u char -- n )`, which counts how many times a character is in a string, so that `S" banana" 'a' COUNT-CHAR .` prints 3.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 A local keeps the character out of the way while the loop counts:
 
@@ -202,10 +204,12 @@ S" banana" 'a' COUNT-CHAR .  \ 3
 
 </details>
 
+---
+
 Write `.LONGEST ( addr u -- )`, which prints the longest word in a sentence, using `SPLIT` and a quotation.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 The quotation keeps the longest word so far under each piece, and swaps in the piece when it's longer:
 
@@ -215,5 +219,7 @@ S" the quick brown fox" .LONGEST  \ quick
 ```
 
 </details>
+
+---
 
 The fifth part, [Interpreting and Compiling](Compiling.md), goes inside `:`, to see what compiling a definition does, why `IF` only works there, and how to make words that define words.

@@ -124,7 +124,7 @@ Tests are where a word that forgets shows up, since `ians-forth --test` lists wh
 Write `SAFE-DIVIDE ( n1 n2 -- n3 )`, which leaves 0 rather than throwing when it divides by zero.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 When `/` throws, `CATCH` leaves two items in place of the two numbers, and an exception's number, which is true:
 
@@ -136,10 +136,12 @@ When `/` throws, `CATCH` leaves two items in place of the two numbers, and an ex
 
 </details>
 
+---
+
 Write `READ-PERCENTAGE ( addr u -- n )`, which reads a percentage from a string, and throws an error of its own when the string isn't a number, with the string in the message.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 `%s` puts a string into `FORMAT`'s message, and `PERCENTAGE` checks the range once it's a number:
 
@@ -155,10 +157,12 @@ S" lots" ' READ-PERCENTAGE CATCH ERROR$ TYPE  \ Requires a number, not lots.
 
 </details>
 
+---
+
 Write `.LONGEST-LINE ( addr u -- )`, which prints the longest line in a file, and closes the file however it ends.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 A line from `EACH-LINE` only lasts until the next one, so the longest is kept as its length and a copy, in a string variable, which `$!` copies a string into, and `$@` leaves it from:
 
@@ -172,5 +176,7 @@ LONGEST $FREE
 ```
 
 </details>
+
+---
 
 The eighth part, [A Real Program](WeatherSummary.md), puts everything so far together into a command that reads a file of weather readings, takes options, prints a table, has tests, and builds into a program of its own.

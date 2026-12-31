@@ -294,7 +294,7 @@ When the error doesn't make it plain what went wrong, Ian's Forth can show the s
 Write `(7 + 5) * (3 - 1)` in Forth, so that it prints 24.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 Each pair of parentheses is a step that comes first, and the multiplication comes last:
 
@@ -304,10 +304,12 @@ Each pair of parentheses is a step that comes first, and the multiplication come
 
 </details>
 
+---
+
 `-ROT` has the stack effect `( x1 x2 x3 -- x3 x1 x2 )`. Work out what `1 2 3 -ROT .S` prints before you try it, and then define a word of your own, `BURY`, that does the same with `ROT`.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 `-ROT` takes the top item down to third place, which is `ROT` twice:
 
@@ -321,10 +323,12 @@ CLEARSTACK
 
 </details>
 
+---
+
 Define `SUM-OF-SQUARES`, with the stack effect `( n1 n2 -- n )`, which adds the squares of two numbers, so that `3 4 SUM-OF-SQUARES .` prints 25.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 `SQUARE` squares the number on top, and `SWAP` brings the other one up to be squared:
 
@@ -334,5 +338,7 @@ Define `SUM-OF-SQUARES`, with the stack effect `( n1 n2 -- n )`, which adds the 
 ```
 
 </details>
+
+---
 
 The second part, [Values and Memory](Values.md), is about what the items on the stack are: cells, addresses, numbers with fractions, and text.

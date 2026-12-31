@@ -173,7 +173,7 @@ This program prints a table of distances in kilometers and miles. Split it into 
 ```
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 `units.fth` has the definitions:
 
@@ -204,10 +204,12 @@ $ ians-forth units.fth -e "100 KM>MILES ."
 
 </details>
 
+---
+
 In `units.fth`, keep `.DISTANCE` to the file, so that only `KM>MILES` and `.DISTANCES` can be used once it's loaded.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 `PRIVATE` sends the words after it to the file's own word list again, until the next `PUBLIC`, so the words can stay in the order they were in:
 
@@ -235,5 +237,7 @@ INCLUDE units.fth
 ```
 
 </details>
+
+---
 
 The seventh part, [Catching Errors and Closing What You Open](CatchingErrors.md), is about what happens when a word fails, and about giving back what a program opens, whether it fails or not.

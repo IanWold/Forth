@@ -27,7 +27,7 @@ Idiomatic Ian's Forth, on the same page, is nine pages on writing programs that 
 The program in [the eighth part](WeatherSummary.md) added up the rain at three stations: 15 millimeters at the harbor, 2 at the meadow and 19 on the ridge. Find a word that draws a bar chart of a table, without knowing its name, and chart those totals in a program, with the wettest station first.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 `ians-forth --search "bar chart"` finds `BAR-CHART`, and `HELP BAR-CHART` says that it draws the keys in the order that `SORT-TABLE` puts them in. Save this as `rain.fth`:
 
@@ -47,10 +47,12 @@ meadow █████▎ 2
 
 </details>
 
+---
+
 Find out which of the words in your program aren't standard Forth, without looking each one up.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 `--portability` lists them, with where each one is used:
 
@@ -68,5 +70,7 @@ Behavior that the standard leaves to each system, such as the size of a cell, is
 ```
 
 </details>
+
+---
 
 That's the end of Learning Forth. The [Learn](Learn.md) page is the place to go from here.

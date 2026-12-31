@@ -282,7 +282,7 @@ That's a whole program, in the shape most of them take in Ian's Forth: words tha
 Write a test for `.SUMMARY`, with `PRINTS?`, which runs a word and leaves true if it printed exactly a string.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 The test gives a station one reading, and compares the table with what it should be. Save it as `tests/report-test.fth`:
 
@@ -304,10 +304,12 @@ $ ians-forth --test tests/*.fth
 
 </details>
 
+---
+
 Make the error for a row that isn't a reading say which row it was, counting the header as row 1.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 A variable counts the rows, from the header on, and both of the errors that a row can have put its number in their messages:
 
@@ -365,5 +367,7 @@ summary.fth:40:31: error: Row 2 isn't a reading, since warm isn't a whole number
 ```
 
 </details>
+
+---
 
 The last part, [Where to Go Next](NextSteps.md), says what's left to learn, and where each of the rest of Ian's Forth's guides comes in.

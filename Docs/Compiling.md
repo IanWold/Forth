@@ -127,7 +127,7 @@ Most of the time, you can use Ian's Forth's words freely, since that's what they
 Define `SECONDS-PER-WEEK`, working out the number once, while it's compiled.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 ```forth
 : SECONDS-PER-WEEK ( -- n )  [ 60 60 * 24 * 7 * ] LITERAL ;
@@ -136,10 +136,12 @@ SECONDS-PER-WEEK .  \ 604800
 
 </details>
 
+---
+
 Write a defining word `TALLY ( "name" -- )`, whose words each count how many times they've run, leaving the count each time, so that `TALLY VISITS  VISITS . VISITS .` prints 1 2.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 Each word that `TALLY` makes keeps its count in the cell after it, which starts at 0:
 
@@ -151,10 +153,12 @@ VISITS . VISITS .  \ 1 2
 
 </details>
 
+---
+
 Find out which of `ROT`, `-ROT`, `TUCK` and `NIP` are standard Forth, without looking them up anywhere but Ian's Forth.
 
 <details>
-<summary>A solution</summary>
+<summary>Solution</summary>
 
 `--help` says so for any word that isn't, so a word whose help doesn't mention the standard is standard:
 
@@ -172,5 +176,7 @@ $ ians-forth --help nip | grep -c standard
 `-ROT` is the only one of them that isn't, and its help goes on to say that `ROT ROT` does the same in every Forth, as `BURY` did in [the first part](Tutorial.md#exercises).
 
 </details>
+
+---
 
 The sixth part, [Organizing a Program](Organizing.md), puts a program in files, loads them with `INCLUDE` and `REQUIRE`, and makes it a project that can use packages.
