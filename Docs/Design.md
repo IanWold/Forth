@@ -504,7 +504,6 @@ Otherwise it belongs to the interpreter, in its feature's subsystem if it has on
 A package's state for each task is in user variables, and CATCH-RESTORES has CATCH put one back when a word fails partway, as the net package has it drop the HTTP headers that a failed word added, and as CATCH drops log fields.
 In the code, a task's state is on its Job, in Forth/Tasks/Job.cs, and State.Job is the task that's running, so switching tasks changes that one reference rather than copying the state across.
 A package load holds state of its own while the package's files run: new data, floating-point, big-integer, return and loop stacks, its own search order and compilation word list, and BASE and PRECISION.
-Forth/State.md says who owns each field of State and Job, and which operations set it and put it back.
 The stacks, loops and locals, which nearly every word uses, are the exception: they stay on State and are swapped when tasks switch.
 
 A program that a task starts gets the process's working directory and environment, with the task's PROGRAM-DIR-EXECUTE folders and PROGRAM-ENV-EXECUTE variables over them, the innermost last.

@@ -183,6 +183,42 @@ T{ 1 ' NOTHING ' FOR-ALL CATCH NIP NIP -> -4 }T
 T{ #ERRORS @ -> 29 }T
 #ERRORS @ 29 <> [IF] CR .( INCORRECT RESULT: FOR-ALL didn't count each failing property once.) CR [THEN]
 
+TESTING big integers in T{ }T and FOR-ALL
+
+T{ BIG 2 BIG 3 B* -> BIG 6 }T
+T{ BIG 123456789012345678901234567890 -> BIG 123456789012345678901234567890 }T
+T{ 1 2.5E BIG 3 -> 1 2.5E BIG 3 }T
+BIG 9 T{ BDUP -> BIG 9 }T T{ BDROP -> }T
+T{ BDEPTH -> 0 }T
+
+S" T{ BIG 5 -> }T" EVALUATED
+T{ S\" : WRONG NUMBER OF BIG-INTEGER RESULTS: T{ BIG 5 -> }T\n  Actual: B: 5\n" PRINTED? BDEPTH -> TRUE 0 }T
+S" T{ -> BIG 5 }T" EVALUATED
+T{ S\" : WRONG NUMBER OF BIG-INTEGER RESULTS: T{ -> BIG 5 }T\n  Actual: nothing\n" PRINTED? BDEPTH -> TRUE 0 }T
+S" T{ BIG 5 -> BIG 6 }T" EVALUATED
+T{ S\" : INCORRECT BIG-INTEGER RESULT: T{ BIG 5 -> BIG 6 }T\n  Actual: B: 5\n" PRINTED? -> TRUE }T
+S" T{ 1 2.5E BIG 3 -> 1 2.5E BIG 4 }T" EVALUATED
+T{ S\" Actual: 1 F: 2.5 B: 3\n" PRINTED? -> TRUE }T
+S" T{ BIG 5 -> 5 }T" EVALUATED
+T{ S\" : WRONG NUMBER OF RESULTS: T{ BIG 5 -> 5 }T\n  Actual: B: 5\n" PRINTED? -> TRUE }T
+HEX S" T{ BIG FF -> BIG FE }T" EVALUATED DECIMAL
+T{ S\" Actual: B: FF\n" PRINTED? -> TRUE }T
+BIG 7 S" T{ BIG 5 -> BIG 6 }T" EVALUATED
+T{ BDEPTH BIG> -> 1 7 }T
+
+: ANY-BIG ( B: -- b )  RND >BIG  BIG 1 64 BLSHIFT B* ;
+: DOUBLES? ( -- flag ) ( B: b -- )  BDUP BDUP B+  BSWAP BIG 2 B*  B= ;
+: KEEPS-IT ( -- flag ) ( B: b -- b )  TRUE ;
+: BIG-TEN ( B: -- b )  BIG 10 ;
+: BELOW-TEN? ( -- flag ) ( B: b -- )  BIG 10 B< ;
+
+T{ 100 ' ANY-BIG ' DOUBLES? FOR-ALL DEPTH BDEPTH -> 0 0 }T
+T{ 10 ' ANY-BIG ' KEEPS-IT FOR-ALL BDEPTH -> 0 }T
+S" 5 ' BIG-TEN ' BELOW-TEN? FOR-ALL" EVALUATED
+T{ S\" Run 1 of 5 failed with B: 10.\n" PRINTED? BDEPTH -> TRUE 0 }T
+T{ #ERRORS @ -> 37 }T
+#ERRORS @ 37 <> [IF] CR .( INCORRECT RESULT: }T and FOR-ALL didn't count each failing big-integer test once.) CR [THEN]
+
 TESTING ASSERT( ASSERT0( ASSERT1( ASSERT2( ASSERT3( ) ASSERT-LEVEL
 
 T{ ASSERT-LEVEL @ -> 1 }T

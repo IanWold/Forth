@@ -79,6 +79,25 @@ $ ians-forth rounds.fth
 Done.
 ```
 
+### Tests
+
+`}T` used to check only the data and floating-point stacks. A test that left a big integer passed. The big integer stayed on its stack after the test. Now `}T` checks the big-integer stack too. This test turns a factorial into a string to compare it. Its `BDUP` leaves the factorial behind:
+
+```forth
+: FACTORIAL ( n -- ) ( B: -- b )  BIG 1  1+ 1 ?DO  I >BIG B*  LOOP ;
+T{ 25 FACTORIAL BDUP B>S S" 15511210043330985984000000" STR= -> TRUE }T
+\ WRONG NUMBER OF BIG-INTEGER RESULTS: T{ 25 FACTORIAL BDUP B>S S" 15511210043330985984000000" STR= -> TRUE }T
+\ Actual: -1 B: 15511210043330985984000000
+```
+
+Compare the big integer itself, with `BIG` after `->`:
+
+```forth
+T{ 25 FACTORIAL -> BIG 15511210043330985984000000 }T
+```
+
+`FOR-ALL` now puts the big-integer stack back after each run too. A property that leaves a big integer no longer leaves it for the code after `FOR-ALL`.
+
 ## Upgrading to 0.12.2
 
 0.12.2 was a patch release, but it broke programs. A patch release doesn't do that any more.

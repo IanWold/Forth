@@ -60,6 +60,25 @@ SET-EXACT
 
 `REL-NEAR` and `ABS-NEAR` hold how big a difference is allowed, and `HELP SET-NEAR` explains them.
 
+## Big-integer results
+
+`}T` checks the big-integer stack too. A big integer that the code should leave goes after `->` with `BIG`:
+
+```forth
+: FACTORIAL ( n -- ) ( B: -- b )  BIG 1  1+ 1 ?DO  I >BIG B*  LOOP ;
+T{ 25 FACTORIAL -> BIG 15511210043330985984000000 }T
+```
+
+A big integer stays on its own stack even when it's small enough for a cell. A test that expects a cell then finds nothing on the stack:
+
+```forth
+T{ 20 FACTORIAL -> 2432902008176640000 }T
+\ WRONG NUMBER OF RESULTS: T{ 20 FACTORIAL -> 2432902008176640000 }T
+\ Actual: B: 2432902008176640000
+```
+
+A test that wants a cell moves it to the stack first, with `BIG>`, as in `T{ 20 FACTORIAL BIG> -> 2432902008176640000 }T`.
+
 ## Files of tests
 
 Tests usually go in a file of their own, beside the code that they test. Save this as `calc.fth`:
@@ -209,6 +228,8 @@ A test with `T{` tries one input that you chose. `FOR-ALL` tries a property with
 `ANY-NUMBER` picks a number up to the largest that fits in a cell, and the first one it picked is more than half of that, so adding it to itself overflows. `FOR-ALL` stops at the first input that fails, and prints the seed to set with `SEED!` for that input to come first, so you can try it again once you've fixed the word. Writing `AVERAGE` as `2DUP AND -ROT XOR 2/ +` gets the same result without adding the numbers, and then the property holds.
 
 An exception in either word counts as the property not holding, and `--test` counts each `FOR-ALL` as one test.
+
+After each run, `FOR-ALL` puts the data, floating-point and big-integer stacks back as they were. When a word throws, it puts the return stack back too, as `CATCH` does. What one run leaves never reaches the next.
 
 ## Testing what's printed
 

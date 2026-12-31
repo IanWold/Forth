@@ -1718,7 +1718,7 @@ internal static partial class Words {
 
             If there's an error, the stack goes back to the size it was before the word ran.
             The items on it might have changed, so you'll usually want to DROP the ones that the word was going to use.
-            The floating-point and big-integer stacks go back to their sizes as well.
+            The floating-point, big-integer and return stacks go back to their sizes as well.
             CATCH-RESTORES makes it put back a user variable too.
 
             Errors in Forth's own words have negative numbers, and your program can make its own with THROW.
