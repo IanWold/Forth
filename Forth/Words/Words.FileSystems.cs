@@ -2,7 +2,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet FileSystemWords() => new("File systems") {
-        ["DISK", """
+        ["disk", """
             ( -- fs )
 
             Leaves the disk as a file system, a value of FILE-SYSTEM, which is the one that the file words use unless FILE-SYSTEM-EXECUTE gives them another.
@@ -21,7 +21,7 @@ internal static partial class Words {
         ] =
             Constant(DiskSystem.Address),
 
-        ["FILE-SYSTEM-EXECUTE", """
+        ["file-system-execute", """
             ( i*x fs xt -- j*x )
 
             Runs the word with the execution token xt with fs as the file system that the words that read files by name read from, so they read files in memory, in a zip or tar file, or in a file system made in Forth, in place of the disk.
@@ -63,7 +63,7 @@ internal static partial class Words {
                 var address = stateStack.Pop();
 
                 if (!state.TryGetSystem(address, out var system) || system is ForthSystem { Implemented: false }) {
-                    return new Error(Errors.InvalidHandle, "Requires a value of FILE-SYSTEM.");
+                    return new Error(Errors.InvalidHandle, "Requires a value of file-system.");
                 }
 
                 var job = state.Job;
@@ -79,7 +79,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["MEMORY-SYSTEM", """
+        ["memory-system", """
             ( -- fs )
 
             Leaves a new file system that keeps its files in memory, and is empty until a word writes files to it under FILE-SYSTEM-EXECUTE.
@@ -100,13 +100,13 @@ internal static partial class Words {
 
             See also: FILE-SYSTEM-EXECUTE, DISK, FILE-SYSTEM, FREE
             """,
-            Lifetime.Caller("The file system", "FREE")
+            Lifetime.Caller("The file system", "free")
         ] =
             new(state => {
                 state.Stack.Push(state.Memory.Hand(new MemorySystem(state)));
                 return Result.Ok;
             }),
-        ["MEMORY-SYSTEM-EXECUTE", """
+        ["memory-system-execute", """
             ( i*x xt -- j*x )
 
             Makes a new, empty file system in memory, as MEMORY-SYSTEM does, runs the word with the execution token xt with the file system on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
@@ -125,9 +125,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("file system", "freed")
         ] =
-            Scoped("MEMORY-SYSTEM", Releasing("MEMORY-SYSTEM-EXECUTE", "FREE"), ior: false),
+            Scoped("memory-system", Releasing("memory-system-execute", "free"), ior: false),
 
-        ["ZIP-SYSTEM", """
+        ["zip-system", """
             ( fileid -- fs )
 
             Reads the list of files in the zip file that fileid stands for, and leaves the zip file as a file system, a value of FILE-SYSTEM.
@@ -153,10 +153,10 @@ internal static partial class Words {
 
             See also: TAR-SYSTEM, EACH-ZIP-FILE, UNZIP-FILE, FILE-SYSTEM-EXECUTE, FS-OPEN
             """,
-            Lifetime.Caller("The file system", "FREE")
+            Lifetime.Caller("The file system", "free")
         ] =
             Take((state, id) => Archive(state, id, "zip file", file => new ZipSystem(state, id, file))),
-        ["ZIP-SYSTEM-EXECUTE", """
+        ["zip-system-execute", """
             ( i*x fileid xt -- j*x )
 
             Reads the zip file that fileid stands for as a file system, as ZIP-SYSTEM does, runs the word with the execution token xt with the file system on top of the stack, and gives the file system back with FREE when xt ends, whether it returns or throws.
@@ -176,9 +176,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("file system", "freed")
         ] =
-            Scoped("ZIP-SYSTEM", Releasing("ZIP-SYSTEM-EXECUTE", "FREE"), ior: false),
+            Scoped("zip-system", Releasing("zip-system-execute", "free"), ior: false),
 
-        ["TAR-SYSTEM", """
+        ["tar-system", """
             ( fileid -- fs )
 
             Reads the names of the files in the tar file that fileid stands for, and leaves the tar file as a file system, a value of FILE-SYSTEM.
@@ -206,10 +206,10 @@ internal static partial class Words {
 
             See also: ZIP-SYSTEM, EACH-TAR-ENTRY, EACH-TAR-FILE, UNTAR-FILE, FILE-SYSTEM-EXECUTE, FS-DIR
             """,
-            Lifetime.Caller("The file system", "FREE")
+            Lifetime.Caller("The file system", "free")
         ] =
             Take((state, id) => Archive(state, id, "tar file", file => new TarSystem(state, id, file))),
-        ["TAR-SYSTEM-EXECUTE", """
+        ["tar-system-execute", """
             ( i*x fileid xt -- j*x )
 
             Reads the tar file that fileid stands for as a file system, as TAR-SYSTEM does, runs the word with the execution token xt with the file system on top of the stack, and gives the file system back with FREE when xt ends, whether it returns or throws.
@@ -229,9 +229,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("file system", "freed")
         ] =
-            Scoped("TAR-SYSTEM", Releasing("TAR-SYSTEM-EXECUTE", "FREE"), ior: false),
+            Scoped("tar-system", Releasing("tar-system-execute", "free"), ior: false),
 
-        ["CREATE-ZIP-SYSTEM", """
+        ["create-zip-system", """
             ( fileid -- fs )
 
             Leaves a file system, a value of FILE-SYSTEM, that writes the files made in it into a new zip file, which it writes to the open file fileid as it goes.
@@ -267,11 +267,11 @@ internal static partial class Words {
 
             See also: CREATE-TAR-SYSTEM, ZIP-SYSTEM, FILE-SYSTEM-EXECUTE, REPLACE-FILE-EXECUTE, FREE
             """,
-            Lifetime.Caller("The file system", "FREE")
+            Lifetime.Caller("The file system", "free")
         ] =
             Take((state, id) => Writing(state, id, file => new ZipWritingSystem(state, file))),
 
-        ["CREATE-TAR-SYSTEM", """
+        ["create-tar-system", """
             ( fileid -- fs )
 
             Leaves a file system, a value of FILE-SYSTEM, that writes the files made in it into a new tar file, which it writes to the open file fileid as it goes.
@@ -310,11 +310,11 @@ internal static partial class Words {
 
             See also: CREATE-ZIP-SYSTEM, TAR-SYSTEM, EACH-TAR-ENTRY, OPEN-GZIP, FILE-SYSTEM-EXECUTE, FREE
             """,
-            Lifetime.Caller("The file system", "FREE")
+            Lifetime.Caller("The file system", "free")
         ] =
             Take((state, id) => Writing(state, id, file => new TarWritingSystem(state, file))),
 
-        ["FS-OPEN", """
+        ["fs-open", """
             ( addr u fam fs -- fileid ior )
 
             Opens the file with the name in the string in the file system fs, as OPEN-FILE opens one, and leaves a number fileid that stands for it.
@@ -337,7 +337,7 @@ internal static partial class Words {
 
             See also: OPEN-FILE, FS-DIR, FS-STATUS, FILE-SYSTEM, FILE-SYSTEM-EXECUTE
             """,
-            Lifetime.Caller("The file id", "CLOSE-FILE")
+            Lifetime.Caller("The file id", "close-file")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -355,12 +355,12 @@ internal static partial class Words {
                 var name = ReadText(state, address, length).ToString();
 
                 if (!state.TryGetSystem(value, out var system)) {
-                    stateStack.Push(0, state.Ior(Errors.InvalidHandle, $"Requires a value of FILE-SYSTEM, not {value}."));
+                    stateStack.Push(0, state.Ior(Errors.InvalidHandle, $"Requires a value of file-system, not {value}."));
                     return Result.Ok;
                 }
 
                 if ((method & ~Binary) != ReadOnly) {
-                    stateStack.Push(0, state.Ior(-69, $"Requires R/O, not {method}."));
+                    stateStack.Push(0, state.Ior(-69, $"Requires r/o, not {method}."));
                     return Result.Ok;
                 }
 
@@ -379,7 +379,7 @@ internal static partial class Words {
 
                 return Result.Ok;
             }),
-        ["FS-OPEN-EXECUTE", """
+        ["fs-open-execute", """
             ( i*x addr u fam fs xt -- j*x )
 
             Opens the file with the name in the string in the file system fs, as FS-OPEN does, runs the word with the execution token xt with the file id on top of the stack, and closes the file when xt ends, whether it returns or throws.
@@ -399,9 +399,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("file id", "closed")
         ] =
-            Scoped("FS-OPEN", Releasing("FS-OPEN-EXECUTE", "CLOSE-FILE")),
+            Scoped("fs-open", Releasing("fs-open-execute", "close-file")),
 
-        ["FS-DIR", """
+        ["fs-dir", """
             ( addr u fs xt -- ior )
 
             Runs the word with the execution token xt on the name of each file and folder in the folder named by the string in the file system fs.
@@ -448,7 +448,7 @@ internal static partial class Words {
                 long ior;
 
                 if (!state.TryGetSystem(value, out var system)) {
-                    stateStack.Push(state.Ior(Errors.InvalidHandle, $"Requires a value of FILE-SYSTEM, not {value}."));
+                    stateStack.Push(state.Ior(Errors.InvalidHandle, $"Requires a value of file-system, not {value}."));
                     return Result.Ok;
                 }
 
@@ -473,7 +473,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FS-STATUS", """
+        ["fs-status", """
             ( addr u fs -- flag ior )
 
             Tests whether there's a file or folder with the name in the string in the file system fs, as FILE-STATUS does.
@@ -511,7 +511,7 @@ internal static partial class Words {
                 var name = ReadText(state, address, length).ToString();
 
                 if (!state.TryGetSystem(value, out var system)) {
-                    stateStack.Push(0, state.Ior(Errors.InvalidHandle, $"Requires a value of FILE-SYSTEM, not {value}."));
+                    stateStack.Push(0, state.Ior(Errors.InvalidHandle, $"Requires a value of file-system, not {value}."));
                     return Result.Ok;
                 }
 
@@ -537,7 +537,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FILE-SYSTEM", """
+        ["file-system", """
             ( -- interface )
 
             An interface for a tree of files that the file words read, as Go's io/fs has, with FS-OPEN, FS-DIR and FS-STATUS as its selectors.
@@ -588,11 +588,11 @@ internal static partial class Words {
         }
 
         if (id is >= State.StandardInput and <= State.StandardError) {
-            return new Error(Errors.Unsupported, "Requires a file id other than STDIN, STDOUT or STDERR, so use STDOUT >BYTES for what's piped out.");
+            return new Error(Errors.Unsupported, "Requires a file id other than stdin, stdout or stderr, so use stdout >bytes for what's piped out.");
         }
 
         if (!file.CanWrite) {
-            return new Error(Errors.InvalidHandle, "Requires a value of WRITER.");
+            return new Error(Errors.InvalidHandle, "Requires a value of writer.");
         }
 
         state.Stack.Push(state.Memory.Hand(make(file.Beneath)));
@@ -606,7 +606,7 @@ internal static partial class Words {
         }
 
         if (!file.CanRead || !file.CanSeek) {
-            return new Error(Errors.InvalidHandle, "Requires a value of READER and SEEKER.");
+            return new Error(Errors.InvalidHandle, "Requires a value of reader and seeker.");
         }
 
         try {

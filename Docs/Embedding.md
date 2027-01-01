@@ -472,7 +472,7 @@ $ dotnet run
 03:00  Frost is likely.
 09:00  Cold and windy.
 15:00  Gale-force wind.
-15:00  Problem: CALM: UNTIL: User interrupt.
+15:00  Problem: CALM: until: User interrupt.
 21:00  Problem: FROST: TEMPERATURE: The station isn't answering.
 21:00  Problem: CHILL: TEMPERATURE: The station isn't answering.
 21:00  Problem: GALE: WIND: The station isn't answering.
@@ -578,7 +578,7 @@ $ dotnet run
 03:00  Frost is likely.
 09:00  Cold and windy.
 15:00  Gale-force wind.
-15:00  Problem: CALM: UNTIL: User interrupt.
+15:00  Problem: CALM: until: User interrupt.
 15:00  Frost is forecast for tomorrow.
 21:00  Problem: FROST: TEMPERATURE: The station isn't answering.
 21:00  Problem: CHILL: TEMPERATURE: The station isn't answering.

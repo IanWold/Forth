@@ -21,7 +21,7 @@ public partial class PortabilityTests {
         var uses = new StringBuilder();
 
         foreach (var list in names.GroupBy(word => word.List)) {
-            var other = list.Key != "FORTH";
+            var other = list.Key != "forth";
 
             foreach (var program in new[] { asking, uses }) {
                 program.AppendLine(other ? $"ALSO {list.Key}" : "");
@@ -67,9 +67,9 @@ public partial class PortabilityTests {
             said.Where(word => listed.Contains(word.Name)).Select(word => word.Name).Order(StringComparer.OrdinalIgnoreCase)
         );
         Assert.Equal("Gforth has them too:", headings["SLURP-FILE"]);
-        Assert.Contains("  OPEN-SOCKET (unix/socket.fs)  ", report);
+        Assert.Contains("  open-socket (unix/socket.fs)  ", report);
         Assert.Equal(
-            said.Where(word => word.Help.Contains($"{word.Name} is in Gforth", StringComparison.Ordinal) && !headings[word.Name].StartsWith("Tied to the platform", StringComparison.Ordinal)).Select(word => word.Name).Order(StringComparer.OrdinalIgnoreCase),
+            said.Where(word => word.Help.Contains($"{word.Name} is in Gforth", StringComparison.OrdinalIgnoreCase) && !headings[word.Name].StartsWith("Tied to the platform", StringComparison.Ordinal)).Select(word => word.Name).Order(StringComparer.OrdinalIgnoreCase),
             headings.Where(word => word.Value == "Gforth has them too:").Select(word => word.Key).Order(StringComparer.OrdinalIgnoreCase)
         );
     }
@@ -82,7 +82,7 @@ public partial class PortabilityTests {
 
         await File.WriteAllLinesAsync(Path.Combine(workspace, "standard.fth"), names.Select(name => $"[UNDEFINED] {name} [IF] .( {name}) CR [THEN]"), cancellation);
 
-        Assert.Equal(";CODE\nASSEMBLER\nCODE\nEDITOR\nFORGET\n", await Run(workspace, cancellation, "standard.fth"));
+        Assert.Equal(";code\nassembler\ncode\neditor\nforget\n", await Run(workspace, cancellation, "standard.fth"));
     }
 
     [Fact(Timeout = 30_000)]
@@ -112,18 +112,18 @@ public partial class PortabilityTests {
         Assert.Empty(document["diagnostics"]!.AsArray());
         Assert.Equal(
             [
-                ("UPPER", "ians-forth", null, null, 8, 10),
-                ("STRING-PREFIX?", "gforth", null, null, 2, 41),
+                ("upper", "ians-forth", null, null, 8, 10),
+                ("string-prefix?", "gforth", null, null, 2, 41),
                 ("REQUIRE turtle", "package", "turtle", null, 1, 1),
                 ("FORWARD", "package", "turtle", null, 7, 10),
-                ("SYSTEM", "platform", null, "the shell", 3, 28),
-                ("SYSTEM", "platform", null, "the shell", 5, 30),
+                ("system", "platform", null, "the shell", 3, 28),
+                ("system", "platform", null, "the shell", 5, 30),
                 ("CONSOLE-RESET", "unknown", null, null, 3, 41),
                 ("TERMINAL-RESET", "unknown", null, null, 5, 43),
             ],
             document["words"]!.AsArray().Select(word => ((string)word!["name"]!, (string)word["group"]!, (string?)word["package"], (string?)word["platform"], (int)word["line"]!, (int)word["column"]!))
         );
-        Assert.Equal("SYSTEM is tied to the platform through the shell, and isn't part of the Forth 2012 standard.", (string)document["words"]![4]!["message"]!);
+        Assert.Equal("system is tied to the platform through the shell, and isn't part of the Forth 2012 standard.", (string)document["words"]![4]!["message"]!);
     }
 
     private static async Task<string> Run(string folder, CancellationToken cancellation, params string[] arguments) {

@@ -128,7 +128,7 @@ Every word built into Ian's Forth comes with its own explanation, so you never h
 
 ```prompt
 ||> HELP SWAP
-    SWAP ( x1 x2 -- x2 x1 )
+    swap ( x1 x2 -- x2 x1 )
 
     Swaps the top two items on the stack.
 
@@ -158,8 +158,8 @@ When you're not sure what a word is called, `--search` looks for it by what it d
 
 ```console
 $ ians-forth --search square root | head -2
-BSQRT ( B: b1 -- b2 )  Leaves the square root of a big integer, rounded down to a whole number.
-FSQRT ( F: r1 -- r2 )  Leaves the square root of a floating-point number.
+bsqrt ( B: b1 -- b2 )  Leaves the square root of a big integer, rounded down to a whole number.
+fsqrt ( F: r1 -- r2 )  Leaves the square root of a floating-point number.
 ```
 
 Tab finishes the name of a word that you've started typing. When more than one word fits, it shows them in a menu under the line, with their stack effects:

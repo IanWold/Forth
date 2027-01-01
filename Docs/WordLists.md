@@ -88,9 +88,9 @@ The built-in word lists besides `FORTH`, such as `JSON` and `SQL`, warn in the s
 ```forth
 : STEP ( n -- n+1 )  1+ ;
 ALSO SQL PREVIOUS
-\ Warning: STEP in SQL hides STEP in FORTH.
+\ Warning: step in sql hides step in forth.
 : CHANGES ( -- n )  0 ;
-\ Warning: CHANGES has the name of a word in the SQL word list, so ALSO SQL hides it.
+\ Warning: CHANGES has the name of a word in the sql word list, so also sql hides it.
 ```
 
 So a program that never searches `SQL` can have a `STEP` of its own without a warning, and a program that does can rename its word, or keep `SQL` out of the search order while it uses its own.

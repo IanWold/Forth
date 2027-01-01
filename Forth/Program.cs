@@ -275,7 +275,7 @@ static int Build(string[] arguments, Output output) {
         }
 
         if (described.Main is not { } main) {
-            ReportError(output, $"{Path.Combine(project, Project.FileName)} needs a MAIN line naming the program's file.");
+            ReportError(output, $"{Path.Combine(project, Project.FileName)} needs a main line naming the program's file.");
             return 1;
         }
 
@@ -477,7 +477,7 @@ static int Test(string[] arguments, bool cover, Output output, Input input, Json
         }
 
         if (results is not null && result is Error { Code: not Errors.Quit } thrown && open is { Counted: true }) {
-            results.Add(new(open.Place, testing.Label, "T{", "threw") { Problem = JsonReport.Message(thrown) });
+            results.Add(new(open.Place, testing.Label, "t{", "threw") { Problem = JsonReport.Message(thrown) });
         }
 
         switch (result) {

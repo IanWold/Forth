@@ -22,7 +22,7 @@ Without the layer, `FIRST-LINE` would leave the five bytes of café, and `TYPE` 
 
 ```forth
 S" bytes.bin" W/O BIN CREATE-FILE THROW VALUE RAW
-S" ☕" RAW WRITE-FILE THROW  \ WRITE-FILE: Requires bytes from 0 to 255, not 9749 at index 0, so use >UTF8 first, or OPEN-TEXT, for text.
+S" ☕" RAW WRITE-FILE THROW  \ WRITE-FILE: Requires bytes from 0 to 255, not 9749 at index 0, so use >utf8 first, or open-text, for text.
 RAW CLOSE-FILE THROW
 ```
 
@@ -33,7 +33,7 @@ RAW CLOSE-FILE THROW
 S" 7465610a636166e90a" HEX> S>FILE VALUE GARBLED
 GARBLED UTF8 STRICT OPEN-TEXT THROW VALUE CHECKED
 CHECKED ' .LINE EACH-LINE  \ tea
-\ EACH-LINE: Unable to read line 2: Requires UTF-8 under UTF8 STRICT, not a malformed character.
+\ EACH-LINE: Unable to read line 2: Requires UTF-8 under utf8 strict, not a malformed character.
 CHECKED CLOSE-FILE THROW  GARBLED CLOSE-FILE THROW
 ```
 
@@ -215,7 +215,7 @@ A nonzero ior from a method comes out of `READ-FILE`, `READ-LINE` and the other 
 
 ```forth
 S" abc" S>FILE TRICKLE TO SHOPPING
-SHOPPING FILE-POSITION THROW  \ Requires a value of SEEKER.
+SHOPPING FILE-POSITION THROW  \ Requires a value of seeker.
 SHOPPING SEEKER IMPLEMENTS? .  SHOPPING CLOSE-FILE THROW  \ 0
 STDIN SEEKER IMPLEMENTS? .  \ 0
 S" shopping.txt" R/O OPEN-FILE THROW  DUP SEEKER IMPLEMENTS? .  CLOSE-FILE THROW  \ -1

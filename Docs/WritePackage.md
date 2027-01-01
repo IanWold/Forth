@@ -116,11 +116,11 @@ $ cat REFERENCE.md
 
 These are the words in the roman package for Ian's Forth, with the help that `ians-forth --help` prints for each one.
 
-A program whose project.fth depends on the package types `REQUIRE roman` before using them.
+A program whose project.fth depends on the package types `require roman` before using them.
 
 ## `.ROMAN ( n -- )`
 
-From the roman package, so `REQUIRE roman` first.
+From the roman package, so `require roman` first.
 
 Prints n in Roman numerals, with no space after it.
 It prints nothing for zero or a negative number.

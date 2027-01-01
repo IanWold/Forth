@@ -363,7 +363,7 @@ class Inventory {
 
         return kind != 0
             ? kind
-            : folded != 0
+            : folded != 0 || a.Kind == "word"
                 ? folded
                 : string.CompareOrdinal(a.Key, b.Key);
     });
@@ -761,6 +761,7 @@ class Comparison {
     private readonly List<string> added = [];
     private readonly List<(string Subject, string Sentence)> removed = [];
     private readonly List<(string Subject, string Sentence)> changed = [];
+    private readonly List<(string Kind, string Subject, string Before, string After)> recased = [];
 
     public Comparison(Inventory earlier, Inventory later, Guide guide, Release? release) {
         this.earlier = earlier;
@@ -768,7 +769,7 @@ class Comparison {
         pending = guide.Pending(earlier.Released, release);
         target = release;
 
-        foreach (var id in earlier.Entries.Keys.Union(later.Entries.Keys).Order(earlier.Entries.Comparer)) {
+        foreach (var id in new SortedSet<(string Kind, string Key)>(earlier.Entries.Keys.Concat(later.Entries.Keys), earlier.Entries.Comparer)) {
             var before = earlier.Entries.GetValueOrDefault(id);
             var after = later.Entries.GetValueOrDefault(id);
 
@@ -784,7 +785,31 @@ class Comparison {
                 }
             }
             else if (before is not null && after is not null && before != after) {
+                if (after.Kind == "word" && before.Key.Split(' ', 2) is [var list, var word] && after.Key.Split(' ', 2) is [var relisted, var renamed]) {
+                    if (list != relisted) {
+                        recased.Add(("word list", relisted, list, relisted));
+                    }
+
+                    if (word != renamed) {
+                        recased.Add(("word", after.Key, word, renamed));
+                    }
+                }
+
                 Differ(before, after);
+            }
+        }
+
+        foreach (var kind in (string[])["word list", "word", "lifetime", "help", "description", "error message"]) {
+            if (recased.Where(change => change.Kind == kind).DistinctBy(change => (change.Subject, change.Before)).ToList() is [var (_, subject, was, now), ..] changes) {
+                var count = changes.Count;
+
+                Review.Add(kind switch {
+                    "lifetime" => $"{Counted(count, "lifetime", "lifetimes")} changed only in case, such as {Entry.Code(subject)}'s, which was {Entry.Code(was)} and is now {Entry.Code(now)}",
+                    "help" => $"{Counted(count, "word's help", "words' help")} changed only in case, such as {Entry.Code(subject)}'s, which began \"{was}\" and now begins \"{now}\"",
+                    "description" => $"{Counted(count, "option's description", "options' descriptions")} changed only in case, such as {subject}'s, which was \"{was}\" and is now \"{now}\"",
+                    "error message" => $"{Counted(count, "error message", "error messages")} changed only in case, such as error {Entry.Code(subject)}, which said \"{was}\" and now says \"{now}\"",
+                    _ => $"{Counted(count, kind, $"{kind}s")} changed only in case, such as {Entry.Code(was)}, which is now {Entry.Code(now)}",
+                });
             }
         }
 
@@ -926,6 +951,10 @@ class Comparison {
                             Review.Add($"{name} now works outside a definition too");
                             break;
 
+                        case "lifetime" when old.Equals(@new, StringComparison.OrdinalIgnoreCase):
+                            recased.Add(("lifetime", after.Subject, old, @new));
+                            break;
+
                         case "waits":
                             Review.Add(@new == "yes" ? $"{name} now waits, giving other tasks a turn" : $"{name} no longer waits");
                             break;
@@ -940,7 +969,10 @@ class Comparison {
                     Review.Add($"{name}'s help named {Codes(before.Thrown, "no exceptions")} and now names {Codes(after.Thrown, "none")}");
                 }
 
-                if (before.Text != after.Text && changed.Count == broken) {
+                if (before.Text != after.Text && before.Text.Equals(after.Text, StringComparison.OrdinalIgnoreCase)) {
+                    recased.Add(("help", after.Subject, before.Text, after.Text));
+                }
+                else if (before.Text != after.Text && changed.Count == broken) {
                     Review.Add($"{name}'s help began \"{before.Text}\" and now begins \"{after.Text}\"");
                 }
 
@@ -958,8 +990,16 @@ class Comparison {
                 changed.Add((after.Subject, $"{after.Described} was {before.Contract} and is now {after.Contract}"));
                 break;
 
+            case "option" when before.Text != after.Text && before.Text.Equals(after.Text, StringComparison.OrdinalIgnoreCase):
+                recased.Add(("description", after.Described, before.Text, after.Text));
+                break;
+
             case "option" when before.Text != after.Text:
                 Review.Add($"{after.Described} was described as \"{before.Text}\" and is now described as \"{after.Text}\"");
+                break;
+
+            case "error" when before.Text != after.Text && before.Text.Equals(after.Text, StringComparison.OrdinalIgnoreCase):
+                recased.Add(("error message", after.Key, before.Text, after.Text));
                 break;
 
             case "error" when before.Text != after.Text:
@@ -1014,6 +1054,9 @@ class Comparison {
 
     private static string Codes(string list, string none) =>
         list.Length == 0 ? none : $"{(list.Contains(',') ? "exceptions" : "exception")} {Listed([.. list.Split(',')])}";
+
+    private static string Counted(int count, string one, string many) =>
+        count == 1 ? $"1 {one}" : $"{count} {many}";
 
     private static string Listed(List<string> items) =>
         items.Count switch {

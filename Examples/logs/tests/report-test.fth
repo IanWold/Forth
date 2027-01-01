@@ -31,7 +31,7 @@ TESTING text that isn't UTF-8
 : GARBLED ( -- addr u )  S\" 2026-12-14T09:30:00Z 192.0.2.17 GET /readings 200 5321 12ms\n2026-12-14T09:30:04Z 192.0.2.9 GET /caf\xe9 404 0 3ms\n" ;
 T{ GARBLED 0 FALSE 5 REPORT-OF S" Requests: 2," CONTAINS? -> TRUE }T
 T{ GARBLED 0 TRUE 5 ' REPORT-OF CATCH NIP NIP NIP NIP NIP -> -273 }T
-T{ -273 ERROR$ S" Unable to read line 2: Requires UTF-8 under UTF8 STRICT, not a malformed character." STR= -> TRUE }T
+T{ -273 ERROR$ S" Unable to read line 2: Requires UTF-8 under utf8 strict, not a malformed character." STR= -> TRUE }T
 T{ S\" 2026-12-14T09:30:04Z 192.0.2.9 GET /caf\xc3\xa9 200 2210 3ms\n" 0 TRUE 5 REPORT-OF S" /café         1    0        3           3" CONTAINS? -> TRUE }T
 
 TESTING a line that's too long

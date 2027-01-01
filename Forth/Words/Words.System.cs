@@ -8,7 +8,7 @@ namespace Forth;
 internal static partial class Words {
     private static WordSet SystemWords() => new("System") {
         // Command line
-        ["ARGC", """
+        ["argc", """
             ( -- addr )
 
             Leaves the address of a variable that holds how many command-line arguments there are, counting the name of Ian's Forth itself.
@@ -25,7 +25,7 @@ internal static partial class Words {
         ] =
             Constant(State.ArgumentCount),
 
-        ["ARG", """
+        ["arg", """
             ( u -- addr u )
 
             Leaves one of the command-line arguments as a string.
@@ -52,7 +52,7 @@ internal static partial class Words {
                 state.Stack.Push(address, length);
             }),
 
-        ["NEXT-ARG", """
+        ["next-arg", """
             ( -- addr u )
 
             Uses up the next command-line argument, and leaves it as a string.
@@ -81,7 +81,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SHIFT-ARGS", """
+        ["shift-args", """
             ( -- )
 
             Uses up the next command-line argument without leaving it, so that the one after it becomes 1 ARG.
@@ -100,7 +100,7 @@ internal static partial class Words {
             }),
 
         // Operating system
-        ["GETENV", """
+        ["getenv", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the value of the environment variable whose name is in the string.
@@ -129,7 +129,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SETENV", """
+        ["setenv", """
             ( addr1 u1 addr2 u2 -- )
 
             Sets the environment variable named by the second string to the first string.
@@ -179,7 +179,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["PROGRAM-ENV-EXECUTE", """
+        ["program-env-execute", """
             ( i*x addr1 u1 addr2 u2 xt -- j*x )
 
             Runs the word with the execution token xt, with the environment variable named by the second string set to the first string for the programs that it starts.
@@ -231,7 +231,7 @@ internal static partial class Words {
                 return Programmed(state, word, new ProgramSetting(null, name, text, state.Job.Programs));
             }),
 
-        ["PROGRAM-DIR-EXECUTE", """
+        ["program-dir-execute", """
             ( i*x addr u xt -- j*x )
 
             Runs the word with the execution token xt, with the programs that it starts starting in the folder named by the string, rather than in the current folder.
@@ -274,7 +274,7 @@ internal static partial class Words {
                 return Programmed(state, word, new ProgramSetting(ReadText(state, address, length).ToString(), null, null, state.Job.Programs));
             }),
 
-        ["ENVIRONMENT?", """
+        ["environment?", """
             ( addr u -- false | i*x true )
 
             Looks up a fact about Ian's Forth.
@@ -353,7 +353,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SYSTEM", """
+        ["system", """
             ( addr u -- )
 
             Runs a command, as if it had been typed into the operating system's command line, and waits for it to finish.
@@ -398,7 +398,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SH-GET", """
+        ["sh-get", """
             ( addr1 u1 -- addr2 u2 )
 
             Runs a command, waits for it to finish, and leaves what it printed as a string.
@@ -420,12 +420,12 @@ internal static partial class Words {
 
             See also: SYSTEM, RUN, $?, OPEN-PIPE, FREE
             """,
-            Lifetime.Caller("The string", "FREE"),
+            Lifetime.Caller("The string", "free"),
             Waiting.Always
         ] =
             Text((state, command) => Collect(state, Shell(command), command, input: null, errors: false)),
 
-        ["SH-QUOTE", """
+        ["sh-quote", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the string quoted for the shell that SYSTEM, SH-GET and OPEN-PIPE run commands in, so the shell takes it as one piece of text, whatever is in it.
@@ -497,7 +497,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["OPEN-PIPE", """
+        ["open-pipe", """
             ( addr u fam -- fileid ior )
 
             Starts a command, and leaves a file id, fileid, for a pipe to it, which the file words can use like a file.
@@ -535,7 +535,7 @@ internal static partial class Words {
 
             See also: CLOSE-PIPE, OPEN-PROGRAM, OPEN-TEXT, PIPE-ERRORS, SH-GET, SYSTEM, READ-LINE, WRITE-LINE
             """,
-            Lifetime.Caller("The pipe", "CLOSE-PIPE")
+            Lifetime.Caller("The pipe", "close-pipe")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -549,7 +549,7 @@ internal static partial class Words {
                 }
 
                 if ((method & ~(Binary | PipedErrors)) is not (ReadOnly or WriteOnly)) {
-                    stateStack.Push(0, state.Ior(-69, $"Requires R/O or W/O, not {method}."));
+                    stateStack.Push(0, state.Ior(-69, $"Requires r/o or w/o, not {method}."));
                     return Result.Ok;
                 }
 
@@ -557,7 +557,7 @@ internal static partial class Words {
 
                 return Pipe(state, Shell(command), command, method, failure: -69);
             }),
-        ["OPEN-PIPE-EXECUTE", """
+        ["open-pipe-execute", """
             ( i*x addr u fam xt -- j*x )
 
             Runs the command in the string with a pipe, as OPEN-PIPE does, runs the word with the execution token xt with the pipe's file id on top of the stack, and closes the pipe with CLOSE-PIPE when xt ends, whether it returns or throws.
@@ -576,9 +576,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("pipe", "closed")
         ] =
-            Scoped("OPEN-PIPE", Releasing("OPEN-PIPE-EXECUTE", "CLOSE-PIPE", status: true)),
+            Scoped("open-pipe", Releasing("open-pipe-execute", "close-pipe", status: true)),
 
-        ["CLOSE-PIPE", """
+        ["close-pipe", """
             ( fileid -- n ior )
 
             Closes a pipe that OPEN-PIPE opened, waits for its command to finish, and leaves the command's exit status n.
@@ -610,7 +610,7 @@ internal static partial class Words {
                             state.Ior(
                                 file is null
                                 ? state.Unopened(-62, id)
-                                : new Error(-62, $"Requires a pipe from OPEN-PIPE or OPEN-PROGRAM, not {Errors.Fid(id)}.")
+                                : new Error(-62, $"Requires a pipe from open-pipe or open-program, not {Errors.Fid(id)}.")
                             )
                         );
                     }
@@ -622,7 +622,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["RUN", """
+        ["run", """
             ( addr1 u1 ... addrn un n -- addr u )
 
             Runs a program, waits for it to finish, and leaves what it printed as a string.
@@ -651,12 +651,12 @@ internal static partial class Words {
 
             See also: RUN-WITH, RUN-ERRORS, OPEN-PROGRAM, SH-GET, $?, PROGRAM-DIR-EXECUTE, PROGRAM-ENV-EXECUTE
             """,
-            Lifetime.Caller("The string", "FREE"),
+            Lifetime.Caller("The string", "free"),
             Waiting.Always
         ] =
             new(state => PopProgram(state, 0, out var start, out var name) is Error error ? error : Collect(state, start, name, input: null, errors: false)),
 
-        ["RUN-WITH", """
+        ["run-with", """
             ( addr u addr1 u1 ... addrn un n -- addr2 u2 )
 
             Runs a program with the string addr u as its standard input, waits for it to finish, and leaves what it printed as a string.
@@ -674,7 +674,7 @@ internal static partial class Words {
 
             See also: RUN, OPEN-PROGRAM, FREE, $?
             """,
-            Lifetime.Caller("The string", "FREE"),
+            Lifetime.Caller("The string", "free"),
             Waiting.Always
         ] =
             new(state => {
@@ -693,7 +693,7 @@ internal static partial class Words {
                 return Collect(state, start, name, input.ToArray(), errors: false);
             }),
 
-        ["RUN-ERRORS", """
+        ["run-errors", """
             ( addr1 u1 ... addrn un n -- addr u addr2 u2 )
 
             Runs a program as RUN does, and leaves what it printed to standard error as a second string, addr2 u2, instead of showing it.
@@ -710,12 +710,12 @@ internal static partial class Words {
 
             See also: RUN, RUN-WITH, $?
             """,
-            Lifetime.Caller("Each string", "FREE"),
+            Lifetime.Caller("Each string", "free"),
             Waiting.Always
         ] =
             new(state => PopProgram(state, 0, out var start, out var name) is Error error ? error : Collect(state, start, name, input: null, errors: true)),
 
-        ["OPEN-PROGRAM", """
+        ["open-program", """
             ( addr1 u1 ... addrn un n fam -- fileid ior )
 
             Starts a program, and leaves a file id for talking to it while it runs.
@@ -749,7 +749,7 @@ internal static partial class Words {
 
             See also: CLOSE-INPUT, CLOSE-PIPE, STOP-PROGRAM, PIPE-ERRORS, RUN, OPEN-PIPE, OPEN-TEXT, READ-LINE, WRITE-LINE
             """,
-            Lifetime.Caller("The file id", "CLOSE-PIPE")
+            Lifetime.Caller("The file id", "close-pipe")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -769,13 +769,13 @@ internal static partial class Words {
                 }
 
                 if ((method & ~(Binary | PipedErrors)) is not (ReadOnly or WriteOnly or ReadWrite)) {
-                    stateStack.Push(0, state.Ior(-69, $"Requires R/O, W/O or R/W, not {method}."));
+                    stateStack.Push(0, state.Ior(-69, $"Requires r/o, w/o or r/w, not {method}."));
                     return Result.Ok;
                 }
 
                 return Pipe(state, start, name, method, failure: Errors.StartFailed);
             }),
-        ["OPEN-PROGRAM-EXECUTE", """
+        ["open-program-execute", """
             ( i*x addr1 u1 ... addrn un n fam xt -- j*x )
 
             Starts a program, as OPEN-PROGRAM does, runs the word with the execution token xt with the program's file id on top of the stack, and closes it with CLOSE-PIPE when xt ends, whether it returns or throws.
@@ -794,9 +794,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("pipe", "closed")
         ] =
-            Scoped("OPEN-PROGRAM", Releasing("OPEN-PROGRAM-EXECUTE", "CLOSE-PIPE", status: true)),
+            Scoped("open-program", Releasing("open-program-execute", "close-pipe", status: true)),
 
-        ["CLOSE-INPUT", """
+        ["close-input", """
             ( fileid -- ior )
 
             Closes the standard input of a program that OPEN-PROGRAM started, so the program sees that its input has ended.
@@ -823,7 +823,7 @@ internal static partial class Words {
                         state.Ior(
                             file is null
                             ? state.Unopened(-62, id)
-                            : new Error(-62, $"Requires a program's file id from OPEN-PROGRAM, not {Errors.Fid(id)}.")
+                            : new Error(-62, $"Requires a program's file id from open-program, not {Errors.Fid(id)}.")
                         )
                     );
                     return Result.Ok;
@@ -846,7 +846,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["PIPE-ERRORS", """
+        ["pipe-errors", """
             ( fam1 -- fam2 )
 
             Goes after R/O, W/O or R/W, as BIN does, so that OPEN-PROGRAM and OPEN-PIPE keep what the program prints to standard error for PROGRAM-ERRORS to read, instead of showing it.
@@ -866,7 +866,7 @@ internal static partial class Words {
         ] =
             Operator(a => a | PipedErrors),
 
-        ["PROGRAM-ERRORS", """
+        ["program-errors", """
             ( fileid1 -- fileid2 )
 
             Leaves a file id that reads what the program of fileid1 prints to standard error, when PIPE-ERRORS went after the fam that OPEN-PROGRAM or OPEN-PIPE opened it with.
@@ -897,7 +897,7 @@ internal static partial class Words {
         ] =
             Take((state, id) => {
                 if (!state.TryGetFile(id, out var file) || file is not PipeFid { Errors: { } errors }) {
-                    return new Error(Errors.FileError, "Requires the file id of a program that was opened with PIPE-ERRORS.");
+                    return new Error(Errors.FileError, "Requires the file id of a program that was opened with pipe-errors.");
                 }
 
                 state.Stack.Push(state.View(id, errors));
@@ -905,7 +905,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["STOP-PROGRAM", """
+        ["stop-program", """
             ( fileid -- ior )
 
             Asks the program of a file id from OPEN-PROGRAM or OPEN-PIPE to stop, as kill does, without waiting for it.
@@ -934,7 +934,7 @@ internal static partial class Words {
                         state.Ior(
                             file is null
                             ? state.Unopened(-62, id)
-                            : new Error(-62, $"Requires a program's file id from OPEN-PROGRAM or OPEN-PIPE, not {Errors.Fid(id)}.")
+                            : new Error(-62, $"Requires a program's file id from open-program or open-pipe, not {Errors.Fid(id)}.")
                         )
                     );
                     return Result.Ok;
@@ -946,7 +946,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["BYE", """
+        ["bye", """
             ( -- )
 
             Leaves Ian's Forth.
@@ -960,7 +960,7 @@ internal static partial class Words {
         ] =
             new(_ => Result.Bye),
 
-        ["(BYE)", """
+        ["(bye)", """
             ( n -- )
 
             Leaves Ian's Forth with n as its exit status, which tells whatever started it whether it worked.
@@ -984,7 +984,7 @@ internal static partial class Words {
         ] =
             Take((_, status) => new Bye((int)status)),
 
-        ["SIGNALS", """
+        ["signals", """
             ( -- channel )
 
             Makes a channel that receives the signals that ask the program to stop, so that it can stop in its own way.
@@ -1015,7 +1015,7 @@ internal static partial class Words {
 
             See also: SIGNALS-EXECUTE, RECEIVE, WAIT-CHANNELS, CLOSE-CHANNEL, BYE
             """,
-            Lifetime.Caller("The channel", "FREE")
+            Lifetime.Caller("The channel", "free")
         ] =
             new(state => {
                 var channel = Channel.ForSignals();
@@ -1026,7 +1026,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SIGNALS-EXECUTE", """
+        ["signals-execute", """
             ( i*x xt -- j*x )
 
             Makes a channel that receives signals, as SIGNALS does, runs the word with the execution token xt with the channel on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
@@ -1043,9 +1043,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("channel", "freed")
         ] =
-            Scoped("SIGNALS", Releasing("SIGNALS-EXECUTE", "FREE"), ior: false),
+            Scoped("signals", Releasing("signals-execute", "free"), ior: false),
 
-        ["EXCEPTION", """
+        ["exception", """
             ( addr u -- n )
 
             Leaves a new exception number for THROW, with the string as its message.
@@ -1072,7 +1072,7 @@ internal static partial class Words {
             }),
 
         // Standard streams
-        ["STDIN", """
+        ["stdin", """
             ( -- fileid )
 
             Leaves the number that stands for standard input, so the file words can read from it as if it were a file.
@@ -1093,7 +1093,7 @@ internal static partial class Words {
         ] =
             Constant(State.StandardInput),
 
-        ["STDOUT", """
+        ["stdout", """
             ( -- fileid )
 
             Leaves the number that stands for standard output, so the file words can write to it as if it were a file.
@@ -1121,7 +1121,7 @@ internal static partial class Words {
         ] =
             Constant(State.StandardOutput),
 
-        ["STDERR", """
+        ["stderr", """
             ( -- fileid )
 
             Leaves the number that stands for standard error, which is where a program reports problems.
@@ -1138,7 +1138,7 @@ internal static partial class Words {
         ] =
             Constant(State.StandardError),
 
-        ["OUTFILE-EXECUTE", """
+        ["outfile-execute", """
             ( i*x xt fileid -- j*x )
 
             Runs the word with the execution token xt, and sends everything that it prints to the file instead of the screen.
@@ -1181,14 +1181,14 @@ internal static partial class Words {
 
                 if (!file.CanWrite) {
                     return file is ForthFid
-                        ? new Error(Errors.InvalidHandle, "Requires a value of WRITER.")
+                        ? new Error(Errors.InvalidHandle, "Requires a value of writer.")
                         : new Error(Errors.FileError, "Requires a file that's open for writing.");
                 }
 
                 return Redirected(state, word, new Redirection(state, file));
             }),
 
-        [">STRING-EXECUTE", """
+        [">string-execute", """
             ( i*x xt -- j*x addr u )
 
             Runs the word with the execution token xt, and leaves everything that it printed as a string instead of printing it.
@@ -1203,7 +1203,7 @@ internal static partial class Words {
 
             See also: OUTFILE-EXECUTE, TABULATE, FREE
             """,
-            Lifetime.Caller("The string", "FREE")
+            Lifetime.Caller("The string", "free")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -1224,7 +1224,7 @@ internal static partial class Words {
                 return Allocated(state, printed.Text);
             }),
 
-        ["TIMEOUT-EXECUTE", """
+        ["timeout-execute", """
             ( i*x u xt -- j*x )
 
             Runs the word with the execution token xt, and stops it with exception -292 if it hasn't finished within u milliseconds.

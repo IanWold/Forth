@@ -35,7 +35,7 @@ The word that `EACH-KEY` runs mustn't store anything in the table it's going thr
 
 ```forth
 : FORGET-RARE ( addr u n -- )  2 < IF  SEEN REMOVE  ELSE  2DROP  THEN ;
-SEEN ' FORGET-RARE EACH-KEY  \ EACH-KEY: Requires a table that doesn't change until EACH-KEY is done.
+SEEN ' FORGET-RARE EACH-KEY  \ EACH-KEY: Requires a table that doesn't change until each-key is done.
 ```
 
 To remove keys as you go, collect them in another table and remove them all afterwards. This takes the colors seen only once out of `SEEN`:

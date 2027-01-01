@@ -32,7 +32,7 @@ internal static class Layers {
     public static string Heading(string layer) => layer switch {
         Core => "Core language",
         Library => "Standard library",
-        Official => "Packages that come with Ian's Forth, which need REQUIRE",
+        Official => "Packages that come with Ian's Forth, which need require",
         _ => "Packages in this project",
     };
 }

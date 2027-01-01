@@ -12,6 +12,6 @@ SAVED @ CT-CALL-ON-THREAD
 .( INCORRECT RESULT: still running) CR
 \ Output: Hello
 \ Output: -305
-\ Output: A C function called a callback that CT-VOID-CALLBACK made for HELLO, which MARKER gave back.
-\ Error: A C function called a callback that CT-VOID-CALLBACK made for HELLO, which MARKER gave back.
+\ Output: A C function called a callback that CT-VOID-CALLBACK made for HELLO, which marker gave back.
+\ Error: A C function called a callback that CT-VOID-CALLBACK made for HELLO, which marker gave back.
 \ Exit code: 1

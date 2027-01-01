@@ -39,7 +39,7 @@ A floating-point number needs an exponent, as in `1.5E` or `2E`, and goes on a s
 1.5 .S 2DROP  \ <2> 15 0
 ```
 
-Names ignore case here, so `dup` and `DUP` are the same word, while the standard only promises that standard words are found when they're written in capitals, which these guides write them in anyway, as [Laying Out Source](Layout.md#names) says.
+Names ignore case here, so `dup` and `DUP` are the same word. The standard only promises that standard words are found when they're written in capitals, so code in lowercase, as Ian's Forth writes its own words and as `--format` lays code out, depends on a Forth whose names ignore case. Gforth, SwiftForth and VFX Forth ignore case too, so `--portability` doesn't report a word for being in lowercase.
 
 The return stack holds only what a program puts there, since Ian's Forth keeps the places to return to elsewhere, and a `DO` loop's index and limit are elsewhere too. So code that changes where a word returns to, as `R> DROP` and `RDROP` do in some Forths, doesn't work here, and `R@` inside a loop doesn't leave the index, which `I` does. Definitions take no data space, so `,` never compiles code, and `HERE` doesn't move while a colon definition compiles.
 
@@ -88,7 +88,7 @@ The standard's tests don't cover everything, though, so a second suite of Forth 
 - Size of the keyboard terminal input buffer: no fixed size, so a line can be as long as it needs to be.
 - Size of the pictured numeric output string buffer: 256 characters, which `/HOLD` says, and more throws -17.
 - Size of the scratch area whose address is returned by `PAD`: 256 characters, which `/PAD` says, and each task has its own.
-- System case-sensitivity characteristics: names ignore case, as above, while `COMPARE`, `SEARCH` and the other string words compare characters exactly.
+- System case-sensitivity characteristics: names ignore case, as above. Ian's Forth's own words are stored in lowercase, and a program's words as they were defined, which is how listings, the help and messages show them. `compare`, `search` and the other string words compare characters exactly.
 - System prompt: `||>`, before each line that you type, and after each line the prompt shows the stack as `.S` does. [The prompt](Tutorial.md#the-prompt) shows it.
 - Type of division rounding: symmetric, toward zero, for `/`, `MOD`, `/MOD`, `*/` and `*/MOD`. `FM/MOD` rounds down instead.
 - Values of `STATE` when true: -1.

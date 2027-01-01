@@ -56,7 +56,7 @@ internal static partial class Words {
         ] =
             Address((state, address, value) => state.Memory[address] += value),
 
-        ["C@", """
+        ["c@", """
             ( addr -- char )
 
             Reads the character that's stored in memory at addr.
@@ -73,7 +73,7 @@ internal static partial class Words {
         ] =
             Fetching((state, address) => state.Memory[address]),
 
-        ["C!", """
+        ["c!", """
             ( char addr -- )
 
             Stores a character in memory at addr, replacing what was there.
@@ -141,7 +141,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["HERE", """
+        ["here", """
             ( -- addr )
 
             Leaves the address of the next free cell in your program's memory.
@@ -158,7 +158,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["UNUSED", """
+        ["unused", """
             ( -- u )
 
             Leaves the number of cells of memory that are still free for your program to use.
@@ -175,7 +175,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ALLOT", """
+        ["allot", """
             ( n -- )
 
             Reserves the next n cells of your program's memory.
@@ -215,7 +215,7 @@ internal static partial class Words {
         ] =
             Take((state, value) => state.Memory.Add(value)),
 
-        ["C,", """
+        ["c,", """
             ( char -- )
 
             Reserves the next cell of your program's memory and stores a character in it.
@@ -231,7 +231,7 @@ internal static partial class Words {
         ] =
             Take((state, value) => state.Memory.Add(value)),
 
-        ["CELLS", """
+        ["cells", """
             ( n1 -- n2 )
 
             Changes a number of cells into the distance between addresses that they cover.
@@ -248,7 +248,7 @@ internal static partial class Words {
         ] =
             Operator(a => a),
 
-        ["CELL+", """
+        ["cell+", """
             ( addr1 -- addr2 )
 
             Changes the address of a cell into the address of the next one.
@@ -264,7 +264,7 @@ internal static partial class Words {
         ] =
             Operator(a => a + 1),
 
-        ["CHARS", """
+        ["chars", """
             ( n1 -- n2 )
 
             Changes a number of characters into the distance between addresses that they cover.
@@ -278,7 +278,7 @@ internal static partial class Words {
         ] =
             Operator(a => a),
 
-        ["CHAR+", """
+        ["char+", """
             ( addr1 -- addr2 )
 
             Changes the address of a character into the address of the next one.
@@ -292,7 +292,7 @@ internal static partial class Words {
         ] =
             Operator(a => a + 1),
 
-        ["ALIGN", """
+        ["align", """
             ( -- )
 
             Moves the next free address in memory forward to one where a number can be stored.
@@ -305,7 +305,7 @@ internal static partial class Words {
         ] =
             new(_ => Result.Ok),
 
-        ["ALIGNED", """
+        ["aligned", """
             ( addr1 -- addr2 )
 
             Leaves the first address, starting from addr1, where a number can be stored.
@@ -317,7 +317,7 @@ internal static partial class Words {
         ] =
             Operator(a => a),
 
-        ["?REGION", """
+        ["?region", """
             ( addr u -- addr u )
 
             Checks that the u cells that start at addr are all in your program's memory, and leaves addr and u as they were.
@@ -338,7 +338,7 @@ internal static partial class Words {
         ] =
             Region((state, address, length) => state.Stack.Push(address, length)),
 
-        ["BOUNDS", """
+        ["bounds", """
             ( addr1 u -- addr2 addr1 )
 
             Turns the start and length of a region of memory into its end and its start, which ?DO takes to visit each address in it.
@@ -361,7 +361,7 @@ internal static partial class Words {
         ] =
             Require(2, s => (s[1], s[0]) = (s[1] + s[0], s[1])),
 
-        ["MOVE", """
+        ["move", """
             ( addr1 addr2 u -- )
 
             Copies u cells of memory from addr1 to addr2.
@@ -380,7 +380,7 @@ internal static partial class Words {
         ] =
             Copying((memory, source, target, length) => memory.Span(source, length).CopyTo(memory.Span(target, length))),
 
-        ["CMOVE", """
+        ["cmove", """
             ( addr1 addr2 u -- )
 
             Copies u characters in memory from addr1 to addr2, one at a time, starting with the first.
@@ -403,7 +403,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["CMOVE>", """
+        ["cmove>", """
             ( addr1 addr2 u -- )
 
             Copies u characters in memory from addr1 to addr2, one at a time, starting with the last.
@@ -427,7 +427,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["FILL", """
+        ["fill", """
             ( addr u char -- )
 
             Stores the same character in each of the u cells of memory that start at addr.
@@ -456,7 +456,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ERASE", """
+        ["erase", """
             ( addr u -- )
 
             Stores 0 in each of the u cells of memory that start at addr.
@@ -472,7 +472,7 @@ internal static partial class Words {
         ] =
             Region((state, address, length) => state.Memory.Span(address, length).Fill(0)),
 
-        ["BLANK", """
+        ["blank", """
             ( addr u -- )
 
             Stores a space in each of the u cells of memory that start at addr.
@@ -488,7 +488,7 @@ internal static partial class Words {
         ] =
             Region((state, address, length) => state.Memory.Span(address, length).Fill(' ')),
 
-        ["PAD", """
+        ["pad", """
             ( -- addr )
 
             Leaves the address of 256 cells of memory that you can use for anything temporary.
@@ -509,7 +509,7 @@ internal static partial class Words {
             }) { Effect = Effect.Push },
 
         // Memory allocation
-        ["ALLOCATE", """
+        ["allocate", """
             ( u -- addr ior )
 
             Reserves u cells of memory.
@@ -525,7 +525,7 @@ internal static partial class Words {
 
             See also: FREE, RESIZE, ALLOT, THROW
             """,
-            Lifetime.Caller("The memory", "FREE")
+            Lifetime.Caller("The memory", "free")
         ] =
             Take((state, size) => {
                 var allocated = state.Memory.TryHand(size, out var address);
@@ -535,7 +535,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FREE", """
+        ["free", """
             ( addr -- ior )
 
             Gives back memory that was reserved by ALLOCATE, or that a word such as SLURP-FILE or TABLE left for you to give back with FREE.
@@ -594,7 +594,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["RESIZE", """
+        ["resize", """
             ( addr1 u -- addr2 ior )
 
             Changes the size of some memory that was reserved by ALLOCATE to u cells.
@@ -639,7 +639,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SAVE-MEM", """
+        ["save-mem", """
             ( addr1 u -- addr2 u )
 
             Copies the string into new memory, as ALLOCATE reserves it, so that it lasts after the words that come next, which a short-lived string doesn't.
@@ -653,7 +653,7 @@ internal static partial class Words {
 
             See also: ALLOCATE, FREE, FREE-LATER, MOVE, $!
             """,
-            Lifetime.Caller("The copy", "FREE")
+            Lifetime.Caller("The copy", "free")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -675,7 +675,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SCOPE-EXECUTE", """
+        ["scope-execute", """
             ( i*x xt -- j*x )
 
             Runs the word with the execution token xt, and when it ends, whether it returns or throws, runs what EXECUTE-LATER, FREE-LATER, CLOSE-LATER and DELETE-LATER registered while it ran, newest first, as Go's defer does at the end of a function.
@@ -711,7 +711,7 @@ internal static partial class Words {
                 return EndScope(state, depth, word.Call(state));
             }),
 
-        ["EXECUTE-LATER", """
+        ["execute-later", """
             ( x xt -- reg )
 
             Registers the word with the execution token xt to run with x on the stack when the scope around it ends, so the word takes ( x -- ).
@@ -750,7 +750,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FREE-LATER", """
+        ["free-later", """
             ( addr -- reg )
 
             Gives back the memory at addr with FREE when the scope around it ends, and throws FREE's ior if it isn't 0, as EXECUTE-LATER with FREE THROW would.
@@ -769,9 +769,9 @@ internal static partial class Words {
             """,
             Lifetime.Registered("gives the memory back")
         ] =
-            Later(Releasing("FREE-LATER", "FREE")),
+            Later(Releasing("free-later", "free")),
 
-        ["CLOSE-LATER", """
+        ["close-later", """
             ( fileid -- reg )
 
             Closes the file with CLOSE-FILE when the scope around it ends, and throws CLOSE-FILE's ior if it isn't 0, as EXECUTE-LATER with CLOSE-FILE THROW would.
@@ -790,9 +790,9 @@ internal static partial class Words {
             """,
             Lifetime.Registered("closes the file")
         ] =
-            Later(Releasing("CLOSE-LATER", "CLOSE-FILE")),
+            Later(Releasing("close-later", "close-file")),
 
-        ["DELETE-LATER", """
+        ["delete-later", """
             ( addr u -- reg )
 
             Deletes the file or folder with the name in the string when the scope around it ends, a folder with everything in it, as DELETE-TREE does, and throws DELETE-FILE's or DELETE-TREE's ior if it can't.
@@ -837,12 +837,12 @@ internal static partial class Words {
 
                 var system = state.FileSystem;
 
-                stateStack.Push(Register(state, 0, Deleting("DELETE-LATER", system, system is not DiskSystem ? name : WorkingFolder.TryFull(name, out var full) ? full : null)));
+                stateStack.Push(Register(state, 0, Deleting("delete-later", system, system is not DiskSystem ? name : WorkingFolder.TryFull(name, out var full) ? full : null)));
 
                 return Result.Ok;
             }),
 
-        ["HAND-OVER", """
+        ["hand-over", """
             ( reg -- )
 
             Gives the registration to the scope around the current one, so a word can open something in a scope of its own, to have it released if the word throws, and still return it.
@@ -898,7 +898,7 @@ internal static partial class Words {
                     : Unregistered(state, reg);
             }),
 
-        ["DISMISS", """
+        ["dismiss", """
             ( reg -- )
 
             Cancels the registration, so that its release never runs, for something the program gives back itself or keeps for good.
@@ -917,7 +917,7 @@ internal static partial class Words {
         ] =
             Take((state, reg) => Take(state, reg) is not null ? Result.Ok : Unregistered(state, reg)),
 
-        ["GIVE", """
+        ["give", """
             ( reg a-addr -- )
 
             Moves the registration to the task, which releases it when its word ends, so a program can send something it opened to another task and stop releasing it itself.
@@ -951,7 +951,7 @@ internal static partial class Words {
                 var reg = stateStack.Pop();
 
                 if (!state.Scheduler.TryGet(address, out var task)) {
-                    return Errors.Argument("Requires a task made by CONSTRUCT.");
+                    return Errors.Argument("Requires a task made by construct.");
                 }
 
                 if (!Holds(state.Job, reg)) {
@@ -967,7 +967,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ALLOCATE-EXECUTE", """
+        ["allocate-execute", """
             ( i*x u xt -- j*x )
 
             Reserves u cells of memory, runs the word with the execution token xt with their address on top of the stack, and gives the memory back when xt ends, whether it returns or throws.
@@ -985,7 +985,7 @@ internal static partial class Words {
             """,
             Lifetime.Lent("memory", "given back")
         ] =
-            Scoped("ALLOCATE", Releasing("ALLOCATE-EXECUTE", "FREE")),
+            Scoped("allocate", Releasing("allocate-execute", "free")),
     };
 
     private static int OpenScope(Job job) {
@@ -1044,16 +1044,16 @@ internal static partial class Words {
         return state.Scheduler.Busy(address)
             ? new Error(code, "Requires a task that has finished, but this one is still running.")
             : memory.IsHanded(address) && memory.IsHandle(address)
-                ? new Error(code, "Requires memory from ALLOCATE, not a handle from a word such as TABLE.")
+                ? new Error(code, "Requires memory from allocate, not a handle from a word such as table.")
                 : memory.WasFreed(address)
-                    ? new Error(code, "Requires memory from ALLOCATE, but this was given back already.")
+                    ? new Error(code, "Requires memory from allocate, but this was given back already.")
                     : memory.IsInsideHanded(address)
-                        ? new Error(code, "Requires the address that ALLOCATE left, not one inside its memory.")
+                        ? new Error(code, "Requires the address that allocate left, not one inside its memory.")
                         : memory.IsBlock(address) || memory.IsInside(address)
-                            ? new Error(code, "Requires memory from ALLOCATE, not memory from another word.")
+                            ? new Error(code, "Requires memory from allocate, not memory from another word.")
                             : address >= 0 && address < memory.Cells.Length
-                                ? new Error(code, "Requires memory from ALLOCATE, not data space.")
-                                : new Error(code, $"Requires memory from ALLOCATE, not {address}.");
+                                ? new Error(code, "Requires memory from allocate, not data space.")
+                                : new Error(code, $"Requires memory from allocate, not {address}.");
     }
 
     private static Error Unregistered(State state, long reg) {
@@ -1207,7 +1207,7 @@ internal static partial class Words {
 
             if (ior != 0) {
                 stateStack.Push(ior);
-                return Dictionary["THROW"].Action(state);
+                return Dictionary["throw"].Action(state);
             }
 
             if (status) {
@@ -1243,7 +1243,7 @@ internal static partial class Words {
                 if (code != 0) {
                     stateStack.Pop();
                     stateStack.Push(code);
-                    return Dictionary["THROW"].Action(state);
+                    return Dictionary["throw"].Action(state);
                 }
             }
 

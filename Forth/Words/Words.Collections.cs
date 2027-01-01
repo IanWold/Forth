@@ -5,7 +5,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet CollectionWords() => new("Collections") {
-        ["SORT", """
+        ["sort", """
             ( addr u xt -- )
 
             Sorts the u cells starting at addr.
@@ -58,14 +58,14 @@ internal static partial class Words {
                 }
 
                 if (!state.Memory.Contains(address, count)) {
-                    return Gone("SORT");
+                    return Gone("sort");
                 }
 
                 items.CopyTo(state.Memory.Span(address, items.Length));
                 return Result.Ok;
             }),
 
-        ["REVERSE", """
+        ["reverse", """
             ( addr u -- )
 
             Reverses the order of the u cells starting at addr, so the first one ends up last.
@@ -89,7 +89,7 @@ internal static partial class Words {
         ] =
             Region((state, address, length) => state.Memory.Span(address, length).Reverse()),
 
-        ["BINARY-SEARCH", """
+        ["binary-search", """
             ( addr u1 x xt -- u2 flag )
 
             Looks for x in the u1 cells starting at addr, which have to be sorted already.
@@ -149,7 +149,7 @@ internal static partial class Words {
 
                     if (memory.Moves != moves) {
                         if (!memory.Contains(address, count)) {
-                            return Gone("BINARY-SEARCH");
+                            return Gone("binary-search");
                         }
 
                         moves = memory.Moves;
@@ -170,7 +170,7 @@ internal static partial class Words {
                 }
 
                 if (memory.Moves != moves && !memory.Contains(address, count)) {
-                    return Gone("BINARY-SEARCH");
+                    return Gone("binary-search");
                 }
 
                 stateStack.Push(low, Flag(!later));
@@ -178,7 +178,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["UNIQUE", """
+        ["unique", """
             ( addr u1 xt -- addr u2 )
 
             Removes each of the u1 cells starting at addr that's the same as the cell before it, moves the rest down, and leaves addr and how many cells are left.
@@ -248,7 +248,7 @@ internal static partial class Words {
                 }
 
                 if (!memory.Contains(address, count)) {
-                    return Gone("UNIQUE");
+                    return Gone("unique");
                 }
 
                 items.AsSpan(0, kept).CopyTo(memory.Span(address, kept));
@@ -257,7 +257,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["VECTOR", """
+        ["vector", """
             ( -- vector )
 
             Makes an empty vector, a list of cells that grows as you add to it, and leaves its address.
@@ -280,7 +280,7 @@ internal static partial class Words {
 
             See also: PUSH, FPUSH, POP, NTH, INSERT-NTH, REMOVE-NTH, EACH, MAP, FILTER, REDUCE, HEAP-PUSH, TABLE, FREE
             """,
-            Lifetime.Caller("The vector", "FREE")
+            Lifetime.Caller("The vector", "free")
         ] =
             new(state => {
                 if (!state.Memory.TryHand(8, out var vector)) {
@@ -291,7 +291,7 @@ internal static partial class Words {
 
                 return Result.Ok;
             }),
-        ["VECTOR-EXECUTE", """
+        ["vector-execute", """
             ( i*x xt -- j*x )
 
             Makes a new, empty vector, as VECTOR does, runs the word with the execution token xt with the vector on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
@@ -306,9 +306,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("vector", "freed")
         ] =
-            Scoped("VECTOR", Releasing("VECTOR-EXECUTE", "FREE"), ior: false),
+            Scoped("vector", Releasing("vector-execute", "free"), ior: false),
 
-        ["PUSH", """
+        ["push", """
             ( x vector -- )
 
             Adds x to the end of the vector.
@@ -337,7 +337,7 @@ internal static partial class Words {
                 return PushItem(state, vector, stateStack.Pop());
             }),
 
-        ["FPUSH", """
+        ["fpush", """
             ( vector -- ) ( F: r -- )
 
             Adds the floating-point number r to the end of the vector.
@@ -376,7 +376,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["POP", """
+        ["pop", """
             ( vector -- x )
 
             Takes the last item off the end of the vector and leaves it.
@@ -408,7 +408,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["NTH", """
+        ["nth", """
             ( n vector -- addr )
 
             Leaves the address of item n of the vector, counting from 0, so you can read it with @ or change it with !.
@@ -449,7 +449,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["INSERT-NTH", """
+        ["insert-nth", """
             ( x n vector -- )
 
             Puts x into the vector as item n, counting from 0, and moves the items from n on up one place to make room.
@@ -498,7 +498,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["REMOVE-NTH", """
+        ["remove-nth", """
             ( n vector -- x )
 
             Takes item n, counting from 0, out of the vector and leaves it, and moves the items after it down one place.
@@ -543,7 +543,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["EACH", """
+        ["each", """
             ( vector xt -- )
 
             Runs the word with the execution token xt on each item of the vector, from the first to the last.
@@ -596,14 +596,14 @@ internal static partial class Words {
                     }
 
                     if (!walk.Unchanged(memory)) {
-                        return Changed("vector", "EACH");
+                        return Changed("vector", "each");
                     }
                 }
 
                 return Result.Ok;
             }),
 
-        ["MAP", """
+        ["map", """
             ( vector1 xt -- vector2 )
 
             Makes a new vector of the results of running the word with the execution token xt on each item of vector1.
@@ -623,7 +623,7 @@ internal static partial class Words {
 
             See also: EACH, FILTER, REDUCE, VECTOR
             """,
-            Lifetime.Caller("The new vector", "FREE")
+            Lifetime.Caller("The new vector", "free")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -655,7 +655,7 @@ internal static partial class Words {
                     }
 
                     if (result is Ok && !walk.Unchanged(memory)) {
-                        result = Changed("vector", "MAP");
+                        result = Changed("vector", "map");
                     }
 
                     if (result is not Ok) {
@@ -673,7 +673,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FILTER", """
+        ["filter", """
             ( vector1 xt -- vector2 )
 
             Makes a new vector of the items of vector1 that the word with the execution token xt picks, in the same order.
@@ -693,7 +693,7 @@ internal static partial class Words {
 
             See also: MAP, EACH, REDUCE, COUNT-IF, GROUP-BY, VECTOR
             """,
-            Lifetime.Caller("The new vector", "FREE")
+            Lifetime.Caller("The new vector", "free")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -728,7 +728,7 @@ internal static partial class Words {
                     }
 
                     if (result is Ok && !walk.Unchanged(memory)) {
-                        result = Changed("vector", "FILTER");
+                        result = Changed("vector", "filter");
                     }
 
                     if (result is not Ok) {
@@ -750,7 +750,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["REDUCE", """
+        ["reduce", """
             ( x1 vector xt -- x2 )
 
             Combines the items of the vector into one value, starting from x1.
@@ -793,14 +793,14 @@ internal static partial class Words {
                     }
 
                     if (!walk.Unchanged(memory)) {
-                        return Changed("vector", "REDUCE");
+                        return Changed("vector", "reduce");
                     }
                 }
 
                 return Result.Ok;
             }),
 
-        ["ANY?", """
+        ["any?", """
             ( vector xt -- flag )
 
             Leaves true if the word with the execution token xt leaves true for any item of the vector, and false if it leaves false for them all.
@@ -821,7 +821,7 @@ internal static partial class Words {
             """
         ] =
             new(state => {
-                if (Seek(state, "ANY?", true, out _, out var found) is not Ok and var result) {
+                if (Seek(state, "any?", true, out _, out var found) is not Ok and var result) {
                     return result;
                 }
 
@@ -830,7 +830,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ALL?", """
+        ["all?", """
             ( vector xt -- flag )
 
             Leaves true if the word with the execution token xt leaves true for every item of the vector, and false if it leaves false for any of them.
@@ -852,7 +852,7 @@ internal static partial class Words {
             """
         ] =
             new(state => {
-                if (Seek(state, "ALL?", false, out _, out var found) is not Ok and var result) {
+                if (Seek(state, "all?", false, out _, out var found) is not Ok and var result) {
                     return result;
                 }
 
@@ -861,7 +861,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FIND-NTH", """
+        ["find-nth", """
             ( vector xt -- u flag )
 
             Leaves the position of the first item of the vector that the word with the execution token xt leaves true for, and true, or the number of items and false if it leaves false for them all.
@@ -888,7 +888,7 @@ internal static partial class Words {
             """
         ] =
             new(state => {
-                if (Seek(state, "FIND-NTH", true, out var index, out var found) is not Ok and var result) {
+                if (Seek(state, "find-nth", true, out var index, out var found) is not Ok and var result) {
                     return result;
                 }
 
@@ -897,7 +897,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["COUNT-IF", """
+        ["count-if", """
             ( vector xt -- u )
 
             Leaves how many items of the vector the word with the execution token xt leaves true for.
@@ -933,7 +933,7 @@ internal static partial class Words {
                 var count = 0L;
 
                 for (var index = 0L; index < walk.Length; index++) {
-                    if (Picks(state, pick, ref walk, index, "COUNT-IF", out var picked) is not Ok and var result) {
+                    if (Picks(state, pick, ref walk, index, "count-if", out var picked) is not Ok and var result) {
                         return result;
                     }
 
@@ -947,7 +947,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["GROUP-BY", """
+        ["group-by", """
             ( vector xt -- table )
 
             Makes a table with a vector under each key, holding the items of the vector that the word with the execution token xt gave that key.
@@ -976,7 +976,7 @@ internal static partial class Words {
 
             See also: TABLE, EACH-KEY, FILTER, VECTOR, FREE
             """,
-            Lifetime.Caller("The table", "FREE")
+            Lifetime.Caller("The table", "free")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -1008,7 +1008,7 @@ internal static partial class Words {
                     }
 
                     if (result is Ok && !walk.Unchanged(memory)) {
-                        result = Changed("vector", "GROUP-BY");
+                        result = Changed("vector", "group-by");
                     }
 
                     if (result is Ok) {
@@ -1050,7 +1050,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["HEAP-PUSH", """
+        ["heap-push", """
             ( x vector xt -- )
 
             Adds x to the heap in the vector.
@@ -1102,7 +1102,7 @@ internal static partial class Words {
                     var result = Precedes(state, before, item, memory[vector + index / 2], out var earlier);
 
                     if (!walk.Unchanged(memory)) {
-                        return result is Ok ? Changed("vector", "HEAP-PUSH") : result;
+                        return result is Ok ? Changed("vector", "heap-push") : result;
                     }
 
                     if (result is not Ok) {
@@ -1126,7 +1126,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["HEAP-POP", """
+        ["heap-pop", """
             ( vector xt -- x )
 
             Takes the first item off the heap in the vector and leaves it: the one that SORT with the same word would put first.
@@ -1187,7 +1187,7 @@ internal static partial class Words {
                         }
 
                         if (!walk.Unchanged(memory)) {
-                            return Changed("vector", "HEAP-POP");
+                            return Changed("vector", "heap-pop");
                         }
 
                         if (right) {
@@ -1200,7 +1200,7 @@ internal static partial class Words {
                     }
 
                     if (!walk.Unchanged(memory)) {
-                        return Changed("vector", "HEAP-POP");
+                        return Changed("vector", "heap-pop");
                     }
 
                     if (!earlier) {
@@ -1223,7 +1223,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["TABLE", """
+        ["table", """
             ( -- table )
 
             Makes an empty table, which keeps a value under each string you give it, and leaves its address.
@@ -1246,14 +1246,14 @@ internal static partial class Words {
 
             See also: TABLE!, TABLE@, TABLE+!, HAS?, REMOVE, #KEYS, EACH-KEY, SORT-TABLE, COPY-KEYS, VECTOR, FREE
             """,
-            Lifetime.Caller("The table", "FREE")
+            Lifetime.Caller("The table", "free")
         ] =
             new(state => {
                 state.Stack.Push(state.Memory.Hand(new Table()));
 
                 return Result.Ok;
             }),
-        ["TABLE-EXECUTE", """
+        ["table-execute", """
             ( i*x xt -- j*x )
 
             Makes a new, empty table, as TABLE does, runs the word with the execution token xt with the table on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
@@ -1268,9 +1268,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("table", "freed")
         ] =
-            Scoped("TABLE", Releasing("TABLE-EXECUTE", "FREE"), ior: false),
+            Scoped("table", Releasing("table-execute", "free"), ior: false),
 
-        ["TABLE!", """
+        ["table!", """
             ( x addr u table -- )
 
             Stores x under the key addr u in the table, in place of what was stored under it before.
@@ -1289,7 +1289,7 @@ internal static partial class Words {
         ] =
             Keyed(4, (state, table, key) => table.Set(key, state.Stack.Pop())),
 
-        ["TABLE@", """
+        ["table@", """
             ( addr u table -- x flag )
 
             Leaves what's stored under the key addr u in the table and true, or 0 and false if the table doesn't have that key.
@@ -1312,7 +1312,7 @@ internal static partial class Words {
                 state.Stack.Push(value, Flag(found));
             }),
 
-        ["TABLE+!", """
+        ["table+!", """
             ( n addr u table -- )
 
             Adds n to what's stored under the key addr u in the table, or stores n if the table doesn't have that key yet.
@@ -1335,7 +1335,7 @@ internal static partial class Words {
                 table.Set(key, value + state.Stack.Pop());
             }),
 
-        ["HAS?", """
+        ["has?", """
             ( addr u table -- flag )
 
             Leaves true if the table has the key addr u, or false if it doesn't.
@@ -1352,7 +1352,7 @@ internal static partial class Words {
         ] =
             Keyed(3, (state, table, key) => state.Stack.Push(Flag(table.ContainsKey(key)))),
 
-        ["REMOVE", """
+        ["remove", """
             ( addr u table -- )
 
             Removes the key addr u, and what's stored under it, from the table.
@@ -1370,7 +1370,7 @@ internal static partial class Words {
         ] =
             Keyed(3, (state, table, key) => table.Remove(key)),
 
-        ["#KEYS", """
+        ["#keys", """
             ( table -- u )
 
             Leaves the number of keys in the table.
@@ -1394,7 +1394,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["EACH-KEY", """
+        ["each-key", """
             ( table xt -- )
 
             Runs the word with the execution token xt on each key in the table and what's stored under it, in the order the keys were first stored, or the order that SORT-TABLE or SORT-KEYS put them in.
@@ -1455,7 +1455,7 @@ internal static partial class Words {
                         }
 
                         if (!Unchanged(memory, handle, table, version)) {
-                            return Changed("table", "EACH-KEY");
+                            return Changed("table", "each-key");
                         }
                     }
 
@@ -1466,7 +1466,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["SORT-TABLE", """
+        ["sort-table", """
             ( table xt -- )
 
             Puts the keys of the table in the order of what's stored under them, so EACH-KEY and BAR-CHART go through them in that order.
@@ -1521,7 +1521,7 @@ internal static partial class Words {
                 }
 
                 if (!Unchanged(state.Memory, handle, table, version)) {
-                    return Changed("table", "SORT-TABLE");
+                    return Changed("table", "sort-table");
                 }
 
                 var order = new string[items.Length];
@@ -1535,7 +1535,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SORT-KEYS", """
+        ["sort-keys", """
             ( table -- )
 
             Puts the keys of the table in alphabetical order, so EACH-KEY and BAR-CHART go through them in that order.
@@ -1595,7 +1595,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["COPY-KEYS", """
+        ["copy-keys", """
             ( table1 table2 -- )
 
             Stores every key of table1, and what's stored under it, in table2, as TABLE! would.
@@ -1624,7 +1624,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["KEEP-KEYS", """
+        ["keep-keys", """
             ( table1 table2 -- )
 
             Removes from table2 every key that table1 doesn't have, so table2 keeps only the keys that both have, with its own values, in its own order.
@@ -1657,7 +1657,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["REMOVE-KEYS", """
+        ["remove-keys", """
             ( table1 table2 -- )
 
             Removes from table2 every key that table1 has.
@@ -1738,7 +1738,7 @@ internal static partial class Words {
         }
 
         if (!memory.TryGetSize(vector, out var size)) {
-            return new Error(Errors.InvalidAddress, "Requires a vector in memory from ALLOCATE.");
+            return new Error(Errors.InvalidAddress, "Requires a vector in memory from allocate.");
         }
 
         if (1 + length == size) {

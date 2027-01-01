@@ -34,7 +34,7 @@ internal static partial class Words {
                 return ReadName(state, out var name) is Error error ? error : Begin(state, name);
             }),
 
-        [":NONAME", """
+        [":noname", """
             ( -- xt )
 
             Starts the definition of a word that doesn't have a name.
@@ -175,7 +175,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["VARIABLE", """
+        ["variable", """
             ( "name" -- )
 
             Makes a variable, which holds a number that you can change.
@@ -191,11 +191,11 @@ internal static partial class Words {
             """
         ] =
             Defining((state, name) => {
-                state.Define(name, new Created(state.Memory.Here) { Source = $"VARIABLE {name}{StackComment(state)}" });
+                state.Define(name, new Created(state.Memory.Here) { Source = $"variable {name}{StackComment(state)}" });
                 state.Memory.Add(0);
             }),
 
-        ["CONSTANT", """
+        ["constant", """
             ( x "name" -- )
 
             Makes a word that always leaves the same number.
@@ -214,11 +214,11 @@ internal static partial class Words {
                 }
 
                 var value = state.Stack.Pop();
-                state.Define(name, Constant(value) with { Source = $"{value} CONSTANT {name}{StackComment(state)}" });
+                state.Define(name, Constant(value) with { Source = $"{value} constant {name}{StackComment(state)}" });
                 return Result.Ok;
             }),
 
-        ["VALUE", """
+        ["value", """
             ( x "name" -- )
 
             Makes a word that leaves a number, which you can change with TO.
@@ -238,13 +238,13 @@ internal static partial class Words {
                     return Errors.Underflow(1);
                 }
 
-                state.Define(name, new Value(state.Memory.Here) { Source = $"VALUE {name}{StackComment(state)}" });
+                state.Define(name, new Value(state.Memory.Here) { Source = $"value {name}{StackComment(state)}" });
                 state.Memory.Add(state.Stack.Pop());
 
                 return Result.Ok;
             }),
 
-        ["TO", """
+        ["to", """
             ( x "name" -- )
 
             Changes the number that's held by a word made with VALUE, or by a local variable.
@@ -309,10 +309,10 @@ internal static partial class Words {
                     _ => null,
                 };
 
-                return store is ({ } instruction, { } effect) ? Perform(state, word, instruction, effect) : new Error(Errors.InvalidName, $"{word.Name} is not a VALUE.");
+                return store is ({ } instruction, { } effect) ? Perform(state, word, instruction, effect) : new Error(Errors.InvalidName, $"{word.Name} is not a value.");
             }),
 
-        ["DEFER", """
+        ["defer", """
             ( "name" -- )
 
             Makes a word whose behavior you choose later with IS, and can change at any time.
@@ -332,11 +332,11 @@ internal static partial class Words {
             """
         ] =
             Defining((state, name) => {
-                state.Define(name, new Deferred(state.Memory.Here) { Source = $"DEFER {name}{StackComment(state)}" });
+                state.Define(name, new Deferred(state.Memory.Here) { Source = $"defer {name}{StackComment(state)}" });
                 state.Memory.Add(0);
             }),
 
-        ["IS", """
+        ["is", """
             ( xt "name" -- )
 
             Sets what a word made with DEFER does.
@@ -352,9 +352,9 @@ internal static partial class Words {
             See also: DEFER, ACTION-OF, DEFER!, '
             """
         ] =
-            Accessing<Deferred>("DEFER", Store, Effect.Pop),
+            Accessing<Deferred>("defer", Store, Effect.Pop),
 
-        ["ACTION-OF", """
+        ["action-of", """
             ( "name" -- xt )
 
             Leaves the execution token of what a word made with DEFER currently does.
@@ -370,9 +370,9 @@ internal static partial class Words {
             See also: DEFER, IS, DEFER@
             """
         ] =
-            Accessing<Deferred>("DEFER", Fetch, Effect.Push),
+            Accessing<Deferred>("defer", Fetch, Effect.Push),
 
-        ["DEFER!", """
+        ["defer!", """
             ( xt1 xt2 -- )
 
             Sets what a word made with DEFER does.
@@ -391,13 +391,13 @@ internal static partial class Words {
         ] =
             Resolving((state, word) => {
                 if (word is not Deferred deferred) {
-                    return new Error(Errors.InvalidName, $"{word.Name} is not a DEFER.");
+                    return new Error(Errors.InvalidName, $"{word.Name} is not a defer.");
                 }
 
                 return Store(deferred.Address)(state);
             }),
 
-        ["DEFER@", """
+        ["defer@", """
             ( xt1 -- xt2 )
 
             Leaves the execution token of what a word made with DEFER currently does.
@@ -415,9 +415,9 @@ internal static partial class Words {
             """
         ] =
             Resolving((state, word) =>
-                word is Deferred deferred ? Fetch(deferred.Address)(state) : new Error(Errors.InvalidName, $"{word.Name} is not a DEFER.")),
+                word is Deferred deferred ? Fetch(deferred.Address)(state) : new Error(Errors.InvalidName, $"{word.Name} is not a defer.")),
 
-        ["CREATE", """
+        ["create", """
             ( "name" -- )
 
             Makes a word that leaves the address of the next free cell in memory.
@@ -432,9 +432,9 @@ internal static partial class Words {
             See also: ALLOT, ,, DOES>, BUFFER:, VARIABLE
             """
         ] =
-            Defining((state, name) => state.Define(name, new Created(state.Memory.Here) { Source = $"CREATE {name}" })),
+            Defining((state, name) => state.Define(name, new Created(state.Memory.Here) { Source = $"create {name}" })),
 
-        ["BUFFER:", """
+        ["buffer:", """
             ( u "name" -- )
 
             Reserves u cells of memory, and makes a word that leaves the address of the first one.
@@ -460,12 +460,12 @@ internal static partial class Words {
                     return new Error(Errors.DictionaryOverflow, "Not enough memory.");
                 }
 
-                state.Define(name, new Created(address) { Source = $"BUFFER: {name}" });
+                state.Define(name, new Created(address) { Source = $"buffer: {name}" });
 
                 return Result.Ok;
             }),
 
-        ["DOES>", """
+        ["does>", """
             ( -- )
 
             Sets what the words made by a definition do.
@@ -500,7 +500,7 @@ internal static partial class Words {
                 state.Compile(
                     state => {
                         if (state.Compiler.Latest is not Created created) {
-                            return new Error(Errors.NotCreated, "Requires a word made with CREATE.");
+                            return new Error(Errors.NotCreated, "Requires a word made with create.");
                         }
 
                         var body = definition.Word.Body!;
@@ -535,7 +535,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["MARKER", """
+        ["marker", """
             ( "name" -- )
 
             Makes a word that undoes everything that's been defined since.
@@ -593,7 +593,7 @@ internal static partial class Words {
                         s.Restore(snapshot);
                         return Result.Ok;
                     }) {
-                        Source = $"MARKER {name}",
+                        Source = $"marker {name}",
                         Effect = Effect.None
                     }
                 );
@@ -639,7 +639,7 @@ internal static partial class Words {
                 return Result.Ok;
             })),
 
-        ["EXECUTE", """
+        ["execute", """
             ( i*x xt -- j*x )
 
             Runs the word with the given execution token.
@@ -654,7 +654,7 @@ internal static partial class Words {
         ] =
             Running((state, word) => word.Call(state)),
 
-        ["COMPILE,", """
+        ["compile,", """
             ( xt -- )
 
             Adds a word to the definition that's being written, so that it runs when the definition does.
@@ -673,7 +673,7 @@ internal static partial class Words {
         ] =
             Resolving(CompileCall),
 
-        [">BODY", """
+        [">body", """
             ( xt -- addr )
 
             Leaves the address of the memory that belongs to a word made with CREATE, VARIABLE or VALUE.
@@ -687,9 +687,9 @@ internal static partial class Words {
             """
         ] =
             Resolving((state, word) =>
-                word is Data data ? Literal(data.Address)(state) : new Error(Errors.NotCreated, "Requires a word made with CREATE.")),
+                word is Data data ? Literal(data.Address)(state) : new Error(Errors.NotCreated, "Requires a word made with create.")),
 
-        ["FIND", """
+        ["find", """
             ( addr -- xt n | addr 0 )
 
             Looks for the word whose name is in a counted string.
@@ -722,7 +722,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FIND-NAME", """
+        ["find-name", """
             ( addr u -- nt | 0 )
 
             Looks for the word whose name is in the string.
@@ -744,7 +744,7 @@ internal static partial class Words {
                 state.Stack.Push(state.TryFind(ReadText(state, address, length), out var word) ? state.ExecutionToken(word) : 0)),
 
         // Compilation
-        ["IMMEDIATE", """
+        ["immediate", """
             ( -- )
 
             Makes the word that was defined most recently immediate.
@@ -773,7 +773,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["STATE", """
+        ["state", """
             ( -- addr )
 
             Leaves the address of a cell that says whether a definition is being written.
@@ -830,7 +830,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["LITERAL", """
+        ["literal", """
             ( x -- )
 
             Takes a number off the stack while a definition is being written, and adds it to the definition.
@@ -856,7 +856,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["POSTPONE", """
+        ["postpone", """
             ( "name" -- )
 
             Adds a word to another definition later, instead of running it now.
@@ -879,7 +879,7 @@ internal static partial class Words {
                 return Result.Ok;
             })),
 
-        ["[COMPILE]", """
+        ["[compile]", """
             ( "name" -- )
 
             Adds a word to the definition that's being written, even if the word is immediate and would usually run right away.
@@ -899,7 +899,7 @@ internal static partial class Words {
                 return Result.Ok;
             })),
 
-        ["RECURSE", """
+        ["recurse", """
             ( -- )
 
             Runs the word that's being defined, so that it can use itself.
@@ -918,7 +918,7 @@ internal static partial class Words {
             Compiling(state => state.Compile(state.Compiler.Definition!.Word)),
 
         // Control flow
-        ["IF", """
+        ["if", """
             ( flag -- )
 
             Runs the code that follows only if the flag is true.
@@ -934,9 +934,9 @@ internal static partial class Words {
             See also: ELSE, THEN, CASE, ?DUP, [IF]
             """
         ] =
-            Compiling(state => Forward(state, "IF", new Branch(Jump.Unless, "IF"))),
+            Compiling(state => Forward(state, "if", new Branch(Jump.Unless, "if"))),
 
-        ["AHEAD", """
+        ["ahead", """
             ( -- )
 
             Skips the code that follows, up to THEN.
@@ -950,9 +950,9 @@ internal static partial class Words {
             See also: THEN, IF, CS-ROLL
             """
         ] =
-            Compiling(state => Forward(state, "AHEAD", new Branch(Jump.Always, "AHEAD"))),
+            Compiling(state => Forward(state, "ahead", new Branch(Jump.Always, "ahead"))),
 
-        ["ELSE", """
+        ["else", """
             ( -- )
 
             Goes between IF and THEN, to separate the code that runs if the flag is true from the code that runs if it's false.
@@ -968,18 +968,18 @@ internal static partial class Words {
         ] =
             Compiling(state => {
                 if (state.Compiler.Control is not [.., Orig orig]) {
-                    return Errors.Mismatch("ELSE without IF.");
+                    return Errors.Mismatch("else without if.");
                 }
 
                 state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
-                Forward(state, "ELSE", new Branch(Jump.Always, "ELSE"));
+                Forward(state, "else", new Branch(Jump.Always, "else"));
 
                 orig.Branch.Target = state.Compiler.Definition!.Here;
 
                 return Result.Ok;
             }),
 
-        ["THEN", """
+        ["then", """
             ( -- )
 
             Marks the end of the code that's controlled by IF.
@@ -996,7 +996,7 @@ internal static partial class Words {
         ] =
             Compiling(state => {
                 if (state.Compiler.Control is not [.., Orig orig]) {
-                    return Errors.Mismatch("THEN without IF.");
+                    return Errors.Mismatch("then without if.");
                 }
 
                 state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
@@ -1006,7 +1006,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["BEGIN", """
+        ["begin", """
             ( -- )
 
             Marks the start of a loop.
@@ -1024,9 +1024,9 @@ internal static partial class Words {
             See also: UNTIL, WHILE, AGAIN, DO
             """
         ] =
-            Compiling(state => state.Compiler.Control.Add(new Dest("BEGIN", state.Compiler.Definition!.Here))),
+            Compiling(state => state.Compiler.Control.Add(new Dest("begin", state.Compiler.Definition!.Here))),
 
-        ["UNTIL", """
+        ["until", """
             ( flag -- )
 
             Ends a loop that was started with BEGIN.
@@ -1041,9 +1041,9 @@ internal static partial class Words {
             See also: BEGIN, WHILE, AGAIN
             """
         ] =
-            Backward("UNTIL", Jump.Unless),
+            Backward("until", Jump.Unless),
 
-        ["AGAIN", """
+        ["again", """
             ( -- )
 
             Ends a loop that was started with BEGIN, and repeats it forever.
@@ -1058,9 +1058,9 @@ internal static partial class Words {
             See also: BEGIN, UNTIL, EXIT, THROW
             """
         ] =
-            Backward("AGAIN", Jump.Always),
+            Backward("again", Jump.Always),
 
-        ["WHILE", """
+        ["while", """
             ( flag -- )
 
             Goes between BEGIN and REPEAT, and leaves the loop if the flag is false.
@@ -1076,18 +1076,18 @@ internal static partial class Words {
         ] =
             Compiling(state => {
                 if (state.Compiler.Control is not [.., Dest dest]) {
-                    return Errors.Mismatch("WHILE without BEGIN.");
+                    return Errors.Mismatch("while without begin.");
                 }
 
-                var branch = new Branch(Jump.Unless, "WHILE");
+                var branch = new Branch(Jump.Unless, "while");
 
                 state.Compile(branch);
-                state.Compiler.Control.Insert(state.Compiler.Control.Count - 1, new Orig("WHILE", branch));
+                state.Compiler.Control.Insert(state.Compiler.Control.Count - 1, new Orig("while", branch));
 
                 return Result.Ok;
             }),
 
-        ["REPEAT", """
+        ["repeat", """
             ( -- )
 
             Ends a loop that was started with BEGIN and contains WHILE, and goes back to BEGIN.
@@ -1102,12 +1102,12 @@ internal static partial class Words {
         ] =
             Compiling(state => {
                 if (state.Compiler.Control is not [.., Orig orig, Dest dest]) {
-                    return Errors.Mismatch("REPEAT without WHILE.");
+                    return Errors.Mismatch("repeat without while.");
                 }
 
                 state.Compiler.Control.RemoveRange(state.Compiler.Control.Count - 2, 2);
 
-                state.Compile(new Branch(Jump.Always, "REPEAT")
+                state.Compile(new Branch(Jump.Always, "repeat")
                 {
                     Target = dest.Target
                 });
@@ -1117,7 +1117,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["DO", """
+        ["do", """
             ( n1 n2 -- )
 
             Starts a loop that counts from n2 up to n1, not including n1 itself.
@@ -1140,7 +1140,7 @@ internal static partial class Words {
                     state => {
                         var stateStack = state.Stack;
                         if (stateStack.Count < 2) {
-                            return Errors.Underflow(2).Within("DO");
+                            return Errors.Underflow(2).Within("do");
                         }
 
                         var index = stateStack.Pop();
@@ -1155,7 +1155,7 @@ internal static partial class Words {
                 state.Compiler.Control.Add(new DoSys(state.Compiler.Definition!.Here, []));
             }),
 
-        ["?DO", """
+        ["?do", """
             ( n1 n2 -- )
 
             Starts a loop that counts from n2 up to n1, like DO, but skips it if the two numbers are equal.
@@ -1170,13 +1170,13 @@ internal static partial class Words {
             """
         ] =
             Compiling(state => {
-                var skip = new Branch(Jump.QuestionDo, "?DO");
+                var skip = new Branch(Jump.QuestionDo, "?do");
                 state.Compiler.Definition!.UsesLoops = true;
                 state.Compile(skip);
                 state.Compiler.Control.Add(new DoSys(state.Compiler.Definition!.Here, [skip]));
             }),
 
-        ["LOOP", """
+        ["loop", """
             ( -- )
 
             Ends a loop that was started with DO or ?DO.
@@ -1191,9 +1191,9 @@ internal static partial class Words {
             See also: DO, ?DO, +LOOP, I, LEAVE
             """
         ] =
-            Looping("LOOP", Jump.Loop),
+            Looping("loop", Jump.Loop),
 
-        ["+LOOP", """
+        ["+loop", """
             ( n -- )
 
             Ends a loop that was started with DO or ?DO, and adds n to the count.
@@ -1213,9 +1213,9 @@ internal static partial class Words {
             See also: LOOP, DO, I
             """
         ] =
-            Looping("+LOOP", Jump.PlusLoop),
+            Looping("+loop", Jump.PlusLoop),
 
-        ["LEAVE", """
+        ["leave", """
             ( -- )
 
             Leaves a loop that was started with DO or ?DO, and carries on after LOOP.
@@ -1230,14 +1230,14 @@ internal static partial class Words {
         ] =
             InLoop(1, state => {
                 var loop = state.Compiler.Control.OfType<DoSys>().Last();
-                var exit = new Branch(Jump.Leave, "LEAVE");
+                var exit = new Branch(Jump.Leave, "leave");
 
                 loop.Exits.Add(exit);
 
                 return exit;
             }),
 
-        ["UNLOOP", """
+        ["unloop", """
             ( -- )
 
             Gets ready to leave a definition from inside a loop that was started with DO or ?DO.
@@ -1255,7 +1255,7 @@ internal static partial class Words {
         ] =
             InLoop(1, _ => new(state => {
                 if (state.Loops.Count < 1) {
-                    return Errors.Thrown(Errors.LoopUnavailable).Within("UNLOOP");
+                    return Errors.Thrown(Errors.LoopUnavailable).Within("unloop");
                 }
 
                 state.Loops.Count--;
@@ -1263,7 +1263,7 @@ internal static partial class Words {
                 return Result.Ok;
             }) { Effect = Effect.None }),
 
-        ["I", """
+        ["i", """
             ( -- n )
 
             Leaves the current count of the loop that it's in.
@@ -1279,7 +1279,7 @@ internal static partial class Words {
         ] =
             InLoop(1, _ => new(state => {
                 if (state.Loops.Count < 1) {
-                    return Errors.Thrown(Errors.LoopUnavailable).Within("I");
+                    return Errors.Thrown(Errors.LoopUnavailable).Within("i");
                 }
 
                 state.Stack.Push(state.Loops.Index(1));
@@ -1287,7 +1287,7 @@ internal static partial class Words {
                 return Result.Ok;
             }) { Effect = Effect.Push }),
 
-        ["J", """
+        ["j", """
             ( -- n )
 
             Leaves the current count of the outer loop, when it's used in a loop that's inside another one.
@@ -1305,7 +1305,7 @@ internal static partial class Words {
         ] =
             InLoop(2, _ => new(state => {
                 if (state.Loops.Count < 2) {
-                    return Errors.Thrown(Errors.LoopUnavailable).Within("J");
+                    return Errors.Thrown(Errors.LoopUnavailable).Within("j");
                 }
 
                 state.Stack.Push(state.Loops.Index(2));
@@ -1313,7 +1313,7 @@ internal static partial class Words {
                 return Result.Ok;
             }) { Effect = Effect.Push }),
 
-        ["CASE", """
+        ["case", """
             ( -- )
 
             Starts a choice between several pieces of code, depending on a number.
@@ -1338,7 +1338,7 @@ internal static partial class Words {
         ] =
             Compiling(state => state.Compiler.Control.Add(new CaseSys([]))),
 
-        ["OF", """
+        ["of", """
             ( x1 x2 -- | x1 )
 
             Runs the code that follows, up to ENDOF, only if two numbers are equal.
@@ -1362,10 +1362,10 @@ internal static partial class Words {
         ] =
             Compiling(state => {
                 if (state.Compiler.Control is not [.., CaseSys]) {
-                    return Errors.Mismatch("OF without CASE.");
+                    return Errors.Mismatch("of without case.");
                 }
 
-                var next = new Branch(Jump.Of, "OF");
+                var next = new Branch(Jump.Of, "of");
 
                 state.Compile(next);
                 state.Compiler.Control.Add(new OfSys(next));
@@ -1373,7 +1373,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ENDOF", """
+        ["endof", """
             ( -- )
 
             Ends the code that was started by OF, and goes to the end of the CASE.
@@ -1393,12 +1393,12 @@ internal static partial class Words {
         ] =
             Compiling(state => {
                 if (state.Compiler.Control is not [.., CaseSys selection, OfSys of]) {
-                    return Errors.Mismatch("ENDOF without OF.");
+                    return Errors.Mismatch("endof without of.");
                 }
 
                 state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
 
-                var exit = new Branch(Jump.Always, "ENDOF");
+                var exit = new Branch(Jump.Always, "endof");
 
                 state.Compile(exit);
                 selection.Exits.Add(exit);
@@ -1408,7 +1408,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ENDCASE", """
+        ["endcase", """
             ( x -- )
 
             Ends a choice that was started with CASE.
@@ -1432,14 +1432,14 @@ internal static partial class Words {
         ] =
             Compiling(state => {
                 if (state.Compiler.Control is not [.., CaseSys selection]) {
-                    return Errors.Mismatch("ENDCASE without CASE.");
+                    return Errors.Mismatch("endcase without case.");
                 }
 
                 state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
                 state.Compile(
                     state => {
                         if (state.Stack.Count < 1) {
-                            return Errors.Underflow(1).Within("ENDCASE");
+                            return Errors.Underflow(1).Within("endcase");
                         }
 
                         state.Stack.Pop();
@@ -1453,7 +1453,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["EXIT", """
+        ["exit", """
             ( -- )
 
             Leaves the definition right away, without running the rest of it.
@@ -1470,7 +1470,7 @@ internal static partial class Words {
         ] =
             Compiling(state => state.Compile(state.Compiler.Definition!.Exit)),
 
-        ["CS-PICK", """
+        ["cs-pick", """
             ( u -- )
 
             Copies an unfinished control structure in the definition that's being written, so that it can be finished more than once.
@@ -1494,7 +1494,7 @@ internal static partial class Words {
                 }
 
                 if (n < 0 || n >= state.Compiler.Control.Count || state.Compiler.Control[^(int)(n + 1)] is not (Orig or Dest)) {
-                    return Errors.Mismatch("Requires an IF, AHEAD, WHILE or BEGIN.");
+                    return Errors.Mismatch("Requires an if, ahead, while or begin.");
                 }
 
                 state.Compiler.Control.Add(state.Compiler.Control[^(int)(n + 1)]);
@@ -1502,7 +1502,7 @@ internal static partial class Words {
                 return Result.Ok;
             }) with { CompileOnly = true },
 
-        ["CS-ROLL", """
+        ["cs-roll", """
             ( u -- )
 
             Moves an unfinished control structure in the definition that's being written, so that it's the next one to be finished.
@@ -1538,7 +1538,7 @@ internal static partial class Words {
                 return Result.Ok;
             }) with { CompileOnly = true },
 
-        ["CS-DROP", """
+        ["cs-drop", """
             ( -- )
 
             Throws away the most recent unfinished control structure in the definition that's being written, without finishing it.
@@ -1565,7 +1565,7 @@ internal static partial class Words {
                 }
 
                 if (state.Compiler.Control is not [.., Orig or Dest]) {
-                    return Errors.Mismatch("Requires an IF, AHEAD, WHILE or BEGIN.");
+                    return Errors.Mismatch("Requires an if, ahead, while or begin.");
                 }
 
                 state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
@@ -1633,7 +1633,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["LOCALS|", """
+        ["locals|", """
             ( xn ... x1 -- )
 
             Takes items off the stack and gives them names, which you can use in the rest of the definition.
@@ -1654,7 +1654,7 @@ internal static partial class Words {
                 while (true) {
                     var token = state.Tokens.Next();
                     if (token.IsEmpty) {
-                        return Errors.Mismatch("LOCALS| without |.");
+                        return Errors.Mismatch("locals| without |.");
                     }
 
                     if (token is "|") {
@@ -1669,7 +1669,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["(LOCAL)", """
+        ["(local)", """
             ( addr u -- )
 
             Adds a local variable to the definition that's being written.
@@ -1706,7 +1706,7 @@ internal static partial class Words {
             }) with { CompileOnly = true },
 
         // Exceptions
-        ["CATCH", """
+        ["catch", """
             ( i*x xt -- j*x 0 | i*x n )
 
             Runs a word, and stops any error in it from stopping the rest of your program.
@@ -1812,7 +1812,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["THROW", """
+        ["throw", """
             ( n -- )
 
             Stops what's running and goes back to the last CATCH, which leaves n on the stack.
@@ -1860,7 +1860,7 @@ internal static partial class Words {
                 _ => Thrown(state, code),
             }),
 
-        ["THROW$", """
+        ["throw$", """
             ( n addr u -- )
 
             Throws the exception n with the string as its message, as THROW throws n with the message that goes with it.
@@ -1908,7 +1908,7 @@ internal static partial class Words {
                 };
             }),
 
-        ["IOR$", """
+        ["ior$", """
             ( n addr u -- n )
 
             Leaves the ior n with the string as its reason.
@@ -1951,7 +1951,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ERROR$", """
+        ["error$", """
             ( n -- addr u )
 
             Leaves the message of the error with the number n that this task caught most recently, to log it or show it to someone using the program.
@@ -1988,7 +1988,7 @@ internal static partial class Words {
                             : Thrown(state, code).Text
             )),
 
-        ["ERROR-LOCATION", """
+        ["error-location", """
             ( n -- addr u )
 
             Leaves where the error with the number n that this task caught most recently happened: the definition it was in and, if the definition is in a file, the file, line and column, as an error's trace shows them.
@@ -2008,7 +2008,7 @@ internal static partial class Words {
         ] =
             Take((state, code) => PushText(state, Caught(state, code) is { } caught ? caught.Error.Where(caught.Line) : "")),
 
-        ["ABORT", """
+        ["abort", """
             ( -- )
 
             Stops what's running, clears the stack and goes back to the prompt.
@@ -2023,7 +2023,7 @@ internal static partial class Words {
         ] =
             new(_ => Errors.Thrown(Errors.Abort)),
 
-        ["ABORT\"", """
+        ["abort\"", """
             ( flag "text" -- )
 
             Stops what's running and prints the text that follows, up to the next quotation mark, if the flag is true.
@@ -2048,7 +2048,7 @@ internal static partial class Words {
                 state.Compile(
                     s => {
                         if (s.Stack.Count < 1) {
-                            return Errors.Underflow(1).Within("ABORT\"");
+                            return Errors.Underflow(1).Within("abort\"");
                         }
 
                         return s.Stack.Pop() == 0 ? Result.Ok : new Error(Errors.AbortMessage, message);
@@ -2057,7 +2057,7 @@ internal static partial class Words {
                 );
             }),
 
-        ["QUIT", """
+        ["quit", """
             ( -- )
 
             Stops what's running and goes back to the prompt, without clearing the stack or printing anything.
@@ -2143,7 +2143,7 @@ internal static partial class Words {
 
     private static Word Backward(string closer, Jump jump) => Compiling(state => {
         if (state.Compiler.Control is not [.., Dest dest]) {
-            return Errors.Mismatch($"{closer} without BEGIN.");
+            return Errors.Mismatch($"{closer} without begin.");
         }
 
         state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
@@ -2154,7 +2154,7 @@ internal static partial class Words {
 
     private static Word Looping(string closer, Jump jump) => Compiling(state => {
         if (state.Compiler.Control is not [.., DoSys block]) {
-            return Errors.Mismatch($"{closer} without DO.");
+            return Errors.Mismatch($"{closer} without do.");
         }
 
         state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
@@ -2178,7 +2178,7 @@ internal static partial class Words {
         }
 
         if (loops < depth) {
-            return new Error(Errors.LoopUnavailable, depth == 1 ? "Only valid inside DO ... LOOP." : "Only valid inside nested DO ... LOOPs.");
+            return new Error(Errors.LoopUnavailable, depth == 1 ? "Only valid inside do ... loop." : "Only valid inside nested do ... loops.");
         }
 
         state.Compile(compile(state));

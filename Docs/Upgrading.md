@@ -17,7 +17,7 @@ MAIN logger.fth
 ```console
 $ cd renamed
 $ ians-forth --build
-project.fth:3:1: error: MAIN: Line 1 already has MAIN. [-24]
+project.fth:3:1: error: MAIN: Line 1 already has main. [-24]
 $ cd ..
 ```
 
@@ -53,7 +53,7 @@ C-CALLBACK COMPARISON a a -- int
 $ ians-forth rounds.fth
 rounds.fth:12:4: error: COMPARISON: No callbacks left for COMPARISON. [-296]
   at SORT-TWO (rounds.fth:9:29)
-  at EVALUATE (built in)
+  at evaluate (built in)
   at ROUNDS (rounds.fth:11:60)
 ```
 
@@ -97,6 +97,38 @@ T{ 25 FACTORIAL -> BIG 15511210043330985984000000 }T
 ```
 
 `FOR-ALL` now puts the big-integer stack back after each run too. A property that leaves a big integer no longer leaves it for the code after `FOR-ALL`.
+
+### Lowercase words
+
+Ian's Forth's own words used to be stored in capitals. Now they're stored in lowercase, and listings, the help and messages show them that way: `words`, `see`, `--help`, `--words`, `--search`, completion at the prompt, errors, traces and `--json`. Names still ignore case, so code written in capitals runs as it did. A program's own words are still shown as they were defined. A program that compares the name of a built-in word with text in capitals gets a different answer now:
+
+```forth
+s" dup" find-name name>string s" DUP" compare .  \ 1
+```
+
+Compare it with the name in lowercase:
+
+```forth
+s" dup" find-name name>string s" dup" compare .  \ 0
+```
+
+`--format` writes words and numbers in lowercase now, as well as laying them out. It leaves text as it was, such as strings, comments and the file name after `include`. So `--format --check` reports code in capitals until `--format` has run on it once:
+
+```forth gauge.fth
+: READING ( -- n )  42 ;
+READING .
+```
+
+```console
+$ ians-forth --format --check gauge.fth
+gauge.fth:1:3: warning: Written READING, not reading. [lowercase]
+gauge.fth:2:1: warning: Written READING, not reading. [lowercase]
+$ ians-forth --format gauge.fth
+gauge.fth
+$ cat gauge.fth
+: reading ( -- n )  42 ;
+reading .
+```
 
 ## Upgrading to 0.12.2
 
@@ -181,7 +213,7 @@ $ ians-forth --portability dice.fth
 Words in dice.fth that aren't part of the Forth 2012 standard:
 
 Gforth has them too:
-  RANDOM  dice.fth:1:24
+  random  dice.fth:1:24
 
 Behavior that the standard leaves to each system, such as the size of a cell, isn't in this report: https://ian.wold.guru/Forth/portability.html#differences-that-catch-code-out
 ```

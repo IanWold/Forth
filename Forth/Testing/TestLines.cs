@@ -19,8 +19,8 @@ internal static class TestLines {
                     continue;
                 }
 
-                switch (token.ToUpperInvariant()) {
-                    case "\\" or "TESTING":
+                switch (token.ToLowerInvariant()) {
+                    case "\\" or "testing":
                         at = line.Length;
                         break;
 
@@ -36,17 +36,17 @@ internal static class TestLines {
                         Until(line, ref at, '"');
                         break;
 
-                    case "T{" or "FOR-ALL" when number == chosen:
+                    case "t{" or "for-all" when number == chosen:
                         return null;
 
-                    case "T{":
+                    case "t{":
                         opened = number;
                         break;
 
-                    case "}T" when opened > 0 && opened < chosen && number >= chosen:
+                    case "}t" when opened > 0 && opened < chosen && number >= chosen:
                         return $"No test starts on this line; the test on it starts on line {opened}.";
 
-                    case "}T":
+                    case "}t":
                         opened = 0;
                         break;
                 }

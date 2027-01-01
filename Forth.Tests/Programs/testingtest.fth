@@ -159,7 +159,7 @@ T{ #ERRORS @ -> 23 }T
 
 42 SEED!
 S" 100 ' TWO-NUMBERS ' SMALL FOR-ALL" EVALUATED
-T{ S\" testingtest.fth:161:39: error: FOR-ALL FAILED: 100 ' TWO-NUMBERS ' SMALL FOR-ALL\n  Run 14 of 100 failed with 741 785.\n  Put 1270680123050334796 SEED! before it to run it first.\n" PRINTED? -> TRUE }T
+T{ S\" testingtest.fth:161:39: error: FOR-ALL FAILED: 100 ' TWO-NUMBERS ' SMALL FOR-ALL\n  Run 14 of 100 failed with 741 785.\n  Put 1270680123050334796 seed! before it to run it first.\n" PRINTED? -> TRUE }T
 T{ DEPTH #ERRORS @ -> 0 24 }T
 1270680123050334796 SEED!
 S" 100 ' TWO-NUMBERS ' SMALL FOR-ALL" EVALUATED

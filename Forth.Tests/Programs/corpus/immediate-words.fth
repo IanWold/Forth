@@ -108,5 +108,5 @@ CR .( End of immediate words corpus) CR
 \ Format: immediate-words.fth:67:1: note: Left as written, since it uses ANSWER, an immediate word of the program's own. [format]
 \ Format: immediate-words.fth:75:1: note: Left as written, since it uses COMPILE-DUP, an immediate word of the program's own. [format]
 \ Format: immediate-words.fth:76:1: note: Left as written, since it uses ALSO-IF, an immediate word of the program's own. [format]
-\ Format: immediate-words.fth:85:1: note: Left as written through line 86, since the [ELSE] on line 84 skips it. [format]
-\ Format: immediate-words.fth:90:1: note: Left as written through line 91, since the [IF] on line 89 skips it. [format]
+\ Format: immediate-words.fth:85:1: note: Left as written through line 86, since the [else] on line 84 skips it. [format]
+\ Format: immediate-words.fth:90:1: note: Left as written through line 91, since the [if] on line 89 skips it. [format]

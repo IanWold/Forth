@@ -2,11 +2,11 @@
 \ Output: Words in portability-branches.fth that aren't part of the Forth 2012 standard:
 \ Output:
 \ Output: Gforth has them too:
-\ Output:   SLURP-FILE      portability-branches.fth:25:45
-\ Output:   STRING-PREFIX?  portability-branches.fth:17:41
+\ Output:   slurp-file      portability-branches.fth:25:45
+\ Output:   string-prefix?  portability-branches.fth:17:41
 \ Output:
 \ Output: Tied to the platform through the shell:
-\ Output:   SYSTEM  portability-branches.fth:20:33, portability-branches.fth:22:32
+\ Output:   system  portability-branches.fth:20:33, portability-branches.fth:22:32
 \ Output:
 \ Output: Not known without running the program:
 \ Output:   DRIVE-LETTER  portability-branches.fth:20:46

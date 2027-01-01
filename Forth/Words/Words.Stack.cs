@@ -3,7 +3,7 @@ namespace Forth;
 internal static partial class Words {
     private static WordSet StackWords() => new("Stack") {
         // Stack
-        ["DROP", """
+        ["drop", """
             ( x -- )
 
             Removes the top item from the stack.
@@ -20,7 +20,7 @@ internal static partial class Words {
         ] =
             Require((s, _) => { }),
 
-        ["DUP", """
+        ["dup", """
             ( x -- x x )
 
             Copies the top item on the stack.
@@ -38,7 +38,7 @@ internal static partial class Words {
         ] =
             Require(1, s => s.Push(s.Peek())),
 
-        ["?DUP", """
+        ["?dup", """
             ( x -- 0 | x x )
 
             Copies the top item on the stack, unless it's zero.
@@ -64,7 +64,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["SWAP", """
+        ["swap", """
             ( x1 x2 -- x2 x1 )
 
             Swaps the top two items on the stack.
@@ -82,7 +82,7 @@ internal static partial class Words {
         ] =
             Require(2, s => (s[1], s[0]) = (s[0], s[1])),
 
-        ["OVER", """
+        ["over", """
             ( x1 x2 -- x1 x2 x1 )
 
             Copies the second item on the stack to the top.
@@ -100,7 +100,7 @@ internal static partial class Words {
         ] =
             Require(2, s => s.Push(s.PeekAt(1))),
 
-        ["ROT", """
+        ["rot", """
             ( x1 x2 x3 -- x2 x3 x1 )
 
             Moves the third item on the stack to the top.
@@ -118,7 +118,7 @@ internal static partial class Words {
         ] =
             Require(3, s => (s[2], s[1], s[0]) = (s[1], s[0], s[2])),
 
-        ["-ROT", """
+        ["-rot", """
             ( x1 x2 x3 -- x3 x1 x2 )
 
             Moves the top item on the stack below the next two.
@@ -140,7 +140,7 @@ internal static partial class Words {
         ] =
             Require(3, s => (s[2], s[1], s[0]) = (s[0], s[2], s[1])),
 
-        ["NIP", """
+        ["nip", """
             ( x1 x2 -- x2 )
 
             Removes the second item from the stack.
@@ -160,7 +160,7 @@ internal static partial class Words {
                 s[0] = b;
             }),
 
-        ["TUCK", """
+        ["tuck", """
             ( x1 x2 -- x2 x1 x2 )
 
             Copies the top item on the stack and puts the copy below the second item.
@@ -179,7 +179,7 @@ internal static partial class Words {
         ] =
             Require((s, b, a) => s.Push(b, a, b)),
 
-        ["2DROP", """
+        ["2drop", """
             ( x1 x2 -- )
 
             Removes the top two items from the stack.
@@ -193,7 +193,7 @@ internal static partial class Words {
         ] =
             Require((s, _, _) => { }),
 
-        ["2DUP", """
+        ["2dup", """
             ( x1 x2 -- x1 x2 x1 x2 )
 
             Copies the top two items on the stack.
@@ -211,7 +211,7 @@ internal static partial class Words {
         ] =
             Require(2, s => s.Push(s.PeekAt(1), s.Peek())),
 
-        ["2SWAP", """
+        ["2swap", """
             ( x1 x2 x3 x4 -- x3 x4 x1 x2 )
 
             Swaps the top two pairs of items on the stack.
@@ -229,7 +229,7 @@ internal static partial class Words {
         ] =
             Require((s, d, c, b, a) => s.Push(c, d, a, b)),
 
-        ["2OVER", """
+        ["2over", """
             ( x1 x2 x3 x4 -- x1 x2 x3 x4 x1 x2 )
 
             Copies the second pair of items on the stack to the top.
@@ -243,7 +243,7 @@ internal static partial class Words {
         ] =
             Require((s, d, c, b, a) => s.Push(a, b, c, d, a, b)),
 
-        ["PICK", """
+        ["pick", """
             ( xu ... x1 x0 u -- xu ... x1 x0 xu )
 
             Copies an item from anywhere on the stack to the top.
@@ -274,7 +274,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ROLL", """
+        ["roll", """
             ( xu ... x1 x0 u -- xu-1 ... x1 x0 xu )
 
             Moves an item from anywhere on the stack to the top.
@@ -316,7 +316,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["DEPTH", """
+        ["depth", """
             ( -- n )
 
             Counts the items on the stack, not including n itself.
@@ -330,7 +330,7 @@ internal static partial class Words {
         ] =
             Do(s => s.Push(s.Count)),
 
-        ["CLEARSTACK", """
+        ["clearstack", """
             ( i*x -- )
 
             Removes every item from the stack.
@@ -347,7 +347,7 @@ internal static partial class Words {
             Do(s => s.Clear()),
 
         // Return stack
-        [">R", """
+        [">r", """
             ( x -- ) ( R: -- x )
 
             Moves the top item on the stack to the return stack, which is a second stack for setting items aside.
@@ -366,7 +366,7 @@ internal static partial class Words {
         ] =
             Take((state, value) => state.ReturnStack.Push(value)),
 
-        ["R>", """
+        ["r>", """
             ( -- x ) ( R: x -- )
 
             Moves the top item on the return stack back to the stack.
@@ -380,7 +380,7 @@ internal static partial class Words {
         ] =
             FromReturnStack(1, (returns, s) => s.Push(returns.Pop())),
 
-        ["RDROP", """
+        ["rdrop", """
             ( -- ) ( R: x -- )
 
             Removes the top item from the return stack.
@@ -401,7 +401,7 @@ internal static partial class Words {
         ] =
             FromReturnStack(1, (returns, _) => returns.Pop()),
 
-        ["R@", """
+        ["r@", """
             ( -- x ) ( R: x -- x )
 
             Copies the top item on the return stack to the stack.
@@ -419,7 +419,7 @@ internal static partial class Words {
         ] =
             FromReturnStack(1, (returns, s) => s.Push(returns.Peek())),
 
-        ["2>R", """
+        ["2>r", """
             ( x1 x2 -- ) ( R: -- x1 x2 )
 
             Moves the top two items on the stack to the return stack, keeping them in the same order.
@@ -444,7 +444,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["2R>", """
+        ["2r>", """
             ( -- x1 x2 ) ( R: x1 x2 -- )
 
             Moves the top two items on the return stack back to the stack, keeping them in the same order.
@@ -461,7 +461,7 @@ internal static partial class Words {
                 s.Push(returns.Pop(), second);
             }),
 
-        ["2R@", """
+        ["2r@", """
             ( -- x1 x2 ) ( R: x1 x2 -- x1 x2 )
 
             Copies the top two items on the return stack to the stack, keeping them in the same order.
@@ -481,7 +481,7 @@ internal static partial class Words {
                 s.Push(first, second);
             }),
 
-        ["N>R", """
+        ["n>r", """
             ( xn ... x1 n -- ) ( R: -- xn ... x1 n )
 
             Moves the top n items on the stack to the return stack, along with the number n.
@@ -514,7 +514,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["NR>", """
+        ["nr>", """
             ( -- xn ... x1 n ) ( R: xn ... x1 n -- )
 
             Brings back the items that N>R moved to the return stack, along with how many there were.

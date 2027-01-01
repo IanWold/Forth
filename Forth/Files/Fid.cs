@@ -117,5 +117,5 @@ internal abstract class Fid {
         : Rune.ReplacementChar;
 
     protected static Interruption NotByte(long code) =>
-        new(new Error(Errors.TypeMismatch, $"Requires bytes from 0 to 255 under a text layer, not {code}, so read it without OPEN-TEXT."));
+        new(new Error(Errors.TypeMismatch, $"Requires bytes from 0 to 255 under a text layer, not {code}, so read it without open-text."));
 }

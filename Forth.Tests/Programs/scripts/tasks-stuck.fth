@@ -9,5 +9,5 @@ TASK WATCHER  WATCHER CONSTRUCT
 .( Nothing closes the channel) CR
 \ Output: Nothing closes the channel
 \ Output: Watcher tidied up
-\ Error: No task can run: WORKER waits to receive, WATCHER waits for AWAKEN.
+\ Error: No task can run: WORKER waits to receive, WATCHER waits for awaken.
 \ Exit code: 1

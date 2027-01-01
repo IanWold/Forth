@@ -3,6 +3,8 @@ using System.Text;
 namespace Forth;
 
 internal class Reader(Func<string, string[]?> open) {
+    private const string Listed = "\\ Word list:";
+
     private readonly HashSet<string> reading = [];
 
     public Analysis Read(string path, CancellationToken cancellation = default, Scope? package = null) {
@@ -38,6 +40,10 @@ internal class Reader(Func<string, string[]?> open) {
                     new Manifest(analysis, full, text).Run();
                 }
                 else if (package is null) {
+                    if (Extended(state, full, text) is { } list) {
+                        state.SetOrder([list, .. state.Order]);
+                    }
+
                     new Pass(this, analysis, full, text, null).Run();
                 }
                 else {
@@ -61,6 +67,15 @@ internal class Reader(Func<string, string[]?> open) {
         return analysis;
     }
 
+    private static WordList? Extended(State state, string path, string[] lines) {
+        var name = Path.GetFileNameWithoutExtension(path);
+        var listed = lines.TakeWhile(line => line.StartsWith('\\')).FirstOrDefault(line => line.StartsWith(Listed, StringComparison.Ordinal))?[Listed.Length..].Trim();
+
+        return Path.GetFileName(Path.GetDirectoryName(path)) == name && FirstParty.IsPackage(name) && FirstParty.List(name) is { } list && list.Equals(listed, StringComparison.OrdinalIgnoreCase)
+            ? state.WordLists.First(candidate => candidate.Name == list)
+            : null;
+    }
+
     public string[]? Lines(string path) =>
         open(path);
 
@@ -73,7 +88,7 @@ internal class Reader(Func<string, string[]?> open) {
         var (line, column) = (manifest.NeedsAt.Line - 1, manifest.NeedsAt.Column - 1);
 
         return Project.Refusal(Project.FileName, manifest.Needs, state.Version) is string refusal
-            ? new(path, line, column, End(lines, line, column), Severity.Error, $"IANS-FORTH: {refusal}", Errors.NewerVersion.ToString())
+            ? new(path, line, column, End(lines, line, column), Severity.Error, $"ians-forth: {refusal}", Errors.NewerVersion.ToString())
             : null;
     }
 

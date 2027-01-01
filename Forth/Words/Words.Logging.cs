@@ -7,7 +7,7 @@ internal static partial class Words {
     private static readonly string[] LogLevels = ["DEBUG", "INFO", "WARN", "ERROR"];
 
     private static WordSet LoggingWords() => new("Logging") {
-        ["LOG-INFO", """
+        ["log-info", """
             ( addr u -- )
 
             Writes a log line on standard error, with the time, the level INFO and the message in the string.
@@ -32,7 +32,7 @@ internal static partial class Words {
         ] =
             Text((state, message) => Log(state, 1, message)),
 
-        ["LOG-DEBUG", """
+        ["log-debug", """
             ( addr u -- )
 
             Writes a log line at the debug level, as LOG-INFO writes one at the info level, but only while LOG-LEVEL is 0.
@@ -52,7 +52,7 @@ internal static partial class Words {
         ] =
             Text((state, message) => Log(state, 0, message)),
 
-        ["LOG-WARN", """
+        ["log-warn", """
             ( addr u -- )
 
             Writes a log line at the warning level, WARN, as LOG-INFO writes one at the info level, unless LOG-LEVEL is above 2.
@@ -68,7 +68,7 @@ internal static partial class Words {
         ] =
             Text((state, message) => Log(state, 2, message)),
 
-        ["LOG-ERROR", """
+        ["log-error", """
             ( addr u -- )
 
             Writes a log line at the error level, as LOG-INFO writes one at the info level, unless LOG-LEVEL is above 3.
@@ -85,7 +85,7 @@ internal static partial class Words {
         ] =
             Text((state, message) => Log(state, 3, message)),
 
-        ["LOG-FIELD", """
+        ["log-field", """
             ( addr1 u1 addr2 u2 -- )
 
             Adds a field to the next log line: a key, the second string, and its value, the first string.
@@ -116,7 +116,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["LOG-FIELD#", """
+        ["log-field#", """
             ( n addr u -- )
 
             Adds a field to the next log line, with the key in the string and the number n as its value, as LOG-FIELD adds one with text.
@@ -149,7 +149,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["LOG-LEVEL", """
+        ["log-level", """
             ( -- n )
 
             Leaves the lowest level of log line that's written: 0 for debug, 1 for info, 2 for warnings and 3 for errors.
@@ -170,7 +170,7 @@ internal static partial class Words {
         ] =
             new Value(State.LogLevel),
 
-        ["LOG-JSON", """
+        ["log-json", """
             ( -- flag )
 
             Leaves true while log lines are written as JSON, one object to a line, as services that collect logs read them.
@@ -192,7 +192,7 @@ internal static partial class Words {
         ] =
             new Value(State.LogJson),
 
-        ["LOG-FID", """
+        ["log-fid", """
             ( -- fileid )
 
             Leaves the number that stands for the file that log lines go to.
@@ -214,7 +214,7 @@ internal static partial class Words {
         ] =
             new Value(State.LogFid),
 
-        ["LOGFILE-EXECUTE", """
+        ["logfile-execute", """
             ( i*x fileid xt -- j*x )
 
             Runs xt with this task's log lines going to the file, and then sends them back where they went before, even if xt throws an exception.
@@ -254,7 +254,7 @@ internal static partial class Words {
 
                 if (!file.CanWrite) {
                     return file is ForthFid
-                        ? new Error(Errors.InvalidHandle, "Requires a value of WRITER.")
+                        ? new Error(Errors.InvalidHandle, "Requires a value of writer.")
                         : new Error(Errors.FileError, "Requires a file that's open for writing.");
                 }
 
@@ -337,13 +337,13 @@ internal static partial class Words {
         line.Append('\n');
 
         if (!state.TryGetFile(state.Job.LogFid ?? memory[State.LogFid], out var file)) {
-            return new Error(Errors.FileError, "Requires LOG-FID to be an open file.");
+            return new Error(Errors.FileError, "Requires log-fid to be an open file.");
         }
 
         if (!file.CanWrite) {
             return file is ForthFid
-                ? new Error(Errors.InvalidHandle, "Requires LOG-FID to be a value of WRITER.")
-                : new Error(Errors.FileError, "Requires LOG-FID to be a file that's open for writing.");
+                ? new Error(Errors.InvalidHandle, "Requires log-fid to be a value of writer.")
+                : new Error(Errors.FileError, "Requires log-fid to be a file that's open for writing.");
         }
 
         var text = line.ToString();

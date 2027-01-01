@@ -203,7 +203,7 @@ T{ 7 7 SAME-LABEL? -> TRUE }T
 
 ```console
 $ ians-forth --test label-test.fth
-label-test.fth:2:8: error: STR=: Invalid address range. [-9]
+label-test.fth:2:8: error: str=: Invalid address range. [-9]
   at SAME-LABEL? (label-test.fth:1:46)
 0 tests passed, 1 failed.
 ```
@@ -222,7 +222,7 @@ A test with `T{` tries one input that you chose. `FOR-ALL` tries a property with
 100 ' ANY-NUMBER ' SAME-AVERAGE? FOR-ALL
 \ FOR-ALL FAILED: 100 ' ANY-NUMBER ' SAME-AVERAGE? FOR-ALL
 \ Run 1 of 100 failed with 6839728766377637705.
-\ Put 42 SEED! before it to run it first.
+\ Put 42 seed! before it to run it first.
 ```
 
 `ANY-NUMBER` picks a number up to the largest that fits in a cell, and the first one it picked is more than half of that, so adding it to itself overflows. `FOR-ALL` stops at the first input that fails, and prints the seed to set with `SEED!` for that input to come first, so you can try it again once you've fixed the word. Writing `AVERAGE` as `2DUP AND -ROT XOR 2/ +` gets the same result without adding the numbers, and then the property holds.
@@ -316,7 +316,7 @@ Nothing reached the disk, and each test starts from an empty file system, so a t
 
 ```forth
 : FRESH-SCORE ( fs -- n )  ['] LOAD-SCORE FILE-SYSTEM-EXECUTE ;
-' FRESH-SCORE MEMORY-SYSTEM-EXECUTE  \ FRESH-SCORE: LOAD-SCORE: SLURP-FILE: File not found: score.txt
+' FRESH-SCORE MEMORY-SYSTEM-EXECUTE  \ FRESH-SCORE: LOAD-SCORE: slurp-file: File not found: score.txt
 ```
 
 Packages still come from the disk, and so do the files that a command run with `RUN` or `SYSTEM` reads, since it's another program. A test that needs a folder of files to read can keep them in a zip file instead, and read it with `ZIP-SYSTEM-EXECUTE`, as [File Systems](FileSystems.md) shows.

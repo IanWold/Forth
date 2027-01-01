@@ -12,14 +12,14 @@ CHART
 \ Output: <0>  ok
 \ Error: debug-joined.fth:6:1: error: Unable to read the station: /: Division by zero. [-10]
 \ Error:   at READ-STATION (debug-joined.fth:3:28)
-\ Error:   at THROW$ (built in)
+\ Error:   at throw$ (built in)
 \ Error:   at FETCH (debug-joined.fth:4:80)
 \ Error:   in task FETCHER
 \ Error: debug-joined.fth:6:1: error: Unable to read the station: /: Division by zero. [-10]
 \ Error:   at READ-STATION (debug-joined.fth:3:28)
-\ Error:   at THROW$ (built in)
+\ Error:   at throw$ (built in)
 \ Error:   at FETCH (debug-joined.fth:4:80)
 \ Error:   in task FETCHER
-\ Error:   at JOIN (built in)
+\ Error:   at join (built in)
 \ Error:   at CHART (debug-joined.fth:5:55)
 \ Exit code: 1

@@ -80,8 +80,8 @@ public partial class LanguageServerTests {
         var builtIn = (string)(await server.Ask("textDocument/hover", "scratch.fth", 3, 8))!["contents"]!["value"]!;
 
         Assert.StartsWith("```forth\n: INCHES ( mm -- in )\n```\n\nTurns millimetres of rain into inches,\nrounding down.\n\nIts stack comment agrees with its code.\n", program);
-        Assert.StartsWith("```forth\nDUP ( x -- x x )\n```\n\nCopies the top item on the stack.\n", builtIn);
-        Assert.Contains("(https://ian.wold.guru/Forth/reference.html#DUP)", builtIn);
+        Assert.StartsWith("```forth\ndup ( x -- x x )\n```\n\nCopies the top item on the stack.\n", builtIn);
+        Assert.Contains("(https://ian.wold.guru/Forth/reference.html#dup)", builtIn);
         Assert.Null(await server.Ask("textDocument/hover", "scratch.fth", 4, 0));
         Assert.Equal(0, await server.Exit());
     }
@@ -192,10 +192,10 @@ public partial class LanguageServerTests {
         string[] marked = [
             "0:1 3 non-standard REQUIRE turtle loads the turtle package, which isn't part of the Forth 2012 standard.",
             "1:1 3 non-standard REQUIRE serial loads the serial package, which is tied to the platform through serial ports.",
-            "2:23 3 non-standard SLURP-FILE is in Gforth, but isn't part of the Forth 2012 standard.",
+            "2:23 3 non-standard slurp-file is in Gforth, but isn't part of the Forth 2012 standard.",
             "3:5 3 non-standard FORWARD is in the turtle package, and isn't part of the Forth 2012 standard.",
             "4:23 3 non-standard OPEN-SERIAL is tied to the platform through serial ports, in the serial package, and isn't part of the Forth 2012 standard.",
-            "5:7 3 non-standard UPPER is Ian's Forth's own, and isn't part of the Forth 2012 standard.",
+            "5:7 3 non-standard upper is Ian's Forth's own, and isn't part of the Forth 2012 standard.",
         ];
 
         static IEnumerable<string> Shown(JsonArray diagnostics) =>
@@ -261,8 +261,8 @@ public partial class LanguageServerTests {
         var thaw = await Labels(server, "broken-unknown-word.fth", 13, Column(lines[13], "THAW?") + 3);
 
         Assert.Contains(("CELSIUS", "( f -- c )"), celsius);
-        Assert.Contains(("CELLS", "( n1 -- n2 )"), celsius);
-        Assert.Contains(("THEN", "( -- )"), then);
+        Assert.Contains(("cells", "( n1 -- n2 )"), celsius);
+        Assert.Contains(("then", "( -- )"), then);
         Assert.DoesNotContain(then, item => item.Label == "THAW?");
         Assert.Contains(("THAW?", "( f -- flag )"), thaw);
 
@@ -359,7 +359,7 @@ public partial class LanguageServerTests {
 
         Assert.Empty(Needs(await server.Open("project.fth")));
         Assert.Equal(
-            ["2:2-12: 1: IANS-FORTH: project.fth needs Ian's Forth 1.1.0 or newer, and this is 1.0.0."],
+            ["2:2-12: 1: ians-forth: project.fth needs Ian's Forth 1.1.0 or newer, and this is 1.0.0."],
             Needs(await server.Change("project.fth", "MAIN main.fth\n\\ Needs the words that 1.1.0 adds\n  IANS-FORTH 1.1.0\n"))
         );
         Assert.Empty(await server.Open("main.fth"));
@@ -402,8 +402,8 @@ public partial class LanguageServerTests {
         var ranged = await Format(server, "levels.fth", (2, 4));
 
         Assert.All(ranged, edit => Assert.InRange((int)edit!["range"]!["start"]!["line"]!, 2, 3));
-        Assert.Equal(": .LEVELS ( n -- )\n    0 ?DO\n        I 3 MOD 0= IF\n            .\" | \"\n    ELSE\n    .\" . \"\n    THEN\n    LOOP ;\n\n  ", Apply(text, ranged));
-        Assert.Equal(": .LEVELS ( n -- )\n    0 ?DO\n        I 3 MOD 0= IF\n            .\" | \"\n        ELSE\n            .\" . \"\n        THEN\n    LOOP ;\n\n", Apply(text, await Format(server, "levels.fth")));
+        Assert.Equal(": .LEVELS ( n -- )\n    0 ?DO\n        i 3 mod 0= if\n            .\" | \"\n    ELSE\n    .\" . \"\n    THEN\n    LOOP ;\n\n  ", Apply(text, ranged));
+        Assert.Equal(": .levels ( n -- )\n    0 ?do\n        i 3 mod 0= if\n            .\" | \"\n        else\n            .\" . \"\n        then\n    loop ;\n\n", Apply(text, await Format(server, "levels.fth")));
         Assert.Equal(0, await server.Exit());
     }
 

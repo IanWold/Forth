@@ -89,7 +89,7 @@ internal class State {
         Memory.Attach(DiskSystem.Address, Disk);
 
         Blocks = new Blocks(Memory, WorkingFolder.Remember() is { } folder ? Path.Join(folder, "blocks.blk") : null);
-        Forth = new WordList(1, "FORTH", Words.Dictionary);
+        Forth = new WordList(1, "forth", Words.Dictionary);
         WordLists.Add(Forth);
 
         foreach (var (name, words) in Words.Lists) {
@@ -322,7 +322,7 @@ internal class State {
     }
 
     private bool Hides(WordList list) =>
-        list.Name != "PROJECT" && WordLists.IndexOf(list) is var index && index > 0 && index < BuiltInLists;
+        list.Name != "project" && WordLists.IndexOf(list) is var index && index > 0 && index < BuiltInLists;
 
     public Result Interpret(TextInterpreter other, Func<Result> run) {
         var previous = text;
@@ -418,8 +418,8 @@ internal class State {
 
     private void Hidden(WordList list, Word word, int column) {
         for (var i = 1; i < BuiltInLists; i++) {
-            if (WordLists[i] is { Name: not "PROJECT" } other && other != list && searched.Contains(other) && other.TryGet(word.Name, out _)) {
-                Warn($"{word.Name} has the name of a word in the {other.Name} word list, so ALSO {other.Name} hides it.", "hidden-word", word.File is null ? 0 : word.Line, column);
+            if (WordLists[i] is { Name: not "project" } other && other != list && searched.Contains(other) && other.TryGet(word.Name, out _)) {
+                Warn($"{word.Name} has the name of a word in the {other.Name} word list, so also {other.Name} hides it.", "hidden-word", word.File is null ? 0 : word.Line, column);
             }
         }
     }

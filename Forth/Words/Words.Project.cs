@@ -1,15 +1,15 @@
 namespace Forth;
 
 internal static partial class Words {
-    private static WordSet ProjectWords() => new("Project files", "PROJECT") {
-        ["PROJECT", """
+    private static WordSet ProjectWords() => new("Project files", "project") {
+        ["project", """
             ( -- )
 
             Replaces the first word list in the search order with the PROJECT word list, which holds the words that a project file uses.
 
                 ALSO PROJECT ORDER
-                \ Search order: PROJECT FORTH
-                \ Compilation: FORTH
+                \ Search order: project forth
+                \ Compilation: forth
 
             A project file is a file called project.fth, in the folder that holds a program and its packages folder.
             It says which packages the program uses and where ians-forth --get finds them, which program ians-forth --build makes and which files it puts inside, and which version of Ian's Forth the program needs.
@@ -23,9 +23,9 @@ internal static partial class Words {
             See also: DEPENDS, MAIN, OUTPUT, EMBED, IANS-FORTH, REQUIRE
             """
         ] =
-            new(state => Replace(state, state.WordLists.First(list => list.Name == "PROJECT"))),
+            new(state => Replace(state, state.WordLists.First(list => list.Name == "project"))),
 
-        ["DEPENDS", """
+        ["depends", """
             ( "name" "url" "tag" -- )
 
             Says, in a project file, that the program uses a package, and where ians-forth --get finds it: the package's name, the git repository it comes from, and the tag of the version to use.
@@ -46,9 +46,9 @@ internal static partial class Words {
             See also: PROJECT, IANS-FORTH, MAIN, REQUIRE
             """
         ] =
-            Project.Directive("DEPENDS"),
+            Project.Directive("depends"),
 
-        ["MAIN", """
+        ["main", """
             ( "file" -- )
 
             Names, in a project file, the file that starts the program, so that ians-forth --build with no other arguments makes a program from it.
@@ -64,9 +64,9 @@ internal static partial class Words {
             See also: OUTPUT, EMBED, PROJECT, DEPENDS
             """
         ] =
-            Project.Directive("MAIN"),
+            Project.Directive("main"),
 
-        ["OUTPUT", """
+        ["output", """
             ( "name" -- )
 
             Names, in a project file, the program that ians-forth --build makes.
@@ -83,9 +83,9 @@ internal static partial class Words {
             See also: MAIN, PROJECT
             """
         ] =
-            Project.Directive("OUTPUT"),
+            Project.Directive("output"),
 
-        ["EMBED", """
+        ["embed", """
             ( "pattern" -- )
 
             Names, in a project file, data files that ians-forth --build puts inside the program it makes, as well as its .fth files.
@@ -107,9 +107,9 @@ internal static partial class Words {
             See also: PROGRAM-PATH, PACKAGE-PATH, MAIN, GLOB, PROJECT
             """
         ] =
-            Project.Directive("EMBED"),
+            Project.Directive("embed"),
 
-        ["IANS-FORTH", """
+        ["ians-forth", """
             ( "version" -- )
 
             Names, in a project file, the oldest version of Ian's Forth that the program or package works with.
@@ -128,6 +128,6 @@ internal static partial class Words {
             See also: PROJECT, DEPENDS, REQUIRE
             """
         ] =
-            Project.Directive("IANS-FORTH"),
+            Project.Directive("ians-forth"),
     };
 }

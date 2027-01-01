@@ -6,7 +6,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet TestingWords() => new("Testing") {
-        ["T{", """
+        ["t{", """
             ( -- )
 
             Starts a test, which runs some code and checks what it leaves.
@@ -34,7 +34,7 @@ internal static partial class Words {
             new(state => {
                 if (state.Job.Trial is { Source: FileSource source } open && ReferenceEquals(source, state.Source)) {
                     state.Job.Trial = null;
-                    return Errors.Mismatch("Unclosed T{.") with { Opened = (open.Number, open.Start + 1) };
+                    return Errors.Mismatch("Unclosed t{.") with { Opened = (open.Number, open.Start + 1) };
                 }
 
                 var testing = state.Testing;
@@ -66,7 +66,7 @@ internal static partial class Words {
         ] =
             new(state => {
                 if (state.Job.Trial is not { } trial) {
-                    return Errors.Mismatch("-> without T{.");
+                    return Errors.Mismatch("-> without t{.");
                 }
 
                 trial.ResultDepth = state.Stack.Count;
@@ -83,7 +83,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["}T", """
+        ["}t", """
             ( i*x -- )
 
             Ends a test, and checks that the code between T{ and -> left the same items as there are between -> and }T.
@@ -112,7 +112,7 @@ internal static partial class Words {
         ] =
             new(state => {
                 if (state.Job.Trial is not { Results: { } results } trial) {
-                    return Errors.Mismatch(state.Job.Trial is null ? "}T without T{." : "}T without ->.");
+                    return Errors.Mismatch(state.Job.Trial is null ? "}t without t{." : "}t without ->.");
                 }
 
                 state.Job.Trial = null;
@@ -135,7 +135,7 @@ internal static partial class Words {
                 };
 
                 if (trial.Counted && state.Testing.Results is { } recorded) {
-                    TestResult record = new(trial.Place, state.Testing.Label, "T{", problem is null ? "passed" : "failed") {
+                    TestResult record = new(trial.Place, state.Testing.Label, "t{", problem is null ? "passed" : "failed") {
                         Problem = problem,
                         Expected = Items(expected, expectedFloats, expectedBigs, 10),
                         Actual = Items(results, trial.FloatResults, trial.BigResults, 10),
@@ -172,7 +172,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["TESTING", """
+        ["testing", """
             ( "text" -- )
 
             Says what the tests that follow are about, and is otherwise ignored, like \.
@@ -195,7 +195,7 @@ internal static partial class Words {
                 SkipLine(state);
             }),
 
-        ["#ERRORS", """
+        ["#errors", """
             ( -- addr )
 
             Leaves the address of a variable that counts the tests that failed.
@@ -218,7 +218,7 @@ internal static partial class Words {
         ] =
             Constant(State.TestErrors),
 
-        ["SET-NEAR", """
+        ["set-near", """
             ( -- )
 
             Makes }T count two floating-point numbers as equal when they're close, rather than only when they're exactly the same:
@@ -238,7 +238,7 @@ internal static partial class Words {
         ] =
             Write(state => state.ExactFloats = false),
 
-        ["SET-EXACT", """
+        ["set-exact", """
             ( -- )
 
             Makes }T count two floating-point numbers as equal only when they're exactly the same, which is how it starts:
@@ -255,7 +255,7 @@ internal static partial class Words {
         ] =
             Write(state => state.ExactFloats = true),
 
-        ["REL-NEAR", """
+        ["rel-near", """
             ( -- addr )
 
             Leaves the address of a floating-point variable that says how close two numbers have to be for }T to count them as equal after SET-NEAR, as a fraction of their sizes added together.
@@ -271,7 +271,7 @@ internal static partial class Words {
         ] =
             Constant(State.RelativeNear),
 
-        ["ABS-NEAR", """
+        ["abs-near", """
             ( -- addr )
 
             Leaves the address of a floating-point variable that says how far apart two numbers can be for }T to count them as equal after SET-NEAR, whatever their sizes.
@@ -288,7 +288,7 @@ internal static partial class Words {
         ] =
             Constant(State.AbsoluteNear),
 
-        ["PRINTS?", """
+        ["prints?", """
             ( addr u xt -- flag )
 
             Runs xt, and leaves true if what it printed is exactly the string, or false if it isn't.
@@ -335,7 +335,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FOR-ALL", """
+        ["for-all", """
             ( n xt1 xt2 -- )
 
             Tests a property n times, with random inputs.
@@ -352,7 +352,7 @@ internal static partial class Words {
                 100 ' TWO-NUMBERS ' SMALL FOR-ALL
                 \ FOR-ALL FAILED: 100 ' TWO-NUMBERS ' SMALL FOR-ALL
                 \ Run 14 of 100 failed with 741 785.
-                \ Put 1270680123050334796 SEED! before it to run it first.
+                \ Put 1270680123050334796 seed! before it to run it first.
 
             An exception in xt1 or xt2 counts as the property not holding.
             After each run, the data, floating-point and big-integer stacks go back to the sizes they had before it.
@@ -438,7 +438,7 @@ internal static partial class Words {
                         var what = result is Error error ? $"threw an exception{with}: {error.Message}" : $"failed{with}.";
                         var seeded = seed.ToString(CultureInfo.InvariantCulture);
 
-                        TestResult record = new(place, testing.Label, "FOR-ALL", result is Error ? "threw" : "failed") {
+                        TestResult record = new(place, testing.Label, "for-all", result is Error ? "threw" : "failed") {
                             Problem = $"Run {run} of {count} {what}",
                             Actual = made is null ? null : Items(made, madeFloats, madeBigs, 10),
                             Seed = seeded,
@@ -446,7 +446,7 @@ internal static partial class Words {
 
                         testing.Results?.Add(record);
 
-                        Fail(state, "FOR-ALL FAILED", line, where, $"Run {run} of {count} {what}", $"Put {seeded} SEED! before it to run it first.");
+                        Fail(state, "FOR-ALL FAILED", line, where, $"Run {run} of {count} {what}", $"Put {seeded} seed! before it to run it first.");
 
                         return Result.Ok;
                     }
@@ -456,12 +456,12 @@ internal static partial class Words {
                     }
                 }
 
-                testing.Results?.Add(new(place, testing.Label, "FOR-ALL", "passed") { Seed = initial.ToString(CultureInfo.InvariantCulture) });
+                testing.Results?.Add(new(place, testing.Label, "for-all", "passed") { Seed = initial.ToString(CultureInfo.InvariantCulture) });
 
                 return Result.Ok;
             }),
 
-        ["ASSERT(", """
+        ["assert(", """
             ( -- )
 
             Starts an assertion, which checks something that should always be true when the definition runs.
@@ -481,9 +481,9 @@ internal static partial class Words {
             See also: ), ASSERT0(, ASSERT2(, ASSERT-LEVEL, T{
             """
         ] =
-            Assertion(1, "ASSERT("),
+            Assertion(1, "assert("),
 
-        ["ASSERT0(", """
+        ["assert0(", """
             ( -- )
 
             Starts an assertion that's always compiled, even when ASSERT-LEVEL is 0, for checks that matter too much to leave out:
@@ -499,9 +499,9 @@ internal static partial class Words {
             See also: ASSERT(, ASSERT-LEVEL
             """
         ] =
-            Assertion(0, "ASSERT0("),
+            Assertion(0, "assert0("),
 
-        ["ASSERT1(", """
+        ["assert1(", """
             ( -- )
 
             Starts an assertion that's compiled when ASSERT-LEVEL is 1 or more, which it is to begin with.
@@ -517,9 +517,9 @@ internal static partial class Words {
             See also: ASSERT(, ASSERT-LEVEL
             """
         ] =
-            Assertion(1, "ASSERT1("),
+            Assertion(1, "assert1("),
 
-        ["ASSERT2(", """
+        ["assert2(", """
             ( -- )
 
             Starts an assertion that's only compiled when ASSERT-LEVEL is 2 or more, for checks that help while debugging:
@@ -537,9 +537,9 @@ internal static partial class Words {
             See also: ASSERT(, ASSERT3(, ASSERT-LEVEL
             """
         ] =
-            Assertion(2, "ASSERT2("),
+            Assertion(2, "assert2("),
 
-        ["ASSERT3(", """
+        ["assert3(", """
             ( -- )
 
             Starts an assertion that's only compiled when ASSERT-LEVEL is 3, for checks so slow that you'd only turn them on to hunt for a bug:
@@ -555,7 +555,7 @@ internal static partial class Words {
             See also: ASSERT(, ASSERT2(, ASSERT-LEVEL
             """
         ] =
-            Assertion(3, "ASSERT3("),
+            Assertion(3, "assert3("),
 
         [")", """
             ( -- )
@@ -575,7 +575,7 @@ internal static partial class Words {
         ] =
             Compiling(state => {
                 if (state.Compiler.Control is not [.., AssertSys assertion]) {
-                    return Errors.Mismatch(") without ASSERT(.");
+                    return Errors.Mismatch(") without assert(.");
                 }
 
                 state.Compiler.Control.RemoveAt(state.Compiler.Control.Count - 1);
@@ -584,7 +584,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ASSERT-LEVEL", """
+        ["assert-level", """
             ( -- addr )
 
             Leaves the address of a variable that says which assertions are compiled.
@@ -705,14 +705,14 @@ internal static partial class Words {
             if (token.IsEmpty) {
                 if (!state.Refill()) {
                     return state.Source is FileSource
-                        ? Errors.Mismatch("Unclosed T{.") with { Opened = (line, column) }
+                        ? Errors.Mismatch("Unclosed t{.") with { Opened = (line, column) }
                         : Result.Ok;
                 }
 
                 continue;
             }
 
-            if (token.Equals("}T", StringComparison.OrdinalIgnoreCase)) {
+            if (token.Equals("}t", StringComparison.OrdinalIgnoreCase)) {
                 return Result.Ok;
             }
         }

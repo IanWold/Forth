@@ -107,7 +107,7 @@ The camera's script won't always send what we expect. Here it sends a bird's nam
 
 ```forth
 S" robin" S" http://localhost:8852/api/sightings" HTTP-POST .  2DUP TYPE  DROP FREE THROW
-\ POST /api/sightings: GARDEN: ROUTE: SIGHTING: S>JSON-EXECUTE: Invalid JSON at line 1, column 1: expected a value.
+\ POST /api/sightings: GARDEN: ROUTE: SIGHTING: s>json-execute: Invalid JSON at line 1, column 1: expected a value.
 \ 500 Internal Server Error
 ```
 

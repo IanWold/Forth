@@ -4,12 +4,12 @@
 \ Output: Ian's Forth's own:
 \ Output:   -> (ttester.fs)            portability-tested.fth:29:19, portability-tested.fth:30:16
 \ Output:   ;] (in the next standard)  portability-tested.fth:27:34
-\ Output:   T{ (ttester.fs)            portability-tested.fth:29:1, portability-tested.fth:30:1
+\ Output:   t{ (ttester.fs)            portability-tested.fth:29:1, portability-tested.fth:30:1
 \ Output:   [: (in the next standard)  portability-tested.fth:27:20
-\ Output:   }T (ttester.fs)            portability-tested.fth:29:25, portability-tested.fth:30:21
+\ Output:   }t (ttester.fs)            portability-tested.fth:29:25, portability-tested.fth:30:21
 \ Output:
-\ Output: Tested for with [DEFINED] or [UNDEFINED], so the program may define them where they're missing:
-\ Output:   SLURP-FILE  portability-tested.fth:24:31
+\ Output: Tested for with [defined] or [undefined], so the program may define them where they're missing:
+\ Output:   slurp-file  portability-tested.fth:24:31
 \ Output:
 \ Output: Behavior that the standard leaves to each system, such as the size of a cell, isn't in this report: https://ian.wold.guru/Forth/portability.html#differences-that-catch-code-out
 \ A rain gauge's tests, which define SLURP-FILE on a Forth that doesn't have it.

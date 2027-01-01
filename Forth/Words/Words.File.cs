@@ -13,27 +13,27 @@ internal static partial class Words {
 
     private static WordSet FileWords() => new("Files", library: Libraries.Files) {
         Lifetimes = {
-            ["OPEN-LIMIT"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
-            ["OPEN-SLICE"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
-            ["OPEN-CONCAT"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
-            ["OPEN-TEE"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
-            ["OPEN-FANOUT"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
-            ["OPEN-COUNTING"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
-            ["OPEN-BUFFERED"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
-            ["MEMORY-PIPE"] = Lifetime.Caller("Each file id", "CLOSE-FILE"),
-            ["OPEN-LIMIT-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
-            ["OPEN-SLICE-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
-            ["OPEN-CONCAT-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
-            ["OPEN-TEE-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
-            ["OPEN-FANOUT-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
-            ["OPEN-COUNTING-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
-            ["OPEN-BUFFERED-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
+            ["open-limit"] = Lifetime.Caller("The new file id", "close-file"),
+            ["open-slice"] = Lifetime.Caller("The new file id", "close-file"),
+            ["open-concat"] = Lifetime.Caller("The new file id", "close-file"),
+            ["open-tee"] = Lifetime.Caller("The new file id", "close-file"),
+            ["open-fanout"] = Lifetime.Caller("The new file id", "close-file"),
+            ["open-counting"] = Lifetime.Caller("The new file id", "close-file"),
+            ["open-buffered"] = Lifetime.Caller("The new file id", "close-file"),
+            ["memory-pipe"] = Lifetime.Caller("Each file id", "close-file"),
+            ["open-limit-execute"] = Lifetime.Lent("new file id", "closed"),
+            ["open-slice-execute"] = Lifetime.Lent("new file id", "closed"),
+            ["open-concat-execute"] = Lifetime.Lent("new file id", "closed"),
+            ["open-tee-execute"] = Lifetime.Lent("new file id", "closed"),
+            ["open-fanout-execute"] = Lifetime.Lent("new file id", "closed"),
+            ["open-counting-execute"] = Lifetime.Lent("new file id", "closed"),
+            ["open-buffered-execute"] = Lifetime.Lent("new file id", "closed"),
         },
         Waits = {
-            ["COPY-EXACTLY"] = Waiting.When("When fileid1 or fileid2 is a socket, a pipe, a serial port or an end of a MEMORY-PIPE, it waits for the other end."),
+            ["copy-exactly"] = Waiting.When("When fileid1 or fileid2 is a socket, a pipe, a serial port or an end of a MEMORY-PIPE, it waits for the other end."),
         },
         // File access
-        ["R/O", """
+        ["r/o", """
             ( -- fam )
 
             Leaves the number that tells OPEN-FILE to open a file for reading only.
@@ -45,7 +45,7 @@ internal static partial class Words {
         ] =
             Constant(ReadOnly),
 
-        ["W/O", """
+        ["w/o", """
             ( -- fam )
 
             Leaves the number that tells OPEN-FILE or CREATE-FILE to open a file for writing only.
@@ -59,7 +59,7 @@ internal static partial class Words {
         ] =
             Constant(WriteOnly),
 
-        ["R/W", """
+        ["r/w", """
             ( -- fam )
 
             Leaves the number that tells OPEN-FILE or CREATE-FILE to open a file for both reading and writing.
@@ -73,7 +73,7 @@ internal static partial class Words {
         ] =
             Constant(ReadWrite),
 
-        ["BIN", """
+        ["bin", """
             ( fam1 -- fam2 )
 
             Goes after R/O, W/O or R/W to open a file as bytes instead of text.
@@ -101,7 +101,7 @@ internal static partial class Words {
         ] =
             Operator(a => a | Binary),
 
-        ["CREATE-FILE", """
+        ["create-file", """
             ( addr u fam -- fileid ior )
 
             Makes a new file with the name in the string, and opens it.
@@ -119,10 +119,10 @@ internal static partial class Words {
 
             See also: OPEN-FILE, CLOSE-FILE, WRITE-FILE, WRITE-LINE, THROW
             """,
-            Lifetime.Caller("The file id", "CLOSE-FILE")
+            Lifetime.Caller("The file id", "close-file")
         ] =
             Opening(FileMode.Create, -63),
-        ["CREATE-FILE-EXECUTE", """
+        ["create-file-execute", """
             ( i*x addr u fam xt -- j*x )
 
             Makes a new file with the name in the string and opens it, as CREATE-FILE does, runs the word with the execution token xt with the file id on top of the stack, and closes the file when xt ends, whether it returns or throws.
@@ -141,9 +141,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("file id", "closed")
         ] =
-            Scoped("CREATE-FILE", Releasing("CREATE-FILE-EXECUTE", "CLOSE-FILE")),
+            Scoped("create-file", Releasing("create-file-execute", "close-file")),
 
-        ["OPEN-FILE", """
+        ["open-file", """
             ( addr u fam -- fileid ior )
 
             Opens the file with the name in the string.
@@ -165,10 +165,10 @@ internal static partial class Words {
 
             See also: CREATE-FILE, CLOSE-FILE, READ-LINE, READ-FILE, THROW
             """,
-            Lifetime.Caller("The file id", "CLOSE-FILE")
+            Lifetime.Caller("The file id", "close-file")
         ] =
             Opening(FileMode.Open, -69),
-        ["OPEN-FILE-EXECUTE", """
+        ["open-file-execute", """
             ( i*x addr u fam xt -- j*x )
 
             Opens the file with the name in the string, as OPEN-FILE does, runs the word with the execution token xt with the file id on top of the stack, and closes the file when xt ends, whether it returns or throws.
@@ -187,9 +187,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("file id", "closed")
         ] =
-            Scoped("OPEN-FILE", Releasing("OPEN-FILE-EXECUTE", "CLOSE-FILE")),
+            Scoped("open-file", Releasing("open-file-execute", "close-file")),
 
-        ["CLOSE-FILE", """
+        ["close-file", """
             ( fileid -- ior )
 
             Closes a file that was opened by OPEN-FILE or CREATE-FILE.
@@ -221,7 +221,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["DELETE-FILE", """
+        ["delete-file", """
             ( addr u -- ior )
 
             Deletes the file with the name in the string.
@@ -244,7 +244,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["RENAME-FILE", """
+        ["rename-file", """
             ( addr1 u1 addr2 u2 -- ior )
 
             Changes the name of a file from the first string to the second.
@@ -271,7 +271,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["REPLACE-FILE", """
+        ["replace-file", """
             ( addr1 u1 addr2 u2 -- ior )
 
             Renames the file named by the first string to the second, replacing the file that already has that name, if there is one.
@@ -304,7 +304,7 @@ internal static partial class Words {
 
                 return Result.Ok;
             }),
-        ["REPLACE-FILE-EXECUTE", """
+        ["replace-file-execute", """
             ( i*x addr u fam xt -- j*x )
 
             Writes a new file in place of the one with the name in the string, so that other programs read the old file until the new one is finished.
@@ -338,9 +338,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("file id", "closed")
         ] =
-            Replacing(Releasing("REPLACE-FILE-EXECUTE", "CLOSE-FILE")),
+            Replacing(Releasing("replace-file-execute", "close-file")),
 
-        ["FILE-STATUS", """
+        ["file-status", """
             ( addr u -- x ior )
 
             Tests whether there's a file or folder with the name in the string.
@@ -374,7 +374,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FILE-EXISTS?", """
+        ["file-exists?", """
             ( addr u -- flag )
 
             Leaves true if there's a file with the name in the string, or false if there isn't.
@@ -402,7 +402,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["COPY-FILE", """
+        ["copy-file", """
             ( addr1 u1 addr2 u2 -- ior )
 
             Copies the file named by the first string to a file named by the second.
@@ -444,7 +444,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FILE-MODIFIED", """
+        ["file-modified", """
             ( addr u -- n ior )
 
             Leaves the time when the file with the name in the string last changed, as Unix time, which NOW leaves too.
@@ -477,7 +477,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FILE-MODE", """
+        ["file-mode", """
             ( addr u -- u2 ior )
 
             Leaves the permissions of the file with the name in the string, as the number that chmod takes.
@@ -514,7 +514,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SET-FILE-MODE", """
+        ["set-file-mode", """
             ( u addr u2 -- ior )
 
             Sets the permissions of the file named by the string to u, as chmod does.
@@ -558,7 +558,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FILE-POSITION", """
+        ["file-position", """
             ( fileid -- ud ior )
 
             Leaves the position in a file where the next read or write will be.
@@ -577,7 +577,7 @@ internal static partial class Words {
         ] =
             WithFile(-65, "find the position in", "a position", (state, file) => PushDoubleCell(state.Stack, (UInt128)file.Position), 2),
 
-        ["FILE-SIZE", """
+        ["file-size", """
             ( fileid -- ud ior )
 
             Leaves the size of a file.
@@ -596,7 +596,7 @@ internal static partial class Words {
         ] =
             WithFile(-66, "find the size of", "a size", (state, file) => PushDoubleCell(state.Stack, (UInt128)file.Length), 2),
 
-        ["FLUSH-FILE", """
+        ["flush-file", """
             ( fileid -- ior )
 
             Saves anything that's been written to a file but hasn't been saved yet.
@@ -617,7 +617,7 @@ internal static partial class Words {
         ] =
             WithFile(-68, "flush", null, (_, file) => file.Flush(), 0),
 
-        ["SYNC-FILE", """
+        ["sync-file", """
             ( fileid -- ior )
 
             Saves what's been written to a file, as FLUSH-FILE does, and then waits until it's on the disk, so it survives a power cut or a crash of the whole system.
@@ -674,7 +674,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["REPOSITION-FILE", """
+        ["reposition-file", """
             ( ud fileid -- ior )
 
             Sets the position in a file where the next read or write will be.
@@ -696,7 +696,7 @@ internal static partial class Words {
         ] =
             Positioning(-73, "position", (file, position) => file.Position = position),
 
-        ["RESIZE-FILE", """
+        ["resize-file", """
             ( ud fileid -- ior )
 
             Changes the size of a file.
@@ -718,7 +718,7 @@ internal static partial class Words {
         ] =
             Positioning(-74, "size", (file, size) => file.Resize(size)),
 
-        ["READ-FILE", """
+        ["read-file", """
             ( addr u1 fileid -- u2 ior )
 
             Reads up to u1 characters from a file, and stores them in memory at addr.
@@ -749,7 +749,7 @@ internal static partial class Words {
         ] =
             Transferring(-70, false, (state, file, address, length) => state.Stack.Push(Receive(state, file, address, length, exact: false)), 1),
 
-        ["READ-EXACTLY", """
+        ["read-exactly", """
             ( addr u1 fileid -- u2 ior )
 
             Reads u1 characters from a file, waiting for more until it has them all, and stores them in memory at addr.
@@ -818,7 +818,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["READ-LINE", """
+        ["read-line", """
             ( addr u1 fileid -- u2 flag ior )
 
             Reads a line from a file, and stores it in memory at addr.
@@ -909,7 +909,7 @@ internal static partial class Words {
                 2
             ),
 
-        ["WRITE-FILE", """
+        ["write-file", """
             ( addr u fileid -- ior )
 
             Writes a string to a file.
@@ -934,7 +934,7 @@ internal static partial class Words {
         ] =
             Transferring(-75, true, (state, file, address, length) => file.Write(state.Memory.Span(address, length)), 0),
 
-        ["WRITE-LINE", """
+        ["write-line", """
             ( addr u fileid -- ior )
 
             Writes a string to a file, and then ends the line.
@@ -972,7 +972,7 @@ internal static partial class Words {
                 0
             ),
 
-        ["INCLUDE-FILE", """
+        ["include-file", """
             ( i*x fileid -- j*x )
 
             Runs the rest of a file that's already open as a Forth program, and then closes it.
@@ -995,7 +995,7 @@ internal static partial class Words {
                         ? state.Unopened(Errors.FileError, id)
                         : new Error(Errors.FileError, $"Requires a file id of a file on the disk, not {Errors.Fid(id)}.")),
 
-        ["INCLUDED", """
+        ["included", """
             ( i*x addr u -- j*x )
 
             Runs the Forth program in the file with the name in the string.
@@ -1017,7 +1017,7 @@ internal static partial class Words {
         ] =
             Text(Interpreter.Include),
 
-        ["INCLUDE", """
+        ["include", """
             ( i*x "name" -- j*x )
 
             Runs the Forth program in the file whose name follows it.
@@ -1044,7 +1044,7 @@ internal static partial class Words {
                 return path.Length == 0 ? Errors.Name() : Interpreter.Include(state, path);
             }),
 
-        ["REQUIRED", """
+        ["required", """
             ( i*x addr u -- i*x )
 
             Runs the Forth program in the file with the name in the string, unless it's already been run.
@@ -1071,7 +1071,7 @@ internal static partial class Words {
         ] =
             Text(Require),
 
-        ["REQUIRE", """
+        ["require", """
             ( i*x "name" -- i*x )
 
             Runs the Forth program in the file whose name follows it, unless it's already been run.
@@ -1128,7 +1128,7 @@ internal static partial class Words {
             }),
 
         // Whole files
-        ["SLURP-FILE", """
+        ["slurp-file", """
             ( addr1 u1 -- addr2 u2 )
 
             Reads the whole file with the name in the string, and leaves what's in it as a string.
@@ -1147,11 +1147,11 @@ internal static partial class Words {
 
             See also: SPIT-FILE, SLURP-FID, EACH-LINE, FREE
             """,
-            Lifetime.Caller("The string", "FREE")
+            Lifetime.Caller("The string", "free")
         ] =
             Text((state, name) => Reading(state, name, file => Slurp(state, file))),
 
-        ["SPIT-FILE", """
+        ["spit-file", """
             ( addr1 u1 addr2 u2 -- )
 
             Writes the first string to the file named by the second, replacing everything that was in it.
@@ -1190,7 +1190,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["SLURP-FID", """
+        ["slurp-fid", """
             ( fileid -- addr u )
 
             Reads the rest of an open file, and leaves it as a string.
@@ -1209,7 +1209,7 @@ internal static partial class Words {
 
             See also: SLURP-FILE, EACH-LINE, STDIN, FREE
             """,
-            Lifetime.Caller("The string", "FREE"),
+            Lifetime.Caller("The string", "free"),
             Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
         ] =
             Take((state, id) => {
@@ -1231,7 +1231,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["EACH-LINE", """
+        ["each-line", """
             ( fileid xt -- )
 
             Reads the rest of an open file a line at a time, and runs the word with the execution token xt on each line.
@@ -1267,7 +1267,7 @@ internal static partial class Words {
             If it can't read a line, it throws exception -37, or the exception that the file gave, such as -273 for text that isn't UTF-8 under UTF8 STRICT, with the line's number in front of the message:
 
                 S" 6f6b0a636166e90a" HEX> S>FILE UTF8 STRICT OPEN-TEXT THROW VALUE LATIN
-                LATIN ' 2DROP ' EACH-LINE CATCH ERROR$ TYPE 2DROP  \ Unable to read line 2: Requires UTF-8 under UTF8 STRICT, not a malformed character.
+                LATIN ' 2DROP ' EACH-LINE CATCH ERROR$ TYPE 2DROP  \ Unable to read line 2: Requires UTF-8 under utf8 strict, not a malformed character.
 
             An exception that the word throws comes out as it is, without the line's number.
 
@@ -1298,7 +1298,7 @@ internal static partial class Words {
                 return Lines(state, file, visit, long.MaxValue);
             }),
 
-        ["EACH-LINE-UP-TO", """
+        ["each-line-up-to", """
             ( fileid u xt -- )
 
             Reads the rest of an open file a line at a time, as EACH-LINE does, but keeps at most u characters of each line, and runs the word with the execution token xt on each one.
@@ -1345,7 +1345,7 @@ internal static partial class Words {
                 return Lines(state, file, visit, limit);
             }),
 
-        ["S>FILE", """
+        ["s>file", """
             ( addr u -- fileid )
 
             Leaves a file id, fileid, for a file that reads a copy of the string, so the words that read files read the string too.
@@ -1370,14 +1370,14 @@ internal static partial class Words {
 
             See also: $>FILE, EACH-LINE, EACH-ROW, READ-LINE, CLOSE-FILE
             """,
-            Lifetime.Caller("The file id", "CLOSE-FILE")
+            Lifetime.Caller("The file id", "close-file")
         ] =
             Region((state, address, length) => {
                 state.Stack.Push(state.OpenFile(new StringFid(state.Memory.Span(address, length).ToArray())));
 
                 return Result.Ok;
             }),
-        ["S>FILE-EXECUTE", """
+        ["s>file-execute", """
             ( i*x addr u xt -- j*x )
 
             Makes a file id that reads a copy of the string, as S>FILE does, runs the word with the execution token xt with the file id on top of the stack, and closes it when xt ends, whether it returns or throws.
@@ -1392,9 +1392,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("file id", "closed")
         ] =
-            Scoped("S>FILE", Releasing("S>FILE-EXECUTE", "CLOSE-FILE"), ior: false),
+            Scoped("s>file", Releasing("s>file-execute", "close-file"), ior: false),
 
-        ["$>FILE", """
+        ["$>file", """
             ( $addr -- fileid )
 
             Leaves a file id, fileid, for a file that adds what's written to it to the end of the string in the variable at $addr, as $+! does.
@@ -1427,7 +1427,7 @@ internal static partial class Words {
 
             See also: S>FILE, $+!, $@, $FREE, OUTFILE-EXECUTE, WRITE-FILE
             """,
-            Lifetime.Caller("The file id", "CLOSE-FILE")
+            Lifetime.Caller("The file id", "close-file")
         ] =
             new(state => {
                 if (state.Stack.Count < 1) {
@@ -1448,7 +1448,7 @@ internal static partial class Words {
 
                 return Result.Ok;
             }),
-        ["$>FILE-EXECUTE", """
+        ["$>file-execute", """
             ( i*x $addr xt -- j*x )
 
             Makes a file id that adds what's written to it to the string in the variable at $addr, as $>FILE does, runs the word with the execution token xt with the file id on top of the stack, and closes it when xt ends, whether it returns or throws.
@@ -1467,9 +1467,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("file id", "closed")
         ] =
-            Scoped("$>FILE", Releasing("$>FILE-EXECUTE", "CLOSE-FILE"), ior: false),
+            Scoped("$>file", Releasing("$>file-execute", "close-file"), ior: false),
 
-        ["COPY-FID", """
+        ["copy-fid", """
             ( fileid1 fileid2 -- ior )
 
             Copies the rest of the open file fileid1 into the open file fileid2.
@@ -1556,7 +1556,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["OPEN-TEXT", """
+        ["open-text", """
             ( fileid1 encoding -- fileid2 ior )
 
             Puts a layer of text over the file id fileid1, and leaves fileid2 for it, which decodes the bytes it reads as text and encodes the text written to it as bytes.
@@ -1581,7 +1581,7 @@ internal static partial class Words {
 
             See also: UTF8, STRICT, OPEN-TEXT-EXECUTE, >BYTES, BIN, OPEN-GUNZIP
             """,
-            Lifetime.Caller("The new file id", "CLOSE-FILE")
+            Lifetime.Caller("The new file id", "close-file")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -1593,14 +1593,14 @@ internal static partial class Words {
                 var id = stateStack.Pop();
 
                 if ((encoding & ~Strict) != Utf8) {
-                    return Errors.Argument($"Requires an encoding from UTF8, not {encoding}.");
+                    return Errors.Argument($"Requires an encoding from utf8, not {encoding}.");
                 }
 
                 if (!state.TryGetFile(id, out var file)) {
                     stateStack.Push(0, state.Ior(state.Unopened(Errors.FileError, id)));
                 }
                 else if (id is >= State.StandardInput and <= State.StandardError) {
-                    stateStack.Push(0, state.Ior(new Error(Errors.Unsupported, $"Requires a file id other than STDIN, STDOUT or STDERR, not {Errors.Fid(id)}.")));
+                    stateStack.Push(0, state.Ior(new Error(Errors.Unsupported, $"Requires a file id other than stdin, stdout or stderr, not {Errors.Fid(id)}.")));
                 }
                 else if (!file.CanRead && !file.CanWrite) {
                     stateStack.Push(0, state.Ior(new Error(Errors.InvalidHandle, $"Requires a file id that reads or writes, not {Errors.Fid(id)}.")));
@@ -1611,7 +1611,7 @@ internal static partial class Words {
 
                 return Result.Ok;
             }),
-        ["OPEN-TEXT-EXECUTE", """
+        ["open-text-execute", """
             ( i*x fileid1 encoding xt -- j*x )
 
             Puts a layer of text over fileid1, as OPEN-TEXT does, runs the word with the execution token xt with the new file id on top of the stack, and closes the layer when xt ends, whether it returns or throws.
@@ -1630,9 +1630,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("new file id", "closed")
         ] =
-            Scoped("OPEN-TEXT", Releasing("OPEN-TEXT-EXECUTE", "CLOSE-FILE")),
+            Scoped("open-text", Releasing("open-text-execute", "close-file")),
 
-        ["UTF8", """
+        ["utf8", """
             ( -- encoding )
 
             Leaves the encoding that tells OPEN-TEXT to read and write UTF-8, in which a character takes from one to four bytes.
@@ -1653,7 +1653,7 @@ internal static partial class Words {
         ] =
             Constant(Utf8),
 
-        ["STRICT", """
+        ["strict", """
             ( encoding1 -- encoding2 )
 
             Goes after UTF8 to make OPEN-TEXT check the text, as UTF8> does, rather than put U+FFFD in place of bad bytes.
@@ -1675,7 +1675,7 @@ internal static partial class Words {
         ] =
             Operator(encoding => encoding | Strict),
 
-        [">BYTES", """
+        [">bytes", """
             ( fileid1 -- fileid2 )
 
             Leaves a file id for the bytes beneath the text of fileid1, so a program can read or write them as they are.
@@ -1708,7 +1708,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["READER", """
+        ["reader", """
             ( -- interface )
 
             An interface for reading, with READ-FILE as its selector.
@@ -1736,7 +1736,7 @@ internal static partial class Words {
         ] =
             Interface.Reader,
 
-        ["WRITER", """
+        ["writer", """
             ( -- interface )
 
             An interface for writing, with WRITE-FILE and FLUSH-FILE as its selectors.
@@ -1762,7 +1762,7 @@ internal static partial class Words {
         ] =
             Interface.Writer,
 
-        ["CLOSER", """
+        ["closer", """
             ( -- interface )
 
             An interface for closing, with CLOSE-FILE as its selector.
@@ -1783,7 +1783,7 @@ internal static partial class Words {
         ] =
             Interface.Closer,
 
-        ["SEEKER", """
+        ["seeker", """
             ( -- interface )
 
             An interface for moving around in a file, with FILE-POSITION, REPOSITION-FILE, FILE-SIZE and RESIZE-FILE as its selectors.

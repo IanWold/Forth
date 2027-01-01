@@ -36,7 +36,7 @@ public class ReplTests {
         var error = Assert.IsType<Error>(result.Value);
 
         Assert.Equal(Errors.UserInterrupt, error.Code);
-        Assert.Equal("SPIN: AGAIN: User interrupt.", error.Message);
+        Assert.Equal("SPIN: again: User interrupt.", error.Message);
         Assert.Equal("ok", interpreter.Status);
     }
 
@@ -325,7 +325,7 @@ public class ReplTests {
         Assert.True(interpreter.Interrupt());
 
         Assert.Equal("", await reading.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
-        Assert.Equal(["    RUNAWAY: SPIN: AGAIN: User interrupt.", "||>", ""], screen.Lines);
+        Assert.Equal(["    RUNAWAY: SPIN: again: User interrupt.", "||>", ""], screen.Lines);
     }
 
     [Fact]

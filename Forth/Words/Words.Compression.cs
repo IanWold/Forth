@@ -2,7 +2,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet CompressionWords() => new("Compression and archives") {
-        ["DEFLATE", """
+        ["deflate", """
             ( addr1 u1 -- addr2 u2 )
 
             Compresses the bytes in the string with deflate, the compression that zip files, gzip and PNG pictures use, and leaves the compressed bytes as a string.
@@ -25,7 +25,7 @@ internal static partial class Words {
         ] =
             Bytes((state, bytes) => PushBytes(state, Deflate.Compress(bytes))),
 
-        ["INFLATE", """
+        ["inflate", """
             ( addr1 u1 -- addr2 u2 )
 
             Unpacks deflate data, and leaves the bytes it held as a string.
@@ -63,7 +63,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["GZIP", """
+        ["gzip", """
             ( addr1 u1 -- addr2 u2 )
 
             Compresses the bytes in the string, and leaves them in the gzip format as a string, ready to write to a .gz file that gzip and other programs can unpack.
@@ -85,7 +85,7 @@ internal static partial class Words {
         ] =
             Bytes((state, bytes) => PushBytes(state, Deflate.Gzip(bytes))),
 
-        ["GUNZIP", """
+        ["gunzip", """
             ( addr1 u1 -- addr2 u2 )
 
             Unpacks gzip data, and leaves the bytes it held as a string.
@@ -119,7 +119,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["OPEN-GUNZIP", """
+        ["open-gunzip", """
             ( fileid1 -- fileid2 ior )
 
             Leaves a file fileid2 that unpacks the gzip data in the open file fileid1 as it's read, so EACH-LINE and READ-LINE go through a .gz file without unpacking it all into memory first.
@@ -147,7 +147,7 @@ internal static partial class Words {
 
             See also: GUNZIP, EACH-LINE, READ-LINE, OPEN-FILE, CLOSE-FILE
             """,
-            Lifetime.Caller("The new file id", "CLOSE-FILE")
+            Lifetime.Caller("The new file id", "close-file")
         ] =
             Take((state, id) => {
                 if (!state.TryGetFile(id, out var file)) {
@@ -166,7 +166,7 @@ internal static partial class Words {
 
                 return Result.Ok;
             }),
-        ["OPEN-GUNZIP-EXECUTE", """
+        ["open-gunzip-execute", """
             ( i*x fileid1 xt -- j*x )
 
             Makes a file that unpacks the gzip data in fileid1 as it's read, as OPEN-GUNZIP does, runs the word with the execution token xt with the new file id on top of the stack, and closes it when xt ends, whether it returns or throws.
@@ -186,9 +186,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("new file id", "closed")
         ] =
-            Scoped("OPEN-GUNZIP", Releasing("OPEN-GUNZIP-EXECUTE", "CLOSE-FILE")),
+            Scoped("open-gunzip", Releasing("open-gunzip-execute", "close-file")),
 
-        ["OPEN-GZIP", """
+        ["open-gzip", """
             ( fileid1 -- fileid2 ior )
 
             Leaves a file id, fileid2, that compresses what's written to it as gzip and writes that to the open file fileid1 as it goes, so a big log or report is compressed without holding all of it in memory.
@@ -216,7 +216,7 @@ internal static partial class Words {
 
             See also: OPEN-GZIP-EXECUTE, GZIP, OPEN-GUNZIP, FLUSH-FILE, CLOSE-FILE
             """,
-            Lifetime.Caller("The new file id", "CLOSE-FILE")
+            Lifetime.Caller("The new file id", "close-file")
         ] =
             Take((state, id) => {
                 if (!state.TryGetFile(id, out var file)) {
@@ -225,7 +225,7 @@ internal static partial class Words {
                 }
 
                 if (id is >= State.StandardInput and <= State.StandardError) {
-                    state.Stack.Push(0, state.Ior(Errors.Unsupported, $"Requires a file id other than STDIN, STDOUT or STDERR, not {Errors.Fid(id)}."));
+                    state.Stack.Push(0, state.Ior(Errors.Unsupported, $"Requires a file id other than stdin, stdout or stderr, not {Errors.Fid(id)}."));
                     return Result.Ok;
                 }
 
@@ -239,7 +239,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["OPEN-GZIP-EXECUTE", """
+        ["open-gzip-execute", """
             ( i*x fileid1 xt -- j*x )
 
             Makes a file id that compresses what's written to it as gzip and writes that to fileid1, as OPEN-GZIP does, runs the word with the execution token xt with the new file id on top of the stack, and closes it when xt ends, whether it returns or throws, which finishes the gzip data.
@@ -261,9 +261,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("new file id", "closed")
         ] =
-            Scoped("OPEN-GZIP", Releasing("OPEN-GZIP-EXECUTE", "CLOSE-FILE")),
+            Scoped("open-gzip", Releasing("open-gzip-execute", "close-file")),
 
-        ["EACH-ZIP-FILE", """
+        ["each-zip-file", """
             ( addr u xt -- )
 
             Runs the word with the execution token xt on the name of each file in the zip file named by the string.
@@ -318,7 +318,7 @@ internal static partial class Words {
                 return EachText(state, entries.Where(entry => !entry.Name.EndsWith('/')).Select(entry => entry.Name), visit);
             }),
 
-        ["UNZIP-FILE", """
+        ["unzip-file", """
             ( addr1 u1 addr2 u2 -- addr3 u3 )
 
             Leaves what's in the file named by the first string, from the zip file named by the second.
@@ -340,7 +340,7 @@ internal static partial class Words {
 
             See also: EACH-ZIP-FILE, ZIP-SYSTEM, UNTAR-FILE, INFLATE, UTF8>, FREE
             """,
-            Lifetime.Caller("The string", "FREE")
+            Lifetime.Caller("The string", "free")
         ] =
             Regions((state, address, length, zipAddress, zipLength) => {
                 var member = ReadText(state, address, length).ToString();
@@ -370,7 +370,7 @@ internal static partial class Words {
                 return PushAllocated(state, data);
             }),
 
-        ["EACH-TAR-FILE", """
+        ["each-tar-file", """
             ( addr u xt -- )
 
             Runs the word with the execution token xt on the name of each file in the tar file named by the string.
@@ -437,7 +437,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["UNTAR-FILE", """
+        ["untar-file", """
             ( addr1 u1 addr2 u2 -- addr3 u3 )
 
             Leaves what's in the file named by the first string, from the tar file named by the second.
@@ -459,7 +459,7 @@ internal static partial class Words {
 
             See also: EACH-TAR-FILE, EACH-TAR-ENTRY, TAR-SYSTEM, UNZIP-FILE, UTF8>, FREE
             """,
-            Lifetime.Caller("The string", "FREE")
+            Lifetime.Caller("The string", "free")
         ] =
             Regions((state, address, length, tarAddress, tarLength) => {
                 var member = ReadText(state, address, length).ToString();
@@ -494,7 +494,7 @@ internal static partial class Words {
                 return data is null ? new Error(Errors.MissingFile, $"File not found: {member} in {name}") : PushAllocated(state, data);
             }),
 
-        ["EACH-TAR-ENTRY", """
+        ["each-tar-entry", """
             ( fileid xt -- )
 
             Reads the rest of an open file as a tar file, in one pass, and runs the word with the execution token xt on each file in it, with the file's name and a file id that reads what's in it.
@@ -549,11 +549,11 @@ internal static partial class Words {
                 }
 
                 if (id is >= State.StandardInput and <= State.StandardError) {
-                    return new Error(Errors.Unsupported, "Requires a file id other than STDIN, STDOUT or STDERR, so use STDIN >BYTES for what's piped in.");
+                    return new Error(Errors.Unsupported, "Requires a file id other than stdin, stdout or stderr, so use stdin >bytes for what's piped in.");
                 }
 
                 if (!file.CanRead) {
-                    return new Error(Errors.InvalidHandle, "Requires a value of READER.");
+                    return new Error(Errors.InvalidHandle, "Requires a value of reader.");
                 }
 
                 var memory = state.Memory;

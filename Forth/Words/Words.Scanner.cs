@@ -4,7 +4,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet ScannerWords() => new("Scanner") {
-        ["SCANNER", """
+        ["scanner", """
             ( addr u -- scanner )
 
             Copies the string into a scanner, and leaves its address.
@@ -26,7 +26,7 @@ internal static partial class Words {
 
             See also: SCAN?, SCAN-REST, SCAN-POS, SCAN-SEEK, SCAN-END?, SCAN-LINE, MATCH?, FREE
             """,
-            Lifetime.Caller("The scanner", "FREE")
+            Lifetime.Caller("The scanner", "free")
         ] =
             Region((state, address, length) => {
                 var text = ReadText(state, address, length).ToString();
@@ -43,7 +43,7 @@ internal static partial class Words {
 
                 return Result.Ok;
             }),
-        ["SCANNER-EXECUTE", """
+        ["scanner-execute", """
             ( i*x addr u xt -- j*x )
 
             Makes a scanner over a copy of the string, as SCANNER does, runs the word with the execution token xt with the scanner on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
@@ -60,9 +60,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("scanner", "freed")
         ] =
-            Scoped("SCANNER", Releasing("SCANNER-EXECUTE", "FREE"), ior: false),
+            Scoped("scanner", Releasing("scanner-execute", "free"), ior: false),
 
-        ["SCAN?", """
+        ["scan?", """
             ( addr u scanner -- flag )
 
             Leaves true if the pattern in the string matches the text of the scanner at its position, and moves the position past the match.
@@ -116,7 +116,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SCAN-REST", """
+        ["scan-rest", """
             ( scanner -- addr u )
 
             Leaves the text of the scanner from its position to the end.
@@ -139,7 +139,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SCAN-POS", """
+        ["scan-pos", """
             ( scanner -- u )
 
             Leaves the position of the scanner: how many characters of its text it has gone past.
@@ -162,7 +162,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SCAN-SEEK", """
+        ["scan-seek", """
             ( u scanner -- )
 
             Moves the position of the scanner to u, counted in characters from the start of its text.
@@ -191,7 +191,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SCAN-END?", """
+        ["scan-end?", """
             ( scanner -- flag )
 
             Leaves true if the scanner has reached the end of its text, or false if there's more.
@@ -215,7 +215,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SCAN-LINE", """
+        ["scan-line", """
             ( scanner -- u1 u2 )
 
             Leaves the line u1 and the column u2 of the position of the scanner, both counting from 1, for messages that say where something in the text is wrong.
@@ -251,6 +251,6 @@ internal static partial class Words {
 
         var handle = state.Stack.Pop();
 
-        return state.Memory.TryGetHandle<Scanner>(handle, out var scanner) ? action(state, scanner, handle) : new Error(Errors.InvalidHandle, "Requires a scanner from SCANNER.");
+        return state.Memory.TryGetHandle<Scanner>(handle, out var scanner) ? action(state, scanner, handle) : new Error(Errors.InvalidHandle, "Requires a scanner from scanner.");
     });
 }

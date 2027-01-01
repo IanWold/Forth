@@ -13,5 +13,5 @@ internal class Meaning(string maker) {
     public Word? Target { get; init; }
 
     public bool Constant =>
-        Maker is "CONSTANT" or "2CONSTANT" or "FCONSTANT";
+        Maker is "constant" or "2constant" or "fconstant";
 }

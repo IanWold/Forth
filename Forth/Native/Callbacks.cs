@@ -60,7 +60,7 @@ internal static unsafe partial class Callbacks {
             }
 
             Pools[callback.Shape]![callback.Index] = null;
-            Vacancies[callback.Shape]![callback.Index] = new(callback.Address, $"A C function called a callback that {callback.Name} made for {Label(callback)} after FREE-CALLBACK freed it.", output, callback.Signature.Thrown, Reusable: true);
+            Vacancies[callback.Shape]![callback.Index] = new(callback.Address, $"A C function called a callback that {callback.Name} made for {Label(callback)} after free-callback freed it.", output, callback.Signature.Thrown, Reusable: true);
             
             state.Native.Callbacks.RemoveAll(made => ReferenceEquals(made, callback));
 
@@ -117,19 +117,19 @@ internal static unsafe partial class Callbacks {
             }
 
             return ReferenceEquals(other.State, state)
-                ? new Error(Errors.InvalidAddress, "Requires a callback from C-CALLBACK, but this one was given back already.")
+                ? new Error(Errors.InvalidAddress, "Requires a callback from c-callback, but this one was given back already.")
                 : new Error(Errors.InvalidAddress, "Requires a callback that this interpreter made, not one from another interpreter.");
         }
 
         foreach (var vacancies in Vacancies) {
             if (vacancies?.FirstOrDefault(vacated => vacated?.Address == address) is { } vacated) {
                 return vacated.Reusable
-                    ? new Error(Errors.InvalidAddress, "Requires a callback from C-CALLBACK, but this one was freed already.")
-                    : new Error(Errors.InvalidAddress, "Requires a callback from C-CALLBACK, but this one was given back already.");
+                    ? new Error(Errors.InvalidAddress, "Requires a callback from c-callback, but this one was freed already.")
+                    : new Error(Errors.InvalidAddress, "Requires a callback from c-callback, but this one was given back already.");
             }
         }
 
-        return new Error(Errors.InvalidAddress, $"Requires a callback from C-CALLBACK, not {address}.");
+        return new Error(Errors.InvalidAddress, $"Requires a callback from c-callback, not {address}.");
     }
 
     private static int Vacant(Callback?[] pool, Vacated?[] vacancies) {
@@ -156,7 +156,7 @@ internal static unsafe partial class Callbacks {
         state.Output.IsStandard ? state.Output.Writer : null;
 
     private static string GivenBack(Callback callback) =>
-        $"A C function called a callback that {callback.Name} made for {Label(callback)}, which MARKER gave back.";
+        $"A C function called a callback that {callback.Name} made for {Label(callback)}, which marker gave back.";
 
     private static long Enter(int shape, int index, long* ints, double* floats, long* stack) {
         if (Find(shape, index, out var thrown) is not { } callback) {

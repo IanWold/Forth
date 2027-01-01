@@ -162,7 +162,7 @@ internal class TextFid(Fid inner, bool strict, bool owns) : Fid {
                     bytes[count++] = (byte)code;
                 }
                 else if (strict && !(code is >= 0 and <= 0x10FFFF && Rune.IsValid((int)code))) {
-                    throw new Interruption(new Error(Errors.TypeMismatch, $"Requires characters under UTF8 STRICT, not {code} at index {i}."));
+                    throw new Interruption(new Error(Errors.TypeMismatch, $"Requires characters under utf8 strict, not {code} at index {i}."));
                 }
                 else {
                     count += ToRune(code).EncodeToUtf8(bytes.AsSpan(count));
@@ -243,8 +243,8 @@ internal class TextFid(Fid inner, bool strict, bool owns) : Fid {
     }
 
     private static Refusal Malformed() =>
-        new(new Error(Errors.InvalidEncoding, "Requires UTF-8 under UTF8 STRICT, not a malformed character."));
+        new(new Error(Errors.InvalidEncoding, "Requires UTF-8 under utf8 strict, not a malformed character."));
 
     private static Refusal Cut() =>
-        new(new Error(Errors.EndOfFile, "Requires UTF-8 under UTF8 STRICT, not a character that the end cuts off."));
+        new(new Error(Errors.EndOfFile, "Requires UTF-8 under utf8 strict, not a character that the end cuts off."));
 }

@@ -12,7 +12,7 @@ A word that takes bytes throws exception -12 for a character above 255, rather t
 ```forth
 S" café" >HEX TYPE  \ 636166e9
 S" café" >UTF8 >HEX TYPE  \ 636166c3a9
-S" ☕" >HEX  \ >HEX: Requires bytes from 0 to 255, not 9749 at index 0, so use >UTF8 first for text.
+S" ☕" >HEX  \ >HEX: Requires bytes from 0 to 255, not 9749 at index 0, so use >utf8 first for text.
 ```
 
 So turn text into bytes with `>UTF8` wherever another program will read them. Streams work the same way: a file opened with `BIN`, a socket, a serial port and a program's pipe carry bytes, and `OPEN-TEXT` puts a layer of text over one, as [Streams](Streams.md#text-and-bytes) shows.

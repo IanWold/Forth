@@ -11,7 +11,7 @@ internal static partial class Words {
     private static readonly (string Unit, long Size)[] DurationUnits = [("d", 86_400_000), ("h", 3_600_000), ("m", 60_000), ("s", 1000), ("ms", 1)];
 
     private static WordSet DateWords() => new("Dates and times") {
-        ["NOW", """
+        ["now", """
             ( -- n )
 
             Leaves the current time as Unix time, the number of seconds since the start of 1970 in UTC.
@@ -32,7 +32,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["TIME&DATE", """
+        ["time&date", """
             ( -- n1 n2 n3 n4 n5 n6 )
 
             Leaves the current time and date.
@@ -52,7 +52,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["S>TIME?", """
+        ["s>time?", """
             ( addr u -- n flag )
 
             Reads a date, or a date and a time, from the string, and leaves it as Unix time and -1, or 0 and 0 if the string isn't one.
@@ -217,7 +217,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["TIME>S", """
+        ["time>s", """
             ( n addr u -- addr2 u2 )
 
             Writes the Unix time n as text, using the pattern in the string, and leaves the text.
@@ -403,7 +403,7 @@ internal static partial class Words {
                 return PushText(state, text.ToString());
             }),
 
-        ["TIME>DATE", """
+        ["time>date", """
             ( n1 -- n2 n3 n4 n5 n6 n7 )
 
             Takes the Unix time n1 apart into the second n2, minute n3, hour n4, day n5, month n6 and year n7, in UTC.
@@ -421,7 +421,7 @@ internal static partial class Words {
         ] =
             Require((s, time) => PushDate(s, time, 0)),
 
-        ["DATE>TIME", """
+        ["date>time", """
             ( n1 n2 n3 n4 n5 n6 -- n7 )
 
             Leaves the Unix time n7 of a date and time in UTC, given as the second n1, minute n2, hour n3, day n4, month n5 and year n6, the order that TIME&DATE leaves them in.
@@ -443,7 +443,7 @@ internal static partial class Words {
         ] =
             new(state => state.Stack.Count < 6 ? Errors.Underflow(6) : PopDate(state.Stack, null)),
 
-        ["DAY-OF-WEEK", """
+        ["day-of-week", """
             ( n -- u )
 
             Leaves the day of the week of the Unix time n in UTC, from 0 for Sunday to 6 for Saturday, as C and .NET number them.
@@ -459,7 +459,7 @@ internal static partial class Words {
         ] =
             Require((s, time) => s.Push((Days(time) % 7 + 11) % 7)),
 
-        ["UTC-OFFSET", """
+        ["utc-offset", """
             ( n -- n2 )
 
             Leaves how many seconds the computer's time zone is ahead of UTC at the Unix time n, which is negative west of Greenwich.
@@ -477,7 +477,7 @@ internal static partial class Words {
         ] =
             Require((s, time) => s.Push(ZoneOffset(TimeZoneInfo.Local, time))),
 
-        ["ZONE-OFFSET", """
+        ["zone-offset", """
             ( n addr u -- n2 )
 
             Leaves how many seconds the time zone named in the string is ahead of UTC at the Unix time n.
@@ -506,7 +506,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["TIME>ZONE-DATE", """
+        ["time>zone-date", """
             ( n addr u -- n2 n3 n4 n5 n6 n7 )
 
             Takes the Unix time n apart into the second n2, minute n3, hour n4, day n5, month n6 and year n7 that a clock shows at that moment in the time zone named in the string.
@@ -537,7 +537,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ZONE-DATE>TIME", """
+        ["zone-date>time", """
             ( n1 n2 n3 n4 n5 n6 addr u -- n7 )
 
             Leaves the Unix time n7 at which a clock in the time zone named in the string shows the second n1, minute n2, hour n3, day n4, month n5 and year n6, the order that TIME&DATE leaves them in.
@@ -569,7 +569,7 @@ internal static partial class Words {
         ] =
             new(state => PopZone(state, 8, out var zone) is Error error ? error : PopDate(state.Stack, zone)),
 
-        ["DURATION>S", """
+        ["duration>s", """
             ( n -- addr u )
 
             Writes a duration of n milliseconds as text, in days, hours, minutes, seconds and milliseconds.
@@ -589,7 +589,7 @@ internal static partial class Words {
         ] =
             Take((state, duration) => PushText(state, FormatDuration(duration))),
 
-        ["S>DURATION?", """
+        ["s>duration?", """
             ( addr u -- n flag )
 
             Reads a duration from the string, and leaves it in milliseconds and -1, or 0 and 0 if the string isn't one.
@@ -619,7 +619,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["MS", """
+        ["ms", """
             ( u -- )
 
             Waits for at least u milliseconds.
@@ -639,7 +639,7 @@ internal static partial class Words {
                 return milliseconds > 0 ? state.Scheduler.Sleep(milliseconds) : state.Scheduler.Pause();
             }),
 
-        ["UTIME", """
+        ["utime", """
             ( -- ud )
 
             Leaves the number of microseconds since the start of 1970, as a double-cell number.
@@ -660,7 +660,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["COUNTER", """
+        ["counter", """
             ( -- n )
 
             Leaves the number of milliseconds since some time in the past, for measuring how long something takes.
@@ -681,7 +681,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["REAL-COUNTER", """
+        ["real-counter", """
             ( -- n )
 
             Leaves the number of milliseconds since some time in the past, as COUNTER does, but by the real clock even under FAKE-CLOCK-EXECUTE, where COUNTER follows the fake one.
@@ -705,7 +705,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["TIMER", """
+        ["timer", """
             ( n -- )
 
             Prints how many milliseconds have gone by since COUNTER left n.
@@ -719,7 +719,7 @@ internal static partial class Words {
         ] =
             Take((state, start) => PrintNumber(state, Clock.Now(state.Job.Clock) / Clock.PerMillisecond - start, unsigned: false)),
 
-        ["TICKER", """
+        ["ticker", """
             ( u -- channel )
 
             Makes a channel that receives the time every u milliseconds, as the Unix time that NOW leaves.
@@ -744,7 +744,7 @@ internal static partial class Words {
 
             See also: TICKER-EXECUTE, ALARM, RECEIVE, WAIT-CHANNELS, MS, FAKE-CLOCK-EXECUTE
             """,
-            Lifetime.Caller("The channel", "FREE")
+            Lifetime.Caller("The channel", "free")
         ] =
             Take((state, milliseconds) => {
                 if (milliseconds == 0) {
@@ -759,7 +759,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["TICKER-EXECUTE", """
+        ["ticker-execute", """
             ( i*x u xt -- j*x )
 
             Makes a channel that receives the time every u milliseconds, as TICKER does, runs the word with the execution token xt with the channel on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
@@ -775,9 +775,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("channel", "freed")
         ] =
-            Scoped("TICKER", Releasing("TICKER-EXECUTE", "FREE"), ior: false),
+            Scoped("ticker", Releasing("ticker-execute", "free"), ior: false),
 
-        ["ALARM", """
+        ["alarm", """
             ( n -- channel )
 
             Makes a channel that receives the time once, n milliseconds from now, as the Unix time that NOW leaves, and then closes.
@@ -799,7 +799,7 @@ internal static partial class Words {
 
             See also: ALARM-EXECUTE, TICKER, WAIT-CHANNELS, TIMEOUT-EXECUTE, FAKE-CLOCK-EXECUTE
             """,
-            Lifetime.Caller("The channel", "FREE")
+            Lifetime.Caller("The channel", "free")
         ] =
             Take((state, milliseconds) => {
                 var clock = state.Job.Clock;
@@ -809,7 +809,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ALARM-EXECUTE", """
+        ["alarm-execute", """
             ( i*x n xt -- j*x )
 
             Makes a channel that receives the time once, n milliseconds from now, as ALARM does, runs the word with the execution token xt with the channel on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
@@ -826,9 +826,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("channel", "freed")
         ] =
-            Scoped("ALARM", Releasing("ALARM-EXECUTE", "FREE"), ior: false),
+            Scoped("alarm", Releasing("alarm-execute", "free"), ior: false),
 
-        ["FAKE-CLOCK-EXECUTE", """
+        ["fake-clock-execute", """
             ( i*x n xt -- j*x )
 
             Runs the word with the execution token xt on a fake clock that starts at the Unix time n, for testing words that wait or read the time.

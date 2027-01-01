@@ -32,6 +32,8 @@ public partial class FindingTests {
             var help = (string)record["help"]!;
             var hover = (string)(await server.Ask("textDocument/hover", "sample.fth", Array.IndexOf(lines, lines.First(line => line.StartsWith($"  {name}", StringComparison.Ordinal))), 2))!["contents"]!["value"]!;
 
+            Assert.Equal(name.ToLowerInvariant(), (string)record["name"]!);
+            Assert.StartsWith($"{name.ToLowerInvariant()} (", help, StringComparison.Ordinal);
             Assert.Equal((0, help + "\n", ""), await Run(workspace, ["--help", name], cancellation));
             Assert.Equal((0, help + "\n", ""), await Run(workspace, ["-e", $"HELP {name}"], cancellation));
             Assert.Equal(
@@ -52,24 +54,24 @@ public partial class FindingTests {
         var turtle = await File.ReadAllLinesAsync(Path.Combine(Suite.Root, "Packages/turtle/turtle.fth"), cancellation);
 
         Assert.Equal(
-            """{"name":"DUP","wordList":"FORTH","set":"Stack","layer":"core-language","origin":"standard","package":null,"effect":"( x -- x x )","checked":"contract","immediate":false,"compileOnly":false,"lifetime":null,"waits":false,""",
+            """{"name":"dup","wordList":"forth","set":"Stack","layer":"core-language","origin":"standard","package":null,"effect":"( x -- x x )","checked":"contract","immediate":false,"compileOnly":false,"lifetime":null,"waits":false,""",
             dup.ToJsonString()[..dup.ToJsonString().IndexOf("\"help\"", StringComparison.Ordinal)]
         );
         Assert.Equal(["5 DUP .S  \\ <2> 5 5"], dup["examples"]!.AsArray().Select(example => (string)example!).Take(1));
         Assert.Contains("?DUP", dup["seeAlso"]!.AsArray().Select(name => (string)name!));
-        Assert.Equal("https://ian.wold.guru/Forth/reference.html#DUP", (string)dup["reference"]!);
+        Assert.Equal("https://ian.wold.guru/Forth/reference.html#dup", (string)dup["reference"]!);
         Assert.Null(dup["file"]);
 
         Assert.Equal(("turtle", "turtle", "official-package", "ians-forth", "agreed"), ((string)forward["wordList"]!, (string)forward["package"]!, (string)forward["layer"]!, (string)forward["origin"]!, (string)forward["checked"]!));
         Assert.Equal(("turtle/turtle.fth", Array.FindIndex(turtle, line => line.StartsWith(": FORWARD ", StringComparison.Ordinal)) + 1), ((string)forward["file"]!, (int)forward["line"]!));
-        Assert.EndsWith("FORWARD is in the turtle package, so REQUIRE turtle first.\n\nSee also: BACK, RIGHT, LEFT, PEN-UP, DRAW, TURTLE", (string)forward["help"]!);
+        Assert.EndsWith("FORWARD is in the turtle package, so require turtle first.\n\nSee also: BACK, RIGHT, LEFT, PEN-UP, DRAW, TURTLE", (string)forward["help"]!);
 
         var xemit = Record(await Run(workspace, ["--json", "--help", "XEMIT"], cancellation));
         var jsonNull = Record(await Run(workspace, ["--json", "--help", "JSON-NULL"], cancellation));
 
         Assert.Equal(("standard", "Output"), ((string)xemit["origin"]!, (string)xemit["set"]!));
         Assert.Equal("ians-forth", (string)Record(await Run(workspace, ["--json", "--help", "FIND-NAME"], cancellation))["origin"]!);
-        Assert.Equal(("JSON", "standard-library"), ((string)jsonNull["wordList"]!, (string)jsonNull["layer"]!));
+        Assert.Equal(("json", "standard-library"), ((string)jsonNull["wordList"]!, (string)jsonNull["layer"]!));
     }
 
     [Fact(Timeout = 30_000)]
@@ -83,7 +85,7 @@ public partial class FindingTests {
 
         Assert.Equal((true, true, false), ((bool)condition["immediate"]!, (bool)condition["compileOnly"]!, (bool)condition["waits"]!));
         Assert.Null(condition["lifetime"]);
-        Assert.Equal("""{"kind":"caller","release":"FREE"}""", allocate["lifetime"]!.ToJsonString());
+        Assert.Equal("""{"kind":"caller","release":"free"}""", allocate["lifetime"]!.ToJsonString());
         Assert.Equal((false, false, true), ((bool)key["immediate"]!, (bool)key["compileOnly"]!, (bool)key["waits"]!));
         Assert.All(["immediate", "compileOnly", "lifetime", "waits"], name => Assert.Null(forward[name]));
 
@@ -112,7 +114,7 @@ public partial class FindingTests {
         }
 
         Assert.Equal(sets.Sum(set => (int)set!["count"]!), origins.Count);
-        Assert.All(origins.Values, from => Assert.Matches(@"^From (?:the [\w -]+ word set of the Forth 2012 standard|Ian's Forth|the \w+ package, so `REQUIRE \w+`(?: and `ALSO \w+`)? first)\.$", from));
+        Assert.All(origins.Values, from => Assert.Matches(@"^From (?:the [\w -]+ word set of the Forth 2012 standard|Ian's Forth|the \w+ package, so `require \w+`(?: and `also \w+`)? first)\.$", from));
         Assert.Equal(
             [
                 "From the Core word set of the Forth 2012 standard.",
@@ -121,10 +123,10 @@ public partial class FindingTests {
                 "From the File-Access word set of the Forth 2012 standard.",
                 "From Ian's Forth.",
                 "From Ian's Forth.",
-                "From the net package, so `REQUIRE net` and `ALSO NET` first.",
-                "From the turtle package, so `REQUIRE turtle` first.",
+                "From the net package, so `require net` and `also net` first.",
+                "From the turtle package, so `require turtle` first.",
             ],
-            ((string[])["DUP", "S\"", "NIP", "READ-LINE", "EACH-LINE", "FIND-NAME", "HTTP-GET", "FORWARD"]).Select(name => origins[name])
+            ((string[])["dup", "s\"", "nip", "read-line", "each-line", "find-name", "HTTP-GET", "FORWARD"]).Select(name => origins[name])
         );
     }
 
@@ -177,10 +179,10 @@ public partial class FindingTests {
         var set = JsonNode.Parse((await Run(workspace, ["--json", "--words", "randm numbers"], cancellation)).Output)!;
 
         Assert.Empty(number["words"]!.AsArray());
-        Assert.Equal([">NUMBER"], number["suggestions"]!.AsArray().Select(word => (string)word!["name"]!));
+        Assert.Equal([">number"], number["suggestions"]!.AsArray().Select(word => (string)word!["name"]!));
         Assert.Equal("""[{"code":-13,"severity":"error","file":null,"line":null,"column":null,"message":"Unable to recognize NUMBER.","trace":[]}]""", number["diagnostics"]!.ToJsonString());
 
-        Assert.Equal(("NEEDS", "REQUIRE"), ((string)search["query"]!, (string)search["words"]![0]!["name"]!));
+        Assert.Equal(("NEEDS", "require"), ((string)search["query"]!, (string)search["words"]![0]!["name"]!));
         Assert.True((int)search["total"]! > search["words"]!.AsArray().Count);
         Assert.Equal(20, search["words"]!.AsArray().Count);
 
@@ -218,7 +220,7 @@ public partial class FindingTests {
         Lists("**official packages**", "such as ", "official-package");
 
         Assert.Equal((0, ""), (status, errors));
-        Assert.Equal(["Core language", "Standard library", "Packages that come with Ian's Forth, which need REQUIRE"], text.Split('\n').Where(line => line.Length > 0 && !line.StartsWith(' ')));
+        Assert.Equal(["Core language", "Standard library", "Packages that come with Ian's Forth, which need require"], text.Split('\n').Where(line => line.Length > 0 && !line.StartsWith(' ')));
 
         foreach (var set in sets) {
             var label = (string?)set!["package"] is { } package ? $"{set["name"]} ({package})" : (string)set["name"]!;
@@ -295,7 +297,7 @@ public partial class FindingTests {
         var rainfall = Record(await Run(station, ["--json", "--help", "rainfall"], cancellation));
         var readings = Record(await Run(station, ["--json", "--help", "READINGS"], cancellation));
 
-        Assert.Equal((0, "RAINFALL ( mm -- in )\n\nTurns millimetres of rain into inches.\n\nRAINFALL is in the gauges package, so REQUIRE gauges first.\n", ""), await Run(station, ["--help", "RAINFALL"], cancellation));
+        Assert.Equal((0, "RAINFALL ( mm -- in )\n\nTurns millimetres of rain into inches.\n\nRAINFALL is in the gauges package, so require gauges first.\n", ""), await Run(station, ["--help", "RAINFALL"], cancellation));
         Assert.Equal(("gauges", "package", "package", "agreed", "packages/gauges/gauges.fth", 1), ((string)rainfall["wordList"]!, (string)rainfall["layer"]!, (string)rainfall["origin"]!, (string)rainfall["checked"]!, (string)rainfall["file"]!, (int)rainfall["line"]!));
         Assert.Null(rainfall["reference"]);
         Assert.Equal((null, "skipped", 6), ((string?)readings["effect"], (string)readings["checked"]!, (int)readings["line"]!));
@@ -341,7 +343,7 @@ public partial class FindingTests {
         Git(repository, "tag", "v1.0.0");
 
         Assert.Equal(0, (await Run(station, ["--get"], cancellation)).Status);
-        Assert.Equal((0, "RAINFALL ( mm -- in )\n\nTurns millimetres of rain into inches.\n\nRAINFALL is in the gauges package, so REQUIRE gauges first.\n", ""), await Run(station, ["--help", "RAINFALL"], cancellation));
+        Assert.Equal((0, "RAINFALL ( mm -- in )\n\nTurns millimetres of rain into inches.\n\nRAINFALL is in the gauges package, so require gauges first.\n", ""), await Run(station, ["--help", "RAINFALL"], cancellation));
         Assert.Equal((0, "MARK-RAN ( -- )\nRAINFALL ( mm -- in )\n", ""), await Run(station, ["--words", "gauges"], cancellation));
         Assert.StartsWith("RAINFALL ( mm -- in )  Turns millimetres of rain into inches. (in the gauges package)\n", (await Run(station, ["--search", "rain"], cancellation)).Output);
         Assert.Equal(5, (int)Record(await Run(station, ["--json", "--help", "RAINFALL"], cancellation))["line"]!);
@@ -410,27 +412,27 @@ public partial class FindingTests {
 
             These are the words in the tides package for Ian's Forth, with the help that `ians-forth --help` prints for each one.
 
-            A program whose project.fth depends on the package types `REQUIRE tides` before using them.
+            A program whose project.fth depends on the package types `require tides` before using them.
 
             ## `LUNAR-DAY`
 
-            From the tides package, so `REQUIRE tides` first.
+            From the tides package, so `require tides` first.
 
             ## `TIDES-A-DAY ( -- n )`
 
-            From the tides package, so `REQUIRE tides` first.
+            From the tides package, so `require tides` first.
 
             The number of high tides in a lunar day.
 
             ## `HIGH-WATER ( -- a-addr )`
 
-            From the tides package, so `REQUIRE tides` first.
+            From the tides package, so `require tides` first.
 
             Holds the height of the last high water, in centimetres.
 
             ## `TIDAL-RANGE ( high low -- cm )`
 
-            From the tides package, so `REQUIRE tides` first.
+            From the tides package, so `require tides` first.
 
             Leaves the range of a tide in centimetres, the height of high water less the height of low water.
 
@@ -438,11 +440,11 @@ public partial class FindingTests {
             420 60 TIDAL-RANGE .  \ 360
             ```
 
-            See also: `NEXT-HIGH`, `HALF-DAY`, [`ABS`](https://ian.wold.guru/Forth/reference.html#ABS)
+            See also: `NEXT-HIGH`, `HALF-DAY`, [`ABS`](https://ian.wold.guru/Forth/reference.html#abs)
 
             ## `NEXT-HIGH ( minutes1 -- minutes2 )`
 
-            From the tides package, so `REQUIRE tides` first.
+            From the tides package, so `require tides` first.
 
             Leaves the time of the next high water, in minutes after midnight, from the time of the last one.
             A time of 1440 or more is on the next day.
@@ -461,7 +463,7 @@ public partial class FindingTests {
         Assert.Equal(0, (await Run(station, ["--get"], cancellation)).Status);
         Assert.Equal((0, Page, ""), await Run(station, ["--markdown", "--words", "tides"], cancellation));
         Assert.Equal(
-            (0, $"{entry}See also: `NEXT-HIGH`, `HALF-DAY`, [`ABS`](https://ian.wold.guru/Forth/reference.html#ABS)\n", ""),
+            (0, $"{entry}See also: `NEXT-HIGH`, `HALF-DAY`, [`ABS`](https://ian.wold.guru/Forth/reference.html#abs)\n", ""),
             await Run(station, ["--help", "TIDAL-RANGE", "--markdown"], cancellation)
         );
 
@@ -513,7 +515,7 @@ public partial class FindingTests {
 
         foreach (var page in pages) {
             var text = await File.ReadAllTextAsync(page, cancellation);
-            var linked = SiteLink().Replace(text, link => $"[`{link.Groups["name"].Value}`](https://ian.wold.guru/Forth/reference.html#{Uri.EscapeDataString(link.Groups["name"].Value)})");
+            var linked = SiteLink().Replace(text, link => $"[`{link.Groups["name"].Value}`](https://ian.wold.guru/Forth/reference.html#{Uri.EscapeDataString(Words.TryGetBuiltIn(link.Groups["name"].Value, out var word, out _) ? word.Name : link.Groups["name"].Value)})");
 
             Assert.Equal((0, linked, ""), await Run(workspace, ["--words", text.Split('\n', 2)[0]["# ".Length..], "--markdown"], cancellation));
         }

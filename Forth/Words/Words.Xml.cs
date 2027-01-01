@@ -1,16 +1,16 @@
 namespace Forth;
 
 internal static partial class Words {
-    private static WordSet XmlWords() => new("XML", "XML") {
-        ["XML", """
+    private static WordSet XmlWords() => new("XML", "xml") {
+        ["xml", """
             ( -- )
 
             Replaces the first word list in the search order with the XML word list, which holds the words that read XML.
             Use it after ALSO, so the words in FORTH can still be found:
 
                 ALSO XML ORDER
-                \ Search order: XML FORTH
-                \ Compilation: FORTH
+                \ Search order: xml forth
+                \ Compilation: forth
 
             PREVIOUS takes the XML word list out of the search order again.
             HELP explains the words in it even when it isn't in the search order.
@@ -22,9 +22,9 @@ internal static partial class Words {
             See also: S>XML, JSON, ALSO, PREVIOUS, VOCABULARY
             """
         ] =
-            new(state => Replace(state, state.WordLists.First(list => list.Name == "XML"))),
+            new(state => Replace(state, state.WordLists.First(list => list.Name == "xml"))),
 
-        ["S>XML", """
+        ["s>xml", """
             ( addr u -- xml )
 
             Reads the XML text in the string, and leaves a handle to what it read.
@@ -63,7 +63,7 @@ internal static partial class Words {
 
             See also: XML$@, XML?, XML-COUNT, XML-NAME@, EACH-XML-ELEMENT, S>JSON, SLURP-FILE, FREE
             """,
-            Lifetime.Caller("The handle", "FREE")
+            Lifetime.Caller("The handle", "free")
         ] =
             Region((state, address, length) => {
                 if (Xml.Parse(ReadText(state, address, length), out var root) is Error error) {
@@ -74,7 +74,7 @@ internal static partial class Words {
 
                 return Result.Ok;
             }),
-        ["S>XML-EXECUTE", """
+        ["s>xml-execute", """
             ( i*x addr u xt -- j*x )
 
             Reads the XML text in the string, as S>XML does, runs the word with the execution token xt with the handle on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
@@ -89,9 +89,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("XML", "freed")
         ] =
-            Scoped("S>XML", Releasing("S>XML-EXECUTE", "FREE"), ior: false),
+            Scoped("s>xml", Releasing("s>xml-execute", "free"), ior: false),
 
-        ["XML$@", """
+        ["xml$@", """
             ( addr u xml -- addr2 u2 )
 
             Leaves the text of the element, or the value of the attribute, at the path addr u in the XML.
@@ -127,7 +127,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["XML?", """
+        ["xml?", """
             ( addr u xml -- flag )
 
             Leaves true if the XML has an element or an attribute at the path addr u, or false if it doesn't.
@@ -158,7 +158,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["XML-COUNT", """
+        ["xml-count", """
             ( addr u xml -- u2 )
 
             Leaves how many elements the path addr u leads to in the XML: every element with the name that the path ends with, unless an index picks one of them.
@@ -196,7 +196,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["XML-NAME@", """
+        ["xml-name@", """
             ( n addr u xml -- addr2 u2 )
 
             Leaves the name of element n inside the element at the path addr u in the XML, counting from 0 in the order they're written.
@@ -257,7 +257,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["EACH-XML-EVENT", """
+        ["each-xml-event", """
             ( fileid xt -- )
 
             Reads the rest of an open file as XML, and runs the word with the execution token xt on each start tag, each run of text and each end tag in turn, so it reads a document too big for S>XML as it goes.
@@ -354,7 +354,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["EACH-XML-ELEMENT", """
+        ["each-xml-element", """
             ( addr u fileid xt -- )
 
             Reads the rest of an open file as XML, and runs the word with the execution token xt on each element at the path addr u, as soon as the element ends, so it reads a document too big for S>XML an element at a time.
@@ -475,7 +475,7 @@ internal static partial class Words {
                 });
             }),
 
-        ["XML-START", """
+        ["xml-start", """
             ( -- n )
 
             Leaves the number that EACH-XML-EVENT gives the word it runs for a start tag, which is 1.
@@ -495,7 +495,7 @@ internal static partial class Words {
         ] =
             Constant((long)XmlToken.Start),
 
-        ["XML-TEXT", """
+        ["xml-text", """
             ( -- n )
 
             Leaves the number that EACH-XML-EVENT gives the word it runs for a run of text, which is 2.
@@ -516,7 +516,7 @@ internal static partial class Words {
         ] =
             Constant((long)XmlToken.Text),
 
-        ["XML-END", """
+        ["xml-end", """
             ( -- n )
 
             Leaves the number that EACH-XML-EVENT gives the word it runs for an end tag, which is 3.
@@ -547,7 +547,7 @@ internal static partial class Words {
         var valid = TryPopRegion(state, out var address, out var length);
 
         if (!state.Memory.TryGetHandle<Xml>(handle, out var xml)) {
-            return new Error(Errors.InvalidHandle, "Requires XML from S>XML.");
+            return new Error(Errors.InvalidHandle, "Requires XML from s>xml.");
         }
 
         if (!valid) {

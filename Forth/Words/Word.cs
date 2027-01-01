@@ -60,7 +60,7 @@ internal record Word(Instruction Action, bool Immediate = false) {
 
     public string Label =>
         Name.Length > 0 || Body is null ? Name
-        : ReferenceEquals(Body.Owner, this) ? ":NONAME"
+        : ReferenceEquals(Body.Owner, this) ? ":noname"
         : $"[: in {Body.Owner.Label}";
 
     public Result Call(State state) => Action(state) switch {

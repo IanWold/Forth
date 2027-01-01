@@ -81,6 +81,48 @@ public class ReleaseTests {
     }
 
     [Fact(Timeout = 300_000)]
+    public async Task LetsAPatchReleaseChangeOnlyCase() {
+        var cancellation = TestContext.Current.CancellationToken;
+        var workspace = Suite.CreateWorkspace(nameof(LetsAPatchReleaseChangeOnlyCase));
+        var released = Path.Combine(workspace, "0.12.2.txt");
+        var recased = Path.Combine(workspace, "0.12.3.txt");
+        var inventory = (await File.ReadAllTextAsync(Later, cancellation)).Replace("( u -- addr ior )\tplace=core-language\t", "( u -- addr ior )\tplace=core-language lifetime=caller:FREE\t", StringComparison.Ordinal);
+
+        await File.WriteAllTextAsync(released, inventory, cancellation);
+
+        await File.WriteAllTextAsync(
+            recased,
+            inventory
+                .Replace("inventory 1 0.12.2\n", "inventory 1 0.12.3\n", StringComparison.Ordinal)
+                .Replace("\nword\tFORTH DUP\t", "\nword\tforth dup\t", StringComparison.Ordinal)
+                .Replace("\nword\tFORTH SWAP\t", "\nword\tforth swap\t", StringComparison.Ordinal)
+                .Replace("lifetime=caller:FREE", "lifetime=caller:free", StringComparison.Ordinal)
+                .Replace("as WRITE-ROW writes its fields.", "as write-row writes its fields.", StringComparison.Ordinal)
+                .Replace("reads its arguments with NEXT-ARG\n", "reads its arguments with next-arg\n", StringComparison.Ordinal)
+                .Replace("\nerror\t-59\t\t\t\tALLOCATE failed.\n", "\nerror\t-59\t\t\t\tallocate failed.\n", StringComparison.Ordinal),
+            cancellation
+        );
+
+        var expected = """
+            ## Changes since 0.12.2
+
+            Comparing 0.12.3 with 0.12.2.
+
+            ### For a person to review
+
+            - 1 word list changed only in case, such as `FORTH`, which is now `forth`.
+            - 2 words changed only in case, such as `DUP`, which is now `dup`.
+            - 1 lifetime changed only in case, such as `ALLOCATE`'s, which was `caller:FREE` and is now `caller:free`.
+            - 1 word's help changed only in case, such as `.CSV`'s, which began "Prints the string as a field of CSV, in double quotes only if it needs them, as WRITE-ROW writes its fields." and now begins "Prints the string as a field of CSV, in double quotes only if it needs them, as write-row writes its fields."
+            - 1 option's description changed only in case, such as `ians-forth FILE ARG...`'s, which was "Run a program that reads its arguments with NEXT-ARG" and is now "Run a program that reads its arguments with next-arg".
+            - 1 error message changed only in case, such as error `-59`, which said "ALLOCATE failed." and now says "allocate failed."
+
+            """;
+
+        Assert.Equal((0, expected.ReplaceLineEndings("\n"), ""), await Script([released, recased, "--release", "0.12.3"], cancellation));
+    }
+
+    [Fact(Timeout = 300_000)]
     public async Task KeepsAdditionsOutOfAPatchRelease() {
         var cancellation = TestContext.Current.CancellationToken;
         var workspace = Suite.CreateWorkspace(nameof(KeepsAdditionsOutOfAPatchRelease));
@@ -125,9 +167,9 @@ public class ReleaseTests {
         Assert.Equal(0, status);
         Assert.Contains("Reading ", errors, StringComparison.Ordinal);
         Assert.StartsWith("inventory 1 unreleased\n", inventory, StringComparison.Ordinal);
-        Assert.Contains("\nword\tFORTH DUP\t( x -- x x )\tplace=core-language immediate=no compile-only=no waits=no lifetime=none\t\tCopies the top item on the stack.\n", inventory, StringComparison.Ordinal);
-        Assert.Contains("\nword\tFORTH IF\t( flag -- )\tplace=core-language immediate=yes compile-only=yes waits=no lifetime=none\t\t", inventory, StringComparison.Ordinal);
-        Assert.Contains("\nword\tFORTH ALLOCATE\t( u -- addr ior )\tplace=core-language immediate=no compile-only=no waits=no lifetime=caller:FREE\tthrows=-59\t", inventory, StringComparison.Ordinal);
+        Assert.Contains("\nword\tforth dup\t( x -- x x )\tplace=core-language immediate=no compile-only=no waits=no lifetime=none\t\tCopies the top item on the stack.\n", inventory, StringComparison.Ordinal);
+        Assert.Contains("\nword\tforth if\t( flag -- )\tplace=core-language immediate=yes compile-only=yes waits=no lifetime=none\t\t", inventory, StringComparison.Ordinal);
+        Assert.Contains("\nword\tforth allocate\t( u -- addr ior )\tplace=core-language immediate=no compile-only=no waits=no lifetime=caller:free\tthrows=-59\t", inventory, StringComparison.Ordinal);
         Assert.Contains("\nword\tturtle FORWARD\t( n -- )\tplace=package:turtle\t\t", inventory, StringComparison.Ordinal);
         Assert.Contains("\noption\tians-forth --test FILE:LINE\t\t\t\t", inventory, StringComparison.Ordinal);
         Assert.Contains("\nerror\t-13\t\t\t\tUndefined word.\n", inventory, StringComparison.Ordinal);

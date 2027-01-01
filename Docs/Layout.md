@@ -291,7 +291,7 @@ A package is laid out the same way, with its main file named after the package, 
 
 ## The formatter
 
-`ians-forth --format` lays out the files you name by the conventions about indentation and spaces, and `ians-forth --format --check` says what it would change, without changing anything. Here's the `.LEVELS` from [Control structures](#control-structures) as it was before it was indented, saved as `levels.fth` in the folder that `tip` is in:
+`ians-forth --format` lays out the files you name by the conventions about indentation and spaces, and writes their words and numbers in lowercase. `ians-forth --format --check` says what it would change, without changing anything. Here's the `.LEVELS` from [Control structures](#control-structures) as it was before it was indented, saved as `levels.fth` in the folder that `tip` is in:
 
 ```forth levels.fth
 : .LEVELS ( n -- )
@@ -307,42 +307,48 @@ A package is laid out the same way, with its main file named after the package, 
 ```console
 $ cd ..
 $ ians-forth --format --check levels.fth
+levels.fth:1:3: warning: Written .LEVELS, not .levels. [lowercase]
+levels.fth:2:7: warning: Written ?DO, not ?do. [lowercase]
 levels.fth:3:1: warning: Indented 4 spaces, not 8. [format]
+levels.fth:3:5: warning: Written I, not i. [lowercase]
 levels.fth:4:1: warning: Indented 4 spaces, not 12. [format]
 levels.fth:5:1: warning: Indented 4 spaces, not 8. [format]
+levels.fth:5:5: warning: Written ELSE, not else. [lowercase]
 levels.fth:6:1: warning: Indented 4 spaces, not 12. [format]
 levels.fth:7:1: warning: Indented 4 spaces, not 8. [format]
+levels.fth:7:5: warning: Written THEN, not then. [lowercase]
+levels.fth:8:5: warning: Written LOOP, not loop. [lowercase]
 $ ians-forth --format levels.fth
 levels.fth
 $ cat levels.fth
-: .LEVELS ( n -- )
-    0 ?DO
-        I 3 MOD 0= IF
+: .levels ( n -- )
+    0 ?do
+        i 3 mod 0= if
             ." | "
-        ELSE
+        else
             ." . "
-        THEN
-    LOOP ;
+        then
+    loop ;
 ```
 
-The formatter changes only spaces and blank lines. It indents each line four spaces for each structure it's inside, puts two spaces after a stack comment, turns three or more spaces between words into two, takes the spaces off the end of a line, and makes several blank lines in a row into one. It never changes a word or where a line ends, and never touches the text that a word reads, such as a string, a comment or a name, so the `IF` above stays on five lines: putting it on one, as the indented `.LEVELS` does, is a choice about how the code reads, and that's yours. `--format` prints the name of each file it changes, and `--format --check` exits with status 1 when a file would change, so it can stop a CI job, as [Editing Ian's Forth](Editing.md#checking-programs-in-ci) shows, along with formatting in an editor. Given a folder, it lays out the `.fth`, `.4th` and `.forth` files in it and in the folders inside it, and given nothing, it lays out the project that the current folder is in, the folder with the nearest `project.fth`, skipping its `packages` folder.
+The formatter changes only spaces, blank lines and case. It indents each line four spaces for each structure it's inside, puts two spaces after a stack comment, turns three or more spaces between words into two, takes the spaces off the end of a line, and makes several blank lines in a row into one. It writes every word in lowercase, whether it's Ian's Forth's or the program's own, and every number too, which never changes what runs, since names and numbers ignore case. A warning for case has its own code, `[lowercase]`, and names the first word on the line that changes. The formatter never touches the text that a word reads, such as a string, a comment, the character after `char` or the file name after `include`. It never changes where a line ends either, so the `if` above stays on five lines: putting it on one, as the indented `.LEVELS` does, is a choice about how the code reads, and that's yours. `--format` prints the name of each file it changes, and `--format --check` exits with status 1 when a file would change, so it can stop a CI job, as [Editing Ian's Forth](Editing.md#checking-programs-in-ci) shows, along with formatting in an editor. Given a folder, it lays out the `.fth`, `.4th` and `.forth` files in it and in the folders inside it, and given nothing, it lays out the project that the current folder is in, the folder with the nearest `project.fth`, skipping its `packages` folder.
 
-Any word can read the text after it, so the formatter leaves a line as you wrote it when it can't be sure what's text and what's code, and `--check` says so with a note, which doesn't change the exit status. A line that uses a word of the program's own that reads the text after it, as `STATION` reads a name, is left, and so is a branch of `[IF]` that Ian's Forth never takes, since it might be written for another Forth:
+Any word can read the text after it, so the formatter leaves a line as you wrote it when it can't be sure what's text and what's code, and `--check` says so with a note, which doesn't change the exit status. A line that uses a word of the program's own that reads the text after it, as `station` reads a name, is left, and so is a branch of `[IF]` that Ian's Forth never takes, since it might be written for another Forth:
 
 ```forth stations.fth
-: STATION ( "name" -- )  CREATE 0 , ;
-STATION   NORTH-RIDGE
-[DEFINED] FLOATS [IF]
-    S" floats" TYPE
-[ELSE]
-  S" no floats"    TYPE
-[THEN]
+: station ( "name" -- )  create 0 , ;
+station   north-ridge
+[defined] floats [if]
+    s" floats" type
+[else]
+  s" no floats"    type
+[then]
 ```
 
 ```console
 $ ians-forth --format --check stations.fth; echo "Exit status $?"
-stations.fth:2:1: note: Left as written, since it uses STATION, which reads the text after it. [format]
-stations.fth:6:1: note: Left as written, since the [ELSE] on line 5 skips it. [format]
+stations.fth:2:1: note: Left as written, since it uses station, which reads the text after it. [format]
+stations.fth:6:1: note: Left as written, since the [else] on line 5 skips it. [format]
 Exit status 0
 ```
 

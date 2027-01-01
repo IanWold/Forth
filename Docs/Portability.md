@@ -28,11 +28,11 @@ $ ians-forth --portability rain.fth
 Words in rain.fth that aren't part of the Forth 2012 standard:
 
 Ian's Forth's own:
-  FREE-LATER     rain.fth:4:40
-  SCOPE-EXECUTE  rain.fth:5:21
+  free-later     rain.fth:4:40
+  scope-execute  rain.fth:5:21
 
 Gforth has them too:
-  SLURP-FILE  rain.fth:4:23
+  slurp-file  rain.fth:4:23
 
 The turtle package:
   REQUIRE turtle  rain.fth:1:1
@@ -115,8 +115,8 @@ S" words.txt" SHOW
 $ ians-forth --portability show.fth
 Words in show.fth that aren't part of the Forth 2012 standard:
 
-Tested for with [DEFINED] or [UNDEFINED], so the program may define them where they're missing:
-  SLURP-FILE  show.fth:2:23
+Tested for with [defined] or [undefined], so the program may define them where they're missing:
+  slurp-file  show.fth:2:23
 
 Behavior that the standard leaves to each system, such as the size of a cell, isn't in this report: https://ian.wold.guru/Forth/portability.html#differences-that-catch-code-out
 ```

@@ -491,7 +491,7 @@ internal class LanguageServer(Stream input, Stream output) {
         if (symbol.Meaning is { Constant: true, Known: true, Doubt: Doubt.Platform }) {
             builder.Append("\nIts value depends on the platform that the program runs on.\n");
         }
-        else if (symbol.Meaning is { Known: false, Maker: "CONSTANT" or "2CONSTANT" or "FCONSTANT" } or { Constant: true, Doubt: not Doubt.None } or { Maker: "VALUE" or "2VALUE" or "FVALUE" }) {
+        else if (symbol.Meaning is { Known: false, Maker: "constant" or "2constant" or "fconstant" } or { Constant: true, Doubt: not Doubt.None } or { Maker: "value" or "2value" or "fvalue" }) {
             builder.Append("\nIts value isn't known without running the program.\n");
         }
 
@@ -574,7 +574,7 @@ internal class LanguageServer(Stream input, Stream output) {
             Value or FloatValue or DoubleValue or Created => 6,
             PackageWord => 9,
             Interface => 8,
-            { Source: { } source } when source.StartsWith("VOCABULARY ", StringComparison.Ordinal) => 9,
+            { Source: { } source } when source.StartsWith("vocabulary ", StringComparison.Ordinal) => 9,
             { Immediate: true } => 14,
             _ => 3,
         };
@@ -620,15 +620,15 @@ internal class LanguageServer(Stream input, Stream output) {
         return [.. analysis.Symbols.Where(symbol => symbol.File == path).OrderBy(symbol => symbol.Line).ThenBy(symbol => symbol.Start).Select(symbol => Of(
             ("name", symbol.Name),
             ("detail", symbol.Comment ?? (symbol.Word is { } word ? Highlighter.Effect(word) : "")),
-            ("kind", Number(symbol.Definer.ToUpperInvariant() switch {
-                "VARIABLE" or "2VARIABLE" or "FVARIABLE" or "VALUE" or "2VALUE" or "FVALUE" or "CREATE" or "BUFFER:" or "+USER" or "$USER" or "TASK" => 13,
-                "CONSTANT" or "2CONSTANT" or "FCONSTANT" or "MARKER" => 14,
-                "+FIELD" or "FIELD:" or "CFIELD:" or "FFIELD:" or "SFFIELD:" or "DFFIELD:" => 8,
-                "BEGIN-STRUCTURE" => 23,
-                "VOCABULARY" or "PACKAGE" => 3,
-                "END-INTERFACE" => 11,
-                "SELECTOR" => 6,
-                "BEGIN-IMPLEMENTATION" => 5,
+            ("kind", Number(symbol.Definer.ToLowerInvariant() switch {
+                "variable" or "2variable" or "fvariable" or "value" or "2value" or "fvalue" or "create" or "buffer:" or "+user" or "$user" or "task" => 13,
+                "constant" or "2constant" or "fconstant" or "marker" => 14,
+                "+field" or "field:" or "cfield:" or "ffield:" or "sffield:" or "dffield:" => 8,
+                "begin-structure" => 23,
+                "vocabulary" or "package" => 3,
+                "end-interface" => 11,
+                "selector" => 6,
+                "begin-implementation" => 5,
                 _ => 12,
             })),
             ("range", Range(symbol.Line, Math.Min(symbol.Opened, symbol.Start), symbol.LastLine, symbol.LastLine == symbol.Line ? Math.Max(symbol.LastEnd, symbol.End) : symbol.LastEnd)),

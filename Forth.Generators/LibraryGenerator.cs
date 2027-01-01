@@ -79,7 +79,7 @@ public class LibraryGenerator : IIncrementalGenerator {
                 var heading = first.StartsWith("\\ ", StringComparison.Ordinal) && first.IndexOf(':') is > 2 and var colon ? first.Substring(2, colon - 2) : package;
                 var list = lines.Select(line => line.ToString()).FirstOrDefault(line => line.StartsWith(Listed, StringComparison.Ordinal))?.Substring(Listed.Length).Trim();
 
-                packages.Append($"        new({Literal(package)}, {Literal(heading)}, {(list is { Length: > 0 } ? Literal(list) : "null")}),\n");
+                packages.Append($"        new({Literal(package)}, {Literal(heading)}, {(list is { Length: > 0 } ? Literal(list.ToLowerInvariant()) : "null")}),\n");
             }
 
             foreach (var word in exports) {
@@ -109,7 +109,7 @@ public class LibraryGenerator : IIncrementalGenerator {
             fields.Add(field);
 
             foreach (var (word, index) in Exports(output, path, lines, exported).Select((word, index) => (word, index))) {
-                source.Append($"        new(library, {index}, {Literal(word.Name)}, {Literal(word.Description)}, {Literal(word.Text)}),\n");
+                source.Append($"        new(library, {index}, {Literal(word.Name.ToLowerInvariant())}, {Literal(word.Description)}, {Literal(word.Text)}),\n");
             }
 
             source.Append("    ]);\n\n");
@@ -156,9 +156,9 @@ public class LibraryGenerator : IIncrementalGenerator {
             var text = string.Join("\n", lines.Skip(i).Take(end - i).Select(line => line.ToString().TrimEnd()));
             var named = text.StartsWith(": ", StringComparison.Ordinal)
                 ? 2
-                : text.StartsWith(Deferred, StringComparison.Ordinal)
+                : text.StartsWith(Deferred, StringComparison.OrdinalIgnoreCase)
                     ? Deferred.Length
-                    : text.IndexOf(Valued, StringComparison.Ordinal) + Valued.Length;
+                    : text.IndexOf(Valued, StringComparison.OrdinalIgnoreCase) + Valued.Length;
             var name = text.Substring(named).TrimStart().Split(' ', '\n')[0];
             var groups = Groups(text.Substring(text.IndexOf(name, named, StringComparison.Ordinal) + name.Length));
             var contract = string.Join(" ", groups);
@@ -192,13 +192,13 @@ public class LibraryGenerator : IIncrementalGenerator {
     }
 
     private static bool IsValue(string line) =>
-        !line.StartsWith(" ", StringComparison.Ordinal) && !line.StartsWith("\\", StringComparison.Ordinal) && line.IndexOf(Valued, StringComparison.Ordinal) is > 0 and var at && line.Substring(at + Valued.Length).TrimStart().Length > 0;
+        !line.StartsWith(" ", StringComparison.Ordinal) && !line.StartsWith("\\", StringComparison.Ordinal) && line.IndexOf(Valued, StringComparison.OrdinalIgnoreCase) is > 0 and var at && line.Substring(at + Valued.Length).TrimStart().Length > 0;
 
     private static bool IsDeferred(string line) =>
-        line.StartsWith(Deferred, StringComparison.Ordinal) && line.Substring(Deferred.Length).TrimStart().Length > 0;
+        line.StartsWith(Deferred, StringComparison.OrdinalIgnoreCase) && line.Substring(Deferred.Length).TrimStart().Length > 0;
 
     private static bool IsHelp(string line) =>
-        line == "\\G" || line.StartsWith("\\G ", StringComparison.Ordinal);
+        line.Equals("\\G", StringComparison.OrdinalIgnoreCase) || line.StartsWith("\\G ", StringComparison.OrdinalIgnoreCase);
 
     private static int End(TextLineCollection lines, int start) {
         if (!lines[start].ToString().StartsWith(": ", StringComparison.Ordinal)) {

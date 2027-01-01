@@ -255,7 +255,7 @@ $ ians-forth summary.fth bad.csv
 summary.fth:36:31: error: Requires a whole number, not warm. [-2049]
   at NUMBER (summary.fth:16:73)
   at READING (summary.fth:24:26)
-  at EACH-ROW (built in)
+  at each-row (built in)
   at SUMMARIZE (summary.fth:31:57)
   at OPEN-FILE-EXECUTE (built in)
 ```
@@ -361,7 +361,7 @@ $ ians-forth summary.fth bad.csv
 summary.fth:40:31: error: Row 2 isn't a reading, since warm isn't a whole number. [-2049]
   at NUMBER (summary.fth:19:102)
   at READING (summary.fth:28:26)
-  at EACH-ROW (built in)
+  at each-row (built in)
   at SUMMARIZE (summary.fth:35:57)
   at OPEN-FILE-EXECUTE (built in)
 ```

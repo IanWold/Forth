@@ -3,23 +3,23 @@ namespace Forth;
 internal class Pass {
     private static readonly HashSet<string> Declaratives = [
         with(StringComparer.OrdinalIgnoreCase),
-        "VARIABLE", "2VARIABLE", "FVARIABLE", "CONSTANT", "2CONSTANT", "FCONSTANT", "VALUE", "2VALUE", "FVALUE",
-        "CREATE", "BUFFER:", "DEFER", "MARKER", "VOCABULARY", "SYNONYM",
-        "BEGIN-STRUCTURE", "END-STRUCTURE", "+FIELD", "FIELD:", "CFIELD:", "FFIELD:", "SFFIELD:", "DFFIELD:",
-        "INTERFACE", "SELECTOR", "END-INTERFACE", "BEGIN-IMPLEMENTATION", "IMPLEMENTATION", "END-IMPLEMENTATION",
-        "PACKAGE", "PRIVATE", "PUBLIC", "END-PACKAGE", "TASK", "+USER", "$USER",
-        "C-LIBRARY", "END-C-LIBRARY", "C-HANDLE", "C-FUNCTION", "C-FUNPTR", "C-VALUE", "C-VARIABLE", "C-CALLBACK",
-        "SWITCH", "NUMBER-OPTION", "DURATION-OPTION", "TEXT-OPTION", "IMMEDIATE", "\\G",
+        "variable", "2variable", "fvariable", "constant", "2constant", "fconstant", "value", "2value", "fvalue",
+        "create", "buffer:", "defer", "marker", "vocabulary", "synonym",
+        "begin-structure", "end-structure", "+field", "field:", "cfield:", "ffield:", "sffield:", "dffield:",
+        "interface", "selector", "end-interface", "begin-implementation", "implementation", "end-implementation",
+        "package", "private", "public", "end-package", "task", "+user", "$user",
+        "c-library", "end-c-library", "c-handle", "c-function", "c-funptr", "c-value", "c-variable", "c-callback",
+        "switch", "number-option", "duration-option", "text-option", "immediate", "\\g",
     ];
 
     private static readonly HashSet<string> Steady = [
         with(StringComparer.OrdinalIgnoreCase),
-        "ALSO", "ONLY", "PREVIOUS", "FORTH", "DEFINITIONS", "WORDLIST", "FORTH-WORDLIST", "GET-ORDER", "SET-ORDER", "GET-CURRENT", "SET-CURRENT",
-        "HEX", "DECIMAL", "DUP", "DROP", "SWAP", "OVER", "ROT", "-ROT", "NIP", "TUCK", "2DUP", "2DROP", "2SWAP", "2OVER",
-        "+", "-", "*", "/", "MOD", "1+", "1-", "2*", "2/", "NEGATE", "ABS", "MIN", "MAX", "AND", "OR", "XOR", "INVERT", "LSHIFT", "RSHIFT",
-        "CELL", "CELLS", "CELL+", "CHARS", "CHAR+", "FLOATS", "FLOAT+", "ALIGNED", "TRUE", "FALSE", "BL", "WARNINGS", "BASE", "!",
-        "=", "<>", "<", ">", "U<", "U>", "0=", "0<>", "0<", "0>", "WITHIN",
-        "S\"", "S\\\"", "COMPARE", "STR=", "SEARCH", "STRING-PREFIX?", "STRING-SUFFIX?",
+        "also", "only", "previous", "forth", "definitions", "wordlist", "forth-wordlist", "get-order", "set-order", "get-current", "set-current",
+        "hex", "decimal", "dup", "drop", "swap", "over", "rot", "-rot", "nip", "tuck", "2dup", "2drop", "2swap", "2over",
+        "+", "-", "*", "/", "mod", "1+", "1-", "2*", "2/", "negate", "abs", "min", "max", "and", "or", "xor", "invert", "lshift", "rshift",
+        "CELL", "cells", "cell+", "chars", "char+", "floats", "float+", "aligned", "true", "false", "bl", "warnings", "base", "!",
+        "=", "<>", "<", ">", "u<", "u>", "0=", "0<>", "0<", "0>", "within",
+        "s\"", "s\\\"", "compare", "str=", "search", "string-prefix?", "string-suffix?",
     ];
 
     private static readonly Dictionary<Word, string> Trusted = Trust();
@@ -28,22 +28,22 @@ internal class Pass {
 
     private static readonly HashSet<string> Referrers = [
         with(StringComparer.OrdinalIgnoreCase),
-        "'", "[']", "POSTPONE", "[COMPILE]", "TO", "IS", "ACTION-OF", "DBG", "HELP", "SEE", "LOCATE", "EDIT", "WHERE", "[DEFINED]", "[UNDEFINED]",
+        "'", "[']", "postpone", "[compile]", "to", "is", "action-of", "dbg", "help", "see", "locate", "edit", "where", "[defined]", "[undefined]",
     ];
 
     private static readonly HashSet<string> Evaluators = [
         with(StringComparer.OrdinalIgnoreCase),
-        "EVALUATE", "INCLUDED", "INCLUDE-FILE", "REQUIRED", "INCLUDE", "REQUIRE", "LOAD", "THRU",
+        "evaluate", "included", "include-file", "required", "include", "require", "load", "thru",
     ];
 
     private static readonly HashSet<string> Readers = [
         with(StringComparer.OrdinalIgnoreCase),
-        "'", "CHAR", "WORD", "PARSE-NAME",
+        "'", "char", "word", "parse-name",
     ];
 
     private static readonly HashSet<string> Skippers = [
         with(StringComparer.OrdinalIgnoreCase),
-        "PARSE", "SOURCE", ">IN", "REFILL", "SAVE-INPUT", "RESTORE-INPUT",
+        "parse", "source", ">in", "refill", "save-input", "restore-input",
     ];
 
     private readonly Reader reader;
@@ -86,12 +86,12 @@ internal class Pass {
 
         foreach (var name in Declaratives.Concat(Steady).Concat(Words.Lists.Keys)) {
             if (Words.Dictionary.TryGetValue(name, out var word)) {
-                trusted[word] = name.ToUpperInvariant();
+                trusted[word] = name.ToLowerInvariant();
             }
         }
 
         foreach (var word in Interface.BuiltIns) {
-            trusted[word] = word.Name.ToUpperInvariant();
+            trusted[word] = word.Name.ToLowerInvariant();
         }
 
         return trusted;
@@ -177,7 +177,7 @@ internal class Pass {
                 draft.Expects = true;
                 break;
 
-            case Role.Text when !reading.Compiling && parser is { Name: "S\"" or "S\\\"" } quote && Highlighter.IsBuiltIn(quote):
+            case Role.Text when !reading.Compiling && parser is { Name: "s\"" or "s\\\"" } quote && Highlighter.IsBuiltIn(quote):
                 text = token.EndsWith('"') ? token[..^1] : token;
                 break;
 
@@ -189,7 +189,7 @@ internal class Pass {
 
     private void Use(Mark mark, Word word, string token) {
         var builtIn = Highlighter.IsBuiltIn(word);
-        var name = builtIn ? word.Name.ToUpperInvariant() : "";
+        var name = builtIn ? word.Name.ToLowerInvariant() : "";
         var quoted = text;
 
         document.Uses[line].Add(new(line, mark.Start, mark.End, word));
@@ -215,11 +215,11 @@ internal class Pass {
         }
 
         switch (name) {
-            case ":" or ":NONAME":
-                draft = new Draft(name, line, mark.Start) { Expects = name == ":NONAME" };
+            case ":" or ":noname":
+                draft = new Draft(name, line, mark.Start) { Expects = name == ":noname" };
                 return;
 
-            case "T{":
+            case "t{":
                 if (trial is { } open) {
                     Report(open.Line, open.Start, open.End, $"{lines[open.Line][open.Start..open.End]}: Unclosed T{{.", Errors.ControlMismatch);
                 }
@@ -228,14 +228,14 @@ internal class Pass {
                 Clear();
                 return;
 
-            case "}T":
+            case "}t":
                 trial = null;
                 Clear();
                 return;
 
-            case "INCLUDED" or "REQUIRED":
+            case "included" or "required":
                 if (quoted is not null) {
-                    Follow(quoted, name == "REQUIRED", token, mark.Start, mark.End);
+                    Follow(quoted, name == "required", token, mark.Start, mark.End);
                 }
                 else {
                     Guess();
@@ -244,33 +244,33 @@ internal class Pass {
                 Clear();
                 return;
 
-            case "EVALUATE" or "INCLUDE-FILE" or "LOAD" or "THRU" or "PARSE" or "WORD" or ">IN" or "SOURCE" or "REFILL" or "RESTORE-INPUT":
+            case "evaluate" or "include-file" or "load" or "thru" or "parse" or "word" or ">in" or "source" or "refill" or "restore-input":
                 Guess();
                 Clear();
                 return;
 
-            case "[IF]" when draft is null:
+            case "[if]" when draft is null:
                 Fork();
                 return;
 
-            case "[ELSE]" when draft is null:
+            case "[else]" when draft is null:
                 Otherwise();
                 return;
 
-            case "[THEN]" when draft is null:
+            case "[then]" when draft is null:
                 Join();
                 return;
 
-            case "[DEFINED]" or "[UNDEFINED]":
+            case "[defined]" or "[undefined]":
                 return;
 
-            case "TO":
+            case "to":
                 Sync();
                 assigned = state.Stack.Count > floor ? (state.Stack.Peek(), analysis.Doubts[^1]) : null;
                 Clear();
                 return;
 
-            case "ENVIRONMENT?":
+            case "environment?":
                 Environment(mark, word);
                 return;
         }
@@ -340,8 +340,8 @@ internal class Pass {
             definition.Evaluates |= Evaluators.Contains(name);
             definition.Reads |= Readers.Contains(name);
             definition.Skips |= Skippers.Contains(name);
-            definition.Trials |= name == "}T";
-            definition.Refills |= name is "REFILL" or "SOURCE-ID";
+            definition.Trials |= name == "}t";
+            definition.Refills |= name is "refill" or "source-id";
         }
         else if (analysis.Defined.TryGetValue(word, out var symbol)) {
             definition.Defines |= symbol.Defines;
@@ -355,7 +355,7 @@ internal class Pass {
     }
 
     private void Ticked(Word word) {
-        var name = Highlighter.IsBuiltIn(word) ? word.Name.ToUpperInvariant() : "";
+        var name = Highlighter.IsBuiltIn(word) ? word.Name.ToLowerInvariant() : "";
 
         if (reading.Compiling && draft is { } definition) {
             Inherit(definition, word, name);
@@ -377,7 +377,7 @@ internal class Pass {
         }
 
         var builtIn = Highlighter.IsBuiltIn(word);
-        var name = builtIn ? word.Name.ToUpperInvariant() : "";
+        var name = builtIn ? word.Name.ToLowerInvariant() : "";
 
         if (name == ":" && draft is { Symbol: null } definition && !reading.Compiling) {
             definition.Symbol = new Symbol(token, ":", path, line, mark.Start, mark.End, definition.Line == line ? definition.Start : mark.Start);
@@ -385,13 +385,13 @@ internal class Pass {
             return;
         }
 
-        if (name is "INCLUDE" or "REQUIRE" && !reading.Compiling) {
-            Follow(token, name == "REQUIRE", lines[line][parsed..(parsed + word.Name.Length)], parsed, mark.End);
+        if (name is "include" or "require" && !reading.Compiling) {
+            Follow(token, name == "require", lines[line][parsed..(parsed + word.Name.Length)], parsed, mark.End);
             return;
         }
 
         if (Referrers.Contains(name)) {
-            if (name is "POSTPONE" or "[COMPILE]" && reading.Compiling && draft is { } postponing && state.TryFind(token, out var postponed) && Highlighter.Parses(postponed)) {
+            if (name is "postpone" or "[compile]" && reading.Compiling && draft is { } postponing && state.TryFind(token, out var postponed) && Highlighter.Parses(postponed)) {
                 postponing.Parses = true;
             }
 
@@ -399,16 +399,16 @@ internal class Pass {
                 Ticked(ticked);
             }
 
-            if (!(name is "TO" or "IS" or "ACTION-OF" && reading.IsLocal(token))) {
-                Reference(mark, token, report: name is not ("[DEFINED]" or "[UNDEFINED]"), tested: name is "[DEFINED]" or "[UNDEFINED]");
+            if (!(name is "to" or "is" or "action-of" && reading.IsLocal(token))) {
+                Reference(mark, token, report: name is not ("[defined]" or "[undefined]"), tested: name is "[defined]" or "[undefined]");
 
-                if (name == "TO") {
+                if (name == "to") {
                     Assign(token);
                 }
             }
 
-            if (name is "[DEFINED]" or "[UNDEFINED]" && !reading.Compiling && draft is null) {
-                Push(state.TryFind(token, out _) == (name == "[DEFINED]") ? -1 : 0, analysis.Conditional.GetValueOrDefault(token));
+            if (name is "[defined]" or "[undefined]" && !reading.Compiling && draft is null) {
+                Push(state.TryFind(token, out _) == (name == "[defined]") ? -1 : 0, analysis.Conditional.GetValueOrDefault(token));
             }
 
             return;
@@ -429,7 +429,7 @@ internal class Pass {
                 Declare(placeholder, word.Name, mark);
                 failed = false;
             }
-            else if (ran == "SYNONYM") {
+            else if (ran == "synonym") {
                 Reference(mark, token, report: true);
             }
 
@@ -559,7 +559,7 @@ internal class Pass {
             return null;
         }
 
-        if (definition.Opener == ":NONAME") {
+        if (definition.Opener == ":noname") {
             return null;
         }
 
@@ -585,8 +585,8 @@ internal class Pass {
     private void Execute(Mark mark, Word word, string name) {
         var effect = Checker.EffectOf(word);
         var system = name switch {
-            "+FIELD" or "FIELD:" or "CFIELD:" or "FFIELD:" or "SFFIELD:" or "DFFIELD:" or "PRIVATE" or "PUBLIC" or "END-PACKAGE" => 1,
-            "END-STRUCTURE" => 2,
+            "+field" or "field:" or "cfield:" or "ffield:" or "sffield:" or "dffield:" or "private" or "public" or "end-package" => 1,
+            "end-structure" => 2,
             _ => 0,
         };
         var doubts = analysis.Doubts;
@@ -623,7 +623,7 @@ internal class Pass {
         var takes = effect.Known ? Math.Min(effect.Takes, count) : count;
         var doubtful = doubts.Skip(count - takes).Aggregate(Doubt.None, Max);
 
-        if (doubtful == Doubt.Address && name is "COMPARE" or "STRING-PREFIX?" or "STRING-SUFFIX?") {
+        if (doubtful == Doubt.Address && name is "compare" or "string-prefix?" or "string-suffix?") {
             doubtful = Doubt.None;
         }
         var top = count > 0 ? state.Stack.PeekAt(0) : 0;
@@ -634,10 +634,10 @@ internal class Pass {
         var secondDoubt = count > 1 ? doubts[^2] : Doubt.Unknown;
         var real = state.Floats.Count > 0 ? state.Floats.Peek() : 0;
         var lists = state.WordLists.Count;
-        var snapshot = name == "MARKER" ? state.Snapshot() : null;
-        var target = name == "SYNONYM" ? Original(mark) : null;
+        var snapshot = name == "marker" ? state.Snapshot() : null;
+        var target = name == "synonym" ? Original(mark) : null;
 
-        if (name == "BUFFER:" && count > 0) {
+        if (name == "buffer:" && count > 0) {
             state.Stack.Pop();
             state.Stack.Push(0);
         }
@@ -662,18 +662,18 @@ internal class Pass {
             doubts.Add(doubtful);
         }
 
-        if (!failed && name is "S\"" or "S\\\"" && doubts.Count > 1) {
+        if (!failed && name is "s\"" or "s\\\"" && doubts.Count > 1) {
             doubts[^2] = Max(doubts[^2], Doubt.Address);
         }
 
-        if (!failed && name is "WARNINGS" or "BASE") {
+        if (!failed && name is "warnings" or "base") {
             settings.Add(state.Stack.Peek());
         }
 
         reading.Radix = state.Radix is > 0 and var radix ? radix : 10;
 
         made = ReferenceEquals(state.Compiler.Latest, before) ? null : state.Compiler.Latest;
-        floor = system > 0 || name is "BEGIN-STRUCTURE" or "PACKAGE" ? state.Stack.Count : Math.Min(floor, state.Stack.Count);
+        floor = system > 0 || name is "begin-structure" or "package" ? state.Stack.Count : Math.Min(floor, state.Stack.Count);
 
         if (failed && state.Compiler.Definition is not null) {
             state.Reset(keepStacks: true);
@@ -684,23 +684,23 @@ internal class Pass {
         }
 
         described = name switch {
-            "CONSTANT" or "VALUE" => new(name) { Cells = [top], Known = known, Doubt = topDoubt },
-            "2CONSTANT" => new(name) { Cells = [second, top], Known = known && secondKnown, Doubt = Max(topDoubt, secondDoubt) },
-            "FCONSTANT" => new(name) { Floats = [real], Known = floats },
-            "2VALUE" or "FVALUE" or "SWITCH" or "NUMBER-OPTION" or "DURATION-OPTION" or "TEXT-OPTION" or "+USER" or "$USER" => new(name),
-            "VARIABLE" or "2VARIABLE" or "FVARIABLE" or "CREATE" or "BUFFER:" or "TASK" when made is Data data => new(name) { Cells = [data.Address], Known = true },
-            "END-INTERFACE" when made is Interface declared => new(name) { Cells = [declared.Address], Known = true },
-            "BEGIN-STRUCTURE" when state.Stack.Count > 1 => new(name) { Cell = state.Stack.PeekAt(1) },
-            "+FIELD" => new(name) { Offset = second, Known = secondKnown },
-            "FIELD:" or "CFIELD:" or "FFIELD:" or "SFFIELD:" or "DFFIELD:" => new(name) { Offset = top, Known = known },
-            "VOCABULARY" when state.WordLists.Count > lists => new(name) { List = state.WordLists[^1] },
-            "PACKAGE" when made is PackageWord package => new(name) { List = package.List },
-            "MARKER" => new(name) { Marker = snapshot },
-            "SYNONYM" when target is not null => new(name) { Target = target },
+            "constant" or "value" => new(name) { Cells = [top], Known = known, Doubt = topDoubt },
+            "2constant" => new(name) { Cells = [second, top], Known = known && secondKnown, Doubt = Max(topDoubt, secondDoubt) },
+            "fconstant" => new(name) { Floats = [real], Known = floats },
+            "2value" or "fvalue" or "switch" or "number-option" or "duration-option" or "text-option" or "+user" or "$user" => new(name),
+            "variable" or "2variable" or "fvariable" or "create" or "buffer:" or "task" when made is Data data => new(name) { Cells = [data.Address], Known = true },
+            "end-interface" when made is Interface declared => new(name) { Cells = [declared.Address], Known = true },
+            "begin-structure" when state.Stack.Count > 1 => new(name) { Cell = state.Stack.PeekAt(1) },
+            "+field" => new(name) { Offset = second, Known = secondKnown },
+            "field:" or "cfield:" or "ffield:" or "sffield:" or "dffield:" => new(name) { Offset = top, Known = known },
+            "vocabulary" when state.WordLists.Count > lists => new(name) { List = state.WordLists[^1] },
+            "package" when made is PackageWord package => new(name) { List = package.List },
+            "marker" => new(name) { Marker = snapshot },
+            "synonym" when target is not null => new(name) { Target = target },
             _ => null,
         };
 
-        if (name == "END-STRUCTURE" && analysis.Symbols.FindLast(symbol => symbol.Meaning is { Maker: "BEGIN-STRUCTURE" } begun && begun.Cell == second) is { Meaning: { } structure }) {
+        if (name == "end-structure" && analysis.Symbols.FindLast(symbol => symbol.Meaning is { Maker: "begin-structure" } begun && begun.Cell == second) is { Meaning: { } structure }) {
             structure.Cells = [top];
             structure.Known = known;
         }
@@ -749,7 +749,7 @@ internal class Pass {
     }
 
     private void Assign(string token) {
-        if (!state.TryFind(token, out var word) || !analysis.Defined.TryGetValue(word, out var symbol) || symbol.Meaning is not { Maker: "VALUE" } value) {
+        if (!state.TryFind(token, out var word) || !analysis.Defined.TryGetValue(word, out var symbol) || symbol.Meaning is not { Maker: "value" } value) {
             return;
         }
 
@@ -1016,14 +1016,14 @@ internal class Pass {
 
         var pending = state.Stack.Count - floor;
         var ready = name switch {
-            "SET-ORDER" => pending > 0 && !Doubted(1) && state.Stack.Peek() is var count && count >= -1 && count < pending && !Doubted((int)count + 1),
-            "SET-CURRENT" => pending > 0 && !Doubted(1),
-            "PREVIOUS" => state.Order.Count > 1,
+            "set-order" => pending > 0 && !Doubted(1) && state.Stack.Peek() is var count && count >= -1 && count < pending && !Doubted((int)count + 1),
+            "set-current" => pending > 0 && !Doubted(1),
+            "previous" => state.Order.Count > 1,
             "!" => pending >= 2 && !Doubted(2) && settings.Contains(state.Stack.Peek()),
             _ => pending >= Checker.EffectOf(word).Takes,
         };
 
-        if (!ready && name is "SET-ORDER" or "SET-CURRENT" or "PREVIOUS") {
+        if (!ready && name is "set-order" or "set-current" or "previous") {
             Guess();
         }
 
@@ -1130,7 +1130,7 @@ internal class Pass {
                 analysis.Doubts.AddRange(doubts);
 
                 if (embedded && state.PackageLists.TryGetValue(location.Package, out var list) && list.TryGet(list.Name, out var named) && analysis.Defined.TryGetValue(named, out var symbol)) {
-                    symbol.Meaning = new("PACKAGE") { List = list };
+                    symbol.Meaning = new("package") { List = list };
                 }
             }
         }
@@ -1191,7 +1191,7 @@ internal class Pass {
         }
 
         if (trial is { } unclosed) {
-            Report(unclosed.Line, unclosed.Start, unclosed.End, "Unclosed T{.", Errors.ControlMismatch);
+            Report(unclosed.Line, unclosed.Start, unclosed.End, "Unclosed t{.", Errors.ControlMismatch);
         }
     }
 

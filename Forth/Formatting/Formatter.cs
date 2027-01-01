@@ -8,6 +8,8 @@ internal class Formatter {
     private const int Unread = -2;
 
     private static readonly HashSet<string> Structural = ["-14", "-22", "-29", "-39", "-58"];
+    private static readonly HashSet<string> Texts = ["char", "[char]", "parse-name", "include", "require", "c-library", "c-handle", "output", "depends"];
+    private static readonly HashSet<string> Names = ["name", "name1", "name2", "forth-name", "local"];
 
     private readonly Analysis analysis;
     private readonly Document document;
@@ -16,6 +18,7 @@ internal class Formatter {
     private readonly (int Start, int End, Mark? Mark)[][] atoms;
     private readonly int[] depths;
     private readonly int[] keeps;
+    private readonly int[] cases;
     private readonly (string Reason, int Cause)?[] left;
     private readonly List<(string Opener, int Level, int Line, int Whiles)> frames = [];
     private readonly List<(int First, int Last)> definitions = [];
@@ -37,6 +40,7 @@ internal class Formatter {
         atoms = [.. lines.Select((text, i) => Atoms(text, document.Marks[i]))];
         depths = new int[lines.Length];
         keeps = [.. lines.Select(_ => int.MaxValue)];
+        cases = [.. lines.Select(_ => int.MaxValue)];
         left = new (string, int)?[lines.Length];
     }
 
@@ -97,7 +101,7 @@ internal class Formatter {
         var comment =
             row.Length > 0
             && row.All(item => item.Mark is { Role: Role.Comment, Word: null })
-            || row is [{ Mark.Word: { } first }, ..] && Highlighter.IsBuiltIn(first) && first.Name.Equals("\\G", StringComparison.OrdinalIgnoreCase);
+            || row is [{ Mark.Word: { } first }, ..] && Highlighter.IsBuiltIn(first) && first.Name.Equals("\\g", StringComparison.OrdinalIgnoreCase);
 
         for (atom = 0; atom < row.Length && !rest; atom++) {
             var mark = row[atom].Mark;
@@ -120,7 +124,7 @@ internal class Formatter {
                 display = Math.Min(display, level);
                 closes = true;
             }
-            else if (closed && opened < line && Highlighter.IsBuiltIn(word) && word.Name.ToUpperInvariant() is "WHILE" or "UNTIL" or "+LOOP") {
+            else if (closed && opened < line && Highlighter.IsBuiltIn(word) && word.Name.ToLowerInvariant() is "while" or "until" or "+loop") {
                 display = Math.Min(display, level);
                 lowered = true;
             }
@@ -153,7 +157,7 @@ internal class Formatter {
             return Own(word);
         }
 
-        var name = word.Name.ToUpperInvariant();
+        var name = word.Name.ToLowerInvariant();
 
         if (word.CompileOnly && !compiling && (word.Immediate || definition < 0)) {
             Leave(line, line, $"{word.Name} is only valid inside a definition", line);
@@ -161,7 +165,7 @@ internal class Formatter {
         }
 
         switch (name) {
-            case ":" or ":NONAME":
+            case ":" or ":noname":
                 if (definition >= 0 && (!compiling || atom == 0)) {
                     Problem($"{word.Name} starts a definition inside another");
                 }
@@ -186,31 +190,31 @@ internal class Formatter {
                 compiling |= definition >= 0;
                 return default;
 
-            case "[IF]":
+            case "[if]":
                 return Open(name);
 
-            case "[ELSE]":
-                return Close(name, "[ELSE]", "[IF]");
+            case "[else]":
+                return Close(name, "[else]", "[if]");
 
-            case "[THEN]":
-                return Close(name, null, "[IF]", "[ELSE]");
+            case "[then]":
+                return Close(name, null, "[if]", "[else]");
 
-            case "CS-PICK" or "CS-ROLL" or "CS-DROP" when definition >= 0:
+            case "cs-pick" or "cs-roll" or "cs-drop" when definition >= 0:
                 Problem($"it uses {word.Name}, which changes its control structures");
                 return default;
         }
 
         if (compiling && definition >= 0) {
             return name switch {
-                "IF" or "AHEAD" or "BEGIN" or "DO" or "?DO" or "CASE" or "OF" or "[:" => Open(name),
-                "ELSE" => Close(name, "ELSE", "IF", "ELSE", "AHEAD", "WHILE-THEN"),
-                "THEN" => Close(name, null, "IF", "ELSE", "AHEAD", "WHILE-THEN"),
-                "WHILE" => While(),
-                "REPEAT" => Loop(name, 1, "WHILE"),
-                "UNTIL" or "AGAIN" => Loop(name, 0, "BEGIN", "WHILE"),
-                "LOOP" or "+LOOP" => Close(name, null, "DO", "?DO"),
-                "ENDOF" => Close(name, null, "OF"),
-                "ENDCASE" => Close(name, null, "CASE"),
+                "if" or "ahead" or "begin" or "do" or "?do" or "case" or "of" or "[:" => Open(name),
+                "else" => Close(name, "else", "if", "else", "ahead", "WHILE-THEN"),
+                "then" => Close(name, null, "if", "else", "ahead", "WHILE-THEN"),
+                "while" => While(),
+                "repeat" => Loop(name, 1, "while"),
+                "until" or "again" => Loop(name, 0, "begin", "while"),
+                "loop" or "+loop" => Close(name, null, "do", "?do"),
+                "endof" => Close(name, null, "of"),
+                "endcase" => Close(name, null, "case"),
                 ";]" => Close(name, null, "[:"),
                 _ => default,
             };
@@ -221,24 +225,29 @@ internal class Formatter {
         }
 
         switch (name) {
-            case "BEGIN-STRUCTURE" or "INTERFACE" or "BEGIN-IMPLEMENTATION" when definition < 0:
+            case "begin-structure" or "interface" or "begin-implementation" when definition < 0:
                 return Open(name);
 
-            case "END-STRUCTURE" when definition < 0:
-                return Close(name, null, "BEGIN-STRUCTURE");
+            case "end-structure" when definition < 0:
+                return Close(name, null, "begin-structure");
 
-            case "END-INTERFACE" when definition < 0:
-                return Close(name, null, "INTERFACE");
+            case "end-interface" when definition < 0:
+                return Close(name, null, "interface");
 
-            case "END-IMPLEMENTATION" when definition < 0:
-                return Close(name, null, "BEGIN-IMPLEMENTATION");
+            case "end-implementation" when definition < 0:
+                return Close(name, null, "begin-implementation");
 
-            case "SOURCE" or ">IN" or "SAVE-INPUT" or "RESTORE-INPUT":
+            case "source" or ">in" or "save-input" or "restore-input":
                 Leave(line, line, $"it uses {word.Name}, which sees where the line's words are", line);
                 return default;
 
-            case "REFILL":
-                Rest($"REFILL, on line {line + 1}, reads the lines after it");
+            case "refill":
+                Rest($"refill, on line {line + 1}, reads the lines after it");
+                return default;
+
+            case "parse" or "word":
+                keeps[line] = Math.Min(keeps[line], atom);
+                cases[line] = Math.Min(cases[line], atom + 1);
                 return default;
         }
 
@@ -266,7 +275,7 @@ internal class Formatter {
         else if (Highlighter.Parsed(word).Length > 0 || symbol is { Reads: true } or { Skips: true } or { Defines: true } or { Parses: true }) {
             Leave(line, line, $"it uses {word.Name}, which reads the text after it", line);
         }
-        else if (symbol is { Definer: var definer } && definer.Equals("DEFER", StringComparison.OrdinalIgnoreCase)) {
+        else if (symbol is { Definer: var definer } && definer.Equals("defer", StringComparison.OrdinalIgnoreCase)) {
             keeps[line] = Math.Min(keeps[line], atom);
         }
 
@@ -305,14 +314,14 @@ internal class Formatter {
     }
 
     private (bool Closed, int Level, int Opened) While() {
-        if (!Top("BEGIN", "WHILE")) {
-            Mismatch("WHILE");
+        if (!Top("begin", "while")) {
+            Mismatch("while");
             return default;
         }
 
         var (_, Level, Line, Whiles) = frames[^1];
 
-        frames[^1] = ("WHILE", Level, Line, Whiles + 1);
+        frames[^1] = ("while", Level, Line, Whiles + 1);
 
         return (true, Level, Line);
     }
@@ -465,6 +474,7 @@ internal class Formatter {
         var stacks = StackComments(text, row);
         var (from, to) = Locals(text, row);
         Change? change = old.Length == indentation && !old.Contains('\t') ? null : new(i, 1, Indented(old, indentation));
+        Change? lowered = null;
 
         builder.Append(' ', indentation);
 
@@ -487,7 +497,14 @@ internal class Formatter {
                 builder.Append(spaced);
             }
 
-            builder.Append(text, row[k].Start, row[k].End - row[k].Start);
+            var token = text[row[k].Start..row[k].End];
+            var cased = Cased(i, k, token);
+
+            if (cased != token) {
+                lowered ??= new(i, row[k].Start + 1, $"Written {token}, not {cased}.", "lowercase");
+            }
+
+            builder.Append(cased);
         }
 
         if (row[^1].End < text.Length) {
@@ -498,14 +515,44 @@ internal class Formatter {
             changes.Add(change);
         }
 
+        if (lowered is not null) {
+            changes.Add(lowered);
+        }
+
         return builder.ToString();
+    }
+
+    private string Cased(int i, int k, string token) {
+        var row = atoms[i];
+        var lower = token.ToLowerInvariant();
+
+        if (k >= cases[i] || lower == token || !lower.Equals(token, StringComparison.OrdinalIgnoreCase)) {
+            return token;
+        }
+
+        return row[k].Mark switch {
+            { Role: Role.Number } => token.StartsWith('\'') ? token : lower,
+            { Role: Role.Name, Item: var item } => item is not null && Names.Contains(item) && !Reads(row, k) ? lower : token,
+            { Word: not null } or { Role: Role.Plain } => lower,
+            _ => token,
+        };
+    }
+
+    private static bool Reads((int Start, int End, Mark? Mark)[] row, int k) {
+        for (var j = k - 1; j >= 0; j--) {
+            if (row[j].Mark is { Word: { } word }) {
+                return Highlighter.IsBuiltIn(word) && Texts.Contains(word.Name);
+            }
+        }
+
+        return false;
     }
 
     private static HashSet<int> StackComments(string text, (int Start, int End, Mark? Mark)[] row) {
         HashSet<int> ends = [];
 
         for (var k = 0; k < row.Length; k++) {
-            if (row[k].Mark is not { Word: { } word } || !Highlighter.IsBuiltIn(word) || word.Name.ToUpperInvariant() is not (":" or ":NONAME" or "DOES>" or "[:")) {
+            if (row[k].Mark is not { Word: { } word } || !Highlighter.IsBuiltIn(word) || word.Name.ToLowerInvariant() is not (":" or ":noname" or "does>" or "[:")) {
                 continue;
             }
 
@@ -527,7 +574,7 @@ internal class Formatter {
 
     private static (int From, int To) Locals(string text, (int Start, int End, Mark? Mark)[] row) {
         for (var k = 0; k < row.Length; k++) {
-            if (row[k].Mark is not { Word: { } word } || !Highlighter.IsBuiltIn(word) || word.Name.ToUpperInvariant() is not ("{:" or "LOCALS|")) {
+            if (row[k].Mark is not { Word: { } word } || !Highlighter.IsBuiltIn(word) || word.Name.ToLowerInvariant() is not ("{:" or "locals|")) {
                 continue;
             }
 

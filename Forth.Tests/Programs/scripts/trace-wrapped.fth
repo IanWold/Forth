@@ -8,8 +8,8 @@ HURRIED
 \ Error: trace-wrapped.fth:5:1: error: /: Division by zero. [-10]
 \ Error:   at SHARE (trace-wrapped.fth:1:35)
 \ Error:   at [: in SCOPED (trace-wrapped.fth:2:27)
-\ Error:   at SCOPE-EXECUTE (built in)
+\ Error:   at scope-execute (built in)
 \ Error:   at SCOPED (trace-wrapped.fth:2:41)
-\ Error:   at TIMEOUT-EXECUTE (built in)
+\ Error:   at timeout-execute (built in)
 \ Error:   at HURRIED (trace-wrapped.fth:3:35)
 \ Exit code: 1

@@ -58,7 +58,7 @@ internal abstract class WritingSystem : FileSystem {
 
     public override Stream Create(string path, FileMode mode, FileAccess access) {
         if (mode == FileMode.Open) {
-            throw new IOException($"Requires CREATE-FILE, since {maker} writes each file once and can't open it again.");
+            throw new IOException($"Requires create-file, since {maker} writes each file once and can't open it again.");
         }
 
         var name = Named(path, folder: false);
@@ -131,15 +131,15 @@ internal abstract class WritingSystem : FileSystem {
         }
 
         if (finished) {
-            throw new IOException($"Requires an unfinished {kind}, but FREE has finished it.");
+            throw new IOException($"Requires an unfinished {kind}, but free has finished it.");
         }
 
         if (!entries.TryGetValue(name, out var entry)) {
-            throw folders.Contains(name) ? new IOException($"Requires a folder from MAKE-DIR, but {path} is only in the names of the files in it.") : new FileNotFoundException();
+            throw folders.Contains(name) ? new IOException($"Requires a folder from make-dir, but {path} is only in the names of the files in it.") : new FileNotFoundException();
         }
 
         if (!Changeable(entry)) {
-            throw new IOException($"Requires SET-FILE-MODE before {path} is written to the {kind}.");
+            throw new IOException($"Requires set-file-mode before {path} is written to the {kind}.");
         }
 
         entry.Mode = mode;
@@ -167,7 +167,7 @@ internal abstract class WritingSystem : FileSystem {
         Usable(entry);
 
         if (entry.Declared is { } size && entry.Written + bytes.Length > size) {
-            throw new IOException($"Requires at most {size} bytes in {entry.Name}, the size RESIZE-FILE gave it.");
+            throw new IOException($"Requires at most {size} bytes in {entry.Name}, the size resize-file gave it.");
         }
 
         if (bytes.IsEmpty) {
@@ -191,7 +191,7 @@ internal abstract class WritingSystem : FileSystem {
         Usable(entry);
 
         if (entry.Written > 0 || entry.Started) {
-            throw new IOException($"Requires RESIZE-FILE before anything is written to {entry.Name}.");
+            throw new IOException($"Requires resize-file before anything is written to {entry.Name}.");
         }
 
         entry.Declared = size;
@@ -346,7 +346,7 @@ internal abstract class WritingSystem : FileSystem {
 
     private void Ready() {
         if (finished) {
-            throw new IOException($"Requires an unfinished {kind}, but FREE has finished it.");
+            throw new IOException($"Requires an unfinished {kind}, but free has finished it.");
         }
 
         if (failure is not null) {
@@ -360,7 +360,7 @@ internal abstract class WritingSystem : FileSystem {
 
     private void Usable(ArchiveEntry entry) {
         if (entry.Ended) {
-            throw new IOException(finished ? $"Requires an unfinished {kind}, but FREE has finished it." : $"Requires {entry.Name} to be open, but it's been closed.");
+            throw new IOException(finished ? $"Requires an unfinished {kind}, but free has finished it." : $"Requires {entry.Name} to be open, but it's been closed.");
         }
 
         if (failure is not null) {
@@ -389,8 +389,8 @@ internal abstract class WritingSystem : FileSystem {
     }
 
     private UnauthorizedAccessException Unreadable() =>
-        new($"Requires {reader} to read the {kind} once FREE has finished it, since {maker} only writes.");
+        new($"Requires {reader} to read the {kind} once free has finished it, since {maker} only writes.");
 
     private UnauthorizedAccessException Unchangeable() =>
-        new($"Requires DISK or MEMORY-SYSTEM, since {maker} only adds files to the {kind}.");
+        new($"Requires disk or memory-system, since {maker} only adds files to the {kind}.");
 }

@@ -6,7 +6,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet TextWords() => new("Text") {
-        ["N>S", """
+        ["n>s", """
             ( n -- addr u )
 
             Leaves the number as a string, written in the current BASE.
@@ -37,7 +37,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["S>N?", """
+        ["s>n?", """
             ( addr u -- n flag )
 
             Reads a number from the string, written in the current BASE.
@@ -70,7 +70,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["STRING-PREFIX?", """
+        ["string-prefix?", """
             ( addr1 u1 addr2 u2 -- flag )
 
             Leaves -1 if the first string starts with the second one, or 0 if it doesn't.
@@ -94,7 +94,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["STRING-SUFFIX?", """
+        ["string-suffix?", """
             ( addr1 u1 addr2 u2 -- flag )
 
             Leaves -1 if the first string ends with the second one, or 0 if it doesn't.
@@ -118,7 +118,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["CAPSCOMPARE", """
+        ["capscompare", """
             ( addr1 u1 addr2 u2 -- n )
 
             Compares two strings as COMPARE does, but without caring about capital and small letters.
@@ -186,7 +186,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["EDIT-DISTANCE", """
+        ["edit-distance", """
             ( addr1 u1 addr2 u2 -- n )
 
             Leaves how many changes turn the first string into the second, where a change adds, removes or replaces a character, or swaps two that are next to each other.
@@ -213,7 +213,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["TRIM", """
+        ["trim", """
             ( addr1 u1 -- addr2 u2 )
 
             Removes the spaces from both ends of a string.
@@ -248,7 +248,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["UPPER", """
+        ["upper", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves a copy of the string with its small letters changed to capitals.
@@ -272,7 +272,7 @@ internal static partial class Words {
         ] =
             Mapping(Casing.Upper),
 
-        ["LOWER", """
+        ["lower", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves a copy of the string with its capital letters changed to small ones.
@@ -293,7 +293,7 @@ internal static partial class Words {
         ] =
             Mapping(Casing.Lower),
 
-        ["CASEFOLD", """
+        ["casefold", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves a copy of the string with Unicode's case folding, so that two strings that differ only in their capitals become the same string.
@@ -320,7 +320,7 @@ internal static partial class Words {
         ] =
             Mapping(Casing.Fold),
 
-        [">NFC", """
+        [">nfc", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves a copy of the string in Unicode's Normalization Form C, where a letter and its accents are one character wherever Unicode has one for them.
@@ -347,7 +347,7 @@ internal static partial class Words {
         ] =
             Region((state, address, length) => PushCodes(state, CollectionsMarshal.AsSpan(Normalization.Compose(state.Memory.Span(address, length))))),
 
-        [">NFD", """
+        [">nfd", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves a copy of the string in Unicode's Normalization Form D, where each letter with an accent is the letter followed by its combining accents, in a fixed order.
@@ -372,7 +372,7 @@ internal static partial class Words {
         ] =
             Region((state, address, length) => PushCodes(state, CollectionsMarshal.AsSpan(Normalization.Decompose(state.Memory.Span(address, length))))),
 
-        ["LETTER?", """
+        ["letter?", """
             ( xchar -- flag )
 
             Leaves true if the character is a letter, in any language, or false if it isn't.
@@ -391,7 +391,7 @@ internal static partial class Words {
         ] =
             Classifies(Rune.IsLetter),
 
-        ["UPPER?", """
+        ["upper?", """
             ( xchar -- flag )
 
             Leaves true if the character is a capital letter, in any language, or false if it isn't.
@@ -410,7 +410,7 @@ internal static partial class Words {
         ] =
             Classifies(Rune.IsUpper),
 
-        ["LOWER?", """
+        ["lower?", """
             ( xchar -- flag )
 
             Leaves true if the character is a small letter, in any language, or false if it isn't.
@@ -429,7 +429,7 @@ internal static partial class Words {
         ] =
             Classifies(Rune.IsLower),
 
-        ["SPACE?", """
+        ["space?", """
             ( xchar -- flag )
 
             Leaves true if the character is white space, or false if it isn't.
@@ -448,7 +448,7 @@ internal static partial class Words {
         ] =
             Classifies(Rune.IsWhiteSpace),
 
-        ["DIGIT?", """
+        ["digit?", """
             ( char -- u true | false )
 
             Leaves the value of the character as a digit in the number base that BASE holds, and true, or only false if it isn't one.
@@ -481,7 +481,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["XC-CATEGORY", """
+        ["xc-category", """
             ( xchar -- addr u )
 
             Leaves Unicode's general category for the character, as its two-letter name.
@@ -516,7 +516,7 @@ internal static partial class Words {
                 return PushText(state, names.Substring(category * 2, 2));
             }),
 
-        ["SPLIT", """
+        ["split", """
             ( addr u char xt -- )
 
             Splits a string into pieces wherever the character is, and runs the word with the execution token xt on each piece.
@@ -575,7 +575,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SCAN", """
+        ["scan", """
             ( addr1 u1 char -- addr2 u2 )
 
             Leaves the rest of the string from the first place that the character is, or an empty string at its end if the character isn't in it.
@@ -614,7 +614,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SKIP", """
+        ["skip", """
             ( addr1 u1 char -- addr2 u2 )
 
             Leaves the rest of the string from the first character that isn't char, so it skips any of them at the start.
@@ -650,7 +650,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FORMAT", """
+        ["format", """
             ( i*x addr u -- addr2 u2 )
 
             Fills in the placeholders in a string with numbers and strings from the stack, and leaves the result.
@@ -969,7 +969,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["TABULATE", """
+        ["tabulate", """
             ( addr1 u1 -- addr2 u2 )
 
             Lines up text in columns, and leaves the result.
@@ -1190,7 +1190,7 @@ internal static partial class Words {
         ] =
             new(state => StoreString(state, append: true)),
 
-        ["$FREE", """
+        ["$free", """
             ( $addr -- )
 
             Gives back the memory of the string kept in the variable at $addr, and sets the variable to 0, which is an empty string.

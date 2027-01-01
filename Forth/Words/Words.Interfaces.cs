@@ -2,7 +2,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet InterfaceWords() => new("Interfaces") {
-        ["INTERFACE", """
+        ["interface", """
             ( -- )
 
             Starts an interface, which is a set of words called selectors that different kinds of value can each do in their own way.
@@ -51,7 +51,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SELECTOR", """
+        ["selector", """
             ( "name" -- )
 
             Declares a selector, which is a word of the interface between INTERFACE and END-INTERFACE.
@@ -98,10 +98,10 @@ internal static partial class Words {
                 }
 
                 if (state.Compiler.Declaring is not { } owner) {
-                    return Errors.Mismatch("SELECTOR without INTERFACE.");
+                    return Errors.Mismatch("selector without interface.");
                 }
 
-                var missing = Errors.Argument($"Requires a stack comment that shows the value, as in SELECTOR {name} ( value -- ).");
+                var missing = Errors.Argument($"Requires a stack comment that shows the value, as in selector {name} ( value -- ).");
 
                 if (state.Tokens.Next() is not "(") {
                     return missing;
@@ -130,13 +130,13 @@ internal static partial class Words {
                 };
 
                 state.Define(name, selector);
-                selector.Source = $"SELECTOR {name} {comment}";
+                selector.Source = $"selector {name} {comment}";
                 owner.Selectors.Add(selector);
 
                 return Result.Ok;
             }),
 
-        ["END-INTERFACE", """
+        ["end-interface", """
             ( "name" -- )
 
             Ends the interface that INTERFACE started, and names it.
@@ -147,9 +147,9 @@ internal static partial class Words {
                 END-INTERFACE SHAPE
                 HELP SHAPE
                 \ SHAPE ( -- interface )
-                \ INTERFACE
-                \   SELECTOR AREA ( shape -- n )
-                \ END-INTERFACE SHAPE
+                \ interface
+                \   selector AREA ( shape -- n )
+                \ end-interface SHAPE
                 \ Nothing implements it yet.
 
             HELP on an interface lists its selectors and the implementations that have been defined, and HELP on a selector shows its stack comment and its interface.
@@ -163,7 +163,7 @@ internal static partial class Words {
         ] =
             Defining((state, name) => {
                 if (state.Compiler.Declaring is not { } declared) {
-                    return Errors.Mismatch("END-INTERFACE without INTERFACE.");
+                    return Errors.Mismatch("end-interface without interface.");
                 }
 
                 var (file, line) = (declared.File, declared.Line);
@@ -179,7 +179,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["BEGIN-IMPLEMENTATION", """
+        ["begin-implementation", """
             ( "name" -- )
 
             Starts an implementation, which defines what the selectors of one or more interfaces do for one kind of value.
@@ -226,7 +226,7 @@ internal static partial class Words {
                 state.Define(name, implementation);
 
                 implementation.Describe();
-                implementation.Source = $"BEGIN-IMPLEMENTATION {name}\nEND-IMPLEMENTATION";
+                implementation.Source = $"begin-implementation {name}\nEND-IMPLEMENTATION";
 
                 state.Implementations.Add(implementation);
                 state.Compiler.Implementing = implementation;
@@ -235,7 +235,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["IMPLEMENTATION", """
+        ["implementation", """
             ( interface -- )
 
             Says that the implementation that's being defined implements interface, so its methods are the definitions with the names of interface's selectors.
@@ -273,7 +273,7 @@ internal static partial class Words {
                 var address = state.Stack.Pop();
 
                 if (state.Compiler.Implementing is not { } implementing) {
-                    return Errors.Mismatch("IMPLEMENTATION without BEGIN-IMPLEMENTATION.");
+                    return Errors.Mismatch("implementation without begin-implementation.");
                 }
 
                 if (!state.Memory.TryGetHandle<Interface>(address, out var owner) || owner.Removed) {
@@ -285,7 +285,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["END-IMPLEMENTATION", """
+        ["end-implementation", """
             ( -- )
 
             Ends the implementation that BEGIN-IMPLEMENTATION started.
@@ -328,7 +328,7 @@ internal static partial class Words {
                 }
 
                 if (state.Compiler.Implementing is not { } implementing) {
-                    return Errors.Mismatch("END-IMPLEMENTATION without BEGIN-IMPLEMENTATION.");
+                    return Errors.Mismatch("end-implementation without begin-implementation.");
                 }
 
                 state.Compiler.Implementing = null;
@@ -366,7 +366,7 @@ internal static partial class Words {
                     : disagreement ?? Result.Ok;
             }),
 
-        ["IMPLEMENTS?", """
+        ["implements?", """
             ( value interface -- flag )
 
             Leaves true if value is a value of an implementation of interface, and false if it isn't, or isn't a value at all.

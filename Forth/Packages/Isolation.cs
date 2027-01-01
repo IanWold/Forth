@@ -107,7 +107,7 @@ internal class Isolation : IDisposable {
         return new Error(
             Errors.ControlMismatch,
             stack == "stack"
-                ? $"{message} Check that each PACKAGE has its END-PACKAGE."
+                ? $"{message} Check that each package has its end-package."
                 : message
         );
     }

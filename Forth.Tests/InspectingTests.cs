@@ -91,7 +91,7 @@ public class InspectingTests {
 
         await server.Open("gauges.fth");
 
-        Assert.StartsWith("```forth\nC-FUNCTION GAUGE-READ ( n -- ) ( F: -- r )\n```\n", Hover(await server.Ask("textDocument/hover", "gauges.fth", 2, 12)));
+        Assert.StartsWith("```forth\nc-function GAUGE-READ ( n -- ) ( F: -- r )\n```\n", Hover(await server.Ask("textDocument/hover", "gauges.fth", 2, 12)));
         Assert.Equal(0, await server.Exit());
     }
 
@@ -390,10 +390,10 @@ public class InspectingTests {
 
         await server.Open("sizes.fth");
 
-        Assert.StartsWith("```forth\n7 CONSTANT SEVEN\n```\n", Hover(await server.Ask("textDocument/hover", "sizes.fth", 2, 19)));
-        Assert.StartsWith("```forth\nCONSTANT DOUBLED\n```\n\nIts value isn't known without running the program.\n", Hover(await server.Ask("textDocument/hover", "sizes.fth", 1, 20)));
-        Assert.StartsWith("```forth\n2 CONSTANT POINT-SIZE\n```\n", Hover(await server.Ask("textDocument/hover", "sizes.fth", 6, 16)));
-        Assert.StartsWith("```forth\nCONSTANT ROW-SIZE\n```\n\nIts value isn't known without running the program.\n", Hover(await server.Ask("textDocument/hover", "sizes.fth", 8, 14)));
+        Assert.StartsWith("```forth\n7 constant SEVEN\n```\n", Hover(await server.Ask("textDocument/hover", "sizes.fth", 2, 19)));
+        Assert.StartsWith("```forth\nconstant DOUBLED\n```\n\nIts value isn't known without running the program.\n", Hover(await server.Ask("textDocument/hover", "sizes.fth", 1, 20)));
+        Assert.StartsWith("```forth\n2 constant POINT-SIZE\n```\n", Hover(await server.Ask("textDocument/hover", "sizes.fth", 6, 16)));
+        Assert.StartsWith("```forth\nconstant ROW-SIZE\n```\n\nIts value isn't known without running the program.\n", Hover(await server.Ask("textDocument/hover", "sizes.fth", 8, 14)));
         Assert.Equal(0, await server.Exit());
     }
 
@@ -790,16 +790,26 @@ public class InspectingTests {
             (1, $"station.fth:3:5: warning: LOG-FOLDER says ( -- addr u ) but leaves 4 items. [stack-comment]\n{unknown}station.fth:6:5: warning: LOG-FOLDER says ( -- addr u ) but leaves 4 items. [stack-comment]\n{elsewhere}station.fth:10:5: warning: LIBC says ( -- addr u ) but leaves 4 items. [stack-comment]\nstation.fth:16:5: warning: MARGIN says ( -- n ) but leaves 2 items. [stack-comment]\n"),
             await Check(workspace, "station.fth", cancellation)
         );
-        Assert.Equal((0, ""), await Run(workspace, ["--format", "--check", "station.fth"], cancellation));
+        Assert.Equal((0, ""), Formatted.WithoutCase(await Run(workspace, ["--format", "--check", "station.fth"], cancellation)));
 
         await using var server = await LanguageClient.Start(workspace, cancellation);
 
         await server.Open("station.fth");
 
-        Assert.StartsWith("```forth\nCONSTANT WINDOWS?\n```\n\nIts value depends on the platform that the program runs on.\n", Hover(await server.Ask("textDocument/hover", "station.fth", 1, 2)));
+        Assert.StartsWith("```forth\nconstant WINDOWS?\n```\n\nIts value depends on the platform that the program runs on.\n", Hover(await server.Ask("textDocument/hover", "station.fth", 1, 2)));
         Assert.StartsWith("```forth\n: LOG-DRIVE ( -- char )\n```\n", Hover(await server.Ask("textDocument/hover", "station.fth", 3, 7)));
         Assert.StartsWith("```forth\n: LOG-OWNER ( -- n )\n```\n", Hover(await server.Ask("textDocument/hover", "station.fth", 6, 7)));
         Assert.Equal(0, await server.Exit());
+    }
+
+    [Theory(Timeout = 60_000)]
+    [InlineData("Packages/net/net.fth")]
+    [InlineData("Packages/sqlite/sqlite.fth")]
+    public async Task AFirstPartyPackageIsReadInItsWordList(string file) {
+        var cancellation = TestContext.Current.CancellationToken;
+
+        Assert.Equal((0, ""), await Check(Suite.Root, file, cancellation));
+        Assert.Equal((0, ""), Formatted.WithoutCase(await Run(Suite.Root, ["--format", "--check", file], cancellation)));
     }
 
     [Fact(Timeout = 60_000)]
@@ -820,7 +830,7 @@ public class InspectingTests {
         }
 
         Assert.Equal((0, ""), await Check(Suite.Root, file, cancellation));
-        Assert.Equal((0, ""), await Run(Suite.Root, ["--format", "--check", file], cancellation));
+        Assert.Equal((0, ""), Formatted.WithoutCase(await Run(Suite.Root, ["--format", "--check", file], cancellation)));
 
         await using var server = await LanguageClient.Start(Suite.Root, cancellation);
         var diagnostics = await server.Open(file, probed);

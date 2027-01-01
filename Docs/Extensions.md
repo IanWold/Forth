@@ -168,8 +168,8 @@ A package compiles against the built-in words alone, so nothing that a program d
 ```forth
 REQUIRE turtle
 ORDER
-\ Search order: FORTH turtle
-\ Compilation: FORTH
+\ Search order: forth turtle
+\ Compilation: forth
 ```
 
 `serial` for serial ports and `sqlite` for SQLite come the same way, and so does `net` for HTTP, though `net` puts its words in the `NET` word list beside the built-in sockets, so `ALSO NET` follows `REQUIRE net`. [Packages](Packages.md) covers using and writing them, and [Making it a package](#making-it-a-package), below, turns a library into one.
@@ -417,7 +417,7 @@ ISBN? ( addr u -- flag )
 Leaves true if the string is an ISBN-13 or an ISBN-10 whose check digit is right.
 An ISBN-10's check digit can be X, for 10, in either case, and anything else that isn't a digit, such as a hyphen, is skipped.
 
-ISBN? is in the isbn package, so REQUIRE isbn first.
+ISBN? is in the isbn package, so require isbn first.
 ```
 
 Commit the `packages` folder and `project.lock` along with the program, so that it still runs if the package's repository changes or goes away. `--get --check` then checks the `packages` folder against `project.lock`, without git or the network:

@@ -49,7 +49,7 @@ With nothing left to read, `KEY` throws -39, so a program run with no input says
 $ printf 'n' | ians-forth backups.fth
 Delete the old backups? (y/n) Keeping them
 $ ians-forth backups.fth < /dev/null
-Delete the old backups? (y/n) backups.fth:2:1: error: KEY: End of input. [-39]
+Delete the old backups? (y/n) backups.fth:2:1: error: key: End of input. [-39]
   at ANSWER (backups.fth:1:54)
 ```
 

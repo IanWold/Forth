@@ -96,7 +96,7 @@ internal static class PortabilityCommand {
         Console.Out.WriteLine();
 
         if (guessing) {
-            Console.Out.WriteLine("Some of the program can't be followed without running it, such as the words that its own defining words or EVALUATE make, so there may be more.");
+            Console.Out.WriteLine("Some of the program can't be followed without running it, such as the words that its own defining words or evaluate make, so there may be more.");
         }
 
         Console.Out.WriteLine($"Behavior that the standard leaves to each system, such as the size of a cell, isn't in this report: {Differences}");
@@ -114,7 +114,7 @@ internal static class PortabilityCommand {
             Origin.Package => $"The {first.Package} package:",
             Origin.Platform when first.Package is not null => $"Tied to the platform through {first.Platform}, in the {first.Package} package:",
             Origin.Platform => $"Tied to the platform through {first.Platform}:",
-            Origin.Tested => "Tested for with [DEFINED] or [UNDEFINED], so the program may define them where they're missing:",
+            Origin.Tested => "Tested for with [defined] or [undefined], so the program may define them where they're missing:",
             _ => "Not known without running the program:",
         });
 

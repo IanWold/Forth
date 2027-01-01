@@ -5,7 +5,7 @@ namespace Forth;
 internal static partial class Words {
     private static WordSet SourceWords() => new("Input source") {
         // Input source
-        ["SOURCE", """
+        ["source", """
             ( -- addr u )
 
             Leaves the line of text that Ian's Forth is reading, as a string.
@@ -22,7 +22,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        [">IN", """
+        [">in", """
             ( -- addr )
 
             Leaves the address of a cell that says how far along the line Ian's Forth has read.
@@ -38,7 +38,7 @@ internal static partial class Words {
         ] =
             Constant(State.In),
 
-        ["SOURCE-ID", """
+        ["source-id", """
             ( -- 0 | -1 | fileid )
 
             Leaves a number that says where the text that Ian's Forth is reading comes from:
@@ -58,7 +58,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["EVALUATE", """
+        ["evaluate", """
             ( i*x addr u -- j*x )
 
             Runs a string as if you had typed it.
@@ -74,7 +74,7 @@ internal static partial class Words {
         ] =
             Region((state, address, length) => Interpreter.Evaluate(state, ReadText(state, address, length).ToString(), address)),
 
-        ["REFILL", """
+        ["refill", """
             ( -- flag )
 
             Reads the next line of text, so that a word can carry on reading from it.
@@ -92,7 +92,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SAVE-INPUT", """
+        ["save-input", """
             ( -- x1 ... xn n )
 
             Leaves numbers that say which part of the program Ian's Forth is reading, so that RESTORE-INPUT can go back there.
@@ -108,7 +108,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["RESTORE-INPUT", """
+        ["restore-input", """
             ( x1 ... xn n -- flag )
 
             Goes back to the part of the program that was saved by SAVE-INPUT.
@@ -143,7 +143,7 @@ internal static partial class Words {
             }),
 
         // Parsing
-        ["CHAR", """
+        ["char", """
             ( "name" -- char )
 
             Leaves the code of the first character of the text that follows it.
@@ -161,7 +161,7 @@ internal static partial class Words {
         ] =
             new(state => ReadCharacter(state, out var character) is Error error ? error : Literal(character)(state)),
 
-        ["[CHAR]", """
+        ["[char]", """
             ( -- char )
 
             Leaves the code of the first character of the text that follows it in a definition.
@@ -184,7 +184,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["PARSE", """
+        ["parse", """
             ( char "text" -- addr u )
 
             Reads the text that follows, up to the next char, and leaves it as a string.
@@ -210,7 +210,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["PARSE-NAME", """
+        ["parse-name", """
             ( "name" -- addr u )
 
             Reads the next word of text, up to a space, and leaves it as a string.
@@ -232,7 +232,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["WORD", """
+        ["word", """
             ( char "text" -- addr )
 
             Reads the text that follows, up to the next char, and leaves it as a counted string.
@@ -266,7 +266,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        [">NUMBER", """
+        [">number", """
             ( ud1 addr1 u1 -- ud2 addr2 u2 )
 
             Turns the digits at the start of a string into a number.
@@ -369,7 +369,7 @@ internal static partial class Words {
             Immediate(SkipLine),
 
         // Conditional compilation
-        ["[IF]", """
+        ["[if]", """
             ( flag -- )
 
             Runs the code that follows only if the flag is true.
@@ -395,7 +395,7 @@ internal static partial class Words {
                 return state.Stack.Pop() == 0 ? Skip(state, toElse: true) : Result.Ok;
             }),
 
-        ["[ELSE]", """
+        ["[else]", """
             ( -- )
 
             Goes between [IF] and [THEN], to separate the code that runs if the flag is true from the code that runs if it's false.
@@ -407,7 +407,7 @@ internal static partial class Words {
         ] =
             Immediate(state => Skip(state, toElse: false)),
 
-        ["[THEN]", """
+        ["[then]", """
             ( -- )
 
             Marks the end of the code that's controlled by [IF].
@@ -419,7 +419,7 @@ internal static partial class Words {
         ] =
             Immediate(_ => Result.Ok),
 
-        ["[DEFINED]", """
+        ["[defined]", """
             ( "name" -- flag )
 
             Tests whether there's a word with the name that follows.
@@ -435,7 +435,7 @@ internal static partial class Words {
         ] =
             Immediate(state => Defined(state, defined: true)),
 
-        ["[UNDEFINED]", """
+        ["[undefined]", """
             ( "name" -- flag )
 
             Tests whether there's no word with the name that follows.
@@ -469,15 +469,15 @@ internal static partial class Words {
                 continue;
             }
 
-            if (token.Equals("[IF]", StringComparison.OrdinalIgnoreCase)) {
+            if (token.Equals("[if]", StringComparison.OrdinalIgnoreCase)) {
                 depth++;
             }
-            else if (token.Equals("[ELSE]", StringComparison.OrdinalIgnoreCase)) {
+            else if (token.Equals("[else]", StringComparison.OrdinalIgnoreCase)) {
                 if (depth == 0 && toElse) {
                     return Result.Ok;
                 }
             }
-            else if (token.Equals("[THEN]", StringComparison.OrdinalIgnoreCase)) {
+            else if (token.Equals("[then]", StringComparison.OrdinalIgnoreCase)) {
                 if (depth-- == 0) {
                     return Result.Ok;
                 }

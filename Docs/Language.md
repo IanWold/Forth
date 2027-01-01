@@ -6,11 +6,13 @@ The text interpreter reads its input a word at a time. A word is any run of char
 
 A word that isn't found is read as a number, as [Numbers](#numbers) describes, and left on the stack, or compiled as a literal. One that isn't a number either throws -13, as [Errors](Errors.md#-13-undefined-word) explains. Since the search comes first, a definition whose name looks like a number is found in place of the number.
 
-Names ignore case, with Unicode's simple case folding, which turns one character into one character, so `dup` is `DUP` and `café` is `CAFÉ`, while `straße` and `STRASSE` stay different:
+Names ignore case, with Unicode's simple case folding, which turns one character into one character, so `dup` is `DUP` and `café` is `CAFÉ`, while `straße` and `STRASSE` stay different. Ian's Forth's own words are stored in lowercase, so `words`, `see`, the help and messages show them that way, however a program writes them. A word of the program's own is shown as it was defined:
 
 ```forth
 : GREET ( -- )  ." Hello" ;
 greet  \ Hello
+s" greet" find-name name>string type  \ GREET
+s" DUP" find-name name>string type  \ dup
 ```
 
 `:` starts compiling a definition, and `;` ends it. Inside a definition, `[` goes back to interpreting and `]` carries on compiling, and an immediate word runs even while compiling, which is how `IF` and `."` do their work. `STATE` holds 0 while interpreting and -1 while compiling. A definition is found only once its `;` has run, so a word can use an older word with the same name, and `RECURSE` calls the definition being compiled. Defining a word with the name of a built-in word warns that it replaces it, words compiled before keep the old one, and the built-in immediate words, such as `IF` and `;`, can't be redefined at all.
@@ -124,8 +126,8 @@ Every definition goes in a word list, and the search order is the word lists tha
 
 ```forth
 ORDER
-\ Search order: FORTH
-\ Compilation: FORTH
+\ Search order: forth
+\ Compilation: forth
 ```
 
 `ALSO` and a word list's name put that word list first in the order, as `ALSO JSON` does for the JSON words, and `PREVIOUS` takes the first one away again. `ONLY` leaves `FORTH-WORDLIST` alone, which is the smallest search order, and `GET-ORDER` and `SET-ORDER` read and set the whole order. `VOCABULARY` makes a word list with a name, and `WORDLIST` one without. The order holds as many word lists as memory allows.

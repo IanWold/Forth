@@ -233,13 +233,13 @@ internal static partial class Packages {
 
     private static string Undeclared(State state, Home home, Scope scope, string name) {
         if (scope.Name is { } package) {
-            return $"{package} requires {name}, but {package}'s project.fth doesn't depend on it. A package can only require what its project.fth depends on, so {package}'s author has to add a DEPENDS line for {name}.";
+            return $"{package} requires {name}, but {package}'s project.fth doesn't depend on it. A package can only require what its project.fth depends on, so {package}'s author has to add a depends line for {name}.";
         }
 
         var start = home.User ? $"Package not found: {name}. Your packages folder doesn't have it" : $"Package not found: {name}. project.fth doesn't depend on it";
 
         return Beside(state, name) is { } where
-            ? $"{start}. There's a file named {name} {where}, and to load it instead, write REQUIRE ./{name}."
+            ? $"{start}. There's a file named {name} {where}, and to load it instead, write require ./{name}."
             : home.User
                 ? $"{start}, so get it with ians-forth --get {name} URL TAG."
                 : $"{start}, so add it with ians-forth --get {name} URL TAG.";
@@ -721,7 +721,7 @@ internal static partial class Packages {
     }
 
     private static void WriteLock(string path, List<Choice> chosen) {
-        var text = new StringBuilder("\\ ians-forth --get wrote this file. REQUIRE, --build and --get --check compare each package's files with it.\n");
+        var text = new StringBuilder("\\ ians-forth --get wrote this file. require, --build and --get --check compare each package's files with it.\n");
 
         foreach (var choice in chosen) {
             text.Append($"{choice.Name} {choice.Source.Url} {choice.Tag} {choice.Commit} {choice.Hash}\n");
@@ -832,7 +832,7 @@ internal static partial class Packages {
     }
 
     private static void Depend(string path, Dependency dependency) {
-        var line = $"DEPENDS {dependency.Name} {dependency.Url} {dependency.Tag}";
+        var line = $"depends {dependency.Name} {dependency.Url} {dependency.Tag}";
         List<string> lines = File.Exists(path) ? [.. File.ReadAllLines(path)] : [];
         var at = lines.FindIndex(text =>
             text.Split((char[]?)null, 3, StringSplitOptions.RemoveEmptyEntries) is [var word, var name, ..]

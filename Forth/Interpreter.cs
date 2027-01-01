@@ -258,16 +258,16 @@ internal partial class Interpreter : IDebugger {
         foreach (var control in state.Compiler.Control) {
             switch (control) {
                 case ColonSys { Definition: var definition }:
-                    open.Add(definition.Named ? $": {definition.Word.Name}" : ":NONAME");
+                    open.Add(definition.Named ? $": {definition.Word.Name}" : ":noname");
                     break;
 
-                case Orig { Opener: "WHILE" }:
+                case Orig { Opener: "while" }:
                     waiting++;
                     break;
 
                 case Dest:
                     open.Add(control.Opener);
-                    open.AddRange(Enumerable.Repeat("WHILE", waiting));
+                    open.AddRange(Enumerable.Repeat("while", waiting));
                     waiting = 0;
                     break;
 
@@ -323,7 +323,7 @@ internal partial class Interpreter : IDebugger {
 
         var prefix = line[start..cursor];
 
-        if (line[..start].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) is [.., var previous] && previous.ToUpperInvariant() is "INCLUDE" or "REQUIRE") {
+        if (line[..start].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) is [.., var previous] && previous.ToLowerInvariant() is "include" or "require") {
             var name = Path.GetFileName(prefix);
             var folder = prefix[..^name.Length];
             var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
@@ -654,7 +654,7 @@ internal partial class Interpreter : IDebugger {
     public Result EachLine(string code) {
         var restores = SaveRestores();
 
-        user.Enter($":NONAME {code}");
+        user.Enter($":noname {code}");
         state.Reload();
 
         return Finish(Guard(() => {
@@ -1005,7 +1005,7 @@ internal partial class Interpreter : IDebugger {
 
             if (state.Job.Trial is { } trial && ReferenceEquals(trial.Source, source)) {
                 state.Job.Trial = null;
-                return Errors.Mismatch("Unclosed T{.").At($"{Words.Shown(source.FullPath)}:{trial.Number}:{trial.Start + 1}");
+                return Errors.Mismatch("Unclosed t{.").At($"{Words.Shown(source.FullPath)}:{trial.Number}:{trial.Start + 1}");
             }
 
             return Result.Ok;
@@ -1138,7 +1138,7 @@ internal partial class Interpreter : IDebugger {
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Inspect(Word word) {
-        if (!Highlighter.IsBuiltIn(word) || !word.Immediate && word.Name is not (":" or ":NONAME")) {
+        if (!Highlighter.IsBuiltIn(word) || !word.Immediate && word.Name is not (":" or ":noname")) {
             throw new Refusal(Errors.Inspecting());
         }
     }

@@ -2,7 +2,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet TerminalWords() => new("Terminal") {
-        ["FG", """
+        ["fg", """
             ( color -- )
 
             Prints what follows in the color, until DEFAULT-COLOR or another FG.
@@ -26,7 +26,7 @@ internal static partial class Words {
         ] =
             Paint(background: false),
 
-        ["BG", """
+        ["bg", """
             ( color -- )
 
             Prints what follows on a background of the color, until DEFAULT-COLOR or another BG.
@@ -44,7 +44,7 @@ internal static partial class Words {
         ] =
             Paint(background: true),
 
-        ["BLACK", """
+        ["black", """
             ( -- color )
 
             Leaves the color black, for FG and BG.
@@ -61,7 +61,7 @@ internal static partial class Words {
         ] =
             Constant(0),
 
-        ["RED", """
+        ["red", """
             ( -- color )
 
             Leaves the color red, for FG and BG.
@@ -78,7 +78,7 @@ internal static partial class Words {
         ] =
             Constant(1),
 
-        ["GREEN", """
+        ["green", """
             ( -- color )
 
             Leaves the color green, for FG and BG.
@@ -95,7 +95,7 @@ internal static partial class Words {
         ] =
             Constant(2),
 
-        ["YELLOW", """
+        ["yellow", """
             ( -- color )
 
             Leaves the color yellow, for FG and BG.
@@ -112,7 +112,7 @@ internal static partial class Words {
         ] =
             Constant(3),
 
-        ["BLUE", """
+        ["blue", """
             ( -- color )
 
             Leaves the color blue, for FG and BG.
@@ -129,7 +129,7 @@ internal static partial class Words {
         ] =
             Constant(4),
 
-        ["MAGENTA", """
+        ["magenta", """
             ( -- color )
 
             Leaves the color magenta, a purplish pink, for FG and BG.
@@ -146,7 +146,7 @@ internal static partial class Words {
         ] =
             Constant(5),
 
-        ["CYAN", """
+        ["cyan", """
             ( -- color )
 
             Leaves the color cyan, a greenish blue, for FG and BG.
@@ -163,7 +163,7 @@ internal static partial class Words {
         ] =
             Constant(6),
 
-        ["WHITE", """
+        ["white", """
             ( -- color )
 
             Leaves the color white, for FG and BG.
@@ -180,7 +180,7 @@ internal static partial class Words {
         ] =
             Constant(7),
 
-        ["BRIGHT", """
+        ["bright", """
             ( color1 -- color2 )
 
             Leaves a lighter version of one of the eight colors from BLACK to WHITE, which most terminals show more vividly.
@@ -206,7 +206,7 @@ internal static partial class Words {
                 var color = state.Stack.Pop();
 
                 if (color is < 0 or > 15) {
-                    return Errors.Argument($"Requires one of the colors from BLACK to WHITE, not {color}.");
+                    return Errors.Argument($"Requires one of the colors from black to white, not {color}.");
                 }
 
                 state.Stack.Push(color | 8);
@@ -214,7 +214,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["RGB", """
+        ["rgb", """
             ( u1 u2 u3 -- color )
 
             Leaves the color with red u1, green u2 and blue u3, each from 0 to 255, for FG and BG.
@@ -251,7 +251,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["BOLD", """
+        ["bold", """
             ( -- )
 
             Prints what follows in bold, until DEFAULT-COLOR.
@@ -268,7 +268,7 @@ internal static partial class Words {
         ] =
             Style("1"),
 
-        ["DIM", """
+        ["dim", """
             ( -- )
 
             Prints what follows fainter than usual, until DEFAULT-COLOR.
@@ -285,7 +285,7 @@ internal static partial class Words {
         ] =
             Style("2"),
 
-        ["ITALIC", """
+        ["italic", """
             ( -- )
 
             Prints what follows in italics, until DEFAULT-COLOR.
@@ -302,7 +302,7 @@ internal static partial class Words {
         ] =
             Style("3"),
 
-        ["UNDERLINE", """
+        ["underline", """
             ( -- )
 
             Underlines what follows, until DEFAULT-COLOR.
@@ -318,7 +318,7 @@ internal static partial class Words {
         ] =
             Style("4"),
 
-        ["INVERSE", """
+        ["inverse", """
             ( -- )
 
             Swaps the colors of the text and its background for what follows, until DEFAULT-COLOR.
@@ -335,7 +335,7 @@ internal static partial class Words {
         ] =
             Style("7"),
 
-        ["STRIKETHROUGH", """
+        ["strikethrough", """
             ( -- )
 
             Draws a line through what follows, until DEFAULT-COLOR.
@@ -352,7 +352,7 @@ internal static partial class Words {
         ] =
             Style("9"),
 
-        ["BLINK", """
+        ["blink", """
             ( -- )
 
             Makes what follows blink, until DEFAULT-COLOR.
@@ -369,7 +369,7 @@ internal static partial class Words {
         ] =
             Style("5"),
 
-        ["DEFAULT-COLOR", """
+        ["default-color", """
             ( -- )
 
             Goes back to the terminal's own colors and ends every style, so what follows is printed plainly.
@@ -385,7 +385,7 @@ internal static partial class Words {
         ] =
             Style("0"),
 
-        ["FORM", """
+        ["form", """
             ( -- u1 u2 )
 
             Leaves the number of rows u1 and columns u2 the terminal shows.
@@ -417,7 +417,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["CURSOR-HIDE", """
+        ["cursor-hide", """
             ( -- )
 
             Hides the cursor, which stops it flickering over a screen that a program redraws, such as a game or a progress bar.
@@ -435,7 +435,7 @@ internal static partial class Words {
         ] =
             Write(state => state.Output.ShowCursor(false)),
 
-        ["CURSOR-SHOW", """
+        ["cursor-show", """
             ( -- )
 
             Shows the cursor again after CURSOR-HIDE.
@@ -451,7 +451,7 @@ internal static partial class Words {
         ] =
             Write(state => state.Output.ShowCursor(true)),
 
-        ["ALTERNATE-SCREEN", """
+        ["alternate-screen", """
             ( -- )
 
             Switches the terminal to its second screen, which starts empty, so a full-screen program such as an editor or a game can draw on it without losing what was on the screen before.
@@ -470,7 +470,7 @@ internal static partial class Words {
         ] =
             Write(state => state.Output.ShowAlternate(true)),
 
-        ["MAIN-SCREEN", """
+        ["main-screen", """
             ( -- )
 
             Switches the terminal back to its main screen after ALTERNATE-SCREEN, which shows what was there before.
@@ -486,7 +486,7 @@ internal static partial class Words {
         ] =
             Write(state => state.Output.ShowAlternate(false)),
 
-        ["PAGE", """
+        ["page", """
             ( -- )
 
             Clears the screen, and moves to the top left corner.
@@ -498,7 +498,7 @@ internal static partial class Words {
         ] =
             Write(state => state.Output.Clear()),
 
-        ["AT-XY", """
+        ["at-xy", """
             ( n1 n2 -- )
 
             Moves to column n1 and row n2 on the screen, so that the next thing that's printed goes there.
@@ -528,7 +528,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["AT-DELTAXY", """
+        ["at-deltaxy", """
             ( n1 n2 -- )
 
             Moves the cursor n1 columns to the right and n2 rows down from where it is, or left and up for negative numbers, so that the next thing that's printed goes there.
@@ -576,7 +576,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SAVE-CURSOR-POSITION", """
+        ["save-cursor-position", """
             ( -- )
 
             Remembers where the cursor is, so that RESTORE-CURSOR-POSITION can go back there.
@@ -594,7 +594,7 @@ internal static partial class Words {
         ] =
             Write(state => state.Output.Control("\e7")),
 
-        ["RESTORE-CURSOR-POSITION", """
+        ["restore-cursor-position", """
             ( -- )
 
             Moves the cursor back to where SAVE-CURSOR-POSITION remembered it.
@@ -629,7 +629,7 @@ internal static partial class Words {
         };
 
         if (codes is null) {
-            return Errors.Argument($"Requires a color, such as RED or one from RGB, not {color}.");
+            return Errors.Argument($"Requires a color, such as red or one from rgb, not {color}.");
         }
 
         state.Output.Style(codes);

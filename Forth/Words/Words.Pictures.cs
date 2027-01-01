@@ -6,7 +6,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet PictureWords() => new("Pictures") {
-        ["PLOT", """
+        ["plot", """
             ( xt -- ) ( F: r1 r2 -- )
 
             Draws a graph of the word with the execution token xt, for x from r1 to r2.
@@ -88,7 +88,7 @@ internal static partial class Words {
                 return Plot(state, values, columns, rows, "Requires a word that leaves a finite number for some x from r1 to r2.");
             }),
 
-        ["PLOT-DATA", """
+        ["plot-data", """
             ( addr u -- )
 
             Draws a line graph of the u floating-point numbers in the cells starting at addr, from the first on the left to the last on the right.
@@ -132,7 +132,7 @@ internal static partial class Words {
                 return Plot(state, values.Length == 1 ? [values[0], values[0]] : values, columns, rows, "Requires at least one finite number.");
             }),
 
-        ["HISTOGRAM", """
+        ["histogram", """
             ( addr u1 u2 -- )
 
             Shares the range of the u1 floating-point numbers in the cells starting at addr into u2 parts of the same width, and draws a bar for each part as long as the count of numbers in it.
@@ -248,7 +248,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["BAR-CHART", """
+        ["bar-chart", """
             ( table -- )
 
             Draws a bar for each key in the table, as long as the number stored under it, with the key on the left and the number after the bar.
@@ -298,7 +298,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SAVE-CHART", """
+        ["save-chart", """
             ( addr u -- )
 
             Saves the last chart that PLOT, PLOT-DATA, HISTOGRAM or BAR-CHART drew in this task in the file named by the string, as a PNG or an SVG picture, whichever the name ends in.
@@ -326,7 +326,7 @@ internal static partial class Words {
         ] =
             Text((state, name) => {
                 if (state.Job.Chart is not { } chart) {
-                    return Errors.Argument("Requires a chart, so draw one first with PLOT, PLOT-DATA, HISTOGRAM or BAR-CHART.");
+                    return Errors.Argument("Requires a chart, so draw one first with plot, plot-data, histogram or bar-chart.");
                 }
 
                 if (name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)) {
@@ -344,7 +344,7 @@ internal static partial class Words {
                 return SavePicture(state, name, chart.ToPng());
             }),
 
-        ["CHART>SVG", """
+        ["chart>svg", """
             ( -- addr u )
 
             Leaves the last chart that PLOT, PLOT-DATA, HISTOGRAM or BAR-CHART drew in this task as the text of an SVG picture, the same picture that SAVE-CHART saves in a file ending in .svg.
@@ -375,7 +375,7 @@ internal static partial class Words {
         ] =
             new(state => {
                 if (state.Job.Chart is not { } chart) {
-                    return Errors.Argument("Requires a chart, so draw one first with PLOT, PLOT-DATA, HISTOGRAM or BAR-CHART.");
+                    return Errors.Argument("Requires a chart, so draw one first with plot, plot-data, histogram or bar-chart.");
                 }
 
                 if (state.Transient(chart.ToSvg(), out var address, out var length) is Error error) {
@@ -387,7 +387,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SPARKLINE", """
+        ["sparkline", """
             ( addr u -- )
 
             Prints the u numbers in the cells starting at addr as a row of bars, one for each number, from ▁ for the smallest to █ for the largest.
@@ -441,7 +441,7 @@ internal static partial class Words {
                 state.Output.Write(bars);
             }),
 
-        ["DRAWING-SIZE", """
+        ["drawing-size", """
             ( n -- u1 u2 )
 
             Leaves the columns u1 and rows u2 of characters that a drawing can fill, keeping n columns free beside it for labels.
@@ -471,7 +471,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["BRAILLE-LINES", """
+        ["braille-lines", """
             ( addr1 u1 addr2 u2 u3 -- ) ( F: r1 r2 r3 r4 -- )
 
             Draws the u1 lines at addr1 as lines of dots, in the u2 characters at addr2, which are rows of u3 characters each.
@@ -546,7 +546,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["STROKE", """
+        ["stroke", """
             ( u1 addr u2 u3 -- ) ( F: r1 r2 r3 r4 r5 -- )
 
             Draws a line r5 pixels wide, from the point at x r1 and y r2 to the one at x r3 and y r4, in the gray u1, on the picture in the u2 cells at addr, which are rows of u3 pixels each.

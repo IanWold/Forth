@@ -20,15 +20,15 @@ PAUSE PAUSE
 PORTER ' JOIN CATCH . CR
 OVEN KILL  WAITER AWAKEN  ORDERS CLOSE-CHANNEL  COOK JOIN  WAITER JOIN
 .TASKS
-\ Output: OPERATOR  running
+\ Output: operator  running
 \ Output: COOK      waiting  waits to receive
-\ Output: OVEN      waiting  waits in MS, 60 s left
-\ Output: WAITER    waiting  waits for AWAKEN
+\ Output: OVEN      waiting  waits in ms, 60 s left
+\ Output: WAITER    waiting  waits for awaken
 \ Output: PORTER    failed
 \ Output: CLEANER   ended
 \ Output: SPARE     made
 \ Output: -10
-\ Output: OPERATOR  running
+\ Output: operator  running
 \ Output: COOK      ended
 \ Output: OVEN      cancelled
 \ Output: WAITER    ended

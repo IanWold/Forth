@@ -180,7 +180,7 @@ internal static class FormatCommand {
 
     private static void Report(string file, Formatted formatted) {
         var shown = Words.Shown(file);
-        var changes = formatted.Changes.Select(change => (change.Line, change.Column, Text: $"{shown}:{change.Line + 1}:{change.Column}: {Theme.Paint("warning:", Role.Warning, Theme.OnErrors)} {change.Message} [format]"));
+        var changes = formatted.Changes.Select(change => (change.Line, change.Column, Text: $"{shown}:{change.Line + 1}:{change.Column}: {Theme.Paint("warning:", Role.Warning, Theme.OnErrors)} {change.Message} [{change.Code}]"));
         var notes = formatted.Left.Select(left => (Line: left.First, Column: 1, Text: $"{shown}:{left.First + 1}:1: {Theme.Paint("note:", Role.Faint, Theme.OnErrors)} Left as written{(left.Last > left.First ? $" through line {left.Last + 1}" : "")}, since {left.Reason}. [format]"));
 
         foreach (var (_, _, text) in changes.Concat(notes).OrderBy(message => message.Line).ThenBy(message => message.Column)) {

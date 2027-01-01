@@ -17,6 +17,7 @@ public class McpTests {
         { "search_words", """{"text":"read a line"}""", ["--search", "read a line"] },
         { "describe_word", """{"name":"[']"}""", ["--help", "[']"] },
         { "describe_word", """{"name":"PUMPKIN"}""", ["--help", "PUMPKIN"] },
+        { "describe_word", """{"name":"Dup"}""", ["--help", "Dup"] },
         { "list_words", "{}", ["--words"] },
         { "list_words", """{"set":"tasks"}""", ["--words", "tasks"] },
         { "check_files", """{"files":["broken.fth","garden.fth"]}""", ["--check", "broken.fth", "garden.fth"] },

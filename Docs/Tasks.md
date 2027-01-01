@@ -85,7 +85,7 @@ Without the scope, a sale that throws between `GET` and `RELEASE` keeps the mute
 ```forth
 : CARELESS-SALE ( -- )  STOCK-LOCK GET  1 0 / SELL  STOCK-LOCK RELEASE ;
 ' CARELESS-SALE CLERK-A START-TASK  CLERK-A ' JOIN CATCH .  \ -10
-STOCK-LOCK GET  \ GET: No task can run: OPERATOR waits for a mutex.
+STOCK-LOCK GET  \ GET: No task can run: operator waits for a mutex.
 ```
 
 Some state belongs to each task rather than to all of them, such as the customer that a clerk is serving. A user variable has a copy in each task, as `BASE` does, so each task has a number base of its own. `+USER` makes one of so many address units, and `$USER` makes one for a string, which is given back when its task ends, so it leaves nothing allocated. `HIS` leaves the address of another task's copy:
@@ -213,7 +213,7 @@ Nothing sends to `JOBS` or closes it, and nothing wakes `WATCHER` with `AWAKEN`:
 
 ```console
 $ ians-forth stuck.fth; echo $?
-No task can run: WORKER waits to receive, WATCHER waits for AWAKEN.
+No task can run: WORKER waits to receive, WATCHER waits for awaken.
 1
 ```
 

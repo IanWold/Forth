@@ -15,19 +15,19 @@ internal static partial class ReferencePage {
 
         if (set.Layer == Layers.Package) {
             page.Append($"\nThese are the words in the {set.Package} package for Ian's Forth, with the help that `ians-forth --help` prints for each one.\n");
-            page.Append($"\nA program whose project.fth depends on the package types `REQUIRE {set.Package}` before using them.\n");
+            page.Append($"\nA program whose project.fth depends on the package types `require {set.Package}` before using them.\n");
         }
         else {
             page.Append($"\nThese are the words in the {set.Name} word set of Ian's Forth, with the help that `ians-forth --help` prints for each one.\n");
 
-            if (set.Package is null && set.WordList != "FORTH") {
-                page.Append($"\nApart from `{set.WordList}` itself, these words are in the {set.WordList} word list, so type `ALSO {set.WordList}` before using them.\n");
+            if (set.Package is null && set.WordList != "forth") {
+                page.Append($"\nApart from `{set.WordList}` itself, these words are in the {set.WordList} word list, so type `also {set.WordList}` before using them.\n");
             }
 
             if (set.Package is { } package) {
                 page.Append(set.WordList == package
-                    ? $"\nThese words are in the {package} package, which comes with Ian's Forth, so type `REQUIRE {package}` before using them.\n"
-                    : $"\nThese words are in the {package} package, which comes with Ian's Forth, and go in the {set.WordList} word list, so type `REQUIRE {package}` and `ALSO {set.WordList}` before using them.\n"
+                    ? $"\nThese words are in the {package} package, which comes with Ian's Forth, so type `require {package}` before using them.\n"
+                    : $"\nThese words are in the {package} package, which comes with Ian's Forth, and go in the {set.WordList} word list, so type `require {package}` and `also {set.WordList}` before using them.\n"
                 );
             }
         }

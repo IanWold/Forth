@@ -7,8 +7,8 @@ internal static class Checker {
         FloatValue => Effect.PushFloat,
         Deferred => Effect.Unknown,
         { Description.Length: 0 } => Effect.Unknown,
-        { Name: "ABORT" or "QUIT" or "BYE" or "(BYE)" } => Effect.Ends,
-        { Name: "THROW" } => Effect.Throws,
+        { Name: "abort" or "quit" or "bye" or "(bye)" } => Effect.Ends,
+        { Name: "throw" } => Effect.Throws,
         { Description: var description } => Contract.Parse(description.IndexOf('\n') is var end and >= 0 ? description.AsSpan(0, end) : description) ?? Effect.Unknown,
     };
 
@@ -90,7 +90,7 @@ internal static class Checker {
         state.Warn($"{label} says {string.Join(' ', comment.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))} but {warning}.", "stack-comment", definition.Owner.Line, definition.Column);
 
         static string Name(Word word) =>
-            word.Name.Length > 0 ? word.Name : ":NONAME";
+            word.Name.Length > 0 ? word.Name : ":noname";
 
         static string Others(ReadOnlySpan<char> comment) {
             if (comment.IndexOf(':') < 0) {

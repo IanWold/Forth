@@ -2,7 +2,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet DirectoryWords() => new("Directories and paths") {
-        ["GET-DIR", """
+        ["get-dir", """
             ( addr1 u1 -- addr2 u2 )
 
             Puts the name of the current folder in the buffer at addr1, which has room for u1 characters, and leaves it as a string.
@@ -32,7 +32,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["SET-DIR", """
+        ["set-dir", """
             ( addr u -- ior )
 
             Changes the current folder to the one with the name in the string.
@@ -69,7 +69,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["OPEN-DIR", """
+        ["open-dir", """
             ( addr u -- dirid ior )
 
             Opens the folder with the name in the string, so READ-DIR can read the names of the files and folders in it.
@@ -91,7 +91,7 @@ internal static partial class Words {
 
             See also: READ-DIR, CLOSE-DIR, GLOB
             """,
-            Lifetime.Caller("The folder id", "CLOSE-DIR")
+            Lifetime.Caller("The folder id", "close-dir")
         ] =
             Text((state, name) => {
                 var system = state.FileSystem;
@@ -109,7 +109,7 @@ internal static partial class Words {
 
                 return Result.Ok;
             }),
-        ["OPEN-DIR-EXECUTE", """
+        ["open-dir-execute", """
             ( i*x addr u xt -- j*x )
 
             Opens the folder with the name in the string, as OPEN-DIR does, runs the word with the execution token xt with the folder id on top of the stack, and closes the folder when xt ends, whether it returns or throws.
@@ -128,9 +128,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("folder id", "closed")
         ] =
-            Scoped("OPEN-DIR", Releasing("OPEN-DIR-EXECUTE", "CLOSE-DIR")),
+            Scoped("open-dir", Releasing("open-dir-execute", "close-dir")),
 
-        ["READ-DIR", """
+        ["read-dir", """
             ( addr u1 dirid -- u2 flag ior )
 
             Reads the name of the next file or folder in the folder that dirid stands for, which came from OPEN-DIR.
@@ -183,7 +183,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["CLOSE-DIR", """
+        ["close-dir", """
             ( dirid -- ior )
 
             Closes the folder that dirid stands for, which came from OPEN-DIR.
@@ -200,7 +200,7 @@ internal static partial class Words {
         ] =
             Take((state, id) => state.Stack.Push(state.CloseFolder(id) ? 0 : state.Ior(state.UnopenedFolder(Errors.CloseDirFailed, id)))),
 
-        ["MAKE-DIR", """
+        ["make-dir", """
             ( addr u -- ior )
 
             Makes a folder with the name in the string, along with any folders it goes in that aren't there yet.
@@ -224,7 +224,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["DELETE-DIR", """
+        ["delete-dir", """
             ( addr u -- ior )
 
             Deletes the folder with the name in the string.
@@ -250,7 +250,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["DELETE-TREE", """
+        ["delete-tree", """
             ( addr u -- ior )
 
             Deletes the folder with the name in the string, and everything in it.
@@ -279,7 +279,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["DIR-EXISTS?", """
+        ["dir-exists?", """
             ( addr u -- flag )
 
             Leaves true if there's a folder with the name in the string, or false if there isn't.
@@ -307,7 +307,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["FILENAME-MATCH?", """
+        ["filename-match?", """
             ( addr1 u1 addr2 u2 -- flag )
 
             Leaves true if the name in the first string matches the pattern in the second, or false if it doesn't.
@@ -332,7 +332,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["GLOB", """
+        ["glob", """
             ( addr u xt -- )
 
             Runs the word with the execution token xt on the name of every file and folder that matches the pattern in the string.
@@ -422,7 +422,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["EACH-PATH", """
+        ["each-path", """
             ( addr u xt -- ior )
 
             Runs the word with the execution token xt on every file, folder and link in the folder named by the string, and in every folder inside it.
@@ -567,7 +567,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["PATH-FILE", """
+        ["path-file", """
             ( -- n )
 
             Leaves the number that EACH-PATH gives its word for a file, which is 1.
@@ -584,7 +584,7 @@ internal static partial class Words {
         ] =
             Constant(PathFile),
 
-        ["PATH-DIR", """
+        ["path-dir", """
             ( -- n )
 
             Leaves the number that EACH-PATH gives its word for a folder, which is 2.
@@ -601,7 +601,7 @@ internal static partial class Words {
         ] =
             Constant(PathDir),
 
-        ["PATH-LINK", """
+        ["path-link", """
             ( -- n )
 
             Leaves the number that EACH-PATH gives its word for a link, which is 3.
@@ -619,7 +619,7 @@ internal static partial class Words {
         ] =
             Constant(PathLink),
 
-        ["SKIP-DIR", """
+        ["skip-dir", """
             ( -- n )
 
             Leaves 4, which the word that EACH-PATH runs leaves to skip what's in the folder it was just given.
@@ -639,7 +639,7 @@ internal static partial class Words {
         ] =
             Constant(SkipDir),
 
-        ["SKIP-ALL", """
+        ["skip-all", """
             ( -- n )
 
             Leaves 5, which the word that EACH-PATH runs leaves to stop the walk, and EACH-PATH then leaves 0, as it does when it reaches the end.
@@ -660,7 +660,7 @@ internal static partial class Words {
         ] =
             Constant(SkipAll),
 
-        ["BASENAME", """
+        ["basename", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the name at the end of a path, without the folders before it.
@@ -684,7 +684,7 @@ internal static partial class Words {
                 state.Stack.Push(address + start, length - start);
             }),
 
-        ["DIRNAME", """
+        ["dirname", """
             ( addr1 u1 -- addr1 u2 )
 
             Leaves the folders at the start of a path, up to and including the last /.
@@ -705,7 +705,7 @@ internal static partial class Words {
         ] =
             Region((state, address, length) => state.Stack.Push(address, LastSeparator(state.Memory.Span(address, length)) + 1)),
 
-        ["EXTENSION", """
+        ["extension", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the end of the name in a path from its last dot, such as .jpg, which usually says what kind of file it is.
@@ -739,7 +739,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["PATH-JOIN", """
+        ["path-join", """
             ( addr1 u1 addr2 u2 -- addr3 u3 )
 
             Leaves the path made of the first path and then the second, with a / between them.
@@ -781,7 +781,7 @@ internal static partial class Words {
                 return PushCodes(state, joined.AsSpan(0, at + secondLength));
             }),
 
-        ["PATH-CLEAN", """
+        ["path-clean", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the shortest path that leads where the path in the string does, worked out from the text alone, as Go's filepath.Clean does.
@@ -836,7 +836,7 @@ internal static partial class Words {
                 return PushText(state, clean.Length == 0 ? "." : clean);
             }),
 
-        ["FULL-PATH", """
+        ["full-path", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the full path of the path in the string, which starts from the top of the disk, so it leads to the same place from any folder.
@@ -866,7 +866,7 @@ internal static partial class Words {
                     : WorkingFolder.Gone()
             ),
 
-        ["RELATIVE-PATH", """
+        ["relative-path", """
             ( addr1 u1 addr2 u2 -- addr3 u3 )
 
             Leaves the path that leads from the folder in the second string to the place that the first leads to, so the first path is written from the second.
@@ -908,7 +908,7 @@ internal static partial class Words {
                     : PushText(state, OperatingSystem.IsWindows() ? relative.Replace('\\', '/') : relative);
             }),
 
-        ["REAL-PATH", """
+        ["real-path", """
             ( addr1 u1 -- addr2 u2 ior )
 
             Leaves the full path of the file or folder that the path in the string leads to, asking the system at each step, so it follows every link on the way, as other programs do.
@@ -1021,7 +1021,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["PROGRAM-PATH", """
+        ["program-path", """
             ( addr1 u1 -- addr2 u2 )
 
             Turns a path relative to the program's main file into a full path that the file words read, so a program finds its data files wherever it's run from.
@@ -1055,7 +1055,7 @@ internal static partial class Words {
                         : WorkingFolder.Gone()
             ),
 
-        ["PACKAGE-PATH", """
+        ["package-path", """
             ( addr1 u1 -- addr2 u2 )
 
             Turns a path relative to a package's folder into a full path that the file words read, so a package finds its own data files wherever the program that uses it is.
@@ -1080,7 +1080,7 @@ internal static partial class Words {
         ] =
             Immediate(state => {
                 if (state.Job.PackageFolder is not { } folder) {
-                    return new Error(Errors.Unsupported, "Only valid in a package's files, while REQUIRE loads them. A program finds its own files with PROGRAM-PATH.");
+                    return new Error(Errors.Unsupported, "Only valid in a package's files, while require loads them. A program finds its own files with program-path.");
                 }
 
                 if (!state.IsCompiling) {
@@ -1108,7 +1108,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["TEMP-FILE", """
+        ["temp-file", """
             ( -- addr u )
 
             Makes a new empty file in the system's folder for temporary files, with a name that no other file has, and leaves its path.
@@ -1141,7 +1141,7 @@ internal static partial class Words {
                     return new Error(Errors.FileError, $"Unable to make a temporary file: {exception.Message}");
                 }
             }),
-        ["TEMP-FILE-EXECUTE", """
+        ["temp-file-execute", """
             ( i*x xt -- j*x )
 
             Makes a new empty file for temporary files, as TEMP-FILE does, runs the word with the execution token xt with the file's path on top of the stack, and deletes the file when xt ends, whether it returns or throws.
@@ -1184,10 +1184,10 @@ internal static partial class Words {
                     return new Error(Errors.FileError, $"Unable to make a temporary file: {exception.Message}");
                 }
 
-                return Lending(state, "TEMP-FILE-EXECUTE", path, word);
+                return Lending(state, "temp-file-execute", path, word);
             }),
 
-        ["TEMP-DIR", """
+        ["temp-dir", """
             ( -- addr u )
 
             Makes a new empty folder in the system's folder for temporary files, with a name that nothing else there has, and leaves its path.
@@ -1219,7 +1219,7 @@ internal static partial class Words {
                     return new Error(Errors.FileError, $"Unable to make a temporary folder: {exception.Message}");
                 }
             }),
-        ["TEMP-DIR-EXECUTE", """
+        ["temp-dir-execute", """
             ( i*x xt -- j*x )
 
             Makes a new empty folder for temporary files, as TEMP-DIR does, runs the word with the execution token xt with the folder's path on top of the stack, and deletes the folder and everything in it when xt ends, whether it returns or throws.
@@ -1262,10 +1262,10 @@ internal static partial class Words {
                     return new Error(Errors.FileError, $"Unable to make a temporary folder: {exception.Message}");
                 }
 
-                return Lending(state, "TEMP-DIR-EXECUTE", path, word);
+                return Lending(state, "temp-dir-execute", path, word);
             }),
 
-        ["HOME-DIR", """
+        ["home-dir", """
             ( -- addr u )
 
             Leaves the path of your home folder, such as /home/ada on Linux, /Users/ada on macOS or C:\Users\ada on Windows.
@@ -1283,7 +1283,7 @@ internal static partial class Words {
         ] =
             new(state => UserFolder(state, "USERPROFILE")),
 
-        ["CONFIG-DIR", """
+        ["config-dir", """
             ( -- addr u )
 
             Leaves the path of the folder where programs keep their settings for you, such as ~/.config on Linux, ~/Library/Application Support on macOS, or AppData\Roaming on Windows.
@@ -1304,7 +1304,7 @@ internal static partial class Words {
         ] =
             new(state => UserFolder(state, "APPDATA", "XDG_CONFIG_HOME", "Library/Application Support", ".config")),
 
-        ["CACHE-DIR", """
+        ["cache-dir", """
             ( -- addr u )
 
             Leaves the path of the folder where programs keep files they can make again, such as downloads, so they don't have to fetch them every time.

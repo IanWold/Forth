@@ -8,7 +8,7 @@ Ian's Forth changes from one release to the next, so ask the one that's installe
 
 ```console
 $ ians-forth --help 2DROP
-2DROP ( x1 x2 -- )
+2drop ( x1 x2 -- )
 
 Removes the top two items from the stack.
 
@@ -25,8 +25,8 @@ The help comes with the release, so it's right for the release you have. Trust i
 
 ```console
 $ ians-forth --search read a number | head -2
-S>N? ( addr u -- n flag )  Reads a number from the string, written in the current BASE.
->NUMBER ( ud1 addr1 u1 -- ud2 addr2 u2 )  Turns the digits at the start of a string into a number.
+s>n? ( addr u -- n flag )  Reads a number from the string, written in the current BASE.
+>number ( ud1 addr1 u1 -- ud2 addr2 u2 )  Turns the digits at the start of a string into a number.
 ```
 
 A name that isn't a word gets "Unable to recognize", the names that are spelled most like it, and exit status 1:
@@ -34,7 +34,7 @@ A name that isn't a word gets "Unable to recognize", the names that are spelled 
 ```console
 $ ians-forth --help NUMBER; echo "Exit status $?"
 Unable to recognize NUMBER.
-Did you mean >NUMBER?
+Did you mean >number?
 Exit status 1
 ```
 
@@ -44,7 +44,7 @@ Many names have characters in them that mean something to the shell, such as `>`
 
 ```console
 $ ians-forth --help 'S>N?' | head -1
-S>N? ( addr u -- n flag )
+s>n? ( addr u -- n flag )
 ```
 
 `--help` explains words, not the command line's options, so `ians-forth --help --get` can't recognize `--get`. The list that `ians-forth --help` prints on its own is where the options are.
@@ -62,8 +62,8 @@ HELP AVERAGE
 
 ```forth
 LOCATE TRIM
-\ TRIM is built in, in the Text word set.
-\ https://ian.wold.guru/Forth/reference.html#TRIM
+\ trim is built in, in the Text word set.
+\ https://ian.wold.guru/Forth/reference.html#trim
 ```
 
 The reference has a page for each word set, with the help of every word in it, which is the same text that `--help` prints. Each page is there as Markdown too, named for its set, such as `https://ian.wold.guru/Forth/reference-text.md` for Text, so an agent can read one word set as plain text rather than the whole reference. `WORDS` lists the names of all the words that the search order finds, and `ians-forth -e` runs a line of Forth in a fresh Ian's Forth, which is a quick way to try a word:
@@ -257,7 +257,7 @@ CELL is Gforth's, and it isn't here, so the agent searches for it:
 
 ```console
 $ ians-forth --search CELL | head -1
-CELL+ ( addr1 -- addr2 )  Changes the address of a cell into the address of the next one.
+cell+ ( addr1 -- addr2 )  Changes the address of a cell into the address of the next one.
 ```
 
 `CELL+` steps over a cell, so the second test becomes:
@@ -280,7 +280,7 @@ Now the checker has nothing to say, and the tests can run:
 ```console
 $ ians-forth --check garden-test.fth
 $ ians-forth --test garden-test.fth
-garden-test.fth:10:36: error: SLURP-FILE: File not found: report.txt [-38]
+garden-test.fth:10:36: error: slurp-file: File not found: report.txt [-38]
   at REPORT (garden-test.fth:9:37)
 2 tests passed, 1 failed.
 ```
@@ -289,7 +289,7 @@ The tests of `DRY?` pass, and the test of `SAVE-REPORT` fails inside `REPORT`, w
 
 ```console
 $ ians-forth --help SPIT-FILE | head -3
-SPIT-FILE ( addr1 u1 addr2 u2 -- )
+spit-file ( addr1 u1 addr2 u2 -- )
 
 Writes the first string to the file named by the second, replacing everything that was in it.
 ```

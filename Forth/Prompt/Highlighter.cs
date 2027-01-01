@@ -7,7 +7,7 @@ internal static partial class Highlighter {
     [GeneratedRegex("\"(?<item>[^\"]*)\"(?<more>\\s+\\.\\.\\.)?")]
     private static partial Regex Quoted();
 
-    [GeneratedRegex(@"^(?:\S+\s+(?=CONSTANT\s))?\S+\s+\S+\s+(?<effect>\([^)]*\))")]
+    [GeneratedRegex(@"^(?:\S+\s+(?=constant\s))?\S+\s+\S+\s+(?<effect>\([^)]*\))")]
     private static partial Regex Commented();
 
     [GeneratedRegex(@"(?:^|\s)(?:POSTPONE|\[COMPILE\])\s+;(?:\s|$)", RegexOptions.IgnoreCase)]
@@ -48,7 +48,7 @@ internal static partial class Highlighter {
                 continue;
             }
 
-            var name = IsBuiltIn(word) ? word.Name.ToUpperInvariant() : "";
+            var name = IsBuiltIn(word) ? word.Name.ToLowerInvariant() : "";
             var compiling = reading.Compiling;
 
             if (name == "\\") {
@@ -73,7 +73,7 @@ internal static partial class Highlighter {
             Add(new(start, end, word.Immediate ? Role.Immediate : Takes(word, items) ? Role.Parsing : Role.Plain, word));
 
             switch (name) {
-                case "{:" or "LOCALS|":
+                case "{:" or "locals|":
                     var close = name == "{:" ? ":}" : "|";
                     var outputs = false;
 
@@ -83,35 +83,35 @@ internal static partial class Highlighter {
 
                     break;
 
-                case "[DEFINED]" or "[UNDEFINED]":
+                case "[defined]" or "[undefined]":
                     if (Next(line, ref index) is (int at, int after)) {
                         var defined = state.TryFind(line.AsSpan(at, after - at), out _) || reading.Names.Contains(line[at..after]);
 
                         Add(new(at, after, Role.Name, Item: "name"));
-                        reading.Flag = defined == (name == "[DEFINED]") ? -1 : 0;
+                        reading.Flag = defined == (name == "[defined]") ? -1 : 0;
                     }
 
                     break;
 
-                case "[IF]":
+                case "[if]":
                     if (reading.Skip ?? flag == 0) {
-                        index = Skip(line, index, reading, new("[IF]", Role.Comment, "[THEN]", reading.Line, start + 1, Skipping: true, ToElse: true), Add);
+                        index = Skip(line, index, reading, new("[if]", Role.Comment, "[then]", reading.Line, start + 1, Skipping: true, ToElse: true), Add);
                     }
 
                     break;
 
-                case "[ELSE]":
+                case "[else]":
                     if (reading.Skip ?? true) {
-                        index = Skip(line, index, reading, new("[ELSE]", Role.Comment, "[THEN]", reading.Line, start + 1, Skipping: true), Add);
+                        index = Skip(line, index, reading, new("[else]", Role.Comment, "[then]", reading.Line, start + 1, Skipping: true), Add);
                     }
 
                     break;
 
-                case "TRUE":
+                case "true":
                     reading.Flag = -1;
                     break;
 
-                case "FALSE":
+                case "false":
                     reading.Flag = 0;
                     break;
 
@@ -119,15 +119,15 @@ internal static partial class Highlighter {
                     reading.Flag = flag is { } value ? value == 0 ? -1 : 0 : null;
                     break;
 
-                case "INVERT":
+                case "invert":
                     reading.Flag = flag is { } bits ? ~bits : null;
                     break;
 
-                case "HEX" when !compiling:
+                case "hex" when !compiling:
                     reading.Radix = 16;
                     break;
 
-                case "DECIMAL" when !compiling:
+                case "decimal" when !compiling:
                     reading.Radix = 10;
                     break;
 
@@ -140,7 +140,7 @@ internal static partial class Highlighter {
             }
 
             switch (name) {
-                case ":" or ":NONAME" when !compiling:
+                case ":" or ":noname" when !compiling:
                     reading.Compiling = true;
                     reading.Forget();
                     break;
@@ -166,7 +166,7 @@ internal static partial class Highlighter {
                     reading.Leave();
                     break;
 
-                case "DOES>" when compiling:
+                case "does>" when compiling:
                     reading.Forget();
                     break;
 
@@ -222,7 +222,7 @@ internal static partial class Highlighter {
         word.Immediate && !IsBuiltIn(word) && word.Source is { } source && Closing().IsMatch(source);
 
     public static string[] Parsed(Word word) {
-        if (word.Name is "[']" or "[CHAR]" && IsBuiltIn(word)) {
+        if (word.Name is "[']" or "[char]" && IsBuiltIn(word)) {
             return ["name"];
         }
 
@@ -246,7 +246,7 @@ internal static partial class Highlighter {
         : "";
 
     public static bool Parses(Word word) =>
-        Delimiter(word) is not null || Parsed(word).Length > 0 || IsBuiltIn(word) && word.Name.ToUpperInvariant() is "\\" or "(" or "{:" or "LOCALS|";
+        Delimiter(word) is not null || Parsed(word).Length > 0 || IsBuiltIn(word) && word.Name.ToLowerInvariant() is "\\" or "(" or "{:" or "locals|";
 
     private static bool Takes(Word word, string[] items) =>
         Delimiter(word) is null && items.Any(item => item != "digits");
@@ -256,7 +256,7 @@ internal static partial class Highlighter {
             ? word.Name switch {
                 [.., '"'] => '"',
                 [.., '('] => ')',
-                "TESTING" => '\n',
+                "testing" => '\n',
                 _ => null,
             }
             : null;
@@ -273,7 +273,7 @@ internal static partial class Highlighter {
                 return line.Length;
             }
 
-            index = Until(line, end + 1, delimiter, out _, escapes: word.Name == "S\\\"");
+            index = Until(line, end + 1, delimiter, out _, escapes: word.Name == "s\\\"");
             add(new(end + 1, index, Role.Text));
 
             return index;
@@ -426,8 +426,8 @@ internal static partial class Highlighter {
 
         while (Next(line, ref index) is (int start, int end)) {
             var token = line.AsSpan(start, end - start);
-            var ends = token.Equals("[THEN]", StringComparison.OrdinalIgnoreCase) && depth-- == 0
-                || token.Equals("[ELSE]", StringComparison.OrdinalIgnoreCase) && depth == 0 && opening.ToElse;
+            var ends = token.Equals("[then]", StringComparison.OrdinalIgnoreCase) && depth-- == 0
+                || token.Equals("[else]", StringComparison.OrdinalIgnoreCase) && depth == 0 && opening.ToElse;
 
             if (ends) {
                 reading.Open = null;
@@ -441,7 +441,7 @@ internal static partial class Highlighter {
                 return end;
             }
 
-            if (token.Equals("[IF]", StringComparison.OrdinalIgnoreCase)) {
+            if (token.Equals("[if]", StringComparison.OrdinalIgnoreCase)) {
                 depth++;
             }
 

@@ -10,6 +10,6 @@ FORGET-CALLBACK
 SAVED @ ' FREE-CALLBACK CATCH . DROP CR
 -9 ERROR$ TYPE CR
 \ Output: -9
-\ Output: Requires a callback from C-CALLBACK, not 12345.
+\ Output: Requires a callback from c-callback, not 12345.
 \ Output: -9
-\ Output: Requires a callback from C-CALLBACK, but this one was given back already.
+\ Output: Requires a callback from c-callback, but this one was given back already.

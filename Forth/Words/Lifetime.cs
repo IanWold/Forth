@@ -4,7 +4,7 @@ internal record Lifetime(LifetimeKind Kind, string Sentence, string? Release = n
     public const string Next = "this task runs another word that may make a short-lived string, or ends";
 
     public static Lifetime Caller(string thing, string release) =>
-        new(LifetimeKind.Caller, release is "FREE" or "$FREE" or "NATIVE-FREE"
+        new(LifetimeKind.Caller, release is "free" or "$free" or "native-free"
             ? $"{thing} is yours, and lasts until you give it back with {release}."
             : $"{thing} is yours, and stays open until you close it with {release}.", release);
 

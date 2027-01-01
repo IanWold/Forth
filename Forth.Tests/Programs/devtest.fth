@@ -30,9 +30,9 @@ T{ LOCATE DEV-SCORE S\" devprogram.fth:1\nVARIABLE DEV-SCORE  \\ points so far\n
 T{ LOCATE DEV-PRICE S\" devprogram.fth:10\n100 VALUE DEV-PRICE\n" PRINTS -> TRUE }T
 T{ LOCATE DEV-SAME S\" devprogram.fth:15\nSYNONYM DEV-SAME DEV-CUBE\n" PRINTS -> TRUE }T
 T{ LOCATE DEV-EVALUATED S\" devprogram.fth:19\nS\" : DEV-EVALUATED ( -- )  DEV-SCORE @ DROP ;\" EVALUATE\n" PRINTS -> TRUE }T
-T{ LOCATE DUP S\" DUP is built in, in the Stack word set.\nhttps://ian.wold.guru/Forth/reference.html#DUP\n" PRINTS -> TRUE }T
-T{ LOCATE FMEDIAN S\" FMEDIAN is built in, in the Statistics word set.\nhttps://ian.wold.guru/Forth/reference.html#FMEDIAN\n" PRINTS -> TRUE }T
-T{ ." x" LOCATE DUP S\" x\nDUP is built in, in the Stack word set.\nhttps://ian.wold.guru/Forth/reference.html#DUP\n" PRINTS -> TRUE }T
+T{ LOCATE DUP S\" dup is built in, in the Stack word set.\nhttps://ian.wold.guru/Forth/reference.html#dup\n" PRINTS -> TRUE }T
+T{ LOCATE FMEDIAN S\" fmedian is built in, in the Statistics word set.\nhttps://ian.wold.guru/Forth/reference.html#fmedian\n" PRINTS -> TRUE }T
+T{ ." x" LOCATE DUP S\" x\ndup is built in, in the Stack word set.\nhttps://ian.wold.guru/Forth/reference.html#dup\n" PRINTS -> TRUE }T
 T{ S" LOCATE DEV-MISSING" ' EVALUATE CATCH NIP NIP -> -13 }T
 
 T{ WHERE DEV-SQUARE S\" devprogram.fth:4: : DEV-CUBE ( n -- n*n*n )  DUP DEV-SQUARE * ;\ndevprogram.fth:5: : DEV-FOURTH ( n -- n )  DEV-SQUARE DEV-SQUARE ;\ndevprogram.fth:6: : DEV-TICKED ( -- xt )  ['] DEV-SQUARE ;\ndevprogram.fth:7: : DEV-QUOTED ( n -- n )  [: DEV-SQUARE ;] EXECUTE ;\ndevprogram.fth:8: :NONAME ( n -- n )  DEV-SQUARE ;\ndevprogram.fth:9: : DEV-POSTPONED ( -- )  POSTPONE DEV-SQUARE ;\ndevprogram.fth:16: : DEV-SQUARES ( -- )  10 0 DO I DEV-SQUARE DROP LOOP ;\n" PRINTS -> TRUE }T
@@ -49,7 +49,7 @@ T{ S" EDIT DEV-MISSING" ' EVALUATE CATCH NIP NIP -> -13 }T
 
 T{ S" devprogram.fth" DELETE-FILE -> 0 }T
 T{ LOCATE DEV-SQUARE S\" devprogram.fth:2\n: DEV-SQUARE ( n -- n*n )\n    DUP * ;\n" PRINTS -> TRUE }T
-T{ LOCATE DEV-SCORE S\" devprogram.fth:1\nVARIABLE DEV-SCORE\n" PRINTS -> TRUE }T
+T{ LOCATE DEV-SCORE S\" devprogram.fth:1\nvariable DEV-SCORE\n" PRINTS -> TRUE }T
 T{ S" EDIT DEV-SQUARE" ' EVALUATE CATCH NIP NIP -> -38 }T
 
 TESTING BENCH
@@ -75,7 +75,7 @@ T{ ' DEV-RUN PROFILE PRINTED S\" \n +1 +[0-9.]+ .s +[[]: in DEV-RUN\n" MATCH? ->
 T{ ' DEV-RUN PROFILE PRINTED S\" \n +4 +[0-9.]+ .s +DEV-COUNTDOWN\n" MATCH? -> TRUE }T
 T{ ' DEV-RUN PROFILE PRINTED S\" ^([^\n]*\n){6}$" MATCH? -> TRUE }T
 T{ 3 ' DEV-COUNTDOWN PROFILE PRINTED S\" ^Calls +Working +Waiting  Word\n +4 +[0-9.]+ .s +DEV-COUNTDOWN\n$" MATCH? -> TRUE }T
-T{ 5 DEV-NONAME PROFILE PRINTED S\" ^Calls +Working +Waiting  Word\n +1 +[0-9.]+ .s +:NONAME\n +1 +[0-9.]+ .s +DEV-SQUARE\n$" MATCH? -> 25 TRUE }T
+T{ 5 DEV-NONAME PROFILE PRINTED S\" ^Calls +Working +Waiting  Word\n +1 +[0-9.]+ .s +:noname\n +1 +[0-9.]+ .s +DEV-SQUARE\n$" MATCH? -> 25 TRUE }T
 T{ 2 ' DEV-SAME PROFILE PRINTED S\" ^Calls +Working +Waiting  Word\n +1 +[0-9.]+ .s +DEV-SAME\n +1 +[0-9.]+ .s +DEV-SQUARE\n$" MATCH? -> 8 TRUE }T
 T{ ." x" ' DEV-SQUARES PROFILE PRINTED DROP 7 S\" x\nCalls" STR= -> TRUE }T
 T{ 0 DEV-RUNS !  ' DEV-FAIL ' PROFILE CATCH NIP  DEV-RUNS @ -> 77 1 }T

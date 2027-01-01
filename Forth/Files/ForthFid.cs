@@ -246,7 +246,7 @@ internal class ForthFid(State state, Instance instance) : Fid {
         }
 
         var limit = CanWait ? Timeout : null;
-        var name = limit is null ? "READ-FILE" : "READ-WITHIN";
+        var name = limit is null ? "read-file" : "read-within";
         var memory = state.Memory;
         var address = memory.Allocate(want);
 

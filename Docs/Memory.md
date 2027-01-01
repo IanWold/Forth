@@ -42,7 +42,7 @@ Each task has short-lived strings of its own, so another task that runs while yo
 
 ```forth
 42 N>S DROP FREE .  \ -60
-42 N>S DROP FREE THROW  \ Requires memory from ALLOCATE, not memory from another word.
+42 N>S DROP FREE THROW  \ Requires memory from allocate, not memory from another word.
 ```
 
 The strings that `S"` and `S\"` leave outside a definition have places of their own, and last until your task has read eight more of them, so a few typed at the prompt can be used together. One inside a definition lasts as long as the definition does.
@@ -149,7 +149,7 @@ S" café" S" menu.txt" SPIT-FILE
 
 ```forth
 : DISMISS-TWICE ( -- )  0 ['] DROP EXECUTE-LATER  DUP DISMISS  DISMISS ;
-' DISMISS-TWICE SCOPE-EXECUTE  \ DISMISS-TWICE: DISMISS: Registration 13 was already released or dismissed.
+' DISMISS-TWICE SCOPE-EXECUTE  \ DISMISS-TWICE: dismiss: Registration 13 was already released or dismissed.
 ```
 
 ## Tasks
@@ -180,7 +180,7 @@ TICKETS FREE THROW
 
 ```forth
 : LATE-TICKET ( -- )  TABLE FREE-LATER GRILL GIVE ;
-' LATE-TICKET SCOPE-EXECUTE  \ LATE-TICKET: GIVE: GRILL isn't running, so it can't take registration 16.
+' LATE-TICKET SCOPE-EXECUTE  \ LATE-TICKET: give: GRILL isn't running, so it can't take registration 16.
 ```
 
 Strings go from task to task as copies, as `SEND$` sends them, so each task gives back its own. A short-lived string never goes to another task as it is, since it ends once your task makes another, so send it with `SEND$`, or copy it with `SAVE-MEM` and `GIVE` the copy's registration.

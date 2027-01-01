@@ -5,7 +5,7 @@ namespace Forth;
 internal class Project(string folder) {
     public const string FileName = "project.fth";
 
-    private static readonly Dictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> Lookup = new Dictionary<string, Word>(Words.Lists["PROJECT"], StringComparer.OrdinalIgnoreCase) {
+    private static readonly Dictionary<string, Word>.AlternateLookup<ReadOnlySpan<char>> Lookup = new Dictionary<string, Word>(Words.Lists["project"], StringComparer.OrdinalIgnoreCase) {
         ["\\"] = Words.Dictionary["\\"],
         ["("] = Words.Dictionary["("],
     }.GetAlternateLookup<ReadOnlySpan<char>>();
@@ -42,15 +42,15 @@ internal class Project(string folder) {
 
     public static Word Directive(string name) {
         var directive = name switch {
-            "DEPENDS" => new Directive(
+            "depends" => new Directive(
                 "a name, a URL and a tag",
                 repeats: true,
                 [
                     (project, package) =>
                         !IsName(package)
                             ? $"{package} isn't a package name, which has only lowercase letters, digits and hyphens."
-                            : project.Statements.Find(statement => statement.Directive == "DEPENDS" && statement.Arguments[0] == package) is { } named
-                                ? $"Line {named.Line} already has DEPENDS {package}."
+                            : project.Statements.Find(statement => statement.Directive == "depends" && statement.Arguments[0] == package) is { } named
+                                ? $"Line {named.Line} already has depends {package}."
                                 : null,
                     null,
                     (_, tag) => Release.Parse(tag, tagged: true) is null ? $"{tag} isn't a tag such as v1.2.0." : null,
@@ -58,11 +58,11 @@ internal class Project(string folder) {
                 (project, statement) => project.Dependencies.Add(new(statement.Arguments[0], statement.Arguments[1], statement.Arguments[2]))
             ),
 
-            "MAIN" => new Directive("a file name", repeats: false, [null], (project, statement) => project.Main = statement.Arguments[0]),
-            "OUTPUT" => new Directive("a name", repeats: false, [null], (project, statement) => project.Output = statement.Arguments[0]),
-            "EMBED" => new Directive("a pattern", repeats: true, [null], (project, statement) => project.Embeds.Add(statement.Arguments[0])),
+            "main" => new Directive("a file name", repeats: false, [null], (project, statement) => project.Main = statement.Arguments[0]),
+            "output" => new Directive("a name", repeats: false, [null], (project, statement) => project.Output = statement.Arguments[0]),
+            "embed" => new Directive("a pattern", repeats: true, [null], (project, statement) => project.Embeds.Add(statement.Arguments[0])),
 
-            "IANS-FORTH" => new Directive(
+            "ians-forth" => new Directive(
                 "a version",
                 repeats: false,
                 [(_, version) => Release.Parse(version, tagged: version.StartsWith('v')) is null ? $"{version} isn't a version such as 0.9.0." : null],

@@ -23,7 +23,7 @@ internal static partial class Words {
         ] =
             Address((state, address) => PrintNumber(state, state.Memory[address], unsigned: false)),
 
-        ["DUMP", """
+        ["dump", """
             ( addr u -- )
 
             Prints the u cells of memory that start at addr.
@@ -106,7 +106,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["DBG", """
+        ["dbg", """
             ( "name" -- )
 
             Runs a word one step at a time, so that you can see what each step does to the stack, and run any word between the steps.
@@ -145,7 +145,7 @@ internal static partial class Words {
                 ? new Error(Errors.InvalidName, "Requires a word defined with :.")
                 : new Stepper(state).Debug(word))),
 
-        ["BREAK:", """
+        ["break:", """
             ( -- )
 
             Stops your program where it's put, and steps through the rest of the definition as DBG does, at a prompt where you can run any word.
@@ -177,7 +177,7 @@ internal static partial class Words {
                 state.Compile(Stepper.Marker);
             }),
 
-        ["HELP", """
+        ["help", """
             ( "name" -- )
 
             Explains a word.
@@ -259,7 +259,7 @@ internal static partial class Words {
                 builtIn: true
             )),
 
-        ["\\G", """
+        ["\\g", """
             ( "ccc<eol>" -- )
 
             A comment whose text becomes part of the last definition's help, which HELP then shows as it does a built-in word's, with the stack comment that comes straight after the definition's name:
@@ -296,7 +296,7 @@ internal static partial class Words {
                 return Result.Ok;
             }, Immediate: true),
 
-        ["SEE", """
+        ["see", """
             ( "name" -- )
 
             Shows how a word was defined.
@@ -322,7 +322,7 @@ internal static partial class Words {
                 return Result.Ok;
             })),
 
-        ["LOCATE", """
+        ["locate", """
             ( "name" -- )
 
             Shows where a word was defined, and its definition.
@@ -339,8 +339,8 @@ internal static partial class Words {
             A built-in word doesn't have a file to show, so LOCATE names its word set and its address in the reference instead:
 
                 LOCATE DUP
-                \ DUP is built in, in the Stack word set.
-                \ https://ian.wold.guru/Forth/reference.html#DUP
+                \ dup is built in, in the Stack word set.
+                \ https://ian.wold.guru/Forth/reference.html#dup
 
             LOCATE is in Gforth, but isn't part of the Forth 2012 standard, so other Forths may not have it.
 
@@ -390,7 +390,7 @@ internal static partial class Words {
                 return Result.Ok;
             })),
 
-        ["EDIT", """
+        ["edit", """
             ( "name" -- )
 
             Opens the file that a word was loaded from in a text editor, at the line where the word is defined.
@@ -446,7 +446,7 @@ internal static partial class Words {
                 return state.Interrupted ? Interrupt(state) : Result.Ok;
             })),
 
-        ["WHERE", """
+        ["where", """
             ( "name" -- )
 
             Shows each line of your definitions that uses a word.
@@ -514,7 +514,7 @@ internal static partial class Words {
                 return Result.Ok;
             })),
 
-        ["BENCH", """
+        ["bench", """
             ( n xt -- )
 
             Runs a word n times, and then prints how long it took on average, and how long the fastest run took.
@@ -579,7 +579,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["PROFILE", """
+        ["profile", """
             ( i*x xt -- j*x )
 
             Runs a word, and then shows how many times each word that you defined was used while it ran, how long it spent working, and how long it spent waiting.
@@ -640,7 +640,7 @@ internal static partial class Words {
                 return outcome;
             }),
 
-        ["COVERAGE", """
+        ["coverage", """
             ( i*x xt -- j*x )
 
             Runs a word, and then lists the definitions loaded from files that didn't run while it ran, so you can see what your tests leave out.
@@ -686,7 +686,7 @@ internal static partial class Words {
                 return outcome;
             }),
 
-        ["WARNINGS", """
+        ["warnings", """
             ( -- addr )
 
             Leaves the address of a cell that says which warnings to give.
@@ -741,9 +741,9 @@ internal static partial class Words {
 
                 : JSON-TEXT ( -- n )  9 ;
                 ALSO JSON PREVIOUS
-                \ Warning: JSON-TEXT in JSON hides JSON-TEXT in FORTH.
+                \ Warning: json-text in json hides json-text in forth.
                 : JSON-NUMBER ( -- n )  5 ;
-                \ Warning: JSON-NUMBER has the name of a word in the JSON word list, so ALSO JSON hides it.
+                \ Warning: JSON-NUMBER has the name of a word in the json word list, so also json hides it.
 
             So a program that never searches SQL can have a STEP of its own without a warning.
             The PROJECT word list doesn't count, since only project files use it, so a program can have a MAIN of its own too.
@@ -757,7 +757,7 @@ internal static partial class Words {
         ] =
             Constant(State.Warnings),
 
-        ["WORDS", """
+        ["words", """
             ( -- )
 
             Prints the names of all the words that you can use, in alphabetical order.

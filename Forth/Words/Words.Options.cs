@@ -4,7 +4,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet OptionWords() => new("Options") {
-        ["SWITCH", """
+        ["switch", """
             ( addr1 u1 addr2 u2 "name" -- )
 
             Declares a command-line option that turns something on, such as -v for more detail, and makes a word that leaves -1 once PARSE-OPTIONS has found the option, or 0 if it hasn't.
@@ -26,7 +26,7 @@ internal static partial class Words {
         ] =
             Defining((state, name) => DeclareOption(state, name, OptionKind.Switch)),
 
-        ["NUMBER-OPTION", """
+        ["number-option", """
             ( addr1 u1 n addr2 u2 "name" -- )
 
             Declares a command-line option that takes a number, and makes a word that leaves the number, or n if the option isn't given.
@@ -49,7 +49,7 @@ internal static partial class Words {
         ] =
             Defining((state, name) => DeclareOption(state, name, OptionKind.Number)),
 
-        ["DURATION-OPTION", """
+        ["duration-option", """
             ( addr1 u1 n addr2 u2 "name" -- )
 
             Declares a command-line option that takes a duration, such as 30s or 1h30m, and makes a word that leaves it in milliseconds, or n if the option isn't given.
@@ -72,7 +72,7 @@ internal static partial class Words {
         ] =
             Defining((state, name) => DeclareOption(state, name, OptionKind.Duration)),
 
-        ["TEXT-OPTION", """
+        ["text-option", """
             ( addr1 u1 addr2 u2 addr3 u3 "name" -- )
 
             Declares a command-line option that takes text, and makes a word that leaves the text, or the second string if the option isn't given.
@@ -94,7 +94,7 @@ internal static partial class Words {
         ] =
             Defining((state, name) => DeclareOption(state, name, OptionKind.Text)),
 
-        ["PARSE-OPTIONS", """
+        ["parse-options", """
             ( -- )
 
             Reads the options that SWITCH, NUMBER-OPTION, DURATION-OPTION and TEXT-OPTION declared from the command-line arguments, and uses them up, leaving the other arguments for NEXT-ARG.
@@ -123,7 +123,7 @@ internal static partial class Words {
         ] =
             new(state => ParseSettings(state, "", "")),
 
-        ["PARSE-SETTINGS", """
+        ["parse-settings", """
             ( addr1 u1 addr2 u2 -- )
 
             Reads the settings that SWITCH, NUMBER-OPTION, DURATION-OPTION and TEXT-OPTION declared from the JSON file that the first string names, then from environment variables whose names start with the second, and then from the command line, as PARSE-OPTIONS does, each overriding the one before.
@@ -156,7 +156,7 @@ internal static partial class Words {
             Regions((state, file, fileLength, prefix, prefixLength) =>
                 ParseSettings(state, ReadText(state, file, fileLength).ToString(), ReadText(state, prefix, prefixLength).ToString())),
 
-        ["MANDATORY", """
+        ["mandatory", """
             ( -- )
 
             Marks the option declared last as one that has to be given, so PARSE-OPTIONS or PARSE-SETTINGS stops the program if it isn't.
@@ -175,7 +175,7 @@ internal static partial class Words {
         ] =
             new(state => {
                 if (state.Options is not [.., var last]) {
-                    return Errors.Argument("Requires an option to mark, declared before MANDATORY.");
+                    return Errors.Argument("Requires an option to mark, declared before mandatory.");
                 }
 
                 if (last.Kind == OptionKind.Switch) {
@@ -187,7 +187,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["USAGE-ERROR", """
+        ["usage-error", """
             ( addr u -- )
 
             Prints the string and then the usage that .USAGE prints on standard error, and leaves Ian's Forth with exit status 2, as PARSE-OPTIONS does when an option is wrong.
@@ -210,7 +210,7 @@ internal static partial class Words {
                 return new Bye(2);
             }),
 
-        ["EXECUTABLE-PATH", """
+        ["executable-path", """
             ( -- addr u )
 
             Leaves the full path of what's running the program: ians-forth itself, or the command that ians-forth --build made.
@@ -233,7 +233,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        [".USAGE", """
+        [".usage", """
             ( -- )
 
             Prints the options that SWITCH, NUMBER-OPTION, DURATION-OPTION and TEXT-OPTION declared, with what each one is for and its default, as --help does.
@@ -302,10 +302,10 @@ internal static partial class Words {
 
         var address = state.Memory.Here;
         var source = $"{kind switch {
-            OptionKind.Switch => "SWITCH",
-            OptionKind.Number => "NUMBER-OPTION",
-            OptionKind.Duration => "DURATION-OPTION",
-            _ => "TEXT-OPTION",
+            OptionKind.Switch => "switch",
+            OptionKind.Number => "number-option",
+            OptionKind.Duration => "duration-option",
+            _ => "text-option",
         }} {name}";
 
         if (kind == OptionKind.Text) {

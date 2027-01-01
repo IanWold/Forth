@@ -8,16 +8,16 @@ internal static partial class Words {
     public const string Site = "https://ian.wold.guru/Forth/";
 
     public static readonly (string Alias, string Name)[] Aliases = [
-        ("XEMIT", "EMIT"),
-        ("XKEY", "KEY"),
-        ("XKEY?", "KEY?"),
+        ("xemit", "emit"),
+        ("xkey", "key"),
+        ("xkey?", "key?"),
     ];
 
     public static readonly WordSet[] BuiltInSets = Sets();
 
     public static readonly Dictionary<string, Dictionary<string, Word>> Lists = Combine(BuiltInSets);
 
-    public static readonly Dictionary<string, Word> Dictionary = Lists["FORTH"];
+    public static readonly Dictionary<string, Word> Dictionary = Lists["forth"];
 
     private static WordSet[] Sets() => [
         StackWords(),
@@ -81,7 +81,7 @@ internal static partial class Words {
 
     public static string? Whereabouts(string name) =>
         TryGetBuiltIn(name, out var word, out var list)
-            ? $"{word.Name} is in the {list} word list, so ALSO {list} first."
+            ? $"{word.Name} is in the {list} word list, so also {list} first."
             : FirstParty.TryGetWord(name, out word, out var package)
                 ? FirstParty.Needed(word.Name, package)
                 : null;
@@ -91,7 +91,7 @@ internal static partial class Words {
 
         foreach (var set in BuiltInSets) {
             foreach (var word in set.Words) {
-                if (word.Name.Equals(original, StringComparison.OrdinalIgnoreCase) && (set.List is { } named && !named.Equals(word.Name, StringComparison.OrdinalIgnoreCase) ? named : "FORTH").Equals(list, StringComparison.OrdinalIgnoreCase)) {
+                if (word.Name.Equals(original, StringComparison.OrdinalIgnoreCase) && (set.List is { } named && !named.Equals(word.Name, StringComparison.OrdinalIgnoreCase) ? named : "forth").Equals(list, StringComparison.OrdinalIgnoreCase)) {
                     return (set.Heading, Address(name));
                 }
             }
@@ -108,7 +108,7 @@ internal static partial class Words {
 
     private static Dictionary<string, Dictionary<string, Word>> Combine(WordSet[] sets) {
         var forth = new Dictionary<string, Word>(512, StringComparer.OrdinalIgnoreCase);
-        var lists = new Dictionary<string, Dictionary<string, Word>>(StringComparer.OrdinalIgnoreCase) { ["FORTH"] = forth };
+        var lists = new Dictionary<string, Dictionary<string, Word>>(StringComparer.OrdinalIgnoreCase) { ["forth"] = forth };
 
         foreach (var set in sets) {
             foreach (var word in set.Words) {
@@ -128,7 +128,7 @@ internal static partial class Words {
         foreach (var (alias, name) in Aliases) {
             var target = forth[name];
 
-            forth.Add(alias, target with { Name = alias, Source = $"SYNONYM {alias} {name}" });
+            forth.Add(alias, target with { Name = alias, Source = $"synonym {alias} {name}" });
         }
 
         return lists;
@@ -890,7 +890,7 @@ internal static partial class Words {
         var tag = keep ? state.Stack.Peek() : state.Stack.Pop();
 
         if (!state.TryGetWordList(tag, out var list) || list.Parent is null) {
-            return Errors.Argument("Requires a tag that PACKAGE left.");
+            return Errors.Argument("Requires a tag that package left.");
         }
 
         action(state, list);

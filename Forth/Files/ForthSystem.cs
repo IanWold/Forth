@@ -15,7 +15,7 @@ internal class ForthSystem(State state, Instance instance) : FileSystem {
 
         return state.TryGetFile(id, out _)
             ? id
-            : throw new Interruption(Errors.Argument($"FS-OPEN in {instance.Implementation.Name} left {id}, which isn't a file id."));
+            : throw new Interruption(Errors.Argument($"fs-open in {instance.Implementation.Name} left {id}, which isn't a file id."));
     }
 
     public override Stream Read(string path) {

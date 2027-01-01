@@ -71,8 +71,8 @@ internal static class FirstParty {
 
     public static string Needed(string name, string package) =>
         List(package) is { } list
-            ? $"{name} is in the {package} package, so REQUIRE {package} and ALSO {list} first."
-            : $"{name} is in the {package} package, so REQUIRE {package} first.";
+            ? $"{name} is in the {package} package, so require {package} and also {list} first."
+            : $"{name} is in the {package} package, so require {package} first.";
 
     public static string Help(Word word, string package) {
         var help = word.Help;

@@ -2,7 +2,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet KeyboardWords() => new("Keyboard") {
-        ["KEY", """
+        ["key", """
             ( -- char )
 
             Waits for a key to be pressed and leaves its character code.
@@ -23,7 +23,7 @@ internal static partial class Words {
                 : state.Input.ReadKey() is int key ? Literal(key)(state)
                 : new Error(Errors.EndOfFile, "End of input.")),
 
-        ["KEY?", """
+        ["key?", """
             ( -- flag )
 
             Tests whether a key has been pressed but not read yet.
@@ -46,7 +46,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ACCEPT", """
+        ["accept", """
             ( addr u1 -- u2 )
 
             Waits for a line to be typed, and stores it in memory at addr.
@@ -74,7 +74,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["EKEY?", """
+        ["ekey?", """
             ( -- flag )
 
             Tests whether a key has been pressed but not read yet, including keys that aren't characters.
@@ -95,7 +95,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["EKEY", """
+        ["ekey", """
             ( -- x )
 
             Waits for a key to be pressed, and leaves a number that stands for it.
@@ -118,7 +118,7 @@ internal static partial class Words {
                 : state.Input.ReadEvent() is long key ? Literal(key)(state)
                 : new Error(Errors.EndOfFile, "End of input.")),
 
-        ["EKEY>CHAR", """
+        ["ekey>char", """
             ( x -- x false | char true )
 
             Tests whether a key that was read by EKEY is a character.
@@ -133,7 +133,7 @@ internal static partial class Words {
         ] =
             Require((s, key) => s.Push(key, Flag((key & Input.SpecialKey) == 0))),
 
-        ["EKEY>FKEY", """
+        ["ekey>fkey", """
             ( x -- u flag )
 
             Tests whether a key that was read by EKEY is a special one, such as an arrow key.
@@ -152,7 +152,7 @@ internal static partial class Words {
         ] =
             Require((s, key) => s.Push(key, Flag((key & Input.SpecialKey) != 0))),
 
-        ["EKEY>XCHAR", """
+        ["ekey>xchar", """
             ( x -- xchar true | x false )
 
             Tests whether a key that was read by EKEY is a character.
@@ -167,7 +167,7 @@ internal static partial class Words {
         ] =
             Require((s, key) => s.Push(key, Flag((key & Input.SpecialKey) == 0))),
 
-        ["K-LEFT", """
+        ["k-left", """
             ( -- u )
 
             Leaves the number that stands for the left arrow key.
@@ -181,7 +181,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.LeftArrow),
 
-        ["K-RIGHT", """
+        ["k-right", """
             ( -- u )
 
             Leaves the number that stands for the right arrow key.
@@ -195,7 +195,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.RightArrow),
 
-        ["K-UP", """
+        ["k-up", """
             ( -- u )
 
             Leaves the number that stands for the up arrow key.
@@ -209,7 +209,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.UpArrow),
 
-        ["K-DOWN", """
+        ["k-down", """
             ( -- u )
 
             Leaves the number that stands for the down arrow key.
@@ -223,7 +223,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.DownArrow),
 
-        ["K-HOME", """
+        ["k-home", """
             ( -- u )
 
             Leaves the number that stands for the Home key.
@@ -237,7 +237,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.Home),
 
-        ["K-END", """
+        ["k-end", """
             ( -- u )
 
             Leaves the number that stands for the End key.
@@ -251,7 +251,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.End),
 
-        ["K-PRIOR", """
+        ["k-prior", """
             ( -- u )
 
             Leaves the number that stands for the Page Up key.
@@ -265,7 +265,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.PageUp),
 
-        ["K-NEXT", """
+        ["k-next", """
             ( -- u )
 
             Leaves the number that stands for the Page Down key.
@@ -279,7 +279,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.PageDown),
 
-        ["K-INSERT", """
+        ["k-insert", """
             ( -- u )
 
             Leaves the number that stands for the Insert key.
@@ -293,7 +293,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.Insert),
 
-        ["K-DELETE", """
+        ["k-delete", """
             ( -- u )
 
             Leaves the number that stands for the Delete key.
@@ -307,7 +307,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.Delete),
 
-        ["K-F1", """
+        ["k-f1", """
             ( -- u )
 
             Leaves the number that stands for the F1 key.
@@ -321,7 +321,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.F1),
 
-        ["K-F2", """
+        ["k-f2", """
             ( -- u )
 
             Leaves the number that stands for the F2 key.
@@ -335,7 +335,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.F2),
 
-        ["K-F3", """
+        ["k-f3", """
             ( -- u )
 
             Leaves the number that stands for the F3 key.
@@ -349,7 +349,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.F3),
 
-        ["K-F4", """
+        ["k-f4", """
             ( -- u )
 
             Leaves the number that stands for the F4 key.
@@ -363,7 +363,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.F4),
 
-        ["K-F5", """
+        ["k-f5", """
             ( -- u )
 
             Leaves the number that stands for the F5 key.
@@ -377,7 +377,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.F5),
 
-        ["K-F6", """
+        ["k-f6", """
             ( -- u )
 
             Leaves the number that stands for the F6 key.
@@ -391,7 +391,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.F6),
 
-        ["K-F7", """
+        ["k-f7", """
             ( -- u )
 
             Leaves the number that stands for the F7 key.
@@ -405,7 +405,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.F7),
 
-        ["K-F8", """
+        ["k-f8", """
             ( -- u )
 
             Leaves the number that stands for the F8 key.
@@ -419,7 +419,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.F8),
 
-        ["K-F9", """
+        ["k-f9", """
             ( -- u )
 
             Leaves the number that stands for the F9 key.
@@ -433,7 +433,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.F9),
 
-        ["K-F10", """
+        ["k-f10", """
             ( -- u )
 
             Leaves the number that stands for the F10 key.
@@ -447,7 +447,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.F10),
 
-        ["K-F11", """
+        ["k-f11", """
             ( -- u )
 
             Leaves the number that stands for the F11 key.
@@ -461,7 +461,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.F11),
 
-        ["K-F12", """
+        ["k-f12", """
             ( -- u )
 
             Leaves the number that stands for the F12 key.
@@ -475,7 +475,7 @@ internal static partial class Words {
         ] =
             Constant(Input.SpecialKey | (long)ConsoleKey.F12),
 
-        ["K-SHIFT-MASK", """
+        ["k-shift-mask", """
             ( -- u )
 
             Leaves the bit that's included in the number that EKEY>FKEY leaves, if Shift was held down when the key was pressed.
@@ -491,7 +491,7 @@ internal static partial class Words {
         ] =
             Constant(Input.ShiftMask),
 
-        ["K-CTRL-MASK", """
+        ["k-ctrl-mask", """
             ( -- u )
 
             Leaves the bit that's included in the number that EKEY>FKEY leaves, if Ctrl was held down when the key was pressed.
@@ -507,7 +507,7 @@ internal static partial class Words {
         ] =
             Constant(Input.ControlMask),
 
-        ["K-ALT-MASK", """
+        ["k-alt-mask", """
             ( -- u )
 
             Leaves the bit that's included in the number that EKEY>FKEY leaves, if Alt was held down when the key was pressed.

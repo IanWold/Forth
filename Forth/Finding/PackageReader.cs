@@ -3,7 +3,7 @@ namespace Forth;
 internal static class PackageReader {
     public static List<SetRecord> Read(string folder, IReadOnlyList<string> names) {
         var main = Path.Combine(Path.GetFullPath(folder), ".ians-forth-words.fth");
-        string[] lines = [.. names.Select(name => $"REQUIRE {name}")];
+        string[] lines = [.. names.Select(name => $"require {name}")];
         var analysis = new Reader(path => path == main ? lines : LanguageServer.Disk(path)).Read(main);
         var state = analysis.State;
         List<SetRecord> read = [];
@@ -14,7 +14,7 @@ internal static class PackageReader {
             var root = state.PackageScopes.FirstOrDefault(pair => pair.Value.Name == name).Key;
 
             if (problem is not null || root is null || !state.PackageLists.TryGetValue(root, out var list)) {
-                var message = problem?.Message is { } said && said.StartsWith("REQUIRE: ", StringComparison.Ordinal) ? said["REQUIRE: ".Length..] : problem?.Message;
+                var message = problem?.Message is { } said && said.StartsWith("require: ", StringComparison.OrdinalIgnoreCase) ? said["require: ".Length..] : problem?.Message;
 
                 read.Add(new(name, Layers.Package, name, name, [], message ?? $"Unable to read the {name} package.", problem?.Code));
                 continue;

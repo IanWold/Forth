@@ -5,7 +5,7 @@ namespace Forth;
 internal static partial class Words {
     private static WordSet StringWords() => new("Strings") {
         // Strings
-        ["S\"", """
+        ["s\"", """
             ( "text" -- addr u )
 
             Makes a string from the text that follows it, up to the next quotation mark.
@@ -22,7 +22,7 @@ internal static partial class Words {
         ] =
             Immediate(state => StringLiteral(state, state.Tokens.ReadUntil('"', out _))),
 
-        ["S\\\"", """
+        ["s\\\"", """
             ( "text" -- addr u )
 
             Makes a string, like S", from text that can contain special characters.
@@ -103,7 +103,7 @@ internal static partial class Words {
                 return StringLiteral(state, text.ToString());
             }),
 
-        ["C\"", """
+        ["c\"", """
             ( "text" -- addr )
 
             Makes a counted string from the text that follows it, up to the next quotation mark.
@@ -125,7 +125,7 @@ internal static partial class Words {
                 return Perform(state, Literal(address), Effect.Push);
             }),
 
-        ["COUNT", """
+        ["count", """
             ( addr1 -- addr2 u )
 
             Turns the address of a counted string into the address of its first character and its length.
@@ -140,7 +140,7 @@ internal static partial class Words {
         ] =
             Address((state, address) => state.Stack.Push(address + 1, state.Memory[address])),
 
-        ["COMPARE", """
+        ["compare", """
             ( addr1 u1 addr2 u2 -- n )
 
             Compares two strings.
@@ -165,7 +165,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["STR=", """
+        ["str=", """
             ( addr1 u1 addr2 u2 -- flag )
 
             Tests whether two strings are the same.
@@ -190,7 +190,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SEARCH", """
+        ["search", """
             ( addr1 u1 addr2 u2 -- addr3 u3 flag )
 
             Looks for the second string inside the first one.
@@ -228,7 +228,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["-TRAILING", """
+        ["-trailing", """
             ( addr u1 -- addr u2 )
 
             Removes any spaces from the end of a string.
@@ -248,7 +248,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["/STRING", """
+        ["/string", """
             ( addr1 u1 n -- addr2 u2 )
 
             Removes n characters from the start of a string.
@@ -263,7 +263,7 @@ internal static partial class Words {
         ] =
             Require((s, n, length, address) => s.Push(address + n, length - n)),
 
-        ["SLICE", """
+        ["slice", """
             ( addr1 u1 u2 u3 -- addr2 u3 )
 
             Leaves the u3 characters of the string that start at index u2, counting from 0.
@@ -307,7 +307,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SLITERAL", """
+        ["sliteral", """
             ( addr u -- )
 
             Takes a string off the stack while a definition is being written, and adds a copy of it to the definition.
@@ -340,7 +340,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["REPLACES", """
+        ["replaces", """
             ( addr1 u1 addr2 u2 -- )
 
             Sets the text that SUBSTITUTE puts in place of a name.
@@ -360,7 +360,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SUBSTITUTE", """
+        ["substitute", """
             ( addr1 u1 addr2 u2 -- addr2 u3 n )
 
             Copies a string to another place in memory, and replaces any names in it.
@@ -424,7 +424,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["UNESCAPE", """
+        ["unescape", """
             ( addr1 u1 addr2 -- addr2 u2 )
 
             Copies a string to another place in memory, and doubles any % signs in it.
@@ -468,7 +468,7 @@ internal static partial class Words {
             }),
 
         // Extended characters
-        ["XC-SIZE", """
+        ["xc-size", """
             ( xchar -- u )
 
             Leaves the amount of memory that a character takes up.
@@ -483,7 +483,7 @@ internal static partial class Words {
         ] =
             Require((s, _) => s.Push(1)),
 
-        ["X-SIZE", """
+        ["x-size", """
             ( addr u1 -- u2 )
 
             Leaves the amount of memory that the first character of a string takes up, or 0 if the string is empty.
@@ -497,7 +497,7 @@ internal static partial class Words {
         ] =
             Require((s, length, _) => s.Push(length > 0 ? 1 : 0)),
 
-        ["XC-WIDTH", """
+        ["xc-width", """
             ( xchar -- n )
 
             Leaves the number of columns that a character takes up on the screen.
@@ -512,7 +512,7 @@ internal static partial class Words {
         ] =
             Take((state, code) => state.Stack.Push(IsCharacter(code) ? Output.Columns((int)code) : 1)),
 
-        ["X-WIDTH", """
+        ["x-width", """
             ( addr u -- n )
 
             Leaves the number of columns that a string takes up on the screen.
@@ -528,7 +528,7 @@ internal static partial class Words {
         ] =
             Region((state, address, length) => state.Stack.Push(Output.Columns(ReadText(state, address, length)))),
 
-        ["XCHAR+", """
+        ["xchar+", """
             ( addr1 -- addr2 )
 
             Changes the address of a character into the address of the next one.
@@ -543,7 +543,7 @@ internal static partial class Words {
         ] =
             Operator(a => a + 1),
 
-        ["XCHAR-", """
+        ["xchar-", """
             ( addr1 -- addr2 )
 
             Changes the address of a character into the address of the one before it.
@@ -557,7 +557,7 @@ internal static partial class Words {
         ] =
             Operator(a => a - 1),
 
-        ["+X/STRING", """
+        ["+x/string", """
             ( addr1 u1 -- addr2 u2 )
 
             Removes the first character of a string.
@@ -572,7 +572,7 @@ internal static partial class Words {
         ] =
             Require((s, length, address) => s.Push(address + 1, length - 1)),
 
-        ["X\\STRING-", """
+        ["x\\string-", """
             ( addr u1 -- addr u2 )
 
             Removes the last character of a string.
@@ -587,7 +587,7 @@ internal static partial class Words {
         ] =
             Require((s, length, address) => s.Push(address, length - 1)),
 
-        ["-TRAILING-GARBAGE", """
+        ["-trailing-garbage", """
             ( addr u1 -- addr u2 )
 
             Removes the last character of a string if only part of it is there.
@@ -602,7 +602,7 @@ internal static partial class Words {
         ] =
             Require((s, length, address) => s.Push(address, length)),
 
-        ["XC@+", """
+        ["xc@+", """
             ( addr1 -- addr2 xchar )
 
             Reads the character that's stored in memory at addr1, and leaves the address of the next one below it.
@@ -616,7 +616,7 @@ internal static partial class Words {
         ] =
             Address((state, address) => state.Stack.Push(address + 1, state.Memory[address])),
 
-        ["XC!+", """
+        ["xc!+", """
             ( xchar addr1 -- addr2 )
 
             Stores a character in memory at addr1, and leaves the address where the next one goes.
@@ -634,7 +634,7 @@ internal static partial class Words {
                 state.Stack.Push(address + 1);
             }),
 
-        ["XC!+?", """
+        ["xc!+?", """
             ( xchar addr1 u1 -- addr2 u2 flag )
 
             Stores a character in memory at addr1, if there's room.
@@ -673,7 +673,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["XC,", """
+        ["xc,", """
             ( xchar -- )
 
             Reserves the next cell of your program's memory and stores a character in it.
@@ -686,7 +686,7 @@ internal static partial class Words {
         ] =
             Take((state, code) => state.Memory.Add(code)),
 
-        ["XHOLD", """
+        ["xhold", """
             ( xchar -- )
 
             Adds a character to the text that's being built between <# and #>.
