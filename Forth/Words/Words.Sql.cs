@@ -1,16 +1,16 @@
 namespace Forth;
 
 internal static partial class Words {
-    private static WordSet SqlWords() => new("Databases", "SQL") {
-        ["SQL", """
+    private static WordSet SqlWords() => new("Databases", "sql") {
+        ["sql", """
             ( -- )
 
             Replaces the first word list in the search order with the SQL word list, which holds the words that use databases.
             Use it after ALSO, so the words in FORTH can still be found:
 
                 ALSO SQL ORDER
-                \ Search order: SQL FORTH
-                \ Compilation: FORTH
+                \ Search order: sql forth
+                \ Compilation: forth
 
             PREVIOUS takes the SQL word list out of the search order again.
             HELP explains the words in it even when it isn't in the search order.
@@ -23,9 +23,9 @@ internal static partial class Words {
             See also: OPEN-DB, EXEC-SQL, PREPARE, OPEN-SQLITE, ALSO, PREVIOUS
             """
         ] =
-            new(state => Replace(state, state.WordLists.First(list => list.Name == "SQL"))),
+            new(state => Replace(state, state.WordLists.First(list => list.Name == "sql"))),
 
-        ["DATABASE", """
+        ["database", """
             ( -- interface )
 
             An interface for a connection to a database, with EXEC-SQL, PREPARE, CLOSE-DB, LAST-ROWID and CHANGES as its selectors, as Go's database/sql has a driver's connection.
@@ -49,7 +49,7 @@ internal static partial class Words {
         ] =
             Interface.Database,
 
-        ["STATEMENT", """
+        ["statement", """
             ( -- interface )
 
             An interface for a statement that a database has prepared, with STEP, RESET-SQL, FINALIZE, the words that bind its parameters and the words that read its columns as its selectors.
@@ -73,7 +73,7 @@ internal static partial class Words {
         ] =
             Interface.Statement,
 
-        ["OPEN-DB", """
+        ["open-db", """
             ( addr1 u1 addr2 u2 -- db )
 
             Opens the database that the second string names, with the driver that the first string names, and leaves db, which stands for the connection to it, as Go's sql.Open does.
@@ -97,7 +97,7 @@ internal static partial class Words {
 
             See also: CLOSE-DB, OPEN-DB-EXECUTE, SQL-DRIVER, EXEC-SQL, PREPARE, OPEN-SQLITE
             """,
-            Lifetime.Caller("The database", "CLOSE-DB")
+            Lifetime.Caller("The database", "close-db")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -122,8 +122,8 @@ internal static partial class Words {
                     return new Error(
                         Errors.UnknownDriver,
                         FirstParty.IsPackage(name)
-                            ? $"No database driver is named {name}, so REQUIRE {name} first."
-                            : $"No database driver is named {name}, so REQUIRE the package that has it."
+                            ? $"No database driver is named {name}, so require {name} first."
+                            : $"No database driver is named {name}, so require the package that has it."
                     );
                 }
 
@@ -137,10 +137,10 @@ internal static partial class Words {
                     return failed;
                 }
 
-                return Valued(state, Interface.Database, $"Requires the {name} driver to leave a value of DATABASE.");
+                return Valued(state, Interface.Database, $"Requires the {name} driver to leave a value of database.");
             }),
 
-        ["OPEN-DB-EXECUTE", """
+        ["open-db-execute", """
             ( i*x addr1 u1 addr2 u2 xt -- j*x )
 
             Opens a database with a driver, as OPEN-DB does, runs the word with the execution token xt with the database on top of the stack, and closes the database with CLOSE-DB when xt ends, whether it returns or throws.
@@ -161,9 +161,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("database", "closed")
         ] =
-            Scoped("OPEN-DB", Closing("OPEN-DB-EXECUTE", "CLOSE-DB"), ior: false),
+            Scoped("open-db", Closing("open-db-execute", "close-db"), ior: false),
 
-        ["SQL-DRIVER", """
+        ["sql-driver", """
             ( addr u xt -- )
 
             Registers the word with the execution token xt as the driver named in the string, for OPEN-DB, as Go's sql.Register does.
@@ -212,7 +212,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["EXEC-SQL", """
+        ["exec-sql", """
             ( addr u db -- )
 
             Runs the SQL statements in the string on the database db, one after another.
@@ -237,9 +237,9 @@ internal static partial class Words {
             """,
             Waiting.Always
         ] =
-            Selected(Interface.Database, "EXEC-SQL"),
+            Selected(Interface.Database, "exec-sql"),
 
-        ["PREPARE", """
+        ["prepare", """
             ( addr u db -- stmt )
 
             Prepares the SQL statement in the string for the database db, and leaves stmt, which runs it.
@@ -271,15 +271,15 @@ internal static partial class Words {
 
             See also: STEP, BIND, FINALIZE, PREPARE-EXECUTE, EACH-RESULT, EXEC-SQL
             """,
-            Lifetime.Caller("The statement", "FINALIZE"),
+            Lifetime.Caller("The statement", "finalize"),
             Waiting.Always
         ] =
-            new(state => SelectorOf(Interface.Database, "PREPARE").Action(state) is not Ok and var failed
+            new(state => SelectorOf(Interface.Database, "prepare").Action(state) is not Ok and var failed
                 ? failed
-                : Valued(state, Interface.Statement, "Requires the driver's PREPARE to leave a value of STATEMENT.")
+                : Valued(state, Interface.Statement, "Requires the driver's prepare to leave a value of statement.")
             ),
 
-        ["PREPARE-EXECUTE", """
+        ["prepare-execute", """
             ( i*x addr u db xt -- j*x )
 
             Prepares a statement, as PREPARE does, runs the word with the execution token xt with the statement on top of the stack, and finalizes the statement with FINALIZE when xt ends, whether it returns or throws.
@@ -300,9 +300,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("statement", "finalized")
         ] =
-            Scoped("PREPARE", Closing("PREPARE-EXECUTE", "FINALIZE"), ior: false),
+            Scoped("prepare", Closing("prepare-execute", "finalize"), ior: false),
 
-        ["CLOSE-DB", """
+        ["close-db", """
             ( db -- )
 
             Closes the connection to the database db, finalizing first any of its statements that FINALIZE hasn't, and gives back db.
@@ -323,9 +323,9 @@ internal static partial class Words {
             See also: OPEN-DB, OPEN-DB-EXECUTE, FINALIZE
             """
         ] =
-            Freeing(Interface.Database, "CLOSE-DB"),
+            Freeing(Interface.Database, "close-db"),
 
-        ["LAST-ROWID", """
+        ["last-rowid", """
             ( db -- n )
 
             Leaves the id of the row that the last INSERT on the database db added, which in SQLite is the rowid, the INTEGER PRIMARY KEY of a table that has one:
@@ -346,9 +346,9 @@ internal static partial class Words {
             See also: CHANGES, EXEC-SQL, STEP
             """
         ] =
-            Selected(Interface.Database, "LAST-ROWID"),
+            Selected(Interface.Database, "last-rowid"),
 
-        ["CHANGES", """
+        ["changes", """
             ( db -- n )
 
             Leaves how many rows the last INSERT, UPDATE or DELETE on the database db changed:
@@ -368,9 +368,9 @@ internal static partial class Words {
             See also: LAST-ROWID, EXEC-SQL, STEP
             """
         ] =
-            Selected(Interface.Database, "CHANGES"),
+            Selected(Interface.Database, "changes"),
 
-        ["STEP", """
+        ["step", """
             ( stmt -- flag )
 
             Runs the statement stmt until it has a row, and leaves true, or until it's done, and leaves false.
@@ -398,9 +398,9 @@ internal static partial class Words {
             """,
             Waiting.Always
         ] =
-            Selected(Interface.Statement, "STEP"),
+            Selected(Interface.Statement, "step"),
 
-        ["RESET-SQL", """
+        ["reset-sql", """
             ( stmt -- )
 
             Takes the statement stmt back to its start, so the next STEP runs it again, and keeps the values its parameters were given.
@@ -424,9 +424,9 @@ internal static partial class Words {
             See also: STEP, BIND, FINALIZE, EACH-RESULT
             """
         ] =
-            Selected(Interface.Statement, "RESET-SQL"),
+            Selected(Interface.Statement, "reset-sql"),
 
-        ["FINALIZE", """
+        ["finalize", """
             ( stmt -- )
 
             Frees the statement stmt, and gives back stmt, so a statement used afterwards throws exception -269:
@@ -447,9 +447,9 @@ internal static partial class Words {
             See also: PREPARE, PREPARE-EXECUTE, RESET-SQL, CLOSE-DB
             """
         ] =
-            Freeing(Interface.Statement, "FINALIZE"),
+            Freeing(Interface.Statement, "finalize"),
 
-        ["BIND", """
+        ["bind", """
             ( n u stmt -- )
 
             Gives parameter u of the statement stmt the number n, counting the parameters from 1:
@@ -470,9 +470,9 @@ internal static partial class Words {
             See also: BIND$, BINDF, BIND-BYTES, BIND-NULL, RESET-SQL, PREPARE
             """
         ] =
-            Selected(Interface.Statement, "BIND"),
+            Selected(Interface.Statement, "bind"),
 
-        ["BIND$", """
+        ["bind$", """
             ( addr1 u1 u2 stmt -- )
 
             Gives parameter u2 of the statement stmt the text in the string, counting the parameters from 1:
@@ -494,9 +494,9 @@ internal static partial class Words {
             See also: BIND, BIND-BYTES, COLUMN$@, PREPARE
             """
         ] =
-            Selected(Interface.Statement, "BIND$"),
+            Selected(Interface.Statement, "bind$"),
 
-        ["BIND-BYTES", """
+        ["bind-bytes", """
             ( addr1 u1 u2 stmt -- )
 
             Gives parameter u2 of the statement stmt the bytes in the string, one to a cell as BIN reads them, as a BLOB, counting the parameters from 1:
@@ -518,9 +518,9 @@ internal static partial class Words {
             See also: BIND$, COLUMN$@, SQL-BLOB, PREPARE
             """
         ] =
-            Selected(Interface.Statement, "BIND-BYTES"),
+            Selected(Interface.Statement, "bind-bytes"),
 
-        ["BINDF", """
+        ["bindf", """
             ( u stmt -- ) ( F: r -- )
 
             Gives parameter u of the statement stmt the floating-point number r, counting the parameters from 1:
@@ -540,9 +540,9 @@ internal static partial class Words {
             See also: BIND, COLUMNF@, PREPARE
             """
         ] =
-            Selected(Interface.Statement, "BINDF"),
+            Selected(Interface.Statement, "bindf"),
 
-        ["BIND-NULL", """
+        ["bind-null", """
             ( u stmt -- )
 
             Gives parameter u of the statement stmt the value NULL, which SQL uses for a value that's missing, counting the parameters from 1:
@@ -562,9 +562,9 @@ internal static partial class Words {
             See also: SQL-NULL, COLUMN-TYPE, BIND, PREPARE
             """
         ] =
-            Selected(Interface.Statement, "BIND-NULL"),
+            Selected(Interface.Statement, "bind-null"),
 
-        ["COLUMN@", """
+        ["column@", """
             ( u stmt -- n )
 
             Leaves column u of the row that STEP found for the statement stmt, as a number, counting the columns from 0:
@@ -584,9 +584,9 @@ internal static partial class Words {
             See also: COLUMN$@, COLUMNF@, COLUMN-TYPE, STEP, EACH-RESULT
             """
         ] =
-            Selected(Interface.Statement, "COLUMN@"),
+            Selected(Interface.Statement, "column@"),
 
-        ["COLUMN$@", """
+        ["column$@", """
             ( u stmt -- addr u2 )
 
             Leaves column u of the row that STEP found for the statement stmt, as a string, counting the columns from 0.
@@ -608,9 +608,9 @@ internal static partial class Words {
             """,
             Lifetime.Owner("The string", "the statement's", "the next STEP, RESET-SQL or FINALIZE of the statement, so the strings of several columns of one row last together")
         ] =
-            Selected(Interface.Statement, "COLUMN$@"),
+            Selected(Interface.Statement, "column$@"),
 
-        ["COLUMNF@", """
+        ["columnf@", """
             ( u stmt -- ) ( F: -- r )
 
             Leaves column u of the row that STEP found for the statement stmt, as a floating-point number, counting the columns from 0:
@@ -630,9 +630,9 @@ internal static partial class Words {
             See also: COLUMN@, COLUMN$@, BINDF, STEP
             """
         ] =
-            Selected(Interface.Statement, "COLUMNF@"),
+            Selected(Interface.Statement, "columnf@"),
 
-        ["COLUMN-TYPE", """
+        ["column-type", """
             ( u stmt -- n )
 
             Leaves the type of the value in column u of the row that STEP found for the statement stmt, counting the columns from 0, which is SQL-INTEGER, SQL-FLOAT, SQL-TEXT, SQL-BLOB or SQL-NULL:
@@ -653,9 +653,9 @@ internal static partial class Words {
             See also: SQL-NULL, SQL-INTEGER, SQL-FLOAT, SQL-TEXT, SQL-BLOB, COLUMN@
             """
         ] =
-            Selected(Interface.Statement, "COLUMN-TYPE"),
+            Selected(Interface.Statement, "column-type"),
 
-        ["COLUMN-NAME", """
+        ["column-name", """
             ( u stmt -- addr u2 )
 
             Leaves the name of column u of the statement stmt, counting the columns from 0.
@@ -677,9 +677,9 @@ internal static partial class Words {
             """,
             Lifetime.ShortLived()
         ] =
-            Selected(Interface.Statement, "COLUMN-NAME"),
+            Selected(Interface.Statement, "column-name"),
 
-        ["#COLUMNS", """
+        ["#columns", """
             ( stmt -- n )
 
             Leaves how many columns the rows of the statement stmt have, which is 0 for a statement such as INSERT that leaves no rows:
@@ -697,9 +697,9 @@ internal static partial class Words {
             See also: COLUMN-NAME, COLUMN@, PREPARE
             """
         ] =
-            Selected(Interface.Statement, "#COLUMNS"),
+            Selected(Interface.Statement, "#columns"),
 
-        ["EACH-RESULT", """
+        ["each-result", """
             ( stmt xt -- )
 
             Runs the word with the execution token xt on each row of the statement stmt, and then resets the statement, as RESET-SQL does, so it can run again.
@@ -742,10 +742,10 @@ internal static partial class Words {
                 var statement = stateStack.Pop();
 
                 if (!IsValue(state, statement, Interface.Statement)) {
-                    return new Error(Errors.InvalidHandle, "Requires a value of STATEMENT.");
+                    return new Error(Errors.InvalidHandle, "Requires a value of statement.");
                 }
 
-                var step = SelectorOf(Interface.Statement, "STEP");
+                var step = SelectorOf(Interface.Statement, "step");
                 Result result;
 
                 do {
@@ -759,10 +759,10 @@ internal static partial class Words {
                     result = word.Call(state);
                 } while (result is Ok);
 
-                return RunRelease(state, new(0, statement, SelectorOf(Interface.Statement, "RESET-SQL")), result);
+                return RunRelease(state, new(0, statement, SelectorOf(Interface.Statement, "reset-sql")), result);
             }),
 
-        ["SQL-INTEGER", """
+        ["sql-integer", """
             ( -- n )
 
             Leaves the number that COLUMN-TYPE leaves for a column whose value is an integer:
@@ -782,7 +782,7 @@ internal static partial class Words {
         ] =
             Constant(1),
 
-        ["SQL-FLOAT", """
+        ["sql-float", """
             ( -- n )
 
             Leaves the number that COLUMN-TYPE leaves for a column whose value is a floating-point number:
@@ -802,7 +802,7 @@ internal static partial class Words {
         ] =
             Constant(2),
 
-        ["SQL-TEXT", """
+        ["sql-text", """
             ( -- n )
 
             Leaves the number that COLUMN-TYPE leaves for a column whose value is text:
@@ -822,7 +822,7 @@ internal static partial class Words {
         ] =
             Constant(3),
 
-        ["SQL-BLOB", """
+        ["sql-blob", """
             ( -- n )
 
             Leaves the number that COLUMN-TYPE leaves for a column whose value is a BLOB, which holds bytes:
@@ -842,7 +842,7 @@ internal static partial class Words {
         ] =
             Constant(4),
 
-        ["SQL-NULL", """
+        ["sql-null", """
             ( -- n )
 
             Leaves the number that COLUMN-TYPE leaves for a column whose value is NULL, which SQL uses for a value that's missing:

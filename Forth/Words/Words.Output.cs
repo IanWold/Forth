@@ -24,7 +24,7 @@ internal static partial class Words {
         ] =
             Take((state, value) => PrintNumber(state, value, unsigned: false)),
 
-        [".S", """
+        [".s", """
             ( -- )
 
             Prints every item on the stack without removing any of them.
@@ -48,7 +48,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["CR", """
+        ["cr", """
             ( -- )
 
             Starts a new line of output.
@@ -62,7 +62,7 @@ internal static partial class Words {
         ] =
             Write(state => state.Output.WriteLine()),
 
-        ["FRESH-LINE", """
+        ["fresh-line", """
             ( -- )
 
             Starts a new line of output, unless the output is already at the start of one.
@@ -81,7 +81,7 @@ internal static partial class Words {
         ] =
             Write(state => state.Output.EndLine()),
 
-        ["SPACE", """
+        ["space", """
             ( -- )
 
             Prints a space.
@@ -93,7 +93,7 @@ internal static partial class Words {
         ] =
             Write(state => state.Output.Write(" ")),
 
-        ["SPACES", """
+        ["spaces", """
             ( n -- )
 
             Prints n spaces, or nothing if n is zero or negative.
@@ -105,7 +105,7 @@ internal static partial class Words {
         ] =
             Take((state, n) => state.Output.WriteSpaces(n)),
 
-        ["EMIT", """
+        ["emit", """
             ( char -- )
 
             Prints the character with the given code.
@@ -131,7 +131,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["EMIT?", """
+        ["emit?", """
             ( -- flag )
 
             Tests whether a character can be printed right away.
@@ -193,7 +193,7 @@ internal static partial class Words {
         ] =
             Immediate(state => state.Output.Write(state.Tokens.ReadUntil(')', out _))),
 
-        ["TYPE", """
+        ["type", """
             ( addr u -- )
 
             Prints a string.
@@ -218,7 +218,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["BL", """
+        ["bl", """
             ( -- char )
 
             Leaves the code for a space, which is 32.
@@ -233,7 +233,7 @@ internal static partial class Words {
             Constant(' '),
 
         // Number formatting
-        ["BASE", """
+        ["base", """
             ( -- addr )
 
             Leaves the address where the current number base is stored.
@@ -253,7 +253,7 @@ internal static partial class Words {
         ] =
             Constant(State.Base),
 
-        ["DECIMAL", """
+        ["decimal", """
             ( -- )
 
             Sets the number base to 10, so that numbers are read and printed in decimal.
@@ -268,7 +268,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["HEX", """
+        ["hex", """
             ( -- )
 
             Sets the number base to 16, so that numbers are read and printed in hexadecimal.
@@ -286,7 +286,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["U.", """
+        ["u.", """
             ( u -- )
 
             Prints an unsigned number, followed by a space.
@@ -302,7 +302,7 @@ internal static partial class Words {
         ] =
             Take((state, value) => PrintNumber(state, value, unsigned: true)),
 
-        ["DEC.", """
+        ["dec.", """
             ( n -- )
 
             Prints a number in decimal, followed by a space, whatever the number base is.
@@ -316,7 +316,7 @@ internal static partial class Words {
         ] =
             Take((state, value) => state.Output.Write($"{Number.Format(value, 10)} ")),
 
-        ["HEX.", """
+        ["hex.", """
             ( u -- )
 
             Prints an unsigned number in hexadecimal with a $ in front, followed by a space, whatever the number base is.
@@ -333,7 +333,7 @@ internal static partial class Words {
         ] =
             Take((state, value) => state.Output.Write($"${Number.Format((ulong)value, negative: false, 16, stackalloc char[Number.MaxLength])} ")),
 
-        ["BIN.", """
+        ["bin.", """
             ( u -- )
 
             Prints an unsigned number in binary with a % in front, followed by a space, whatever the number base is.
@@ -350,7 +350,7 @@ internal static partial class Words {
         ] =
             Take((state, value) => state.Output.Write($"%{Number.Format((ulong)value, negative: false, 2, stackalloc char[Number.MaxLength])} ")),
 
-        [".R", """
+        [".r", """
             ( n1 n2 -- )
 
             Prints n1 at the right of a column that's n2 characters wide.
@@ -366,7 +366,7 @@ internal static partial class Words {
         ] =
             Aligned(unsigned: false),
 
-        ["U.R", """
+        ["u.r", """
             ( u n -- )
 
             Prints an unsigned number at the right of a column that's n characters wide.
@@ -424,7 +424,7 @@ internal static partial class Words {
         ] =
             Converting(all: false),
 
-        ["#S", """
+        ["#s", """
             ( ud1 -- ud2 )
 
             Adds all the digits that are left to the text that's being built between <# and #>.
@@ -438,7 +438,7 @@ internal static partial class Words {
         ] =
             Converting(all: true),
 
-        ["HOLD", """
+        ["hold", """
             ( char -- )
 
             Adds a character to the text that's being built between <# and #>.
@@ -456,7 +456,7 @@ internal static partial class Words {
         ] =
             Take(Hold),
 
-        ["HOLDS", """
+        ["holds", """
             ( addr u -- )
 
             Adds a string to the text that's being built between <# and #>.
@@ -481,7 +481,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SIGN", """
+        ["sign", """
             ( n -- )
 
             Adds a minus sign to the text that's being built between <# and #>, if n is negative.

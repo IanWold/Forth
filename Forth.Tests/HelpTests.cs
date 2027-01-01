@@ -155,7 +155,7 @@ public partial class HelpTests : IDisposable {
         Assert.StartsWith("( ", description);
         Contract(description.Split('\n')[0]);
 
-        if (list != "FORTH") {
+        if (list != "forth") {
             Assert.IsType<Ok>(interpreter.Interpret($"ALSO {list}").Value);
         }
 
@@ -203,8 +203,8 @@ public partial class HelpTests : IDisposable {
 
         var list = FirstParty.List(package);
         var needed = list is null
-            ? $"{name} is in the {package} package, so REQUIRE {package} first."
-            : $"{name} is in the {package} package, so REQUIRE {package} and ALSO {list} first.";
+            ? $"{name} is in the {package} package, so require {package} first."
+            : $"{name} is in the {package} package, so require {package} and also {list} first.";
 
         Assert.DoesNotContain(needed, word.Help);
         Assert.Equal(1, Regex.Count(printed.ToString(), Regex.Escape(needed)));

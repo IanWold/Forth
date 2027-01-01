@@ -4,7 +4,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet CLibraryWords() => new("C libraries") {
-        ["C-LIBRARY", """
+        ["c-library", """
             ( "name" -- )
 
             Starts a set of declarations of a C library's functions, which END-C-LIBRARY ends.
@@ -28,14 +28,14 @@ internal static partial class Words {
         ] =
             Defining((state, name) => {
                 if (state.Compiler.CLibrary is { } open) {
-                    return new Error(Errors.CompilerNesting, $"Cannot be used inside C-LIBRARY {open.Name}.");
+                    return new Error(Errors.CompilerNesting, $"Cannot be used inside c-library {open.Name}.");
                 }
 
                 state.Compiler.CLibrary = new CLibrary(name);
                 return Result.Ok;
             }),
 
-        ["END-C-LIBRARY", """
+        ["end-c-library", """
             ( -- )
 
             Ends the set of declarations that C-LIBRARY started.
@@ -55,14 +55,14 @@ internal static partial class Words {
         ] =
             new(state => {
                 if (state.Compiler.CLibrary is not { } library) {
-                    return Errors.Mismatch("END-C-LIBRARY without C-LIBRARY.");
+                    return Errors.Mismatch("end-c-library without c-library.");
                 }
 
                 state.Compiler.CLibrary = null;
-                return Unmarked(library, "END-C-LIBRARY");
+                return Unmarked(library, "end-c-library");
             }),
 
-        ["ADD-LIB", """
+        ["add-lib", """
             ( addr u -- )
 
             Names a library that the declarations after it look in, in the order they were named.
@@ -90,10 +90,10 @@ internal static partial class Words {
         ] =
             Text((state, name) => {
                 if (state.Compiler.CLibrary is not { } library) {
-                    return Errors.Mismatch("ADD-LIB without C-LIBRARY.");
+                    return Errors.Mismatch("add-lib without c-library.");
                 }
 
-                if (Unmarked(library, "ADD-LIB") is Error marked) {
+                if (Unmarked(library, "add-lib") is Error marked) {
                     return marked;
                 }
 
@@ -105,7 +105,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["C-HANDLE", """
+        ["c-handle", """
             ( "name" -- )
 
             Makes a type of handle in the current C-LIBRARY, for the declarations after it, which use it for a pointer that C gives back and only C uses:
@@ -139,10 +139,10 @@ internal static partial class Words {
         ] =
             Defining((state, name) => {
                 if (state.Compiler.CLibrary is not { } library) {
-                    return Errors.Mismatch("C-HANDLE without C-LIBRARY.");
+                    return Errors.Mismatch("c-handle without c-library.");
                 }
 
-                if (Unmarked(library, "C-HANDLE") is Error marked) {
+                if (Unmarked(library, "c-handle") is Error marked) {
                     return marked;
                 }
 
@@ -156,7 +156,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["C-FUNCTION", """
+        ["c-function", """
             ( "forth-name" "c-name" "{type}" "--" "type" -- )
 
             Defines forth-name, which takes its arguments from the stacks, calls the C function c-name, and leaves the values of any out-parameters, then the result.
@@ -204,7 +204,7 @@ internal static partial class Words {
         ] =
             Defining((state, name) => {
                 if (state.Compiler.CLibrary is not { } library) {
-                    return Errors.Mismatch("C-FUNCTION without C-LIBRARY.");
+                    return Errors.Mismatch("c-function without c-library.");
                 }
 
                 var optional = library.Optional;
@@ -248,7 +248,7 @@ internal static partial class Words {
                     word.Description += $"\n\nCalls {symbol} in C.";
                 }
 
-                word.Source = $"C-FUNCTION {name} {symbol} {types}";
+                word.Source = $"c-function {name} {symbol} {types}";
                 state.Compiler.LastFunction = word;
                 state.Compiler.LastSignature = signature;
                 state.Compiler.LastCallback = null;
@@ -256,7 +256,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["C-FUNPTR", """
+        ["c-funptr", """
             ( "forth-name" "{type}" "--" "type" -- )
 
             Defines forth-name, which calls the C function whose pointer is on top of the stack, such as one from LIB-SYM or a struct.
@@ -278,7 +278,7 @@ internal static partial class Words {
             """
         ] =
             Defining((state, name) => {
-                if (state.Compiler.CLibrary is { } library && Unmarked(library, "C-FUNPTR") is Error marked) {
+                if (state.Compiler.CLibrary is { } library && Unmarked(library, "c-funptr") is Error marked) {
                     return marked;
                 }
 
@@ -290,7 +290,7 @@ internal static partial class Words {
 
                 state.Define(name, word);
                 word.Description += "\n\nCalls the C function at a.";
-                word.Source = $"C-FUNPTR {name} {types}";
+                word.Source = $"c-funptr {name} {types}";
                 state.Compiler.LastFunction = word;
                 state.Compiler.LastSignature = signature;
                 state.Compiler.LastCallback = null;
@@ -298,7 +298,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["C-VALUE", """
+        ["c-value", """
             ( "forth-name" "c-name" "--" "type" -- )
 
             Defines forth-name, which leaves the value of the C global variable c-name, of one of C-FUNCTION's types:
@@ -320,7 +320,7 @@ internal static partial class Words {
         ] =
             Defining((state, name) => {
                 if (state.Compiler.CLibrary is not { } library) {
-                    return Errors.Mismatch("C-VALUE without C-LIBRARY.");
+                    return Errors.Mismatch("c-value without c-library.");
                 }
 
                 var optional = library.Optional;
@@ -331,7 +331,7 @@ internal static partial class Words {
                 library.Optional = false;
 
                 if (symbol.Length == 0 || dashes is not "--" || CType.Parse(token, library) is not { Out: false, Release: false, Kind: not (CKind.Void or CKind.Null or CKind.Bytes) } type) {
-                    return Errors.Argument($"Requires a C name, -- and a type, as in C-VALUE {name} errno -- int.");
+                    return Errors.Argument($"Requires a C name, -- and a type, as in c-value {name} errno -- int.");
                 }
 
                 var address = state.Inspecting ? 0 : library.Find(symbol);
@@ -349,14 +349,14 @@ internal static partial class Words {
 
                 state.Define(name, new Word(s => s.Inspecting ? Errors.Inspecting() : missing ?? Native.Push(s, type, type.Read(address))) {
                     Description = $"{comment}\n\nThe value of {symbol} in C.",
-                    Source = $"C-VALUE {name} {symbol} -- {token}",
+                    Source = $"c-value {name} {symbol} -- {token}",
                     Lifetime = type.Kind is CKind.String or CKind.WideString ? Lifetime.ShortLived() : null,
                 });
 
                 return Result.Ok;
             }),
 
-        ["C-VARIABLE", """
+        ["c-variable", """
             ( "forth-name" "c-name" -- )
 
             Defines forth-name, which leaves the native address of the C global variable c-name, for the native words to read and write:
@@ -375,7 +375,7 @@ internal static partial class Words {
         ] =
             Defining((state, name) => {
                 if (state.Compiler.CLibrary is not { } library) {
-                    return Errors.Mismatch("C-VARIABLE without C-LIBRARY.");
+                    return Errors.Mismatch("c-variable without c-library.");
                 }
 
                 var optional = library.Optional;
@@ -396,14 +396,14 @@ internal static partial class Words {
 
                 state.Define(name, new Word(missing is null ? Literal(address) : _ => missing) {
                     Description = $"( -- a )\n\nThe native address of {symbol} in C.",
-                    Source = $"C-VARIABLE {name} {symbol}",
+                    Source = $"c-variable {name} {symbol}",
                     Effect = Effect.Nonzero,
                 });
 
                 return Result.Ok;
             }),
 
-        ["OPTIONAL", """
+        ["optional", """
             ( -- )
 
             Makes the C-FUNCTION, C-VALUE or C-VARIABLE after it define its word even when none of the libraries has what it names, for a function that only newer versions of a library have.
@@ -429,14 +429,14 @@ internal static partial class Words {
         ] =
             new(state => {
                 if (state.Compiler.CLibrary is not { } library) {
-                    return Errors.Mismatch("OPTIONAL without C-LIBRARY.");
+                    return Errors.Mismatch("optional without c-library.");
                 }
 
                 library.Optional = true;
                 return Result.Ok;
             }),
 
-        ["C-CALLBACK", """
+        ["c-callback", """
             ( "forth-name" "{type}" "--" "type" -- )
 
             Defines forth-name ( xt -- a ), which leaves a function pointer that runs xt when C calls it, with the arguments on the stacks and the result left there as C-FUNCTION's are.
@@ -480,7 +480,7 @@ internal static partial class Words {
             """
         ] =
             Defining((state, name) => {
-                if (state.Compiler.CLibrary is { } library && Unmarked(library, "C-CALLBACK") is Error marked) {
+                if (state.Compiler.CLibrary is { } library && Unmarked(library, "c-callback") is Error marked) {
                     return marked;
                 }
 
@@ -534,7 +534,7 @@ internal static partial class Words {
                     return Result.Ok;
                 }) {
                     Description = "( xt -- a )\n\nLeaves a C function pointer that runs xt.",
-                    Source = $"C-CALLBACK {name} {types}",
+                    Source = $"c-callback {name} {types}",
                 });
 
                 state.Compiler.LastFunction = null;
@@ -544,7 +544,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ON-THROW", """
+        ["on-throw", """
             ( x -- )
 
             Makes the callback that C-CALLBACK just declared give back x to C when its word throws, for a library that stops at a value of its own.
@@ -576,7 +576,7 @@ internal static partial class Words {
         ] =
             Take((state, value) => {
                 if (state.Compiler.LastCallback is not { } signature) {
-                    return Errors.Mismatch("ON-THROW without C-CALLBACK.");
+                    return Errors.Mismatch("on-throw without c-callback.");
                 }
 
                 if (signature.Result.Kind is CKind.Void or CKind.Float or CKind.Double or CKind.Handle) {
@@ -587,7 +587,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FREE-CALLBACK", """
+        ["free-callback", """
             ( a -- )
 
             Frees a callback from a word that C-CALLBACK defined.
@@ -632,7 +632,7 @@ internal static partial class Words {
                 return Callbacks.Free(state, address) is { } error ? error : Result.Ok;
             }),
 
-        ["BLOCKING", """
+        ["blocking", """
             ( -- )
 
             Marks the last word C-FUNCTION or C-FUNPTR defined as one whose function can wait, so other tasks run while it's in C:
@@ -663,14 +663,14 @@ internal static partial class Words {
         ] =
             new(state => {
                 if (state.Compiler.LastFunction is not { } function) {
-                    return Errors.Mismatch("BLOCKING without C-FUNCTION or C-FUNPTR.");
+                    return Errors.Mismatch("blocking without c-function or c-funptr.");
                 }
 
                 function.Blocking = true;
                 return Result.Ok;
             }),
 
-        ["STDCALL", """
+        ["stdcall", """
             ( -- )
 
             Marks the last word C-FUNCTION, C-FUNPTR or C-CALLBACK defined as one whose function uses stdcall, as Windows' own functions do on 32-bit Windows:
@@ -691,7 +691,7 @@ internal static partial class Words {
         ] =
             new(state => {
                 if (state.Compiler.LastSignature is not { } signature) {
-                    return Errors.Mismatch("STDCALL without C-FUNCTION, C-FUNPTR or C-CALLBACK.");
+                    return Errors.Mismatch("stdcall without c-function, c-funptr or c-callback.");
                 }
 
                 if (signature.Variadic >= 0) {
@@ -702,7 +702,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["OPEN-LIB", """
+        ["open-lib", """
             ( addr u -- lib )
 
             Loads a library as ADD-LIB finds them, and leaves its handle for LIB-SYM, or 0 if it can't be found, and why in LIB-ERROR:
@@ -719,7 +719,7 @@ internal static partial class Words {
         ] =
             Text(OpenLibrary),
 
-        ["LIB-SYM", """
+        ["lib-sym", """
             ( addr u lib -- a )
 
             Leaves the address of the function or variable named addr u in the library from OPEN-LIB, or 0 if it doesn't have it, and why in LIB-ERROR.
@@ -765,7 +765,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["LIB-ERROR", """
+        ["lib-error", """
             ( -- addr u )
 
             Leaves why the last library that ADD-LIB or OPEN-LIB couldn't load, or the last symbol LIB-SYM couldn't find, wasn't found:
@@ -782,7 +782,7 @@ internal static partial class Words {
         ] =
             new(state => PushText(state, state.Native.LibraryError)),
 
-        ["ERRNO", """
+        ["errno", """
             ( -- n )
 
             Leaves the error that the last C function this task called left, from errno on Linux and macOS and GetLastError on Windows, which is read as soon as the function returns:
@@ -805,7 +805,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["NATIVE-ALLOCATE", """
+        ["native-allocate", """
             ( u -- a ior )
 
             Allocates u bytes of native memory, which C can use, and sets them to zero.
@@ -823,7 +823,7 @@ internal static partial class Words {
 
             See also: NATIVE-FREE, NATIVE@, >NATIVE, ALLOCATE
             """,
-            Lifetime.Caller("The memory", "NATIVE-FREE")
+            Lifetime.Caller("The memory", "native-free")
         ] =
             Take((state, size) => {
                 if (size < 0) {
@@ -836,7 +836,7 @@ internal static partial class Words {
                 state.Stack.Push(address, address == 0 ? state.Ior(-59, $"Unable to allocate {size} bytes of native memory.") : 0);
                 return Result.Ok;
             }),
-        ["NATIVE-ALLOCATE-EXECUTE", """
+        ["native-allocate-execute", """
             ( i*x u xt -- j*x )
 
             Allocates u bytes of native memory, as NATIVE-ALLOCATE does, runs the word with the execution token xt with its native address on top of the stack, and frees it with NATIVE-FREE when xt ends, whether it returns or throws.
@@ -854,9 +854,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("native memory", "given back")
         ] =
-            Scoped("NATIVE-ALLOCATE", Releasing("NATIVE-ALLOCATE-EXECUTE", "NATIVE-FREE")),
+            Scoped("native-allocate", Releasing("native-allocate-execute", "native-free")),
 
-        ["NATIVE-FREE", """
+        ["native-free", """
             ( a -- ior )
 
             Frees native memory that NATIVE-ALLOCATE allocated:
@@ -882,7 +882,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["NATIVE@", """
+        ["native@", """
             ( a -- x )
 
             Leaves the pointer at the native address a, which is 8 bytes, or 4 on 32-bit Windows.
@@ -904,7 +904,7 @@ internal static partial class Words {
         ] =
             NativeFetch(address => Platform.Is64Bit ? Marshal.ReadInt64(address) : (uint)Marshal.ReadInt32(address)),
 
-        ["NATIVE!", """
+        ["native!", """
             ( x a -- )
 
             Stores the pointer x at the native address a, as 8 bytes, or 4 on 32-bit Windows:
@@ -929,7 +929,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["NATIVE-CELLS", """
+        ["native-cells", """
             ( n1 -- n2 )
 
             Leaves the size of n1 native pointers, which are 8 bytes each, or 4 on 32-bit Windows, as CELLS does for Forth's cells.
@@ -950,7 +950,7 @@ internal static partial class Words {
         ] =
             Take((state, count) => state.Stack.Push(count * IntPtr.Size)),
 
-        ["NATIVE-CELL+", """
+        ["native-cell+", """
             ( a1 -- a2 )
 
             Adds the size of a native pointer to a1, which is 8 bytes, or 4 on 32-bit Windows, as CELL+ does for Forth's cells.
@@ -969,7 +969,7 @@ internal static partial class Words {
         ] =
             Take((state, address) => state.Stack.Push(address + IntPtr.Size)),
 
-        ["NATIVE-C@", """
+        ["native-c@", """
             ( a -- u )
 
             Leaves the byte at the native address a:
@@ -989,7 +989,7 @@ internal static partial class Words {
         ] =
             NativeFetch(address => Marshal.ReadByte(address)),
 
-        ["NATIVE-W@", """
+        ["native-w@", """
             ( a -- u )
 
             Leaves the 16 bits at the native address a:
@@ -1009,7 +1009,7 @@ internal static partial class Words {
         ] =
             NativeFetch(address => (ushort)Marshal.ReadInt16(address)),
 
-        ["NATIVE-L@", """
+        ["native-l@", """
             ( a -- u )
 
             Leaves the 32 bits at the native address a, which is the size of C's int:
@@ -1029,7 +1029,7 @@ internal static partial class Words {
         ] =
             NativeFetch(address => (uint)Marshal.ReadInt32(address)),
 
-        ["NATIVE-X@", """
+        ["native-x@", """
             ( a -- x )
 
             Leaves the 64 bits at the native address a:
@@ -1047,7 +1047,7 @@ internal static partial class Words {
         ] =
             NativeFetch(address => Marshal.ReadInt64(address)),
 
-        ["NATIVE-C!", """
+        ["native-c!", """
             ( x a -- )
 
             Stores the low 8 bits of x at the native address a:
@@ -1065,7 +1065,7 @@ internal static partial class Words {
         ] =
             NativeStore((address, value) => Marshal.WriteByte(address, (byte)value)),
 
-        ["NATIVE-W!", """
+        ["native-w!", """
             ( x a -- )
 
             Stores the low 16 bits of x at the native address a:
@@ -1083,7 +1083,7 @@ internal static partial class Words {
         ] =
             NativeStore((address, value) => Marshal.WriteInt16(address, (short)value)),
 
-        ["NATIVE-L!", """
+        ["native-l!", """
             ( x a -- )
 
             Stores the low 32 bits of x at the native address a, which is the size of C's int:
@@ -1101,7 +1101,7 @@ internal static partial class Words {
         ] =
             NativeStore((address, value) => Marshal.WriteInt32(address, (int)value)),
 
-        ["NATIVE-X!", """
+        ["native-x!", """
             ( x a -- )
 
             Stores the 64 bits of x at the native address a:
@@ -1119,7 +1119,7 @@ internal static partial class Words {
         ] =
             NativeStore((address, value) => Marshal.WriteInt64(address, value)),
 
-        ["NATIVE-SF@", """
+        ["native-sf@", """
             ( a -- ) ( F: -- r )
 
             Leaves the 32-bit float at the native address a, which is C's float, on the floating-point stack:
@@ -1144,7 +1144,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["NATIVE-DF@", """
+        ["native-df@", """
             ( a -- ) ( F: -- r )
 
             Leaves the 64-bit float at the native address a, which is C's double, on the floating-point stack:
@@ -1169,7 +1169,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["NATIVE-SF!", """
+        ["native-sf!", """
             ( a -- ) ( F: r -- )
 
             Stores r at the native address a as a 32-bit float, which is C's float:
@@ -1200,7 +1200,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["NATIVE-DF!", """
+        ["native-df!", """
             ( a -- ) ( F: r -- )
 
             Stores r at the native address a as a 64-bit float, which is C's double:
@@ -1231,7 +1231,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        [">NATIVE", """
+        [">native", """
             ( addr a u -- )
 
             Copies u cells from addr in Forth's memory to u bytes at the native address a, one byte per cell, as MOVE copies:
@@ -1268,7 +1268,7 @@ internal static partial class Words {
                 return Native.Narrow(state.Memory.Span(address, (int)count), (nint)native);
             }),
 
-        ["NATIVE>", """
+        ["native>", """
             ( a addr u -- )
 
             Copies u bytes at the native address a to u cells at addr in Forth's memory, one byte per cell, as MOVE copies:
@@ -1307,7 +1307,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["NATIVE>STRING", """
+        ["native>string", """
             ( a -- addr u )
 
             Leaves a copy of the zero-terminated UTF-8 string at the native address a, such as one in a struct that C filled:
@@ -1329,7 +1329,7 @@ internal static partial class Words {
             Take((state, address) =>
                 Native.Outside(address) ? Errors.Address() : PushText(state, CType.Text((nint)address))),
 
-        ["NATIVE>BYTES", """
+        ["native>bytes", """
             ( a u -- addr u )
 
             Leaves a copy of the u bytes at the native address a, one byte to a character.
@@ -1379,7 +1379,7 @@ internal static partial class Words {
                 return PushBytes(state, bytes);
             }),
 
-        ["NATIVE>TEXT", """
+        ["native>text", """
             ( a u -- addr u2 )
 
             Leaves the text in the u bytes at the native address a, read as UTF-8, for text that C gives with a length rather than a zero at its end:
@@ -1425,7 +1425,7 @@ internal static partial class Words {
                 return PushText(state, count == 0 ? "" : Marshal.PtrToStringUTF8((nint)native, (int)count));
             }),
 
-        ["C>S", """
+        ["c>s", """
             ( x -- n )
 
             Sign-extends the low 8 bits of x, for a signed byte from NATIVE-C@:
@@ -1440,7 +1440,7 @@ internal static partial class Words {
         ] =
             Take((state, value) => state.Stack.Push((sbyte)value)),
 
-        ["W>S", """
+        ["w>s", """
             ( x -- n )
 
             Sign-extends the low 16 bits of x, for a signed field from NATIVE-W@:
@@ -1455,7 +1455,7 @@ internal static partial class Words {
         ] =
             Take((state, value) => state.Stack.Push((short)value)),
 
-        ["L>S", """
+        ["l>s", """
             ( x -- n )
 
             Sign-extends the low 32 bits of x, for a signed field from NATIVE-L@, such as C's int:
@@ -1480,7 +1480,7 @@ internal static partial class Words {
         }
 
         library.Optional = false;
-        return Errors.Mismatch("OPTIONAL without C-FUNCTION, C-VALUE or C-VARIABLE after it.");
+        return Errors.Mismatch("optional without c-function, c-value or c-variable after it.");
     }
 
     private static Result ReadSignature(State state, out Signature signature, out string types) {

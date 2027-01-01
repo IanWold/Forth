@@ -2,7 +2,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet WordListWords() => new("Word lists") {
-        ["FORTH-WORDLIST", """
+        ["forth-wordlist", """
             ( -- wid )
 
             Leaves the number of the word list that contains the built-in words.
@@ -18,7 +18,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["WORDLIST", """
+        ["wordlist", """
             ( -- wid )
 
             Makes a new, empty word list, and leaves a number that stands for it.
@@ -43,7 +43,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["GET-ORDER", """
+        ["get-order", """
             ( -- widn ... wid1 n )
 
             Leaves the search order, which is the word lists that Ian's Forth looks in to find a word.
@@ -63,7 +63,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SET-ORDER", """
+        ["set-order", """
             ( widn ... wid1 n -- )
 
             Sets the search order, which is the word lists that Ian's Forth looks in to find a word.
@@ -74,8 +74,8 @@ internal static partial class Words {
                 WORDLIST CONSTANT SHAPES
                 GET-ORDER SHAPES SWAP 1+ SET-ORDER
                 ORDER
-                \ Search order: 2 FORTH
-                \ Compilation: FORTH
+                \ Search order: 2 forth
+                \ Compilation: forth
 
             If n is -1, it goes back to the usual search order, which is only FORTH-WORDLIST.
             If n is 0, Ian's Forth can't find any words at all, so you'd have to start it again.
@@ -108,7 +108,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["GET-CURRENT", """
+        ["get-current", """
             ( -- wid )
 
             Leaves the word list that new words are added to.
@@ -123,7 +123,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SET-CURRENT", """
+        ["set-current", """
             ( wid -- )
 
             Sets the word list that new words are added to.
@@ -148,7 +148,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["DEFINITIONS", """
+        ["definitions", """
             ( -- )
 
             Makes new words get added to the first word list in the search order.
@@ -157,7 +157,7 @@ internal static partial class Words {
                 GET-ORDER SHAPES SWAP 1+ SET-ORDER
                 DEFINITIONS
                 ORDER
-                \ Search order: 2 FORTH
+                \ Search order: 2 forth
                 \ Compilation: 2
 
             See also: SET-CURRENT, SET-ORDER, ALSO
@@ -171,7 +171,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SEARCH-WORDLIST", """
+        ["search-wordlist", """
             ( addr u wid -- 0 | xt 1 | xt -1 )
 
             Looks for the word whose name is in the string, in one word list.
@@ -209,14 +209,14 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FIND-NAME-IN", """
+        ["find-name-in", """
             ( addr u wid -- nt | 0 )
 
             Looks for the word whose name is in the string, in one word list.
             If it's there, it leaves the word's name token, which is a number that stands for the word.
             If it isn't there, it leaves 0.
 
-                S" DUP" FORTH-WORDLIST FIND-NAME-IN NAME>STRING TYPE  \ DUP
+                S" DUP" FORTH-WORDLIST FIND-NAME-IN NAME>STRING TYPE  \ dup
                 S" DUP" WORDLIST FIND-NAME-IN .  \ 0
 
             FIND-NAME-IN is new in the next version of the Forth standard, so older Forths may not have it.
@@ -245,7 +245,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ALSO", """
+        ["also", """
             ( -- )
 
             Adds another copy of the first word list in the search order.
@@ -253,8 +253,8 @@ internal static partial class Words {
             Use it before a word that replaces the first word list, such as FORTH, so that the old one is kept too.
 
                 ALSO ORDER
-                \ Search order: FORTH FORTH
-                \ Compilation: FORTH
+                \ Search order: forth forth
+                \ Compilation: forth
 
             It throws exception -50 if the search order is empty.
 
@@ -271,14 +271,14 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["PREVIOUS", """
+        ["previous", """
             ( -- )
 
             Removes the first word list from the search order.
 
                 ALSO PREVIOUS ORDER
-                \ Search order: FORTH
-                \ Compilation: FORTH
+                \ Search order: forth
+                \ Compilation: forth
 
             It throws exception -50 if the search order is empty.
 
@@ -295,14 +295,14 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ONLY", """
+        ["only", """
             ( -- )
 
             Sets the search order to only FORTH-WORDLIST, which is what it is when Ian's Forth starts.
 
                 ALSO ALSO ONLY ORDER
-                \ Search order: FORTH
-                \ Compilation: FORTH
+                \ Search order: forth
+                \ Compilation: forth
 
             See also: FORTH, ALSO, SET-ORDER
             """
@@ -312,7 +312,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FORTH", """
+        ["forth", """
             ( -- )
 
             Replaces the first word list in the search order with FORTH-WORDLIST.
@@ -320,8 +320,8 @@ internal static partial class Words {
                 WORDLIST CONSTANT SHAPES
                 GET-ORDER SHAPES SWAP 1+ SET-ORDER
                 FORTH ORDER
-                \ Search order: FORTH FORTH
-                \ Compilation: FORTH
+                \ Search order: forth forth
+                \ Compilation: forth
 
             See also: ONLY, ALSO, FORTH-WORDLIST
             """
@@ -331,7 +331,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["VOCABULARY", """
+        ["vocabulary", """
             ( "name" -- )
 
             Makes a new word list with a name.
@@ -347,8 +347,8 @@ internal static partial class Words {
             ORDER shows the word list by its name:
 
                 ORDER
-                \ Search order: SHAPES FORTH
-                \ Compilation: FORTH
+                \ Search order: SHAPES forth
+                \ Compilation: forth
 
             Using the name throws exception -50 if the search order is empty.
 
@@ -364,20 +364,20 @@ internal static partial class Words {
                     name,
                     new Word(s => Replace(s, list))
                     {
-                        Source = $"VOCABULARY {name}",
+                        Source = $"vocabulary {name}",
                         Effect = Effect.None
                     }
                 );
             }),
 
-        ["ORDER", """
+        ["order", """
             ( -- )
 
             Prints the search order, which is the word lists that Ian's Forth looks in to find a word, and the word list that new words are added to.
 
                 ORDER
-                \ Search order: FORTH
-                \ Compilation: FORTH
+                \ Search order: forth
+                \ Compilation: forth
 
             Word lists that were made by WORDLIST don't have names, so it prints their numbers.
 
@@ -392,7 +392,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["PACKAGE", """
+        ["package", """
             ( "name" -- wid )
 
             Starts a package, which is a word list for the words that only the words defined alongside them need, so their names can't clash with anyone else's.
@@ -420,7 +420,7 @@ internal static partial class Words {
                 if (!state.TryFind(name, out var word) || word is not PackageWord { List: var list }) {
                     var made = state.CreateWordList(name);
 
-                    state.Define(name, new PackageWord(made, s => Replace(s, made)) { Source = $"PACKAGE {name}", Effect = Effect.None });
+                    state.Define(name, new PackageWord(made, s => Replace(s, made)) { Source = $"package {name}", Effect = Effect.None });
                     list = made;
                 }
 
@@ -430,7 +430,7 @@ internal static partial class Words {
                 state.Stack.Push(list.Id);
             }),
 
-        ["PRIVATE", """
+        ["private", """
             ( wid -- wid )
 
             Makes new words go in a package's own word list again after PUBLIC, so that only the words in the package can find them.
@@ -455,7 +455,7 @@ internal static partial class Words {
         ] =
             Packaging(keep: true, (state, list) => state.Compiler.Current = list),
 
-        ["PUBLIC", """
+        ["public", """
             ( wid -- wid )
 
             Makes new words in a package go in the word list they went in before PACKAGE, so they can still be found after END-PACKAGE.
@@ -476,7 +476,7 @@ internal static partial class Words {
         ] =
             Packaging(keep: true, (state, list) => state.Compiler.Current = Parent(state, list)),
 
-        ["END-PACKAGE", """
+        ["end-package", """
             ( wid -- )
 
             Ends a package: it takes the package's word list out of the search order, and makes new words go in the word list they went in before PACKAGE.
@@ -486,8 +486,8 @@ internal static partial class Words {
                 END-PACKAGE
                 [DEFINED] HELPER .  \ 0
                 ORDER
-                \ Search order: FORTH
-                \ Compilation: FORTH
+                \ Search order: forth
+                \ Compilation: forth
 
             It throws exception -24 if wid isn't one that PACKAGE left.
 
@@ -507,7 +507,7 @@ internal static partial class Words {
                 state.Compiler.Current = Parent(state, list);
             }),
 
-        ["SYNONYM", """
+        ["synonym", """
             ( "name1" "name2" -- )
 
             Makes a new word name1 that does the same thing as the word name2.
@@ -519,11 +519,11 @@ internal static partial class Words {
             """
         ] =
             Defining((state, name) => Find(state, word => {
-                state.Define(name, word with { Source = $"SYNONYM {name} {word.Name}", Effect = Checker.EffectOf(word) });
+                state.Define(name, word with { Source = $"synonym {name} {word.Name}", Effect = Checker.EffectOf(word) });
                 return Result.Ok;
             })),
 
-        ["NAME>STRING", """
+        ["name>string", """
             ( nt -- addr u )
 
             Leaves the name of a word as a string.
@@ -540,7 +540,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["NAME>INTERPRET", """
+        ["name>interpret", """
             ( nt -- xt )
 
             Leaves the execution token of a word, for running it.
@@ -558,7 +558,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["NAME>COMPILE", """
+        ["name>compile", """
             ( nt -- x xt )
 
             Leaves two items that add a word to the definition that's being written.
@@ -571,11 +571,11 @@ internal static partial class Words {
             """
         ] =
             Resolving((state, word) => {
-                state.Stack.Push(state.ExecutionToken(word), state.ExecutionToken(Dictionary[word.Immediate ? "EXECUTE" : "COMPILE,"]));
+                state.Stack.Push(state.ExecutionToken(word), state.ExecutionToken(Dictionary[word.Immediate ? "execute" : "compile,"]));
                 return Result.Ok;
             }),
 
-        ["TRAVERSE-WORDLIST", """
+        ["traverse-wordlist", """
             ( xt wid -- )
 
             Runs a word once for each of the words in a word list, starting with the newest.

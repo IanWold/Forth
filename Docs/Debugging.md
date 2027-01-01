@@ -206,7 +206,7 @@ party.fth:5:59: error: /: Division by zero. [-10]
   at SLICES (party.fth:2:37)
   at SERVING (party.fth:3:47)
   in task WAITER
-party.fth:5:75: error: SEND: No task can run: OPERATOR waits to send. [-261]
+party.fth:5:75: error: SEND: No task can run: operator waits to send. [-261]
 ```
 
 The party of 0 makes `WAITER` fail, and then the main task, `OPERATOR`, waits forever to send the last party, since nothing takes parties from the channel any more. Ian's Forth sees that no task can run, and says what each one was waiting for.
@@ -228,7 +228,7 @@ Stopped where task WAITER failed, with its stacks as they were. Other tasks wait
     WAITER    running
 <0>
 ||> exit
-party.fth:5:75: error: SEND: No task can run: OPERATOR waits to send. [-261]
+party.fth:5:75: error: SEND: No task can run: operator waits to send. [-261]
 Stopped where the program failed, with its stacks as they were. Other tasks wait while you're here, and leaving ends the program.
 <0>
 ||> exit

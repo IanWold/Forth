@@ -63,15 +63,15 @@ public class ProjectFileTests {
 
         await Reports(folder, ["project.fth"], 1, [
             "project.fth:2:1: error: MAIN: Requires a file name. [-24]",
-            "project.fth:5:1: error: OUTPUT: Line 4 already has OUTPUT. [-24]",
+            "project.fth:5:1: error: OUTPUT: Line 4 already has output. [-24]",
             "project.fth:8:12: error: IANS-FORTH: 0.12 isn't a version such as 0.9.0. [-24]",
-            "project.fth:11:1: error: IANS-FORTH: Line 9 already has IANS-FORTH. [-24]",
+            "project.fth:11:1: error: IANS-FORTH: Line 9 already has ians-forth. [-24]",
             "project.fth:12:1: error: DEPENDS: Requires a name, a URL and a tag. [-24]",
             "project.fth:13:56: error: DEPENDS: 1.0 isn't a tag such as v1.2.0. [-24]",
             "project.fth:14:9: error: DEPENDS: Charts isn't a package name, which has only lowercase letters, digits and hyphens. [-24]",
             $"project.fth:15:9: warning: DEPENDS: project.fth asks for charts v1.0.0 from https://github.com/someone/charts-forth, {LockAdvice} [lockfile]",
             $"project.fth:16:9: warning: DEPENDS: project.fth asks for gauges v0.3.0 from https://github.com/someone/gauges-forth, {LockAdvice} [lockfile]",
-            "project.fth:17:9: error: DEPENDS: Line 15 already has DEPENDS charts. [-24]",
+            "project.fth:17:9: error: DEPENDS: Line 15 already has depends charts. [-24]",
             "project.fth:18:1: error: :: Only project words can be used here. [-13]",
             "project.fth:18:16: error: .\": Only project words can be used here. [-13]",
             "project.fth:19:1: error: 2: Only project words can be used here. [-13]",
@@ -80,7 +80,7 @@ public class ProjectFileTests {
         Assert.Equal((1, "", "project.fth:2:1: error: MAIN: Requires a file name. [-24]\n"), await Run(folder, ["--build"], cancellation));
 
         await Write(folder, [("project.fth", "MAIN dashboard.fth\nMAIN show.fth\n")], cancellation);
-        Assert.Equal((1, "", "project.fth:2:1: error: MAIN: Line 1 already has MAIN. [-24]\n"), await Run(folder, ["--build"], cancellation));
+        Assert.Equal((1, "", "project.fth:2:1: error: MAIN: Line 1 already has main. [-24]\n"), await Run(folder, ["--build"], cancellation));
 
         await Write(folder, [("project.fth", "MAIN dashboard.fth\nDEPENDS Charts https://github.com/someone/charts-forth v1.0.0\n")], cancellation);
         Assert.Equal((1, "", "project.fth:2:9: error: DEPENDS: Charts isn't a package name, which has only lowercase letters, digits and hyphens. [-24]\n"), await Run(folder, ["--build"], cancellation));
@@ -157,10 +157,10 @@ public class ProjectFileTests {
             Shown("project.fth", await server.Open("project.fth", "MAIN station.fth\nIANS-FORTH 0.12.0\n\nDE\n"))
         );
 
-        Assert.Equal(["DEPENDS"], await Labels(server, 3, 2));
-        Assert.Equal(["(", "DEPENDS", "EMBED", "IANS-FORTH", "MAIN", "OUTPUT", "\\"], (await Labels(server, 2, 0)).Order(StringComparer.Ordinal));
-        Assert.StartsWith("```forth\nMAIN ( \"file\" -- )\n```\n\nNames, in a project file, the file that starts the program,", await Hover(server, 0, 2));
-        Assert.StartsWith("```forth\nIANS-FORTH ( \"version\" -- )\n```\n\nNames, in a project file, the oldest version of Ian's Forth", await Hover(server, 1, 0));
+        Assert.Equal(["depends"], await Labels(server, 3, 2));
+        Assert.Equal(["(", "\\", "depends", "embed", "ians-forth", "main", "output"], (await Labels(server, 2, 0)).Order(StringComparer.Ordinal));
+        Assert.StartsWith("```forth\nmain ( \"file\" -- )\n```\n\nNames, in a project file, the file that starts the program,", await Hover(server, 0, 2));
+        Assert.StartsWith("```forth\nians-forth ( \"version\" -- )\n```\n\nNames, in a project file, the oldest version of Ian's Forth", await Hover(server, 1, 0));
         Assert.Null(await server.Ask("textDocument/hover", "project.fth", 1, 13));
         Assert.Equal([0, 0, 4, 1, 0, 0, 5, 11, 2, 0], (await server.Ask("textDocument/semanticTokens/full", "project.fth"))!["data"]!.AsArray().Take(10).Select(item => (int)item!));
         Assert.Equal(0, await server.Exit());
@@ -172,7 +172,7 @@ public class ProjectFileTests {
         var workspace = Suite.CreateWorkspace(Path.Combine(nameof(ProjectFileTests), nameof(TheVersionIsReportedAfterAnError)));
         var folder = Path.Combine(workspace, "app");
         var running = Suite.Versioned(workspace, "1.0.0");
-        var refusal = "project.fth:3:1: error: IANS-FORTH: project.fth needs Ian's Forth 1.1.0 or newer, and this is 1.0.0. [-277]";
+        var refusal = "project.fth:3:1: error: ians-forth: project.fth needs Ian's Forth 1.1.0 or newer, and this is 1.0.0. [-277]";
 
         await Write(folder, [("project.fth", "MAIN\n42 CONSTANT ANSWER\nIANS-FORTH 1.1.0\n"), ("hi.fth", "42 . CR\n")], cancellation);
 
@@ -262,7 +262,7 @@ public class ProjectFileTests {
         await Reports(folder, ["plot.fth"], 1, [$"plot.fth:1:1: error: {typo}"], cancellation);
         await Reports(folder, ["late.fth"], 1, [$"late.fth:2:1: error: {typo}"], cancellation);
         await Reports(folder, ["dial.fth"], 1, [$"dial.fth:1:1: error: REQUIRE: Package dials could not load: {Path.Combine("packages", "dials", "dials.fth")}:1:1: Unclosed definition of POINTER. [-22]"], cancellation);
-        Assert.Equal((0, "", ""), await Run(folder, ["--format", "--check", "dial.fth"], cancellation));
+        Assert.Equal((0, "", ""), Formatted.WithoutCase(await Run(folder, ["--format", "--check", "dial.fth"], cancellation)));
     }
 
     [Fact(Timeout = 60_000)]
@@ -272,8 +272,8 @@ public class ProjectFileTests {
 
         await Write(folder, [("project.fth", "MAIN main.fth\nMAIN other.fth\n"), ("main.fth", "REQUIRE charts\n")], cancellation);
 
-        Assert.Equal((1, "", "project.fth:2:1: error: MAIN: Line 1 already has MAIN. [-24]\n  included from main.fth:1:1\n"), await Run(folder, ["main.fth"], cancellation));
-        await Reports(folder, ["main.fth"], 1, ["main.fth:1:1: error: REQUIRE: project.fth:2:1: MAIN: Line 1 already has MAIN. [-24]"], cancellation, complete: false);
+        Assert.Equal((1, "", "project.fth:2:1: error: MAIN: Line 1 already has main. [-24]\n  included from main.fth:1:1\n"), await Run(folder, ["main.fth"], cancellation));
+        await Reports(folder, ["main.fth"], 1, ["main.fth:1:1: error: REQUIRE: project.fth:2:1: MAIN: Line 1 already has main. [-24]"], cancellation, complete: false);
     }
 
     private static async Task Reports(string folder, string[] files, int status, string[] expected, CancellationToken cancellation, string? program = null, bool complete = true) {

@@ -143,7 +143,7 @@ The quotient of `UM/MOD`, `FM/MOD` or `SM/REM` that doesn't fit in a cell throws
 A word was given an item of the wrong kind, usually text where it needs bytes, or a JSON or XML value of the wrong type:
 
 ```forth
-S" λ" MD5  \ MD5: Requires bytes from 0 to 255, not 955 at index 0, so use >UTF8 first for text.
+S" λ" MD5  \ MD5: Requires bytes from 0 to 255, not 955 at index 0, so use >utf8 first for text.
 ```
 
 The hashes, the encoders, the compressors and files opened with `BIN` take bytes, each from 0 to 255, while a string's characters are Unicode characters, so `>UTF8` turns text into bytes first. `JSON@` throws it for a value that isn't a number, so `JSON-TYPE` checks first when it might not be. [Text and bytes](Design.md#text-and-bytes) explains the difference.
@@ -210,7 +210,7 @@ A word can't do what it was asked here, or with this kind of item, and the messa
 A control structure isn't closed, or is closed without being opened:
 
 ```forth
-: SHOW ( -- )  THEN ;  \ THEN: THEN without IF.
+: SHOW ( -- )  THEN ;  \ THEN: then without if.
 ```
 
 `;` throws it for an `IF` without a `THEN`, a `BEGIN` without its `UNTIL` or `REPEAT`, or a `DO` without its `LOOP`, as `;: Unclosed IF.` Words that end something throw it without their start, such as `END-INTERFACE` without `INTERFACE` and `}T` without `T{`, and `{:` throws it without its `:}` on the same line. `REQUIRE` throws it for a package that leaves anything on one of its stacks, which usually means a `PACKAGE` without its `END-PACKAGE`. It throws it for a package that ends inside a definition too. Laying the definition out with `ians-forth --format` indents each structure, so the one that isn't closed shows.
@@ -238,7 +238,7 @@ Ian's Forth never throws -25. The return stack doesn't hold the places to return
 `I`, `J`, `LEAVE` or `UNLOOP` is in a definition outside a `DO` loop, or `J` outside two of them, which Ian's Forth finds as it compiles the definition:
 
 ```forth
-: SHOW ( -- )  I . ;  \ I: Only valid inside DO ... LOOP.
+: SHOW ( -- )  I . ;  \ I: Only valid inside do ... loop.
 ```
 
 A word that a loop calls can't use the loop's `I`, so pass it the number instead.
@@ -261,12 +261,12 @@ A definition started while another was still being compiled, such as `:` run ins
 
 Ian's Forth never throws -30. The words that the standard calls obsolescent and Ian's Forth has, such as `[COMPILE]`, work as the standard describes them.
 
-### -31 >BODY used on non-CREATEd definition
+### -31 >body used on non-created definition
 
 `>BODY` was given a word that `CREATE` didn't make, or `DOES>` ran after one:
 
 ```forth
-' DUP >BODY  \ >BODY: Requires a word made with CREATE.
+' DUP >BODY  \ >BODY: Requires a word made with create.
 ```
 
 Only a word made with `CREATE`, or a defining word that uses it, has a body. A `VALUE`'s or a `DEFER`'s contents are reached with `TO` and `IS` instead.
@@ -277,7 +277,7 @@ A word that works on one kind of word was given another, and the message says wh
 
 ```forth
 5 CONSTANT LIMIT
-6 TO LIMIT  \ TO: LIMIT is not a VALUE.
+6 TO LIMIT  \ TO: LIMIT is not a value.
 ```
 
 `TO` takes a `VALUE` or a local, and `IS`, `ACTION-OF`, `DEFER@` and `DEFER!` take a word made with `DEFER`. `LOCATE` and `EDIT` say `Requires a word that was loaded from a file.`, and `DBG` says `Requires a word defined with :.` Make a number that changes a `VALUE` rather than a `CONSTANT`.
@@ -330,7 +330,7 @@ INCLUDE missing.fth  \ INCLUDE: File not found: missing.fth
 
 The input ended before what was being read did. `KEY`, `EKEY` and `ACCEPT` throw it with `End of input.` when standard input has ended, `(` with `Unclosed comment.` when a file ends before its `)`, and the decoders and readers when data is cut short, such as JSON, UTF-8, base64 or a quoted CSV field, with where it ends. A decoder tells data that ends early, -39, from data that's malformed, -273, so a program that reads from a socket knows to wait for more.
 
-### -40 Invalid BASE for floating point conversion
+### -40 Invalid base for floating point conversion
 
 Ian's Forth never throws -40. The text interpreter reads floating-point numbers only while `BASE` is decimal, and in another base, text such as `1E` is a number in that base. `>FLOAT` and the words that print floating-point numbers work in decimal whatever `BASE` is.
 
@@ -376,7 +376,7 @@ Ian's Forth never throws -46. A floating-point word whose answer isn't a number 
 
 Ian's Forth never throws -47. A marker that forgets the word list that new definitions go into puts `FORTH` back as that word list.
 
-### -48 Invalid POSTPONE
+### -48 Invalid postpone
 
 Ian's Forth never throws -48. `POSTPONE` works on every word, `TO` and `IS` included, and a name that isn't a word throws -13.
 
@@ -408,7 +408,7 @@ Ian's Forth never throws -54. A result too small to hold becomes a denormal numb
 
 Ian's Forth never throws -55.
 
-### -56 QUIT
+### -56 quit
 
 `QUIT` throws -56 to go back to the outermost text interpreter. When nothing catches it, a program run from a file stops there and leaves with exit status 0, as if it had reached its end, and at the prompt the prompt carries on.
 
@@ -416,11 +416,11 @@ Ian's Forth never throws -55.
 
 Ian's Forth never throws -57. Reading a character past the end of the input throws -39, and printing to a closed standard output throws -308.
 
-### -58 [IF], [ELSE], or [THEN] exception
+### -58 [if], [else], or [then] exception
 
 A file ended inside an `[IF]` or an `[ELSE]`, before its `[THEN]`: `[IF]: Unclosed [IF].` In a string that `EVALUATE` runs, and in code from `-e`, the rest is skipped without an error. Add the `[THEN]`, in the same file as its `[IF]`.
 
-### -59 ALLOCATE failed
+### -59 allocate failed
 
 `ALLOCATE` or `RESIZE` was asked for more than it can give, and leaves -59 as its ior:
 
@@ -430,43 +430,43 @@ A file ended inside an `[IF]` or an `[ELSE]`, before its `[THEN]`: `[IF]: Unclos
 
 Words that make a string or a buffer throw it with what was too big, such as `Requires a string of at most 16777216 characters.`, which is the most a string holds, or `Out of memory.` `SLURP-FILE` throws it for a file that can't fit in a string, the HTTP words for an answer longer than `HTTP-LIMIT`, and `RUN` when a program prints more than a string holds. Read a big file a piece at a time instead, with `READ-FILE`, `READ-LINE` or `EACH-LINE`.
 
-### -60 FREE failed
+### -60 free failed
 
 `FREE` leaves -60 as its ior for memory that `ALLOCATE` didn't give, such as `PAD` or a string that `S"` left, for memory already given back, and for a task that's still running. `FREE-LATER` throws it when its scope ends.
 
-### -61 RESIZE failed
+### -61 resize failed
 
 `RESIZE` leaves -61 as its ior for memory that it can't resize, which is anything `FREE` wouldn't give back, and the handles that `TABLE`, `S>JSON` and other words leave. `PUSH` and `FPUSH` throw it once a vector has 16,777,215 items.
 
-### -62 CLOSE-FILE failed
+### -62 close-file failed
 
 `CLOSE-FILE` leaves -62 as its ior for a file id that isn't open, such as one already closed. `CLOSE-INPUT`, `CLOSE-PIPE` and `STOP-PROGRAM` leave it for a file id that isn't a program's, and `CLOSE-SOCKET` throws it for a socket that isn't open.
 
-### -63 CREATE-FILE failed
+### -63 create-file failed
 
 `CREATE-FILE` leaves -63 as its ior when it can't make the file, usually because its folder doesn't exist or isn't yours to write in. `MAKE-DIR` makes the folder first.
 
-### -64 DELETE-FILE failed
+### -64 delete-file failed
 
 `DELETE-FILE` leaves -64 as its ior when there's no such file, or it can't be deleted. A folder needs `DELETE-DIR` or `DELETE-TREE`.
 
-### -65 FILE-POSITION failed
+### -65 file-position failed
 
 `FILE-POSITION` leaves -65 as its ior for a file id that has no position, such as standard input, a pipe or a socket.
 
-### -66 FILE-SIZE failed
+### -66 file-size failed
 
 `FILE-SIZE` leaves -66 as its ior for a file id that has no size, such as standard input, a pipe or a socket.
 
-### -67 FILE-STATUS failed
+### -67 file-status failed
 
 `FILE-STATUS` leaves -67 as its ior when there's no file or folder with that name, which is how it says so. `FILE-EXISTS?` and `DIR-EXISTS?` leave a flag instead.
 
-### -68 FLUSH-FILE failed
+### -68 flush-file failed
 
 `FLUSH-FILE` leaves -68 as its ior when what it wrote couldn't reach the file, such as on a full disk. `SYNC-FILE` leaves it too.
 
-### -69 OPEN-FILE failed
+### -69 open-file failed
 
 `OPEN-FILE` leaves -69 as its ior when it can't open the file, usually because there's no such file, or it isn't yours to read or write:
 
@@ -476,31 +476,31 @@ S" missing.txt" R/O OPEN-FILE . DROP  \ -69
 
 The ior carries the system's reason, so `THROW` after it prints `File not found: missing.txt`, with -69 in brackets. `OPEN-PIPE` and `OPEN-PROGRAM` leave it too.
 
-### -70 READ-FILE failed
+### -70 read-file failed
 
 `READ-FILE` leaves -70 as its ior when the read fails, such as a connection that breaks, or a file in a zip or gzip that turns out to be damaged. Reaching the end isn't a failure, so it leaves 0 characters and an ior of 0 there.
 
-### -71 READ-LINE failed
+### -71 read-line failed
 
 `READ-LINE` leaves -71 as its ior when the read fails, as `READ-FILE` leaves -70.
 
-### -72 RENAME-FILE failed
+### -72 rename-file failed
 
 `RENAME-FILE` leaves -72 as its ior when there's no file with the old name, or a file already has the new one, since it never replaces a file. `REPLACE-FILE` does.
 
-### -73 REPOSITION-FILE failed
+### -73 reposition-file failed
 
 `REPOSITION-FILE` leaves -73 as its ior for a negative position, or a file id that has no position, such as a pipe. A position past the end is allowed, and reads there leave 0 characters.
 
-### -74 RESIZE-FILE failed
+### -74 resize-file failed
 
 `RESIZE-FILE` leaves -74 as its ior when the file can't change size, such as one opened with `R/O`, or a slice from `OPEN-SLICE`, which only reads.
 
-### -75 WRITE-FILE failed
+### -75 write-file failed
 
 `WRITE-FILE` leaves -75 as its ior when the write fails, such as a file opened with `R/O`, a full disk, or a connection that the other end has closed. `WRITE-JSON` and `WRITE-ROW` leave it too.
 
-### -76 WRITE-LINE failed
+### -76 write-line failed
 
 `WRITE-LINE` leaves -76 as its ior when the write fails, as `WRITE-FILE` leaves -75, and so does a write to a `MEMORY-PIPE` whose reading end is closed.
 
@@ -508,7 +508,7 @@ The ior carries the system's reason, so `THROW` after it prints `File not found:
 
 Ian's Forth never throws -77. Each character is a whole Unicode character in one cell, so memory can't hold part of one. Bytes that aren't UTF-8 are read as U+FFFD, the replacement character, or leave -273 under `UTF8 STRICT`.
 
-### -78 SUBSTITUTE failed
+### -78 substitute failed
 
 `SUBSTITUTE` leaves -78 in place of a count when the result doesn't fit in the buffer it was given:
 
@@ -518,7 +518,7 @@ S" a %x% b" PAD 3 SUBSTITUTE . 2DROP  \ -78
 
 Give it a bigger buffer.
 
-### -79 REPLACES failed
+### -79 replaces failed
 
 Ian's Forth never throws -79. `REPLACES` always keeps the substitution.
 
@@ -541,18 +541,18 @@ A word that runs an execution token was given a number that isn't one:
 A definition can't take the name of a built-in immediate word, such as `IF` or `;`, since every definition after it would compile differently:
 
 ```forth
-: IF ( -- )  ;  \ :: Cannot redefine IF.
+: IF ( -- )  ;  \ :: Cannot redefine if.
 ```
 
 Choose another name.
 
-### -258 Requires an action set with IS
+### -258 Requires an action set with is
 
 A word made with `DEFER` ran before anything set what it does:
 
 ```forth
 DEFER GREET
-GREET  \ GREET: Requires an action set with IS.
+GREET  \ GREET: Requires an action set with is.
 ```
 
 Set it with `IS`, as in `' HELLO IS GREET`, before it runs.
@@ -588,27 +588,27 @@ Put `IMMEDIATE` straight after the `;` of the word that's meant to be immediate.
 
 Every task is waiting for another, so none can go on, and the message says what each was waiting for, as in `SEND: No task can run: OPERATOR waits to send.` It's usually a task that failed while others waited for it, or two tasks that each wait for the other. [Finding Bugs](Debugging.md#tasks) shows one.
 
-### -262 SET-DIR failed
+### -262 set-dir failed
 
 `SET-DIR` leaves -262 as its ior when there's no such folder, or it can't be entered.
 
-### -263 OPEN-DIR failed
+### -263 open-dir failed
 
 `OPEN-DIR`, `FS-DIR` and `EACH-PATH` leave -263 as their ior when there's no folder with that name. `FULL-PATH` and `RELATIVE-PATH` throw it when the current folder has been deleted.
 
-### -264 READ-DIR failed
+### -264 read-dir failed
 
 `READ-DIR` leaves -264 as its ior when it can't read the next entry.
 
-### -265 CLOSE-DIR failed
+### -265 close-dir failed
 
 `CLOSE-DIR` leaves -265 as its ior for a folder id that isn't open.
 
-### -266 MAKE-DIR failed
+### -266 make-dir failed
 
 `MAKE-DIR` leaves -266 as its ior when it can't make the folder, such as when a file has that name, or the folder it goes in doesn't exist. A folder that's already there isn't a failure.
 
-### -267 DELETE-DIR failed
+### -267 delete-dir failed
 
 `DELETE-DIR` leaves -267 as its ior when there's no such folder, or it isn't empty. `DELETE-TREE` deletes a folder and everything in it.
 
@@ -680,23 +680,23 @@ A path given to `XML$@`, `XML?` or another word that reads XML isn't written as 
 
 There's nothing at the path. `XML?` checks whether there's something there first.
 
-### -283 COPY-FILE failed
+### -283 copy-file failed
 
 `COPY-FILE` leaves -283 as its ior when it can't read the file or write the copy.
 
-### -284 DELETE-TREE failed
+### -284 delete-tree failed
 
 `DELETE-TREE` leaves -284 as its ior when something in the folder can't be deleted, and the files that it had already deleted are gone. `TEMP-DIR-EXECUTE` throws it.
 
-### -285 FILE-MODIFIED failed
+### -285 file-modified failed
 
 `FILE-MODIFIED` leaves -285 as its ior when there's no such file, or the file system doesn't keep the time.
 
-### -286 FILE-MODE failed
+### -286 file-mode failed
 
 `FILE-MODE` leaves -286 as its ior when there's no such file, or the file system has no permissions.
 
-### -287 SET-FILE-MODE failed
+### -287 set-file-mode failed
 
 `SET-FILE-MODE` leaves -287 as its ior when it can't change the permissions, such as on a file that isn't yours, or for a number that isn't from 0 to 7777 in octal.
 
@@ -708,7 +708,7 @@ There's nothing at the path. `XML?` checks whether there's something there first
 
 A zip or tar file is damaged, isn't a zip or tar file, or goes past the limits in the help of the word that reads it, and the message gives the byte where the trouble starts. `ZIP-SYSTEM`, `TAR-SYSTEM`, `UNZIP-FILE`, `UNTAR-FILE` and the words that go through an archive throw it.
 
-### -290 COPY-FID failed
+### -290 copy-fid failed
 
 `COPY-FID` leaves -290 as its ior when it couldn't copy, unless reading or writing failed with an ior of its own, which it leaves instead.
 
@@ -776,7 +776,7 @@ Find the word again after the marker runs, rather than keeping its xt in a `VALU
 
 `OPEN-DIR`, `FS-DIR` and `EACH-PATH` leave -306 as their ior for a folder that's there but can't be read, such as one that only another user may read.
 
-### -307 REPLACE-FILE failed
+### -307 replace-file failed
 
 `REPLACE-FILE` couldn't rename the new file over the old one, and `REPLACE-FILE-EXECUTE` throws it with the system's reason. It fails when the two are on different file systems, and on Windows while another program has either file open, as [Platforms](Platforms.md#files) says.
 

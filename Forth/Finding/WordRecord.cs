@@ -11,7 +11,7 @@ internal record WordRecord(Word Word, string Name, string WordList, string Set, 
 
     public string About => Blocks().FirstOrDefault(block => !block.StartsWith("    ", StringComparison.Ordinal)) is { } first && !first.StartsWith("See also: ", StringComparison.Ordinal) ? first.Split('\n')[0].Trim() : "";
 
-    public string Where => Package is not null ? $" (in the {Package} package)" : WordList.Equals("FORTH", StringComparison.OrdinalIgnoreCase) ? "" : $" (in the {WordList} word list)";
+    public string Where => Package is not null ? $" (in the {Package} package)" : WordList.Equals("forth", StringComparison.OrdinalIgnoreCase) ? "" : $" (in the {WordList} word list)";
 
     public string Line1 => Effect is null ? Name : $"{Name} {Effect}";
 
@@ -21,8 +21,8 @@ internal record WordRecord(Word Word, string Name, string WordList, string Set, 
             : Package is not { } package
                 ? "From Ian's Forth."
                 : FirstParty.List(package) is { } list
-                    ? $"From the {package} package, so `REQUIRE {package}` and `ALSO {list}` first."
-                    : $"From the {package} package, so `REQUIRE {package}` first.";
+                    ? $"From the {package} package, so `require {package}` and `also {list}` first."
+                    : $"From the {package} package, so `require {package}` first.";
 
     public IEnumerable<string> Blocks() =>
         (Written.Split('\n', 2) is [_, var body] ? body : "").Trim('\n').Split("\n\n").Where(block => block.Length > 0);

@@ -121,7 +121,7 @@ It works, but the tools can only see what `UNIT` is, not what the words it made 
 INCLUDE units.fth
 PARCEL .  \ 2500000
 HELP GRAMS
-\ CREATE GRAMS
+\ create GRAMS
 ```
 
 ```console

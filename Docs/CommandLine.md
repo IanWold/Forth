@@ -7,7 +7,7 @@ $ ians-forth --help
 Usage:
   ians-forth                           Start a prompt
   ians-forth FILE...                   Run programs
-  ians-forth FILE ARG...               Run a program that reads its arguments with NEXT-ARG
+  ians-forth FILE ARG...               Run a program that reads its arguments with next-arg
   ians-forth -e CODE                   Run code, before, between or after files
   ians-forth -n CODE                   Run code on each line of standard input
   ians-forth --debug FILE ARG...       Run a program, and stop at a prompt where it fails
@@ -25,7 +25,7 @@ Usage:
   ians-forth --check FILE...           Report unknown words, unclosed structures and warnings, without running anything
   ians-forth --check --strict FILE...  Check, and fail if the check stops early or skips a file
   ians-forth --portability FILE...     List the words that programs use from outside the Forth 2012 standard, without running anything
-  ians-forth --format FILE...          Lay out files and folders of Forth by Ian's Forth's conventions, changing only spaces and blank lines
+  ians-forth --format FILE...          Lay out files and folders of Forth by Ian's Forth's conventions, changing spaces, blank lines and the case of words and numbers
   ians-forth --format                  Lay out every Forth file in the folder that project.fth is in
   ians-forth --format --check          With either of those, report what would change, without changing anything
   ians-forth --lsp                     Run a language server for editors, over standard input and output
@@ -119,7 +119,7 @@ With `--get`, it checks the packages instead, as `--get` says, and with `--forma
 
 ### `--format`
 
-`--format FILE...` lays out the files, and the `.fth`, `.4th` and `.forth` files in the folders given, by Ian's Forth's conventions, changing only spaces and blank lines, and prints the name of each file it changes. On its own, it lays out the project that the current folder is in, skipping its `packages` folder. `--format --check` changes nothing, and leaves with exit status 1 when a file would change. [The formatter](Layout.md#the-formatter) says what it changes.
+`--format FILE...` lays out the files, and the `.fth`, `.4th` and `.forth` files in the folders given, by Ian's Forth's conventions, changing only spaces, blank lines and the case of words and numbers, and prints the name of each file it changes. On its own, it lays out the project that the current folder is in, skipping its `packages` folder. `--format --check` changes nothing, and leaves with exit status 1 when a file would change. [The formatter](Layout.md#the-formatter) says what it changes.
 
 ### `--lsp`
 

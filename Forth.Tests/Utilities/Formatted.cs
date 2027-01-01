@@ -36,7 +36,7 @@ public static partial class Formatted {
             var moved = 0;
 
             for (var row = 0; row < line && row < before.Length; row++) {
-                if (moved < after.Length && Squeezed(before[row]) == Squeezed(after[moved])) {
+                if (moved < after.Length && Squeezed(before[row]).Equals(Squeezed(after[moved]), StringComparison.OrdinalIgnoreCase)) {
                     moved++;
                 }
             }
@@ -84,6 +84,22 @@ public static partial class Formatted {
         forth.WaitForExit();
 
         return (forth.ExitCode, output.Result, errors.Result);
+    }
+
+    public static string WithoutCase(string errors) =>
+        string.Join('\n', errors.Split('\n').Where(line => !line.EndsWith("[lowercase]", StringComparison.Ordinal)));
+
+    public static (int Status, string Errors) WithoutCase((int Status, string Errors) run) {
+        var kept = WithoutCase(run.Errors);
+        var noted = kept.Split('\n').All(line => line.Length == 0 || line.Contains(": note: ", StringComparison.Ordinal));
+
+        return (kept != run.Errors && noted ? 0 : run.Status, kept);
+    }
+
+    public static (int Status, string Output, string Errors) WithoutCase((int Status, string Output, string Errors) run) {
+        var (status, errors) = WithoutCase((run.Status, run.Errors));
+
+        return (status, run.Output, errors);
     }
 
     private static string Create() {

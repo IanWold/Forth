@@ -5,7 +5,7 @@ namespace Forth;
 internal class Stepper(State state) {
     public const string Legend = "Enter: next, I: into, O: out, C: continue, Q: quit, or type words to run them";
 
-    public static readonly Word Marker = new(_ => Result.Ok) { Name = "BREAK:", Effect = Effect.None };
+    public static readonly Word Marker = new(_ => Result.Ok) { Name = "break:", Effect = Effect.None };
 
     private int pause;
     private bool stopping;
@@ -203,7 +203,7 @@ internal class Stepper(State state) {
         var place = new Frame("", null, body.Code, ip, null) { Body = body }.Place;
         var task = state.Job == state.Scheduler.Operator ? "" : $", in task {state.Job.Name}";
 
-        return $"Stopped at BREAK: in {name}{(place is null ? "" : $" ({place})")}{task}. Other tasks wait until you carry on.";
+        return $"Stopped at break: in {name}{(place is null ? "" : $" ({place})")}{task}. Other tasks wait until you carry on.";
     }
 
     private static string Rest(Body body, int position, string name) {

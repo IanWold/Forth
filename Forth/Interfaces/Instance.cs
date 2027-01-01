@@ -40,7 +40,7 @@ internal class Instance(Implementation implementation, long value, long opened) 
             case Error error:
                 throw new Interruption(Library.Outside(error));
             case Bye:
-                throw new Interruption(new Error(Errors.Unsupported, $"Cannot use BYE in {name} in {Implementation.Name}."));
+                throw new Interruption(new Error(Errors.Unsupported, $"Cannot use bye in {name} in {Implementation.Name}."));
         }
 
         if (stack.Count != depth + results + 1) {

@@ -28,7 +28,7 @@ TESTING the first word list in the search order wins
 
 ALSO METRIC ALSO IMPERIAL
 T{ 80 SPEED -> 50 }T
-T{ S\" Search order: IMPERIAL METRIC FORTH\nCompilation: FORTH\n" ' ORDER PRINTS? -> TRUE }T
+T{ S\" Search order: IMPERIAL METRIC forth\nCompilation: forth\n" ' ORDER PRINTS? -> TRUE }T
 PREVIOUS
 T{ 80 SPEED -> 80 }T
 ONLY FORTH

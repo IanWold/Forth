@@ -19,9 +19,9 @@ LOGGER KILL
 \ Output: 5
 \ Output: Stopped where task SENSOR failed, with its stacks as they were. Other tasks wait while you're here, and leaving lets the task fail.
 \ Output: <0>  ok
-\ Output: OPERATOR  waiting  waits to send
+\ Output: operator  waiting  waits to send
 \ Output: SENSOR    running
-\ Output: LOGGER    waiting  waits in MS, 60 s left
+\ Output: LOGGER    waiting  waits in ms, 60 s left
 \ Output:  ok
 \ Output: Carried on
 \ Error: debug-task.fth:12:12: error: /: Division by zero. [-10]

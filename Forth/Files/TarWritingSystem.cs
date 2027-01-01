@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Forth;
 
-internal class TarWritingSystem(State state, Fid file) : WritingSystem(state, file, "tar file", "TAR-SYSTEM", "CREATE-TAR-SYSTEM") {
+internal class TarWritingSystem(State state, Fid file) : WritingSystem(state, file, "tar file", "tar-system", "create-tar-system") {
     private const long Overflow = 1L << 33;
 
     private ArchiveEntry? waiting;

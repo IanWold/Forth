@@ -7,6 +7,6 @@ CHART
 \ Error:   at READ-STATION (trace-joined.fth:2:35)
 \ Error:   at FETCH (trace-joined.fth:3:17)
 \ Error:   in task FETCHER
-\ Error:   at JOIN (built in)
+\ Error:   at join (built in)
 \ Error:   at CHART (trace-joined.fth:4:55)
 \ Exit code: 1

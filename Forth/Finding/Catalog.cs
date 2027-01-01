@@ -70,14 +70,14 @@ internal static class Catalog {
             }
         }
 
-        return new(set.Heading, Layers.Of(set), set.List ?? "FORTH", null, records);
+        return new(set.Heading, Layers.Of(set), set.List ?? "forth", null, records);
     }
 
     private static WordRecord Record(Word word, WordSet set) {
         var help = word.Help.ReplaceLineEndings("\n");
-        var list = set.List is { } named && !named.Equals(word.Name, StringComparison.OrdinalIgnoreCase) && !Words.Aliases.Any(alias => alias.Alias == word.Name) ? named : "FORTH";
+        var list = set.List is { } named && !named.Equals(word.Name, StringComparison.OrdinalIgnoreCase) && !Words.Aliases.Any(alias => alias.Alias == word.Name) ? named : "forth";
 
-        var standard = list == "FORTH" ? Standard.Contains(word.Name) : !help.Contains(WordRecord.NotStandard, StringComparison.Ordinal);
+        var standard = list == "forth" ? Standard.Contains(word.Name) : !help.Contains(WordRecord.NotStandard, StringComparison.Ordinal);
 
         return new(word, word.Name, list, set.Heading, Layers.Of(set), standard ? "standard" : "ians-forth", null, Highlighter.Effect(word), "contract", help, help, Words.Address(word.Name), null, null);
     }

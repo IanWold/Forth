@@ -4,7 +4,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet StatisticWords() => new("Statistics", library: Libraries.Statistics) {
-        ["FSUM", """
+        ["fsum", """
             ( addr u -- ) ( F: -- r )
 
             Adds up the u floating-point numbers in the cells starting at addr.
@@ -31,7 +31,7 @@ internal static partial class Words {
             Region((state, address, length) =>
                 state.Floats.Push(Sum(MemoryMarshal.Cast<long, double>(state.Memory.Span(address, length))))),
 
-        ["FSTDDEV", """
+        ["fstddev", """
             ( addr u -- ) ( F: -- r )
 
             Leaves the standard deviation of the u floating-point numbers in the cells starting at addr, which says how far they usually are from their mean.
@@ -95,7 +95,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FSORT", """
+        ["fsort", """
             ( addr u -- )
 
             Sorts the u floating-point numbers in the cells starting at addr, from the smallest to the largest.

@@ -52,5 +52,5 @@ internal class FreedSystem : FileSystem {
         throw Freed();
 
     private static Refusal Freed() =>
-        new(new Error(Errors.InvalidHandle, "Requires a file system that hasn't been given back with FREE."));
+        new(new Error(Errors.InvalidHandle, "Requires a file system that hasn't been given back with free."));
 }

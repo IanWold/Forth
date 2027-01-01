@@ -73,8 +73,8 @@ The package's word list goes just after `FORTH`, so the words that the program d
 
 ```forth
 ORDER
-\ Search order: FORTH hello
-\ Compilation: FORTH
+\ Search order: forth hello
+\ Compilation: forth
 ```
 
 When a package has a word with the same name as a word in another word list in the search order, one of them hides the other, and `REQUIRE` warns about it, so two packages can't quietly change what a word means:

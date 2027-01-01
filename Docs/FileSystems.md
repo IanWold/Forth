@@ -32,7 +32,7 @@ LIST-SHOPPING  \ - milk
 MEMORY-SYSTEM VALUE NO-FILES
 NO-FILES ' LIST-SHOPPING FILE-SYSTEM-EXECUTE  \ LIST-SHOPPING: File not found: shopping.txt
 NO-FILES FREE THROW
-NO-FILES ' LIST-SHOPPING FILE-SYSTEM-EXECUTE  \ FILE-SYSTEM-EXECUTE: Requires a value of FILE-SYSTEM.
+NO-FILES ' LIST-SHOPPING FILE-SYSTEM-EXECUTE  \ FILE-SYSTEM-EXECUTE: Requires a value of file-system.
 ```
 
 `MEMORY-SYSTEM-EXECUTE` makes one for a word, and gives it back when the word ends, so each test can have one of its own, as [Testing with files](Testing.md#testing-with-files) shows.

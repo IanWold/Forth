@@ -266,6 +266,6 @@ internal record Error(long Code, string Text) {
         frame.Task is not null || frame.Name.Length == 0 || frame.Private || Throws(frame) ? null : frame.Name;
 
     private static bool Throws(Frame frame) =>
-        (frame.Name.Equals("THROW", StringComparison.OrdinalIgnoreCase) || frame.Name.Equals("THROW$", StringComparison.OrdinalIgnoreCase))
+        (frame.Name.Equals("throw", StringComparison.OrdinalIgnoreCase) || frame.Name.Equals("throw$", StringComparison.OrdinalIgnoreCase))
         && (frame.Word is null || Words.TryGetBuiltIn(frame.Word.Name, out var builtIn, out _) && ReferenceEquals(builtIn, frame.Word));
 }

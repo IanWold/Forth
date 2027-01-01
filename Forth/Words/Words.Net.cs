@@ -5,16 +5,16 @@ using System.Text;
 namespace Forth;
 
 internal static partial class Words {
-    private static WordSet NetWords() => new("Networking", "NET") {
-        ["NET", """
+    private static WordSet NetWords() => new("Networking", "net") {
+        ["net", """
             ( -- )
 
             Replaces the first word list in the search order with the NET word list, which holds the words that talk over a network.
             Use it after ALSO, so the words in FORTH can still be found:
 
                 ALSO NET ORDER
-                \ Search order: NET FORTH
-                \ Compilation: FORTH
+                \ Search order: net forth
+                \ Compilation: forth
 
             PREVIOUS takes the NET word list out of the search order again.
             HELP explains the words in it even when it isn't in the search order.
@@ -27,9 +27,9 @@ internal static partial class Words {
             See also: HTTP-GET, HTTP-SERVE, OPEN-SOCKET, SERVE, ALSO, PREVIOUS
             """
         ] =
-            new(state => Replace(state, state.WordLists.First(list => list.Name == "NET"))),
+            new(state => Replace(state, state.WordLists.First(list => list.Name == "net"))),
 
-        ["OPEN-SOCKET", """
+        ["open-socket", """
             ( addr u n -- fileid )
 
             Connects over TCP to port n of the computer named in the string, and leaves a file id, fileid, that stands for the connection.
@@ -51,7 +51,7 @@ internal static partial class Words {
 
             See also: CLOSE-SOCKET, CREATE-SERVER, ACCEPT-SOCKET, READ-SOCKET, WRITE-SOCKET, SET-CONNECT-TIMEOUT, OPEN-TEXT, HTTP-GET
             """,
-            Lifetime.Caller("The connection", "CLOSE-SOCKET"),
+            Lifetime.Caller("The connection", "close-socket"),
             Waiting.Always
         ] =
             new(state => {
@@ -85,7 +85,7 @@ internal static partial class Words {
                 }
 
                 var connecting = socket.ConnectAsync(host, (int)port, cancel.Token).AsTask();
-                var timedOut = $"Timed out after {limit} ms, which SET-CONNECT-TIMEOUT sets.";
+                var timedOut = $"Timed out after {limit} ms, which set-connect-timeout sets.";
 
                 if (Await(state, connecting, cancel, $"Unable to connect to {host} on port {port}", timedOut) is Error error) {
                     socket.Dispose();
@@ -97,7 +97,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["CREATE-SERVER", """
+        ["create-server", """
             ( n -- server )
 
             Listens for TCP connections on port n of this computer, and leaves server, a number that stands for it.
@@ -121,7 +121,7 @@ internal static partial class Words {
 
             See also: ACCEPT-SOCKET, CLOSE-SERVER, SERVER-PORT, SERVE-ON, LISTEN, OPEN-SOCKET
             """,
-            Lifetime.Caller("The server", "CLOSE-SERVER")
+            Lifetime.Caller("The server", "close-server")
         ] =
             Take((state, port) => {
                 if (Listen(state, port, out var server) is Error error) {
@@ -133,7 +133,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["LISTEN", """
+        ["listen", """
             ( server n -- )
 
             Sets how many connections the server can hold for ACCEPT-SOCKET to take, to n.
@@ -169,7 +169,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ACCEPT-SOCKET", """
+        ["accept-socket", """
             ( server -- fileid )
 
             Waits for a connection to the server, and leaves a file id, fileid, that stands for the connection.
@@ -189,7 +189,7 @@ internal static partial class Words {
 
             See also: CREATE-SERVER, SERVE, CLOSE-SOCKET, OPEN-SOCKET
             """,
-            Lifetime.Caller("The connection", "CLOSE-SOCKET"),
+            Lifetime.Caller("The connection", "close-socket"),
             Waiting.Always
         ] =
             Take((state, id) => {
@@ -206,7 +206,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["CLOSE-SERVER", """
+        ["close-server", """
             ( server -- )
 
             Stops the server listening, so nothing more can connect to it.
@@ -225,13 +225,13 @@ internal static partial class Words {
         ] =
             Take((state, id) =>
                 !state.TryGetFile(id, out var file) || file is not (ServerFid or DatagramFid { Datagrams.Server: true })
-                ? new Error(Errors.InvalidHandle, "Requires a server from CREATE-SERVER or CREATE-UDP-SERVER.")
+                ? new Error(Errors.InvalidHandle, "Requires a server from create-server or create-udp-server.")
                 : state.CloseFile(id)
                     ? Result.Ok
                     : new Error(-62, $"Unable to close the server {id}.")
             ),
 
-        ["SERVER-PORT", """
+        ["server-port", """
             ( server -- n )
 
             Leaves the port n that the server listens on, which is the one the system chose when the server was made on port 0.
@@ -265,7 +265,7 @@ internal static partial class Words {
                     : null;
 
                 if (local is not IPEndPoint point) {
-                    return new Error(Errors.InvalidHandle, "Requires a server from CREATE-SERVER or CREATE-UDP-SERVER.");
+                    return new Error(Errors.InvalidHandle, "Requires a server from create-server or create-udp-server.");
                 }
 
                 state.Stack.Push(point.Port);
@@ -273,7 +273,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["CLOSE-SOCKET", """
+        ["close-socket", """
             ( fileid -- )
 
             Closes the connection fileid from OPEN-SOCKET or ACCEPT-SOCKET, as CLOSE-FILE THROW does, and the other end then reads the end of the file.
@@ -301,7 +301,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["READ-SOCKET", """
+        ["read-socket", """
             ( fileid addr u1 -- addr u2 )
 
             Waits until there's something to read from the connection fileid, then reads what has arrived, up to u1 characters, into memory at addr, and leaves it as a string.
@@ -332,7 +332,7 @@ internal static partial class Words {
         ] =
             ReadingSocket(fromServer: false),
 
-        ["WRITE-SOCKET", """
+        ["write-socket", """
             ( addr u fileid -- )
 
             Sends the string over the connection fileid, as WRITE-FILE THROW does.
@@ -386,7 +386,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["SERVE", """
+        ["serve", """
             ( n xt -- )
 
             Listens on port n, as CREATE-SERVER does, and runs the word with the execution token xt on each connection, one at a time.
@@ -415,7 +415,7 @@ internal static partial class Words {
         ] =
             Serving(onServer: false),
 
-        ["SERVE-ON", """
+        ["serve-on", """
             ( server xt -- )
 
             Runs the word with the execution token xt on each connection to the server, one at a time, as SERVE does on a port.
@@ -442,7 +442,7 @@ internal static partial class Words {
         ] =
             Serving(onServer: true),
 
-        ["HTTP-SERVE", """
+        ["http-serve", """
             ( n xt -- )
 
             Listens for HTTP requests on port n, and answers each one by running the word with the execution token xt.
@@ -487,7 +487,7 @@ internal static partial class Words {
         ] =
             HttpServing(onServer: false),
 
-        ["HTTP-SERVE-ON", """
+        ["http-serve-on", """
             ( server xt -- )
 
             Answers each HTTP request to the server by running the word with the execution token xt, as HTTP-SERVE does on a port.
@@ -516,7 +516,7 @@ internal static partial class Words {
         ] =
             HttpServing(onServer: true),
 
-        ["REQUEST-METHOD", """
+        ["request-method", """
             ( -- addr u )
 
             Leaves the method of the request that HTTP-SERVE is answering, such as GET or POST, as the client sent it.
@@ -539,7 +539,7 @@ internal static partial class Words {
         ] =
             new(state => Requested(state, out var request) is Error error ? error : PushOwned(state, request, "method", () => request.Method)),
 
-        ["REQUEST-PATH", """
+        ["request-path", """
             ( -- addr u )
 
             Leaves the path of the request that HTTP-SERVE is answering, without the query that comes after a ?.
@@ -570,7 +570,7 @@ internal static partial class Words {
         ] =
             new(state => Requested(state, out var request) is Error error ? error : PushOwned(state, request, "path", () => request.Path)),
 
-        ["REQUEST-QUERY", """
+        ["request-query", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the value of the query parameter with the name in the string, from the part of the request's URL after the ?, or an empty string if there isn't one.
@@ -595,7 +595,7 @@ internal static partial class Words {
         ] =
             Text((state, name) => Requested(state, out var request) is Error error ? error : PushOwned(state, request, $"query {name}", () => request.Asked(name))),
 
-        ["REQUEST-HEADER@", """
+        ["request-header@", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the value of the header with the name in the string, from the request that HTTP-SERVE is answering, or an empty string if the request didn't have one.
@@ -621,7 +621,7 @@ internal static partial class Words {
         ] =
             Text((state, name) => Requested(state, out var request) is Error error ? error : PushOwned(state, request, $"header {name.ToUpperInvariant()}", () => request.Header(name))),
 
-        ["REQUEST-BODY", """
+        ["request-body", """
             ( -- addr u )
 
             Leaves the body of the request that HTTP-SERVE is answering, as text read from UTF-8, or an empty string if it has none.
@@ -646,7 +646,7 @@ internal static partial class Words {
         ] =
             new(state => Requested(state, out var request) is Error error ? error : PushOwned(state, request, "body", () => Encoding.UTF8.GetString(request.Body))),
 
-        ["REQUEST-FORM", """
+        ["request-form", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the value of the field with the name in the string, from a form that the request sent, or an empty string if it didn't have one.
@@ -675,7 +675,7 @@ internal static partial class Words {
         ] =
             Text((state, name) => Requested(state, out var request) is Error error ? error : PushOwned(state, request, $"form {name}", () => request.Field(name))),
 
-        ["SAVE-UPLOAD", """
+        ["save-upload", """
             ( addr1 u1 addr2 u2 -- ior )
 
             Saves the file uploaded in the form field named by the first string to the file named by the second, byte for byte, and leaves an ior, which is 0 if it worked.
@@ -735,7 +735,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["RESPOND", """
+        ["respond", """
             ( addr u n -- )
 
             Answers the request that HTTP-SERVE is answering with the string as the body and n as the HTTP status, such as 200 for OK or 404 for Not Found.
@@ -792,7 +792,7 @@ internal static partial class Words {
                 return request.Connection.Send(state, request.Head ? head : [.. head, .. body]);
             }),
 
-        ["RESPONSE-HEADER", """
+        ["response-header", """
             ( addr u -- )
 
             Adds the header in the string to the answer to the request that HTTP-SERVE is answering, written as a name, a colon and a value, as HTTP-HEADER takes one.
@@ -828,7 +828,7 @@ internal static partial class Words {
                 }
 
                 if (name.Equals("Content-Length", StringComparison.OrdinalIgnoreCase) || name.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase)) {
-                    return Errors.Argument($"Requires a header other than {name}, which RESPOND works out itself.");
+                    return Errors.Argument($"Requires a header other than {name}, which respond works out itself.");
                 }
 
                 var value = line[(colon + 1)..].Trim(' ', '\t');
@@ -842,7 +842,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["RESPOND-FILE", """
+        ["respond-file", """
             ( addr u -- )
 
             Answers the request that HTTP-SERVE is answering with the file named in the string, byte for byte, and the status 200.
@@ -943,7 +943,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["REQUEST-LIMIT", """
+        ["request-limit", """
             ( -- n )
 
             Leaves the most bytes that HTTP-SERVE takes in the body of a request, and a request with a longer body gets 413 Content Too Large without the word running.
@@ -965,7 +965,7 @@ internal static partial class Words {
         ] =
             new Value(State.RequestLimit),
 
-        ["HOSTNAME", """
+        ["hostname", """
             ( -- addr u )
 
             Leaves the name of this computer.
@@ -981,7 +981,7 @@ internal static partial class Words {
         ] =
             new(state => PushText(state, Dns.GetHostName())),
 
-        ["LOOKUP-HOST", """
+        ["lookup-host", """
             ( addr u xt -- )
 
             Looks up the addresses of the computer named in the string, and runs the word with the execution token xt on each one.
@@ -1052,7 +1052,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["OPEN-UDP-SOCKET", """
+        ["open-udp-socket", """
             ( addr u n -- fileid )
 
             Makes a UDP socket that sends datagrams to port n of the computer named in the string, and leaves a file id, fileid, that stands for it.
@@ -1078,7 +1078,7 @@ internal static partial class Words {
 
             See also: CREATE-UDP-SERVER, READ-SOCKET, WRITE-SOCKET, CLOSE-SOCKET, SET-SOCKET-TIMEOUT, OPEN-SOCKET
             """,
-            Lifetime.Caller("The socket", "CLOSE-SOCKET"),
+            Lifetime.Caller("The socket", "close-socket"),
             Waiting.Always
         ] =
             new(state => {
@@ -1119,7 +1119,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["CREATE-UDP-SERVER", """
+        ["create-udp-server", """
             ( n -- server )
 
             Makes a UDP socket that receives the datagrams sent to port n of this computer, and leaves server, a number that stands for it.
@@ -1143,7 +1143,7 @@ internal static partial class Words {
 
             See also: READ-SOCKET-FROM, OPEN-UDP-SOCKET, SOCKET-PEER, SERVER-PORT, CLOSE-SERVER, CREATE-SERVER
             """,
-            Lifetime.Caller("The server", "CLOSE-SERVER")
+            Lifetime.Caller("The server", "close-server")
         ] =
             Take((state, port) => {
                 if (state.Inspecting) {
@@ -1173,7 +1173,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["READ-SOCKET-FROM", """
+        ["read-socket-from", """
             ( server addr u1 -- addr u2 )
 
             Waits for a datagram to arrive at the server, from CREATE-UDP-SERVER, then stores it in memory at addr and leaves it as a string, cut to u1 characters if it's longer.
@@ -1200,7 +1200,7 @@ internal static partial class Words {
         ] =
             ReadingSocket(fromServer: true),
 
-        ["SOCKET-PEER", """
+        ["socket-peer", """
             ( fileid -- addr u n )
 
             Leaves the address and port n of the computer at the other end of the connection fileid, or for a server from CREATE-UDP-SERVER, of whoever sent the last datagram it read.
@@ -1226,7 +1226,7 @@ internal static partial class Words {
         ] =
             Take((state, id) => {
                 static Error NotSocket() =>
-                    new(Errors.InvalidHandle, "Requires a socket from OPEN-SOCKET, ACCEPT-SOCKET, OPEN-UDP-SOCKET or CREATE-UDP-SERVER.");
+                    new(Errors.InvalidHandle, "Requires a socket from open-socket, accept-socket, open-udp-socket or create-udp-server.");
                     
                 EndPoint? peer;
 
@@ -1263,7 +1263,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SET-SOCKET-TIMEOUT", """
+        ["set-socket-timeout", """
             ( u -- )
 
             Makes READ-SOCKET and READ-SOCKET-FROM leave an empty string when nothing arrives within u milliseconds, rather than waiting for ever, so a lost datagram or a quiet connection doesn't hold the program up.
@@ -1290,7 +1290,7 @@ internal static partial class Words {
         ] =
             Take((state, milliseconds) => state.Job.SocketTimeout = milliseconds),
 
-        ["GET-SOCKET-TIMEOUT", """
+        ["get-socket-timeout", """
             ( -- u )
 
             Leaves how many milliseconds READ-SOCKET and READ-SOCKET-FROM wait for something to arrive, which SET-SOCKET-TIMEOUT sets, or 0 if they wait for ever.
@@ -1313,7 +1313,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SET-CONNECT-TIMEOUT", """
+        ["set-connect-timeout", """
             ( u -- )
 
             Makes OPEN-SOCKET throw exception -292 when it can't connect within u milliseconds, rather than waiting as long as the system does, which can be minutes for a computer that never answers.
@@ -1339,7 +1339,7 @@ internal static partial class Words {
         ] =
             Take((state, milliseconds) => state.Job.ConnectTimeout = milliseconds),
 
-        ["GET-CONNECT-TIMEOUT", """
+        ["get-connect-timeout", """
             ( -- u )
 
             Leaves how many milliseconds OPEN-SOCKET can take to connect, which SET-CONNECT-TIMEOUT sets, or 0 if it has no limit of its own.
@@ -1363,7 +1363,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["READ-WITHIN", """
+        ["read-within", """
             ( addr u1 n fileid -- u2 ior )
 
             Reads up to u1 characters from the connection fileid into memory at addr, as READ-FILE does, but waits at most n milliseconds for something to arrive.
@@ -1412,7 +1412,7 @@ internal static partial class Words {
                         state.Ior(
                             file is null
                             ? state.Unopened(Errors.InvalidHandle, id)
-                            : new Error(Errors.InvalidHandle, $"Requires a value of TIMED-READER, not {Errors.Fid(id)}.")
+                            : new Error(Errors.InvalidHandle, $"Requires a value of timed-reader, not {Errors.Fid(id)}.")
                         )
                     );
                     return Result.Ok;
@@ -1441,7 +1441,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["TIMED-READER", """
+        ["timed-reader", """
             ( -- interface )
 
             An interface for reading within a time limit, with READ-WITHIN as its selector.
@@ -1647,8 +1647,8 @@ internal static partial class Words {
         var name = visit.Name.Length > 0
             ? visit.Name
             : onServer
-                ? "HTTP-SERVE-ON"
-                : "HTTP-SERVE";
+                ? "http-serve-on"
+                : "http-serve";
         List<long> tasks = [];
         List<(Socket Socket, Task Turning)> turned = [];
 
@@ -1767,7 +1767,7 @@ internal static partial class Words {
         var id = stateStack.Pop();
 
         if (fromServer && (!state.TryGetFile(id, out var server) || server.Beneath is not DatagramFid { Datagrams.Server: true })) {
-            return new Error(Errors.InvalidHandle, "Requires a server from CREATE-UDP-SERVER.");
+            return new Error(Errors.InvalidHandle, "Requires a server from create-udp-server.");
         }
 
         if (!state.TryGetFile(id, out var file)) {
@@ -1851,7 +1851,7 @@ internal static partial class Words {
         request = state.Job.Request!;
 
         return request is null
-            ? new Error(Errors.Unsupported, "Requires a request, so use it in the word that HTTP-SERVE runs.")
+            ? new Error(Errors.Unsupported, "Requires a request, so use it in the word that http-serve runs.")
             : Result.Ok;
     }
 
@@ -1936,7 +1936,7 @@ internal static partial class Words {
         server = null!;
 
         if (!state.TryGetFile(id, out var file) || file is not ServerFid listener) {
-            return new Error(Errors.InvalidHandle, "Requires a server from CREATE-SERVER.");
+            return new Error(Errors.InvalidHandle, "Requires a server from create-server.");
         }
 
         server = listener;

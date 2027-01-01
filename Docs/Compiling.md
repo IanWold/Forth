@@ -78,16 +78,16 @@ The dictionary isn't one list, but several word lists. The search order is the w
 
 ```forth
 ORDER
-\ Search order: FORTH
-\ Compilation: FORTH
+\ Search order: forth
+\ Compilation: forth
 ```
 
 Ian's Forth keeps some families of words in word lists of their own, such as the JSON words in `JSON`. `ALSO` puts a word list first in the search order, and `PREVIOUS` takes it out again:
 
 ```forth
 ALSO JSON ORDER PREVIOUS
-\ Search order: JSON FORTH
-\ Compilation: FORTH
+\ Search order: json forth
+\ Compilation: forth
 ```
 
 `VOCABULARY` makes a word list with a name, and `DEFINITIONS` makes new definitions go into the first word list in the search order, which is the compilation word list that `ORDER` shows. A word in a word list that isn't in the search order can't be found, so its name can't clash with anything:

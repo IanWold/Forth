@@ -4,7 +4,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet TemplateWords() => new("Templates") {
-        ["TEMPLATE", """
+        ["template", """
             ( addr u -- xt )
 
             Turns the string into a word that prints it, and leaves the word's execution token.
@@ -49,7 +49,7 @@ internal static partial class Words {
         ] =
             Text((state, text) => Template(state, text, null)),
 
-        ["TEMPLATE-FILE", """
+        ["template-file", """
             ( addr u -- xt )
 
             Reads the file with the name in the string and turns what's in it into a word that prints it, as TEMPLATE does, so that a web page, a report or a file of code can be written as it will look.
@@ -91,7 +91,7 @@ internal static partial class Words {
                 return read is Ok ? Template(state, text.ToString(), name) : read;
             }),
 
-        ["HTML-ESCAPE", """
+        ["html-escape", """
             ( -- flag )
 
             Leaves whether TEMPLATE and TEMPLATE-FILE make templates for web pages, which escape what their code prints.
@@ -137,7 +137,7 @@ internal static partial class Words {
         ] =
             new Value(State.HtmlEscape),
 
-        ["RAW-TYPE", """
+        ["raw-type", """
             ( addr u -- )
 
             Prints the string as TYPE does, except that a template made while HTML-ESCAPE was TRUE doesn't escape it, so it can print HTML that the program made:

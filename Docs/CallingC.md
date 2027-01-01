@@ -20,7 +20,7 @@ The new word is an ordinary definition, so `HELP` shows what it does to the stac
 ```forth
 HELP HYPOTENUSE
 \ HYPOTENUSE ( -- ) ( F: r r -- r )
-\ C-FUNCTION HYPOTENUSE hypot r r -- r
+\ c-function HYPOTENUSE hypot r r -- r
 \ Calls hypot in C.
 ```
 

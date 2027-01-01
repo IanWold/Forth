@@ -18,11 +18,11 @@ DECIMAL DROP                        \ ok
 NONSENSE                            \ Error: NONSENSE: Unable to recognize word.
 : SQUARE                            \ compiled : SQUARE
 DUP * ;                             \ ok
-:NONAME 10 0 DO I IF                \ compiled :NONAME DO IF
+:NONAME 10 0 DO I IF                \ compiled :noname do if
 THEN LOOP ; DROP                    \ ok
-: WAIT BEGIN DUP WHILE CASE 1 OF    \ compiled : WAIT BEGIN WHILE CASE OF
+: WAIT BEGIN DUP WHILE CASE 1 OF    \ compiled : WAIT begin while case of
 ENDOF ENDCASE REPEAT ;              \ ok
-: OUTER [: BEGIN                    \ compiled : OUTER [: BEGIN
+: OUTER [: BEGIN                    \ compiled : OUTER [: begin
 AGAIN ;] DROP ;                     \ ok
 5 : LATER                           \ compiled <1> 5 | : LATER
 ;                                   \ ok <1> 5

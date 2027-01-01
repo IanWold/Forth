@@ -7,7 +7,7 @@ internal static partial class Words {
     private const long MaxRounds = 10_000_000;
 
     private static WordSet HashWords() => new("Hashes and checksums") {
-        ["SHA256", """
+        ["sha256", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the SHA-256 hash of the bytes in the string, as a string of 32 bytes.
@@ -37,7 +37,7 @@ internal static partial class Words {
         ] =
             Bytes((state, bytes) => PushBytes(state, new Sha256().Hash(bytes))),
 
-        ["HMAC-SHA256", """
+        ["hmac-sha256", """
             ( addr1 u1 addr2 u2 -- addr3 u3 )
 
             Leaves the HMAC-SHA256 of the message addr1 u1 with the key addr2 u2, as a string of 32 bytes.
@@ -66,7 +66,7 @@ internal static partial class Words {
         ] =
             Signing(() => new Sha256()),
 
-        ["SHA1", """
+        ["sha1", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the SHA-1 hash of the bytes in the string, as a string of 20 bytes.
@@ -90,7 +90,7 @@ internal static partial class Words {
         ] =
             Bytes((state, bytes) => PushBytes(state, new Sha1().Hash(bytes))),
 
-        ["HMAC-SHA1", """
+        ["hmac-sha1", """
             ( addr1 u1 addr2 u2 -- addr3 u3 )
 
             Leaves the HMAC-SHA1 of the message addr1 u1 with the key addr2 u2, as a string of 20 bytes.
@@ -110,7 +110,7 @@ internal static partial class Words {
         ] =
             Signing(() => new Sha1()),
 
-        ["SHA512", """
+        ["sha512", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the SHA-512 hash of the bytes in the string, as a string of 64 bytes.
@@ -128,7 +128,7 @@ internal static partial class Words {
         ] =
             Bytes((state, bytes) => PushBytes(state, new Sha512().Hash(bytes))),
 
-        ["HMAC-SHA512", """
+        ["hmac-sha512", """
             ( addr1 u1 addr2 u2 -- addr3 u3 )
 
             Leaves the HMAC-SHA512 of the message addr1 u1 with the key addr2 u2, as a string of 64 bytes.
@@ -148,7 +148,7 @@ internal static partial class Words {
         ] =
             Signing(() => new Sha512()),
 
-        ["MD5", """
+        ["md5", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the MD5 hash of the bytes in the string, as a string of 16 bytes.
@@ -168,7 +168,7 @@ internal static partial class Words {
         ] =
             Bytes((state, bytes) => PushBytes(state, new Md5().Hash(bytes))),
 
-        ["PBKDF2-SHA256", """
+        ["pbkdf2-sha256", """
             ( addr1 u1 addr2 u2 u -- addr3 u3 )
 
             Leaves a key of 32 bytes made from the password addr1 u1 and the salt addr2 u2, with u rounds of HMAC-SHA256.
@@ -246,7 +246,7 @@ internal static partial class Words {
                 return PushBytes(state, result);
             }),
 
-        ["OPEN-HASH", """
+        ["open-hash", """
             ( xt -- fileid )
 
             Leaves a file id, fileid, that hashes what's written to it with the word whose execution token is xt, which is ' SHA256, ' SHA1, ' SHA512, ' MD5, ' CRC32 or ' ADLER32.
@@ -274,7 +274,7 @@ internal static partial class Words {
 
             See also: DIGEST, CHECKSUM, OPEN-HASH-EXECUTE, OPEN-HMAC, SHA256, OPEN-TEE, COPY-FID
             """,
-            Lifetime.Caller("The new file id", "CLOSE-FILE")
+            Lifetime.Caller("The new file id", "close-file")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -287,17 +287,17 @@ internal static partial class Words {
                 }
 
                 Func<Hasher>? make = word.Name switch {
-                    "SHA256" => () => new Sha256(),
-                    "SHA1" => () => new Sha1(),
-                    "SHA512" => () => new Sha512(),
-                    "MD5" => () => new Md5(),
-                    "CRC32" => () => new ChecksumHasher(Checksum.Crc32, 0),
-                    "ADLER32" => () => new ChecksumHasher(Checksum.Adler32, 1),
+                    "sha256" => () => new Sha256(),
+                    "sha1" => () => new Sha1(),
+                    "sha512" => () => new Sha512(),
+                    "md5" => () => new Md5(),
+                    "crc32" => () => new ChecksumHasher(Checksum.Crc32, 0),
+                    "adler32" => () => new ChecksumHasher(Checksum.Adler32, 1),
                     _ => null,
                 };
 
                 if (make is null || !ReferenceEquals(word, BuiltIn(word.Name))) {
-                    return Errors.Argument($"Requires the execution token of SHA256, SHA1, SHA512, MD5, CRC32 or ADLER32, not of {word.Name}.");
+                    return Errors.Argument($"Requires the execution token of sha256, sha1, sha512, md5, crc32 or adler32, not of {word.Name}.");
                 }
 
                 stateStack.Push(state.OpenFile(new HashFid(word.Name, make)));
@@ -305,7 +305,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["OPEN-HASH-EXECUTE", """
+        ["open-hash-execute", """
             ( i*x xt1 xt2 -- j*x )
 
             Makes a file id that hashes with xt1, as OPEN-HASH does, runs the word with the execution token xt2 with the file id on top of the stack, and closes the file id when xt2 ends, whether it returns or throws.
@@ -322,9 +322,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("file id", "closed")
         ] =
-            Scoped("OPEN-HASH", Releasing("OPEN-HASH-EXECUTE", "CLOSE-FILE"), ior: false),
+            Scoped("open-hash", Releasing("open-hash-execute", "close-file"), ior: false),
 
-        ["DIGEST", """
+        ["digest", """
             ( fileid -- addr u )
 
             Leaves the hash of what has been written so far to the file id fileid from OPEN-HASH, as a string of bytes, 32 for SHA256, 20 for SHA1, 64 for SHA512, 16 for MD5, and 4 for CRC32 and ADLER32, most significant first.
@@ -359,13 +359,13 @@ internal static partial class Words {
                 }
 
                 if (file is not HashFid hash) {
-                    return new Error(Errors.InvalidHandle, "Requires a file id from OPEN-HASH or OPEN-HMAC.");
+                    return new Error(Errors.InvalidHandle, "Requires a file id from open-hash or open-hmac.");
                 }
 
                 return PushBytes(state, hash.Sum());
             }),
 
-        ["CHECKSUM", """
+        ["checksum", """
             ( fileid -- x )
 
             Leaves the checksum of what has been written so far to the file id fileid from OPEN-HASH with ' CRC32 or ' ADLER32, as the number that CRC32 or ADLER32 leaves for the same bytes, however they were split:
@@ -398,11 +398,11 @@ internal static partial class Words {
                 }
 
                 if (file is not HashFid hash) {
-                    return new Error(Errors.InvalidHandle, "Requires a file id from OPEN-HASH.");
+                    return new Error(Errors.InvalidHandle, "Requires a file id from open-hash.");
                 }
 
                 if (hash.Hasher is not ChecksumHasher checksum) {
-                    return Errors.Argument($"Requires a file id from OPEN-HASH with a checksum, such as ' CRC32, not ' {hash.Name}.");
+                    return Errors.Argument($"Requires a file id from open-hash with a checksum, such as ' crc32, not ' {hash.Name}.");
                 }
 
                 stateStack.Push(checksum.Value);
@@ -410,7 +410,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["OPEN-HMAC", """
+        ["open-hmac", """
             ( addr u xt -- fileid )
 
             Leaves a file id, fileid, that signs what's written to it with the key addr u, using the word whose execution token is xt, which is ' HMAC-SHA256, ' HMAC-SHA1 or ' HMAC-SHA512.
@@ -430,7 +430,7 @@ internal static partial class Words {
 
             See also: OPEN-HMAC-EXECUTE, HMAC-SHA256, DIGEST, DIGEST?, OPEN-HASH
             """,
-            Lifetime.Caller("The new file id", "CLOSE-FILE")
+            Lifetime.Caller("The new file id", "close-file")
         ] =
             new(state => {
                 var stateStack = state.Stack;
@@ -447,14 +447,14 @@ internal static partial class Words {
                 }
 
                 Func<Digest>? make = word.Name switch {
-                    "HMAC-SHA256" => () => new Sha256(),
-                    "HMAC-SHA1" => () => new Sha1(),
-                    "HMAC-SHA512" => () => new Sha512(),
+                    "hmac-sha256" => () => new Sha256(),
+                    "hmac-sha1" => () => new Sha1(),
+                    "hmac-sha512" => () => new Sha512(),
                     _ => null,
                 };
 
                 if (make is null || !ReferenceEquals(word, BuiltIn(word.Name))) {
-                    return Errors.Argument($"Requires the execution token of HMAC-SHA256, HMAC-SHA1 or HMAC-SHA512, not of {word.Name}.");
+                    return Errors.Argument($"Requires the execution token of hmac-sha256, hmac-sha1 or hmac-sha512, not of {word.Name}.");
                 }
 
                 if (ReadBytes(state, key, keyLength, out var secret) is Error badKey) {
@@ -466,7 +466,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["OPEN-HMAC-EXECUTE", """
+        ["open-hmac-execute", """
             ( i*x addr u xt1 xt2 -- j*x )
 
             Makes a file id that signs with the key addr u and the word whose execution token is xt1, as OPEN-HMAC does, runs the word with the execution token xt2 with the file id on top of the stack, and closes the file id when xt2 ends, whether it returns or throws.
@@ -483,9 +483,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("file id", "closed")
         ] =
-            Scoped("OPEN-HMAC", Releasing("OPEN-HMAC-EXECUTE", "CLOSE-FILE"), ior: false),
+            Scoped("open-hmac", Releasing("open-hmac-execute", "close-file"), ior: false),
 
-        ["DIGEST?", """
+        ["digest?", """
             ( addr1 u1 addr2 u2 -- flag )
 
             Leaves true if the two strings are the same, comparing them in constant time, so it takes as long however much of them matches.
@@ -508,7 +508,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["CRC32", """
+        ["crc32", """
             ( addr u -- x )
 
             Leaves the CRC-32 of the bytes in the string, a checksum that finds damaged data.
@@ -532,7 +532,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["CRC16-MODBUS", """
+        ["crc16-modbus", """
             ( addr u -- x )
 
             Leaves the CRC-16 that Modbus puts at the end of each message on a serial line, a checksum that finds damaged data.
@@ -570,7 +570,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["CRC16-XMODEM", """
+        ["crc16-xmodem", """
             ( addr u -- x )
 
             Leaves the CRC-16 that XMODEM, YMODEM and ZMODEM send after each block of a file, a checksum that finds damaged data.
@@ -602,7 +602,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ADLER32", """
+        ["adler32", """
             ( addr u -- x )
 
             Leaves the Adler-32 checksum of the bytes in the string, which zlib puts at the end of the data that it compresses.
@@ -625,7 +625,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FNV1A", """
+        ["fnv1a", """
             ( addr u -- x )
 
             Leaves the 64-bit FNV-1a hash of the bytes in the string, a quick hash that spreads strings evenly over its values.

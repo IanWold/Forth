@@ -6,7 +6,7 @@ internal static partial class Words {
     private const int MaxModPowBits = 65536;
 
     private static WordSet BigWords() => new("Big integers") {
-        ["BIG", """
+        ["big", """
             ( "digits" -- ) ( B: -- b )
 
             Reads the number that follows it, however many digits it has, and puts it on the big-integer stack.
@@ -56,7 +56,7 @@ internal static partial class Words {
                 );
             }),
 
-        [">BIG", """
+        [">big", """
             ( n -- ) ( B: -- b )
 
             Moves a number from the stack to the big-integer stack.
@@ -70,7 +70,7 @@ internal static partial class Words {
         ] =
             Take((state, value) => state.Bigs.Push(value)),
 
-        ["BIG>", """
+        ["big>", """
             ( -- n ) ( B: b -- )
 
             Moves a number from the big-integer stack to the stack.
@@ -100,7 +100,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["B.", """
+        ["b.", """
             ( B: b -- )
 
             Prints a big integer in the current number base, followed by a space.
@@ -127,7 +127,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["B>S", """
+        ["b>s", """
             ( -- addr u ) ( B: b -- )
 
             Leaves a big integer as a string, written in the current number base.
@@ -162,7 +162,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["S>B?", """
+        ["s>b?", """
             ( addr u -- flag ) ( B: -- b )
 
             Reads a big integer from a string, written in the current number base.
@@ -188,7 +188,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["B>BYTES", """
+        ["b>bytes", """
             ( -- addr u ) ( B: b -- )
 
             Leaves a big integer as bytes, the most significant first, in as few bytes as it takes.
@@ -224,7 +224,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["BYTES>B", """
+        ["bytes>b", """
             ( addr u -- ) ( B: -- b )
 
             Reads bytes as a big integer, the most significant first, as B>BYTES writes them.
@@ -257,7 +257,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["B+", """
+        ["b+", """
             ( B: b1 b2 -- b3 )
 
             Adds the top two big integers.
@@ -271,7 +271,7 @@ internal static partial class Words {
         ] =
             BigOperator((a, b) => a + b),
 
-        ["B-", """
+        ["b-", """
             ( B: b1 b2 -- b3 )
 
             Subtracts the top big integer from the one below it.
@@ -285,7 +285,7 @@ internal static partial class Words {
         ] =
             BigOperator((a, b) => a - b),
 
-        ["B*", """
+        ["b*", """
             ( B: b1 b2 -- b3 )
 
             Multiplies the top two big integers.
@@ -299,7 +299,7 @@ internal static partial class Words {
         ] =
             BigOperator((a, b) => a * b),
 
-        ["B/", """
+        ["b/", """
             ( B: b1 b2 -- b3 )
 
             Divides b1 by b2, and leaves the whole part of the result.
@@ -317,7 +317,7 @@ internal static partial class Words {
         ] =
             BigDividing(BigInteger.Divide),
 
-        ["BMOD", """
+        ["bmod", """
             ( B: b1 b2 -- b3 )
 
             Divides b1 by b2, and leaves the remainder.
@@ -335,7 +335,7 @@ internal static partial class Words {
         ] =
             BigDividing(BigInteger.Remainder),
 
-        ["BNEGATE", """
+        ["bnegate", """
             ( B: b1 -- b2 )
 
             Changes the sign of a big integer.
@@ -349,7 +349,7 @@ internal static partial class Words {
         ] =
             BigOperator(a => -a),
 
-        ["BABS", """
+        ["babs", """
             ( B: b1 -- b2 )
 
             Leaves the size of a big integer, without its sign.
@@ -363,7 +363,7 @@ internal static partial class Words {
         ] =
             BigOperator(BigInteger.Abs),
 
-        ["BGCD", """
+        ["bgcd", """
             ( B: b1 b2 -- b3 )
 
             Leaves the greatest common divisor of two big integers, which is the largest number that divides both of them.
@@ -379,7 +379,7 @@ internal static partial class Words {
         ] =
             BigOperator(BigInteger.GreatestCommonDivisor),
 
-        ["BSQRT", """
+        ["bsqrt", """
             ( B: b1 -- b2 )
 
             Leaves the square root of a big integer, rounded down to a whole number.
@@ -428,7 +428,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["B**", """
+        ["b**", """
             ( u -- ) ( B: b1 -- b2 )
 
             Raises a big integer to the power u.
@@ -470,7 +470,7 @@ internal static partial class Words {
                 return ReplaceBigs(bigs, 1, BigInteger.Pow(number, (int)power));
             }),
 
-        ["B**MOD", """
+        ["b**mod", """
             ( B: b1 b2 b3 -- b4 )
 
             Raises b1 to the power b2, modulo b3: it leaves the remainder of b1 to the power b2 divided by b3.
@@ -543,7 +543,7 @@ internal static partial class Words {
                 return ReplaceBigs(bigs, 3, result.Sign < 0 ? result + modulus : result);
             }),
 
-        ["BMODINV", """
+        ["bmodinv", """
             ( B: b1 b2 -- b3 )
 
             Leaves the inverse of b1 modulo b2: the number from 0 to one less than b2 that leaves 1 when it's multiplied by b1 and divided by b2.
@@ -593,7 +593,7 @@ internal static partial class Words {
                 return ReplaceBigs(bigs, 2, inverse.Sign < 0 ? inverse + modulus : inverse);
             }),
 
-        ["BPRIME?", """
+        ["bprime?", """
             ( -- flag ) ( B: b -- )
 
             Leaves true if the big integer is a prime number, which is above 1 and divided by no number but 1 and itself, or false if it isn't.
@@ -660,7 +660,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["BAND", """
+        ["band", """
             ( B: b1 b2 -- b3 )
 
             Leaves the bits that are set in both of the top two big integers, as AND does for numbers on the stack.
@@ -676,7 +676,7 @@ internal static partial class Words {
         ] =
             BigOperator((a, b) => a & b),
 
-        ["BOR", """
+        ["bor", """
             ( B: b1 b2 -- b3 )
 
             Leaves the bits that are set in either of the top two big integers, as OR does for numbers on the stack.
@@ -690,7 +690,7 @@ internal static partial class Words {
         ] =
             BigOperator((a, b) => a | b),
 
-        ["BXOR", """
+        ["bxor", """
             ( B: b1 b2 -- b3 )
 
             Leaves the bits that are set in one of the top two big integers but not the other, as XOR does for numbers on the stack.
@@ -704,7 +704,7 @@ internal static partial class Words {
         ] =
             BigOperator((a, b) => a ^ b),
 
-        ["BINVERT", """
+        ["binvert", """
             ( B: b1 -- b2 )
 
             Flips every bit of a big integer, as INVERT does for a number on the stack.
@@ -720,7 +720,7 @@ internal static partial class Words {
         ] =
             BigOperator(a => ~a),
 
-        ["BLSHIFT", """
+        ["blshift", """
             ( u -- ) ( B: b1 -- b2 )
 
             Moves the bits of a big integer u places to the left, which multiplies it by 2 to the power u.
@@ -764,7 +764,7 @@ internal static partial class Words {
                 return ReplaceBigs(bigs, 1, number << (int)shift);
             }),
 
-        ["BRSHIFT", """
+        ["brshift", """
             ( u -- ) ( B: b1 -- b2 )
 
             Moves the bits of a big integer u places to the right, which divides it by 2 to the power u and rounds down.
@@ -801,7 +801,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["B=", """
+        ["b=", """
             ( -- flag ) ( B: b1 b2 -- )
 
             Leaves -1 if the top two big integers are equal, or 0 if they aren't.
@@ -816,7 +816,7 @@ internal static partial class Words {
         ] =
             BigComparison((a, b) => a == b),
 
-        ["B<", """
+        ["b<", """
             ( -- flag ) ( B: b1 b2 -- )
 
             Leaves -1 if b1 is less than b2, or 0 if it isn't.
@@ -831,7 +831,7 @@ internal static partial class Words {
         ] =
             BigComparison((a, b) => a < b),
 
-        ["B0=", """
+        ["b0=", """
             ( -- flag ) ( B: b -- )
 
             Leaves -1 if the top big integer is 0, or 0 if it isn't.
@@ -854,7 +854,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["BDUP", """
+        ["bdup", """
             ( B: b -- b b )
 
             Copies the top big integer.
@@ -868,7 +868,7 @@ internal static partial class Words {
         ] =
             Bigs(1, bigs => bigs.Push(bigs.Peek())),
 
-        ["BDROP", """
+        ["bdrop", """
             ( B: b -- )
 
             Removes the top big integer.
@@ -882,7 +882,7 @@ internal static partial class Words {
         ] =
             Bigs(1, bigs => bigs.Pop()),
 
-        ["BSWAP", """
+        ["bswap", """
             ( B: b1 b2 -- b2 b1 )
 
             Swaps the top two big integers.
@@ -902,7 +902,7 @@ internal static partial class Words {
                 bigs.Push(a);
             }),
 
-        ["BOVER", """
+        ["bover", """
             ( B: b1 b2 -- b1 b2 b1 )
 
             Copies the second big integer to the top.
@@ -916,7 +916,7 @@ internal static partial class Words {
         ] =
             Bigs(2, bigs => bigs.Push(bigs.PeekAt(1))),
 
-        ["BROT", """
+        ["brot", """
             ( B: b1 b2 b3 -- b2 b3 b1 )
 
             Moves the third big integer to the top.
@@ -938,7 +938,7 @@ internal static partial class Words {
                 bigs.Push(a);
             }),
 
-        ["BDEPTH", """
+        ["bdepth", """
             ( -- n )
 
             Counts the numbers on the big-integer stack.

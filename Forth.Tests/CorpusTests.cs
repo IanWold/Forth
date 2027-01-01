@@ -31,22 +31,22 @@ public partial class CorpusTests {
     [Theory(Timeout = 30_000)]
     [MemberData(nameof(Files))]
     public Task Corpus(string file) =>
-        Run(Folder, file, text => text, TestContext.Current.CancellationToken);
+        Run(Folder, file, text => text, StringComparer.Ordinal, TestContext.Current.CancellationToken);
 
     [Theory(Timeout = 30_000)]
     [MemberData(nameof(Reformatted))]
     public Task FormattedCorpus(string file) =>
-        Run(Formatted.Copy(Folder), file, text => Formatted.Relocate(Folder, text), TestContext.Current.CancellationToken);
+        Run(Formatted.Copy(Folder), file, text => Formatted.Relocate(Folder, text), StringComparer.OrdinalIgnoreCase, TestContext.Current.CancellationToken);
 
     [Theory(Timeout = 30_000)]
     [MemberData(nameof(Files))]
     public Task Checked(string file) =>
-        Check(Folder, file, text => text, TestContext.Current.CancellationToken);
+        Check(Folder, file, text => text, StringComparer.Ordinal, TestContext.Current.CancellationToken);
 
     [Theory(Timeout = 30_000)]
     [MemberData(nameof(Reformatted))]
     public Task FormattedChecked(string file) =>
-        Check(Formatted.Copy(Folder), file, text => Formatted.Relocate(Folder, text), TestContext.Current.CancellationToken);
+        Check(Formatted.Copy(Folder), file, text => Formatted.Relocate(Folder, text), StringComparer.OrdinalIgnoreCase, TestContext.Current.CancellationToken);
 
     [Theory(Timeout = 30_000)]
     [MemberData(nameof(Files))]
@@ -54,14 +54,14 @@ public partial class CorpusTests {
         var cancellation = TestContext.Current.CancellationToken;
         var text = await File.ReadAllTextAsync(Path.Combine(Folder, file), cancellation);
         var expected = Layout().Matches(text).Select(line => line.Groups["text"].Value).ToList();
-        var (status, output, errors) = Formatted.Run(Folder, ["--format", "--check", file], cancellation);
+        var (status, output, errors) = Formatted.WithoutCase(Formatted.Run(Folder, ["--format", "--check", file], cancellation));
 
         Assert.Equal("", output);
         Assert.Equal(expected, errors.Split('\n', StringSplitOptions.RemoveEmptyEntries));
         Assert.Equal(expected.Any(line => line.Contains(": warning: ", StringComparison.Ordinal)) ? 1 : 0, status);
     }
 
-    private static async Task Run(string folder, string file, Func<string, string> relocate, CancellationToken cancellation) {
+    private static async Task Run(string folder, string file, Func<string, string> relocate, StringComparer compared, CancellationToken cancellation) {
         var path = Path.Combine(folder, file);
         var text = relocate(await File.ReadAllTextAsync(Path.Combine(Folder, file), cancellation));
 
@@ -82,7 +82,8 @@ public partial class CorpusTests {
             Assert.Empty(Suite.FindFailures(path, Result.Ok, await output));
             Assert.Equal(
                 Error().Matches(text).Select(line => line.Groups["text"].Value),
-                (await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r'))
+                (await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r')),
+                compared
             );
             Assert.Equal(ExitCode().Match(text) is { Success: true } code ? int.Parse(code.Groups["code"].Value) : 0, forth.ExitCode);
         }
@@ -91,7 +92,7 @@ public partial class CorpusTests {
         }
     }
 
-    private static async Task Check(string folder, string file, Func<string, string> relocate, CancellationToken cancellation) {
+    private static async Task Check(string folder, string file, Func<string, string> relocate, StringComparer compared, CancellationToken cancellation) {
         var text = relocate(await File.ReadAllTextAsync(Path.Combine(Folder, file), cancellation));
 
         using var forth = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ians-forth"), ["--check", file]) {
@@ -111,7 +112,7 @@ public partial class CorpusTests {
             var expected = Check().Matches(text).Select(line => line.Groups["text"].Value).ToList();
 
             Assert.Equal("", await output);
-            Assert.Equal(expected, (await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r')));
+            Assert.Equal(expected, (await errors).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r')), compared);
             Assert.Equal(expected.Any(line => line.Contains(": error: ", StringComparison.Ordinal)) ? 1 : 0, forth.ExitCode);
         }
         finally {

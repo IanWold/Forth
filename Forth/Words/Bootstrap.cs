@@ -43,6 +43,10 @@ internal static class Bootstrap {
         }
 
         state.LibraryTargets[library.Number] = [.. library.Words.Select(word => list.History.Last(target => target.Name.Equals(word.Name, StringComparison.OrdinalIgnoreCase)))];
+
+        foreach (var (word, target) in library.Words.Zip(state.LibraryTargets[library.Number]!)) {
+            target.Name = word.Name;
+        }
     }
 
     private static long[] Settings(State state) =>
@@ -68,7 +72,7 @@ internal static class Bootstrap {
         }
 
         if (!Settings(state).SequenceEqual(settings)) {
-            return "Changes a setting, such as BASE or PRECISION.";
+            return "Changes a setting, such as base or precision.";
         }
 
         if (text.Compiler.Current != list || !text.Order.SequenceEqual([list, state.Forth])) {

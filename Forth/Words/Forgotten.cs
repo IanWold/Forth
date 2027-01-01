@@ -21,6 +21,6 @@ internal record Forgotten : Word {
         word.Name.Length > 0 || word.Body is null
             ? word.Name
             : ReferenceEquals(word.Body.Owner, word)
-                ? "A word made by :NONAME"
+                ? "A word made by :noname"
                 : $"A quotation in {word.Body.Owner.Label}";
 }

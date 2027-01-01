@@ -6,7 +6,7 @@ namespace Forth;
 internal static partial class Words {
     private static WordSet ArithmeticWords() => new("Arithmetic") {
         // Constants
-        ["TRUE", """
+        ["true", """
             ( -- flag )
 
             Leaves the number that means true, which is -1.
@@ -21,7 +21,7 @@ internal static partial class Words {
         ] =
             Constant(Flag(true)),
 
-        ["FALSE", """
+        ["false", """
             ( -- flag )
 
             Leaves the number that means false, which is 0.
@@ -93,7 +93,7 @@ internal static partial class Words {
         ] =
             Dividing(Quotient),
 
-        ["MOD", """
+        ["mod", """
             ( n1 n2 -- n3 )
 
             Divides the second number on the stack by the top one, and leaves the remainder.
@@ -135,7 +135,7 @@ internal static partial class Words {
         ] =
             Operator(a => a - 1),
 
-        ["UNDER+", """
+        ["under+", """
             ( n1 x n2 -- n3 x )
 
             Adds n2 to the item below x.
@@ -188,7 +188,7 @@ internal static partial class Words {
         ] =
             Operator(a => a >> 1),
 
-        ["NEGATE", """
+        ["negate", """
             ( n1 -- n2 )
 
             Changes the sign of a number.
@@ -201,7 +201,7 @@ internal static partial class Words {
         ] =
             Operator(a => -a),
 
-        ["ABS", """
+        ["abs", """
             ( n -- u )
 
             Leaves the absolute value of a number, which is the number without its sign.
@@ -214,7 +214,7 @@ internal static partial class Words {
         ] =
             Operator(a => a < 0 ? -a : a),
 
-        ["MIN", """
+        ["min", """
             ( n1 n2 -- n3 )
 
             Leaves the smaller of two numbers.
@@ -228,7 +228,7 @@ internal static partial class Words {
         ] =
             Operator(Math.Min),
 
-        ["MAX", """
+        ["max", """
             ( n1 n2 -- n3 )
 
             Leaves the larger of two numbers.
@@ -242,7 +242,7 @@ internal static partial class Words {
         ] =
             Operator(Math.Max),
 
-        ["/MOD", """
+        ["/mod", """
             ( n1 n2 -- n3 n4 )
 
             Divides the second number on the stack by the top one, and leaves both the remainder n3 and the quotient n4.
@@ -297,7 +297,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["*/MOD", """
+        ["*/mod", """
             ( n1 n2 n3 -- n4 n5 )
 
             Multiplies n1 by n2, then divides by n3, and leaves both the remainder n4 and the quotient n5.
@@ -421,7 +421,7 @@ internal static partial class Words {
         ] =
             Predicate((a, b) => a >= b),
 
-        ["U<", """
+        ["u<", """
             ( u1 u2 -- flag )
 
             Tests whether the second number on the stack is less than the top one, when both are unsigned.
@@ -438,7 +438,7 @@ internal static partial class Words {
         ] =
             Predicate((a, b) => (ulong)a < (ulong)b),
 
-        ["U>", """
+        ["u>", """
             ( u1 u2 -- flag )
 
             Tests whether the second number on the stack is greater than the top one, when both are unsigned.
@@ -519,7 +519,7 @@ internal static partial class Words {
             Predicate(a => a > 0),
 
         // Logic
-        ["AND", """
+        ["and", """
             ( x1 x2 -- x3 )
 
             Combines two numbers, keeping only the bits that are set in both of them.
@@ -535,7 +535,7 @@ internal static partial class Words {
         ] =
             Operator((a, b) => a & b),
 
-        ["OR", """
+        ["or", """
             ( x1 x2 -- x3 )
 
             Combines two numbers, keeping the bits that are set in either of them.
@@ -551,7 +551,7 @@ internal static partial class Words {
         ] =
             Operator((a, b) => a | b),
 
-        ["XOR", """
+        ["xor", """
             ( x1 x2 -- x3 )
 
             Combines two numbers, keeping the bits that are set in one of them but not in both.
@@ -567,7 +567,7 @@ internal static partial class Words {
         ] =
             Operator((a, b) => a ^ b),
 
-        ["INVERT", """
+        ["invert", """
             ( x1 -- x2 )
 
             Reverses every bit of a number.
@@ -583,7 +583,7 @@ internal static partial class Words {
         ] =
             Operator(a => ~a),
 
-        ["LSHIFT", """
+        ["lshift", """
             ( x1 u -- x2 )
 
             Moves the bits of a number u places to the left, filling in with zeros.
@@ -598,7 +598,7 @@ internal static partial class Words {
         ] =
             Shift((a, n) => a << n),
 
-        ["RSHIFT", """
+        ["rshift", """
             ( x1 u -- x2 )
 
             Moves the bits of a number u places to the right, filling in with zeros.
@@ -614,7 +614,7 @@ internal static partial class Words {
         ] =
             Shift((a, n) => (long)((ulong)a >> n)),
 
-        ["ARSHIFT", """
+        ["arshift", """
             ( n1 u -- n2 )
 
             Moves the bits of a number u places to the right, filling in with copies of its sign bit, so a negative number stays negative.
@@ -633,7 +633,7 @@ internal static partial class Words {
         ] =
             Shift((a, n) => a >> n),
 
-        ["ROL", """
+        ["rol", """
             ( x1 u -- x2 )
 
             Moves the bits of a number u places to the left, and puts the bits that fall off the top back in at the bottom.
@@ -650,7 +650,7 @@ internal static partial class Words {
         ] =
             Shift((a, n) => (long)BitOperations.RotateLeft((ulong)a, n)),
 
-        ["ROR", """
+        ["ror", """
             ( x1 u -- x2 )
 
             Moves the bits of a number u places to the right, and puts the bits that fall off the bottom back in at the top.
@@ -667,7 +667,7 @@ internal static partial class Words {
         ] =
             Shift((a, n) => (long)BitOperations.RotateRight((ulong)a, n)),
 
-        ["POPCOUNT", """
+        ["popcount", """
             ( x -- n )
 
             Counts the bits of a number that are 1.
@@ -682,7 +682,7 @@ internal static partial class Words {
         ] =
             Operator(a => BitOperations.PopCount((ulong)a)),
 
-        ["CLZ", """
+        ["clz", """
             ( x -- n )
 
             Counts the bits that are 0 at the top of a number, above its highest bit that's 1.
@@ -702,7 +702,7 @@ internal static partial class Words {
         ] =
             Operator(a => BitOperations.LeadingZeroCount((ulong)a)),
 
-        ["CTZ", """
+        ["ctz", """
             ( x -- n )
 
             Counts the bits that are 0 at the bottom of a number, below its lowest bit that's 1.
@@ -720,7 +720,7 @@ internal static partial class Words {
         ] =
             Operator(a => BitOperations.TrailingZeroCount((ulong)a)),
 
-        ["BYTE-SWAP", """
+        ["byte-swap", """
             ( x1 -- x2 )
 
             Reverses the order of the 8 bytes in a number, so that its lowest byte becomes its highest.
@@ -737,7 +737,7 @@ internal static partial class Words {
             Operator(a => BinaryPrimitives.ReverseEndianness(a)),
 
         // Utilities
-        ["CLAMP", """
+        ["clamp", """
             ( n1 n2 n3 -- n4 )
 
             Keeps n1 within a range, from n2 to n3.
@@ -765,7 +765,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["WITHIN", """
+        ["within", """
             ( n1 n2 n3 -- flag )
 
             Tests whether n1 is in a range that starts at n2 and ends just before n3.

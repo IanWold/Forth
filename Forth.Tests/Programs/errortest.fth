@@ -409,12 +409,12 @@ MEMORY-SYSTEM VALUE BIRD-FILES
 T{ ' OPENS CATCH -69 ERROR$ S" File not found: no-such-bird.txt" STR= -> -69 TRUE }T
 T{ ' OPENS-REWORDED CATCH -69 ERROR$ S" Unable to open the list." STR= -> -69 TRUE }T
 T{ ' OPENS-ELSEWHERE CATCH -69 ERROR$ S" File not found: no-such-bird.txt" STR= -> -69 TRUE }T
-T{ ' OPENS-THEN-CATCHES CATCH -69 ERROR$ S" OPEN-FILE failed." STR= -> -69 TRUE }T
+T{ ' OPENS-THEN-CATCHES CATCH -69 ERROR$ S" open-file failed." STR= -> -69 TRUE }T
 T{ ' OPENS-TWICE CATCH -69 ERROR$ S" File not found: no-such-nest.txt" STR= -> -69 TRUE }T
 T{ ' CAUGHT-THEN-OPENS CATCH -24 ERROR$ S" Requires a bird's name." STR= -> -24 TRUE }T
 T{ ' OPENS-THEN-CAUGHT CATCH -24 ERROR$ S" Invalid numeric argument." STR= -> -24 TRUE }T
 T{ ' MISSES-THEN-REWORDS CATCH -69 ERROR$ S" Unable to find the birds: File not found: no-such-bird.txt" STR= -> -69 TRUE }T
-T{ ' READS-BADLY CATCH -273 ERROR$ S" Requires UTF-8 under UTF8 STRICT, not a malformed character." STR= -> -273 TRUE }T
+T{ ' READS-BADLY CATCH -273 ERROR$ S" Requires UTF-8 under utf8 strict, not a malformed character." STR= -> -273 TRUE }T
 T{ ' READS-CLOSED CATCH -70 ERROR$ S" Requires an open file id, but file id " STRING-PREFIX? -> -70 TRUE }T
 T{ BIRD-FILES ' DELETES ' FILE-SYSTEM-EXECUTE CATCH NIP NIP -64 ERROR$ S" File not found: no-such-bird.txt" STR= -> -64 TRUE }T
 T{ BIRD-FILES FREE -> 0 }T
@@ -516,30 +516,30 @@ T{ ' COPIES-INTO-READER IN-NESTS S" Requires a file id that writes, but file id 
 T{ ' CLOSES-TWICE CATCH S" Requires an open file id, but file id " BEGINS? -> -62 TRUE }T
 T{ ' CLOSES-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -62 TRUE }T
 T{ ' POSITION-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -65 TRUE }T
-T{ ' POSITION-OF-STDIN CATCH S" Requires a file id with a position, but STDIN has none." SAYS? -> -65 TRUE }T
-T{ ' SIZE-OF-STDIN CATCH S" Requires a file id with a size, but STDIN has none." SAYS? -> -66 TRUE }T
+T{ ' POSITION-OF-STDIN CATCH S" Requires a file id with a position, but stdin has none." SAYS? -> -65 TRUE }T
+T{ ' SIZE-OF-STDIN CATCH S" Requires a file id with a size, but stdin has none." SAYS? -> -66 TRUE }T
 T{ ' FLUSHES-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -68 TRUE }T
 T{ ' SYNCS-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -68 TRUE }T
 T{ ' REPOSITIONS-NEGATIVE CATCH S" Requires a position from 0 to 9223372036854775807, not -1." SAYS? -> -73 TRUE }T
-T{ ' REPOSITIONS-STDIN CATCH S" Requires a file id with a position, but STDIN has none." SAYS? -> -73 TRUE }T
+T{ ' REPOSITIONS-STDIN CATCH S" Requires a file id with a position, but stdin has none." SAYS? -> -73 TRUE }T
 T{ ' READS-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -70 TRUE }T
-T{ ' READS-STDOUT CATCH S" Requires a file id that reads, but STDOUT only writes." SAYS? -> -71 TRUE }T
+T{ ' READS-STDOUT CATCH S" Requires a file id that reads, but stdout only writes." SAYS? -> -71 TRUE }T
 T{ ' READS-TOO-FAR CATCH S" Requires 10 characters, but the file ended after 3." SAYS? -> -39 TRUE }T
-T{ ' WRITES-STDIN CATCH S" Requires a file id that writes, but STDIN only reads." SAYS? -> -76 TRUE }T
+T{ ' WRITES-STDIN CATCH S" Requires a file id that writes, but stdin only reads." SAYS? -> -76 TRUE }T
 T{ ' COPIES-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -290 TRUE }T
 T{ ' INCLUDES-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -37 TRUE }T
-T{ ' TEXT-OVER-STDIN CATCH S" Requires a file id other than STDIN, STDOUT or STDERR, not STDIN." SAYS? -> -21 TRUE }T
+T{ ' TEXT-OVER-STDIN CATCH S" Requires a file id other than stdin, stdout or stderr, not stdin." SAYS? -> -21 TRUE }T
 T{ ' TEXT-OVER-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -37 TRUE }T
-T{ ' GUNZIPS-STDOUT CATCH S" Requires a file id that reads, but STDOUT only writes." SAYS? -> -269 TRUE }T
-T{ ' GZIPS-STDOUT CATCH S" Requires a file id other than STDIN, STDOUT or STDERR, not STDOUT." SAYS? -> -21 TRUE }T
+T{ ' GUNZIPS-STDOUT CATCH S" Requires a file id that reads, but stdout only writes." SAYS? -> -269 TRUE }T
+T{ ' GZIPS-STDOUT CATCH S" Requires a file id other than stdin, stdout or stderr, not stdout." SAYS? -> -21 TRUE }T
 T{ ' GZIPS-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -37 TRUE }T
 T{ ' SLURPS-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -37 TRUE }T
 T{ ' READS-DIR-UNOPENED CATCH S" Requires an open folder id, not folder id 99999999." SAYS? -> -264 TRUE }T
 T{ ' CLOSES-DIR-UNOPENED CATCH S" Requires an open folder id, not folder id 99999999." SAYS? -> -265 TRUE }T
 T{ ' SETS-DIR-MISSING CATCH S" Folder not found: no-such-nest" SAYS? -> -262 TRUE }T
 T{ ' REAL-PATH-MISSING CATCH S" File or folder not found: no-such-nest.txt" SAYS? -> -67 TRUE }T
-T{ ' FS-OPENS-NOTHING CATCH S" Requires a value of FILE-SYSTEM, not 99999999." SAYS? -> -269 TRUE }T
-T{ ' FS-OPENS-WRITING CATCH S" Requires R/O, not " BEGINS? -> -69 TRUE }T
+T{ ' FS-OPENS-NOTHING CATCH S" Requires a value of file-system, not 99999999." SAYS? -> -269 TRUE }T
+T{ ' FS-OPENS-WRITING CATCH S" Requires r/o, not " BEGINS? -> -69 TRUE }T
 T{ ' FS-OPENS-MISSING CATCH S" File not found: no-such-nest.txt" SAYS? -> -69 TRUE }T
 T{ ' FS-STATUS-MISSING CATCH S" File or folder not found: no-such-nest.txt" SAYS? -> -67 TRUE }T
 T{ ' FS-DIR-MISSING CATCH S" Folder not found: no-such-nest" SAYS? -> -263 TRUE }T
@@ -568,26 +568,26 @@ ALSO NET
 : READS-WITHIN-FILE ( -- )  PAD 1 100 S" x" S>FILE READ-WITHIN NIP THROW ;
 PREVIOUS
 
-T{ ' PIPES-BADLY CATCH S" Requires R/O or W/O, not 99." SAYS? -> -69 TRUE }T
+T{ ' PIPES-BADLY CATCH S" Requires r/o or w/o, not 99." SAYS? -> -69 TRUE }T
 T{ ' STARTS-NOTHING CATCH S" Unable to find no-such-nest-program in the folders that PATH names." SAYS? -> -291 TRUE }T
-T{ ' STARTS-BADLY CATCH S" Requires R/O, W/O or R/W, not 99." SAYS? -> -69 TRUE }T
-T{ ' CLOSES-PIPE-OF-FILE CATCH S" Requires a pipe from OPEN-PIPE or OPEN-PROGRAM, not file id " BEGINS? -> -62 TRUE }T
-T{ ' CLOSES-INPUT-OF-FILE CATCH S" Requires a program's file id from OPEN-PROGRAM, not file id " BEGINS? -> -62 TRUE }T
-T{ ' STOPS-FILE CATCH S" Requires a program's file id from OPEN-PROGRAM or OPEN-PIPE, not file id " BEGINS? -> -62 TRUE }T
+T{ ' STARTS-BADLY CATCH S" Requires r/o, w/o or r/w, not 99." SAYS? -> -69 TRUE }T
+T{ ' CLOSES-PIPE-OF-FILE CATCH S" Requires a pipe from open-pipe or open-program, not file id " BEGINS? -> -62 TRUE }T
+T{ ' CLOSES-INPUT-OF-FILE CATCH S" Requires a program's file id from open-program, not file id " BEGINS? -> -62 TRUE }T
+T{ ' STOPS-FILE CATCH S" Requires a program's file id from open-program or open-pipe, not file id " BEGINS? -> -62 TRUE }T
 T{ ' ALLOCATES-TOO-MUCH CATCH S" Requires a size from 0 to 16777216 cells, not -1." SAYS? -> -59 TRUE }T
-T{ ' FREES-PAD CATCH S" Requires memory from ALLOCATE, not data space." SAYS? -> -60 TRUE }T
-T{ ' FREES-STRING CATCH S" Requires memory from ALLOCATE, not memory from another word." SAYS? -> -60 TRUE }T
-T{ ' FREES-INSIDE-STRING CATCH S" Requires memory from ALLOCATE, not memory from another word." SAYS? -> -60 TRUE }T
-T{ ' FREES-TWICE CATCH S" Requires memory from ALLOCATE, but this was given back already." SAYS? -> -60 TRUE }T
-T{ ' FREES-INSIDE CATCH S" Requires the address that ALLOCATE left, not one inside its memory." SAYS? -> -60 TRUE }T
-T{ ' SCOPES-FREE CATCH S" Requires memory from ALLOCATE, not data space." SAYS? -> -60 TRUE }T
-T{ ' RESIZES-PAD CATCH S" Requires memory from ALLOCATE, not data space." SAYS? -> -61 TRUE }T
-T{ ' RESIZES-STRING CATCH S" Requires memory from ALLOCATE, not memory from another word." SAYS? -> -61 TRUE }T
+T{ ' FREES-PAD CATCH S" Requires memory from allocate, not data space." SAYS? -> -60 TRUE }T
+T{ ' FREES-STRING CATCH S" Requires memory from allocate, not memory from another word." SAYS? -> -60 TRUE }T
+T{ ' FREES-INSIDE-STRING CATCH S" Requires memory from allocate, not memory from another word." SAYS? -> -60 TRUE }T
+T{ ' FREES-TWICE CATCH S" Requires memory from allocate, but this was given back already." SAYS? -> -60 TRUE }T
+T{ ' FREES-INSIDE CATCH S" Requires the address that allocate left, not one inside its memory." SAYS? -> -60 TRUE }T
+T{ ' SCOPES-FREE CATCH S" Requires memory from allocate, not data space." SAYS? -> -60 TRUE }T
+T{ ' RESIZES-PAD CATCH S" Requires memory from allocate, not data space." SAYS? -> -61 TRUE }T
+T{ ' RESIZES-STRING CATCH S" Requires memory from allocate, not memory from another word." SAYS? -> -61 TRUE }T
 T{ ' RESIZES-NEGATIVE CATCH S" Requires a size from 0 to 16777216 cells, not -1." SAYS? -> -61 TRUE }T
 T{ ' NATIVE-NEGATIVE CATCH S" Requires a size of at least 0 bytes, not -1." SAYS? -> -59 TRUE }T
 T{ ' BLOCK-ZERO CATCH S" Requires a block number from 1 to 2147483647, not 0." SAYS? -> -35 TRUE }T
 T{ ' CLOSES-SOCKET-UNOPENED CATCH S" Requires an open file id, not file id 99999999." SAYS? -> -62 TRUE }T
-T{ ' READS-WITHIN-FILE CATCH S" Requires a value of TIMED-READER, not file id " BEGINS? -> -269 TRUE }T
+T{ ' READS-WITHIN-FILE CATCH S" Requires a value of timed-reader, not file id " BEGINS? -> -269 TRUE }T
 
 : LIMITS-WRITER ( -- )  STDOUT 5 OPEN-LIMIT NIP THROW ;
 : LIMITS-WRITER-IN-SCOPE ( -- )  STDOUT 5 ['] DROP OPEN-LIMIT-EXECUTE ;
@@ -639,7 +639,7 @@ T{ ' READS-DAMAGED-JOINED-AGAIN CATCH S" Requires the rest of the compressed dat
 : LEFT-REASON ( -- addr u )  OPEN-NEST NIP ERROR$ ;
 
 T{ ' OPENS-TWO-DOWN CATCH S" File not found: no-such-nest.txt" SAYS? -> -69 TRUE }T
-T{ ' OPENS-UNDER-A-COUNT CATCH S" OPEN-FILE failed." SAYS? -> -69 TRUE }T
+T{ ' OPENS-UNDER-A-COUNT CATCH S" open-file failed." SAYS? -> -69 TRUE }T
 T{ ' OPENS-SPOT CATCH S" Requires a spot from 1 to 9, not 12." SAYS? -> -24 TRUE }T
 T{ OPEN-QUIET -> 0 0 }T
 T{ OPEN-PLAIN NIP ERROR$ S" Non-existent file." STR= -> TRUE }T

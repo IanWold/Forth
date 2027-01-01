@@ -105,7 +105,7 @@ T{ 1 2 ' RUN-HELD CATCH -> 1 2 -305 }T
 T{ 1 2 ' LATER-RULE CATCH -> 1 2 -305 }T
 T{ 1 2 ' RUN-SENT CATCH -> 1 2 -305 }T
 T{ 1 2 KEPT-NONAME CATCH -> 1 2 -305 }T
-T{ S" A word made by :NONAME was forgotten by FORGET-RULES." FORGOTTEN? -> TRUE }T
+T{ S" A word made by :noname was forgotten by FORGET-RULES." FORGOTTEN? -> TRUE }T
 T{ 1 2 KEPT-QUOTATION CATCH -> 1 2 -305 }T
 T{ S" A quotation in QUOTED-RULE was forgotten by FORGET-RULES." FORGOTTEN? -> TRUE }T
 T{ KEPT-LEVEL ' EXECUTE CATCH NIP -> -305 }T
@@ -218,7 +218,7 @@ GET-CURRENT HIDDEN SET-CURRENT
 SET-CURRENT
 
 T{ S" DUP" FIND-NAME NAME>INTERPRET ' DUP = -> TRUE }T
-T{ S" dup" FIND-NAME NAME>STRING S" DUP" STR= -> TRUE }T
+T{ S" dup" FIND-NAME NAME>STRING S" dup" STR= -> TRUE }T
 T{ S" IF" FIND-NAME NAME>COMPILE NIP ' EXECUTE = -> TRUE }T
 T{ S" NO-SUCH-WORD" FIND-NAME -> 0 }T
 T{ S" " FIND-NAME -> 0 }T
@@ -237,7 +237,7 @@ VOCABULARY SHAPES
 T{ ALSO SHAPES DEFINITIONS : SIDES 4 ; PREVIOUS DEFINITIONS -> }T
 T{ S" SIDES" FIND-NAME -> 0 }T
 T{ ALSO SHAPES SIDES PREVIOUS -> 4 }T
-T{ ALSO SHAPES ORDER PREVIOUS S" Search order: SHAPES FORTH" MENTIONS -> TRUE }T
+T{ ALSO SHAPES ORDER PREVIOUS S" Search order: SHAPES forth" MENTIONS -> TRUE }T
 T{ ALSO SHAPES FORTH GET-ORDER PREVIOUS -> FORTH-WORDLIST FORTH-WORDLIST 2 }T
 T{ ALSO SHAPES GET-ORDER NIP NIP FORTH-WORDLIST <> PREVIOUS -> TRUE }T
 T{ EMPTY-ORDER -> -50 }T
@@ -261,7 +261,7 @@ DEFER GT-HOOK ( n -- m )
 \G The most there can be.
 T{ HELP GT-HOOK S\" GT-HOOK ( n -- m )\n\nRuns whatever the hook is set to." MENTIONS -> TRUE }T
 T{ HELP GT-LIMIT S\" GT-LIMIT ( -- n )\n\nThe most there can be." MENTIONS -> TRUE }T
-T{ SEE GT-HOOK S" DEFER GT-HOOK ( n -- m )" MENTIONS -> TRUE }T
+T{ SEE GT-HOOK S" defer GT-HOOK ( n -- m )" MENTIONS -> TRUE }T
 
 12 CONSTANT GT-DOZEN ( -- n )
 \G How many are in a dozen.
@@ -270,8 +270,8 @@ VARIABLE GT-TALLY ( -- a-addr )
 7 CONSTANT GT-WEEK
 T{ HELP GT-DOZEN S\" GT-DOZEN ( -- n )\n\nHow many are in a dozen." MENTIONS -> TRUE }T
 T{ HELP GT-TALLY S\" GT-TALLY ( -- a-addr )\n\nHolds a running count." MENTIONS -> TRUE }T
-T{ SEE GT-DOZEN S" 12 CONSTANT GT-DOZEN ( -- n )" MENTIONS -> TRUE }T
-T{ HELP GT-WEEK S" 7 CONSTANT GT-WEEK" MENTIONS -> TRUE }T
+T{ SEE GT-DOZEN S" 12 constant GT-DOZEN ( -- n )" MENTIONS -> TRUE }T
+T{ HELP GT-WEEK S" 7 constant GT-WEEK" MENTIONS -> TRUE }T
 T{ GT-DOZEN -> 12 }T
 
 TESTING EXIT and DOES> in definitions that use them and definitions that don't
@@ -409,14 +409,14 @@ SYNONYM LW-NAP MS
 SYNONYM LW-SLURP SLURP-FID
 : LW-PLAIN ( n -- n )  1+ ;
 
-T{ HELP SLURP-FILE S\" as a string.\nThe string is yours, and lasts until you give it back with FREE.\n" MENTIONS -> TRUE }T
+T{ HELP SLURP-FILE S\" as a string.\nThe string is yours, and lasts until you give it back with free.\n" MENTIONS -> TRUE }T
 T{ HELP ERROR$ S\" to someone using the program.\nThe string is short-lived, and lasts until this task runs another word that may make a short-lived string, or ends.\n" MENTIONS -> TRUE }T
 T{ HELP MS S\" in a second.\nOther tasks take turns while it waits, which is where Ctrl+C, TIMEOUT-EXECUTE and KILL can stop it.\n" MENTIONS -> TRUE }T
-T{ HELP SLURP-FID S\" or is STDIN.\nThe string is yours, and lasts until you give it back with FREE.\nWhen fileid is a socket, a pipe or a serial port, it waits for the other end.\nOther tasks take turns while it waits" MENTIONS -> TRUE }T
-T{ HELP OPEN-LIMIT S\" as Go's io.LimitReader does.\nThe new file id is yours, and stays open until you close it with CLOSE-FILE.\n" MENTIONS -> TRUE }T
+T{ HELP SLURP-FID S\" or is STDIN.\nThe string is yours, and lasts until you give it back with free.\nWhen fileid is a socket, a pipe or a serial port, it waits for the other end.\nOther tasks take turns while it waits" MENTIONS -> TRUE }T
+T{ HELP OPEN-LIMIT S\" as Go's io.LimitReader does.\nThe new file id is yours, and stays open until you close it with close-file.\n" MENTIONS -> TRUE }T
 T{ HELP COPY-EXACTLY S\" it waits for the other end.\nOther tasks take turns while it waits" MENTIONS -> TRUE }T
 T{ HELP LW-NAP S" Other tasks take turns while it waits" MENTIONS -> TRUE }T
-T{ HELP LW-SLURP S\" The string is yours, and lasts until you give it back with FREE.\nWhen fileid is a socket" MENTIONS -> TRUE }T
+T{ HELP LW-SLURP S\" The string is yours, and lasts until you give it back with free.\nWhen fileid is a socket" MENTIONS -> TRUE }T
 T{ HELP DUP S" lasts until" MENTIONS -> FALSE }T
 T{ HELP DUP S" take turns" MENTIONS -> FALSE }T
 T{ HELP LW-PLAIN S" lasts until" MENTIONS -> FALSE }T

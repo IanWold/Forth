@@ -3,7 +3,7 @@ namespace Forth;
 internal static partial class Words {
     private static WordSet FloatWords() => new("Floating point") {
         // Float stack
-        ["FDROP", """
+        ["fdrop", """
             ( F: r -- )
 
             Removes the top number from the floating-point stack.
@@ -15,7 +15,7 @@ internal static partial class Words {
         ] =
             RequireFloats((f, _) => { }),
 
-        ["FDUP", """
+        ["fdup", """
             ( F: r -- r r )
 
             Copies the top number on the floating-point stack.
@@ -27,7 +27,7 @@ internal static partial class Words {
         ] =
             RequireFloats(1, f => f.Push(f.Peek())),
 
-        ["FSWAP", """
+        ["fswap", """
             ( F: r1 r2 -- r2 r1 )
 
             Swaps the top two numbers on the floating-point stack.
@@ -39,7 +39,7 @@ internal static partial class Words {
         ] =
             RequireFloats(2, f => (f[0], f[1]) = (f[1], f[0])),
 
-        ["FOVER", """
+        ["fover", """
             ( F: r1 r2 -- r1 r2 r1 )
 
             Copies the second number on the floating-point stack to the top.
@@ -51,7 +51,7 @@ internal static partial class Words {
         ] =
             RequireFloats(2, f => f.Push(f.PeekAt(1))),
 
-        ["FROT", """
+        ["frot", """
             ( F: r1 r2 r3 -- r2 r3 r1 )
 
             Moves the third number on the floating-point stack to the top.
@@ -63,7 +63,7 @@ internal static partial class Words {
         ] =
             RequireFloats(3, f => (f[2], f[1], f[0]) = (f[1], f[0], f[2])),
 
-        ["FDEPTH", """
+        ["fdepth", """
             ( -- n )
 
             Counts the numbers on the floating-point stack.
@@ -79,7 +79,7 @@ internal static partial class Words {
             }),
 
         // Float output
-        ["F.", """
+        ["f.", """
             ( F: r -- )
 
             Prints a floating-point number, followed by a space.
@@ -97,7 +97,7 @@ internal static partial class Words {
         ] =
             TakeFloat((state, r) => PrintText(state, Number.FormatFixed(r, state.Precision, stackalloc char[Number.MaxFloatLength]), null)),
 
-        ["FS.", """
+        ["fs.", """
             ( F: r -- )
 
             Prints a floating-point number in scientific notation, followed by a space.
@@ -111,7 +111,7 @@ internal static partial class Words {
         ] =
             TakeFloat((state, r) => PrintText(state, Number.FormatScientific(r, state.Precision, engineering: false, stackalloc char[Number.MaxFloatLength]), null)),
 
-        ["FE.", """
+        ["fe.", """
             ( F: r -- )
 
             Prints a floating-point number in engineering notation, followed by a space.
@@ -125,7 +125,7 @@ internal static partial class Words {
         ] =
             TakeFloat((state, r) => PrintText(state, Number.FormatScientific(r, state.Precision, engineering: true, stackalloc char[Number.MaxFloatLength]), null)),
 
-        ["PRECISION", """
+        ["precision", """
             ( -- u )
 
             Leaves the number of significant digits that floating-point numbers are printed with.
@@ -141,7 +141,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SET-PRECISION", """
+        ["set-precision", """
             ( u -- )
 
             Sets the number of significant digits that floating-point numbers are printed with.
@@ -164,7 +164,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["REPRESENT", """
+        ["represent", """
             ( addr u -- n flag1 flag2 ) ( F: r -- )
 
             Stores the first u significant digits of a floating-point number in memory at addr, as characters.
@@ -199,7 +199,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        [">FLOAT", """
+        [">float", """
             ( addr u -- true | false ) ( F: -- r | )
 
             Turns a string into a floating-point number.
@@ -228,7 +228,7 @@ internal static partial class Words {
             }),
 
         // Constants
-        ["PI", """
+        ["pi", """
             ( F: -- r )
 
             Leaves the number pi.
@@ -243,7 +243,7 @@ internal static partial class Words {
             FloatConstant(Math.PI),
 
         // Floating point
-        ["F+", """
+        ["f+", """
             ( F: r1 r2 -- r3 )
 
             Adds two floating-point numbers.
@@ -255,7 +255,7 @@ internal static partial class Words {
         ] =
             FloatOperator((a, b) => a + b),
 
-        ["F-", """
+        ["f-", """
             ( F: r1 r2 -- r3 )
 
             Subtracts the top number on the floating-point stack from the one below it.
@@ -267,7 +267,7 @@ internal static partial class Words {
         ] =
             FloatOperator((a, b) => a - b),
 
-        ["F*", """
+        ["f*", """
             ( F: r1 r2 -- r3 )
 
             Multiplies two floating-point numbers.
@@ -279,7 +279,7 @@ internal static partial class Words {
         ] =
             FloatOperator((a, b) => a * b),
 
-        ["F/", """
+        ["f/", """
             ( F: r1 r2 -- r3 )
 
             Divides the second number on the floating-point stack by the top one.
@@ -296,7 +296,7 @@ internal static partial class Words {
         ] =
             FloatOperator((a, b) => a / b),
 
-        ["FNEGATE", """
+        ["fnegate", """
             ( F: r1 -- r2 )
 
             Changes the sign of a floating-point number.
@@ -308,7 +308,7 @@ internal static partial class Words {
         ] =
             FloatOperator(a => -a),
 
-        ["FABS", """
+        ["fabs", """
             ( F: r1 -- r2 )
 
             Leaves the absolute value of a floating-point number, which is the number without its sign.
@@ -320,7 +320,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Abs),
 
-        ["FMIN", """
+        ["fmin", """
             ( F: r1 r2 -- r3 )
 
             Leaves the smaller of two floating-point numbers.
@@ -332,7 +332,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Min),
 
-        ["FMAX", """
+        ["fmax", """
             ( F: r1 r2 -- r3 )
 
             Leaves the larger of two floating-point numbers.
@@ -344,7 +344,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Max),
 
-        ["F0=", """
+        ["f0=", """
             ( -- flag ) ( F: r -- )
 
             Tests whether a floating-point number is zero.
@@ -358,7 +358,7 @@ internal static partial class Words {
         ] =
             FloatPredicate(a => a == 0),
 
-        ["F0<", """
+        ["f0<", """
             ( -- flag ) ( F: r -- )
 
             Tests whether a floating-point number is negative.
@@ -372,7 +372,7 @@ internal static partial class Words {
         ] =
             FloatPredicate(a => a < 0),
 
-        ["F<", """
+        ["f<", """
             ( -- flag ) ( F: r1 r2 -- )
 
             Tests whether the second number on the floating-point stack is less than the top one.
@@ -386,7 +386,7 @@ internal static partial class Words {
         ] =
             FloatPredicate((a, b) => a < b),
 
-        ["F>", """
+        ["f>", """
             ( -- flag ) ( F: r1 r2 -- )
 
             Tests whether the second number on the floating-point stack is greater than the top one.
@@ -403,7 +403,7 @@ internal static partial class Words {
         ] =
             FloatPredicate((a, b) => a > b),
 
-        ["F<=", """
+        ["f<=", """
             ( -- flag ) ( F: r1 r2 -- )
 
             Tests whether the second number on the floating-point stack is less than or equal to the top one.
@@ -419,7 +419,7 @@ internal static partial class Words {
         ] =
             FloatPredicate((a, b) => a <= b),
 
-        ["F>=", """
+        ["f>=", """
             ( -- flag ) ( F: r1 r2 -- )
 
             Tests whether the second number on the floating-point stack is greater than or equal to the top one.
@@ -435,7 +435,7 @@ internal static partial class Words {
         ] =
             FloatPredicate((a, b) => a >= b),
 
-        ["F=", """
+        ["f=", """
             ( -- flag ) ( F: r1 r2 -- )
 
             Tests whether two floating-point numbers are equal.
@@ -455,7 +455,7 @@ internal static partial class Words {
         ] =
             FloatPredicate((a, b) => a == b),
 
-        ["F<>", """
+        ["f<>", """
             ( -- flag ) ( F: r1 r2 -- )
 
             Tests whether two floating-point numbers are different.
@@ -471,7 +471,7 @@ internal static partial class Words {
         ] =
             FloatPredicate((a, b) => a != b),
 
-        ["F0>", """
+        ["f0>", """
             ( -- flag ) ( F: r -- )
 
             Tests whether a floating-point number is greater than zero.
@@ -487,7 +487,7 @@ internal static partial class Words {
         ] =
             FloatPredicate(a => a > 0),
 
-        ["F0<=", """
+        ["f0<=", """
             ( -- flag ) ( F: r -- )
 
             Tests whether a floating-point number is zero or negative.
@@ -503,7 +503,7 @@ internal static partial class Words {
         ] =
             FloatPredicate(a => a <= 0),
 
-        ["F0>=", """
+        ["f0>=", """
             ( -- flag ) ( F: r -- )
 
             Tests whether a floating-point number is zero or greater.
@@ -519,7 +519,7 @@ internal static partial class Words {
         ] =
             FloatPredicate(a => a >= 0),
 
-        ["F0<>", """
+        ["f0<>", """
             ( -- flag ) ( F: r -- )
 
             Tests whether a floating-point number is anything other than zero.
@@ -536,7 +536,7 @@ internal static partial class Words {
         ] =
             FloatPredicate(a => a != 0),
 
-        ["F~", """
+        ["f~", """
             ( -- flag ) ( F: r1 r2 r3 -- )
 
             Tests whether two floating-point numbers, r1 and r2, are close enough to count as equal.
@@ -569,7 +569,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["S>F", """
+        ["s>f", """
             ( n -- ) ( F: -- r )
 
             Changes an ordinary number into a floating-point number.
@@ -581,7 +581,7 @@ internal static partial class Words {
         ] =
             Take((state, n) => state.Floats.Push(n)),
 
-        ["D>F", """
+        ["d>f", """
             ( d -- ) ( F: -- r )
 
             Changes a double-cell number into a floating-point number.
@@ -601,7 +601,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["F>S", """
+        ["f>s", """
             ( -- n ) ( F: r -- )
 
             Changes a floating-point number into an ordinary number.
@@ -625,7 +625,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["F>D", """
+        ["f>d", """
             ( -- d ) ( F: r -- )
 
             Changes a floating-point number into a double-cell number.
@@ -648,7 +648,7 @@ internal static partial class Words {
             }),
 
         // Math
-        ["FSQRT", """
+        ["fsqrt", """
             ( F: r1 -- r2 )
 
             Leaves the square root of a floating-point number.
@@ -662,7 +662,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Sqrt),
 
-        ["F**", """
+        ["f**", """
             ( F: r1 r2 -- r3 )
 
             Raises r1 to the power of r2.
@@ -674,7 +674,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Pow),
 
-        ["HYPOT", """
+        ["hypot", """
             ( F: r1 r2 -- r3 )
 
             Leaves the length of the longest side of a right triangle, given the lengths of the other two.
@@ -689,7 +689,7 @@ internal static partial class Words {
         ] =
             FloatOperator(double.Hypot),
 
-        ["FSIN", """
+        ["fsin", """
             ( F: r1 -- r2 )
 
             Leaves the sine of an angle in radians.
@@ -701,7 +701,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Sin),
 
-        ["FCOS", """
+        ["fcos", """
             ( F: r1 -- r2 )
 
             Leaves the cosine of an angle in radians.
@@ -713,7 +713,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Cos),
 
-        ["FTAN", """
+        ["ftan", """
             ( F: r1 -- r2 )
 
             Leaves the tangent of an angle in radians.
@@ -725,7 +725,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Tan),
 
-        ["FSINCOS", """
+        ["fsincos", """
             ( F: r1 -- r2 r3 )
 
             Leaves both the sine r2 and the cosine r3 of an angle in radians.
@@ -737,7 +737,7 @@ internal static partial class Words {
         ] =
             RequireFloats((f, a) => f.Push(Math.Sin(a), Math.Cos(a))),
 
-        ["FASIN", """
+        ["fasin", """
             ( F: r1 -- r2 )
 
             Leaves the angle, in radians, whose sine is r1.
@@ -751,7 +751,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Asin),
 
-        ["FACOS", """
+        ["facos", """
             ( F: r1 -- r2 )
 
             Leaves the angle, in radians, whose cosine is r1.
@@ -765,7 +765,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Acos),
 
-        ["FATAN", """
+        ["fatan", """
             ( F: r1 -- r2 )
 
             Leaves the angle, in radians, whose tangent is r1.
@@ -779,7 +779,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Atan),
 
-        ["FATAN2", """
+        ["fatan2", """
             ( F: r1 r2 -- r3 )
 
             Leaves the angle, in radians, of the point that's r1 up and r2 across from the origin.
@@ -792,7 +792,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Atan2),
 
-        ["FSINH", """
+        ["fsinh", """
             ( F: r1 -- r2 )
 
             Leaves the hyperbolic sine of a number.
@@ -804,7 +804,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Sinh),
 
-        ["FCOSH", """
+        ["fcosh", """
             ( F: r1 -- r2 )
 
             Leaves the hyperbolic cosine of a number.
@@ -816,7 +816,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Cosh),
 
-        ["FTANH", """
+        ["ftanh", """
             ( F: r1 -- r2 )
 
             Leaves the hyperbolic tangent of a number.
@@ -828,7 +828,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Tanh),
 
-        ["FASINH", """
+        ["fasinh", """
             ( F: r1 -- r2 )
 
             Leaves the number whose hyperbolic sine is r1.
@@ -840,7 +840,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Asinh),
 
-        ["FACOSH", """
+        ["facosh", """
             ( F: r1 -- r2 )
 
             Leaves the number whose hyperbolic cosine is r1.
@@ -854,7 +854,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Acosh),
 
-        ["FATANH", """
+        ["fatanh", """
             ( F: r1 -- r2 )
 
             Leaves the number whose hyperbolic tangent is r1.
@@ -868,7 +868,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Atanh),
 
-        ["FLOOR", """
+        ["floor", """
             ( F: r1 -- r2 )
 
             Rounds a floating-point number down to a whole number.
@@ -883,7 +883,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Floor),
 
-        ["CEIL", """
+        ["ceil", """
             ( F: r1 -- r2 )
 
             Rounds a floating-point number up to a whole number.
@@ -900,7 +900,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Ceiling),
 
-        ["FROUND", """
+        ["fround", """
             ( F: r1 -- r2 )
 
             Rounds a floating-point number to the nearest whole number.
@@ -920,7 +920,7 @@ internal static partial class Words {
         ] =
             FloatOperator(a => Math.Round(a)),
 
-        ["FTRUNC", """
+        ["ftrunc", """
             ( F: r1 -- r2 )
 
             Rounds a floating-point number toward zero, which removes anything after the point.
@@ -935,7 +935,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Truncate),
 
-        ["SIGNUM", """
+        ["signum", """
             ( F: r1 -- r2 )
 
             Leaves the sign of a floating-point number: 1 if it's positive, -1 if it's negative or 0 if it's zero.
@@ -949,7 +949,7 @@ internal static partial class Words {
         ] =
             FloatOperator(a => double.IsNaN(a) ? double.NaN : Math.Sign(a)),
 
-        ["FEXP", """
+        ["fexp", """
             ( F: r1 -- r2 )
 
             Raises the number e, which is about 2.718, to the power of r1.
@@ -961,7 +961,7 @@ internal static partial class Words {
         ] =
             FloatOperator(Math.Exp),
 
-        ["FEXPM1", """
+        ["fexpm1", """
             ( F: r1 -- r2 )
 
             Raises the number e to the power of r1, then subtracts 1.
@@ -975,7 +975,7 @@ internal static partial class Words {
         ] =
             FloatOperator(a => Math.Abs(a) < 1e-5 ? a + a * a / 2 + a * a * a / 6 : Math.Exp(a) - 1),
 
-        ["FALOG", """
+        ["falog", """
             ( F: r1 -- r2 )
 
             Raises 10 to the power of r1.
@@ -987,7 +987,7 @@ internal static partial class Words {
         ] =
             FloatOperator(a => Math.Pow(10, a)),
 
-        ["FLN", """
+        ["fln", """
             ( F: r1 -- r2 )
 
             Leaves the natural logarithm of a number, which is its logarithm in base e.
@@ -1001,7 +1001,7 @@ internal static partial class Words {
         ] =
             FloatOperator(a => Math.Log(a)),
 
-        ["FLNP1", """
+        ["flnp1", """
             ( F: r1 -- r2 )
 
             Adds 1 to a number, then leaves the natural logarithm of the result.
@@ -1015,7 +1015,7 @@ internal static partial class Words {
         ] =
             FloatOperator(a => Math.Abs(a) < 1e-5 ? a - a * a / 2 + a * a * a / 3 : Math.Log(1 + a)),
 
-        ["FLOG", """
+        ["flog", """
             ( F: r1 -- r2 )
 
             Leaves the logarithm of a number in base 10.
@@ -1030,7 +1030,7 @@ internal static partial class Words {
             FloatOperator(Math.Log10),
 
         // Float memory
-        ["F@", """
+        ["f@", """
             ( addr -- ) ( F: -- r )
 
             Reads the floating-point number that's stored in memory at addr.
@@ -1046,7 +1046,7 @@ internal static partial class Words {
         ] =
             Address((state, address) => state.Floats.Push(BitConverter.Int64BitsToDouble(state.Memory[address]))),
 
-        ["F!", """
+        ["f!", """
             ( addr -- ) ( F: r -- )
 
             Stores a floating-point number in memory at addr, replacing what was there.
@@ -1062,7 +1062,7 @@ internal static partial class Words {
         ] =
             FloatStore(BitConverter.DoubleToInt64Bits),
 
-        ["DF@", """
+        ["df@", """
             ( addr -- ) ( F: -- r )
 
             Reads the 64-bit floating-point number that's stored in memory at addr.
@@ -1078,7 +1078,7 @@ internal static partial class Words {
         ] =
             Address((state, address) => state.Floats.Push(BitConverter.Int64BitsToDouble(state.Memory[address]))),
 
-        ["DF!", """
+        ["df!", """
             ( addr -- ) ( F: r -- )
 
             Stores a floating-point number in memory at addr as 64 bits.
@@ -1094,7 +1094,7 @@ internal static partial class Words {
         ] =
             FloatStore(BitConverter.DoubleToInt64Bits),
 
-        ["SF@", """
+        ["sf@", """
             ( addr -- ) ( F: -- r )
 
             Reads the 32-bit floating-point number that's stored in memory at addr.
@@ -1110,7 +1110,7 @@ internal static partial class Words {
         ] =
             Address((state, address) => state.Floats.Push(BitConverter.Int32BitsToSingle((int)state.Memory[address]))),
 
-        ["SF!", """
+        ["sf!", """
             ( addr -- ) ( F: r -- )
 
             Stores a floating-point number in memory at addr as 32 bits.
@@ -1127,7 +1127,7 @@ internal static partial class Words {
         ] =
             FloatStore(r => (uint)BitConverter.SingleToInt32Bits((float)r)),
 
-        ["FLOATS", """
+        ["floats", """
             ( n1 -- n2 )
 
             Changes a number of floating-point numbers into the distance between addresses that they cover.
@@ -1144,7 +1144,7 @@ internal static partial class Words {
         ] =
             Operator(a => a),
 
-        ["FLOAT+", """
+        ["float+", """
             ( addr1 -- addr2 )
 
             Changes the address of a floating-point number into the address of the next one.
@@ -1160,7 +1160,7 @@ internal static partial class Words {
         ] =
             Operator(a => a + 1),
 
-        ["DFLOATS", """
+        ["dfloats", """
             ( n1 -- n2 )
 
             Changes a number of 64-bit floating-point numbers into the distance between addresses that they cover.
@@ -1174,7 +1174,7 @@ internal static partial class Words {
         ] =
             Operator(a => a),
 
-        ["DFLOAT+", """
+        ["dfloat+", """
             ( addr1 -- addr2 )
 
             Changes the address of a 64-bit floating-point number into the address of the next one.
@@ -1190,7 +1190,7 @@ internal static partial class Words {
         ] =
             Operator(a => a + 1),
 
-        ["SFLOATS", """
+        ["sfloats", """
             ( n1 -- n2 )
 
             Changes a number of 32-bit floating-point numbers into the distance between addresses that they cover.
@@ -1204,7 +1204,7 @@ internal static partial class Words {
         ] =
             Operator(a => a),
 
-        ["SFLOAT+", """
+        ["sfloat+", """
             ( addr1 -- addr2 )
 
             Changes the address of a 32-bit floating-point number into the address of the next one.
@@ -1220,7 +1220,7 @@ internal static partial class Words {
         ] =
             Operator(a => a + 1),
 
-        ["FALIGN", """
+        ["falign", """
             ( -- )
 
             Moves the next free address in memory forward to one where a floating-point number can be stored.
@@ -1232,7 +1232,7 @@ internal static partial class Words {
         ] =
             new(_ => Result.Ok),
 
-        ["FALIGNED", """
+        ["faligned", """
             ( addr1 -- addr2 )
 
             Leaves the first address, starting from addr1, where a floating-point number can be stored.
@@ -1244,7 +1244,7 @@ internal static partial class Words {
         ] =
             Operator(a => a),
 
-        ["DFALIGN", """
+        ["dfalign", """
             ( -- )
 
             Moves the next free address in memory forward to one where a 64-bit floating-point number can be stored.
@@ -1256,7 +1256,7 @@ internal static partial class Words {
         ] =
             new(_ => Result.Ok),
 
-        ["DFALIGNED", """
+        ["dfaligned", """
             ( addr1 -- addr2 )
 
             Leaves the first address, starting from addr1, where a 64-bit floating-point number can be stored.
@@ -1268,7 +1268,7 @@ internal static partial class Words {
         ] =
             Operator(a => a),
 
-        ["SFALIGN", """
+        ["sfalign", """
             ( -- )
 
             Moves the next free address in memory forward to one where a 32-bit floating-point number can be stored.
@@ -1280,7 +1280,7 @@ internal static partial class Words {
         ] =
             new(_ => Result.Ok),
 
-        ["SFALIGNED", """
+        ["sfaligned", """
             ( addr1 -- addr2 )
 
             Leaves the first address, starting from addr1, where a 32-bit floating-point number can be stored.
@@ -1293,7 +1293,7 @@ internal static partial class Words {
             Operator(a => a),
 
         // Float definitions
-        ["FVARIABLE", """
+        ["fvariable", """
             ( "name" -- )
 
             Makes a variable, which holds a floating-point number that you can change.
@@ -1309,11 +1309,11 @@ internal static partial class Words {
             """
         ] =
             Defining((state, name) => {
-                state.Define(name, new Created(state.Memory.Here) { Source = $"FVARIABLE {name}" });
+                state.Define(name, new Created(state.Memory.Here) { Source = $"fvariable {name}" });
                 state.Memory.Add(0);
             }),
 
-        ["FCONSTANT", """
+        ["fconstant", """
             ( "name" -- ) ( F: r -- )
 
             Makes a word that always leaves the same floating-point number.
@@ -1332,11 +1332,11 @@ internal static partial class Words {
                 }
 
                 var value = state.Floats.Pop();
-                state.Define(name, FloatConstant(value) with { Source = $"{Number.FormatScientific(value, 17, engineering: false)} FCONSTANT {name}" });
+                state.Define(name, FloatConstant(value) with { Source = $"{Number.FormatScientific(value, 17, engineering: false)} fconstant {name}" });
                 return Result.Ok;
             }),
 
-        ["FVALUE", """
+        ["fvalue", """
             ( "name" -- ) ( F: r -- )
 
             Makes a word that leaves a floating-point number, which you can change with TO.
@@ -1356,12 +1356,12 @@ internal static partial class Words {
                     return Errors.FloatsUnderflow(1);
                 }
 
-                state.Define(name, new FloatValue(state.Memory.Here) { Source = $"FVALUE {name}" });
+                state.Define(name, new FloatValue(state.Memory.Here) { Source = $"fvalue {name}" });
                 state.Memory.Add(BitConverter.DoubleToInt64Bits(state.Floats.Pop()));
                 return Result.Ok;
             }),
 
-        ["FLITERAL", """
+        ["fliteral", """
             ( F: r -- )
 
             Takes a number off the floating-point stack while a definition is being written, and adds it to the definition.

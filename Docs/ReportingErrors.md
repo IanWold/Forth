@@ -48,9 +48,9 @@ SETUP
 
 ```console
 $ ians-forth stations.fth
-stations.fth:3:1: error: Unable to load the stations: SLURP-FILE: File not found: stations.json [-38]
+stations.fth:3:1: error: Unable to load the stations: slurp-file: File not found: stations.json [-38]
   at LOAD-STATIONS (stations.fth:1:43)
-  at THROW$ (built in)
+  at throw$ (built in)
   at SETUP (stations.fth:2:82)
 ```
 

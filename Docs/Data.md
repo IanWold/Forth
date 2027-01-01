@@ -130,7 +130,7 @@ A key outside an object, or a value where a key should be, throws -270 with what
 
 ```forth
 VARIABLE LOOSE
-S" name" LOOSE JSON-KEY  \ JSON-KEY: Requires JSON{ before JSON-KEY, because keys go in objects.
+S" name" LOOSE JSON-KEY  \ JSON-KEY: Requires json{ before json-key, because keys go in objects.
 ```
 
 After a line break, the next value starts a new line of its own, which is how JSON Lines files keep one value on each line:

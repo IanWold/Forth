@@ -444,7 +444,7 @@ STOPS ' WATCH IN-THE-MORNING
 \ 2026-12-14T09:30:01Z INFO Reading station=porch humidity=86
 \ 2026-12-14T09:30:02Z INFO Saved readings=2
 \ 2026-12-14T09:30:02Z ERROR Stopped readings=2 reason=failed
-\ ... WATCH: SUPERVISE: TASK-GROUP-EXECUTE: SAMPLE: Unable to read the porch station: TAKE-READINGS: READ-STATION: HUMIDITY: ASK: The station stopped answering.
+\ ... WATCH: SUPERVISE: task-group-execute: SAMPLE: Unable to read the porch station: TAKE-READINGS: READ-STATION: HUMIDITY: ASK: The station stopped answering.
 0 CLOSE-SITES
 ```
 

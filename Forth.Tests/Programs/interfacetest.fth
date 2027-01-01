@@ -272,14 +272,14 @@ TESTING HELP and SEE
 T{ HELP HUMIDITY S" HUMIDITY ( station -- n )" MENTIONS -> TRUE }T
 T{ HELP HUMIDITY S" A selector of STATION, which runs the HUMIDITY of the implementation that made station." MENTIONS -> TRUE }T
 T{ HELP HUMIDITY S" Its stack comment" MENTIONS -> FALSE }T
-T{ HELP STATION S" SELECTOR EACH-READING ( station xt -- )" MENTIONS -> TRUE }T
+T{ HELP STATION S" selector EACH-READING ( station xt -- )" MENTIONS -> TRUE }T
 T{ HELP STATION S" FIXED-STATION, RECORDED-STATION, ROOFTOP, HALF-STATION, LOUD-STATION, SPARE-STATION, HUSHED-STATION and SNEAKY-STATION implement it." MENTIONS -> TRUE }T
 T{ HELP NO-SELECTORS S" Nothing implements it yet." MENTIONS -> TRUE }T
 T{ HELP ROOFTOP S" ROOFTOP ( x -- value )" MENTIONS -> TRUE }T
 T{ HELP ROOFTOP S" Makes a value of STATION and NAMED from x" MENTIONS -> TRUE }T
-T{ HELP ROOFTOP S" The value is yours, and lasts until you give it back with FREE." MENTIONS -> TRUE }T
-T{ SEE HUMIDITY S" SELECTOR HUMIDITY ( station -- n )" MENTIONS -> TRUE }T
-T{ SEE ROOFTOP S" NAMED IMPLEMENTATION" MENTIONS -> TRUE }T
+T{ HELP ROOFTOP S" The value is yours, and lasts until you give it back with free." MENTIONS -> TRUE }T
+T{ SEE HUMIDITY S" selector HUMIDITY ( station -- n )" MENTIONS -> TRUE }T
+T{ SEE ROOFTOP S" NAMED implementation" MENTIONS -> TRUE }T
 T{ SEE ROOFTOP S" : STATION-NAME ( n -- addr u )  DROP S" MENTIONS -> TRUE }T
 
 CR .( End of interface tests) CR

@@ -303,7 +303,7 @@ public class Interpreter : IDisposable {
         ObjectDisposedException.ThrowIf(disposed, this);
 
         if (ExitStatus is not null) {
-            throw new InvalidOperationException("BYE ended the program, so the interpreter takes no more calls.");
+            throw new InvalidOperationException("bye ended the program, so the interpreter takes no more calls.");
         }
 
         if (Interlocked.CompareExchange(ref busy, Calling, Idle) != Idle) {

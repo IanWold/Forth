@@ -4,7 +4,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet TaskWords() => new("Tasks") {
-        ["TASK", """
+        ["task", """
             ( "name" -- )
 
             Makes a task, which runs a word taking turns with the rest of your program.
@@ -33,12 +33,12 @@ internal static partial class Words {
                 }
 
                 state.Scheduler.Name(address, name);
-                state.Define(name, new Created(address) { Source = $"TASK {name}" });
+                state.Define(name, new Created(address) { Source = $"task {name}" });
 
                 return Result.Ok;
             }),
 
-        ["/TASK", """
+        ["/task", """
             ( -- n )
 
             Leaves the number of address units that a task takes up in memory.
@@ -61,7 +61,7 @@ internal static partial class Words {
         ] =
             Constant(State.UserSize),
 
-        ["CONSTRUCT", """
+        ["construct", """
             ( a-addr -- )
 
             Gets a task ready, so that START-TASK can start it.
@@ -87,7 +87,7 @@ internal static partial class Words {
             Cells(State.UserSize, (state, address) =>
                 state.Scheduler.Construct(address) ? Result.Ok : Errors.Argument("The task is already constructed.")),
 
-        ["OPERATOR", """
+        ["operator", """
             ( -- a-addr )
 
             Leaves the address of the main task, which runs the prompt, or the program that Ian's Forth was started with.
@@ -105,7 +105,7 @@ internal static partial class Words {
         ] =
             Constant(State.UserArea),
 
-        ["UP@", """
+        ["up@", """
             ( -- a-addr )
 
             Leaves the address of the running task, which is what the task's name leaves, or OPERATOR in the main task.
@@ -129,7 +129,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["START-TASK", """
+        ["start-task", """
             ( xt a-addr -- )
 
             Starts a task running a word.
@@ -171,7 +171,7 @@ internal static partial class Words {
                 return state.TryGetWord(state.Stack.Pop(), out var word) ? state.Scheduler.Start(address, word) : Errors.Token();
             }),
 
-        ["START-TASK-WITH", """
+        ["start-task-with", """
             ( x1 ... xn n xt a-addr -- )
 
             Starts a task running a word, as START-TASK does, with the n values x1 to xn on the task's stack, xn on top.
@@ -223,7 +223,7 @@ internal static partial class Words {
                 return state.Scheduler.Start(address, word, values);
             }),
 
-        ["EXECUTE-TASK", """
+        ["execute-task", """
             ( xt -- a-addr )
 
             Makes a new task in memory that it reserves as ALLOCATE does, and starts it running the word with the execution token xt.
@@ -246,7 +246,7 @@ internal static partial class Words {
 
             See also: START-TASK, TASK-GROUP-EXECUTE, JOIN, FREE, START-TASK-WITH
             """,
-            Lifetime.Caller("The task's memory", "FREE")
+            Lifetime.Caller("The task's memory", "free")
         ] =
             Resolving((state, word) => {
                 if (!state.Memory.TryHand(State.UserSize, out var address)) {
@@ -271,7 +271,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["JOIN", """
+        ["join", """
             ( a-addr -- )
 
             Waits until a task's word has finished, and throws the task's exception if the word threw one that it didn't catch.
@@ -300,7 +300,7 @@ internal static partial class Words {
         ] =
             Take((state, address) => state.Scheduler.Join(address, kill: false)),
 
-        ["KILL", """
+        ["kill", """
             ( a-addr -- )
 
             Cancels a task, and waits for it to finish.
@@ -329,7 +329,7 @@ internal static partial class Words {
         ] =
             Take((state, address) => state.Scheduler.Join(address, kill: true)),
 
-        ["TASK-GROUP-EXECUTE", """
+        ["task-group-execute", """
             ( i*x xt -- j*x )
 
             Runs the word with the execution token xt, and then waits for every task that started while it ran, so that none of them outlives it.
@@ -364,7 +364,7 @@ internal static partial class Words {
         ] =
             Resolving((state, word) => state.Scheduler.Group(word)),
 
-        ["TASK-STATE", """
+        ["task-state", """
             ( a-addr -- n )
 
             Leaves a number for what a task is doing: TASK-MADE, TASK-RUNNING, TASK-WAITING, TASK-ENDED, TASK-FAILED or TASK-CANCELLED.
@@ -391,7 +391,7 @@ internal static partial class Words {
         ] =
             Take((state, address) => {
                 if (!state.Scheduler.TryGet(address, out var job)) {
-                    return Errors.Argument("Requires a task made by CONSTRUCT.");
+                    return Errors.Argument("Requires a task made by construct.");
                 }
 
                 state.Stack.Push((long)state.Scheduler.StateOf(job));
@@ -399,7 +399,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["TASK-MADE", """
+        ["task-made", """
             ( -- n )
 
             Leaves the number that TASK-STATE gives for a task that CONSTRUCT has made and START-TASK hasn't started, which is 1.
@@ -414,7 +414,7 @@ internal static partial class Words {
         ] =
             Constant((long)TaskState.Made),
 
-        ["TASK-RUNNING", """
+        ["task-running", """
             ( -- n )
 
             Leaves the number that TASK-STATE gives for a task that's running, or that's ready to run when it gets its turn, which is 2.
@@ -428,7 +428,7 @@ internal static partial class Words {
         ] =
             Constant((long)TaskState.Running),
 
-        ["TASK-WAITING", """
+        ["task-waiting", """
             ( -- n )
 
             Leaves the number that TASK-STATE gives for a task that's waiting for something other than its turn, such as MS, RECEIVE or STOP, which is 3.
@@ -445,7 +445,7 @@ internal static partial class Words {
         ] =
             Constant((long)TaskState.Waiting),
 
-        ["TASK-ENDED", """
+        ["task-ended", """
             ( -- n )
 
             Leaves the number that TASK-STATE gives for a task whose word has finished without an exception, which is 4.
@@ -462,7 +462,7 @@ internal static partial class Words {
         ] =
             Constant((long)TaskState.Ended),
 
-        ["TASK-FAILED", """
+        ["task-failed", """
             ( -- n )
 
             Leaves the number that TASK-STATE gives for a task whose word threw an exception that it didn't catch, which is 5.
@@ -481,7 +481,7 @@ internal static partial class Words {
         ] =
             Constant((long)TaskState.Failed),
 
-        ["TASK-CANCELLED", """
+        ["task-cancelled", """
             ( -- n )
 
             Leaves the number that TASK-STATE gives for a task that KILL or MARKER cancelled, which is 6.
@@ -499,7 +499,7 @@ internal static partial class Words {
         ] =
             Constant((long)TaskState.Cancelled),
 
-        [".TASKS", """
+        [".tasks", """
             ( -- )
 
             Lists the tasks, with what each one is doing, and what it waits for if it's waiting.
@@ -512,9 +512,9 @@ internal static partial class Words {
                 : BAKING ( -- )  60000 MS ;
                 ' BAKING OVEN START-TASK  PAUSE
                 .TASKS
-                \ OPERATOR  running
+                \ operator  running
                 \ COOK      waiting  waits to receive
-                \ OVEN      waiting  waits in MS, 60 s left
+                \ OVEN      waiting  waits in ms, 60 s left
                 COOK KILL  OVEN KILL
 
             The main task, OPERATOR, comes first, and then the others in the order that CONSTRUCT made them.
@@ -538,7 +538,7 @@ internal static partial class Words {
 
                 foreach (var job in jobs) {
                     var now = scheduler.StateOf(job);
-                    var waits = now == TaskState.Waiting ? job.Waits ?? (job.Wait == Wait.Sleep ? $"waits in MS, {Left(job)} left" : "") : "";
+                    var waits = now == TaskState.Waiting ? job.Waits ?? (job.Wait == Wait.Sleep ? $"waits in ms, {Left(job)} left" : "") : "";
                     var named = now switch {
                         TaskState.Made => "made",
                         TaskState.Running => "running",
@@ -560,7 +560,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["PAUSE", """
+        ["pause", """
             ( -- )
 
             Gives the other tasks a turn, then carries on.
@@ -585,7 +585,7 @@ internal static partial class Words {
         ] =
             new(state => state.Scheduler.Pause()),
 
-        ["STOP-POINT", """
+        ["stop-point", """
             ( -- )
 
             Throws the exception that's waiting to stop the running task, and otherwise does nothing.
@@ -609,7 +609,7 @@ internal static partial class Words {
         ] =
             new(state => state.Scheduler.Stopped()),
 
-        ["STOP", """
+        ["stop", """
             ( -- )
 
             Stops the running task until another task wakes it with AWAKEN.
@@ -633,7 +633,7 @@ internal static partial class Words {
         ] =
             new(state => state.Scheduler.Stop()),
 
-        ["AWAKEN", """
+        ["awaken", """
             ( a-addr -- )
 
             Wakes a task that STOP stopped, so that it carries on at its next turn.
@@ -656,7 +656,7 @@ internal static partial class Words {
         ] =
             Take((state, address) => state.Scheduler.Awaken(address)),
 
-        ["+USER", """
+        ["+user", """
             ( n "name" -- )
 
             Makes a user variable, which is a variable that each task has its own copy of.
@@ -699,7 +699,7 @@ internal static partial class Words {
                         return Result.Ok;
                     })
                     {
-                        Source = $"{size} +USER {name}",
+                        Source = $"{size} +user {name}",
                         Effect = Effect.Push
                     }
                 );
@@ -707,7 +707,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["$USER", """
+        ["$user", """
             ( "name" -- )
 
             Makes a user variable for a string, which each task has its own copy of, and gives back the string's memory when the task ends.
@@ -747,7 +747,7 @@ internal static partial class Words {
                         return Result.Ok;
                     })
                     {
-                        Source = $"$USER {name}",
+                        Source = $"$user {name}",
                         Effect = Effect.Push
                     }
                 );
@@ -755,7 +755,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["HIS", """
+        ["his", """
             ( a-addr1 a-addr2 -- a-addr3 )
 
             Leaves the address of another task's copy of a user variable.
@@ -793,7 +793,7 @@ internal static partial class Words {
                 }
 
                 if (!state.Scheduler.TryGet(task, out _)) {
-                    return Errors.Argument("Requires a task made by CONSTRUCT.");
+                    return Errors.Argument("Requires a task made by construct.");
                 }
 
                 state.Stack.Push(task + offset);
@@ -801,7 +801,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["CATCH-RESTORES", """
+        ["catch-restores", """
             ( a-addr -- )
 
             Makes CATCH put back the user variable at a-addr when the word that CATCH runs throws, as it puts back the stack.
@@ -827,7 +827,7 @@ internal static partial class Words {
                 var offset = variable - state.Job.Address;
 
                 if (offset < 1 || offset >= state.UserUsed) {
-                    return new Error(Errors.InvalidAddress, "Requires a user variable made by +USER.");
+                    return new Error(Errors.InvalidAddress, "Requires a user variable made by +user.");
                 }
 
                 if (!state.CatchRestores.Contains((int)offset)) {
@@ -837,7 +837,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["ATOMIC@", """
+        ["atomic@", """
             ( a-addr -- x )
 
             Leaves the number stored at a-addr, the same as @.
@@ -856,7 +856,7 @@ internal static partial class Words {
         ] =
             Fetching((state, address) => state.Memory[address]),
 
-        ["ATOMIC!", """
+        ["atomic!", """
             ( x a-addr -- )
 
             Stores x at a-addr, the same as !.
@@ -876,7 +876,7 @@ internal static partial class Words {
         ] =
             Address((state, address, value) => state.Memory[address] = value),
 
-        ["ATOMIC-XCHG", """
+        ["atomic-xchg", """
             ( x1 a-addr -- x2 )
 
             Stores x1 at a-addr, and leaves x2, the number that was there before.
@@ -896,7 +896,7 @@ internal static partial class Words {
                 state.Memory[address] = value;
             }),
 
-        ["ATOMIC-CAS", """
+        ["atomic-cas", """
             ( x1 x2 a-addr -- x3 )
 
             Stores x2 at a-addr, but only if the number there is x1.
@@ -937,7 +937,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["/MUTEX", """
+        ["/mutex", """
             ( -- n )
 
             Leaves the number of address units that a mutex takes up in memory.
@@ -953,7 +953,7 @@ internal static partial class Words {
         ] =
             Constant(1),
 
-        ["MUTEX-INIT", """
+        ["mutex-init", """
             ( a-addr -- )
 
             Gets the mutex at a-addr ready to use, with no task holding it.
@@ -969,7 +969,7 @@ internal static partial class Words {
         ] =
             Address((state, address) => state.Memory[address] = 0),
 
-        ["GET", """
+        ["get", """
             ( a-addr -- )
 
             Takes the mutex at a-addr, so that no other task can take it until this one gives it back with RELEASE.
@@ -997,7 +997,7 @@ internal static partial class Words {
         ] =
             Address((state, address) => state.Scheduler.Get(address)),
 
-        ["RELEASE", """
+        ["release", """
             ( a-addr -- )
 
             Gives back the mutex at a-addr, which GET took, so that another task can take it.
@@ -1013,7 +1013,7 @@ internal static partial class Words {
             """
         ] =
             Address((state, address) => state.Memory[address] = 0),
-        ["CHANNEL", """
+        ["channel", """
             ( u -- channel )
 
             Makes a channel that holds up to u items, and leaves its address.
@@ -1038,10 +1038,10 @@ internal static partial class Words {
 
             See also: SEND, RECEIVE, SEND$, RECEIVE$, CLOSE-CHANNEL, WAIT-CHANNELS, FREE
             """,
-            Lifetime.Caller("The channel", "FREE")
+            Lifetime.Caller("The channel", "free")
         ] =
             Take((state, capacity) => state.Stack.Push(state.Memory.Hand(new Channel((long)Math.Min((ulong)capacity, long.MaxValue))))),
-        ["CHANNEL-EXECUTE", """
+        ["channel-execute", """
             ( i*x u xt -- j*x )
 
             Makes a channel that holds u items, as CHANNEL does, runs the word with the execution token xt with the channel on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
@@ -1058,9 +1058,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("channel", "freed")
         ] =
-            Scoped("CHANNEL", Releasing("CHANNEL-EXECUTE", "FREE"), ior: false),
+            Scoped("channel", Releasing("channel-execute", "free"), ior: false),
 
-        ["SEND", """
+        ["send", """
             ( x channel -- )
 
             Sends x down the channel, for a task to take with RECEIVE.
@@ -1084,7 +1084,7 @@ internal static partial class Words {
         ] =
             Channeled(2, (state, channel) => Send(state, channel, new Message(state.Stack.Pop(), null))),
 
-        ["RECEIVE", """
+        ["receive", """
             ( channel -- x flag )
 
             Takes the next number from the channel, and leaves it with true.
@@ -1113,7 +1113,7 @@ internal static partial class Words {
         ] =
             Channeled(1, (state, channel) => Receive(state, channel, strings: false)),
 
-        ["SEND$", """
+        ["send$", """
             ( addr u channel -- )
 
             Sends a copy of the string down the channel, for a task to take with RECEIVE$.
@@ -1140,7 +1140,7 @@ internal static partial class Words {
                 : Errors.Range()
             ),
 
-        ["RECEIVE$", """
+        ["receive$", """
             ( channel -- addr u flag )
 
             Takes the next string from the channel, and leaves it with true.
@@ -1159,12 +1159,12 @@ internal static partial class Words {
 
             See also: SEND$, RECEIVE, CHANNEL, FREE
             """,
-            Lifetime.Caller("The string", "FREE"),
+            Lifetime.Caller("The string", "free"),
             Waiting.Always
         ] =
             Channeled(1, (state, channel) => Receive(state, channel, strings: true)),
 
-        ["CLOSE-CHANNEL", """
+        ["close-channel", """
             ( channel -- )
 
             Closes the channel, so that nothing more can be sent down it.
@@ -1199,7 +1199,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["WAIT-CHANNELS", """
+        ["wait-channels", """
             ( channel1 ... channeln n u -- channel )
 
             Waits up to u milliseconds until one of the n channels has something to receive, or is closed, and leaves that channel.
@@ -1299,17 +1299,17 @@ internal static partial class Words {
     });
 
     private static Error NotAChannel() =>
-        new(Errors.InvalidHandle, "Requires a channel from CHANNEL.");
+        new(Errors.InvalidHandle, "Requires a channel from channel.");
 
     private static Result Send(State state, Channel channel, Message message) {
         var strings = message.Text is not null;
 
         if (channel.Timed) {
-            return Errors.Argument("Only the clock sends down the channel of a TICKER or an ALARM.");
+            return Errors.Argument("Only the clock sends down the channel of a ticker or an alarm.");
         }
 
         if (channel.Listening) {
-            return Errors.Argument("Only signals come down the channel of SIGNALS.");
+            return Errors.Argument("Only signals come down the channel of signals.");
         }
 
         if (channel.Closed) {
@@ -1317,7 +1317,7 @@ internal static partial class Words {
         }
 
         if (channel.Strings is bool carried && carried != strings) {
-            return new Error(Errors.TypeMismatch, carried ? "The channel carries strings, so use SEND$." : "The channel carries numbers, so use SEND.");
+            return new Error(Errors.TypeMismatch, carried ? "The channel carries strings, so use send$." : "The channel carries numbers, so use send.");
         }
 
         channel.Strings = strings;
@@ -1356,7 +1356,7 @@ internal static partial class Words {
 
         while (true) {
             if (channel.Strings is bool carried && carried != strings) {
-                return new Error(Errors.TypeMismatch, carried ? "The channel carries strings, so use RECEIVE$." : "The channel carries numbers, so use RECEIVE.");
+                return new Error(Errors.TypeMismatch, carried ? "The channel carries strings, so use receive$." : "The channel carries numbers, so use receive.");
             }
 
             if (channel.TryTake(out var message)) {

@@ -9,12 +9,12 @@ namespace Forth;
 internal static partial class Words {
     private static WordSet FormatWords() => new("Data formats", library: Libraries.Formats) {
         Lifetimes = {
-            ["OPEN-BASE64"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
-            ["OPEN-HEX"] = Lifetime.Caller("The new file id", "CLOSE-FILE"),
-            ["OPEN-BASE64-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
-            ["OPEN-HEX-EXECUTE"] = Lifetime.Lent("new file id", "closed"),
+            ["open-base64"] = Lifetime.Caller("The new file id", "close-file"),
+            ["open-hex"] = Lifetime.Caller("The new file id", "close-file"),
+            ["open-base64-execute"] = Lifetime.Lent("new file id", "closed"),
+            ["open-hex-execute"] = Lifetime.Lent("new file id", "closed"),
         },
-        ["CSV-SEPARATOR", """
+        ["csv-separator", """
             ( -- char )
 
             Leaves the character that separates the fields in a row of CSV, which EACH-ROW and READ-CSV read and WRITE-ROW writes.
@@ -40,7 +40,7 @@ internal static partial class Words {
         ] =
             new Value(State.CsvSeparator),
 
-        ["CSV-QUOTE", """
+        ["csv-quote", """
             ( -- char )
 
             Leaves the character that goes around a field of CSV that has the separator, a line break or the quote itself in it.
@@ -57,7 +57,7 @@ internal static partial class Words {
         ] =
             new Value(State.CsvQuote),
 
-        ["EACH-ROW", """
+        ["each-row", """
             ( fileid xt -- )
 
             Reads the rest of an open file as CSV, a row at a time, and runs the word with the execution token xt on each row.
@@ -125,7 +125,7 @@ internal static partial class Words {
                 });
             }),
 
-        ["READ-CSV", """
+        ["read-csv", """
             ( addr u xt -- )
 
             Reads the CSV file with the name in the string, and runs the word with the execution token xt on each field.
@@ -185,7 +185,7 @@ internal static partial class Words {
                 }));
             }),
 
-        [".QUOTED-CSV", """"
+        [".quoted-csv", """"
             ( addr u -- )
 
             Prints the string as a field of CSV: in double quotes, with each double quote in it written twice.
@@ -205,7 +205,7 @@ internal static partial class Words {
         ] =
             Region(PrintQuoted),
 
-        [".CSV", """
+        [".csv", """
             ( addr u -- )
 
             Prints the string as a field of CSV, in double quotes only if it needs them, as WRITE-ROW writes its fields.
@@ -233,7 +233,7 @@ internal static partial class Words {
                 state.Output.Write(ReadText(state, address, length).ToString());
             }),
 
-        ["WRITE-ROW", """
+        ["write-row", """
             ( addr1 u1 ... addrn un n fileid -- ior )
 
             Writes the n strings to the open file fileid as one row of CSV, with CSV-SEPARATOR between them and a line feed at the end.
@@ -361,7 +361,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        [">UTF8", """
+        [">utf8", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the string's text as UTF-8 bytes, one byte to a character, as they are in a file opened with BIN.
@@ -400,7 +400,7 @@ internal static partial class Words {
                 return PushBytes(state, bytes.AsSpan(0, count));
             }),
 
-        ["UTF8>", """
+        ["utf8>", """
             ( addr1 u1 -- addr2 u2 )
 
             Reads the bytes in the string as UTF-8, and leaves the text, the reverse of >UTF8.
@@ -433,7 +433,7 @@ internal static partial class Words {
                 };
             }),
 
-        [">UTF16", """
+        [">utf16", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the string's text as UTF-16 bytes, two to each unit with the lower byte first, which is how Windows keeps text.
@@ -478,7 +478,7 @@ internal static partial class Words {
                 return PushBytes(state, bytes.AsSpan(0, count));
             }),
 
-        ["UTF16>", """
+        ["utf16>", """
             ( addr1 u1 -- addr2 u2 )
 
             Reads the bytes in the string as UTF-16, two to each unit with the lower byte first, and leaves the text, the reverse of >UTF16.
@@ -535,7 +535,7 @@ internal static partial class Words {
                 return PushCodes(state, codes.AsSpan(0, count));
             }),
 
-        [">HEX", """
+        [">hex", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves each byte of the string as two hexadecimal digits, in lowercase.
@@ -556,7 +556,7 @@ internal static partial class Words {
         ] =
             Bytes((state, bytes) => PushText(state, Convert.ToHexStringLower(bytes))),
 
-        ["HEX>", """
+        ["hex>", """
             ( addr1 u1 -- addr2 u2 )
 
             Reads pairs of hexadecimal digits, and leaves the bytes they stand for, the reverse of >HEX.
@@ -606,7 +606,7 @@ internal static partial class Words {
                 return PushCodes(state, codes.AsSpan(0, count));
             }),
 
-        [">BASE64", """
+        [">base64", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the bytes of the string in base64, which writes any bytes with letters, digits, + and /.
@@ -630,7 +630,7 @@ internal static partial class Words {
         ] =
             Bytes((state, bytes) => PushText(state, Convert.ToBase64String(bytes))),
 
-        [">BASE64URL", """
+        [">base64url", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the bytes of the string in base64, as >BASE64 does, but with - and _ in place of + and /, and without = at the end.
@@ -650,7 +650,7 @@ internal static partial class Words {
         ] =
             Bytes((state, bytes) => PushText(state, Base64Url.EncodeToString(bytes))),
 
-        ["BASE64>", """
+        ["base64>", """
             ( addr1 u1 -- addr2 u2 )
 
             Reads base64, and leaves the bytes it stands for, the reverse of >BASE64 and >BASE64URL.
@@ -727,7 +727,7 @@ internal static partial class Words {
                 return PushCodes(state, codes.AsSpan(0, count));
             }),
 
-        [">PEM", """
+        [">pem", """
             ( addr1 u1 addr2 u2 -- addr3 u3 )
 
             Leaves the bytes of the first string in PEM, the text form of keys and certificates, with the second string as its label.
@@ -764,7 +764,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["PEM>", """
+        ["pem>", """
             ( addr1 u1 -- addr2 u2 )
 
             Reads the first block of PEM in the text, and leaves the bytes it holds, the reverse of >PEM.
@@ -898,7 +898,7 @@ internal static partial class Words {
                 return PushBytes(state, bytes.AsSpan(0, written));
             }),
 
-        [">BASE32", """
+        [">base32", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the bytes of the string in base32, which writes any bytes with the letters A to Z and the digits 2 to 7.
@@ -943,7 +943,7 @@ internal static partial class Words {
                 return PushText(state, text.ToString());
             }),
 
-        ["BASE32>", """
+        ["base32>", """
             ( addr1 u1 -- addr2 u2 )
 
             Reads base32, and leaves the bytes it stands for, the reverse of >BASE32.
@@ -1019,7 +1019,7 @@ internal static partial class Words {
                 return PushCodes(state, codes.AsSpan(0, count));
             }),
 
-        [">URL", """
+        [">url", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves the text with each character other than a letter, a digit, -, ., _ or ~ written as a % and two hexadecimal digits for each of its bytes in UTF-8, so it can go in a URL.
@@ -1063,7 +1063,7 @@ internal static partial class Words {
                 return PushText(state, text.ToString());
             }),
 
-        ["URL>", """
+        ["url>", """
             ( addr1 u1 -- addr2 u2 )
 
             Reads text written as >URL writes it, and leaves the text, with each % and two hexadecimal digits put back as the byte they stand for, read as UTF-8.
@@ -1124,7 +1124,7 @@ internal static partial class Words {
                 };
             }),
 
-        [">HTML", """
+        [">html", """
             ( addr1 u1 -- addr2 u2 )
 
             Leaves a copy of the string that's safe to put in a web page, with &, <, >, " and ' written as &amp;, &lt;, &gt;, &quot; and &#39;.
@@ -1168,7 +1168,7 @@ internal static partial class Words {
                 return PushCodes(state, CollectionsMarshal.AsSpan(escaped));
             }),
 
-        ["BE@", """
+        ["be@", """
             ( addr u -- x )
 
             Reads a number from the u bytes at addr, most significant byte first, which is called big-endian.
@@ -1192,7 +1192,7 @@ internal static partial class Words {
         ] =
             ReadingBytes(bigEndian: true),
 
-        ["LE@", """
+        ["le@", """
             ( addr u -- x )
 
             Reads a number from the u bytes at addr, least significant byte first, which is called little-endian.
@@ -1213,7 +1213,7 @@ internal static partial class Words {
         ] =
             ReadingBytes(bigEndian: false),
 
-        ["BE!", """
+        ["be!", """
             ( x addr u -- )
 
             Writes the lowest u bytes of x to addr, most significant byte first, as BE@ reads them.
@@ -1235,7 +1235,7 @@ internal static partial class Words {
         ] =
             WritingBytes(bigEndian: true),
 
-        ["LE!", """
+        ["le!", """
             ( x addr u -- )
 
             Writes the lowest u bytes of x to addr, least significant byte first, as LE@ reads them.
@@ -1257,7 +1257,7 @@ internal static partial class Words {
         ] =
             WritingBytes(bigEndian: false),
 
-        ["SIGN-EXTEND", """
+        ["sign-extend", """
             ( x u -- n )
 
             Leaves the number in the lowest u bytes of x as a signed number, which is negative when the highest of their bits is set.
@@ -1285,7 +1285,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FBE@", """
+        ["fbe@", """
             ( addr u -- ) ( F: -- r )
 
             Reads a floating-point number from the u bytes at addr, most significant byte first, and puts it on the floating-point stack.
@@ -1306,7 +1306,7 @@ internal static partial class Words {
         ] =
             ReadingFloat(bigEndian: true),
 
-        ["FLE@", """
+        ["fle@", """
             ( addr u -- ) ( F: -- r )
 
             Reads a floating-point number from the u bytes at addr, least significant byte first, and puts it on the floating-point stack.
@@ -1326,7 +1326,7 @@ internal static partial class Words {
         ] =
             ReadingFloat(bigEndian: false),
 
-        ["FBE!", """
+        ["fbe!", """
             ( addr u -- ) ( F: r -- )
 
             Writes the floating-point number on top of the floating-point stack to the u bytes at addr, most significant byte first, as FBE@ reads it.
@@ -1347,7 +1347,7 @@ internal static partial class Words {
         ] =
             WritingFloat(bigEndian: true),
 
-        ["FLE!", """
+        ["fle!", """
             ( addr u -- ) ( F: r -- )
 
             Writes the floating-point number on top of the floating-point stack to the u bytes at addr, least significant byte first, as FLE@ reads it.
@@ -1368,7 +1368,7 @@ internal static partial class Words {
         ] =
             WritingFloat(bigEndian: false),
 
-        ["VARINT@", """
+        ["varint@", """
             ( addr u1 -- x u2 )
 
             Reads a varint from the u1 bytes at addr, and leaves the number and how many bytes it took.
@@ -1413,7 +1413,7 @@ internal static partial class Words {
                 return new Error(Errors.EndOfFile, $"Requires a varint that ends before the bytes do, but they end at index {length}.");
             }),
 
-        [">VARINT", """
+        [">varint", """
             ( x -- addr u )
 
             Leaves x as a varint, the bytes that VARINT@ reads, taking x as unsigned.
@@ -1448,7 +1448,7 @@ internal static partial class Words {
                 return PushCodes(state, codes[..count]);
             }),
 
-        ["IP?", """
+        ["ip?", """
             ( addr u -- flag )
 
             Leaves true if the string is an IPv4 address, such as 192.168.1.20, or an IPv6 address, such as 2001:db8::1, and false if it isn't.
@@ -1484,7 +1484,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["IP-IN?", """
+        ["ip-in?", """
             ( addr1 u1 addr2 u2 -- flag )
 
             Leaves true if the address in the first string is in the range of addresses that the second string gives in CIDR form, and false if it isn't.
@@ -1865,7 +1865,7 @@ internal static partial class Words {
 
         for (var i = 0; i < codes.Length; i++) {
             if (codes[i] is < 0 or > 255) {
-                return new Error(Errors.TypeMismatch, $"Requires bytes from 0 to 255, not {codes[i]} at index {i}, so use >UTF8 first for text.");
+                return new Error(Errors.TypeMismatch, $"Requires bytes from 0 to 255, not {codes[i]} at index {i}, so use >utf8 first for text.");
             }
 
             bytes[i] = (byte)codes[i];

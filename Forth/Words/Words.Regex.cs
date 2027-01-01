@@ -4,7 +4,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet RegexWords() => new("Regular expressions") {
-        ["MATCH?", """
+        ["match?", """
             ( addr1 u1 addr2 u2 -- flag )
 
             Leaves -1 if the first string contains a match for the pattern in the second string, or 0 if it doesn't.
@@ -77,7 +77,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["GROUP", """
+        ["group", """
             ( n -- addr u )
 
             Leaves the text of capture n from the last match that MATCH? found, or the whole match for 0.
@@ -123,7 +123,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["EACH-MATCH", """
+        ["each-match", """
             ( addr1 u1 addr2 u2 xt -- )
 
             Runs the word with the execution token xt once for each match of the pattern in the second string, from the start of the first string to its end.
@@ -206,7 +206,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SPLIT-MATCHES", """
+        ["split-matches", """
             ( addr1 u1 addr2 u2 xt -- )
 
             Splits the first string into pieces wherever the pattern in the second string matches, and runs the word with the execution token xt on each piece.
@@ -286,7 +286,7 @@ internal static partial class Words {
                 return visit.Call(state);
             }),
 
-        ["REPLACE-ALL", """
+        ["replace-all", """
             ( addr1 u1 addr2 u2 addr3 u3 -- addr4 u4 )
 
             Leaves a copy of the first string with every match of the pattern in the second string replaced by the third string.
@@ -348,7 +348,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["REGEX-TIMEOUT", """
+        ["regex-timeout", """
             ( -- n )
 
             Leaves how many milliseconds a regular expression can spend looking for a match before it throws exception -292.
@@ -402,7 +402,7 @@ internal static partial class Words {
     private static Error TimedOut(State state, RegexMatchTimeoutException exception) =>
         Scheduler.Expired(state.Job) || state.Job.Deadline != long.MaxValue && exception.MatchTimeout != TimeSpan.FromMilliseconds(Math.Min(state.Memory[State.RegexTimeout], int.MaxValue - 1))
             ? state.Scheduler.TimeLimit()
-            : new Error(Errors.TimeLimit, $"Timed out after {exception.MatchTimeout.TotalMilliseconds} ms of matching, which REGEX-TIMEOUT sets.");
+            : new Error(Errors.TimeLimit, $"Timed out after {exception.MatchTimeout.TotalMilliseconds} ms of matching, which regex-timeout sets.");
 
     private static Result FindMatch(State state, string input, string pattern, out Match match) {
         match = Match.Empty;

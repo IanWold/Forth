@@ -66,9 +66,9 @@ T{ ITEMS FMEDIAN BITS -3.615E BITS = -> TRUE }T
 
 TESTING HELP for the words written in Forth
 
-T{ HELP FMEAN S" FMEAN ( addr u -- ) ( F: -- r )" MENTIONS -> TRUE }T
-T{ HELP FMEDIAN S" FMEDIAN ( addr u -- ) ( F: -- r )" MENTIONS -> TRUE }T
-T{ HELP FPERCENTILE S" FPERCENTILE ( addr u -- ) ( F: r1 -- r2 )" MENTIONS -> TRUE }T
+T{ HELP FMEAN S" fmean ( addr u -- ) ( F: -- r )" MENTIONS -> TRUE }T
+T{ HELP FMEDIAN S" fmedian ( addr u -- ) ( F: -- r )" MENTIONS -> TRUE }T
+T{ HELP FPERCENTILE S" fpercentile ( addr u -- ) ( F: r1 -- r2 )" MENTIONS -> TRUE }T
 
 TESTING FSUM FMEAN FMEDIAN FSTDDEV FPERCENTILE FSORT against Python's statistics
 

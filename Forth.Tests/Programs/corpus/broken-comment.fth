@@ -1,4 +1,4 @@
-\ Error: broken-comment.fth:13:8: error: MAX: Requires 2 values on the stack. [-4]
+\ Error: broken-comment.fth:13:8: error: max: Requires 2 values on the stack. [-4]
 \ Error:   at SPREAD (broken-comment.fth:12:9)
 \ Exit code: 1
 TESTING a stack comment that's missing its parenthesis, so it runs into the next one

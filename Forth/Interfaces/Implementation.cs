@@ -80,12 +80,12 @@ internal record Implementation : Word {
             : $"( x -- value )\n\nMakes a value of {Interface.Join(interfaces.Select(owner => owner.Name))} from x, which {Name}'s methods get in place of the value.";
 
         var release = MethodsOf(Interface.Closer) is not null
-            ? "CLOSE-FILE"
+            ? "close-file"
             : MethodsOf(Interface.Database) is not null
-                ? "CLOSE-DB"
+                ? "close-db"
                 : MethodsOf(Interface.Statement) is not null
-                    ? "FINALIZE"
-                    : "FREE";
+                    ? "finalize"
+                    : "free";
 
         Lifetime = Lifetime.Caller("The value", release);
     }
@@ -95,10 +95,10 @@ internal record Implementation : Word {
         var lines = defined.Select(word => word.Source ?? word.Name).SelectMany(source => source.Split('\n'));
 
         Source = string.Join('\n', [
-            $"BEGIN-IMPLEMENTATION {Name}",
-            .. interfaces.Select(owner => $"  {owner.Name} IMPLEMENTATION"),
+            $"begin-implementation {Name}",
+            .. interfaces.Select(owner => $"  {owner.Name} implementation"),
             .. lines.Select(line => $"  {line}"),
-            "END-IMPLEMENTATION",
+            "end-implementation",
         ]);
     }
 }

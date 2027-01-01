@@ -23,7 +23,7 @@ internal class Scheduler(State state) {
     private int lost;
     private long switches;
 
-    public Job Operator { get; } = new(State.UserArea, "OPERATOR") { Running = true, Pad = State.PadBuffer, Pictured = State.HoldBuffer };
+    public Job Operator { get; } = new(State.UserArea, "operator") { Running = true, Pad = State.PadBuffer, Pictured = State.HoldBuffer };
     public bool Idle { get; set; }
     public bool HasTasks => ring.Count > 0;
     public IEnumerable<Job> Jobs => jobs.Values.Prepend(Operator);
@@ -128,11 +128,11 @@ internal class Scheduler(State state) {
         }
 
         if (!TryGet(address, out var job)) {
-            return Errors.Argument("Requires a task made by CONSTRUCT.");
+            return Errors.Argument("Requires a task made by construct.");
         }
 
         if (job.Running) {
-            return Errors.Argument($"{job.Name} is still running, so JOIN it before starting it again.");
+            return Errors.Argument($"{job.Name} is still running, so join it before starting it again.");
         }
 
         if (word is Forgotten forgotten) {
@@ -178,7 +178,7 @@ internal class Scheduler(State state) {
 
     public Result Join(long address, bool kill) {
         if (!TryGet(address, out var job)) {
-            return Errors.Argument("Requires a task made by CONSTRUCT.");
+            return Errors.Argument("Requires a task made by construct.");
         }
 
         if (job == Operator) {
@@ -186,7 +186,7 @@ internal class Scheduler(State state) {
         }
 
         if (job == state.Job) {
-            return kill ? Errors.Thrown(Errors.Cancelled) : Errors.Argument("A task can't JOIN itself, since it would wait for ever.");
+            return kill ? Errors.Thrown(Errors.Cancelled) : Errors.Argument("A task can't join itself, since it would wait for ever.");
         }
 
         if (job.Running) {
@@ -356,7 +356,7 @@ internal class Scheduler(State state) {
 
         if (!me.Awakened) {
             me.Wait = Wait.Stop;
-            me.Waits = "waits for AWAKEN";
+            me.Waits = "waits for awaken";
 
             var result = Yield();
             me.Wait = Wait.None;
@@ -373,7 +373,7 @@ internal class Scheduler(State state) {
 
     public Result Awaken(long address) {
         if (!TryGet(address, out var job)) {
-            return Errors.Argument("Requires a task made by CONSTRUCT.");
+            return Errors.Argument("Requires a task made by construct.");
         }
 
         job.Awakened = true;
@@ -982,7 +982,7 @@ internal class Scheduler(State state) {
         var me = state.Job;
 
         if (me.Clock is not null) {
-            return Errors.Argument("This task is already on a fake clock, and FAKE-CLOCK-EXECUTE can't be nested.");
+            return Errors.Argument("This task is already on a fake clock, and fake-clock-execute can't be nested.");
         }
 
         var clock = new Clock(me, start) { Limit = me.Deadline };

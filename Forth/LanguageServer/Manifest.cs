@@ -60,15 +60,15 @@ internal class Manifest(Analysis analysis, string path, string[] lines) {
             var (name, column) = (statement.Arguments[0], statement.Columns[0]);
 
             switch (statement.Directive) {
-                case "MAIN" when !File.Exists(Path.Combine(folder, name)):
+                case "main" when !File.Exists(Path.Combine(folder, name)):
                     Report(statement.Line, column, Severity.Warning, $"MAIN: File not found: {name}", Missing);
                     break;
 
-                case "EMBED" when !Matches(name, [main ?? folder, folder]):
+                case "embed" when !Matches(name, [main ?? folder, folder]):
                     Report(statement.Line, column, Severity.Warning, $"EMBED: No files match {name}.", Missing);
                     break;
 
-                case "DEPENDS" when Packages.Absent(folder, new(name, statement.Arguments[1], statement.Arguments[2])):
+                case "depends" when Packages.Absent(folder, new(name, statement.Arguments[1], statement.Arguments[2])):
                     Report(statement.Line, statement.Columns[1], Severity.Warning, $"DEPENDS: Folder not found: {statement.Arguments[1]}", Missing);
                     break;
             }
@@ -77,7 +77,7 @@ internal class Manifest(Analysis analysis, string path, string[] lines) {
 
     private void Locks(Project project) {
         void Warn(Dependency dependency, string problem) {
-            var statement = project.Statements.Find(statement => statement.Directive == "DEPENDS" && statement.Arguments[0] == dependency.Name)!;
+            var statement = project.Statements.Find(statement => statement.Directive == "depends" && statement.Arguments[0] == dependency.Name)!;
 
             Report(statement.Line, statement.Columns[0], Severity.Warning, $"DEPENDS: {problem}", Unlocked);
         }

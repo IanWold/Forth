@@ -298,13 +298,13 @@ T{ S" long.txt" DELETE-FILE -> 0 }T
 
 : GARBLED-LINES ( -- fileid )  S" 6f6b0a6f6b0a636166e90a" HEX> S>FILE UTF8 STRICT OPEN-TEXT THROW ;
 T{ GARBLED-LINES ' 2DROP ' EACH-LINE CATCH NIP NIP -> -273 }T
-T{ -273 ERROR$ S" Unable to read line 3: Requires UTF-8 under UTF8 STRICT, not a malformed character." STR= -> TRUE }T
+T{ -273 ERROR$ S" Unable to read line 3: Requires UTF-8 under utf8 strict, not a malformed character." STR= -> TRUE }T
 T{ GARBLED-LINES 2 ' SECOND-LINE ' EACH-LINE-UP-TO CATCH NIP NIP NIP -> -273 }T
-T{ -273 ERROR$ S" Unable to read line 3: Requires UTF-8 under UTF8 STRICT, not a malformed character." STR= -> TRUE }T
+T{ -273 ERROR$ S" Unable to read line 3: Requires UTF-8 under utf8 strict, not a malformed character." STR= -> TRUE }T
 T{ S" 6f6b0ac3" HEX> S>FILE UTF8 STRICT OPEN-TEXT THROW ' 2DROP ' EACH-LINE CATCH NIP NIP -> -39 }T
-T{ -39 ERROR$ S" Unable to read line 2: Requires UTF-8 under UTF8 STRICT, not a character that the end cuts off." STR= -> TRUE }T
+T{ -39 ERROR$ S" Unable to read line 2: Requires UTF-8 under utf8 strict, not a character that the end cuts off." STR= -> TRUE }T
 T{ S" 612c620a632c64e90a" HEX> S>FILE UTF8 STRICT OPEN-TEXT THROW ' ROW-FIELDS ' EACH-ROW CATCH NIP NIP -> -273 }T
-T{ -273 ERROR$ S" Unable to read row 2: Requires UTF-8 under UTF8 STRICT, not a malformed character." STR= -> TRUE }T
+T{ -273 ERROR$ S" Unable to read row 2: Requires UTF-8 under utf8 strict, not a malformed character." STR= -> TRUE }T
 T{ 0 -1 ' S>FILE CATCH NIP NIP -> -9 }T
 T{ 1 ' S>FILE CATCH NIP -> -4 }T
 

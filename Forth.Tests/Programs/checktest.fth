@@ -45,7 +45,7 @@ T{ : CHK-NOTE ( says hello )  1 ; S" " PRINTS -> TRUE }T
 T{ : CHK-SECOND ( first ) ( -- )  1 ; S" CHK-SECOND says ( -- ) but leaves 1 item." MENTIONS -> TRUE }T
 T{ : CHK-LATE  1 ( -- ) ; S" " PRINTS -> TRUE }T
 T{ : CHK-UNCOMMENTED  1 2 ; S" " PRINTS -> TRUE }T
-T{ :NONAME ( n -- )  DUP ; DROP S" :NONAME says ( n -- ) but leaves 2 items." MENTIONS -> TRUE }T
+T{ :NONAME ( n -- )  DUP ; DROP S" :noname says ( n -- ) but leaves 2 items." MENTIONS -> TRUE }T
 T{ : CHK-QUOTE ( -- xt )  [: ( n -- n*n )  DUP DUP * ;] ; S" The quotation in CHK-QUOTE says ( n -- n*n ) but leaves 2 items." MENTIONS -> TRUE }T
 T{ : CHK-INNER ( -- xt )  [: DUP DUP * ;] ; S" " PRINTS -> TRUE }T
 

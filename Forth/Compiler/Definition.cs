@@ -18,7 +18,7 @@ internal class Definition(Word word, bool named, List<Word> code, List<int> posi
     public List<int> Positions { get; } = positions;
     public Word Owner => Enclosing?.Owner ?? Word;
     public Word[] Compiled { get; private set; } = [];
-    public Branch Exit => exit ??= new(Jump.Always, "EXIT");
+    public Branch Exit => exit ??= new(Jump.Always, "exit");
     public StringBuilder Text { get; } = text;
     public bool UsesLocals { get; private set; }
     public bool UsesLoops { get; set; }

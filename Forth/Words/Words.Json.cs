@@ -15,16 +15,16 @@ internal static partial class Words {
         EndArray,
     }
 
-    private static WordSet JsonWords() => new("JSON", "JSON") {
-        ["JSON", """
+    private static WordSet JsonWords() => new("JSON", "json") {
+        ["json", """
             ( -- )
 
             Replaces the first word list in the search order with the JSON word list, which holds the words that read and write JSON.
             Use it after ALSO, so the words in FORTH can still be found:
 
                 ALSO JSON ORDER
-                \ Search order: JSON FORTH
-                \ Compilation: FORTH
+                \ Search order: json forth
+                \ Compilation: forth
 
             PREVIOUS takes the JSON word list out of the search order again.
             HELP explains the words in it even when it isn't in the search order.
@@ -36,9 +36,9 @@ internal static partial class Words {
             See also: S>JSON, JSON{, ALSO, PREVIOUS, VOCABULARY
             """
         ] =
-            new(state => Replace(state, state.WordLists.First(list => list.Name == "JSON"))),
+            new(state => Replace(state, state.WordLists.First(list => list.Name == "json"))),
 
-        ["S>JSON", """
+        ["s>json", """
             ( addr u -- json )
 
             Reads the JSON text in the string, and leaves a handle to what it read.
@@ -69,7 +69,7 @@ internal static partial class Words {
 
             See also: JSON@, JSON$@, JSON?, JSON-COUNT, JSON>S, JSON{, SLURP-FILE, EACH-JSON-VALUE, FREE
             """,
-            Lifetime.Caller("The handle", "FREE")
+            Lifetime.Caller("The handle", "free")
         ] =
             Region((state, address, length) => {
                 if (Json.Parse(ReadText(state, address, length), out var value) is Error error) {
@@ -80,7 +80,7 @@ internal static partial class Words {
 
                 return Result.Ok;
             }),
-        ["S>JSON-EXECUTE", """
+        ["s>json-execute", """
             ( i*x addr u xt -- j*x )
 
             Reads the JSON text in the string, as S>JSON does, runs the word with the execution token xt with the handle on top of the stack, and gives it back with FREE when xt ends, whether it returns or throws.
@@ -95,9 +95,9 @@ internal static partial class Words {
             """,
             Lifetime.Lent("JSON", "freed")
         ] =
-            Scoped("S>JSON", Releasing("S>JSON-EXECUTE", "FREE"), ior: false),
+            Scoped("s>json", Releasing("s>json-execute", "free"), ior: false),
 
-        ["JSON@", """
+        ["json@", """
             ( addr u json -- n )
 
             Leaves the number at the path addr u in the JSON, or -1 for true and 0 for false.
@@ -165,7 +165,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["JSONF@", """
+        ["jsonf@", """
             ( addr u json -- ) ( F: -- r )
 
             Puts the number at the path addr u in the JSON on the float stack.
@@ -195,7 +195,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["JSON$@", """
+        ["json$@", """
             ( addr u json -- addr2 u2 )
 
             Leaves the string at the path addr u in the JSON.
@@ -229,7 +229,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["JSON?", """
+        ["json?", """
             ( addr u json -- flag )
 
             Leaves true if the JSON has a value at the path addr u, or false if it doesn't.
@@ -259,7 +259,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["JSON-COUNT", """
+        ["json-count", """
             ( addr u json -- u2 )
 
             Leaves how many items the array at the path addr u in the JSON holds, or how many keys the object there has.
@@ -292,7 +292,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["JSON-KEY@", """
+        ["json-key@", """
             ( n addr u json -- addr2 u2 )
 
             Leaves key n of the object at the path addr u in the JSON, counting from 0 in the order the keys were written.
@@ -341,7 +341,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["EACH-JSON", """
+        ["each-json", """
             ( addr u json xt -- )
 
             Runs the word with the execution token xt on the path to each item of the array, or each value in the object, at the path addr u in the JSON.
@@ -384,7 +384,7 @@ internal static partial class Words {
                 var valid = TryPopRegion(state, out var address, out var length);
 
                 if (!state.Memory.TryGetHandle<Json>(handle, out var json)) {
-                    return new Error(Errors.InvalidHandle, "Requires JSON from S>JSON.");
+                    return new Error(Errors.InvalidHandle, "Requires JSON from s>json.");
                 }
 
                 if (!valid) {
@@ -413,7 +413,7 @@ internal static partial class Words {
                     : $"{path}[{i}]"), visit);
             }),
 
-        ["READ-JSON", """
+        ["read-json", """
             ( fileid -- json flag )
 
             Reads the next JSON value from the open file fileid, and leaves a handle to it, as S>JSON does, and true, or 0 and false at the end of the file.
@@ -439,7 +439,7 @@ internal static partial class Words {
 
             See also: EACH-JSON-VALUE, EACH-JSON-ITEM, S>JSON, OPEN-TEXT, FREE
             """,
-            Lifetime.Caller("The handle", "FREE"),
+            Lifetime.Caller("The handle", "free"),
             Waiting.When("When fileid is a socket, a pipe or a serial port, it waits for the other end.")
         ] =
             new(state => {
@@ -462,7 +462,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["EACH-JSON-VALUE", """
+        ["each-json-value", """
             ( fileid xt -- )
 
             Reads the rest of the open file fileid as a run of JSON values, such as a file of JSON lines, and runs the word with the execution token xt on each.
@@ -516,7 +516,7 @@ internal static partial class Words {
                 return new JsonStream(state, file).Each(visit);
             }),
 
-        ["EACH-JSON-ITEM", """
+        ["each-json-item", """
             ( addr u fileid xt -- )
 
             Reads the rest of the open file fileid as JSON, and runs the word with the execution token xt on each item of the array, or each value in the object, at the path addr u, without holding the rest of the file.
@@ -580,7 +580,7 @@ internal static partial class Words {
                 return new JsonStream(state, file).Items(ReadText(state, address, length).ToString(), visit);
             }),
 
-        ["JSON-TYPE", """
+        ["json-type", """
             ( addr u json -- n )
 
             Leaves a number for the kind of value at the path addr u in the JSON: JSON-NULL, JSON-BOOLEAN, JSON-NUMBER, JSON-STRING, JSON-ARRAY or JSON-OBJECT.
@@ -614,7 +614,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["JSON-NULL", """
+        ["json-null", """
             ( -- n )
 
             Leaves the number that JSON-TYPE gives for null, which is 1.
@@ -629,7 +629,7 @@ internal static partial class Words {
         ] =
             Constant(1),
 
-        ["JSON-BOOLEAN", """
+        ["json-boolean", """
             ( -- n )
 
             Leaves the number that JSON-TYPE gives for true and false, which is 2.
@@ -646,7 +646,7 @@ internal static partial class Words {
         ] =
             Constant(2),
 
-        ["JSON-NUMBER", """
+        ["json-number", """
             ( -- n )
 
             Leaves the number that JSON-TYPE gives for a number, which is 3.
@@ -663,7 +663,7 @@ internal static partial class Words {
         ] =
             Constant(3),
 
-        ["JSON-STRING", """
+        ["json-string", """
             ( -- n )
 
             Leaves the number that JSON-TYPE gives for a string, which is 4.
@@ -678,7 +678,7 @@ internal static partial class Words {
         ] =
             Constant(4),
 
-        ["JSON-ARRAY", """
+        ["json-array", """
             ( -- n )
 
             Leaves the number that JSON-TYPE gives for an array, which is 5.
@@ -693,7 +693,7 @@ internal static partial class Words {
         ] =
             Constant(5),
 
-        ["JSON-OBJECT", """
+        ["json-object", """
             ( -- n )
 
             Leaves the number that JSON-TYPE gives for an object, which is 6.
@@ -708,7 +708,7 @@ internal static partial class Words {
         ] =
             Constant(6),
 
-        ["JSON>S", """
+        ["json>s", """
             ( addr u json -- addr2 u2 )
 
             Leaves the value at the path addr u in the JSON as JSON text, without spaces or line breaks.
@@ -746,7 +746,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["JSON{", """
+        ["json{", """
             ( $addr -- )
 
             Starts an object at the end of the string kept in the variable at $addr, which works like the ones $! and $+! keep.
@@ -770,7 +770,7 @@ internal static partial class Words {
         ] =
             Take((state, variable) => Emit(state, variable, JsonPart.Object, "{")),
 
-        ["}JSON", """
+        ["}json", """
             ( $addr -- )
 
             Ends the object that JSON{ started in the string kept in the variable at $addr.
@@ -789,7 +789,7 @@ internal static partial class Words {
         ] =
             Take((state, variable) => Emit(state, variable, JsonPart.EndObject, "}")),
 
-        ["JSON[", """
+        ["json[", """
             ( $addr -- )
 
             Starts an array at the end of the string kept in the variable at $addr.
@@ -809,7 +809,7 @@ internal static partial class Words {
         ] =
             Take((state, variable) => Emit(state, variable, JsonPart.Array, "[")),
 
-        ["]JSON", """
+        ["]json", """
             ( $addr -- )
 
             Ends the array that JSON[ started in the string kept in the variable at $addr.
@@ -828,7 +828,7 @@ internal static partial class Words {
         ] =
             Take((state, variable) => Emit(state, variable, JsonPart.EndArray, "]")),
 
-        ["JSON-KEY", """
+        ["json-key", """
             ( addr u $addr -- )
 
             Adds a key to the object that's open in the string kept in the variable at $addr.
@@ -849,7 +849,7 @@ internal static partial class Words {
         ] =
             Quoted(JsonPart.Key, ":"),
 
-        ["JSON$", """
+        ["json$", """
             ( addr u $addr -- )
 
             Adds the string addr u, as a JSON string, to the JSON in the string kept in the variable at $addr.
@@ -870,7 +870,7 @@ internal static partial class Words {
         ] =
             Quoted(JsonPart.Value, ""),
 
-        ["JSON#", """
+        ["json#", """
             ( n $addr -- )
 
             Adds the number n to the JSON in the string kept in the variable at $addr.
@@ -898,7 +898,7 @@ internal static partial class Words {
                 return Emit(state, variable, JsonPart.Value, state.Stack.Pop().ToString(CultureInfo.InvariantCulture));
             }),
 
-        ["JSONF#", """
+        ["jsonf#", """
             ( $addr -- ) ( F: r -- )
 
             Adds the number r from the float stack to the JSON in the string kept in the variable at $addr.
@@ -935,7 +935,7 @@ internal static partial class Words {
                 return Emit(state, variable, JsonPart.Value, number.ToString("R", CultureInfo.InvariantCulture));
             }),
 
-        ["JSON-FLAG", """
+        ["json-flag", """
             ( flag $addr -- )
 
             Adds true or false to the JSON in the string kept in the variable at $addr: false if the flag is 0, and true if it's anything else.
@@ -962,7 +962,7 @@ internal static partial class Words {
                 return Emit(state, variable, JsonPart.Value, state.Stack.Pop() == 0 ? "false" : "true");
             }),
 
-        ["JSON-TEXT", """
+        ["json-text", """
             ( addr u $addr -- )
 
             Adds the JSON text in the string addr u, as one value, to the JSON in the string kept in the variable at $addr.
@@ -1001,7 +1001,7 @@ internal static partial class Words {
                 return Emit(state, variable, JsonPart.Value, text.Trim(" \t\n\r\uFEFF").ToString());
             }),
 
-        ["WRITE-JSON", """
+        ["write-json", """
             ( $addr fileid -- ior )
 
             Writes the JSON built so far in the string kept in the variable at $addr to the open file fileid, and empties the variable, so the words that write JSON go on from where they were.
@@ -1137,7 +1137,7 @@ internal static partial class Words {
         var valid = TryPopRegion(state, out var address, out var length);
 
         if (!state.Memory.TryGetHandle<Json>(handle, out var found)) {
-            return new Error(Errors.InvalidHandle, "Requires JSON from S>JSON.");
+            return new Error(Errors.InvalidHandle, "Requires JSON from s>json.");
         }
 
         if (!valid) {
@@ -1208,11 +1208,11 @@ internal static partial class Words {
         var open = writer.Open.Count > 0 ? writer.Open.Peek() : '\0';
         var value = part is JsonPart.Value or JsonPart.Object or JsonPart.Array;
         var problem = part switch {
-            JsonPart.Key when open != '{' => "Requires JSON{ before JSON-KEY, because keys go in objects.",
+            JsonPart.Key when open != '{' => "Requires json{ before json-key, because keys go in objects.",
             JsonPart.Key or JsonPart.EndObject when writer.Significant == ':' => "Requires a value after each key.",
-            JsonPart.EndObject when open != '{' => open == '[' ? "Requires ]JSON to end the array first." : "Requires JSON{ before }JSON.",
-            JsonPart.EndArray when open != '[' => open == '{' ? "Requires }JSON to end the object first." : "Requires JSON[ before ]JSON.",
-            _ when value && open == '{' && writer.Significant != ':' => "Requires JSON-KEY before each value in an object.",
+            JsonPart.EndObject when open != '{' => open == '[' ? "Requires ]json to end the array first." : "Requires json{ before }json.",
+            JsonPart.EndArray when open != '[' => open == '{' ? "Requires }json to end the object first." : "Requires json[ before ]json.",
+            _ when value && open == '{' && writer.Significant != ':' => "Requires json-key before each value in an object.",
             _ when value && open == '\0' && length > 0 && writer.Last is not (' ' or '\t' or '\n' or '\r') => "Requires an array or an object to hold more than one value.",
             _ => null,
         };

@@ -149,8 +149,8 @@ A package's words go in a word list named for the package, and `REQUIRE` puts it
 
 ```forth
 ORDER
-\ Search order: FORTH turtle
-\ Compilation: FORTH
+\ Search order: forth turtle
+\ Compilation: forth
 ```
 
 Anyone's packages come from git repositories, with no registry in between. A project's file names each package it uses with `DEPENDS`, along with the repository it comes from and the version to use, as in this line, for a package of someone's that reads Markdown:

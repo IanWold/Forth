@@ -24,9 +24,9 @@ internal static class McpTools {
         new(
             "describe_word",
             "Describe a word",
-            "Explains one word of Ian's Forth by its name, in any case, as ians-forth --json --help NAME does: its stack effect, its help with examples, the words to see as well, its word list and set, and whether it's in the Forth 2012 standard. Names such as S\", >R and ['] go in as they are. When the name isn't a word, words is empty and suggestions has up to three names spelled like it. In a project, it knows the words of the packages that project.fth names too. It runs nothing.",
+            "Explains one word of Ian's Forth by its name, in any case, as ians-forth --json --help NAME does: its stack effect, its help with examples, the words to see as well, its word list and set, and whether it's in the Forth 2012 standard. Names such as s\", >r and ['] go in as they are. When the name isn't a word, words is empty and suggestions has up to three names spelled like it. In a project, it knows the words of the packages that project.fth names too. It runs nothing.",
             Runs: false,
-            Input(["name"], ("name", Text("The word's name, such as DUP, S\" or JSON-NULL."))),
+            Input(["name"], ("name", Text("The word's name, such as dup, s\" or json-null."))),
             Document(
                 ("words", Records("The word's record, or nothing when the name isn't a word.")),
                 ("suggestions", Records("Up to three words spelled like the name, when it isn't a word."))
@@ -59,7 +59,7 @@ internal static class McpTools {
         new(
             "run_tests",
             "Run tests",
-            $"Runs files of tests, as ians-forth --json --test FILE... does, and gives a record of each T{{ }}T and FOR-ALL that ran, with what it expected and what came, the totals, the memory and files the files left behind, and what they printed in output. A file given as FILE:LINE runs only the test whose T{{ or FOR-ALL is on that line, along with the rest of the file. With cover, it also lists the definitions that the tests didn't run. Each call is a fresh Ian's Forth. {Authority}",
+            $"Runs files of tests, as ians-forth --json --test FILE... does, and gives a record of each t{{ }}t and for-all that ran, with what it expected and what came, the totals, the memory and files the files left behind, and what they printed in output. A file given as FILE:LINE runs only the test whose t{{ or for-all is on that line, along with the rest of the file. With cover, it also lists the definitions that the tests didn't run. Each call is a fresh Ian's Forth. {Authority}",
             Runs: true,
             Input(
                 ["files"],
@@ -87,7 +87,7 @@ internal static class McpTools {
                     [],
                     ("code", Text("The Forth to run.")),
                     ("file", Text("The program to run.")),
-                    ("arguments", Texts("The program's arguments, which it reads with NEXT-ARG. Only with file."))
+                    ("arguments", Texts("The program's arguments, which it reads with next-arg. Only with file."))
                 ),
                 ("oneOf", new List<object?> { Of(("required", new List<object?> { "code" })), Of(("required", new List<object?> { "file" })) }),
                 ("dependentRequired", Of(("arguments", new List<object?> { "file" })))

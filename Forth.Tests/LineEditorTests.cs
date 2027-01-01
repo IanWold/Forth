@@ -135,18 +135,18 @@ public class LineEditorTests {
 
     [Fact]
     public void CompletesTheOnlyMatch() {
-        Assert.Equal("DROP ", Read(new Screen().Type("DRO\t\r")));
-        Assert.Equal("1 DROP 2", Read(new Screen().Type("1 DRO 2").Press(ConsoleKey.LeftArrow).Press(ConsoleKey.LeftArrow).Type("\t\r")));
+        Assert.Equal("drop ", Read(new Screen().Type("DRO\t\r")));
+        Assert.Equal("1 drop 2", Read(new Screen().Type("1 DRO 2").Press(ConsoleKey.LeftArrow).Press(ConsoleKey.LeftArrow).Type("\t\r")));
     }
 
     [Fact]
     public void CompletesAsFarAsTheMatchesAgree() =>
-        Assert.Equal("CURSOR-", Read(new Screen().Type("CURS\t\r")));
+        Assert.Equal("cursor-", Read(new Screen().Type("CURS\t\r")));
 
     [Fact]
     public void CompletesInTheCaseTyped() {
         Assert.Equal("swap ", Read(new Screen().Type("swa\t\r")));
-        Assert.Equal("SWAP ", Read(new Screen().Type("Swa\t\r")));
+        Assert.Equal("swap ", Read(new Screen().Type("Swa\t\r")));
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public class LineEditorTests {
     [Fact]
     public void CompletesWordsOnlyFromTheSearchOrder() {
         Assert.Equal("S>JS", Read(new Screen().Type("S>JS\t\r")));
-        Assert.Equal("S>JSON", Read(new Screen().Type("S>JS\t\r"), "ALSO JSON"));
+        Assert.Equal("s>json", Read(new Screen().Type("S>JS\t\r"), "ALSO JSON"));
     }
 
     [Fact]
@@ -190,26 +190,26 @@ public class LineEditorTests {
     public void ShowsTheMatchesInAMenu() {
         var screen = Pause(new Screen(60).Type("1 2D\t"));
 
-        Assert.Equal(["||> 1 2D", "      2DROP  ( x1 x2 -- )", "      2DUP   ( x1 x2 -- x1 x2 x1 x2 )"], screen.Lines);
+        Assert.Equal(["||> 1 2D", "      2drop  ( x1 x2 -- )", "      2dup   ( x1 x2 -- x1 x2 x1 x2 )"], screen.Lines);
         Assert.Equal((8, 0), (screen.Column, screen.Row));
     }
 
     [Fact]
     public void TabMovesThroughTheMenu() {
-        Assert.Equal(["||> 1 2DROP", "    › 2DROP  ( x1 x2 -- )", "      2DUP   ( x1 x2 -- x1 x2 x1 x2 )"], Pause(new Screen(60).Type("1 2D\t\t")).Lines);
-        Assert.Equal("1 2DROP", Read(new Screen().Type("1 2D\t\t\t\t\r\r"))!.TrimEnd());
-        Assert.Equal("1 2DUP", Read(new Screen().Type("1 2D\t\t\t\r\r"))!.TrimEnd());
+        Assert.Equal(["||> 1 2drop", "    › 2drop  ( x1 x2 -- )", "      2dup   ( x1 x2 -- x1 x2 x1 x2 )"], Pause(new Screen(60).Type("1 2D\t\t")).Lines);
+        Assert.Equal("1 2drop", Read(new Screen().Type("1 2D\t\t\t\t\r\r"))!.TrimEnd());
+        Assert.Equal("1 2dup", Read(new Screen().Type("1 2D\t\t\t\r\r"))!.TrimEnd());
     }
 
     [Fact]
     public void ShiftTabAndTheArrowsMoveBothWays() {
-        Assert.Equal("2DUP ", Read(new Screen().Type("2D\t").Press(ConsoleKey.Tab, ConsoleModifiers.Shift).Type("\r\r")));
-        Assert.Equal("2DROP ", Read(new Screen().Type("2D\t").Press(ConsoleKey.DownArrow).Press(ConsoleKey.DownArrow).Press(ConsoleKey.UpArrow).Type("\r\r")));
+        Assert.Equal("2dup ", Read(new Screen().Type("2D\t").Press(ConsoleKey.Tab, ConsoleModifiers.Shift).Type("\r\r")));
+        Assert.Equal("2drop ", Read(new Screen().Type("2D\t").Press(ConsoleKey.DownArrow).Press(ConsoleKey.DownArrow).Press(ConsoleKey.UpArrow).Type("\r\r")));
     }
 
     [Fact]
     public void EnterTakesTheChoiceWithoutRunningTheLine() =>
-        Assert.Equal(["||> 1 2DROP", "    2DROP ( x1 x2 -- )  Removes the top two items from t..."], Pause(new Screen(60).Type("1 2D\t\t\r")).Lines);
+        Assert.Equal(["||> 1 2drop", "    2drop ( x1 x2 -- )  Removes the top two items from t..."], Pause(new Screen(60).Type("1 2D\t\t\r")).Lines);
 
     [Fact]
     public void EnterWithoutAChoiceRunsTheLine() {
@@ -225,16 +225,16 @@ public class LineEditorTests {
 
     [Fact]
     public void TypingNarrowsTheMenu() {
-        Assert.Equal(["||> DU", "      DU<              ( ud1 ud2 -- flag )", "      DUMP             ( addr u -- )", "      DUP              ( x -- x x )", "      DURATION-OPTION  ( addr1 u1 n addr2 u2 \"name\" -- )", "      DURATION>S       ( n -- addr u )"], Pause(new Screen(60).Type("DU\t")).Lines);
-        Assert.Equal(["||> DUM", "      DUMP  ( addr u -- )"], Pause(new Screen(60).Type("DU\tM")).Lines);
-        Assert.Equal("DUMP ", Read(new Screen().Type("DU\tM\t\r")));
-        Assert.Equal(["||> DU", "      DU<              ( ud1 ud2 -- flag )", "      DUMP             ( addr u -- )", "      DUP              ( x -- x x )", "      DURATION-OPTION  ( addr1 u1 n addr2 u2 \"name\" -- )", "      DURATION>S       ( n -- addr u )"], Pause(new Screen(60).Type("DU\tM\b")).Lines);
+        Assert.Equal(["||> DU", "      du<              ( ud1 ud2 -- flag )", "      dump             ( addr u -- )", "      dup              ( x -- x x )", "      duration-option  ( addr1 u1 n addr2 u2 \"name\" -- )", "      duration>s       ( n -- addr u )"], Pause(new Screen(60).Type("DU\t")).Lines);
+        Assert.Equal(["||> DUM", "      dump  ( addr u -- )"], Pause(new Screen(60).Type("DU\tM")).Lines);
+        Assert.Equal("dump ", Read(new Screen().Type("DU\tM\t\r")));
+        Assert.Equal(["||> DU", "      du<              ( ud1 ud2 -- flag )", "      dump             ( addr u -- )", "      dup              ( x -- x x )", "      duration-option  ( addr1 u1 n addr2 u2 \"name\" -- )", "      duration>s       ( n -- addr u )"], Pause(new Screen(60).Type("DU\tM\b")).Lines);
         Assert.Equal(["||>"], Pause(new Screen(60).Type("DU\tM\b\b\b")).Lines);
     }
 
     [Fact]
     public void TypingAfterAChoiceKeepsIt() =>
-        Assert.Equal("2DROP 5", Read(new Screen().Type("2D\t\t 5\r")));
+        Assert.Equal("2drop 5", Read(new Screen().Type("2D\t\t 5\r")));
 
     [Fact]
     public void ScrollsALongMenu() {
@@ -248,14 +248,14 @@ public class LineEditorTests {
     public void ShowsAHintBelowTheLine() {
         var screen = Pause(new Screen(80).Type("1 2 SWAP"));
 
-        Assert.Equal(["||> 1 2 SWAP", "    SWAP ( x1 x2 -- x2 x1 )  Swaps the top two items on the stack."], screen.Lines);
+        Assert.Equal(["||> 1 2 SWAP", "    swap ( x1 x2 -- x2 x1 )  Swaps the top two items on the stack."], screen.Lines);
         Assert.Equal((12, 0), (screen.Column, screen.Row));
     }
 
     [Fact]
     public void HintsAtTheWordByTheCursor() {
-        Assert.Equal(["||> 1 2 SWAP  3", "    SWAP ( x1 x2 -- x2 x1 )  Swaps the top two items on the stack."], Pause(new Screen(80).Type("1 2 SWAP  3").Press(ConsoleKey.LeftArrow).Press(ConsoleKey.LeftArrow)).Lines);
-        Assert.Equal(["||> DUP SWAP", "    DUP ( x -- x x )  Copies the top item on the stack."], Pause(new Screen(80).Type("DUP SWAP").Press(ConsoleKey.Home)).Lines);
+        Assert.Equal(["||> 1 2 SWAP  3", "    swap ( x1 x2 -- x2 x1 )  Swaps the top two items on the stack."], Pause(new Screen(80).Type("1 2 SWAP  3").Press(ConsoleKey.LeftArrow).Press(ConsoleKey.LeftArrow)).Lines);
+        Assert.Equal(["||> DUP SWAP", "    dup ( x -- x x )  Copies the top item on the stack."], Pause(new Screen(80).Type("DUP SWAP").Press(ConsoleKey.Home)).Lines);
         Assert.Equal(["||> 5 SQUARE", "    SQUARE ( n -- n*n )"], Pause(new Screen(80).Type("5 SQUARE"), ": SQUARE ( n -- n*n )  DUP * ;").Lines);
         Assert.Equal(["||> 3 2E SCALE", "    SCALE ( n1 -- n2 ) ( F: r1 -- r2 )"], Pause(new Screen(80).Type("3 2E SCALE"), ": SCALE ( n1 -- n2 ) ( F: r1 -- r2 )  2* FDUP F+ ;").Lines);
         Assert.Equal(["||> 3 2E OFFSET", "    OFFSET ( F: r1 -- r2 ) ( n -- )  Drops a count and adds one."], Pause(new Screen(80).Type("3 2E OFFSET"), ": OFFSET ( F: r1 -- r2 ) ( n -- )  DROP 1E F+ ;\n\\G Drops a count and adds one.").Lines);
@@ -271,9 +271,9 @@ public class LineEditorTests {
 
     [Fact]
     public void HintsAtWhatIsOpen() {
-        Assert.Equal(["...", "    Inside : SQUARE IF"], Pause(new Screen(80), ": SQUARE 1 IF").Lines);
-        Assert.Equal(["... 2", "    Inside : SQUARE IF"], Pause(new Screen(80).Type("2"), ": SQUARE 1 IF").Lines);
-        Assert.Equal(["... DUP", "    DUP ( x -- x x )  Copies the top item on the stack."], Pause(new Screen(80).Type("DUP"), ": SQUARE 1 IF").Lines);
+        Assert.Equal(["...", "    Inside : SQUARE if"], Pause(new Screen(80), ": SQUARE 1 IF").Lines);
+        Assert.Equal(["... 2", "    Inside : SQUARE if"], Pause(new Screen(80).Type("2"), ": SQUARE 1 IF").Lines);
+        Assert.Equal(["... DUP", "    dup ( x -- x x )  Copies the top item on the stack."], Pause(new Screen(80).Type("DUP"), ": SQUARE 1 IF").Lines);
     }
 
     [Fact]
@@ -293,7 +293,7 @@ public class LineEditorTests {
     public void PutsTheHintBelowAWrappedLine() {
         var screen = Pause(new Screen(20).Type("1 2 SWAP 3 4 5 6 7 8").Press(ConsoleKey.Home).Press(ConsoleKey.RightArrow, ConsoleModifiers.Control).Press(ConsoleKey.RightArrow, ConsoleModifiers.Control).Press(ConsoleKey.RightArrow, ConsoleModifiers.Control));
 
-        Assert.Equal(["||> 1 2 SWAP 3 4 5 6", " 7 8", "    SWAP ( x1 x2..."], screen.Lines);
+        Assert.Equal(["||> 1 2 SWAP 3 4 5 6", " 7 8", "    swap ( x1 x2..."], screen.Lines);
         Assert.Equal((12, 0), (screen.Column, screen.Row));
     }
 

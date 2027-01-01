@@ -43,7 +43,7 @@ SetPage[] sets = [
             set.Label,
             Words.Page(set.Name),
             set.Layer,
-            set.Package is null && set.WordList != "FORTH" || set.Package is { } named && set.WordList != named ? set.WordList : null,
+            set.Package is null && set.WordList != "forth" || set.Package is { } named && set.WordList != named ? set.WordList : null,
             set.Package,
             [.. set.Words.Select(record => new Entry(record.Name, record.Written, $"{Words.Page(set.Name)}.html#{Uri.EscapeDataString(record.Name)}", record.From, record.Effect ?? "", record.About))],
             set
@@ -52,7 +52,7 @@ SetPage[] sets = [
 
 var links = sets
     .SelectMany(set => set.Entries)
-    .ToDictionary(entry => entry.Name, entry => entry.Link);
+    .ToDictionary(entry => entry.Name, entry => Address(entry.Name), StringComparer.OrdinalIgnoreCase);
 
 new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutput")
     .AddInput("Docs", "./")
@@ -77,7 +77,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
     .Use(project => {
         var places = sets
             .SelectMany(set => set.Entries.Select(entry => (entry.Name, set.Page)))
-            .ToDictionary(entry => entry.Name, entry => entry.Page);
+            .ToDictionary(entry => entry.Name, entry => entry.Page, StringComparer.OrdinalIgnoreCase);
 
         project.AddOutput(new MetalsharpFile("", "./reference.html", new() {
             ["title"] = "Word Reference",
@@ -104,7 +104,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                     }
 
                     if (block.StartsWith("See also")) {
-                        return $"<p>See also: {string.Join(", ", block[10..].Split(", ").Select(name => $"<a href=\"{Address(name)}\"><code>{WebUtility.HtmlEncode(name)}</code></a>"))}</p>";
+                        return $"<p>See also: {string.Join(", ", block[10..].Split(", ").Select(name => $"<a href=\"{links.GetValueOrDefault(name) ?? Address(name)}\"><code>{WebUtility.HtmlEncode(name)}</code></a>"))}</p>";
                     }
 
                     return $"<p>{WebUtility.HtmlEncode(block)}</p>";
@@ -121,9 +121,9 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             });
 
             var note = (set.List, set.Package) switch {
-                ({ } list, null) => $"<p>Apart from <code>{list}</code> itself, these words are in the {list} word list, so type <code>ALSO {list}</code> before using them.</p>",
-                ({ } list, { } package) => $"<p>These words are in the {package} package, which comes with Ian's Forth, and go in the {list} word list, so type <code>REQUIRE {package}</code> and <code>ALSO {list}</code> before using them.</p>",
-                (null, { } package) => $"<p>These words are in the {package} package, which comes with Ian's Forth, so type <code>REQUIRE {package}</code> before using them.</p>",
+                ({ } list, null) => $"<p>Apart from <code>{list}</code> itself, these words are in the {list} word list, so type <code>also {list}</code> before using them.</p>",
+                ({ } list, { } package) => $"<p>These words are in the {package} package, which comes with Ian's Forth, and go in the {list} word list, so type <code>require {package}</code> and <code>also {list}</code> before using them.</p>",
+                (null, { } package) => $"<p>These words are in the {package} package, which comes with Ian's Forth, so type <code>require {package}</code> before using them.</p>",
                 _ => "",
             };
 
@@ -164,7 +164,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             });
 
             html = inline.Replace(html, match => match.Groups["name"].Success && WebUtility.HtmlDecode(match.Groups["name"].Value) is var name && links.ContainsKey(name)
-                ? $"<a href=\"{Address(name)}\">{match.Value}</a>"
+                ? $"<a href=\"{links[name]}\">{match.Value}</a>"
                 : match.Value
             );
 
@@ -214,7 +214,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
                 var painted = mark.Role is Role.Plain or Role.Unknown ? WebUtility.HtmlEncode(text) : Span(text, mark.Role);
 
                 if (name is not null && links.ContainsKey(name)) {
-                    painted = $"<a href=\"{Address(name)}\" tabindex=\"-1\">{painted}</a>";
+                    painted = $"<a href=\"{links[name]}\" tabindex=\"-1\">{painted}</a>";
                 }
                 else if (mark.Role is Role.Plain or Role.Unknown) {
                     continue;
@@ -499,7 +499,7 @@ new MetalsharpProject(clearOutputDirectory: true, outputDirectory: "WebsiteOutpu
             <script>
                 function forward() {
                     const name = decodeURIComponent(location.hash.slice(1));
-                    const word = document.getElementById(name) ?? document.getElementById(name.toUpperCase());
+                    const word = document.getElementById(name) ?? document.getElementById(name.toLowerCase()) ?? document.getElementById(name.toUpperCase());
 
                     if (word?.matches(".set a")) {
                         location.replace(word.href);

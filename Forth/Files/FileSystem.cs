@@ -108,13 +108,13 @@ internal abstract class FileSystem {
     }
 
     public virtual long Modified(string path) =>
-        throw new NotSupportedException("Requires a file system that keeps times, such as DISK or a MEMORY-SYSTEM.");
+        throw new NotSupportedException("Requires a file system that keeps times, such as disk or a memory-system.");
 
     public virtual long Mode(string path) =>
-        throw new NotSupportedException("Requires a file system that keeps permissions, such as DISK or a MEMORY-SYSTEM.");
+        throw new NotSupportedException("Requires a file system that keeps permissions, such as disk or a memory-system.");
 
     public virtual void SetMode(string path, long mode) =>
-        throw new NotSupportedException("Requires a file system that keeps permissions, such as DISK or a MEMORY-SYSTEM.");
+        throw new NotSupportedException("Requires a file system that keeps permissions, such as disk or a memory-system.");
 
     public PathKind Kind(string path) {
         try {
@@ -261,8 +261,8 @@ internal abstract class FileSystem {
     }
 
     private static UnauthorizedAccessException ReadOnly() =>
-        new("Requires DISK or MEMORY-SYSTEM, since other file systems only read.");
+        new("Requires disk or memory-system, since other file systems only read.");
 
     private static UnauthorizedAccessException Unwritable() =>
-        new("Requires DISK, MEMORY-SYSTEM, CREATE-ZIP-SYSTEM or CREATE-TAR-SYSTEM, since other file systems only read.");
+        new("Requires disk, memory-system, create-zip-system or create-tar-system, since other file systems only read.");
 }

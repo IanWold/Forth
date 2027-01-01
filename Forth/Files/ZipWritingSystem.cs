@@ -12,7 +12,7 @@ internal class ZipWritingSystem : WritingSystem {
     private readonly List<ArchiveEntry> written = [];
     private ArchiveEntry? current;
 
-    public ZipWritingSystem(State state, Fid file) : base(state, file, "zip file", "ZIP-SYSTEM", "CREATE-ZIP-SYSTEM") =>
+    public ZipWritingSystem(State state, Fid file) : base(state, file, "zip file", "zip-system", "create-zip-system") =>
         deflater = new Deflater(Pack);
 
     protected override void Start(ArchiveEntry entry) {

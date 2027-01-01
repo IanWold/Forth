@@ -1,39 +1,39 @@
 namespace Forth;
 
 internal record Interface : Word {
-    public static readonly Interface Reader = Declare(1, "READER", "READ-FILE ( addr u1 fileid -- u2 ior )");
-    public static readonly Interface Writer = Declare(2, "WRITER", "WRITE-FILE ( addr u fileid -- ior )", "FLUSH-FILE ( fileid -- ior )");
-    public static readonly Interface Closer = Declare(3, "CLOSER", "CLOSE-FILE ( fileid -- ior )");
-    public static readonly Interface Seeker = Declare(4, "SEEKER", "FILE-POSITION ( fileid -- ud ior )", "REPOSITION-FILE ( ud fileid -- ior )", "FILE-SIZE ( fileid -- ud ior )", "RESIZE-FILE ( ud fileid -- ior )");
-    public static readonly Interface FileSystem = Declare(5, "FILE-SYSTEM", "FS-OPEN ( addr u fam fs -- fileid ior )", "FS-DIR ( addr u fs xt -- ior )", "FS-STATUS ( addr u fs -- flag ior )");
+    public static readonly Interface Reader = Declare(1, "reader", "read-file ( addr u1 fileid -- u2 ior )");
+    public static readonly Interface Writer = Declare(2, "writer", "write-file ( addr u fileid -- ior )", "flush-file ( fileid -- ior )");
+    public static readonly Interface Closer = Declare(3, "closer", "close-file ( fileid -- ior )");
+    public static readonly Interface Seeker = Declare(4, "seeker", "file-position ( fileid -- ud ior )", "reposition-file ( ud fileid -- ior )", "file-size ( fileid -- ud ior )", "resize-file ( ud fileid -- ior )");
+    public static readonly Interface FileSystem = Declare(5, "file-system", "fs-open ( addr u fam fs -- fileid ior )", "fs-dir ( addr u fs xt -- ior )", "fs-status ( addr u fs -- flag ior )");
     public static readonly Interface Database = Declare(
         6,
-        "DATABASE",
-        "EXEC-SQL ( addr u db -- )",
-        "PREPARE ( addr u db -- stmt )",
-        "CLOSE-DB ( db -- )",
-        "LAST-ROWID ( db -- n )",
-        "CHANGES ( db -- n )"
+        "database",
+        "exec-sql ( addr u db -- )",
+        "prepare ( addr u db -- stmt )",
+        "close-db ( db -- )",
+        "last-rowid ( db -- n )",
+        "changes ( db -- n )"
     );
     public static readonly Interface Statement = Declare(
         7,
-        "STATEMENT",
-        "STEP ( stmt -- flag )",
-        "RESET-SQL ( stmt -- )",
-        "FINALIZE ( stmt -- )",
-        "BIND ( n u stmt -- )",
-        "BIND$ ( addr1 u1 u2 stmt -- )",
-        "BIND-BYTES ( addr1 u1 u2 stmt -- )",
-        "BINDF ( u stmt -- ) ( F: r -- )",
-        "BIND-NULL ( u stmt -- )",
-        "COLUMN@ ( u stmt -- n )",
-        "COLUMN$@ ( u stmt -- addr u2 )",
-        "COLUMNF@ ( u stmt -- ) ( F: -- r )",
-        "COLUMN-TYPE ( u stmt -- n )",
-        "COLUMN-NAME ( u stmt -- addr u2 )",
-        "#COLUMNS ( stmt -- n )"
+        "statement",
+        "step ( stmt -- flag )",
+        "reset-sql ( stmt -- )",
+        "finalize ( stmt -- )",
+        "bind ( n u stmt -- )",
+        "bind$ ( addr1 u1 u2 stmt -- )",
+        "bind-bytes ( addr1 u1 u2 stmt -- )",
+        "bindf ( u stmt -- ) ( F: r -- )",
+        "bind-null ( u stmt -- )",
+        "column@ ( u stmt -- n )",
+        "column$@ ( u stmt -- addr u2 )",
+        "columnf@ ( u stmt -- ) ( F: -- r )",
+        "column-type ( u stmt -- n )",
+        "column-name ( u stmt -- addr u2 )",
+        "#columns ( stmt -- n )"
     );
-    public static readonly Interface TimedReader = Declare(8, "TIMED-READER", "READ-WITHIN ( addr u1 n fileid -- u2 ior )");
+    public static readonly Interface TimedReader = Declare(8, "timed-reader", "read-within ( addr u1 n fileid -- u2 ior )");
     public static readonly Interface[] BuiltIns = [Reader, Writer, Closer, Seeker, FileSystem, Database, Statement, TimedReader];
 
     public Interface() : base((Instruction)null!) {
@@ -75,7 +75,7 @@ internal record Interface : Word {
     }
 
     public void Finish(string name) {
-        Source = $"INTERFACE\n{string.Concat(Selectors.Select(selector => $"  {selector.Source}\n"))}END-INTERFACE {name}";
+        Source = $"interface\n{string.Concat(Selectors.Select(selector => $"  {selector.Source}\n"))}end-interface {name}";
         Description = Selectors switch {
             [] => "( -- interface )\n\nAn interface with no selectors.",
             [var only] => $"( -- interface )\n\nAn interface with the selector {only.Name}.",

@@ -155,7 +155,15 @@ public partial class DocsTests {
                                 continue;
                             }
 
-                            Assert.Equal(Lines(command.Groups["output"].Value), await Run(command.Groups["command"].Value));
+                            var expected = Lines(command.Groups["output"].Value);
+                            var shown = await Run(command.Groups["command"].Value);
+
+                            Assert.Equal(
+                                expected,
+                                expected.Any(line => line.EndsWith("[lowercase]", StringComparison.Ordinal))
+                                    ? shown
+                                    : Lines(Formatted.WithoutCase(string.Join('\n', shown)))
+                            );
                         }
 
                         break;
@@ -223,7 +231,7 @@ public partial class DocsTests {
         }
 
         if (files.Count > 0) {
-            var (status, output, errors) = Formatted.Run(workspace, ["--format", "--check", .. files], cancellation);
+            var (status, output, errors) = Formatted.WithoutCase(Formatted.Run(workspace, ["--format", "--check", .. files], cancellation));
 
             Assert.DoesNotContain(": warning: ", errors, StringComparison.Ordinal);
             Assert.Equal((0, ""), (status, output));

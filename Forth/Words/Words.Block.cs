@@ -3,7 +3,7 @@ namespace Forth;
 internal static partial class Words {
     private static WordSet BlockWords() => new("Blocks") {
         // Block
-        ["BLK", """
+        ["blk", """
             ( -- addr )
 
             Leaves the address of a cell that says which block Ian's Forth is reading code from.
@@ -16,7 +16,7 @@ internal static partial class Words {
         ] =
             Constant(State.Blk),
 
-        ["SCR", """
+        ["scr", """
             ( -- addr )
 
             Leaves the address of a cell that says which block was last shown by LIST.
@@ -28,7 +28,7 @@ internal static partial class Words {
         ] =
             Constant(State.Scr),
 
-        ["BLOCK", """
+        ["block", """
             ( u -- addr )
 
             Reads block u, and leaves the address where it's stored in memory.
@@ -53,7 +53,7 @@ internal static partial class Words {
         ] =
             Take((state, number) => Assign(state, number, read: true)),
 
-        ["BUFFER", """
+        ["buffer", """
             ( u -- addr )
 
             Leaves an address in memory for block u, without reading the block.
@@ -69,7 +69,7 @@ internal static partial class Words {
         ] =
             Take((state, number) => Assign(state, number, read: false)),
 
-        ["UPDATE", """
+        ["update", """
             ( -- )
 
             Marks the block that was used most recently as changed, so that it gets saved.
@@ -86,7 +86,7 @@ internal static partial class Words {
         ] =
             new(state => state.Blocks.Update()),
 
-        ["SAVE-BUFFERS", """
+        ["save-buffers", """
             ( -- )
 
             Saves every block that's been marked as changed by UPDATE.
@@ -101,7 +101,7 @@ internal static partial class Words {
         ] =
             new(state => state.Blocks.Save()),
 
-        ["FLUSH", """
+        ["flush", """
             ( -- )
 
             Saves every block that's been marked as changed by UPDATE, and then removes all blocks from memory.
@@ -116,7 +116,7 @@ internal static partial class Words {
         ] =
             new(state => state.Blocks.Flush()),
 
-        ["EMPTY-BUFFERS", """
+        ["empty-buffers", """
             ( -- )
 
             Removes all blocks from memory without saving them.
@@ -132,7 +132,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["LOAD", """
+        ["load", """
             ( i*x u -- j*x )
 
             Runs the code in block u.
@@ -148,7 +148,7 @@ internal static partial class Words {
         ] =
             Take(Load),
 
-        ["THRU", """
+        ["thru", """
             ( i*x u1 u2 -- j*x )
 
             Runs the code in each block from u1 to u2, including both.
@@ -185,7 +185,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["LIST", """
+        ["list", """
             ( u -- )
 
             Prints what's in block u, as 16 numbered lines of 64 characters.

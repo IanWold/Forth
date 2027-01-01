@@ -61,10 +61,10 @@ $ ians-forth --portability rain.fth
 Words in rain.fth that aren't part of the Forth 2012 standard:
 
 Ian's Forth's own:
-  BAR-CHART   rain.fth:3:27
-  SORT-TABLE  rain.fth:3:10
-  TABLE       rain.fth:1:1
-  TABLE!      rain.fth:2:20, rain.fth:2:46, rain.fth:2:72
+  bar-chart   rain.fth:3:27
+  sort-table  rain.fth:3:10
+  table       rain.fth:1:1
+  table!      rain.fth:2:20, rain.fth:2:46, rain.fth:2:72
 
 Behavior that the standard leaves to each system, such as the size of a cell, isn't in this report: https://ian.wold.guru/Forth/portability.html#differences-that-catch-code-out
 ```

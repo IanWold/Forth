@@ -24,7 +24,7 @@ R>                                  \ Error: R>: Requires 1 value on the return 
 -1 0 AT-XY                          \ Error: AT-XY: Requires a position on the screen.
 0 SET-PRECISION                     \ Error: SET-PRECISION: Requires a precision from 1 to 17.
 9999 SET-CURRENT                    \ Error: SET-CURRENT: Invalid word list.
-5 99 BASE ! .                       \ Error: .: Invalid BASE.
+5 99 BASE ! .                       \ Error: .: Invalid base.
 DECIMAL
 
 -1 @                                \ Error: @: Invalid address.
@@ -36,12 +36,12 @@ DECIMAL
 UPDATE                              \ Error: UPDATE: Requires a current block buffer.
 
 ' NONSENSE                          \ Error: ': Unable to recognize NONSENSE.
-5 TO DUP                            \ Error: TO: DUP is not a VALUE.
-' DUP IS DUP                        \ Error: IS: DUP is not a DEFER.
-' DUP >BODY                         \ Error: >BODY: Requires a word made with CREATE.
+5 TO DUP                            \ Error: TO: dup is not a value.
+' DUP IS DUP                        \ Error: IS: dup is not a defer.
+' DUP >BODY                         \ Error: >BODY: Requires a word made with create.
 DBG DUP                             \ Error: DBG: Requires a word defined with :.
-DEFER LATER LATER                   \ Error: LATER: Requires an action set with IS.
-: IF ;                              \ Error: :: Cannot redefine IF.
+DEFER LATER LATER                   \ Error: LATER: Requires an action set with is.
+: IF ;                              \ Error: :: Cannot redefine if.
 S\" \j"                             \ Error: S\": Unknown escape \j.
 S" :" EVALUATE                      \ Error: EVALUATE: :: Requires a name.
 S" CHAR" EVALUATE                   \ Error: EVALUATE: CHAR: Requires a character.
@@ -51,40 +51,40 @@ IF                                  \ Error: IF: Only valid inside a definition.
 ]                                   \ Error: ]: ] without [.
 : BAD [ : WORSE                     \ Error: :: Cannot be used inside a definition.
 : BAD NONSENSE ;                    \ Error: NONSENSE: Unable to recognize word.
-: BAD IF ;                          \ Error: ;: Unclosed IF.
-: BAD IF ELSE ;                     \ Error: ;: Unclosed ELSE.
-: BAD BEGIN ;                       \ Error: ;: Unclosed BEGIN.
-: BAD DO ;                          \ Error: ;: Unclosed DO.
-: BAD CASE ;                        \ Error: ;: Unclosed CASE.
+: BAD IF ;                          \ Error: ;: Unclosed if.
+: BAD IF ELSE ;                     \ Error: ;: Unclosed else.
+: BAD BEGIN ;                       \ Error: ;: Unclosed begin.
+: BAD DO ;                          \ Error: ;: Unclosed do.
+: BAD CASE ;                        \ Error: ;: Unclosed case.
 : BAD LITERAL ;                     \ Error: LITERAL: Requires 1 value on the stack.
 : BAD 2LITERAL ;                    \ Error: 2LITERAL: Requires 2 values on the stack.
 : BAD FLITERAL ;                    \ Error: FLITERAL: Requires 1 value on the float stack.
 : BAD SLITERAL ;                    \ Error: SLITERAL: Requires 2 values on the stack.
-: BAD [ 0 CS-PICK ] ;               \ Error: CS-PICK: Requires an IF, AHEAD, WHILE or BEGIN.
+: BAD [ 0 CS-PICK ] ;               \ Error: CS-PICK: Requires an if, ahead, while or begin.
 : BAD [ 0 CS-ROLL ] ;               \ Error: CS-ROLL: Requires IFs, AHEADs, WHILEs or BEGINs.
-: BAD LOCALS| A                     \ Error: LOCALS|: LOCALS| without |.
+: BAD LOCALS| A                     \ Error: LOCALS|: locals| without |.
 S" : BAD {: A" EVALUATE             \ Error: EVALUATE: {:: {: without :}.
 S" : BAD [CHAR]" EVALUATE           \ Error: EVALUATE: [CHAR]: Requires a character.
-: BAD ELSE ;                        \ Error: ELSE: ELSE without IF.
-: BAD THEN ;                        \ Error: THEN: THEN without IF.
-: BAD UNTIL ;                       \ Error: UNTIL: UNTIL without BEGIN.
-: BAD AGAIN ;                       \ Error: AGAIN: AGAIN without BEGIN.
-: BAD WHILE ;                       \ Error: WHILE: WHILE without BEGIN.
-: BAD BEGIN REPEAT ;                \ Error: REPEAT: REPEAT without WHILE.
-: BAD LOOP ;                        \ Error: LOOP: LOOP without DO.
-: BAD +LOOP ;                       \ Error: +LOOP: +LOOP without DO.
-: BAD OF ;                          \ Error: OF: OF without CASE.
-: BAD ENDOF ;                       \ Error: ENDOF: ENDOF without OF.
-: BAD ENDCASE ;                     \ Error: ENDCASE: ENDCASE without CASE.
-: BAD I ;                           \ Error: I: Only valid inside DO ... LOOP.
-: BAD 1 0 DO J LOOP ;               \ Error: J: Only valid inside nested DO ... LOOPs.
-: BAD LEAVE ;                       \ Error: LEAVE: Only valid inside DO ... LOOP.
+: BAD ELSE ;                        \ Error: ELSE: else without if.
+: BAD THEN ;                        \ Error: THEN: then without if.
+: BAD UNTIL ;                       \ Error: UNTIL: until without begin.
+: BAD AGAIN ;                       \ Error: AGAIN: again without begin.
+: BAD WHILE ;                       \ Error: WHILE: while without begin.
+: BAD BEGIN REPEAT ;                \ Error: REPEAT: repeat without while.
+: BAD LOOP ;                        \ Error: LOOP: loop without do.
+: BAD +LOOP ;                       \ Error: +LOOP: +loop without do.
+: BAD OF ;                          \ Error: OF: of without case.
+: BAD ENDOF ;                       \ Error: ENDOF: endof without of.
+: BAD ENDCASE ;                     \ Error: ENDCASE: endcase without case.
+: BAD I ;                           \ Error: I: Only valid inside do ... loop.
+: BAD 1 0 DO J LOOP ;               \ Error: J: Only valid inside nested do ... loops.
+: BAD LEAVE ;                       \ Error: LEAVE: Only valid inside do ... loop.
 : BAD [: ;                          \ Error: ;: Unclosed [:.
 : BAD ;] ;                          \ Error: ;]: ;] without [:.
-: BAD [: IF ;] ;                    \ Error: ;]: Unclosed IF.
+: BAD [: IF ;] ;                    \ Error: ;]: Unclosed if.
 : BAD {: A :} [: A ;] ;             \ Error: A: Unable to recognize word.
-: BAD 1 0 DO [: I ;] LOOP ;         \ Error: I: Only valid inside DO ... LOOP.
-: BAD 1 0 DO [: LEAVE ;] LOOP ;     \ Error: LEAVE: Only valid inside DO ... LOOP.
+: BAD 1 0 DO [: I ;] LOOP ;         \ Error: I: Only valid inside do ... loop.
+: BAD 1 0 DO [: LEAVE ;] LOOP ;     \ Error: LEAVE: Only valid inside do ... loop.
 BAD                                 \ Error: BAD: Unable to recognize word.
 
 : INNER 1 0 / ;
@@ -113,11 +113,11 @@ DEFER READING  ' INNER IS READING
 OUTER                               \ Error: OUTER: INNER: /: Division by zero.
 RETHROWS                            \ Error: RETHROWS: INNER: /: Division by zero.
 TRUE STOPS                          \ Error: STOPS: That's enough.
-EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on the stack.
+EMPTY-IF                            \ Error: EMPTY-IF: if: Requires 1 value on the stack.
 -10 THROW                           \ Error: Division by zero.
 1234 THROW                          \ Error: Uncaught exception 1234.
 -256 THROW                          \ Error: Invalid execution token.
--263 THROW                          \ Error: OPEN-DIR failed.
+-263 THROW                          \ Error: open-dir failed.
 -268 THROW                          \ Error: Invalid pattern.
 -269 THROW                          \ Error: Invalid handle.
 -270 THROW                          \ Error: Invalid JSON.
@@ -133,14 +133,14 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -280 THROW                          \ Error: Invalid XML.
 -281 THROW                          \ Error: Invalid XML path.
 -282 THROW                          \ Error: XML value not found.
--283 THROW                          \ Error: COPY-FILE failed.
--284 THROW                          \ Error: DELETE-TREE failed.
--285 THROW                          \ Error: FILE-MODIFIED failed.
--286 THROW                          \ Error: FILE-MODE failed.
--287 THROW                          \ Error: SET-FILE-MODE failed.
+-283 THROW                          \ Error: copy-file failed.
+-284 THROW                          \ Error: delete-tree failed.
+-285 THROW                          \ Error: file-modified failed.
+-286 THROW                          \ Error: file-mode failed.
+-287 THROW                          \ Error: set-file-mode failed.
 -288 THROW                          \ Error: Invalid compressed data.
 -289 THROW                          \ Error: Invalid archive.
--290 THROW                          \ Error: COPY-FID failed.
+-290 THROW                          \ Error: copy-fid failed.
 -291 THROW                          \ Error: Unable to start a program.
 -292 THROW                          \ Error: Time limit reached.
 -293 THROW                          \ Error: Channel closed.
@@ -157,7 +157,7 @@ EMPTY-IF                            \ Error: EMPTY-IF: IF: Requires 1 value on t
 -304 THROW                          \ Error: Uncaught exception -304.
 -305 THROW                          \ Error: Word forgotten.
 -306 THROW                          \ Error: Unable to read a folder.
--307 THROW                          \ Error: REPLACE-FILE failed.
+-307 THROW                          \ Error: replace-file failed.
 -308 THROW                          \ Error: Standard output closed.
 -309 THROW                          \ Error: Database failure.
 -310 THROW                          \ Error: Unknown database driver.
@@ -167,14 +167,14 @@ SPLITS                              \ Error: SPLITS: REWORDS: Unable to share th
 -2049 THROW                         \ Error: Uncaught exception -2049.
 QUOTED                              \ Error: QUOTED: /: Division by zero.
 SCOPED                              \ Error: SCOPED: INNER: /: Division by zero.
-HURRIED                             \ Error: HURRIED: SLOW: MS: Time limit reached.
-FRESH                               \ Error: FRESH: READ-NOTES: SLURP-FILE: File not found: notes.txt
+HURRIED                             \ Error: HURRIED: SLOW: ms: Time limit reached.
+FRESH                               \ Error: FRESH: READ-NOTES: slurp-file: File not found: notes.txt
 EACH-LETTER                         \ Error: EACH-LETTER: INNER: /: Division by zero.
 ' INNER EXECUTE                     \ Error: INNER: /: Division by zero.
 SHOW-READING                        \ Error: SHOW-READING: READING: INNER: /: Division by zero.
-RELEASES                            \ Error: RELEASES: SCOPE-EXECUTE: CLOSED: INNER: /: Division by zero.
+RELEASES                            \ Error: RELEASES: scope-execute: CLOSED: INNER: /: Division by zero.
 S" missing.txt" R/O ' DROP OPEN-FILE-EXECUTE \ Error: OPEN-FILE-EXECUTE: File not found: missing.txt
-CHOKE                               \ Error: CHOKE: WRITE-FILE: No task can run: OPERATOR waits to receive.
+CHOKE                               \ Error: CHOKE: write-file: No task can run: operator waits to receive.
 ENDLESS                             \ Error: ... ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: ENDLESS: Return stack overflow.
 
 CREATE WORKER /TASK ALLOT  WORKER CONSTRUCT
@@ -184,9 +184,9 @@ TASK SAMPLER  SAMPLER CONSTRUCT
 : JOINED ['] SAMPLE WORKER START-TASK  WORKER JOIN ;
 : JOINED-NAMED ['] SAMPLE SAMPLER START-TASK  SAMPLER JOIN ;
 : GROUPED [: ['] SAMPLES WORKER START-TASK ;] TASK-GROUP-EXECUTE ;
-JOINED                              \ Error: JOINED: JOIN: SAMPLE: /: Division by zero.
-JOINED-NAMED                        \ Error: JOINED-NAMED: JOIN: SAMPLER: SAMPLE: /: Division by zero.
-GROUPED                             \ Error: GROUPED: TASK-GROUP-EXECUTE: SAMPLES: Unable to read the porch station: SAMPLE: /: Division by zero.
+JOINED                              \ Error: JOINED: join: SAMPLE: /: Division by zero.
+JOINED-NAMED                        \ Error: JOINED-NAMED: join: SAMPLER: SAMPLE: /: Division by zero.
+GROUPED                             \ Error: GROUPED: task-group-execute: SAMPLES: Unable to read the porch station: SAMPLE: /: Division by zero.
 ' SAMPLE WORKER START-TASK PAUSE    \ Error: SAMPLE: /: Division by zero.
 ' SAMPLE SAMPLER START-TASK PAUSE   \ Error: SAMPLER: SAMPLE: /: Division by zero.
 ' SAMPLES WORKER START-TASK PAUSE   \ Error: SAMPLES: Unable to read the porch station: SAMPLE: /: Division by zero.
@@ -206,14 +206,14 @@ S" b.@c" S" <a/>" S>XML XML$@       \ Error: XML$@: Requires b to exist.
 S" .@c" S" <a/>" S>XML XML$@        \ Error: XML$@: Requires a path like channel.item[0].title or link.@href, not .@c.
 S" @c" S" <a/>" S>XML XML-COUNT     \ Error: XML-COUNT: Requires a path to elements, not to the attribute @c.
 0 S" " S" <a/>" S>XML XML-NAME@     \ Error: XML-NAME@: Requires the root element to have an element inside it.
-S" a" STDIN XML$@                   \ Error: XML$@: Requires XML from S>XML.
+S" a" STDIN XML$@                   \ Error: XML$@: Requires XML from s>xml.
 PREVIOUS
 
 S" 4g" HEX>                          \ Error: HEX>: Requires hexadecimal digits, not g at index 1.
 S" 486" HEX>                         \ Error: HEX>: Requires hexadecimal digits in pairs, but the one at index 2 has no partner.
 S" Zm9vY" BASE64>                     \ Error: BASE64>: Requires base64 whose last character makes a whole byte, not the one at index 4.
 S" MZX" BASE32>                       \ Error: BASE32>: Requires base32 whose last character makes a whole byte, not the one at index 2.
-S" 日" SHA256                        \ Error: SHA256: Requires bytes from 0 to 255, not 26085 at index 0, so use >UTF8 first for text.
+S" 日" SHA256                        \ Error: SHA256: Requires bytes from 0 to 255, not 26085 at index 0, so use >utf8 first for text.
 S" 100%" URL>                         \ Error: URL>: Requires two hexadecimal digits after the % at index 3, but the text ends at index 4.
 S" a%C3x" URL>                        \ Error: URL>: Requires UTF-8, not the malformed character at index 1.
 S" ab%E2%82" URL>                     \ Error: URL>: Requires the rest of the UTF-8 character that starts at index 2, but the text ends at index 8.
@@ -228,8 +228,8 @@ S" 8080" HEX> VARINT@                 \ Error: VARINT@: Requires a varint that e
 S" abc" 2 2 SLICE                     \ Error: SLICE: Requires 2 characters from index 2, but the string ends at index 3.
 S" abc" 3 1 SLICE                     \ Error: SLICE: Requires 1 character from index 3, but the string ends at index 3.
 
-256 FG                              \ Error: FG: Requires a color, such as RED or one from RGB, not 256.
-16 BRIGHT                           \ Error: BRIGHT: Requires one of the colors from BLACK to WHITE, not 16.
+256 FG                              \ Error: FG: Requires a color, such as red or one from rgb, not 256.
+16 BRIGHT                           \ Error: BRIGHT: Requires one of the colors from black to white, not 16.
 255 256 0 RGB                       \ Error: RGB: Requires red, green and blue from 0 to 255, not 256.
 0 40000 AT-DELTAXY                  \ Error: AT-DELTAXY: Requires a distance on the screen.
 : NOTHING ( F: x -- y )  FDROP 0E 0E F/ ;
@@ -238,11 +238,11 @@ S" abc" 3 1 SLICE                     \ Error: SLICE: Requires 1 character from 
 ALSO NET
 S" localhost" 0 OPEN-SOCKET         \ Error: OPEN-SOCKET: Requires a port from 1 to 65535, not 0.
 S" localhost" 1 OPEN-SOCKET         \ Error: OPEN-SOCKET: Unable to connect to localhost on port 1: Connection refused
-S" localhost:80" HTTP-GET           \ Error: HTTP-GET: Unable to recognize word. HTTP-GET is in the net package, so REQUIRE net and ALSO NET first.
+S" localhost:80" HTTP-GET           \ Error: HTTP-GET: Unable to recognize word. HTTP-GET is in the net package, so require net and also net first.
 REQUIRE net
 S" localhost:80" HTTP-GET           \ Error: HTTP-GET: net: Requires a URL that starts with http:// or https://, not localhost:80.
 S" Accept" HTTP-HEADER              \ Error: HTTP-HEADER: net: Requires a header written as Name: value, not Accept.
-STDIN ACCEPT-SOCKET                 \ Error: ACCEPT-SOCKET: Requires a server from CREATE-SERVER.
+STDIN ACCEPT-SOCKET                 \ Error: ACCEPT-SOCKET: Requires a server from create-server.
 PREVIOUS
 
 INTERFACE
@@ -258,13 +258,13 @@ METER IMPLEMENTATION
 : GAUGE ( n -- n n )  DUP ;
 END-IMPLEMENTATION                  \ Error: END-IMPLEMENTATION: GAUGE in LOUD-METER takes 1 item and leaves 2, but its selector says ( meter -- n ).
 5 LOUD-METER GAUGE                  \ Error: GAUGE: GAUGE in LOUD-METER left 1 more item than its selector ( meter -- n ) says.
-METER IMPLEMENTATION                \ Error: IMPLEMENTATION: IMPLEMENTATION without BEGIN-IMPLEMENTATION.
-END-IMPLEMENTATION                  \ Error: END-IMPLEMENTATION: END-IMPLEMENTATION without BEGIN-IMPLEMENTATION.
-END-INTERFACE LOOSE                 \ Error: END-INTERFACE: END-INTERFACE without INTERFACE.
-SELECTOR LOOSE ( x -- )             \ Error: SELECTOR: SELECTOR without INTERFACE.
+METER IMPLEMENTATION                \ Error: IMPLEMENTATION: implementation without begin-implementation.
+END-IMPLEMENTATION                  \ Error: END-IMPLEMENTATION: end-implementation without begin-implementation.
+END-INTERFACE LOOSE                 \ Error: END-INTERFACE: end-interface without interface.
+SELECTOR LOOSE ( x -- )             \ Error: SELECTOR: selector without interface.
 INTERFACE
-SELECTOR BARE                       \ Error: SELECTOR: Requires a stack comment that shows the value, as in SELECTOR BARE ( value -- ).
-SELECTOR BARE ( xt -- )             \ Error: SELECTOR: Requires a stack comment that shows the value, as in SELECTOR BARE ( value -- ).
+SELECTOR BARE                       \ Error: SELECTOR: Requires a stack comment that shows the value, as in selector BARE ( value -- ).
+SELECTOR BARE ( xt -- )             \ Error: SELECTOR: Requires a stack comment that shows the value, as in selector BARE ( value -- ).
 INTERFACE                           \ Error: INTERFACE: Cannot be used inside an interface.
 BEGIN-IMPLEMENTATION INSIDE         \ Error: BEGIN-IMPLEMENTATION: Cannot be used inside an interface.
 END-INTERFACE UNFINISHED
@@ -281,7 +281,7 @@ PAD 0 FMEAN                         \ Error: FMEAN: Requires at least 1 number.
 PAD 3 101E FPERCENTILE              \ Error: FPERCENTILE: Requires a percentage from 0 to 100, not 101.
 PAD 3 -1E-5 FPERCENTILE             \ Error: FPERCENTILE: Requires a percentage from 0 to 100, not -1E-05.
 : MIDDLE ( -- ) ( F: -- r )  PAD 0 FMEDIAN ;
-MIDDLE                              \ Error: MIDDLE: FMEDIAN: Requires at least 1 number.
+MIDDLE                              \ Error: MIDDLE: fmedian: Requires at least 1 number.
 
 S" 1 0 /" EVALUATE                  \ Error: EVALUATE: /: Division by zero.
 INCLUDE missing.fth                 \ Error: INCLUDE: File not found: missing.fth

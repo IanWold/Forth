@@ -19,8 +19,8 @@ SAVED @ CT-CALL-VOID
 \ Output: -1
 \ Output: Hello
 \ Output: -305
-\ Output: A C function called a callback that CT-VOID-CALLBACK made for HELLO after FREE-CALLBACK freed it.
+\ Output: A C function called a callback that CT-VOID-CALLBACK made for HELLO after free-callback freed it.
 \ Output: -9
-\ Output: Requires a callback from C-CALLBACK, but this one was freed already.
+\ Output: Requires a callback from c-callback, but this one was freed already.
 \ Output: -1
 \ Output: Other

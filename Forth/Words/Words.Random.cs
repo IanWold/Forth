@@ -2,7 +2,7 @@ namespace Forth;
 
 internal static partial class Words {
     private static WordSet RandomWords() => new("Random numbers") {
-        ["RND", """
+        ["rnd", """
             ( -- u )
 
             Leaves a random number, which can be any number that fits in a cell.
@@ -22,7 +22,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["RANDOM", """
+        ["random", """
             ( u1 -- u2 )
 
             Leaves a random number from 0 up to u1, not including u1 itself.
@@ -39,7 +39,7 @@ internal static partial class Words {
         ] =
             Take((state, limit) => state.Stack.Push((long)Math.BigMul(NextRandom(state), (ulong)limit, out _))),
 
-        ["FRANDOM", """
+        ["frandom", """
             ( F: -- r )
 
             Leaves a random floating-point number from 0 up to 1, not including 1 itself.
@@ -59,7 +59,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FNORMAL", """
+        ["fnormal", """
             ( F: -- r )
 
             Leaves a random floating-point number from the normal distribution with a mean of 0 and a standard deviation of 1, as Go's NormFloat64 does.
@@ -88,7 +88,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["SHUFFLE", """
+        ["shuffle", """
             ( addr u -- )
 
             Puts the u cells starting at addr in a random order, where every order is as likely as every other.
@@ -115,7 +115,7 @@ internal static partial class Words {
                 }
             }),
 
-        ["SEED!", """
+        ["seed!", """
             ( x -- )
 
             Sets the seed, the number that RND, RANDOM, FRANDOM, FNORMAL and SHUFFLE use to make random numbers.
@@ -134,7 +134,7 @@ internal static partial class Words {
         ] =
             Take((state, seed) => state.Memory[State.Seed] = seed),
 
-        ["RANDOM-BYTES", """
+        ["random-bytes", """
             ( u -- addr u )
 
             Leaves u random bytes from the operating system's secure random number generator.
@@ -165,7 +165,7 @@ internal static partial class Words {
                 return Entropy.TryFill(bytes) ? PushBytes(state, bytes) : new Error(Errors.Unsupported, "Unable to get random bytes from the operating system.");
             }),
 
-        ["UUID", """
+        ["uuid", """
             ( -- addr u )
 
             Leaves a new random UUID, a name of 32 hexadecimal digits that no other thing will have, written in groups:
@@ -194,7 +194,7 @@ internal static partial class Words {
                 return PushText(state, new Guid(bytes, bigEndian: true).ToString());
             }),
 
-        ["UUID7", """
+        ["uuid7", """
             ( -- addr u )
 
             Leaves a new UUID of version 7, which starts with the time in milliseconds, so the names sort in the order they were made.
@@ -241,7 +241,7 @@ internal static partial class Words {
                 return PushText(state, new Guid(bytes, bigEndian: true).ToString());
             }),
 
-        ["S>UUID?", """
+        ["s>uuid?", """
             ( addr1 u1 -- addr2 u2 flag )
 
             Reads a UUID written the way UUID and UUID7 write them, and leaves its 16 bytes and -1, or 0 0 0 if the string isn't one.

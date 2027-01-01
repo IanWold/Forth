@@ -5,7 +5,7 @@ namespace Forth;
 internal static partial class Words {
     private static WordSet DoubleWords() => new("Double-cell numbers") {
         // Mixed arithmetic
-        ["S>D", """
+        ["s>d", """
             ( n -- d )
 
             Changes an ordinary number into a double-cell number.
@@ -22,7 +22,7 @@ internal static partial class Words {
         ] =
             Require((s, n) => PushDoubleCell(s, n)),
 
-        ["M*", """
+        ["m*", """
             ( n1 n2 -- d )
 
             Multiplies two numbers, and leaves the result as a double-cell number so that it can't be too big.
@@ -34,7 +34,7 @@ internal static partial class Words {
         ] =
             Require((s, b, a) => PushDoubleCell(s, (Int128)a * b)),
 
-        ["UM*", """
+        ["um*", """
             ( u1 u2 -- ud )
 
             Multiplies two unsigned numbers, and leaves the result as an unsigned double-cell number so that it can't be too big.
@@ -46,7 +46,7 @@ internal static partial class Words {
         ] =
             Require((s, b, a) => PushDoubleCell(s, (UInt128)(ulong)a * (ulong)b)),
 
-        ["M+", """
+        ["m+", """
             ( d1 n -- d2 )
 
             Adds an ordinary number to a double-cell number.
@@ -58,7 +58,7 @@ internal static partial class Words {
         ] =
             Require((s, n, high, low) => PushDoubleCell(s, Signed(low, high) + n)),
 
-        ["UM/MOD", """
+        ["um/mod", """
             ( ud u1 -- u2 u3 )
 
             Divides an unsigned double-cell number by an unsigned number, and leaves both the remainder u2 and the quotient u3.
@@ -92,7 +92,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["FM/MOD", """
+        ["fm/mod", """
             ( d n1 -- n2 n3 )
 
             Divides a double-cell number by an ordinary number, and leaves both the remainder n2 and the quotient n3.
@@ -112,7 +112,7 @@ internal static partial class Words {
         ] =
             Require((s, divisor, high, low) => Divide(s, Signed(low, high), divisor, floored: true)),
 
-        ["SM/REM", """
+        ["sm/rem", """
             ( d n1 -- n2 n3 )
 
             Divides a double-cell number by an ordinary number, and leaves both the remainder n2 and the quotient n3.
@@ -127,7 +127,7 @@ internal static partial class Words {
         ] =
             Require((s, divisor, high, low) => Divide(s, Signed(low, high), divisor, floored: false)),
 
-        ["M*/", """
+        ["m*/", """
             ( d1 n1 n2 -- d2 )
 
             Multiplies a double-cell number by n1, then divides by n2.
@@ -164,7 +164,7 @@ internal static partial class Words {
             }),
 
         // Double-cell numbers
-        ["2CONSTANT", """
+        ["2constant", """
             ( x1 x2 "name" -- )
 
             Makes a word that always leaves the same two items.
@@ -185,12 +185,12 @@ internal static partial class Words {
                 var second = state.Stack.Pop();
                 var first = state.Stack.Pop();
 
-                state.Define(name, new Word(Literal(first, second)) { Source = $"{first} {second} 2CONSTANT {name}", Effect = Effect.PushPair });
+                state.Define(name, new Word(Literal(first, second)) { Source = $"{first} {second} 2constant {name}", Effect = Effect.PushPair });
 
                 return Result.Ok;
             }),
 
-        ["2VARIABLE", """
+        ["2variable", """
             ( "name" -- )
 
             Makes a variable that holds two items, such as a double-cell number.
@@ -206,12 +206,12 @@ internal static partial class Words {
             """
         ] =
             Defining((state, name) => {
-                state.Define(name, new Created(state.Memory.Here) { Source = $"2VARIABLE {name}" });
+                state.Define(name, new Created(state.Memory.Here) { Source = $"2variable {name}" });
                 state.Memory.Add(0);
                 state.Memory.Add(0);
             }),
 
-        ["2VALUE", """
+        ["2value", """
             ( x1 x2 "name" -- )
 
             Makes a word that leaves two items, which you can change with TO.
@@ -231,14 +231,14 @@ internal static partial class Words {
                     return Errors.Underflow(2);
                 }
 
-                state.Define(name, new DoubleValue(state.Memory.Here) { Source = $"2VALUE {name}" });
+                state.Define(name, new DoubleValue(state.Memory.Here) { Source = $"2value {name}" });
                 state.Memory.Add(state.Stack.Pop());
                 state.Memory.Add(state.Stack.Pop());
 
                 return Result.Ok;
             }),
 
-        ["2LITERAL", """
+        ["2literal", """
             ( x1 x2 -- )
 
             Takes two items off the stack while a definition is being written, and adds them to the definition.
@@ -264,7 +264,7 @@ internal static partial class Words {
                 return Result.Ok;
             }),
 
-        ["2ROT", """
+        ["2rot", """
             ( x1 x2 x3 x4 x5 x6 -- x3 x4 x5 x6 x1 x2 )
 
             Moves the third pair of items on the stack to the top.
@@ -278,7 +278,7 @@ internal static partial class Words {
         ] =
             Require((s, f, e, d, c, b, a) => s.Push(c, d, e, f, a, b)),
 
-        ["D+", """
+        ["d+", """
             ( d1 d2 -- d3 )
 
             Adds two double-cell numbers.
@@ -290,7 +290,7 @@ internal static partial class Words {
         ] =
             DoubleOperator((a, b) => a + b),
 
-        ["D-", """
+        ["d-", """
             ( d1 d2 -- d3 )
 
             Subtracts the top double-cell number on the stack from the one below it.
@@ -302,7 +302,7 @@ internal static partial class Words {
         ] =
             DoubleOperator((a, b) => a - b),
 
-        ["DMAX", """
+        ["dmax", """
             ( d1 d2 -- d3 )
 
             Leaves the larger of two double-cell numbers.
@@ -314,7 +314,7 @@ internal static partial class Words {
         ] =
             DoubleOperator(Int128.Max),
 
-        ["DMIN", """
+        ["dmin", """
             ( d1 d2 -- d3 )
 
             Leaves the smaller of two double-cell numbers.
@@ -326,7 +326,7 @@ internal static partial class Words {
         ] =
             DoubleOperator(Int128.Min),
 
-        ["DNEGATE", """
+        ["dnegate", """
             ( d1 -- d2 )
 
             Changes the sign of a double-cell number.
@@ -338,7 +338,7 @@ internal static partial class Words {
         ] =
             DoubleOperator(a => -a),
 
-        ["DABS", """
+        ["dabs", """
             ( d -- ud )
 
             Leaves the absolute value of a double-cell number, which is the number without its sign.
@@ -350,7 +350,7 @@ internal static partial class Words {
         ] =
             DoubleOperator(a => a < 0 ? -a : a),
 
-        ["D2*", """
+        ["d2*", """
             ( d1 -- d2 )
 
             Doubles a double-cell number.
@@ -362,7 +362,7 @@ internal static partial class Words {
         ] =
             DoubleOperator(a => a << 1),
 
-        ["D2/", """
+        ["d2/", """
             ( d1 -- d2 )
 
             Halves a double-cell number, rounding down.
@@ -375,7 +375,7 @@ internal static partial class Words {
         ] =
             DoubleOperator(a => a >> 1),
 
-        ["D=", """
+        ["d=", """
             ( d1 d2 -- flag )
 
             Tests whether two double-cell numbers are equal.
@@ -389,7 +389,7 @@ internal static partial class Words {
         ] =
             DoublePredicate((a, b) => a == b),
 
-        ["D<", """
+        ["d<", """
             ( d1 d2 -- flag )
 
             Tests whether the second double-cell number on the stack is less than the top one.
@@ -403,7 +403,7 @@ internal static partial class Words {
         ] =
             DoublePredicate((a, b) => a < b),
 
-        ["DU<", """
+        ["du<", """
             ( ud1 ud2 -- flag )
 
             Tests whether the second double-cell number on the stack is less than the top one, when both are unsigned.
@@ -420,7 +420,7 @@ internal static partial class Words {
         ] =
             DoublePredicate((a, b) => (UInt128)a < (UInt128)b),
 
-        ["D0=", """
+        ["d0=", """
             ( d -- flag )
 
             Tests whether a double-cell number is zero.
@@ -434,7 +434,7 @@ internal static partial class Words {
         ] =
             DoublePredicate(a => a == 0),
 
-        ["D0<", """
+        ["d0<", """
             ( d -- flag )
 
             Tests whether a double-cell number is negative.
@@ -448,7 +448,7 @@ internal static partial class Words {
         ] =
             DoublePredicate(a => a < 0),
 
-        ["D>S", """
+        ["d>s", """
             ( d -- n )
 
             Changes a double-cell number into an ordinary number.
@@ -462,7 +462,7 @@ internal static partial class Words {
         ] =
             Require((s, _, low) => s.Push(low)),
 
-        ["D.", """
+        ["d.", """
             ( d -- )
 
             Prints a double-cell number, followed by a space.
@@ -483,7 +483,7 @@ internal static partial class Words {
                 return PrintDouble(state, Signed(state.Stack.Pop(), high), null);
             }),
 
-        ["D.R", """
+        ["d.r", """
             ( d n -- )
 
             Prints a double-cell number at the right of a column that's n characters wide.

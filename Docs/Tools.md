@@ -26,9 +26,9 @@ Exit status 1
 
 ```console
 $ ians-forth --search square root | head -3
-BSQRT ( B: b1 -- b2 )  Leaves the square root of a big integer, rounded down to a whole number.
-FSQRT ( F: r1 -- r2 )  Leaves the square root of a floating-point number.
-HYPOT ( F: r1 r2 -- r3 )  Leaves the length of the longest side of a right triangle, given the lengths of the other two.
+bsqrt ( B: b1 -- b2 )  Leaves the square root of a big integer, rounded down to a whole number.
+fsqrt ( F: r1 -- r2 )  Leaves the square root of a floating-point number.
+hypot ( F: r1 r2 -- r3 )  Leaves the length of the longest side of a right triangle, given the lengths of the other two.
 ```
 
 It prints the first 20 and says how many more there are, and when nothing matches, it says so and leaves with exit status 1. Some words' help says what other Forths call them, so searching for another Forth's name often finds the word to use here, as `ians-forth --search MKDIR-PARENTS` finds `MAKE-DIR`.
@@ -37,16 +37,16 @@ It prints the first 20 and says how many more there are, and when nothing matche
 
 ```console
 $ ians-forth --words 'random numbers'
-RND ( -- u )
-RANDOM ( u1 -- u2 )
-FRANDOM ( F: -- r )
-FNORMAL ( F: -- r )
-SHUFFLE ( addr u -- )
-SEED! ( x -- )
-RANDOM-BYTES ( u -- addr u )
-UUID ( -- addr u )
-UUID7 ( -- addr u )
-S>UUID? ( addr1 u1 -- addr2 u2 flag )
+rnd ( -- u )
+random ( u1 -- u2 )
+frandom ( F: -- r )
+fnormal ( F: -- r )
+shuffle ( addr u -- )
+seed! ( x -- )
+random-bytes ( u -- addr u )
+uuid ( -- addr u )
+uuid7 ( -- addr u )
+s>uuid? ( addr1 u1 -- addr2 u2 flag )
 ```
 
 In a project, all three know the words of the packages that `project.fth` names too, once `ians-forth --get` has fetched them. They read the packages as `--check` does, without running them, and say which packages they couldn't read and why. They treat a package that can't load as one they couldn't read. In a package's own folder, `--words` also takes the package's name, which is the name of the file that `MAIN` names without its `.fth`, and lists the package's public words.
@@ -116,7 +116,7 @@ With `--markdown`, `--help WORD` and `--words SET` print Markdown instead, laid 
 
 ```console
 $ ians-forth --help ABS --markdown | head -n 5
-## `ABS ( n -- u )`
+## `abs ( n -- u )`
 
 From the Core word set of the Forth 2012 standard.
 

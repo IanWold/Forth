@@ -1,5 +1,5 @@
 \ Command line: ians-forth --help json-null
-\ Output: JSON-NULL ( -- n )
+\ Output: json-null ( -- n )
 \ Output:
 \ Output: Leaves the number that JSON-TYPE gives for null, which is 1.
 \ Output:

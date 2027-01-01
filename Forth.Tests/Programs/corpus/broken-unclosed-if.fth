@@ -10,6 +10,6 @@ T{ 21 CALIBRATE -> 19 }T
 .( INCORRECT RESULT: ran after an [IF] that was false) CR
 T{ 1 -> 2 }T
 
-\ Check: broken-unclosed-if.fth:8:22: error: [IF]: Unclosed [IF]. [-58]
-\ Format: broken-unclosed-if.fth:8:1: note: Left as written, since [IF], on line 8, isn't closed. [format]
-\ Format: broken-unclosed-if.fth:9:1: note: Left as written through line 15, since the [IF] on line 8 skips it. [format]
+\ Check: broken-unclosed-if.fth:8:22: error: [if]: Unclosed [if]. [-58]
+\ Format: broken-unclosed-if.fth:8:1: note: Left as written, since [if], on line 8, isn't closed. [format]
+\ Format: broken-unclosed-if.fth:9:1: note: Left as written through line 15, since the [if] on line 8 skips it. [format]

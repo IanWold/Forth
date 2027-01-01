@@ -42,7 +42,7 @@ public class PackageTests {
         Assert.Equal((1, "", "REQUIRE: File not found: greet/shout.fth\n"), await Run(workspace, "app", "-e", "REQUIRE greet/shout.fth"));
         Assert.Equal((1, "", "shared.fth:1:1: error: REQUIRE: Package not found: shared. project.fth doesn't depend on it, so add it with ians-forth --get shared URL TAG. [-38]\n"), await Run(workspace, "app", "shared.fth"));
         Assert.Equal((1, "", "REQUIRE: Package not found: missing. project.fth doesn't depend on it, so add it with ians-forth --get missing URL TAG.\n"), await Run(workspace, "app", "-e", "REQUIRE missing"));
-        Assert.Equal((1, "weather beside the program\n", "local.fth:2:1: error: REQUIRE: Package not found: weather. project.fth doesn't depend on it. There's a file named weather beside local.fth, and to load it instead, write REQUIRE ./weather. [-38]\n"), await Run(workspace, "app", "local.fth"));
+        Assert.Equal((1, "weather beside the program\n", "local.fth:2:1: error: REQUIRE: Package not found: weather. project.fth doesn't depend on it. There's a file named weather beside local.fth, and to load it instead, write require ./weather. [-38]\n"), await Run(workspace, "app", "local.fth"));
         Assert.Equal((0, "shared from the user's folder\n", ""), await Run(workspace, "", "-e", "REQUIRE shared"));
         Assert.Equal((1, "", "loose/script.fth:1:1: error: REQUIRE: Package not found: beside. Your packages folder doesn't have it, so get it with ians-forth --get beside URL TAG. [-38]\n"), await Run(workspace, "", "loose/script.fth"));
     }
@@ -128,7 +128,7 @@ public class PackageTests {
         ], cancellation);
 
         Assert.Equal(
-            (1, "2. 2. 2. 0. \n", "main.fth:7:7: error: TYPICAL: readings: FMEAN: Requires at least 1 number. [-24]\n  at TYPICAL (packages/readings/readings.fth:4:38)\n"),
+            (1, "2. 2. 2. 0. \n", "main.fth:7:7: error: TYPICAL: readings: fmean: Requires at least 1 number. [-24]\n  at TYPICAL (packages/readings/readings.fth:4:38)\n"),
             await Run(workspace, "app", "main.fth")
         );
     }
@@ -193,7 +193,7 @@ public class PackageTests {
         ], cancellation);
 
         Assert.Equal(
-            (1, "-24 gauge: Requires a reading of 0 or more.\n", "main.fth:4:4: error: READING: gauge: Requires a reading of 0 or more. [-24]\n  at SCOPE-EXECUTE (built in)\n  at READING (packages/gauge/gauge.fth:4:35)\n  at SHOW (main.fth:2:18)\n"),
+            (1, "-24 gauge: Requires a reading of 0 or more.\n", "main.fth:4:4: error: READING: gauge: Requires a reading of 0 or more. [-24]\n  at scope-execute (built in)\n  at READING (packages/gauge/gauge.fth:4:35)\n  at SHOW (main.fth:2:18)\n"),
             await Run(workspace, "app", "main.fth")
         );
         Assert.Equal((1, "", "SHOW: READING: gauge: Requires a reading of 0 or more.\n  at READING (packages/gauge/gauge.fth:4:35)\n"), await Run(workspace, "app", "-e", "REQUIRE gauge  : SHOW ( n -- )  READING . ;  -5 SHOW"));
@@ -413,7 +413,7 @@ public class PackageTests {
         await Publish(workspace, "greet", "v1.0.0", ": GREET ( -- ) ;", cancellation);
 
         foreach (var url in (string[])["ext::sh", "http://example.com/greet", "git://example.com/greet", "file:///tmp/greet"]) {
-            await Write(workspace, [("app/project.fth", $"DEPENDS greet {url} v1.0.0\n")], cancellation);
+            await Write(workspace, [("app/project.fth", $"depends greet {url} v1.0.0\n")], cancellation);
             Assert.Equal((1, "", $"project.fth gets greet from {url}, but --get only uses https and ssh URLs and local paths.\n"), await Run(workspace, "app", "--get"));
         }
 
@@ -460,12 +460,12 @@ public class PackageTests {
         Assert.Equal((0, "", ""), await Run(workspace, "scripts", "--get", "--check"));
 
         Assert.Equal((0, "Got greet v1.0.0\n", ""), await Run(workspace, "scripts", "--get", "greet", "../repos/greet", "v1.0.0"));
-        Assert.Equal($"DEPENDS greet {Path.Combine(workspace, "repos/greet")} v1.0.0\n", await File.ReadAllTextAsync(Path.Combine(user, "project.fth"), cancellation));
+        Assert.Equal($"depends greet {Path.Combine(workspace, "repos/greet")} v1.0.0\n", await File.ReadAllTextAsync(Path.Combine(user, "project.fth"), cancellation));
         Assert.Equal("* -text\n", await File.ReadAllTextAsync(Path.Combine(user, "packages/.gitattributes"), cancellation));
         Assert.Equal((0, "greet 1.0\n", ""), await Run(workspace, "scripts", "script.fth"));
 
         Assert.Equal((0, "Got greet v1.1.0\n", ""), await Run(workspace, "scripts", "--get", "greet", "../repos/greet", "v1.1.0"));
-        Assert.Equal($"DEPENDS greet {Path.Combine(workspace, "repos/greet")} v1.1.0\n", await File.ReadAllTextAsync(Path.Combine(user, "project.fth"), cancellation));
+        Assert.Equal($"depends greet {Path.Combine(workspace, "repos/greet")} v1.1.0\n", await File.ReadAllTextAsync(Path.Combine(user, "project.fth"), cancellation));
         Assert.Equal((0, "greet 1.1\n", ""), await Run(workspace, "scripts", "script.fth"));
 
         Assert.Equal((0, "Got greet v1.1.0\n", ""), await Run(workspace, "scripts", "--get"));
@@ -476,7 +476,7 @@ public class PackageTests {
         Assert.Equal((1, "", $"script.fth:1:1: error: REQUIRE: The files in {Path.Combine(user, "packages/greet")} don't match your packages folder's lock: something changed them after --get fetched greet v1.1.0. Run ians-forth --get to put them back. [-37]\n"), await Run(workspace, "scripts", "script.fth"));
 
         Assert.Equal((0, "Got greet v1.0.0\n", ""), await Run(workspace, "app", "--get", "greet", "../repos/greet", "v1.0.0"));
-        Assert.Equal("\\ My program\nMAIN main.fth\nDEPENDS greet ../repos/greet v1.0.0\n", await File.ReadAllTextAsync(Path.Combine(workspace, "app/project.fth"), cancellation));
+        Assert.Equal("\\ My program\nMAIN main.fth\ndepends greet ../repos/greet v1.0.0\n", await File.ReadAllTextAsync(Path.Combine(workspace, "app/project.fth"), cancellation));
         Assert.True(File.Exists(Path.Combine(workspace, "app/packages/greet/greet.fth")));
         Assert.Equal((0, "greet 1.0\n", ""), await Run(workspace, "app", "-e", "REQUIRE greet GREET"));
     }
@@ -585,7 +585,7 @@ public class PackageTests {
         var running = Suite.Versioned(workspace, "1.0.0");
         var executable = OperatingSystem.IsWindows() ? ".exe" : "";
         var root = "project.fth needs Ian's Forth 1.1.0 or newer, and this is 1.0.0.";
-        var manifest = $"project.fth:2:1: error: IANS-FORTH: {root} [-277]";
+        var manifest = $"project.fth:2:1: error: ians-forth: {root} [-277]";
         var typo = "typo.fth:1:1: error: NOPE: Unable to recognize word. [-13]";
         var text = "text v1.0.0 needs Ian's Forth 1.1.0 or newer, and this is 1.0.0.";
         var required = $"{Path.Combine("packages", "greet", "greet.fth")}:1:1: error: REQUIRE: text needs Ian's Forth 1.1.0 or newer, and this is 1.0.0. [-277]";
@@ -668,8 +668,8 @@ public class PackageTests {
         Assert.Equal(
             (
                 0,
-                "2000 \n3218 0 \n!\n2 \nSearch order: FORTH quiet imperial metric\nCompilation: FORTH\n",
-                "main.fth:3:1: warning: UNITS in imperial hides UNITS in metric. [hidden-word]\nmain.fth:3:1: warning: DISTANCE in imperial hides DISTANCE in metric. [hidden-word]\nmain.fth:5:1: warning: EMIT in quiet is hidden by EMIT in FORTH. [hidden-word]\n"
+                "2000 \n3218 0 \n!\n2 \nSearch order: forth quiet imperial metric\nCompilation: forth\n",
+                "main.fth:3:1: warning: UNITS in imperial hides UNITS in metric. [hidden-word]\nmain.fth:3:1: warning: DISTANCE in imperial hides DISTANCE in metric. [hidden-word]\nmain.fth:5:1: warning: EMIT in quiet is hidden by EMIT in forth. [hidden-word]\n"
             ),
             await Run(workspace, "app", "main.fth")
         );
@@ -691,7 +691,7 @@ public class PackageTests {
         ], cancellation);
 
         Assert.Equal(
-            (1, "0 <3> 1 2 3 \n", "main.fth:2:1: error: REQUIRE: unfinished left 1 item on the stack, but a package has to leave it empty. Check that each PACKAGE has its END-PACKAGE. [-22]\n"),
+            (1, "0 <3> 1 2 3 \n", "main.fth:2:1: error: REQUIRE: unfinished left 1 item on the stack, but a package has to leave it empty. Check that each package has its end-package. [-22]\n"),
             await Run(workspace, "app", "main.fth")
         );
     }
@@ -719,7 +719,7 @@ public class PackageTests {
         ], cancellation);
 
         Assert.Equal((0, "Sunny\n", ""), await Run(workspace, "", "app/main.fth"));
-        Assert.Equal((1, "", "PACKAGE-PATH: Only valid in a package's files, while REQUIRE loads them. A program finds its own files with PROGRAM-PATH.\n"), await Run(workspace, "app", "-e", "S\" forecast.txt\" PACKAGE-PATH", "main.fth"));
+        Assert.Equal((1, "", "PACKAGE-PATH: Only valid in a package's files, while require loads them. A program finds its own files with program-path.\n"), await Run(workspace, "app", "-e", "S\" forecast.txt\" PACKAGE-PATH", "main.fth"));
         Assert.Equal((0, "", ""), await Run(workspace, "app", "--build"));
         Assert.Equal((1, "", "No files match missing.txt in the package forecast.\n"), await Run(workspace, "broken", "--build"));
 
@@ -809,7 +809,7 @@ public class PackageTests {
         ], cancellation);
 
         Assert.Equal((0, "Got json v1.0.0\nGot json v0.3.1\nGot weather v2.0.0\n", ""), await Run(workspace, "app", "--get"));
-        Assert.Equal((0, "alice's json\ncarol's json\nSearch order: FORTH weather json\nCompilation: FORTH\n", ""), await Run(workspace, "app", "main.fth"));
+        Assert.Equal((0, "alice's json\ncarol's json\nSearch order: forth weather json\nCompilation: forth\n", ""), await Run(workspace, "app", "main.fth"));
         Assert.Equal(["json", "json-forth", "weather"], Directory.GetDirectories(Path.Combine(workspace, "app/packages")).Select(Path.GetFileName).Order(StringComparer.Ordinal));
 
         var locked = (await File.ReadAllLinesAsync(Path.Combine(workspace, "app/project.lock"), cancellation)).Select(line => string.Join(' ', line.Split(' ').Take(3)));
@@ -829,7 +829,7 @@ public class PackageTests {
         ], cancellation);
 
         Assert.Equal((0, "Got json v0.3.1\nGot weather v2.1.0\n", ""), await Run(workspace, "careless", "--get"));
-        Assert.Equal((1, "", "packages/weather/weather.fth:2:1: error: REQUIRE: weather requires text, but weather's project.fth doesn't depend on it. A package can only require what its project.fth depends on, so weather's author has to add a DEPENDS line for text. [-38]\n  included from main.fth:1:1\n"), await Run(workspace, "careless", "main.fth"));
+        Assert.Equal((1, "", "packages/weather/weather.fth:2:1: error: REQUIRE: weather requires text, but weather's project.fth doesn't depend on it. A package can only require what its project.fth depends on, so weather's author has to add a depends line for text. [-38]\n  included from main.fth:1:1\n"), await Run(workspace, "careless", "main.fth"));
     }
 
     [Fact(Timeout = 60_000)]
@@ -997,10 +997,10 @@ public class PackageTests {
             ("built/main.fth", "REQUIRE turtle\n90 RIGHT 100 FORWARD DRAW\n"),
         ], cancellation);
 
-        Assert.Equal((0, $"{line}Search order: FORTH turtle\nCompilation: FORTH\n", ""), await Run(workspace, "app", "main.fth"));
+        Assert.Equal((0, $"{line}Search order: forth turtle\nCompilation: forth\n", ""), await Run(workspace, "app", "main.fth"));
         Assert.Equal((0, line, ""), await Run(workspace, "loose", "script.fth"));
         Assert.Equal((0, line, ""), await Run(workspace, "elsewhere", "-e", "REQUIRE turtle  ALSO TURTLE 90 RIGHT 100 FORWARD PREVIOUS  DRAW"));
-        Assert.Equal((1, "0 \n", "main.fth:2:4: error: FORWARD: Unable to recognize word. FORWARD is in the turtle package, so REQUIRE turtle first. [-13]\n"), await Run(workspace, "plain", "main.fth"));
+        Assert.Equal((1, "0 \n", "main.fth:2:4: error: FORWARD: Unable to recognize word. FORWARD is in the turtle package, so require turtle first. [-13]\n"), await Run(workspace, "plain", "main.fth"));
         Assert.Equal((0, "The project's turtle walks 10 \n", ""), await Run(workspace, "own", "main.fth"));
         Assert.Equal((1, "", "REQUIRE: File not found: turtle/missing.fth\n"), await Run(workspace, "app", "-e", "REQUIRE turtle/missing.fth"));
 
@@ -1042,8 +1042,8 @@ public class PackageTests {
             ("app/hidden.fth", ": DRAW ( -- )  .\" My own drawing\" CR ;\nREQUIRE turtle\n100 FORWARD DRAW\n"),
         ], cancellation);
 
-        Assert.Equal((0, $"{line}0 0 \nSearch order: FORTH turtle\nCompilation: FORTH\n", ""), await Run(workspace, "app", "main.fth"));
-        Assert.Equal((0, "My own drawing\n", "hidden.fth:2:1: warning: DRAW in turtle is hidden by DRAW in FORTH. [hidden-word]\n"), await Run(workspace, "app", "hidden.fth"));
+        Assert.Equal((0, $"{line}0 0 \nSearch order: forth turtle\nCompilation: forth\n", ""), await Run(workspace, "app", "main.fth"));
+        Assert.Equal((0, "My own drawing\n", "hidden.fth:2:1: warning: DRAW in turtle is hidden by DRAW in forth. [hidden-word]\n"), await Run(workspace, "app", "hidden.fth"));
     }
 
     [Fact(Timeout = 60_000)]
@@ -1053,7 +1053,7 @@ public class PackageTests {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "Moves the user's packages folder with XDG_DATA_HOME.");
 
         var workspace = Suite.CreateWorkspace(Path.Combine(nameof(PackageTests), nameof(TurtleIsKnownBeforeItLoads)));
-        var note = "PEN-UP is in the turtle package, so REQUIRE turtle first.\n";
+        var note = "PEN-UP is in the turtle package, so require turtle first.\n";
 
         await Write(workspace, [
             ("app/project.fth", "\\ A project that checks its drawing\n"),
@@ -1066,7 +1066,7 @@ public class PackageTests {
         Assert.StartsWith("PEN-UP ( -- )\n", help.Output);
         Assert.Contains(note, help.Output);
         Assert.Contains(note, (await Run(workspace, "app", "-e", "HELP PEN-UP")).Output);
-        Assert.Equal((1, "", "': Unable to recognize FORWARD. FORWARD is in the turtle package, so REQUIRE turtle first.\n"), await Run(workspace, "app", "-e", "' FORWARD"));
+        Assert.Equal((1, "", "': Unable to recognize FORWARD. FORWARD is in the turtle package, so require turtle first.\n"), await Run(workspace, "app", "-e", "' FORWARD"));
         Assert.Equal((0, "", "main.fth:2:1: warning: STRIDE says ( n -- ) but takes 2 items and leaves none. [stack-comment]\n"), await Run(workspace, "app", "--check", "main.fth"));
     }
 
@@ -1082,7 +1082,7 @@ public class PackageTests {
         var elsewhere = Directory.CreateDirectory(Path.Combine(workspace, "elsewhere")).FullName;
         var fetch = "S\" http://localhost:8765/hello\" HTTP-GET . TYPE CR";
         var hello = "200 Hello, world!\n";
-        var needed = "HTTP-GET is in the net package, so REQUIRE net and ALSO NET first.";
+        var needed = "HTTP-GET is in the net package, so require net and also net first.";
 
         await Install(workspace, [
             ("own/project.fth", "\\ A project with a net of its own\n"),
@@ -1101,7 +1101,7 @@ public class PackageTests {
             ("built/main.fth", $"REQUIRE net\nALSO NET\n{fetch}\n"),
         ], cancellation);
 
-        Assert.Equal((0, $"Search order: FORTH\nCompilation: FORTH\n{hello}", ""), await Run(workspace, "app", "main.fth"));
+        Assert.Equal((0, $"Search order: forth\nCompilation: forth\n{hello}", ""), await Run(workspace, "app", "main.fth"));
         Assert.Equal((0, hello, ""), await Run(workspace, "elsewhere", "-e", $"REQUIRE net  ALSO NET  {fetch}"));
         Assert.Equal((1, "", $"main.fth:2:33: error: HTTP-GET: Unable to recognize word. {needed} [-13]\n"), await Run(workspace, "plain", "main.fth"));
         Assert.Equal((1, "", $"HTTP-GET: Unable to recognize word. {needed}\n"), await Run(workspace, "plain", "-e", "HTTP-GET"));
@@ -1883,7 +1883,7 @@ public class PackageTests {
 
         Assert.Equal((0, "5 tests passed.\n", ""), await Run(workspace, "repos/wind-forth", ["--test", .. tests]));
         Assert.Equal((0, "", ""), await Run(workspace, "repos/wind-forth", ["--check", .. tests]));
-        Assert.Equal((0, "", ""), await Run(workspace, "repos/wind-forth", "--format", "--check"));
+        Assert.Equal((0, "", ""), Formatted.WithoutCase(await Run(workspace, "repos/wind-forth", "--format", "--check")));
         Assert.Equal((0, "", ""), await Run(workspace, "repos/wind-forth", ["--get", "--check"], path: empty));
 
         var reference = await Run(workspace, "repos/wind-forth", "--words", "wind", "--markdown");

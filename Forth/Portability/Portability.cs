@@ -106,7 +106,7 @@ internal static class Portability {
 
     private static string? Gforth(Word word) {
         var said = $"{word.Name} is in Gforth";
-        var start = word.Description.IndexOf(said, StringComparison.Ordinal);
+        var start = word.Description.IndexOf(said, StringComparison.OrdinalIgnoreCase);
 
         if (start < 0) {
             return null;
@@ -127,7 +127,7 @@ internal static class Portability {
     }
 
     private static Finding Tested(string name, string path, Use use, string? note) =>
-        new(name, Origin.Tested, path, use.Line, use.Start, use.End, $"{name} {Outside}, and the program tests for it with [DEFINED] or [UNDEFINED], so it may define it where it's missing.", Note: note);
+        new(name, Origin.Tested, path, use.Line, use.Start, use.End, $"{name} {Outside}, and the program tests for it with [defined] or [undefined], so it may define it where it's missing.", Note: note);
 
     private static string? Platform(Analysis analysis, string package, Dictionary<string, string?> packages) {
         if (packages.TryGetValue(package, out var known)) {
@@ -157,13 +157,13 @@ internal static class Portability {
 
     private static Dictionary<string, string> Tied() {
         var platforms = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
-            ["SIGNALS"] = "signals",
-            ["SIGNALS-EXECUTE"] = "signals",
-            ["SYSTEM"] = "the shell",
-            ["SH-GET"] = "the shell",
-            ["SH-QUOTE"] = "the shell",
-            ["OPEN-PIPE"] = "the shell",
-            ["OPEN-PIPE-EXECUTE"] = "the shell",
+            ["signals"] = "signals",
+            ["signals-execute"] = "signals",
+            ["system"] = "the shell",
+            ["sh-get"] = "the shell",
+            ["sh-quote"] = "the shell",
+            ["open-pipe"] = "the shell",
+            ["open-pipe-execute"] = "the shell",
         };
 
         foreach (var word in Words.BuiltInSets.Single(set => set.Heading == "C libraries").Words) {
